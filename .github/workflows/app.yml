@@ -49,7 +49,7 @@ jobs:
           if ($p.HasExited) {
             Write-Host "Uplink exited early with code $($p.ExitCode)"
             Get-ChildItem release/Uplink -Filter *.log -Recurse | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 80 }
-            Get-WinEvent -LogName Application -MaxEvents 30 | Where-Object { $_.ProviderName -match '.NET Runtime|Application Error' } | Format-List TimeCreated, Message | Out-String -Width 300
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Message }
             exit 1
           }
           $windows = (Get-Process -Id $p.Id).MainWindowTitle
