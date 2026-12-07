@@ -12,6 +12,15 @@ public sealed class LobbyMemberRecord
 	public DateTime JoinedUtc { get; set; }
 }
 
+/// <summary>A driver's start in a staggered event: their own race group and start position.</summary>
+public sealed class StartSlot
+{
+	public string Uuid { get; set; } = "";
+	public string GroupId { get; set; } = "";
+	public int Order { get; set; }
+	public DateTime? StartUtc { get; set; }
+}
+
 public sealed class Lobby
 {
 	public string Id { get; set; } = "";
@@ -23,11 +32,18 @@ public sealed class Lobby
 	public bool PublishConsent { get; set; }
 	/// <summary>Set when the lobby belongs to an Interstellar event, so the website can group its races.</summary>
 	public string? EventId { get; set; }
+	/// <summary>Staggered events only: one race group per driver.</summary>
+	public List<StartSlot> Slots { get; set; } = [];
 	public DateTime CreatedUtc { get; set; }
+
+	/// <summary>The race group this racer follows in this lobby.</summary>
+	public string GroupFor(string uuid) => Slots.FirstOrDefault(s => s.Uuid == uuid)?.GroupId ?? Id;
+
+	public IEnumerable<string> Groups() => Slots.Count > 0 ? Slots.Select(s => s.GroupId) : [Id];
 
 	public bool Has(string uuid) => LeadUuid == uuid || Members.Any(m => m.Uuid == uuid);
 	public LobbyMemberRecord? Member(string uuid) => Members.FirstOrDefault(m => m.Uuid == uuid);
-	public IEnumerable<string> Everyone() => Members.Select(m => m.Uuid).Prepend(LeadUuid).Distinct();
+	public IEnumerable<string> Everyone() => Members.Select(m => m.Uuid).Prepend(LeadUuid).Where(u => u.Length > 0).Distinct();
 }
 
 public sealed class LobbyFile
@@ -56,13 +72,19 @@ public sealed class LobbyStore
 
 	public IEnumerable<Lobby> Of(string uuid) => _lobbies.Values.Where(l => l.Has(uuid));
 
-	public Lobby Create(string leadUuid, string name)
+	/// <summary>The lobby a race group belongs to.</summary>
+	public Lobby? OfGroup(string groupId) => _lobbies.GetValueOrDefault(groupId) ?? _lobbies.Values.FirstOrDefault(l => l.Slots.Any(s => s.GroupId == groupId));
+
+	public Lobby Create(string leadUuid, string name, string? eventId = null)
 	{
 		var lobby = new Lobby
 		{
 			Id = Guid.NewGuid().ToString("N"),
 			Name = name,
 			LeadUuid = leadUuid,
+			EventId = eventId,
+			LiveView = eventId == null ? LobbyLiveView.Everyone : LobbyLiveView.Nobody,
+			PublishConsent = eventId != null,
 			CreatedUtc = DateTime.UtcNow
 		};
 		_lobbies[lobby.Id] = lobby;

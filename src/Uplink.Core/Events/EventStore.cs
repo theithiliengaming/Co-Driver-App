@@ -2,21 +2,94 @@ using Uplink.Core.Storage;
 
 namespace Uplink.Core.Events;
 
-/// <summary>An Interstellar eSports event as the website shows it: when, where, which tracks.</summary>
+/// <summary>How the field starts. The fastest time wins in both.</summary>
+public enum EventType
+{
+	/// <summary>Everyone starts together on one countdown and races to the finish.</summary>
+	PointToPoint,
+	/// <summary>WRC-style: each driver starts alone in their own slot, a fixed gap apart; each is timed from their own start.</summary>
+	Staggered
+}
+
+public enum EventStatus
+{
+	/// <summary>Being set up; not shown on the website.</summary>
+	Draft,
+	/// <summary>Shown on the website and taking registrations.</summary>
+	Registration,
+	/// <summary>Registration closed; start list being finalised.</summary>
+	Closed,
+	/// <summary>Prepared or running: racers' apps are linked to it.</summary>
+	Live,
+	/// <summary>Over; results stored.</summary>
+	Finished
+}
+
+public sealed class EventEntry
+{
+	public string Uuid { get; set; } = "";
+	public string RsiHandle { get; set; } = "";
+	public string DiscordHandle { get; set; } = "";
+	public string DisplayName { get; set; } = "";
+	public DateTime RegisteredUtc { get; set; }
+	/// <summary>1-based start position; null until the start list is set (registration order is used).</summary>
+	public int? StartOrder { get; set; }
+	public bool Withdrawn { get; set; }
+	/// <summary>Time added by officials.</summary>
+	public long PenaltyMs { get; set; }
+	public string? PenaltyReason { get; set; }
+}
+
+/// <summary>An Interstellar eSports event: one timed stage on one track.</summary>
 public sealed class RaceEvent
 {
 	public string Id { get; set; } = "";
 	public string Name { get; set; } = "";
 	public string? Description { get; set; }
+	public EventType Type { get; set; } = EventType.Staggered;
+	public EventStatus Status { get; set; } = EventStatus.Draft;
+	/// <summary>When the event is planned to start (shown on the website). The actual start is set when officials start it.</summary>
 	public DateTime StartsUtc { get; set; }
 	public DateTime? EndsUtc { get; set; }
 	/// <summary>Star system, e.g. "Nyx", "Stanton", "Pyro".</summary>
 	public string? System { get; set; }
+	/// <summary>The track (a Core map). Its gates are the checkpoints, in order; the last is the finish.</summary>
+	public Guid? TrackId { get; set; }
+	/// <summary>Kept for older event records; the first entry is used if TrackId is empty.</summary>
 	public List<Guid> MapIds { get; set; } = [];
+	/// <summary>Staggered only: seconds between one driver's start and the next.</summary>
+	public int StartGapSeconds { get; set; } = 60;
+	/// <summary>Point-to-point only: length of the shared countdown, in seconds.</summary>
+	public int CountdownSeconds { get; set; } = 30;
+	/// <summary>Vehicle class, for the website and the racers' brief (not checked by the app).</summary>
+	public string? Vehicle { get; set; }
+	public int? MaxEntrants { get; set; }
+	/// <summary>Whether racers see each other on their overlay. Off protects against stream sniping; officials always see everyone.</summary>
+	public bool RacersSeeEachOther { get; set; }
+	/// <summary>Groups events into a season for the standings, e.g. "enduro-2957".</summary>
+	public string? SeriesId { get; set; }
 	public string? SignupUrl { get; set; }
 	public string? StreamUrl { get; set; }
-	public bool Published { get; set; } = true;
+	public List<EventEntry> Entries { get; set; } = [];
+	/// <summary>The lobby that carries this event to racers' apps.</summary>
+	public string? LobbyId { get; set; }
+	/// <summary>Set when officials start it: the first (or only) start.</summary>
+	public DateTime? FirstStartUtc { get; set; }
+	public string? ResultRaceId { get; set; }
 	public DateTime CreatedUtc { get; set; }
+
+	/// <summary>Kept for compatibility with the website code that reads "published".</summary>
+	public bool Published => Status != EventStatus.Draft;
+
+	public Guid? Track => TrackId ?? (MapIds.Count > 0 ? MapIds[0] : null);
+
+	public IEnumerable<EventEntry> Field => Entries.Where(e => !e.Withdrawn);
+
+	/// <summary>The start list: explicit order first, then registration order.</summary>
+	public List<EventEntry> StartList() => Field
+		.OrderBy(e => e.StartOrder ?? int.MaxValue)
+		.ThenBy(e => e.RegisteredUtc)
+		.ToList();
 }
 
 public sealed class EventFile
@@ -24,6 +97,7 @@ public sealed class EventFile
 	public List<RaceEvent> Events { get; set; } = [];
 }
 
+/// <summary>Events on disk. Callers that change an event hold <see cref="CoreHub"/>'s lock and call <see cref="Save"/>.</summary>
 public sealed class EventStore
 {
 	private readonly JsonFile<EventFile> _file;
@@ -41,22 +115,59 @@ public sealed class EventStore
 		lock (_gate) return _events.Where(e => includeUnpublished || e.Published).OrderBy(e => e.StartsUtc).ToList();
 	}
 
-	public RaceEvent? Find(string id)
+	public RaceEvent? Find(string? id)
 	{
+		if (id == null) return null;
 		lock (_gate) return _events.FirstOrDefault(e => e.Id == id);
 	}
 
+	public RaceEvent? ByLobby(string lobbyId)
+	{
+		lock (_gate) return _events.FirstOrDefault(e => e.LobbyId == lobbyId);
+	}
+
+	/// <summary>Creates an event or updates the settings of one; entries, status and live state are kept.</summary>
 	public RaceEvent Upsert(RaceEvent incoming)
 	{
 		lock (_gate)
 		{
 			var existing = string.IsNullOrEmpty(incoming.Id) ? null : _events.FirstOrDefault(e => e.Id == incoming.Id);
-			if (existing != null) _events.Remove(existing);
-			if (string.IsNullOrEmpty(incoming.Id)) incoming.Id = Guid.NewGuid().ToString("N")[..12];
-			incoming.CreatedUtc = existing?.CreatedUtc ?? DateTime.UtcNow;
-			_events.Add(incoming);
-			_file.Save(new EventFile { Events = _events });
-			return incoming;
+			if (existing == null)
+			{
+				if (string.IsNullOrEmpty(incoming.Id)) incoming.Id = Guid.NewGuid().ToString("N")[..12];
+				incoming.CreatedUtc = DateTime.UtcNow;
+				incoming.Entries = [];
+				incoming.LobbyId = null;
+				incoming.ResultRaceId = null;
+				incoming.FirstStartUtc = null;
+				if (incoming.Status is EventStatus.Live or EventStatus.Finished) incoming.Status = EventStatus.Draft;
+				_events.Add(incoming);
+				SaveLocked();
+				return incoming;
+			}
+			existing.Name = incoming.Name;
+			existing.Description = incoming.Description;
+			existing.StartsUtc = incoming.StartsUtc;
+			existing.EndsUtc = incoming.EndsUtc;
+			existing.System = incoming.System;
+			existing.SignupUrl = incoming.SignupUrl;
+			existing.StreamUrl = incoming.StreamUrl;
+			existing.SeriesId = incoming.SeriesId;
+			existing.Vehicle = incoming.Vehicle;
+			existing.MaxEntrants = incoming.MaxEntrants;
+			if (existing.Status is not (EventStatus.Live or EventStatus.Finished))
+			{
+				// What shapes the race itself can only change before it is prepared.
+				existing.Type = incoming.Type;
+				existing.TrackId = incoming.TrackId;
+				existing.MapIds = incoming.MapIds;
+				existing.StartGapSeconds = incoming.StartGapSeconds;
+				existing.CountdownSeconds = incoming.CountdownSeconds;
+				existing.RacersSeeEachOther = incoming.RacersSeeEachOther;
+				if (incoming.Status is EventStatus.Draft or EventStatus.Registration or EventStatus.Closed) existing.Status = incoming.Status;
+			}
+			SaveLocked();
+			return existing;
 		}
 	}
 
@@ -64,9 +175,16 @@ public sealed class EventStore
 	{
 		lock (_gate)
 		{
-			var removed = _events.RemoveAll(e => e.Id == id) > 0;
-			if (removed) _file.Save(new EventFile { Events = _events });
+			var removed = _events.RemoveAll(e => e.Id == id && e.Status != EventStatus.Live) > 0;
+			if (removed) SaveLocked();
 			return removed;
 		}
 	}
+
+	public void Save()
+	{
+		lock (_gate) SaveLocked();
+	}
+
+	private void SaveLocked() => _file.Save(new EventFile { Events = _events });
 }

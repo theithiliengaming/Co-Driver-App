@@ -9,6 +9,7 @@ public sealed class Racer
 	public string Uuid { get; set; } = "";
 	public string RsiHandle { get; set; } = "";
 	public string DisplayName { get; set; } = "";
+	public string DiscordHandle { get; set; } = "";
 	/// <summary>The member id from the website, so the site can find a racer again.</summary>
 	public string? WebsiteMemberId { get; set; }
 	public string KeySalt { get; set; } = "";
@@ -120,6 +121,17 @@ public sealed class RacerRegistry
 			racer.Enabled = enabled;
 			SaveLocked();
 			Changed?.Invoke(racer);
+			return true;
+		}
+	}
+
+	public bool SetDiscord(string uuid, string discordHandle)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
+			racer.DiscordHandle = discordHandle.Trim();
+			SaveLocked();
 			return true;
 		}
 	}

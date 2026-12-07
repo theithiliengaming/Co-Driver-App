@@ -12,13 +12,22 @@ namespace Uplink.Core.Races;
 /// and stops when a racer passes the map's last gate, having passed every gate before it in order.
 /// A map with one gate is a point-to-point sprint to that gate.
 /// </summary>
-public sealed class Race(string lobbyId)
+public sealed class Race(string groupId, string lobbyId)
 {
+	/// <summary>The race group racers follow (race/g/&lt;group&gt;/state). For a lobby race or a point-to-point
+	/// event it is the lobby's id; in a staggered event each driver has a group of their own.</summary>
+	public string GroupId { get; } = groupId;
 	public string LobbyId { get; } = lobbyId;
+	/// <summary>Racers may confirm ready right up to their start (staggered events).</summary>
+	public bool ReadyAnyTime { get; private set; }
 	public string RaceId { get; private set; } = "";
 	public long Generation { get; private set; }
 	public RacePhase Phase { get; private set; } = RacePhase.Idle;
 	public DateTime? StartsUtc { get; private set; }
+	/// <summary>The start this group is armed for, before its countdown is shown (staggered events).</summary>
+	public DateTime? PlannedStartUtc { get; private set; }
+	/// <summary>How long before the start the countdown is shown.</summary>
+	public TimeSpan CountdownLead { get; private set; } = TimeSpan.FromSeconds(30);
 	public DateTime? EndedUtc { get; private set; }
 	public string? MatchName { get; private set; }
 	public HeldMap? Map { get; private set; }
@@ -35,12 +44,13 @@ public sealed class Race(string lobbyId)
 	public IReadOnlyList<string> Field => _field;
 	public IReadOnlyDictionary<string, List<DateTime>> Splits => _splits;
 
-	public string? Prepare(IEnumerable<string> racers, string? matchName, HeldMap? map, DateTime nowUtc)
+	public string? Prepare(IEnumerable<string> racers, string? matchName, HeldMap? map, DateTime nowUtc, bool readyAnyTime = false, string? raceId = null)
 	{
 		if (Phase is RacePhase.CountingDown or RacePhase.Running) return "a race is under way - finish or reset it first";
 		Clear();
 		Generation++;
-		RaceId = $"{nowUtc:yyyyMMdd-HHmmss}-{LobbyId[..6]}";
+		ReadyAnyTime = readyAnyTime;
+		RaceId = raceId ?? $"{nowUtc:yyyyMMdd-HHmmss}-{LobbyId[..6]}";
 		Phase = RacePhase.Preparing;
 		MatchName = string.IsNullOrWhiteSpace(matchName) ? "Race" : matchName.Trim();
 		Map = map;
@@ -57,8 +67,9 @@ public sealed class Race(string lobbyId)
 	public string? Ready(string uuid, long generation, bool ready)
 	{
 		if (generation != Generation) return "that was for another race";
-		if (!RacePhases.CollectsReadiness(Phase)) return "this race is not taking confirmations now";
-		if (!_states.ContainsKey(uuid)) return "you are not in this race";
+		if (!RacePhases.CollectsReadiness(Phase, ReadyAnyTime) || Phase == RacePhase.Running) return "this race is not taking confirmations now";
+		if (!_states.TryGetValue(uuid, out var current)) return "you are not in this race";
+		if (current is not (RacerRaceState.Entered or RacerRaceState.Ready)) return "your standing is already decided";
 		if (ready)
 		{
 			_awaiting.Remove(uuid);
@@ -72,25 +83,62 @@ public sealed class Race(string lobbyId)
 		return null;
 	}
 
-	public string? Countdown(double seconds, DateTime nowUtc)
+	public string? Countdown(double seconds, DateTime nowUtc) => ScheduleStart(nowUtc.AddSeconds(Math.Clamp(seconds, 3, 120)), nowUtc);
+
+	/// <summary>
+	/// Sets the start. Without ready-any-time, whoever has not confirmed by now does not start. With it
+	/// (staggered events), confirmations are taken until the start itself, and decided then.
+	/// </summary>
+	public string? ScheduleStart(DateTime startUtc, DateTime nowUtc)
 	{
 		if (Phase != RacePhase.Preparing && Phase != RacePhase.Armed) return "prepare the race first";
-		var ready = _field.Where(u => _states[u] == RacerRaceState.Ready).ToList();
-		if (ready.Count == 0) return "nobody has confirmed ready yet";
-		foreach (var uuid in _field.Where(u => _states[u] != RacerRaceState.Ready).ToList())
-			_states[uuid] = RacerRaceState.DidNotStart;
-		_awaiting.Clear();
-		StartsUtc = nowUtc.AddSeconds(Math.Clamp(seconds, 3, 120));
+		if (startUtc < nowUtc) return "the start is in the past";
+		if (!ReadyAnyTime)
+		{
+			var ready = _field.Where(u => _states[u] == RacerRaceState.Ready).ToList();
+			if (ready.Count == 0) return "nobody has confirmed ready yet";
+			foreach (var uuid in _field.Where(u => _states[u] != RacerRaceState.Ready).ToList())
+				_states[uuid] = RacerRaceState.DidNotStart;
+			_awaiting.Clear();
+		}
+		StartsUtc = startUtc;
 		Phase = RacePhase.CountingDown;
 		return null;
 	}
 
+	/// <summary>
+	/// Arms the group for a start: it waits (phase Armed, still taking confirmations) and shows its
+	/// countdown only for the last <paramref name="countdownLead"/> before the start. A point-to-point
+	/// start whose countdown begins now goes straight to counting down.
+	/// </summary>
+	public string? ArmStart(DateTime startUtc, TimeSpan countdownLead, DateTime nowUtc)
+	{
+		if (Phase != RacePhase.Preparing && Phase != RacePhase.Armed) return "prepare the race first";
+		if (startUtc < nowUtc) return "the start is in the past";
+		PlannedStartUtc = startUtc;
+		CountdownLead = countdownLead;
+		Phase = RacePhase.Armed;
+		Tick(nowUtc);
+		return null;
+	}
+
+	public TimeSpan? UntilStart(DateTime nowUtc) => (StartsUtc ?? PlannedStartUtc) is { } s ? s - nowUtc : null;
+
 	/// <summary>Moves the clock on. True when something changed that racers should hear about.</summary>
 	public bool Tick(DateTime nowUtc)
 	{
+		if (Phase == RacePhase.Armed && PlannedStartUtc is { } planned && nowUtc >= planned - CountdownLead)
+		{
+			Phase = RacePhase.CountingDown;
+			StartsUtc = planned;
+			return true;
+		}
 		if (Phase == RacePhase.CountingDown && StartsUtc is { } start && nowUtc >= start)
 		{
 			Phase = RacePhase.Running;
+			foreach (var uuid in _field.Where(u => _states[u] is RacerRaceState.Entered).ToList())
+				_states[uuid] = RacerRaceState.DidNotStart;
+			_awaiting.Clear();
 			foreach (var uuid in _field.Where(u => _states[u] == RacerRaceState.Ready).ToList())
 			{
 				_states[uuid] = RacerRaceState.Racing;
@@ -137,7 +185,12 @@ public sealed class Race(string lobbyId)
 
 	public string? Finish(DateTime nowUtc)
 	{
-		if (Phase is not (RacePhase.Running or RacePhase.CountingDown)) return "no race is running";
+		if (Phase is RacePhase.CountingDown or RacePhase.Preparing or RacePhase.Armed)
+		{
+			foreach (var uuid in _field.Where(u => _states[u] is RacerRaceState.Entered or RacerRaceState.Ready).ToList())
+				_states[uuid] = RacerRaceState.DidNotStart;
+		}
+		if (Phase is not (RacePhase.Running or RacePhase.CountingDown or RacePhase.Preparing or RacePhase.Armed)) return "no race is running";
 		Phase = RacePhase.Ended;
 		EndedUtc = nowUtc;
 		return null;
@@ -152,7 +205,7 @@ public sealed class Race(string lobbyId)
 
 	public RaceState ToWire(bool collectsRuns, DateTime nowUtc) => new()
 	{
-		GroupId = LobbyId,
+		GroupId = GroupId,
 		Phase = Phase,
 		Generation = Generation,
 		StartsAtUtcMicros = StartsUtc is { } s ? ProtocolTime.ToMicros(s) : null,
@@ -164,7 +217,7 @@ public sealed class Race(string lobbyId)
 		Field = _field.ToList(),
 		Standings = _field.Select(u => new RacerStanding { Uuid = u, State = _states[u], Source = StateSource.System }).ToList(),
 		CollectsRuns = collectsRuns,
-		ReadyAnyTime = false,
+		ReadyAnyTime = ReadyAnyTime,
 		SentUtcMicros = ProtocolTime.ToMicros(nowUtc)
 	};
 
@@ -177,6 +230,7 @@ public sealed class Race(string lobbyId)
 		_last.Clear();
 		_splits.Clear();
 		StartsUtc = null;
+		PlannedStartUtc = null;
 		EndedUtc = null;
 		MatchName = null;
 		Map = null;

@@ -190,6 +190,112 @@ Check(board.EnumerateArray().Any(r => r.GetProperty("rsiHandle").GetString() == 
 var tracks = await http.GetFromJsonAsync<JsonElement>("api/tracks");
 Check(tracks.GetArrayLength() >= 1, $"tracks listed publicly ({tracks.GetArrayLength()})");
 
+Console.WriteLine("== events: staggered (WRC-style) start");
+async Task<JsonElement> Admin(HttpMethod method, string path, object? body = null)
+{
+	var request = new HttpRequestMessage(method, "api/admin/" + path);
+	if (body != null) request.Content = JsonContent.Create(body);
+	request.Headers.Add("X-Api-Key", adminKey);
+	var response = await http.SendAsync(request);
+	var text = await response.Content.ReadAsStringAsync();
+	return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+}
+bool Ok(JsonElement e) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("ok", out var ok) && ok.GetBoolean();
+string Said(JsonElement e) => e.TryGetProperty("message", out var m) ? m.GetString()! : e.TryGetProperty("error", out var x) ? x.GetString()! : e.ToString();
+
+var leadNotices = new List<string>();
+var guestNotices = new List<string>();
+lead.NoticeReceived += n => { lock (leadNotices) leadNotices.Add(n.Text); };
+guest.NoticeReceived += n => { lock (guestNotices) guestNotices.Add(n.Text); };
+
+async Task<string> MakeEvent(string name, string type, int gap)
+{
+	var made = await Admin(HttpMethod.Post, "events", new { name, type, status = "Registration", trackId = daymar.Id, startGapSeconds = gap, countdownSeconds = 3, seriesId = "e2e-" + suffix, startsUtc = DateTime.UtcNow, vehicle = "Tumbril Cyclone" });
+	var id = made.GetProperty("id").GetString()!;
+	Check(made.GetProperty("registrationOpen").GetBoolean(), $"{type} event created with registration open");
+	foreach (var (handle, discord) in new[] { ($"Lead_{suffix}", "lead#0001"), ($"Guest_{suffix}", "guest#0002") })
+	{
+		var reg = await Admin(HttpMethod.Post, $"events/{id}/register", new { memberId = "wix-" + handle, rsiHandle = handle, discordHandle = discord });
+		Check(Ok(reg), $"{handle} registered with RSI and Discord handles ({Said(reg)})");
+	}
+	return id;
+}
+
+var staggered = await MakeEvent("Enduro Stage 1", "Staggered", 4);
+var publicList = await http.GetFromJsonAsync<JsonElement>($"api/events/{staggered}/entries");
+Check(publicList.GetArrayLength() == 2, "the website shows the start list");
+var order = await Admin(HttpMethod.Post, $"events/{staggered}/start-order", new { order = new[] { $"Guest_{suffix}", $"Lead_{suffix}" } });
+Check(Ok(order), "officials reorder the start list (guest first)");
+var prep = await Admin(HttpMethod.Post, $"events/{staggered}/prepare");
+Check(Ok(prep), $"event prepared ({Said(prep)})");
+await Eventually(() => lead.Membership?.EventMatch == "Enduro Stage 1" ? "y" : null, "lead's app linked to the event");
+await Eventually(() => guest.Race?.GroupId != null && guest.Race.GroupId != lead.Race?.GroupId && lead.Race?.Phase == RacePhase.Preparing ? "y" : null, "each driver in their own start group");
+Check(guest.Membership!.EventMatch == "Enduro Stage 1" && guest.Race!.GroupId != lead.Race!.GroupId, "both apps switch to the event, each following their own start group");
+
+var liveBoard = await Admin(HttpMethod.Get, $"events/{staggered}/live");
+Check(liveBoard.GetProperty("data").GetProperty("summary").GetProperty("ready").GetInt32() == 0, "live board: nobody ready yet");
+await lead.ConfirmReadyAsync(true);
+await guest.ConfirmReadyAsync(true);
+await Task.Delay(700);
+liveBoard = await Admin(HttpMethod.Get, $"events/{staggered}/live");
+Check(liveBoard.GetProperty("data").GetProperty("summary").GetProperty("ready").GetInt32() == 2, "live board: both drivers show ready");
+
+var started = await Admin(HttpMethod.Post, $"events/{staggered}/start", new { firstStartUtc = DateTime.UtcNow.AddSeconds(4) });
+Check(Ok(started), $"start set ({Said(started)})");
+await Eventually(() => lead.Race?.Phase == RacePhase.Armed ? "y" : null, "second driver waits armed");
+await Eventually(() => { lock (leadNotices) return leadNotices.Any(n => n.StartsWith("Start #2")) ? "y" : null; }, "second driver told their start position", 6);
+Check(true, "second driver sees their start position on the HUD");
+var guestStart = await Eventually(() => guest.Race is { Phase: RacePhase.Running } r ? r : null, "first driver starts", 15);
+await Eventually(() => { lock (leadNotices) return leadNotices.Any(n => n.StartsWith("STANDBY")) ? "y" : null; }, "STANDBY for the next driver", 5);
+Check(true, "next driver gets STANDBY when the one ahead goes");
+Check(lead.Race!.Phase is RacePhase.Armed or RacePhase.CountingDown, $"second driver has not started yet ({lead.Race.Phase})");
+var flyGuest = Fly(guest, 1.0);
+var leadStart = await Eventually(() => lead.Race is { Phase: RacePhase.Running } r ? r : null, "second driver starts", 15);
+var gapSeconds = (ProtocolTime.FromMicros(leadStart.StartsAtUtcMicros!.Value) - ProtocolTime.FromMicros(guestStart.StartsAtUtcMicros!.Value)).TotalSeconds;
+Check(Math.Abs(gapSeconds - 4) < 0.01, $"starts are one gap apart ({gapSeconds:0.000} s)");
+await Task.WhenAll(flyGuest, Fly(lead, 2.0));
+lock (guestNotices) Check(guestNotices.Any(n => n.StartsWith("GO")), "drivers get GO on their HUD");
+
+var stagResult = await Eventually(() =>
+{
+	var r = http.GetAsync($"api/events/{staggered}/results").Result;
+	return r.IsSuccessStatusCode ? r.Content.ReadFromJsonAsync<JsonElement>().Result.ToString() : null;
+}, "event result stored when the last driver finishes", 15);
+var stag = JsonDocument.Parse(stagResult).RootElement;
+var sEntries = stag.GetProperty("entries");
+var gMs = sEntries.EnumerateArray().First(e => e.GetProperty("rsiHandle").GetString() == $"Guest_{suffix}").GetProperty("elapsedMs").GetInt64();
+var lMs = sEntries.EnumerateArray().First(e => e.GetProperty("rsiHandle").GetString() == $"Lead_{suffix}").GetProperty("elapsedMs").GetInt64();
+Check(stag.GetProperty("format").GetString() == "Staggered" && sEntries[0].GetProperty("rsiHandle").GetString() == $"Guest_{suffix}",
+	"staggered result: fastest driver first");
+Check(gMs is > 500 and < 2500 && lMs is > 1500 and < 3500, $"each driver timed from their own start: {gMs} ms and {lMs} ms (not from the first start)");
+
+Console.WriteLine("== events: point-to-point (everyone starts together)");
+var p2p = await MakeEvent("Daymar Rally", "PointToPoint", 60);
+Check(Ok(await Admin(HttpMethod.Post, $"events/{p2p}/prepare")), "point-to-point event prepared");
+await Eventually(() => lead.Membership?.EventMatch == "Daymar Rally" && lead.Race?.Phase == RacePhase.Preparing && guest.Race?.Phase == RacePhase.Preparing ? "y" : null, "both apps linked to the new event");
+Check(lead.Race!.GroupId == guest.Race!.GroupId, "everyone follows one race group");
+await lead.ConfirmReadyAsync(true);
+await guest.ConfirmReadyAsync(true);
+await Task.Delay(500);
+var p2pStart = await Admin(HttpMethod.Post, $"events/{p2p}/start");
+Check(Ok(p2pStart), $"start pressed ({Said(p2pStart)})");
+var countdown = await Eventually(() => lead.Race is { Phase: RacePhase.CountingDown } r ? r : null, "countdown shown", 5);
+await Eventually(() => lead.Race?.Phase == RacePhase.Running && guest.Race?.Phase == RacePhase.Running ? "y" : null, "everyone gets GO", 10);
+Check(lead.Race!.StartsAtUtcMicros == guest.Race!.StartsAtUtcMicros, "one start time for everyone");
+await Task.WhenAll(Fly(lead, 1.0), Fly(guest, 2.0));
+var p2pResult = await Eventually(() =>
+{
+	var r = http.GetAsync($"api/events/{p2p}/results").Result;
+	return r.IsSuccessStatusCode ? r.Content.ReadFromJsonAsync<JsonElement>().Result.ToString() : null;
+}, "point-to-point result stored", 15);
+var pr = JsonDocument.Parse(p2pResult).RootElement;
+Check(pr.GetProperty("format").GetString() == "PointToPoint" && pr.GetProperty("entries")[0].GetProperty("rsiHandle").GetString() == $"Lead_{suffix}", "point-to-point result: fastest first");
+
+var series = await http.GetFromJsonAsync<JsonElement>($"api/series/e2e-{suffix}");
+var rows = series.GetProperty("standings");
+Check(series.GetProperty("events").GetArrayLength() == 2 && rows.GetArrayLength() == 2 && rows[0].GetProperty("eventsFinished").GetInt32() == 2,
+	$"season standings add up both events (leader {rows[0].GetProperty("rsiHandle").GetString()}, {rows[0].GetProperty("totalMs").GetInt64()} ms)");
+
 Console.WriteLine("== permissions");
 var spy = new MqttClientFactory().CreateMqttClient();
 await spy.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer(host, port).WithClientId(spyCred.Uuid).WithCredentials(spyCred.Uuid, spyCred.Key)

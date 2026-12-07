@@ -1,25 +1,31 @@
 using System.Security.Cryptography;
 using System.Text;
-using Uplink.Protocol;
 using Uplink.Core.Broker;
 using Uplink.Core.Events;
 using Uplink.Core.Maps;
 using Uplink.Core.Racers;
 using Uplink.Core.Standings;
+using Uplink.Protocol;
 
 namespace Uplink.Core.Api;
 
 /// <summary>
 /// The HTTPS API the Interstellar website calls.
 ///
-/// Public (a browser may call these directly): core info, tracks, events, results, leaderboards, live feed.
-/// Admin (the website's backend only, with header X-Api-Key): register racers and issue pairing
-/// strings, rotate or disable keys, create events, hide results, reload maps, see who is online.
-/// The admin key must never be put in page code a visitor can read - keep it in the website's secrets.
+/// Public (a browser may call these directly): core info, tracks, events and their start lists,
+/// results, leaderboards, season standings, live feed.
+/// Admin (the website's backend only, with header X-Api-Key): racers and pairing strings, creating and
+/// running events (registration, start list, prepare, start, finish, DNF and penalties, live board),
+/// hiding results, reloading tracks, who is online. The admin key must never be put in page code a
+/// visitor can read - keep it in the website's secrets.
 /// </summary>
 public static class WebsiteApi
 {
 	public sealed record RegisterRequest(string RsiHandle, string? DisplayName, string? MemberId);
+	public sealed record EventRegistration(string MemberId, string RsiHandle, string DiscordHandle, string? DisplayName);
+	public sealed record StartOrderRequest(List<string>? Order, bool Shuffle);
+	public sealed record StartRequest(DateTime? FirstStartUtc);
+	public sealed record RulingRequest(string Driver, RacerRaceState? State, double? PenaltySeconds, string? Reason);
 	public sealed record PairingResponse(string Uuid, string RsiHandle, string DisplayName, string Pairing, string Note);
 
 	public static void Map(WebApplication app)
@@ -48,28 +54,46 @@ public static class WebsiteApi
 		api.MapGet("/tracks/{id:guid}/package", (Guid id, MapLibrary maps) =>
 			maps.Find(id) is { Lobby: null } m ? Results.File(m.Package, "application/zip", $"{Safe(m.Map.Name)}.zip") : Results.NotFound());
 
-		api.MapGet("/events", (EventStore events) => Results.Ok(events.List(includeUnpublished: false)));
+		api.MapGet("/events", (EventStore events, MapLibrary maps) => Results.Ok(events.List(includeUnpublished: false).Select(e => EventJson(e, maps))));
 
-		api.MapGet("/events/{id}", (string id, EventStore events) =>
-			events.Find(id) is { Published: true } e ? Results.Ok(e) : Results.NotFound());
+		api.MapGet("/events/{id}", (string id, EventStore events, MapLibrary maps) =>
+			events.Find(id) is { Published: true } e ? Results.Ok(EventJson(e, maps)) : Results.NotFound());
+
+		api.MapGet("/events/{id}/entries", (string id, EventStore events) =>
+			events.Find(id) is { Published: true } e
+				? Results.Ok(e.StartList().Select((x, i) => new { order = x.StartOrder ?? i + 1, x.RsiHandle, x.DisplayName, x.RegisteredUtc }))
+				: Results.NotFound());
+
+		api.MapGet("/events/{id}/results", (string id, EventStore events, ResultStore results) =>
+			events.Find(id) is { ResultRaceId: { } raceId } && results.Find(raceId) is { Public: true } r ? Results.Ok(PublicResult(r)) : Results.NotFound());
 
 		api.MapGet("/results", (ResultStore results, int? limit, string? eventId, Guid? trackId) =>
-			Results.Ok(results.Recent(limit ?? 20, eventId, trackId)));
+			Results.Ok(results.Recent(limit ?? 20, eventId, trackId).Select(PublicResult)));
 
 		api.MapGet("/results/{raceId}", (string raceId, ResultStore results) =>
-			results.Find(raceId) is { Public: true } r ? Results.Ok(r) : Results.NotFound());
+			results.Find(raceId) is { Public: true } r ? Results.Ok(PublicResult(r)) : Results.NotFound());
 
 		api.MapGet("/leaderboard/{trackId:guid}", (Guid trackId, ResultStore results, int? limit, string? eventId) =>
 			Results.Ok(results.Leaderboard(trackId, limit ?? 50, eventId)));
 
+		api.MapGet("/series/{seriesId}", (string seriesId, ResultStore results) =>
+		{
+			var (events, rows) = results.Series(seriesId);
+			return Results.Ok(new
+			{
+				seriesId,
+				events = events.Select(e => new { e.EventId, e.Name, e.MapName, e.StartUtc }),
+				standings = rows
+			});
+		});
+
 		api.MapGet("/live", (CoreHub hub) => Results.Ok(hub.Lobbies
-			.Where(x => x.Lobby.LiveView == LobbyLiveView.Everyone && x.Lobby.PublishConsent)
-			.Select(x => new { lobbyId = x.Lobby.Id, name = x.Lobby.Name, phase = x.Race.Phase.ToString(), race = x.Race.MatchName, trackId = x.Race.MapId })));
+			.Where(x => hub.PublicLive(x.Lobby.Id, out _))
+			.Select(x => new { lobbyId = x.Lobby.Id, name = x.Lobby.Name, eventId = x.Lobby.EventId, phase = x.Race.Phase.ToString(), race = x.Race.MatchName, trackId = x.Race.MapId })));
 
 		api.MapGet("/live/{lobbyId}", async (string lobbyId, CoreHub hub, LiveFeed feed, HttpContext http) =>
 		{
-			var lobby = hub.Lobbies.FirstOrDefault(x => x.Lobby.Id == lobbyId).Lobby;
-			if (lobby == null || lobby.LiveView != LobbyLiveView.Everyone || !lobby.PublishConsent)
+			if (!hub.PublicLive(lobbyId, out _))
 			{
 				http.Response.StatusCode = 404;
 				return;
@@ -110,16 +134,43 @@ public static class WebsiteApi
 
 		admin.MapGet("/lobbies", (CoreHub hub) => Results.Ok(hub.Lobbies.Select(x => new { x.Lobby, race = x.Race })));
 
-		admin.MapGet("/events", (EventStore events) => Results.Ok(events.List(includeUnpublished: true)));
+		// events: set up
+		admin.MapGet("/events", (EventStore events, MapLibrary maps) => Results.Ok(events.List(includeUnpublished: true).Select(e => EventJson(e, maps, admin: true))));
 
-		admin.MapPost("/events", (RaceEvent body, EventStore events) =>
+		admin.MapGet("/events/{id}", (string id, EventStore events, MapLibrary maps) =>
+			events.Find(id) is { } e ? Results.Ok(EventJson(e, maps, admin: true)) : Results.NotFound());
+
+		admin.MapPost("/events", (RaceEvent body, EventStore events, MapLibrary maps) =>
 		{
 			if (string.IsNullOrWhiteSpace(body.Name)) return Results.BadRequest(new { error = "an event needs a name" });
-			return Results.Ok(events.Upsert(body));
+			if (body.Track is { } t && maps.Find(t) is not { Lobby: null }) return Results.BadRequest(new { error = "that track is not on the Core" });
+			if (body.StartGapSeconds is < 1 or > 3600) return Results.BadRequest(new { error = "the start gap is 1 to 3600 seconds" });
+			return Results.Ok(EventJson(events.Upsert(body), maps, admin: true));
 		});
 
-		admin.MapDelete("/events/{id}", (string id, EventStore events) => events.Delete(id) ? Results.Ok() : Results.NotFound());
+		admin.MapDelete("/events/{id}", (string id, EventStore events) => events.Delete(id) ? Results.Ok() : Results.BadRequest(new { error = "no such event, or it is running" }));
 
+		// events: entries
+		admin.MapPost("/events/{id}/register", (string id, EventRegistration body, CoreHub hub) =>
+			Answer(hub.RegisterForEvent(id, body.MemberId, body.RsiHandle, body.DiscordHandle, body.DisplayName)));
+
+		admin.MapPost("/events/{id}/withdraw/{uuid}", (string id, string uuid, CoreHub hub) => Answer(hub.Withdraw(id, uuid)));
+
+		admin.MapPost("/events/{id}/start-order", (string id, StartOrderRequest body, CoreHub hub) => Answer(hub.SetStartOrder(id, body.Order, body.Shuffle)));
+
+		// events: race day
+		admin.MapPost("/events/{id}/prepare", (string id, CoreHub hub) => Answer(hub.PrepareEvent(id)));
+
+		admin.MapPost("/events/{id}/start", (string id, StartRequest? body, CoreHub hub) => Answer(hub.StartEvent(id, body?.FirstStartUtc)));
+
+		admin.MapPost("/events/{id}/finish", (string id, CoreHub hub) => Answer(hub.FinishEvent(id)));
+
+		admin.MapPost("/events/{id}/ruling", (string id, RulingRequest body, CoreHub hub) =>
+			Answer(hub.RuleOnDriver(id, body.Driver, body.State, body.PenaltySeconds, body.Reason)));
+
+		admin.MapGet("/events/{id}/live", (string id, CoreHub hub) => Answer(hub.LiveBoard(id)));
+
+		// results and tracks
 		admin.MapGet("/results", (ResultStore results, int? limit) => Results.Ok(results.Recent(limit ?? 100, includePrivate: true)));
 
 		admin.MapPost("/results/{raceId}/visibility", (string raceId, bool isPublic, ResultStore results) =>
@@ -132,10 +183,42 @@ public static class WebsiteApi
 		});
 	}
 
+	private static IResult Answer(AdminOutcome outcome) =>
+		outcome.Ok ? Results.Ok(new { ok = true, message = outcome.Message, data = outcome.Data }) : Results.BadRequest(new { ok = false, error = outcome.Message });
+
 	private static PairingResponse Pairing(Registration r) => new(r.Racer.Uuid, r.Racer.RsiHandle, r.Racer.DisplayName, r.Pairing,
 		"Shown once. Paste it into Uplink under SETUP. Treat it like a password; a new one replaces it.");
 
-	private static object RacerJson(Racer r) => new { r.Uuid, r.RsiHandle, r.DisplayName, r.WebsiteMemberId, r.Enabled, r.CreatedUtc, r.LastSeenUtc, r.LastVersion };
+	private static object RacerJson(Racer r) => new { r.Uuid, r.RsiHandle, r.DisplayName, r.DiscordHandle, r.WebsiteMemberId, r.Enabled, r.CreatedUtc, r.LastSeenUtc, r.LastVersion };
+
+	private static object EventJson(RaceEvent e, MapLibrary maps, bool admin = false)
+	{
+		var track = e.Track is { } t ? maps.Find(t) : null;
+		return new
+		{
+			e.Id, e.Name, e.Description,
+			type = e.Type.ToString(),
+			status = e.Status.ToString(),
+			e.StartsUtc, e.EndsUtc, e.System,
+			trackId = e.Track,
+			trackName = track?.Map.Name,
+			trackLocation = track?.Map.Location,
+			checkpoints = track?.Gates().Count,
+			e.StartGapSeconds, e.CountdownSeconds, e.Vehicle, e.MaxEntrants, e.RacersSeeEachOther, e.SeriesId,
+			e.SignupUrl, e.StreamUrl, e.FirstStartUtc,
+			entrants = e.Field.Count(),
+			registrationOpen = e.Status == EventStatus.Registration,
+			resultsId = e.ResultRaceId,
+			entries = admin ? e.StartList().Select(x => new { x.StartOrder, x.Uuid, x.RsiHandle, x.DiscordHandle, x.RegisteredUtc, x.PenaltyMs, x.PenaltyReason }) : null
+		};
+	}
+
+	/// <summary>Results as the public sees them: no account ids or Discord handles.</summary>
+	private static object PublicResult(RaceResult r) => new
+	{
+		r.RaceId, r.EventId, r.SeriesId, r.Format, r.Name, r.MapId, r.MapName, r.Location, r.GateCount, r.StartUtc, r.EndUtc,
+		entries = r.Entries.Select(e => new { e.Position, e.RsiHandle, e.DisplayName, e.Outcome, e.ElapsedMs, e.SplitsMs, e.PenaltyMs, e.PenaltyReason, e.StartOrder, e.StartUtc })
+	};
 
 	private static object TrackJson(HeldMap m) => new
 	{

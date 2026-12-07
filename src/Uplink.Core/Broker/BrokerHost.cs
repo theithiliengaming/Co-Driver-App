@@ -138,7 +138,7 @@ public sealed class BrokerHost : IHostedService
 			allowed = parts.Length == 4 && parts[0] == "race" && Topics.IsValidScopeId(parts[2]) && (parts[1], parts[3]) switch
 			{
 				("p", "positions") => _hub.MayWatch(uuid, parts[2]),
-				("g", "state") => _hub.InLobby(uuid, parts[2]),
+				("g", "state") => _hub.MayFollow(uuid, parts[2]),
 				_ => false
 			};
 		}

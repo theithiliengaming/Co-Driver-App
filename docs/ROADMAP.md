@@ -8,6 +8,10 @@
 * **Uplink Core**: broker, sign-in, permissions, lobbies, races with gate timing, tracks and map sharing,
   results, leaderboards, events, website API, live feed. 29-check end-to-end test runs in CI.
 * VPS installer, Wix Velo code, live radar embed (first pass).
+* **Events (Core 0.2)**: staggered (WRC-style) and point-to-point formats, website registration with
+  RSI + Discord handles, start list ordering and draw, Prepare / ready board / Start Race, HUD notices
+  (start position, STANDBY, 30 s, 10 s, GO), DNF and penalties, season standings. Officials' guide:
+  `docs/EVENTS.md`. Wix pages: Event Control, Events, Season standings.
 
 ## Next, in order
 
@@ -19,7 +23,8 @@
 
 ### 2. Website (you, or Claude through the Wix connection)
 1. Secrets Manager: `UPLINK_ADMIN_KEY`. Backend module `backend/uplink.web.js`.
-2. Pages: Connect to Uplink (members), Results, Leaderboards, Events, Live radar embed.
+2. Pages: Connect to Uplink (members), Results, Leaderboards, Events (with registration), Event
+   Control (officials), Season standings, Live radar embed.
 
 ### 3. Branding assets (you supply, Claude wires in)
 Uplink app icon (`.ico`), and website/GitHub images — see `docs/BRAND-ASSETS.md`.
@@ -36,8 +41,8 @@ Uplink app icon (`.ico`), and website/GitHub images — see `docs/BRAND-ASSETS.m
 3. Fix the data issues listed below.
 
 ### 6. Event features
-Collect recordings after races and serve replays; full 3D radar on the website; organised-event
-operator console, notices and penalties; rally crew and requests.
+Practice mode for event formats (details to confirm); keep race state across Core restarts; collect
+recordings after races and serve replays; full 3D radar on the website; rally crew and requests.
 
 ### 7. Hardening
 Move results to a database once they grow; automated backups of `data/`; rewrite the app's screens as

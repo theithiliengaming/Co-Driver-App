@@ -1,11 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Uplink.Protocol;
+using Uplink.Core.Events;
 using Uplink.Core.Lobbies;
 using Uplink.Core.Maps;
 using Uplink.Core.Racers;
 using Uplink.Core.Races;
 using Uplink.Core.Standings;
+using Uplink.Protocol;
 
 namespace Uplink.Core;
 
@@ -15,37 +16,52 @@ public sealed record Outbound(string Topic, byte[] Payload, bool Retain, bool Re
 /// <summary>A racer the Core is talking to right now.</summary>
 public sealed record Presence(string Uuid, string DisplayName, string? Version, RacerActivity Activity, string? Container, DateTime SinceUtc, DateTime LastHeardUtc);
 
+/// <summary>What an admin action on an event did.</summary>
+public sealed record AdminOutcome(bool Ok, string Message, object? Data = null)
+{
+	public static AdminOutcome Fail(string why) => new(false, why);
+}
+
+/// <summary>One driver's line on the officials' live board.</summary>
+public sealed record LiveEntry(int Order, string Uuid, string RsiHandle, string DiscordHandle, string GroupId, DateTime? StartUtc,
+	string State, int CheckpointsPassed, int Checkpoints, long? ElapsedMs, long PenaltyMs, bool Online, DateTime? LastHeardUtc, string? Container);
+
 /// <summary>
 /// The Core's brain. Every message from a racer comes through here, under one lock, and every
 /// answer goes back out through <see cref="Send"/> after the lock is released. One lock is plenty:
-/// the work per message is small, and it keeps lobbies, races and memberships consistent.
+/// the work per message is small, and it keeps lobbies, events, races and memberships consistent.
+///
+/// Races are kept per race group. A lobby race or a point-to-point event has one group (the lobby's
+/// id) that every racer follows; a staggered event gives each driver a group of their own, so each
+/// driver's app counts down to their own start and is timed from it.
 /// </summary>
 public sealed class CoreHub
 {
-	public const string Version = "Uplink Core 0.1.0";
+	public const string Version = "Uplink Core 0.2.0";
 
 	private readonly object _gate = new();
-	private readonly CoreOptions _options;
 	private readonly RacerRegistry _racers;
 	private readonly LobbyStore _lobbies;
 	private readonly MapLibrary _maps;
 	private readonly ResultStore _results;
+	private readonly EventStore _events;
 	private readonly ILogger<CoreHub> _log;
 	private readonly TimeProvider _time;
 	private readonly Dictionary<string, Race> _races = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, Presence> _online = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, Dictionary<string, PositionUpdate>> _latest = new(StringComparer.Ordinal);
-	private readonly Dictionary<string, long> _lastRevisionSent = new(StringComparer.Ordinal);
 	private long _revision;
 	private long _controlGeneration;
+	private readonly Dictionary<string, (DateTime At, string Key)> _lastNotice = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _noticesSent = new(StringComparer.Ordinal);
 
-	public CoreHub(CoreOptions options, RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, ILogger<CoreHub> log, TimeProvider? time = null)
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
-		_options = options;
 		_racers = racers;
 		_lobbies = lobbies;
 		_maps = maps;
 		_results = results;
+		_events = events;
 		_log = log;
 		_time = time ?? TimeProvider.System;
 		_maps.CoreMapsChanged += () => Send(RefreshEveryoneOnline());
@@ -58,7 +74,7 @@ public sealed class CoreHub
 	/// <summary>Each lobby's position frame, for the website's live feed.</summary>
 	public event Action<string, PositionFrame>? FrameReady;
 
-	/// <summary>Raised when a race ends and its result is stored.</summary>
+	/// <summary>Raised when a race or event ends and its result is stored.</summary>
 	public event Action<RaceResult>? RaceFinished;
 
 	private DateTime Now => _time.GetUtcNow().UtcDateTime;
@@ -69,11 +85,11 @@ public sealed class CoreHub
 	{
 		get
 		{
-			lock (_gate) return _lobbies.All.Select(l => (l, RaceOf(l.Id).ToWire(l.CollectRuns, Now))).ToList();
+			lock (_gate) return _lobbies.All.Select(l => (l, RaceOf(l.Id, l.Id).ToWire(l.CollectRuns, Now))).ToList();
 		}
 	}
 
-	// ---------------------------------------------------------------- connection
+	// ================================================================ connection
 
 	public void Connected(string uuid)
 	{
@@ -83,9 +99,8 @@ public sealed class CoreHub
 		{
 			var racer = _racers.Find(uuid);
 			_online[uuid] = new Presence(uuid, racer?.DisplayName ?? uuid, null, RacerActivity.Idle, null, Now, Now);
-			_lastRevisionSent.Remove(uuid);
 			outbound = RefreshMembership([uuid], force: true);
-			foreach (var lobby in _lobbies.Of(uuid)) outbound.Add(RaceStateMessage(lobby));
+			foreach (var lobby in _lobbies.Of(uuid)) outbound.Add(RaceStateMessage(lobby, RaceOf(lobby.GroupFor(uuid), lobby.Id)));
 		}
 		_log.LogInformation("{Racer} connected", Name(uuid));
 		Send(outbound);
@@ -101,7 +116,7 @@ public sealed class CoreHub
 		_log.LogInformation("{Racer} disconnected", Name(uuid));
 	}
 
-	// ---------------------------------------------------------------- inbound
+	// ================================================================ inbound
 
 	/// <summary>A message a racer published on racer/&lt;uuid&gt;/&lt;kind&gt;. The broker has already checked the uuid is theirs.</summary>
 	public void Inbound(string uuid, string kind, ReadOnlySpan<byte> payload)
@@ -157,17 +172,16 @@ public sealed class CoreHub
 		lock (_gate)
 		{
 			if (_online.TryGetValue(uuid, out var p)) _online[uuid] = p with { LastHeardUtc = Now, Container = update.Container ?? p.Container };
-			foreach (var lobby in _lobbies.Of(uuid))
+			foreach (var lobby in _lobbies.Of(uuid).ToList())
 			{
 				if (!MayPublish(lobby, uuid)) continue;
 				if (!_latest.TryGetValue(lobby.Id, out var latest)) _latest[lobby.Id] = latest = new(StringComparer.Ordinal);
 				latest[uuid] = update;
-				var race = RaceOf(lobby.Id);
+				var race = RaceOf(lobby.GroupFor(uuid), lobby.Id);
 				if (race.Observe(update, Now))
 				{
 					_log.LogInformation("{Racer} passed a gate in {Lobby}: {State}", Name(uuid), lobby.Name, race.States[uuid]);
-					if (race.EveryoneDone) outbound.AddRange(EndRace(lobby, race));
-					else outbound.Add(RaceStateMessage(lobby));
+					outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
 				}
 			}
 		}
@@ -181,10 +195,10 @@ public sealed class CoreHub
 		{
 			foreach (var lobby in _lobbies.Of(uuid))
 			{
-				var race = RaceOf(lobby.Id);
+				var race = RaceOf(lobby.GroupFor(uuid), lobby.Id);
 				if (race.Generation != ready.Generation) continue;
 				var problem = race.Ready(uuid, ready.Generation, ready.Ready);
-				if (problem == null) outbound.Add(RaceStateMessage(lobby));
+				if (problem == null) outbound.Add(RaceStateMessage(lobby, race));
 				else _log.LogDebug("ready from {Racer} ignored: {Problem}", Name(uuid), problem);
 			}
 		}
@@ -210,7 +224,7 @@ public sealed class CoreHub
 	private void MapUpload(string uuid, MapUpload upload)
 	{
 		var (answer, changed) = _maps.Receive(upload, uuid, Name(uuid),
-			lobby => { lock (_gate) return _lobbies.Find(lobby)?.Has(uuid) == true; },
+			lobby => { lock (_gate) return _lobbies.Find(lobby) is { EventId: null } l && l.Has(uuid); },
 			(lobby, mapId) =>
 			{
 				lock (_gate)
@@ -232,7 +246,7 @@ public sealed class CoreHub
 		Send(outbound);
 	}
 
-	// ---------------------------------------------------------------- lobby and race commands
+	// ================================================================ lobby and race commands from the app
 
 	private void Command(string uuid, OperatorCommand command)
 	{
@@ -266,6 +280,12 @@ public sealed class CoreHub
 
 		var lobby = _lobbies.Find(c.PartitionId);
 		if (lobby == null || !lobby.Has(uuid)) return Fail("you are not in that lobby");
+		if (lobby.EventId != null)
+		{
+			if (c.Action == OperatorAction.SetLobbyLook && (c.Uuid ?? uuid) == uuid) { /* own look is allowed */ }
+			else if (c.Action == OperatorAction.LeaveLobby) return Fail("this is an Interstellar event - withdraw on the website");
+			else return Fail("this event is run by its officials");
+		}
 		var isLead = lobby.LeadUuid == uuid;
 
 		switch (c.Action)
@@ -305,6 +325,7 @@ public sealed class CoreHub
 		}
 
 		if (!isLead) return Fail("only the lobby's host can do that");
+		var race = RaceOf(lobby.Id, lobby.Id);
 
 		switch (c.Action)
 		{
@@ -346,17 +367,7 @@ public sealed class CoreHub
 			case OperatorAction.StopPublishing:
 			{
 				var command = c.Action == OperatorAction.StartPublishing ? RacerCommand.StartPublishing : RacerCommand.StopPublishing;
-				foreach (var member in lobby.Everyone())
-				{
-					outbound.Add(Message(Topics.Control(member), new RacerControl
-					{
-						Uuid = member,
-						Command = command,
-						Generation = ++_controlGeneration,
-						LiveHz = c.LiveHz,
-						SentUtcMicros = ProtocolTime.ToMicros(Now)
-					}, ProtocolJsonContext.Default.RacerControl));
-				}
+				outbound.AddRange(Control(lobby.Everyone(), command, c.LiveHz));
 				return Done(command == RacerCommand.StartPublishing ? "Asked everyone to go live." : "Asked everyone to stop going live.");
 			}
 			case OperatorAction.Prepare:
@@ -367,11 +378,10 @@ public sealed class CoreHub
 					map = _maps.Find(mapId, lobby.Id);
 					if (map == null) return Fail("that map is not on the Core or shared into this lobby");
 				}
-				var race = RaceOf(lobby.Id);
 				var problem = race.Prepare(lobby.Everyone(), c.MatchName ?? c.SessionName, map, Now);
 				if (problem != null) return Fail(problem);
 				outbound.AddRange(RefreshMembership(lobby.Everyone()));
-				outbound.Add(RaceStateMessage(lobby));
+				outbound.Add(RaceStateMessage(lobby, race));
 				var gates = race.Gates.Count;
 				return Done(map == null
 					? $"{race.MatchName} prepared with no map - timing needs a map with gates."
@@ -379,29 +389,25 @@ public sealed class CoreHub
 			}
 			case OperatorAction.Countdown:
 			{
-				var race = RaceOf(lobby.Id);
 				var problem = race.Countdown(c.Seconds ?? 10, Now);
 				if (problem != null) return Fail(problem);
-				outbound.Add(RaceStateMessage(lobby));
+				outbound.Add(RaceStateMessage(lobby, race));
 				return Done($"Countdown started: {race.Field.Count(u => race.States[u] == RacerRaceState.Ready)} racing.");
 			}
 			case OperatorAction.Finish:
-			{
-				var race = RaceOf(lobby.Id);
 				if (race.Phase is not (RacePhase.Running or RacePhase.CountingDown)) return Fail("no race is running");
 				outbound.AddRange(EndRace(lobby, race));
 				return Done("Race finished and results saved.");
-			}
 			case OperatorAction.Reset:
-				RaceOf(lobby.Id).Reset();
-				outbound.Add(RaceStateMessage(lobby));
+				race.Reset();
+				outbound.Add(RaceStateMessage(lobby, race));
 				return Done("Race reset.");
 			case OperatorAction.SetRacerRaceState:
 			{
 				if (c.Uuid == null || c.RacerState is not { } state) return Fail("which racer, and what state?");
-				var problem = RaceOf(lobby.Id).SetState(c.Uuid, state);
+				var problem = race.SetState(c.Uuid, state);
 				if (problem != null) return Fail(problem);
-				outbound.Add(RaceStateMessage(lobby));
+				outbound.Add(RaceStateMessage(lobby, race));
 				return Done("Standing set.");
 			}
 			default:
@@ -411,49 +417,40 @@ public sealed class CoreHub
 
 	private OperatorResult Delete(Lobby lobby, List<string> everyone, List<Outbound> outbound)
 	{
+		foreach (var group in lobby.Groups().ToList())
+		{
+			_races.Remove(group);
+			outbound.Add(new Outbound(Topics.GroupState(group), [], Retain: true, Reliable: true)); // clears the retained race
+		}
 		_lobbies.Remove(lobby.Id);
-		_races.Remove(lobby.Id);
 		_latest.Remove(lobby.Id);
 		_maps.DropLobby(lobby.Id);
-		outbound.Add(new Outbound(Topics.GroupState(lobby.Id), [], Retain: true, Reliable: true)); // clears the retained race
 		outbound.AddRange(RefreshMembership(everyone));
 		return new OperatorResult { Ok = true, Detail = $"{lobby.Name} deleted." };
 	}
 
+	/// <summary>A race group has ended. A lobby race is stored at once; an event is stored when its last group ends.</summary>
 	private List<Outbound> EndRace(Lobby lobby, Race race)
 	{
-		race.Finish(Now);
-		var start = race.StartsUtc ?? Now;
-		var entries = race.Field.Select(u =>
+		if (race.Phase != RacePhase.Ended) race.Finish(Now);
+		var outbound = new List<Outbound> { RaceStateMessage(lobby, race) };
+		if (lobby.EventId != null)
 		{
-			var racer = _racers.Find(u);
-			var state = race.States[u];
-			var splits = race.Splits.GetValueOrDefault(u) ?? [];
-			return new RaceEntry
-			{
-				Uuid = u,
-				RsiHandle = racer?.RsiHandle ?? u,
-				DisplayName = racer?.DisplayName ?? u,
-				Outcome = state switch
-				{
-					RacerRaceState.Finished => "Finished",
-					RacerRaceState.Racing => "DidNotFinish",
-					RacerRaceState.DidNotStart or RacerRaceState.Entered or RacerRaceState.Ready => "DidNotStart",
-					_ => state.ToString()
-				},
-				ElapsedMs = state == RacerRaceState.Finished && splits.Count > 0 ? (long)(splits[^1] - start).TotalMilliseconds : null,
-				SplitsMs = splits.Select(s => (long)(s - start).TotalMilliseconds).ToList()
-			};
-		}).OrderBy(e => e.ElapsedMs ?? long.MaxValue).ToList();
-		var position = 1;
-		foreach (var e in entries.Where(e => e.ElapsedMs.HasValue)) e.Position = position++;
+			var ev = _events.Find(lobby.EventId);
+			if (ev != null && ev.Status == EventStatus.Live && lobby.Groups().All(g => RaceOf(g, lobby.Id).Phase == RacePhase.Ended))
+				StoreEventResult(ev, lobby);
+			return outbound;
+		}
 
+		var start = race.StartsUtc ?? Now;
+		var entries = race.Field.Select(u => Entry(race, u, start, 0, null)).ToList();
+		Rank(entries);
 		var result = new RaceResult
 		{
 			RaceId = race.RaceId,
 			LobbyId = lobby.Id,
 			LobbyName = lobby.Name,
-			EventId = lobby.EventId,
+			Format = "Lobby",
 			Name = race.MatchName ?? "Race",
 			MapId = race.Map?.Map.Id,
 			MapName = race.Map?.Map.Name,
@@ -467,12 +464,358 @@ public sealed class CoreHub
 		_results.Add(result);
 		_log.LogInformation("race {Race} in {Lobby} ended: {Finished} of {Field} finished", result.RaceId, lobby.Name, entries.Count(e => e.Outcome == "Finished"), entries.Count);
 		RaceFinished?.Invoke(result);
-		return [RaceStateMessage(lobby)];
+		return outbound;
 	}
 
-	// ---------------------------------------------------------------- clock
+	private RaceEntry Entry(Race race, string uuid, DateTime start, long penaltyMs, string? penaltyReason)
+	{
+		var racer = _racers.Find(uuid);
+		var state = race.States.TryGetValue(uuid, out var s) ? s : RacerRaceState.DidNotStart;
+		var splits = race.Splits.GetValueOrDefault(uuid) ?? [];
+		return new RaceEntry
+		{
+			Uuid = uuid,
+			RsiHandle = racer?.RsiHandle ?? uuid,
+			DisplayName = racer?.DisplayName ?? uuid,
+			DiscordHandle = racer?.DiscordHandle,
+			Outcome = state switch
+			{
+				RacerRaceState.Finished => "Finished",
+				RacerRaceState.Racing or RacerRaceState.Stranded => "DidNotFinish",
+				RacerRaceState.DidNotStart or RacerRaceState.Entered or RacerRaceState.Ready => "DidNotStart",
+				_ => state.ToString()
+			},
+			StartUtc = race.StartsUtc,
+			ElapsedMs = state == RacerRaceState.Finished && splits.Count > 0 ? (long)(splits[^1] - start).TotalMilliseconds + penaltyMs : null,
+			SplitsMs = splits.Select(x => (long)(x - start).TotalMilliseconds).ToList(),
+			PenaltyMs = penaltyMs,
+			PenaltyReason = penaltyReason
+		};
+	}
 
-	/// <summary>Called a few times a second: starts countdowns that have run out, and sends live frames.</summary>
+	private static void Rank(List<RaceEntry> entries)
+	{
+		entries.Sort((a, b) => (a.ElapsedMs ?? long.MaxValue).CompareTo(b.ElapsedMs ?? long.MaxValue));
+		var position = 1;
+		foreach (var e in entries) e.Position = e.ElapsedMs.HasValue ? position++ : null;
+	}
+
+	// ================================================================ events (called by the website's admin API)
+
+	public AdminOutcome RegisterForEvent(string eventId, string memberId, string rsiHandle, string discordHandle, string? displayName)
+	{
+		var outbound = new List<Outbound>();
+		AdminOutcome outcome;
+		lock (_gate)
+		{
+			outcome = Register(eventId, memberId, rsiHandle, discordHandle, displayName, outbound);
+		}
+		Send(outbound);
+		return outcome;
+	}
+
+	private AdminOutcome Register(string eventId, string memberId, string rsiHandle, string discordHandle, string? displayName, List<Outbound> outbound)
+	{
+		var ev = _events.Find(eventId);
+		if (ev == null) return AdminOutcome.Fail("no such event");
+		if (ev.Status != EventStatus.Registration) return AdminOutcome.Fail("registration for this event is not open");
+		if (string.IsNullOrWhiteSpace(discordHandle) || discordHandle.Trim().Length > 40) return AdminOutcome.Fail("a Discord handle is required");
+		if (string.IsNullOrWhiteSpace(memberId)) return AdminOutcome.Fail("sign in on the website first");
+
+		string? pairing = null;
+		var racer = _racers.FindByMember(memberId);
+		if (racer == null)
+		{
+			var byHandle = _racers.FindByHandle(rsiHandle);
+			if (byHandle != null) return AdminOutcome.Fail($"{byHandle.RsiHandle} is already registered to another website account");
+			var (made, error) = _racers.Register(rsiHandle, displayName, memberId);
+			if (made == null) return AdminOutcome.Fail(error ?? "could not create the Uplink account");
+			racer = made.Racer;
+			pairing = made.Pairing;
+		}
+		if (!racer.Enabled) return AdminOutcome.Fail("this Uplink account is disabled - contact the organisers");
+		_racers.SetDiscord(racer.Uuid, discordHandle);
+
+		var entry = ev.Entries.FirstOrDefault(e => e.Uuid == racer.Uuid);
+		if (entry is { Withdrawn: false })
+			return new AdminOutcome(true, $"{racer.RsiHandle} is already entered in {ev.Name}.", new { entry, pairing });
+		if (ev.MaxEntrants is { } cap && ev.Field.Count() >= cap) return AdminOutcome.Fail($"{ev.Name} is full");
+
+		if (entry == null)
+		{
+			entry = new EventEntry { Uuid = racer.Uuid, RegisteredUtc = Now };
+			ev.Entries.Add(entry);
+		}
+		entry.Withdrawn = false;
+		entry.RsiHandle = racer.RsiHandle;
+		entry.DiscordHandle = discordHandle.Trim();
+		entry.DisplayName = racer.DisplayName;
+		var lobby = EventLobby(ev);
+		if (!lobby.Has(racer.Uuid)) lobby.Members.Add(new LobbyMemberRecord { Uuid = racer.Uuid, MayPublish = true, JoinedUtc = Now });
+		_lobbies.Save();
+		_events.Save();
+		outbound.AddRange(RefreshMembership([racer.Uuid]));
+		_log.LogInformation("{Racer} entered {Event}", racer.RsiHandle, ev.Name);
+		return new AdminOutcome(true, $"{racer.RsiHandle} is entered in {ev.Name}.", new { entry, pairing });
+	}
+
+	public AdminOutcome Withdraw(string eventId, string uuid) => EventAction(eventId, (ev, outbound) =>
+	{
+		var entry = ev.Entries.FirstOrDefault(e => e.Uuid == uuid);
+		if (entry == null || entry.Withdrawn) return AdminOutcome.Fail("not entered");
+		if (ev.Status is EventStatus.Live or EventStatus.Finished) return AdminOutcome.Fail("the event has started - officials can mark a DNF instead");
+		entry.Withdrawn = true;
+		if (ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } lobby)
+		{
+			lobby.Members.RemoveAll(m => m.Uuid == uuid);
+			_lobbies.Save();
+		}
+		outbound.AddRange(RefreshMembership([uuid]));
+		return new AdminOutcome(true, $"{entry.RsiHandle} withdrawn.");
+	});
+
+	/// <summary>Sets the start order: a list of RSI handles or UUIDs (those left out go after, in registration order), or a random draw.</summary>
+	public AdminOutcome SetStartOrder(string eventId, IReadOnlyList<string>? order, bool shuffle) => EventAction(eventId, (ev, _) =>
+	{
+		if (ev.Status is EventStatus.Live or EventStatus.Finished) return AdminOutcome.Fail("the start list is fixed once the event is prepared");
+		var field = ev.Field.OrderBy(e => e.RegisteredUtc).ToList();
+		List<EventEntry> ordered;
+		if (shuffle)
+		{
+			ordered = field.OrderBy(_ => Random.Shared.Next()).ToList();
+		}
+		else
+		{
+			var named = (order ?? []).Select(key => field.FirstOrDefault(e => e.Uuid == key || string.Equals(e.RsiHandle, key, StringComparison.OrdinalIgnoreCase))).ToList();
+			if (named.Any(n => n == null)) return AdminOutcome.Fail("the list names someone who is not entered");
+			ordered = named.Cast<EventEntry>().Distinct().Concat(field.Where(e => !named.Contains(e))).ToList();
+		}
+		for (var i = 0; i < ordered.Count; i++) ordered[i].StartOrder = i + 1;
+		return new AdminOutcome(true, "Start list set.", ordered.Select(e => new { e.StartOrder, e.RsiHandle }));
+	});
+
+	/// <summary>Links every entrant's app to the event: the race is prepared and racers can confirm ready (Ctrl+F6).</summary>
+	public AdminOutcome PrepareEvent(string eventId) => EventAction(eventId, (ev, outbound) =>
+	{
+		if (ev.Status is EventStatus.Live or EventStatus.Finished) return AdminOutcome.Fail($"{ev.Name} is already {ev.Status.ToString().ToLowerInvariant()}");
+		if (ev.Track is not { } trackId || _maps.Find(trackId) is not { } map) return AdminOutcome.Fail("choose a Core track for the event first");
+		if (map.Gates().Count == 0) return AdminOutcome.Fail($"{map.Map.Name} has no gates - timing needs at least a finish gate");
+		var startList = ev.StartList();
+		if (startList.Count == 0) return AdminOutcome.Fail("nobody is entered");
+
+		var lobby = EventLobby(ev);
+		lobby.Members.RemoveAll(m => startList.All(e => e.Uuid != m.Uuid));
+		foreach (var e in startList.Where(e => !lobby.Has(e.Uuid)))
+			lobby.Members.Add(new LobbyMemberRecord { Uuid = e.Uuid, MayPublish = true, JoinedUtc = Now });
+		lobby.LiveView = ev.RacersSeeEachOther ? LobbyLiveView.Everyone : LobbyLiveView.Nobody;
+		lobby.PublishConsent = true;
+		foreach (var group in lobby.Groups()) _races.Remove(group);
+		lobby.Slots.Clear();
+
+		var raceId = $"{ev.Id}-{Now:yyyyMMdd}";
+		if (ev.Type == EventType.Staggered)
+		{
+			for (var i = 0; i < startList.Count; i++)
+			{
+				var slot = new StartSlot { Uuid = startList[i].Uuid, GroupId = $"{lobby.Id}-s{i + 1:000}", Order = i + 1 };
+				lobby.Slots.Add(slot);
+				startList[i].StartOrder = i + 1;
+				RaceOf(slot.GroupId, lobby.Id).Prepare([slot.Uuid], ev.Name, map, Now, readyAnyTime: true, raceId: raceId);
+			}
+		}
+		else
+		{
+			for (var i = 0; i < startList.Count; i++) startList[i].StartOrder = i + 1;
+			RaceOf(lobby.Id, lobby.Id).Prepare(startList.Select(e => e.Uuid), ev.Name, map, Now, readyAnyTime: true, raceId: raceId);
+		}
+		ev.Status = EventStatus.Live;
+		ev.FirstStartUtc = null;
+		_lobbies.Save();
+		outbound.AddRange(RefreshMembership(lobby.Everyone()));
+		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
+		_log.LogInformation("event {Event} prepared: {Count} drivers, {Type}", ev.Name, startList.Count, ev.Type);
+		return new AdminOutcome(true, $"{ev.Name} prepared on {map.Map.Name} for {startList.Count} drivers. They confirm ready with Ctrl+F6 until their start.");
+	});
+
+	/// <summary>
+	/// Starts the event. Point-to-point: one start for everyone (default: the event's countdown from now).
+	/// Staggered: the first driver at the given time (default: two minutes from now), then one every gap.
+	/// </summary>
+	public AdminOutcome StartEvent(string eventId, DateTime? firstStartUtc) => EventAction(eventId, (ev, outbound) =>
+	{
+		if (ev.Status != EventStatus.Live || ev.LobbyId == null || _lobbies.Find(ev.LobbyId) is not { } lobby) return AdminOutcome.Fail("prepare the event first");
+		if (ev.FirstStartUtc != null) return AdminOutcome.Fail("the event has already been started");
+		var lead = TimeSpan.FromSeconds(Math.Clamp(ev.CountdownSeconds, 3, 600));
+		var first = firstStartUtc ?? Now + lead;
+		if (first < Now.AddSeconds(1)) return AdminOutcome.Fail("the first start is in the past");
+		var gap = TimeSpan.FromSeconds(Math.Clamp(ev.StartGapSeconds, 1, 3600));
+		if (ev.Type == EventType.Staggered)
+		{
+			foreach (var slot in lobby.Slots.OrderBy(s => s.Order))
+			{
+				slot.StartUtc = first + gap * (slot.Order - 1);
+				var problem = RaceOf(slot.GroupId, lobby.Id).ArmStart(slot.StartUtc.Value, lead, Now);
+				if (problem != null) return AdminOutcome.Fail($"slot {slot.Order}: {problem}");
+			}
+		}
+		else
+		{
+			var problem = RaceOf(lobby.Id, lobby.Id).ArmStart(first, lead, Now);
+			if (problem != null) return AdminOutcome.Fail(problem);
+		}
+		ev.FirstStartUtc = first;
+		_lobbies.Save();
+		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
+		outbound.AddRange(Control(lobby.Everyone(), RacerCommand.StartPublishing, null));
+		var last = ev.Type == EventType.Staggered ? first + gap * (lobby.Slots.Count - 1) : first;
+		return new AdminOutcome(true, ev.Type == EventType.Staggered
+			? $"{lobby.Slots.Count} drivers start from {first:HH:mm:ss} UTC, one every {gap.TotalSeconds:0} s; the last at {last:HH:mm:ss} UTC."
+			: $"Everyone starts at {first:HH:mm:ss} UTC.",
+			new { firstStartUtc = first, lastStartUtc = last });
+	});
+
+	/// <summary>Ends the event now: anyone still on the stage is a DNF; anyone who never started is a DNS.</summary>
+	public AdminOutcome FinishEvent(string eventId) => EventAction(eventId, (ev, outbound) =>
+	{
+		if (ev.Status != EventStatus.Live || ev.LobbyId == null || _lobbies.Find(ev.LobbyId) is not { } lobby) return AdminOutcome.Fail("the event is not running");
+		foreach (var group in lobby.Groups())
+		{
+			var race = RaceOf(group, lobby.Id);
+			if (race.Phase != RacePhase.Ended) race.Finish(Now);
+			outbound.Add(RaceStateMessage(lobby, race));
+		}
+		var result = StoreEventResult(ev, lobby);
+		return new AdminOutcome(true, $"{ev.Name} finished: {result.Entries.Count(e => e.Outcome == "Finished")} of {result.Entries.Count} finished.", result);
+	});
+
+	/// <summary>Officials' call on one driver: a standing (Withdrawn, Dead, Stranded, DidNotStart...) and/or a time penalty.</summary>
+	public AdminOutcome RuleOnDriver(string eventId, string driver, RacerRaceState? state, double? penaltySeconds, string? reason) => EventAction(eventId, (ev, outbound) =>
+	{
+		var entry = ev.Entries.FirstOrDefault(e => e.Uuid == driver || string.Equals(e.RsiHandle, driver, StringComparison.OrdinalIgnoreCase));
+		if (entry == null) return AdminOutcome.Fail("not entered");
+		if (penaltySeconds is { } p)
+		{
+			entry.PenaltyMs = (long)Math.Round(p * 1000);
+			entry.PenaltyReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+		}
+		if (state is { } s)
+		{
+			if (ev.LobbyId == null || _lobbies.Find(ev.LobbyId) is not { } lobby) return AdminOutcome.Fail("the event has not been prepared");
+			var race = RaceOf(lobby.GroupFor(entry.Uuid), lobby.Id);
+			var problem = race.SetState(entry.Uuid, s);
+			if (problem != null) return AdminOutcome.Fail(problem);
+			outbound.Add(RaceStateMessage(lobby, race));
+			if (race.EveryoneDone) outbound.AddRange(EndRace(lobby, race));
+		}
+		if (ev.Status == EventStatus.Finished && ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } done) StoreEventResult(ev, done);
+		return new AdminOutcome(true, $"{entry.RsiHandle}: {(state?.ToString() ?? "standing unchanged")}{(penaltySeconds is { } q ? $", penalty {q:0.###} s" : "")}.");
+	});
+
+	/// <summary>The officials' live board.</summary>
+	public AdminOutcome LiveBoard(string eventId)
+	{
+		lock (_gate)
+		{
+			var ev = _events.Find(eventId);
+			if (ev == null) return AdminOutcome.Fail("no such event");
+			var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+			var rows = ev.StartList().Select((e, i) =>
+			{
+				var group = lobby?.GroupFor(e.Uuid) ?? "";
+				var race = lobby == null ? null : RaceOf(group, lobby.Id);
+				var state = race != null && race.States.TryGetValue(e.Uuid, out var st) ? st.ToString() : "Entered";
+				var splits = race?.Splits.GetValueOrDefault(e.Uuid);
+				var start = race?.StartsUtc;
+				long? elapsed = start is { } s0 && Now > s0 && race!.Phase == RacePhase.Running && state == "Racing" ? (long)(Now - s0).TotalMilliseconds
+					: splits is { Count: > 0 } && start is { } s1 && state == "Finished" ? (long)(splits[^1] - s1).TotalMilliseconds : null;
+				var online = _online.TryGetValue(e.Uuid, out var p);
+				return new LiveEntry(e.StartOrder ?? i + 1, e.Uuid, e.RsiHandle, e.DiscordHandle, group, start, state,
+					splits?.Count ?? 0, race?.Gates.Count ?? 0, elapsed, e.PenaltyMs, online, online ? p!.LastHeardUtc : null, online ? p!.Container : null);
+			}).ToList();
+			var summary = new
+			{
+				entered = rows.Count,
+				ready = rows.Count(r => r.State is "Ready" or "Racing" or "Finished"),
+				notReady = rows.Where(r => r.State == "Entered").Select(r => r.RsiHandle).ToList(),
+				online = rows.Count(r => r.Online),
+				offline = rows.Where(r => !r.Online).Select(r => r.RsiHandle).ToList(),
+				racing = rows.Count(r => r.State == "Racing"),
+				finished = rows.Count(r => r.State == "Finished")
+			};
+			return new AdminOutcome(true, ev.Status.ToString(), new { ev.Id, ev.Name, ev.Type, ev.Status, ev.FirstStartUtc, ev.StartGapSeconds, ev.CountdownSeconds, summary, drivers = rows });
+		}
+	}
+
+	private AdminOutcome EventAction(string eventId, Func<RaceEvent, List<Outbound>, AdminOutcome> action)
+	{
+		var outbound = new List<Outbound>();
+		AdminOutcome outcome;
+		lock (_gate)
+		{
+			var ev = _events.Find(eventId);
+			outcome = ev == null ? AdminOutcome.Fail("no such event") : action(ev, outbound);
+			if (outcome.Ok) _events.Save();
+		}
+		Send(outbound);
+		return outcome;
+	}
+
+	/// <summary>The lobby that carries an event to its entrants' apps (made on first need).</summary>
+	private Lobby EventLobby(RaceEvent ev)
+	{
+		if (ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } existing)
+		{
+			existing.Name = ev.Name;
+			return existing;
+		}
+		var lobby = _lobbies.Create("", ev.Name, ev.Id);
+		ev.LobbyId = lobby.Id;
+		return lobby;
+	}
+
+	private RaceResult StoreEventResult(RaceEvent ev, Lobby lobby)
+	{
+		var map = ev.Track is { } t ? _maps.Find(t) : null;
+		var entries = new List<RaceEntry>();
+		foreach (var e in ev.StartList())
+		{
+			var race = RaceOf(lobby.GroupFor(e.Uuid), lobby.Id);
+			var entry = Entry(race, e.Uuid, race.StartsUtc ?? ev.FirstStartUtc ?? Now, e.PenaltyMs, e.PenaltyReason);
+			entry.StartOrder = e.StartOrder;
+			entry.DiscordHandle = e.DiscordHandle;
+			entries.Add(entry);
+		}
+		Rank(entries);
+		var result = new RaceResult
+		{
+			RaceId = ev.ResultRaceId ?? $"{ev.Id}-{(ev.FirstStartUtc ?? Now):yyyyMMdd-HHmm}",
+			LobbyId = lobby.Id,
+			LobbyName = ev.Name,
+			EventId = ev.Id,
+			SeriesId = ev.SeriesId,
+			Format = ev.Type.ToString(),
+			Name = ev.Name,
+			MapId = map?.Map.Id,
+			MapName = map?.Map.Name,
+			Location = map?.Map.Location,
+			GateCount = map?.Gates().Count ?? 0,
+			StartUtc = ev.FirstStartUtc ?? Now,
+			EndUtc = Now,
+			Public = true,
+			Entries = entries
+		};
+		_results.Add(result);
+		ev.ResultRaceId = result.RaceId;
+		ev.Status = EventStatus.Finished;
+		_events.Save();
+		_log.LogInformation("event {Event} finished: {Finished} of {Field} finished", ev.Name, entries.Count(x => x.Outcome == "Finished"), entries.Count);
+		RaceFinished?.Invoke(result);
+		return result;
+	}
+
+	// ================================================================ clock
+
+	/// <summary>Called a few times a second: starts races whose start has come, and sends live frames.</summary>
 	public void Tick()
 	{
 		var outbound = new List<Outbound>();
@@ -480,13 +823,17 @@ public sealed class CoreHub
 		lock (_gate)
 		{
 			var now = Now;
+			foreach (var race in _races.Values.ToList())
+			{
+				if (!race.Tick(now)) continue;
+				var lobby = _lobbies.Find(race.LobbyId);
+				if (lobby == null) continue;
+				_log.LogInformation("race {Group} in {Lobby} started", race.GroupId, lobby.Name);
+				outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+			}
+			outbound.AddRange(EventNotices(now));
 			foreach (var lobby in _lobbies.All)
 			{
-				if (_races.TryGetValue(lobby.Id, out var race) && race.Tick(now))
-				{
-					_log.LogInformation("race in {Lobby} started", lobby.Name);
-					outbound.Add(RaceStateMessage(lobby));
-				}
 				if (!_latest.TryGetValue(lobby.Id, out var latest) || latest.Count == 0) continue;
 				var cutoff = ProtocolTime.ToMicros(now.AddSeconds(-5));
 				var fresh = latest.Values.Where(u => u.TUtcMicros >= cutoff).ToList();
@@ -503,11 +850,78 @@ public sealed class CoreHub
 		foreach (var (lobby, frame) in frames) FrameReady?.Invoke(lobby, frame);
 	}
 
-	// ---------------------------------------------------------------- what each racer is told
-
-	private Race RaceOf(string lobbyId)
+	/// <summary>
+	/// What drivers in a started event read on their HUD while they wait and count down:
+	/// their start position (refreshed so it stays up), STANDBY once the driver ahead has gone,
+	/// 30 and 10 seconds, and GO.
+	/// </summary>
+	private List<Outbound> EventNotices(DateTime now)
 	{
-		if (!_races.TryGetValue(lobbyId, out var race)) _races[lobbyId] = race = new Race(lobbyId);
+		var outbound = new List<Outbound>();
+		foreach (var lobby in _lobbies.All.Where(l => l.EventId != null).ToList())
+		{
+			var ev = _events.Find(lobby.EventId);
+			if (ev is not { Status: EventStatus.Live, FirstStartUtc: not null }) continue;
+			var slots = lobby.Slots.OrderBy(x => x.Order).ToList();
+			var drivers = slots.Count > 0
+				? slots.Select(x => (x.Uuid, x.GroupId, x.Order)).ToList()
+				: ev.StartList().Select((e, i) => (e.Uuid, lobby.Id, e.StartOrder ?? i + 1)).ToList();
+			foreach (var (uuid, group, order) in drivers)
+			{
+				var race = RaceOf(group, lobby.Id);
+				if (!race.States.TryGetValue(uuid, out var state) || state is not (RacerRaceState.Entered or RacerRaceState.Ready or RacerRaceState.Racing)) continue;
+				var until = race.UntilStart(now);
+				var tag = $"{group}:{race.Generation}:{uuid}";
+				if (race.Phase == RacePhase.Armed && until is { } wait)
+				{
+					var previous = slots.FirstOrDefault(x => x.Order == order - 1);
+					var standby = previous == null || previous.StartUtc <= now;
+					var ahead = slots.Count(x => x.Order < order && x.StartUtc > now);
+					var ready = state == RacerRaceState.Ready ? "" : " · press Ctrl+F6 when ready";
+					var text = standby
+						? $"STANDBY · you are next · start #{order} in {Clock(wait)}{ready}"
+						: $"Start #{order} of {drivers.Count} · {(now + wait):HH:mm:ss} UTC · {ahead} ahead of you{ready}";
+					outbound.AddRange(Notice(uuid, standby ? "standby" : "position", text, now, repeatEvery: TimeSpan.FromSeconds(10)));
+				}
+				else if (race.Phase == RacePhase.CountingDown && until is { } left)
+				{
+					if (left <= TimeSpan.FromSeconds(30.5) && _noticesSent.Add(tag + ":30"))
+						outbound.AddRange(Notice(uuid, "30", state == RacerRaceState.Ready ? "30 SECONDS" : "30 SECONDS · press Ctrl+F6 now or you will not start", now));
+					if (left <= TimeSpan.FromSeconds(10.5) && _noticesSent.Add(tag + ":10"))
+						outbound.AddRange(Notice(uuid, "10", "10 SECONDS", now));
+				}
+				else if (race.Phase == RacePhase.Running && state == RacerRaceState.Racing && _noticesSent.Add(tag + ":go"))
+				{
+					outbound.AddRange(Notice(uuid, "go", "GO · stage clock running", now));
+				}
+			}
+		}
+		return outbound;
+	}
+
+	private IEnumerable<Outbound> Notice(string uuid, string key, string text, DateTime now, TimeSpan? repeatEvery = null)
+	{
+		if (repeatEvery is { } every && _lastNotice.TryGetValue(uuid, out var last) && last.Key == key && now - last.At < every)
+			return [];
+		_lastNotice[uuid] = (now, key);
+		return [Message(Topics.Notice(uuid), new RacerNotice
+		{
+			NoticeId = Guid.NewGuid().ToString("N"),
+			Uuid = uuid,
+			Kind = NoticeKind.Instruction,
+			Text = text,
+			RequiresAcknowledgement = false,
+			SentUtcMicros = ProtocolTime.ToMicros(now)
+		}, ProtocolJsonContext.Default.RacerNotice)];
+	}
+
+	private static string Clock(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+
+	// ================================================================ what each racer is told
+
+	private Race RaceOf(string groupId, string lobbyId)
+	{
+		if (!_races.TryGetValue(groupId, out var race)) _races[groupId] = race = new Race(groupId, lobbyId);
 		return race;
 	}
 
@@ -520,24 +934,36 @@ public sealed class CoreHub
 		_ => false
 	};
 
-	/// <summary>The partition list this racer is subscribed to; the broker checks subscriptions against it.</summary>
+	/// <summary>Whether a racer may watch a lobby's live positions; the broker checks subscriptions against it.</summary>
 	public bool MayWatch(string uuid, string lobbyId)
 	{
 		lock (_gate) return _lobbies.Find(lobbyId) is { } l && l.Has(uuid) && Watches(l, uuid);
 	}
 
-	public bool InLobby(string uuid, string lobbyId)
+	/// <summary>Whether a racer may follow a race group: their own group in a lobby they are in.</summary>
+	public bool MayFollow(string uuid, string groupId)
 	{
-		lock (_gate) return _lobbies.Find(lobbyId)?.Has(uuid) == true;
+		lock (_gate) return _lobbies.OfGroup(groupId) is { } l && l.Has(uuid) && l.GroupFor(uuid) == groupId;
+	}
+
+	public bool PublicLive(string lobbyId, out Lobby? lobby)
+	{
+		lock (_gate)
+		{
+			lobby = _lobbies.Find(lobbyId);
+			return lobby != null && lobby.PublishConsent && (lobby.LiveView == LobbyLiveView.Everyone || lobby.EventId != null);
+		}
 	}
 
 	private PartitionAssignment AssignmentFor(string uuid)
 	{
 		var racer = _racers.Find(uuid);
 		var mine = _lobbies.Of(uuid).OrderBy(l => l.CreatedUtc).ToList();
-		var raceGroup = mine.FirstOrDefault(l => _races.TryGetValue(l.Id, out var r) && r.Phase != RacePhase.Idle && r.Field.Contains(uuid))
+		var liveEvent = mine.Select(l => (Lobby: l, Event: l.EventId == null ? null : _events.Find(l.EventId)))
+			.FirstOrDefault(x => x.Event is { Status: EventStatus.Live });
+		var raceLobby = liveEvent.Lobby
+			?? mine.FirstOrDefault(l => _races.TryGetValue(l.GroupFor(uuid), out var r) && r.Phase != RacePhase.Idle && r.Field.Contains(uuid))
 			?? mine.OrderByDescending(l => l.Member(uuid)?.JoinedUtc ?? l.CreatedUtc).FirstOrDefault();
-		var coreMaps = _maps.CoreMaps.Select(m => m.Summary()).ToList();
 		return new PartitionAssignment
 		{
 			Uuid = uuid,
@@ -546,14 +972,15 @@ public sealed class CoreHub
 			PublishesIn = mine.Where(l => MayPublish(l, uuid)).Select(l => l.Id).ToList(),
 			Leads = mine.Where(l => l.LeadUuid == uuid).Select(l => l.Id).ToList(),
 			Watches = mine.Where(l => Watches(l, uuid)).Select(l => l.Id).ToList(),
-			RaceControlGroup = raceGroup?.Id,
+			RaceControlGroup = raceLobby?.GroupFor(uuid),
+			EventMatch = liveEvent.Event?.Name,
 			Revision = ++_revision,
 			RsiHandle = racer?.RsiHandle,
 			DisplayName = racer?.DisplayName,
 			MayWatchRecords = true,
 			Lobbies = mine.Where(l => l.LeadUuid == uuid).Select(Describe).ToList(),
 			Joined = mine.Where(l => l.LeadUuid != uuid).Select(Describe).ToList(),
-			Maps = coreMaps,
+			Maps = _maps.CoreMaps.Select(m => m.Summary()).ToList(),
 			SentUtcMicros = ProtocolTime.ToMicros(Now)
 		};
 	}
@@ -577,6 +1004,7 @@ public sealed class CoreHub
 				DisplayName = racer?.DisplayName,
 				IsLead = u == lobby.LeadUuid,
 				MayPublish = MayPublish(lobby, u),
+				HeldByEvent = lobby.EventId != null,
 				Colour = member?.Colour,
 				Shape = member?.Shape
 			};
@@ -589,9 +1017,7 @@ public sealed class CoreHub
 		foreach (var uuid in uuids.Distinct())
 		{
 			if (!force && !_online.ContainsKey(uuid)) continue; // retained: they get it when they connect
-			var assignment = AssignmentFor(uuid);
-			_lastRevisionSent[uuid] = assignment.Revision;
-			outbound.Add(Message(Topics.Membership(uuid), assignment, ProtocolJsonContext.Default.PartitionAssignment, retain: true));
+			outbound.Add(Message(Topics.Membership(uuid), AssignmentFor(uuid), ProtocolJsonContext.Default.PartitionAssignment, retain: true));
 		}
 		return outbound;
 	}
@@ -606,8 +1032,18 @@ public sealed class CoreHub
 		lock (_gate) return _lobbies.Of(uuid).SelectMany(l => l.Everyone()).Append(uuid).Distinct().ToList();
 	}
 
-	private Outbound RaceStateMessage(Lobby lobby) =>
-		Message(Topics.GroupState(lobby.Id), RaceOf(lobby.Id).ToWire(lobby.CollectRuns, Now), ProtocolJsonContext.Default.RaceState, retain: true);
+	private IEnumerable<Outbound> Control(IEnumerable<string> racers, RacerCommand command, double? liveHz) =>
+		racers.Select(member => Message(Topics.Control(member), new RacerControl
+		{
+			Uuid = member,
+			Command = command,
+			Generation = ++_controlGeneration,
+			LiveHz = liveHz,
+			SentUtcMicros = ProtocolTime.ToMicros(Now)
+		}, ProtocolJsonContext.Default.RacerControl)).ToList();
+
+	private Outbound RaceStateMessage(Lobby lobby, Race race) =>
+		Message(Topics.GroupState(race.GroupId), race.ToWire(lobby.CollectRuns, Now), ProtocolJsonContext.Default.RaceState, retain: true);
 
 	private static Outbound Message<T>(string topic, T payload, JsonTypeInfo<T> info, bool retain = false) =>
 		new(topic, JsonSerializer.SerializeToUtf8Bytes(payload, info), retain, Reliable: true);
