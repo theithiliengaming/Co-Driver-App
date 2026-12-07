@@ -1508,7 +1508,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002ETeam_0021Setter(object P_0, object P_1)
 	{
-		((RadarRow)P_0).Team = (string)P_1;
+		typeof(RadarRow).GetProperty("Team", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002ETeam_0021Property()
@@ -1528,7 +1528,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002EDistance_0021Setter(object P_0, object P_1)
 	{
-		((RadarRow)P_0).Distance = (string)P_1;
+		typeof(RadarRow).GetProperty("Distance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002EDistance_0021Property()
@@ -1753,7 +1753,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EKeyHint_002CUplink_002EPanel_002EKey_0021Setter(object P_0, object P_1)
 	{
-		((KeyHint)P_0).Key = (string)P_1;
+		typeof(KeyHint).GetProperty("Key", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EKeyHint_002CUplink_002EPanel_002EKey_0021Property()
@@ -1773,7 +1773,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EKeyHint_002CUplink_002EPanel_002ELabel_0021Setter(object P_0, object P_1)
 	{
-		((KeyHint)P_0).Label = (string)P_1;
+		typeof(KeyHint).GetProperty("Label", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EKeyHint_002CUplink_002EPanel_002ELabel_0021Property()
@@ -4518,7 +4518,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EMessageRow_002CUplink_002EPanel_002ETime_0021Setter(object P_0, object P_1)
 	{
-		((MessageRow)P_0).Time = (string)P_1;
+		typeof(MessageRow).GetProperty("Time", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EMessageRow_002CUplink_002EPanel_002ETime_0021Property()
@@ -4538,7 +4538,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EMessageRow_002CUplink_002EPanel_002EText_0021Setter(object P_0, object P_1)
 	{
-		((MessageRow)P_0).Text = (string)P_1;
+		typeof(MessageRow).GetProperty("Text", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EMessageRow_002CUplink_002EPanel_002EText_0021Property()
@@ -4558,7 +4558,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EMessageRow_002CUplink_002EPanel_002EBrush_0021Setter(object P_0, object P_1)
 	{
-		((MessageRow)P_0).Brush = (IBrush)P_1;
+		typeof(MessageRow).GetProperty("Brush", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EMessageRow_002CUplink_002EPanel_002EBrush_0021Property()
@@ -5223,7 +5223,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EProtocol_002ELobbyDescriptor_002CUplink_002EProtocol_002EName_0021Setter(object P_0, object P_1)
 	{
-		((LobbyDescriptor)P_0).Name = (string)P_1;
+		typeof(LobbyDescriptor).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EProtocol_002ELobbyDescriptor_002CUplink_002EProtocol_002EName_0021Property()
@@ -5508,7 +5508,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EShapeOption_002CUplink_002EPanel_002ELabel_0021Setter(object P_0, object P_1)
 	{
-		((ShapeOption)P_0).Label = (string)P_1;
+		typeof(ShapeOption).GetProperty("Label", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EShapeOption_002CUplink_002EPanel_002ELabel_0021Property()
@@ -5578,7 +5578,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EColourOption_002CUplink_002EPanel_002ELabel_0021Setter(object P_0, object P_1)
 	{
-		((ColourOption)P_0).Label = (string)P_1;
+		typeof(ColourOption).GetProperty("Label", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EColourOption_002CUplink_002EPanel_002ELabel_0021Property()
@@ -5783,7 +5783,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ELiveViewOption_002CUplink_002EPanel_002ELabel_0021Setter(object P_0, object P_1)
 	{
-		((LiveViewOption)P_0).Label = (string)P_1;
+		typeof(LiveViewOption).GetProperty("Label", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ELiveViewOption_002CUplink_002EPanel_002ELabel_0021Property()
@@ -5838,7 +5838,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERecordingsOption_002CUplink_002EPanel_002ELabel_0021Setter(object P_0, object P_1)
 	{
-		((RecordingsOption)P_0).Label = (string)P_1;
+		typeof(RecordingsOption).GetProperty("Label", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERecordingsOption_002CUplink_002EPanel_002ELabel_0021Property()
@@ -5948,7 +5948,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EProtocol_002EMapSummary_002CUplink_002EProtocol_002EName_0021Setter(object P_0, object P_1)
 	{
-		((MapSummary)P_0).Name = (string)P_1;
+		typeof(MapSummary).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EProtocol_002EMapSummary_002CUplink_002EProtocol_002EName_0021Property()
@@ -5968,7 +5968,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EProtocol_002EMapSummary_002CUplink_002EProtocol_002ESharedByName_0021Setter(object P_0, object P_1)
 	{
-		((MapSummary)P_0).SharedByName = (string)P_1;
+		typeof(MapSummary).GetProperty("SharedByName", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EProtocol_002EMapSummary_002CUplink_002EProtocol_002ESharedByName_0021Property()
@@ -5988,7 +5988,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EProtocol_002EMapSummary_002CUplink_002EProtocol_002ESharedBy_0021Setter(object P_0, object P_1)
 	{
-		((MapSummary)P_0).SharedBy = (string)P_1;
+		typeof(MapSummary).GetProperty("SharedBy", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EProtocol_002EMapSummary_002CUplink_002EProtocol_002ESharedBy_0021Property()
@@ -7093,7 +7093,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ELobbyChoice_002CUplink_002EPanel_002EName_0021Setter(object P_0, object P_1)
 	{
-		((LobbyChoice)P_0).Name = (string)P_1;
+		typeof(LobbyChoice).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ELobbyChoice_002CUplink_002EPanel_002EName_0021Property()
@@ -7323,7 +7323,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EName_0021Setter(object P_0, object P_1)
 	{
-		((NavPoint)P_0).Name = (string)P_1;
+		typeof(NavPoint).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EName_0021Property()
@@ -7343,7 +7343,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EFrame_0021Setter(object P_0, object P_1)
 	{
-		((NavPoint)P_0).Frame = (NavFrame)P_1;
+		typeof(NavPoint).GetProperty("Frame", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EFrame_0021Property()
@@ -7363,7 +7363,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EContainer_0021Setter(object P_0, object P_1)
 	{
-		((NavPoint)P_0).Container = (string)P_1;
+		typeof(NavPoint).GetProperty("Container", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EContainer_0021Property()
@@ -8373,7 +8373,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EName_0021Setter(object P_0, object P_1)
 	{
-		((CrewVehicleRow)P_0).Name = (string)P_1;
+		typeof(CrewVehicleRow).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EName_0021Property()
@@ -8393,7 +8393,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002ETracked_0021Setter(object P_0, object P_1)
 	{
-		((CrewVehicleRow)P_0).Tracked = (bool)P_1;
+		typeof(CrewVehicleRow).GetProperty("Tracked", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002ETracked_0021Property()
@@ -8413,7 +8413,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EPeople_0021Setter(object P_0, object P_1)
 	{
-		((CrewVehicleRow)P_0).People = (IReadOnlyList<CrewPersonRow>)P_1;
+		typeof(CrewVehicleRow).GetProperty("People", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EPeople_0021Property()
@@ -8433,7 +8433,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002EMe_0021Setter(object P_0, object P_1)
 	{
-		((CrewPersonRow)P_0).Me = (bool)P_1;
+		typeof(CrewPersonRow).GetProperty("Me", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002EMe_0021Property()
@@ -8453,7 +8453,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002EHandle_0021Setter(object P_0, object P_1)
 	{
-		((CrewPersonRow)P_0).Handle = (string)P_1;
+		typeof(CrewPersonRow).GetProperty("Handle", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002EHandle_0021Property()
@@ -8473,7 +8473,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002ERole_0021Setter(object P_0, object P_1)
 	{
-		((CrewPersonRow)P_0).Role = (string)P_1;
+		typeof(CrewPersonRow).GetProperty("Role", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002ERole_0021Property()
@@ -8828,7 +8828,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EProtocol_002ERallyRequestType_002CUplink_002EProtocol_002EName_0021Setter(object P_0, object P_1)
 	{
-		((RallyRequestType)P_0).Name = (string)P_1;
+		typeof(RallyRequestType).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EProtocol_002ERallyRequestType_002CUplink_002EProtocol_002EName_0021Property()
@@ -8898,7 +8898,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EAt_0021Setter(object P_0, object P_1)
 	{
-		((FeedRow)P_0).At = (string)P_1;
+		typeof(FeedRow).GetProperty("At", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EAt_0021Property()
@@ -8918,7 +8918,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EText_0021Setter(object P_0, object P_1)
 	{
-		((FeedRow)P_0).Text = (string)P_1;
+		typeof(FeedRow).GetProperty("Text", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EText_0021Property()
@@ -8938,7 +8938,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EFromOrganisers_0021Setter(object P_0, object P_1)
 	{
-		((FeedRow)P_0).FromOrganisers = (bool)P_1;
+		typeof(FeedRow).GetProperty("FromOrganisers", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EFromOrganisers_0021Property()
@@ -9063,7 +9063,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002EWhat_0021Setter(object P_0, object P_1)
 	{
-		((RadarRow)P_0).What = (string)P_1;
+		typeof(RadarRow).GetProperty("What", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002EWhat_0021Property()
@@ -9123,7 +9123,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002ENext_0021Setter(object P_0, object P_1)
 	{
-		((CourseRow)P_0).Next = (bool)P_1;
+		typeof(CourseRow).GetProperty("Next", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002ENext_0021Property()
@@ -9143,7 +9143,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EPassed_0021Setter(object P_0, object P_1)
 	{
-		((CourseRow)P_0).Passed = (bool)P_1;
+		typeof(CourseRow).GetProperty("Passed", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EPassed_0021Property()
@@ -9163,7 +9163,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EName_0021Setter(object P_0, object P_1)
 	{
-		((CourseRow)P_0).Name = (string)P_1;
+		typeof(CourseRow).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EName_0021Property()
@@ -9183,7 +9183,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EDetail_0021Setter(object P_0, object P_1)
 	{
-		((CourseRow)P_0).Detail = (string)P_1;
+		typeof(CourseRow).GetProperty("Detail", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EDetail_0021Property()
@@ -9203,7 +9203,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002ERight_0021Setter(object P_0, object P_1)
 	{
-		((CourseRow)P_0).Right = (string)P_1;
+		typeof(CourseRow).GetProperty("Right", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002ERight_0021Property()
@@ -9328,7 +9328,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002ERunId_0021Setter(object P_0, object P_1)
 	{
-		((RunRow)P_0).RunId = (string)P_1;
+		typeof(RunRow).GetProperty("RunId", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002ERunId_0021Property()
@@ -9348,7 +9348,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002EKind_0021Setter(object P_0, object P_1)
 	{
-		((RunRow)P_0).Kind = (string)P_1;
+		typeof(RunRow).GetProperty("Kind", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002EKind_0021Property()
@@ -9368,7 +9368,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002EWhen_0021Setter(object P_0, object P_1)
 	{
-		((RunRow)P_0).When = (string)P_1;
+		typeof(RunRow).GetProperty("When", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002EWhen_0021Property()
@@ -9388,7 +9388,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002ESize_0021Setter(object P_0, object P_1)
 	{
-		((RunRow)P_0).Size = (string)P_1;
+		typeof(RunRow).GetProperty("Size", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002ESize_0021Property()
@@ -10553,7 +10553,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EModeChoice_002CUplink_002EPanel_002EName_0021Setter(object P_0, object P_1)
 	{
-		((ModeChoice)P_0).Name = (string)P_1;
+		typeof(ModeChoice).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EModeChoice_002CUplink_002EPanel_002EName_0021Property()
@@ -10623,7 +10623,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ESettingsViewModel_002CUplink_002EPanel_002EModes_0021Setter(object P_0, object P_1)
 	{
-		((SettingsViewModel)P_0).Modes = (IReadOnlyList<ModeChoice>)P_1;
+		typeof(SettingsViewModel).GetProperty("Modes", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ESettingsViewModel_002CUplink_002EPanel_002EModes_0021Property()
@@ -10663,7 +10663,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002EModeChoice_002CUplink_002EPanel_002EDescription_0021Setter(object P_0, object P_1)
 	{
-		((ModeChoice)P_0).Description = (string)P_1;
+		typeof(ModeChoice).GetProperty("Description", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002EModeChoice_002CUplink_002EPanel_002EDescription_0021Property()
@@ -10803,7 +10803,7 @@ internal class XamlIlHelpers
 
 	private static void Uplink_002EPanel_002EViewModels_002ENavigationMapChoice_002CUplink_002EPanel_002EName_0021Setter(object P_0, object P_1)
 	{
-		((NavigationMapChoice)P_0).Name = (string)P_1;
+		typeof(NavigationMapChoice).GetProperty("Name", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(P_0, P_1); // init-only or private set: allowed in IL, not in C#
 	}
 
 	public static IPropertyInfo Uplink_002EPanel_002EViewModels_002ENavigationMapChoice_002CUplink_002EPanel_002EName_0021Property()
