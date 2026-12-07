@@ -1,11 +1,6 @@
 // The Cores the published Uplink app connects to, most important first.
-// Set "host" to the Core's DNS name and "fingerprint" to what the Core prints at start-up
-// (also at https://<host>/api/core). The fingerprint pins the Core's certificate.
-[
-{
-"host": "core.example.com",
-"port": 8883,
-"fingerprint": "",
-"label": "Interstellar"
-}
-]
+// Left empty in the repository: the Windows build writes the real entry from the repository
+// variables UPLINK_CORE_HOST, UPLINK_CORE_PORT and UPLINK_CORE_FINGERPRINT (Settings > Secrets and
+// variables > Actions > Variables). Every entry must carry the Core's certificate fingerprint -
+// the app refuses a Core it cannot pin.
+[]

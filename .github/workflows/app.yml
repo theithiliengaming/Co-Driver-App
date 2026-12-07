@@ -19,6 +19,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Point the app at the Interstellar Core
+        if: ${{ vars.UPLINK_CORE_HOST != '' && vars.UPLINK_CORE_FINGERPRINT != '' }}
+        shell: pwsh
+        env:
+          HOST_NAME: ${{ vars.UPLINK_CORE_HOST }}
+          PORT: ${{ vars.UPLINK_CORE_PORT || '8883' }}
+          FINGERPRINT: ${{ vars.UPLINK_CORE_FINGERPRINT }}
+        run: |
+          $entry = @{ host = $env:HOST_NAME; port = [int]$env:PORT; fingerprint = $env:FINGERPRINT; label = 'Interstellar' }
+          ConvertTo-Json @($entry) | Set-Content -Encoding utf8 src/Uplink.Panel/Uplink.Cores.json
+          Get-Content src/Uplink.Panel/Uplink.Cores.json
+
       - name: Build map editor views
         run: dotnet build src/Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj -c Release -clp:ErrorsOnly -clp:Summary
         continue-on-error: true
