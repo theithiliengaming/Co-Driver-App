@@ -1142,13 +1142,13 @@ public sealed class RallyViewModel : ObservableObject
 		}
 		Offer("request.raise", (CrewEvent c) =>
 		{
+			string text = RequestNote.Trim();
 			CrewEvent crewEvent = c with
 			{
-				RequestType = type.Slug
+				RequestType = type.Slug,
+				Text = ((text != null && text.Length > 0) ? text : null),
+				PlaceId = (type.Asks.Contains("place") ? NextPlaceId() : null)
 			};
-			string text = RequestNote.Trim();
-			crewEvent.Text = ((text != null && text.Length > 0) ? text : null);
-			crewEvent.PlaceId = (type.Asks.Contains("place") ? NextPlaceId() : null);
 			return crewEvent;
 		});
 		Add(Requests, "you asked for " + type.Name, fromOrganisers: false);

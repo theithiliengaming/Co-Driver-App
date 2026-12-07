@@ -26,14 +26,12 @@ public static class RaceRecordingRule
 		{
 		case RacerCommand.StopRecording:
 		{
-			CaptureWish result = current;
-			result.Record = false;
+			CaptureWish result = current with { Record = false };
 			return result;
 		}
 		case RacerCommand.StopPublishing:
 		{
-			CaptureWish result = current;
-			result.Publish = false;
+			CaptureWish result = current with { Publish = false };
 			return result;
 		}
 		case RacerCommand.StartPublishing:
@@ -42,8 +40,7 @@ public static class RaceRecordingRule
 			{
 				return current;
 			}
-			CaptureWish result = current;
-			result.Publish = true;
+			CaptureWish result = current with { Publish = true };
 			return result;
 		}
 		case RacerCommand.StartRecording:
