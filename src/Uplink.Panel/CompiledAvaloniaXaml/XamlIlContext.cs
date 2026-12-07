@@ -9,6 +9,10 @@ using Avalonia.Markup.Xaml.XamlIl.Runtime;
 
 namespace CompiledAvaloniaXaml;
 
+/// <summary>
+/// The service context Avalonia's XAML compiler gives every compiled view. Rewritten by hand: the
+/// decompiled copy had invalid explicit-interface modifiers and lost members to trimming.
+/// </summary>
 [CompilerGenerated]
 internal class XamlIlContext
 {
@@ -19,15 +23,15 @@ internal class XamlIlContext
 
 		public object IntermediateRoot;
 
-		private IServiceProvider _sp;
+		private readonly IServiceProvider _sp;
 
-		private IServiceProvider _innerSp;
+		private readonly IServiceProvider _innerSp;
 
-		private object[] _staticProviders;
+		private readonly object[] _staticProviders;
 
 		public List<object> ParentsStack;
 
-		private IEnumerable<object> _parentStackEnumerable;
+		private readonly IEnumerable<object> _parentStackEnumerable;
 
 		public object ProvideTargetObject;
 
@@ -37,99 +41,71 @@ internal class XamlIlContext
 
 		public INameScope AvaloniaNameScope;
 
-		protected virtual object IRootObjectProvider.RootObject
+		object IRootObjectProvider.RootObject
 		{
 			get
 			{
-				if (RootObject != null)
-				{
-					return RootObject;
-				}
-				if (_sp != null)
-				{
-					IRootObjectProvider rootObjectProvider = (IRootObjectProvider)_sp.GetService(typeof(IRootObjectProvider));
-					if (rootObjectProvider != null)
-					{
-						return rootObjectProvider.RootObject;
-					}
-				}
-				return null;
+				if (RootObject != null) return RootObject;
+				return (_sp?.GetService(typeof(IRootObjectProvider)) as IRootObjectProvider)?.RootObject;
 			}
 		}
 
-		protected virtual IEnumerable<object> IAvaloniaXamlIlParentStackProvider.Parents => _parentStackEnumerable;
+		object IRootObjectProvider.IntermediateRootObject => IntermediateRoot ?? ((IRootObjectProvider)this).RootObject;
 
-		protected virtual IContainer ITypeDescriptorContext.Container => null;
+		IEnumerable<object> IAvaloniaXamlIlParentStackProvider.Parents => _parentStackEnumerable;
 
-		protected virtual object IProvideValueTarget.TargetObject => ProvideTargetObject;
+		IContainer ITypeDescriptorContext.Container => null;
 
-		protected virtual object IProvideValueTarget.TargetProperty => ProvideTargetProperty;
+		object ITypeDescriptorContext.Instance => null;
 
-		public virtual Uri BaseUri => _baseUri;
+		PropertyDescriptor ITypeDescriptorContext.PropertyDescriptor => null;
 
-		protected virtual IReadOnlyList<object> DirectParentsStack => ParentsStack;
+		bool ITypeDescriptorContext.OnComponentChanging() => false;
 
-		protected virtual IAvaloniaXamlIlEagerParentStackProvider ParentProvider => ((IAvaloniaXamlIlParentStackProvider)_sp.GetService(typeof(IAvaloniaXamlIlParentStackProvider))).AsEagerParentStackProvider();
+		void ITypeDescriptorContext.OnComponentChanged() { }
 
-		public virtual object GetService(Type P_0)
+		object IProvideValueTarget.TargetObject => ProvideTargetObject;
+
+		object IProvideValueTarget.TargetProperty => ProvideTargetProperty;
+
+		public Uri BaseUri
 		{
-			if (_innerSp != null)
-			{
-				object service = _innerSp.GetService(P_0);
-				if (service != null)
-				{
-					return service;
-				}
-			}
-			if (typeof(IRootObjectProvider).Equals(P_0))
-			{
-				return this;
-			}
-			if (typeof(IAvaloniaXamlIlParentStackProvider).Equals(P_0))
-			{
-				return this;
-			}
-			if (typeof(ITypeDescriptorContext).Equals(P_0))
-			{
-				return this;
-			}
-			if (typeof(IProvideValueTarget).Equals(P_0))
-			{
-				return this;
-			}
-			if (typeof(IUriContext).Equals(P_0))
+			get => _baseUri;
+			set => _baseUri = value;
+		}
+
+		IReadOnlyList<object> IAvaloniaXamlIlEagerParentStackProvider.DirectParentsStack => ParentsStack;
+
+		IAvaloniaXamlIlEagerParentStackProvider IAvaloniaXamlIlEagerParentStackProvider.ParentProvider =>
+			(_sp?.GetService(typeof(IAvaloniaXamlIlParentStackProvider)) as IAvaloniaXamlIlParentStackProvider)?.AsEagerParentStackProvider();
+
+		public object GetService(Type serviceType)
+		{
+			if (_innerSp?.GetService(serviceType) is { } inner) return inner;
+			if (serviceType == typeof(IRootObjectProvider) || serviceType == typeof(IAvaloniaXamlIlParentStackProvider)
+				|| serviceType == typeof(ITypeDescriptorContext) || serviceType == typeof(IProvideValueTarget)
+				|| serviceType == typeof(IUriContext))
 			{
 				return this;
 			}
 			if (_staticProviders != null)
 			{
-				for (int i = 0; i < (nint)_staticProviders.LongLength; i++)
+				foreach (var provider in _staticProviders)
 				{
-					object obj = _staticProviders[i];
-					if (P_0.IsAssignableFrom(obj.GetType()))
-					{
-						return obj;
-					}
+					if (serviceType.IsAssignableFrom(provider.GetType())) return provider;
 				}
 			}
-			if (_sp != null)
-			{
-				return _sp.GetService(P_0);
-			}
-			return null;
+			return _sp?.GetService(serviceType);
 		}
 
 		public Context(IServiceProvider P_0, object[] P_1, string P_2)
 		{
 			_sp = P_0;
 			_staticProviders = P_1;
-			if (P_2 != null)
-			{
-				_baseUri = new Uri(P_2);
-			}
+			if (P_2 != null) _baseUri = new Uri(P_2);
 			ParentsStack = new List<object>();
 			_parentStackEnumerable = new ParentStackEnumerable(ParentsStack, _sp);
-			AvaloniaNameScope = (INameScope)P_0.GetService(typeof(INameScope));
+			AvaloniaNameScope = (INameScope)P_0?.GetService(typeof(INameScope));
 			_innerSp = XamlIlRuntimeHelpers.CreateInnerServiceProviderV1(this);
 		}
 
@@ -141,117 +117,25 @@ internal class XamlIlContext
 
 		public void PopParent()
 		{
-			int num = ParentsStack.Count - 1;
-			ParentsStack.RemoveAt(num);
-			ProvideTargetObject = ((num == 0) ? null : ParentsStack[num - 1]);
+			int last = ParentsStack.Count - 1;
+			ParentsStack.RemoveAt(last);
+			ProvideTargetObject = last == 0 ? null : ParentsStack[last - 1];
 		}
 	}
 
+	/// <summary>The parents of the object being built: this view's own stack, then whoever built it.</summary>
 	[CompilerGenerated]
-	private class ParentStackEnumerable : IEnumerable<object>
+	private class ParentStackEnumerable(List<object> parents, IServiceProvider outer) : IEnumerable<object>
 	{
-		[CompilerGenerated]
-		public class Enumerator : IEnumerator<object>
+		public IEnumerator<object> GetEnumerator()
 		{
-			private int _state;
-
-			private List<object> _parentList;
-
-			private IServiceProvider _parentSP;
-
-			private List<object> _list;
-
-			private int _listIndex;
-
-			private object _current;
-
-			private IEnumerator<object> _parentEnumerator;
-
-			public virtual object Current => _current;
-
-			public Enumerator(List<object> P_0, IServiceProvider P_1)
+			for (int i = parents.Count - 1; i >= 0; i--) yield return parents[i];
+			if (outer?.GetService(typeof(IAvaloniaXamlIlParentStackProvider)) is IAvaloniaXamlIlParentStackProvider provider)
 			{
-				_parentList = P_0;
-				_parentSP = P_1;
-			}
-
-			protected virtual void IEnumerator.Reset()
-			{
-				throw new NotSupportedException();
-			}
-
-			protected virtual void IDisposable.Dispose()
-			{
-				if (_parentEnumerator != null)
-				{
-					_parentEnumerator.Dispose();
-				}
-			}
-
-			protected virtual bool IEnumerator.MoveNext()
-			{
-				if (_state != 0)
-				{
-					if (_state != 1)
-					{
-						if (_state != 2)
-						{
-							return false;
-						}
-						goto IL_00c8;
-					}
-				}
-				else
-				{
-					_list = _parentList;
-					_listIndex = _list.Count - 1;
-					_state = 1;
-				}
-				if (_listIndex >= 0)
-				{
-					_current = _list[_listIndex];
-					_listIndex--;
-					return true;
-				}
-				IAvaloniaXamlIlParentStackProvider avaloniaXamlIlParentStackProvider;
-				if (_parentSP != null && (avaloniaXamlIlParentStackProvider = (IAvaloniaXamlIlParentStackProvider)_parentSP.GetService(typeof(IAvaloniaXamlIlParentStackProvider))) != null)
-				{
-					_parentEnumerator = avaloniaXamlIlParentStackProvider.Parents.GetEnumerator();
-					_state = 2;
-					goto IL_00c8;
-				}
-				goto IL_00eb;
-				IL_00eb:
-				_state = 3;
-				return false;
-				IL_00c8:
-				if (_parentEnumerator.MoveNext())
-				{
-					_current = _parentEnumerator.Current;
-					return true;
-				}
-				goto IL_00eb;
+				foreach (var parent in provider.Parents) yield return parent;
 			}
 		}
 
-		private List<object> _parentList;
-
-		private IServiceProvider _parentSP;
-
-		public ParentStackEnumerable(List<object> P_0, IServiceProvider P_1)
-		{
-			_parentList = P_0;
-			_parentSP = P_1;
-		}
-
-		public virtual IEnumerator<object> GetEnumerator()
-		{
-			return new Enumerator(_parentList, _parentSP);
-		}
-
-		protected virtual IEnumerator IEnumerable.GetEnumerator()
-		{
-			return GetEnumerator();
-		}
+		IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 	}
 }

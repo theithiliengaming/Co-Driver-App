@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Markup.Xaml.XamlIl.Runtime;
@@ -12,6 +13,8 @@ public class _0021AvaloniaResources
 	internal class NamespaceInfo_003A_002FMapEditorView_002Eaxaml : IAvaloniaXamlIlXmlNamespaceInfoProvider
 	{
 		public static IAvaloniaXamlIlXmlNamespaceInfoProvider Singleton;
+
+		public IReadOnlyDictionary<string, IReadOnlyList<AvaloniaXamlIlXmlNamespaceInfo>> XmlNamespaces { get; } = new Dictionary<string, IReadOnlyList<AvaloniaXamlIlXmlNamespaceInfo>>();
 
 		static NamespaceInfo_003A_002FMapEditorView_002Eaxaml()
 		{
