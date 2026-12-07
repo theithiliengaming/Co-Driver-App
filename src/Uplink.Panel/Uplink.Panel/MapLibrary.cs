@@ -284,10 +284,7 @@ public sealed class MapLibrary
 		return false;
 	}
 
-	[GeneratedRegex("^[A-Za-z0-9_-]+$")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "10.0.15.2326")]
-	private static Regex SafeLobby()
-	{
-		return _003CRegexGenerator_g_003EFE2124F17D5792F54F96AC0BA5F25989DF427C2E10A4637B70450402EE7F0A467__SafeLobby_0.Instance;
-	}
+	private static readonly Regex SafeLobbyPattern = new("^[A-Za-z0-9_-]+$", RegexOptions.Compiled);
+
+	private static Regex SafeLobby() => SafeLobbyPattern;
 }

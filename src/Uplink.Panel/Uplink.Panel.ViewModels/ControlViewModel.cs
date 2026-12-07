@@ -192,9 +192,9 @@ public sealed class ControlViewModel : ObservableObject, IDisposable
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
 	private RelayCommand? clearMessagesCommand;
 
-	public Func<PanelMode> ModeProvider { init; } = () => PanelMode.Race;
+	public Func<PanelMode> ModeProvider { get; init; } = () => PanelMode.Race;
 
-	public Func<bool> RemoteRecordsLocallyProvider { init; } = () => true;
+	public Func<bool> RemoteRecordsLocallyProvider { get; init; } = () => true;
 
 	public Func<bool> ModeActiveProvider { get; init; } = () => false;
 
