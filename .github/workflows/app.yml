@@ -73,7 +73,8 @@ jobs:
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("$env:RUNNER_TEMP\uplink.png", [System.Drawing.Imaging.ImageFormat]::Png)
           Write-Host "SCREENSHOT $($b.Width)x$($b.Height)"
-          Write-Host ("SCREENSHOT-BASE64:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\uplink.png")))
+          $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\uplink.png"))
+          for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("SHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
       - uses: actions/upload-artifact@v4
