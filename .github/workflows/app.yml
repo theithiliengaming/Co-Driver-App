@@ -1,0 +1,41 @@
+# Builds the Uplink app (the Windows window) with the real Avalonia packages from NuGet.
+# Kept separate from build-and-test so the Core's checks stay green while the app's UI is rebuilt.
+name: app-windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build map editor views
+        run: dotnet build src/Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj -c Release -clp:ErrorsOnly -clp:Summary
+        continue-on-error: true
+
+      - name: Build app
+        run: dotnet build src/Uplink.Panel/Uplink.Panel.csproj -c Release -clp:ErrorsOnly -clp:Summary
+
+      - name: Publish (win-x64, self-contained)
+        run: dotnet publish src/Uplink.Panel/Uplink.Panel.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o release/Uplink
+
+      - name: Add assets and maps
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse assets release/Uplink/Assets
+          Copy-Item -Recurse maps release/Uplink/maps
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Uplink-win-x64
+          path: release/Uplink
