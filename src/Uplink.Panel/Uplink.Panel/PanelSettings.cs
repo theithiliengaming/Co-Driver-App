@@ -253,29 +253,30 @@ public sealed record PanelSettings
 	{
 		PanelSettings panelSettings = this with { };
 		int trackingHz = TrackingHz;
-		panelSettings.TrackingHz = ((trackingHz >= 5 && trackingHz <= 120) ? TrackingHz : 30);
+		var __panelSettings_TrackingHz = ((trackingHz >= 5 && trackingHz <= 120) ? TrackingHz : 30);
 		double hudOpacity = HudOpacity;
-		panelSettings.HudOpacity = ((hudOpacity >= 0.05 && hudOpacity <= 1.0) ? HudOpacity : 0.92);
+		var __panelSettings_HudOpacity = ((hudOpacity >= 0.05 && hudOpacity <= 1.0) ? HudOpacity : 0.92);
 		hudOpacity = HudScale;
-		panelSettings.HudScale = ((hudOpacity >= 0.8 && hudOpacity <= 1.6) ? HudScale : 1.0);
+		var __panelSettings_HudScale = ((hudOpacity >= 0.8 && hudOpacity <= 1.6) ? HudScale : 1.0);
 		hudOpacity = NavOverlayOpacity;
-		panelSettings.NavOverlayOpacity = ((hudOpacity >= 0.05 && hudOpacity <= 1.0) ? NavOverlayOpacity : 0.85);
+		var __panelSettings_NavOverlayOpacity = ((hudOpacity >= 0.05 && hudOpacity <= 1.0) ? NavOverlayOpacity : 0.85);
 		trackingHz = RaceCountdownSeconds;
-		panelSettings.RaceCountdownSeconds = ((trackingHz >= 0 && trackingHz <= 60) ? RaceCountdownSeconds : 10);
-		panelSettings.Mode = ((!Enum.IsDefined(Mode)) ? PanelMode.Race : Mode);
-		panelSettings.CaptureMethod = (Enum.IsDefined(CaptureMethod) ? CaptureMethod : CaptureMethod.Wgc);
-		panelSettings.StartStopHotkey = (string.IsNullOrWhiteSpace(StartStopHotkey) ? "F9" : StartStopHotkey);
-		panelSettings.HudToggleHotkey = (string.IsNullOrWhiteSpace(HudToggleHotkey) ? "F10" : HudToggleHotkey);
-		panelSettings.CoreHost = (string.IsNullOrWhiteSpace(CoreHost) ? "127.0.0.1" : CoreHost.Trim());
+		var __panelSettings_RaceCountdownSeconds = ((trackingHz >= 0 && trackingHz <= 60) ? RaceCountdownSeconds : 10);
+		var __panelSettings_Mode = ((!Enum.IsDefined(Mode)) ? PanelMode.Race : Mode);
+		var __panelSettings_CaptureMethod = (Enum.IsDefined(CaptureMethod) ? CaptureMethod : CaptureMethod.Wgc);
+		var __panelSettings_StartStopHotkey = (string.IsNullOrWhiteSpace(StartStopHotkey) ? "F9" : StartStopHotkey);
+		var __panelSettings_HudToggleHotkey = (string.IsNullOrWhiteSpace(HudToggleHotkey) ? "F10" : HudToggleHotkey);
+		var __panelSettings_CoreHost = (string.IsNullOrWhiteSpace(CoreHost) ? "127.0.0.1" : CoreHost.Trim());
 		trackingHz = CorePort;
-		panelSettings.CorePort = ((trackingHz > 0 && trackingHz < 65536) ? CorePort : 1883);
+		var __panelSettings_CorePort = ((trackingHz > 0 && trackingHz < 65536) ? CorePort : 1883);
 		hudOpacity = BoxCaptureFps;
-		panelSettings.BoxCaptureFps = ((hudOpacity > 0.0 && hudOpacity <= 120.0) ? BoxCaptureFps : 10.0);
+		var __panelSettings_BoxCaptureFps = ((hudOpacity > 0.0 && hudOpacity <= 120.0) ? BoxCaptureFps : 10.0);
 		hudOpacity = ViewTraceSeconds;
-		panelSettings.ViewTraceSeconds = ((hudOpacity >= 1.0 && hudOpacity <= 120.0) ? ViewTraceSeconds : 8.0);
-		panelSettings.ViewLabels = (Enum.IsDefined(ViewLabels) ? ViewLabels : LabelMode.NameAndSpeed);
-		panelSettings.CaptureScale = (SaneScale ? CaptureScale : 1.0);
-		panelSettings.CaptureCharPitch = (SaneScale ? CaptureCharPitch : 7.5);
+		var __panelSettings_ViewTraceSeconds = ((hudOpacity >= 1.0 && hudOpacity <= 120.0) ? ViewTraceSeconds : 8.0);
+		var __panelSettings_ViewLabels = (Enum.IsDefined(ViewLabels) ? ViewLabels : LabelMode.NameAndSpeed);
+		var __panelSettings_CaptureScale = (SaneScale ? CaptureScale : 1.0);
+		var __panelSettings_CaptureCharPitch = (SaneScale ? CaptureCharPitch : 7.5);
+		panelSettings = panelSettings with { TrackingHz = __panelSettings_TrackingHz, HudOpacity = __panelSettings_HudOpacity, HudScale = __panelSettings_HudScale, NavOverlayOpacity = __panelSettings_NavOverlayOpacity, RaceCountdownSeconds = __panelSettings_RaceCountdownSeconds, Mode = __panelSettings_Mode, CaptureMethod = __panelSettings_CaptureMethod, StartStopHotkey = __panelSettings_StartStopHotkey, HudToggleHotkey = __panelSettings_HudToggleHotkey, CoreHost = __panelSettings_CoreHost, CorePort = __panelSettings_CorePort, BoxCaptureFps = __panelSettings_BoxCaptureFps, ViewTraceSeconds = __panelSettings_ViewTraceSeconds, ViewLabels = __panelSettings_ViewLabels, CaptureScale = __panelSettings_CaptureScale, CaptureCharPitch = __panelSettings_CaptureCharPitch };
 		return panelSettings;
 	}
 }

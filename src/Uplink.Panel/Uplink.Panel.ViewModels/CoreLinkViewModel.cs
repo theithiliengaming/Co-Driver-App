@@ -1750,13 +1750,13 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 			return;
 		}
 		CoreLinkViewModel coreLinkViewModel = this;
+		string homeFingerprint = HomeFingerprint;
 		CoreAddress coreAddress = new CoreAddress
 		{
 			Host = HomeHost,
-			Port = (int.TryParse(HomePort, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result) ? result : 1883)
+			Port = (int.TryParse(HomePort, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result) ? result : 1883),
+			Fingerprint = ((homeFingerprint != null && homeFingerprint.Length > 0) ? homeFingerprint : null)
 		};
-		string homeFingerprint = HomeFingerprint;
-		coreAddress.Fingerprint = ((homeFingerprint != null && homeFingerprint.Length > 0) ? homeFingerprint : null);
 		await coreLinkViewModel.SwitchToAsync(coreAddress, null).ConfigureAwait(continueOnCapturedContext: true);
 	}
 

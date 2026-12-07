@@ -961,17 +961,15 @@ public sealed class LobbyViewModel : ObservableObject
 		ILobbyViewSurface surface = _surface;
 		MatchReplay matchReplay = new MatchReplay
 		{
-			RunId = match.RunId
+			RunId = match.RunId,
+			Racers = match.Field.Select((MatchParticipant p) => new MatchRacer
+			{
+				Uuid = p.Uuid,
+				Name = p.Name
+			}).ToList(),
+			StartsAtUtcMicros = match.StartsAtUtcMicros,
+			Presentation = match.Look
 		};
-		List<MatchRacer> list = new List<MatchRacer>();
-		list.AddRange(match.Field.Select((MatchParticipant p) => new MatchRacer
-		{
-			Uuid = p.Uuid,
-			Name = p.Name
-		}));
-		matchReplay.Racers = new _003C_003Ez__ReadOnlyList<MatchRacer>(list);
-		matchReplay.StartsAtUtcMicros = match.StartsAtUtcMicros;
-		matchReplay.Presentation = match.Look;
 		surface.WatchBack(matchReplay);
 		ViewLaunchResult viewLaunchResult = _surface.Launch(Url);
 		ReplaysStatus = "Watching '" + match.Name + "' back. " + viewLaunchResult.Message;

@@ -969,8 +969,9 @@ public sealed class LobbyControlViewModel : ObservableObject
 		{
 			OperatorCommand operatorCommand = c with { };
 			string text = RunName.Trim();
-			operatorCommand.MatchName = ((text != null && text.Length > 0) ? text : RunNameFrom(Chosen?.Name));
-			operatorCommand.MapId = ChosenMap?.Id;
+			var __operatorCommand_MatchName = ((text != null && text.Length > 0) ? text : RunNameFrom(Chosen?.Name));
+			var __operatorCommand_MapId = ChosenMap?.Id;
+			operatorCommand = operatorCommand with { MatchName = __operatorCommand_MatchName, MapId = __operatorCommand_MapId };
 			return operatorCommand;
 		});
 	}

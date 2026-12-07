@@ -481,18 +481,19 @@ public sealed class PointsViewModel : ObservableObject
 		}
 		NavPoint navPoint = selected with { };
 		string text = EditName.Trim();
-		navPoint.Name = ((text != null && text.Length > 0) ? text : selected.Name);
-		navPoint.Comment = EditComment.Trim();
-		navPoint.Kind = EditKind;
-		navPoint.Frame = EditFrame;
-		navPoint.Container = EditContainer.Trim();
-		navPoint.X = Parse(EditX);
-		navPoint.Y = Parse(EditY);
-		navPoint.Z = Parse(EditZ);
-		navPoint.Latitude = Parse(EditLatitude);
-		navPoint.Longitude = Parse(EditLongitude);
-		navPoint.Height = Parse(EditHeight);
-		navPoint.Shown = EditShown;
+		var __navPoint_Name = ((text != null && text.Length > 0) ? text : selected.Name);
+		var __navPoint_Comment = EditComment.Trim();
+		var __navPoint_Kind = EditKind;
+		var __navPoint_Frame = EditFrame;
+		var __navPoint_Container = EditContainer.Trim();
+		var __navPoint_X = Parse(EditX);
+		var __navPoint_Y = Parse(EditY);
+		var __navPoint_Z = Parse(EditZ);
+		var __navPoint_Latitude = Parse(EditLatitude);
+		var __navPoint_Longitude = Parse(EditLongitude);
+		var __navPoint_Height = Parse(EditHeight);
+		var __navPoint_Shown = EditShown;
+		navPoint = navPoint with { Name = __navPoint_Name, Comment = __navPoint_Comment, Kind = __navPoint_Kind, Frame = __navPoint_Frame, Container = __navPoint_Container, X = __navPoint_X, Y = __navPoint_Y, Z = __navPoint_Z, Latitude = __navPoint_Latitude, Longitude = __navPoint_Longitude, Height = __navPoint_Height, Shown = __navPoint_Shown };
 		NavPoint updated = navPoint;
 		if (_store.Save(updated, out string error))
 		{

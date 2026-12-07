@@ -2651,7 +2651,7 @@ public class App : Application
 		style94.Add(setter269);
 		styles94.Add(style94);
 		context.PopParent();
-		if (app is StyledElement styled)
+		if ((object)app is StyledElement styled)
 		{
 			NameScope.SetNameScope(styled, context.AvaloniaNameScope);
 		}

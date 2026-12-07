@@ -140,7 +140,7 @@ public sealed class HelpViewModel : ObservableObject
 		CoreVersion = coreVersion;
 		Comparison = BuildInfo.CompareWithCore(text, Version, flag);
 		ReleasesDiffer = Comparison.StartsWith("different releases", StringComparison.Ordinal);
-		InlineArray5<string> buffer = default;
+		string[] buffer = new string[5];
 		buffer[0] = "Uplink panel " + Version;
 		buffer[1] = "Core             " + CoreVersion;
 		buffer[2] = "companion        " + "1.2.0";
