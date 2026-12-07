@@ -20,6 +20,29 @@ var http = new HttpClient { BaseAddress = new Uri(args[0]) };
 var adminKey = args[1];
 var host = args[2];
 var port = int.Parse(args[3]);
+// Optional: a port to play the Google Sheet web app on (the Core is started with Core__SheetsWebhookUrl pointing at it).
+var sheetPort = args.Length > 4 ? int.Parse(args[4]) : 0;
+var sheetPushes = new List<JsonElement>();
+if (sheetPort > 0)
+{
+	var listener = new System.Net.HttpListener();
+	listener.Prefixes.Add($"http://127.0.0.1:{sheetPort}/");
+	listener.Start();
+	_ = Task.Run(async () =>
+	{
+		while (listener.IsListening)
+		{
+			var ctx = await listener.GetContextAsync();
+			string body;
+			using (var reader = new StreamReader(ctx.Request.InputStream)) body = await reader.ReadToEndAsync();
+			lock (sheetPushes) sheetPushes.Add(JsonDocument.Parse(body).RootElement.Clone());
+			var answer = System.Text.Encoding.UTF8.GetBytes("{\"ok\":true}");
+			ctx.Response.ContentType = "application/json";
+			await ctx.Response.OutputStream.WriteAsync(answer);
+			ctx.Response.Close();
+		}
+	});
+}
 var failures = 0;
 
 void Check(bool ok, string what)
@@ -250,6 +273,22 @@ await Eventually(() => { lock (leadNotices) return leadNotices.Any(n => n.Starts
 Check(true, "next driver gets STANDBY when the one ahead goes");
 Check(lead.Race!.Phase is RacePhase.Armed or RacePhase.CountingDown, $"second driver has not started yet ({lead.Race.Phase})");
 var flyGuest = Fly(guest, 1.0);
+JsonElement? onAir = null;
+for (var i = 0; i < 30 && onAir == null; i++)
+{
+	var b = await http.GetFromJsonAsync<JsonElement>("api/broadcast/current");
+	var g = b.GetProperty("drivers").EnumerateArray().FirstOrDefault(d => d.GetProperty("rsiHandle").GetString() == $"Guest_{suffix}");
+	if (b.GetProperty("eventId").GetString() == staggered && g.ValueKind == JsonValueKind.Object && g.GetProperty("remainingKm").ValueKind == JsonValueKind.Number) onAir = b;
+	else await Task.Delay(100);
+}
+Check(onAir != null, "broadcast feed: \"current\" is the live event, with the driver on the stage and their distance to the finish");
+if (onAir is { } air)
+{
+	var next = air.GetProperty("nextUp");
+	Check(next.ValueKind == JsonValueKind.Object && next.GetProperty("rsiHandle").GetString() == $"Lead_{suffix}" && next.GetProperty("startOrder").GetInt32() == 2,
+		$"broadcast feed: next to start is #2 Lead_{suffix}");
+	Check(air.GetProperty("track").GetProperty("path").GetArrayLength() >= 1 && air.GetProperty("phase").GetString() == "Running", "broadcast feed: track map and phase");
+}
 var leadStart = await Eventually(() => lead.Race is { Phase: RacePhase.Running } r ? r : null, "second driver starts", 15);
 var gapSeconds = (ProtocolTime.FromMicros(leadStart.StartsAtUtcMicros!.Value) - ProtocolTime.FromMicros(guestStart.StartsAtUtcMicros!.Value)).TotalSeconds;
 Check(Math.Abs(gapSeconds - 4) < 0.01, $"starts are one gap apart ({gapSeconds:0.000} s)");
@@ -268,6 +307,17 @@ var lMs = sEntries.EnumerateArray().First(e => e.GetProperty("rsiHandle").GetStr
 Check(stag.GetProperty("format").GetString() == "Staggered" && sEntries[0].GetProperty("rsiHandle").GetString() == $"Guest_{suffix}",
 	"staggered result: fastest driver first");
 Check(gMs is > 500 and < 2500 && lMs is > 1500 and < 3500, $"each driver timed from their own start: {gMs} ms and {lMs} ms (not from the first start)");
+
+await Task.Delay(1500); // a broadcast step after the finish
+var final = await http.GetFromJsonAsync<JsonElement>($"api/broadcast/{staggered}");
+var fd = final.GetProperty("drivers");
+Check(final.GetProperty("phase").GetString() == "Finished" && fd[0].GetProperty("position").GetInt32() == 1 && fd[0].GetProperty("rsiHandle").GetString() == $"Guest_{suffix}"
+	&& fd[1].GetProperty("gapToLeaderMs").GetInt64() > 0, $"broadcast feed: final classification with gaps (+{fd[1].GetProperty("gapToLeaderMs").GetInt64()} ms)");
+var ticker = final.GetProperty("ticker").EnumerateArray().Select(t => t.GetProperty("text").GetString()!).ToList();
+Check(ticker.Any(t => t.Contains("finishes P1")) && ticker.Any(t => t.Contains("is away")), $"broadcast ticker: {string.Join(" / ", ticker.Take(4))}");
+var overlay = await http.GetStringAsync("overlay/overlay.html");
+var launcher = await http.GetStringAsync("overlay/");
+Check(overlay.Contains("Uplink overlay") && launcher.Contains("STREAM OVERLAYS"), "stream overlay pages served by the Core");
 
 Console.WriteLine("== events: point-to-point (everyone starts together)");
 var p2p = await MakeEvent("Daymar Rally", "PointToPoint", 60);
@@ -295,6 +345,27 @@ var series = await http.GetFromJsonAsync<JsonElement>($"api/series/e2e-{suffix}"
 var rows = series.GetProperty("standings");
 Check(series.GetProperty("events").GetArrayLength() == 2 && rows.GetArrayLength() == 2 && rows[0].GetProperty("eventsFinished").GetInt32() == 2,
 	$"season standings add up both events (leader {rows[0].GetProperty("rsiHandle").GetString()}, {rows[0].GetProperty("totalMs").GetInt64()} ms)");
+
+Console.WriteLine("== Google Sheet copy");
+if (sheetPort > 0)
+{
+	var synced = await Admin(HttpMethod.Post, "sheets/sync");
+	Check(Ok(synced), $"sync pushed to the sheet web app ({Said(synced)})");
+	JsonElement push;
+	lock (sheetPushes) push = sheetPushes.LastOrDefault();
+	Check(push.ValueKind == JsonValueKind.Object && push.GetProperty("secret").GetString() == "e2e-sheet-secret", "the push carries the shared secret");
+	if (push.ValueKind == JsonValueKind.Object)
+	{
+		var tables = push.GetProperty("tables");
+		int Count(string t) => tables.GetProperty(t).GetProperty("rows").GetArrayLength();
+		Check(Count("Results") >= 6 && Count("Racers") >= 2 && Count("Events") >= 2 && Count("Entries") >= 4,
+			$"tables: Results {Count("Results")}, Racers {Count("Racers")}, Events {Count("Events")}, Entries {Count("Entries")}");
+		var standings = tables.GetProperty("Standings").GetProperty("rows").EnumerateArray().Where(r => r[0].GetString() == $"e2e-{suffix}").ToList();
+		Check(standings.Count == 2 && standings[0][6].GetString()!.Contains(':'), $"season standings in the sheet, times as text ({standings.FirstOrDefault()[6]})");
+		Check(tables.GetProperty("Leaderboards").GetProperty("rows").GetArrayLength() >= 2, "track leaderboards in the sheet");
+	}
+}
+else Console.WriteLine("  (skipped: no sheet port given)");
 
 Console.WriteLine("== permissions");
 var spy = new MqttClientFactory().CreateMqttClient();

@@ -35,9 +35,9 @@ public sealed record LiveEntry(int Order, string Uuid, string RsiHandle, string 
 /// id) that every racer follows; a staggered event gives each driver a group of their own, so each
 /// driver's app counts down to their own start and is timed from it.
 /// </summary>
-public sealed class CoreHub
+public sealed partial class CoreHub
 {
-	public const string Version = "Uplink Core 0.2.0";
+	public const string Version = "Uplink Core 0.3.0";
 
 	private readonly object _gate = new();
 	private readonly RacerRegistry _racers;

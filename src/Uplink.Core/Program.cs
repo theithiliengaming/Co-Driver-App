@@ -1,14 +1,20 @@
 using System.Text.Json.Serialization;
 using Uplink.Core;
 using Uplink.Core.Api;
+using Uplink.Core.Broadcast;
 using Uplink.Core.Broker;
 using Uplink.Core.Events;
 using Uplink.Core.Lobbies;
 using Uplink.Core.Maps;
 using Uplink.Core.Racers;
+using Uplink.Core.Sheets;
 using Uplink.Core.Standings;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+	Args = args,
+	WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot") // the stream overlays, next to the dll
+});
 
 var options = builder.Configuration.GetSection("Core").Get<CoreOptions>() ?? new CoreOptions();
 Directory.CreateDirectory(options.PathIn());
@@ -24,12 +30,19 @@ builder.Services.AddSingleton<EventStore>();
 builder.Services.AddSingleton<CoreHub>();
 builder.Services.AddSingleton<LiveFeed>();
 builder.Services.AddSingleton<BrokerHost>();
+builder.Services.AddSingleton<BroadcastService>();
+builder.Services.AddSingleton(sp => new SheetsSync(options, sp.GetRequiredService<RacerRegistry>(), sp.GetRequiredService<EventStore>(),
+	sp.GetRequiredService<ResultStore>(), sp.GetRequiredService<MapLibrary>(), sp.GetRequiredService<ILogger<SheetsSync>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SheetsSync>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BroadcastService>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BrokerHost>());
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(p => p.WithOrigins(options.CorsOrigins).AllowAnyHeader().WithMethods("GET")));
 
 var app = builder.Build();
 app.UseCors();
+app.UseDefaultFiles();
+app.UseStaticFiles(); // wwwroot: the stream overlays (/overlay/)
 WebsiteApi.Map(app);
 app.Services.GetRequiredService<LiveFeed>(); // subscribe to frames from the start
 

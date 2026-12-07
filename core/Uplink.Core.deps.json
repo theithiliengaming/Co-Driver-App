@@ -6,7 +6,7 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v10.0": {
-      "Uplink.Core/0.1.0": {
+      "Uplink.Core/0.3.0": {
         "dependencies": {
           "Uplink.Contracts": "1.0.0",
           "Uplink.Protocol": "1.0.0",
@@ -52,7 +52,7 @@
     }
   },
   "libraries": {
-    "Uplink.Core/0.1.0": {
+    "Uplink.Core/0.3.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

@@ -39,6 +39,8 @@ public sealed class Race(string groupId, string lobbyId)
 	private readonly Dictionary<string, int> _nextGate = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, (Vec3 Km, DateTime Utc)> _last = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, List<DateTime>> _splits = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, Vec3> _startKm = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, double?> _speed = new(StringComparer.Ordinal);
 
 	public IReadOnlyDictionary<string, RacerRaceState> States => _states;
 	public IReadOnlyList<string> Field => _field;
@@ -162,6 +164,8 @@ public sealed class Race(string groupId, string lobbyId)
 		if (at > receivedUtc.AddSeconds(5)) at = receivedUtc; // a clock far ahead is not trusted
 		var had = _last.TryGetValue(update.Uuid, out var previous);
 		_last[update.Uuid] = (here, at);
+		_speed[update.Uuid] = update.SpeedMps;
+		if (!_startKm.ContainsKey(update.Uuid)) _startKm[update.Uuid] = here;
 		if (!had || at <= previous.Utc || (at - previous.Utc).TotalSeconds > 10) return false;
 
 		var index = _nextGate[update.Uuid];
@@ -173,6 +177,25 @@ public sealed class Race(string groupId, string lobbyId)
 		if (index + 1 >= Gates.Count) _states[update.Uuid] = RacerRaceState.Finished;
 		return true;
 	}
+
+	/// <summary>Where a racer is on the course, for the broadcast: straight-line distances through the remaining gates.</summary>
+	public RaceProgress ProgressOf(string uuid)
+	{
+		var next = _nextGate.GetValueOrDefault(uuid);
+		double legs = 0;
+		for (var i = Math.Max(next, 0); i + 1 < Gates.Count; i++) legs += Km(Gates[i].CentreKm, Gates[i + 1].CentreKm);
+		double allLegs = 0;
+		for (var i = 0; i + 1 < Gates.Count; i++) allLegs += Km(Gates[i].CentreKm, Gates[i + 1].CentreKm);
+		double? course = Gates.Count == 0 ? null : allLegs + (_startKm.TryGetValue(uuid, out var s0) ? Km(s0, Gates[0].CentreKm) : 0);
+		var finished = _states.GetValueOrDefault(uuid) == RacerRaceState.Finished;
+		if (!_last.TryGetValue(uuid, out var last) || Gates.Count == 0)
+			return new RaceProgress(null, null, finished ? 0 : null, course, null, next);
+		if (finished || next >= Gates.Count) return new RaceProgress(last.Km, 0, 0, course, _speed.GetValueOrDefault(uuid), Gates.Count);
+		var toNext = Km(last.Km, Gates[next].CentreKm);
+		return new RaceProgress(last.Km, toNext, toNext + legs, course, _speed.GetValueOrDefault(uuid), next);
+	}
+
+	private static double Km(Vec3 a, Vec3 b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
 
 	public bool EveryoneDone => Phase == RacePhase.Running && _field.All(u => _states[u] != RacerRaceState.Racing);
 
@@ -229,6 +252,8 @@ public sealed class Race(string groupId, string lobbyId)
 		_nextGate.Clear();
 		_last.Clear();
 		_splits.Clear();
+		_startKm.Clear();
+		_speed.Clear();
 		StartsUtc = null;
 		PlannedStartUtc = null;
 		EndedUtc = null;
@@ -258,3 +283,6 @@ public sealed class Race(string groupId, string lobbyId)
 		return a.Contains(b) || b.Contains(a) || Last(zone) == Last(container);
 	}
 }
+
+/// <summary>A racer's place on the course: position (map frame, km), distance to the next gate and to the finish, course length, speed.</summary>
+public readonly record struct RaceProgress(Vec3? HereKm, double? ToNextKm, double? RemainingKm, double? CourseKm, double? SpeedMps, int NextGate);

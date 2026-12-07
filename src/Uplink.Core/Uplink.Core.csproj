@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Uplink.Core</AssemblyName>
     <RootNamespace>Uplink.Core</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
@@ -23,5 +23,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Update="appsettings*.json" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Stream overlays: served from next to the dll, wherever the Core is started from. -->
+    <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

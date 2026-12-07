@@ -1,3 +1,5 @@
+using Uplink.Core.Sheets;
+using Uplink.Core.Broadcast;
 using System.Security.Cryptography;
 using System.Text;
 using Uplink.Core.Broker;
@@ -87,6 +89,33 @@ public static class WebsiteApi
 			});
 		});
 
+		// Stream overlays and embeds: one snapshot per event, about once a second. "current" = the live event.
+		// Public callers get the event's broadcast delay; ?key=<Core:OverlayKey> gets real time.
+		api.MapGet("/broadcast", (CoreHub hub, BroadcastService feed) => Results.Ok(new
+		{
+			current = feed.Current(),
+			events = hub.BroadcastableEvents().Select(e => new { e.Id, e.Name, type = e.Type.ToString(), status = e.Status.ToString(), e.FirstStartUtc })
+		}));
+
+		api.MapGet("/broadcast/{eventId}", (string eventId, string? key, BroadcastService feed) =>
+		{
+			var id = eventId == "current" ? feed.Current() : eventId;
+			return id != null && feed.Snapshot(id, feed.IsRealTime(key)) is { } json
+				? Results.Content(json, "application/json")
+				: Results.NotFound(new { error = "no such event, or nothing live" });
+		});
+
+		api.MapGet("/broadcast/{eventId}/stream", async (string eventId, string? key, BroadcastService feed, HttpContext http) =>
+		{
+			var id = eventId == "current" ? feed.Current() : eventId;
+			if (id == null || feed.Snapshot(id, true) == null)
+			{
+				http.Response.StatusCode = 404;
+				return;
+			}
+			await feed.StreamAsync(id, feed.IsRealTime(key), http.Response, http.RequestAborted);
+		});
+
 		api.MapGet("/live", (CoreHub hub) => Results.Ok(hub.Lobbies
 			.Where(x => hub.PublicLive(x.Lobby.Id, out _))
 			.Select(x => new { lobbyId = x.Lobby.Id, name = x.Lobby.Name, eventId = x.Lobby.EventId, phase = x.Race.Phase.ToString(), race = x.Race.MatchName, trackId = x.Race.MapId })));
@@ -168,6 +197,13 @@ public static class WebsiteApi
 		admin.MapPost("/events/{id}/ruling", (string id, RulingRequest body, CoreHub hub) =>
 			Answer(hub.RuleOnDriver(id, body.Driver, body.State, body.PenaltySeconds, body.Reason)));
 
+		// Google Sheet copy of the data (website/google-sheets/)
+		admin.MapGet("/sheets", (SheetsSync sheets) => Results.Ok(new { enabled = sheets.Enabled, lastSuccessUtc = sheets.LastSuccessUtc, lastError = sheets.LastError }));
+		admin.MapPost("/sheets/sync", async (SheetsSync sheets) => await sheets.PushAsync() is { } problem
+			? Results.Ok(new { ok = false, error = problem })
+			: Results.Ok(new { ok = true, message = "The Google Sheet is up to date." }));
+		admin.MapGet("/sheets/preview", (SheetsSync sheets) => Results.Ok(sheets.Tables()));
+
 		admin.MapGet("/events/{id}/live", (string id, CoreHub hub) => Answer(hub.LiveBoard(id)));
 
 		// results and tracks
@@ -204,7 +240,7 @@ public static class WebsiteApi
 			trackName = track?.Map.Name,
 			trackLocation = track?.Map.Location,
 			checkpoints = track?.Gates().Count,
-			e.StartGapSeconds, e.CountdownSeconds, e.Vehicle, e.MaxEntrants, e.RacersSeeEachOther, e.SeriesId,
+			e.StartGapSeconds, e.CountdownSeconds, e.BroadcastDelaySeconds, e.Vehicle, e.MaxEntrants, e.RacersSeeEachOther, e.SeriesId,
 			e.SignupUrl, e.StreamUrl, e.FirstStartUtc,
 			entrants = e.Field.Count(),
 			registrationOpen = e.Status == EventStatus.Registration,

@@ -12,11 +12,17 @@
   RSI + Discord handles, start list ordering and draw, Prepare / ready board / Start Race, HUD notices
   (start position, STANDBY, 30 s, 10 s, GO), DNF and penalties, season standings. Officials' guide:
   `docs/EVENTS.md`. Wix pages: Event Control, Events, Season standings.
+* **Broadcast (Core 0.3)**: live feed for stream overlays (standings, splits and deltas, distance to the
+  next checkpoint and to the finish, speed, next to start, ticker, track map), nine OBS overlays served by
+  the Core with a launcher page and demo mode, per-event broadcast delay. Google Sheet copy of racers,
+  events, entries, results, standings and leaderboards, with a public JSON web app for embeds and
+  Discord. See `docs/STREAMING-AND-DATA.md`.
 
 ## Next, in order
 
 ### 1. Server live (you)
-1. DigitalOcean droplet + DNS record + `deploy/install.sh` (see `docs/SETUP.md`).
+1. DigitalOcean droplet + DNS record + `deploy/install.sh` (see `docs/SETUP.md`), then the Google Sheet
+   web app (`docs/STREAMING-AND-DATA.md`).
 2. Repository variables `UPLINK_CORE_HOST`, `UPLINK_CORE_FINGERPRINT` (and `UPLINK_CORE_PORT` if
    not 8883), so the Windows build points at the Interstellar Core.
 3. Run the end-to-end test against the live server from any PC.

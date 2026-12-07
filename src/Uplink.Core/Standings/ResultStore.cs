@@ -64,6 +64,9 @@ public sealed class ResultStore
 		_races = _file.Load().Races;
 	}
 
+	/// <summary>Raised after results change (a race stored, or made public or private).</summary>
+	public event Action? Changed;
+
 	public void Add(RaceResult result)
 	{
 		lock (_gate)
@@ -72,6 +75,13 @@ public sealed class ResultStore
 			_races.Add(result);
 			_file.Save(new ResultFile { Races = _races });
 		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>Every public result, oldest first.</summary>
+	public IReadOnlyList<RaceResult> AllPublic()
+	{
+		lock (_gate) return _races.Where(r => r.Public).OrderBy(r => r.StartUtc).ToList();
 	}
 
 	public bool SetPublic(string raceId, bool isPublic)
@@ -82,8 +92,9 @@ public sealed class ResultStore
 			if (race == null) return false;
 			race.Public = isPublic;
 			_file.Save(new ResultFile { Races = _races });
-			return true;
 		}
+		Changed?.Invoke();
+		return true;
 	}
 
 	public IReadOnlyList<RaceResult> Recent(int limit, string? eventId = null, Guid? mapId = null, bool includePrivate = false)

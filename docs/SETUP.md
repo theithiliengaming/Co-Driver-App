@@ -76,6 +76,13 @@ well, so racers are protected even before this file is updated.)
    3D radar is on the roadmap.
 6. Make sure your site's address is in `Core__CorsOrigins__0` in `/etc/uplink-core.env`.
 
+## 5b. Google Sheet and stream overlays
+
+Connect the results sheet in your Drive and set up the OBS overlays: `docs/STREAMING-AND-DATA.md`.
+Upgrading an older install: add `Core__OverlayKey`, `Core__SheetsWebhookUrl` and
+`Core__SheetsWebhookSecret` to `/etc/uplink-core.env` (see `deploy/uplink-core.env.example`), copy the new
+`deploy/Caddyfile` to `/etc/caddy/Caddyfile` (it adds `/overlay/`), and `sudo systemctl reload caddy`.
+
 ## 6. Add tracks
 
 Each track is a folder with a `map.json` (and any `.glb` models) in `/opt/uplink-core/data/maps/`.

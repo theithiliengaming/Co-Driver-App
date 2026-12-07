@@ -68,6 +68,9 @@ public sealed class RaceEvent
 	public bool RacersSeeEachOther { get; set; }
 	/// <summary>Groups events into a season for the standings, e.g. "enduro-2957".</summary>
 	public string? SeriesId { get; set; }
+	/// <summary>How far behind real time the public broadcast feed runs (stream-sniper protection). 0 = live.
+	/// Overlays given the Core's overlay key always get real time (for OBS with its own stream delay).</summary>
+	public int BroadcastDelaySeconds { get; set; }
 	public string? SignupUrl { get; set; }
 	public string? StreamUrl { get; set; }
 	public List<EventEntry> Entries { get; set; } = [];
@@ -155,6 +158,7 @@ public sealed class EventStore
 			existing.SeriesId = incoming.SeriesId;
 			existing.Vehicle = incoming.Vehicle;
 			existing.MaxEntrants = incoming.MaxEntrants;
+			existing.BroadcastDelaySeconds = Math.Clamp(incoming.BroadcastDelaySeconds, 0, 600);
 			if (existing.Status is not (EventStatus.Live or EventStatus.Finished))
 			{
 				// What shapes the race itself can only change before it is prepared.
@@ -186,5 +190,12 @@ public sealed class EventStore
 		lock (_gate) SaveLocked();
 	}
 
-	private void SaveLocked() => _file.Save(new EventFile { Events = _events });
+	/// <summary>Raised after every save (events or their entries changed).</summary>
+	public event Action? Changed;
+
+	private void SaveLocked()
+	{
+		_file.Save(new EventFile { Events = _events });
+		Changed?.Invoke();
+	}
 }

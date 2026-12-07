@@ -92,7 +92,7 @@ export const listEventsForStaff = webMethod(Permissions.Admin, async () => admin
  * Creates or updates an event. Fields: id (omit to create), name, description, type ("Staggered" or
  * "PointToPoint"), status ("Draft", "Registration" or "Closed"), startsUtc, system, trackId,
  * startGapSeconds (staggered), countdownSeconds, vehicle, maxEntrants, racersSeeEachOther, seriesId,
- * streamUrl.
+ * streamUrl, broadcastDelaySeconds (how far the public stream-overlay feed runs behind; 0 = live).
  */
 export const saveEvent = webMethod(Permissions.Admin, async (event) => admin('/events', 'POST', event));
 
@@ -130,3 +130,6 @@ export const whoIsOnline = webMethod(Permissions.Admin, async () => admin('/onli
 
 /** Re-reads the track folders on the Core after one is added. */
 export const reloadTracks = webMethod(Permissions.Admin, async () => admin('/tracks/reload', 'POST'));
+
+/** Pushes everything to the Google Sheet now (it also happens by itself a few seconds after any change). */
+export const syncGoogleSheet = webMethod(Permissions.Admin, async () => admin('/sheets/sync', 'POST'));

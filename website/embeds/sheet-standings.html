@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interstellar standings</title>
+<!--
+  Standings / results / leaderboard table that reads the Google Sheet (through its Apps Script web app).
+  Wix: Add ▸ Embed code ▸ Embed HTML ▸ paste this file ▸ set SHEET below.
+  The same address works anywhere: a Discord bot can fetch SHEET + "?table=Standings&series=enduro-2957" as JSON.
+
+  Settings in the address of the page that hosts it, or edit the defaults below:
+    table   Standings | Results | Leaderboards    series  e.g. enduro-2957
+    event   an event id (Results)                 track   a track id or name (Leaderboards)
+    limit   rows to show
+-->
+<style>
+	:root { --teal: #03b4c9; --teal-light: #5ce1e6; --orange: #ff7700; --text: #e6e4de; --bright: #faf7ee; --dim: #908c80; --line: #1b525c; --panel: #071012; }
+	body { margin: 0; background: transparent; color: var(--text); font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+	.box { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--teal); }
+	h2 { margin: 0; padding: 12px 16px; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bright); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+	h2 small { color: var(--dim); font-weight: 400; letter-spacing: 0.04em; text-transform: none; }
+	table { width: 100%; border-collapse: collapse; font-size: 14px; }
+	th { text-align: left; color: var(--teal-light); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+	td { padding: 7px 16px; border-bottom: 1px solid rgba(27, 82, 92, 0.45); }
+	td.num { font-family: Consolas, "Roboto Mono", monospace; text-align: right; color: var(--bright); }
+	th.num { text-align: right; }
+	tr:first-child td.rank { color: var(--orange); font-weight: 700; }
+	td.rank { width: 2em; font-weight: 700; color: var(--bright); }
+	.empty { padding: 16px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="box"><h2><span id="title">Standings</span><small id="updated"></small></h2><div id="body" class="empty">Loading…</div></div>
+<script>
+	const SHEET = 'https://script.google.com/macros/s/PASTE-YOUR-WEB-APP-ID/exec';
+	const DEFAULTS = { table: 'Standings', series: 'enduro-2957', limit: '25' };
+
+	const q = Object.assign({}, DEFAULTS, Object.fromEntries(new URLSearchParams(location.search)));
+	const columns = {
+		Standings: [['Rank', 'rank'], ['Display name', ''], ['Events finished', 'num'], ['Total time', 'num'], ['Gap', 'num']],
+		Results: [['Position', 'rank'], ['Display name', ''], ['Outcome', ''], ['Time', 'num'], ['Gap', 'num']],
+		Leaderboards: [['Rank', 'rank'], ['Display name', ''], ['Track', ''], ['Best time', 'num'], ['Finishes', 'num']]
+	};
+	const titles = { Standings: 'Season standings', Results: 'Results', Leaderboards: 'Track records' };
+	const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+	async function load() {
+		const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v));
+		try {
+			const data = await (await fetch(`${SHEET}?${params}`)).json();
+			const cols = columns[data.table] || columns.Standings;
+			document.getElementById('title').textContent = titles[data.table] + (q.series && data.table === 'Standings' ? ` · ${q.series}` : '');
+			document.getElementById('updated').textContent = data.updated ? `updated ${data.updated.replace('T', ' ').slice(0, 16)} UTC` : '';
+			const body = document.getElementById('body');
+			if (!data.rows.length) { body.className = 'empty'; body.textContent = 'No results yet.'; return; }
+			body.className = '';
+			body.innerHTML = `<table><tr>${cols.map(([h, c]) => `<th class="${c === 'num' ? 'num' : ''}">${esc(h === 'Display name' ? 'Driver' : h)}</th>`).join('')}</tr>${
+				data.rows.map((r) => `<tr>${cols.map(([h, c]) => `<td class="${c}">${esc(r[h])}</td>`).join('')}</tr>`).join('')}</table>`;
+		} catch (e) {
+			document.getElementById('body').textContent = 'The standings could not be loaded.';
+		}
+	}
+	load();
+	setInterval(load, 60000);
+</script>
+</body>
+</html>

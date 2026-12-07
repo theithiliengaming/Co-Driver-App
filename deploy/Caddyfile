@@ -7,5 +7,7 @@ core.example.com {
 		# the live feed streams; do not buffer it
 		flush_interval -1
 	}
+	# stream overlays for OBS and the overlay launcher page
+	reverse_proxy /overlay/* 127.0.0.1:5080
 	respond / "Uplink Core" 200
 }

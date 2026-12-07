@@ -4,7 +4,7 @@
 //   Event:       #eventDropdown (Dropdown), #newEventButton (Button)
 //   Settings:    #nameInput, #typeDropdown (Dropdown: Staggered / PointToPoint), #trackDropdown (Dropdown),
 //                #startsInput ("2957-02-20 19:00", UTC), #gapInput (seconds), #countdownInput (seconds),
-//                #vehicleInput, #maxInput, #seriesInput, #seeEachOtherSwitch (Switch),
+//                #vehicleInput, #maxInput, #seriesInput, #delayInput (broadcast delay, seconds), #seeEachOtherSwitch (Switch),
 //                #statusDropdown (Dropdown: Draft / Registration / Closed), #saveButton (Button)
 //   Start list:  #entriesRepeater with #entryOrder, #entryHandle, #entryDiscord (Texts), #upButton, #downButton;
 //                #shuffleButton, #saveOrderButton (Buttons)
@@ -61,6 +61,7 @@ function show() {
 	$w('#vehicleInput').value = e.vehicle || '';
 	$w('#maxInput').value = e.maxEntrants ? String(e.maxEntrants) : '';
 	$w('#seriesInput').value = e.seriesId || '';
+	$w('#delayInput').value = String(e.broadcastDelaySeconds || 0);
 	$w('#seeEachOtherSwitch').checked = !!e.racersSeeEachOther;
 	$w('#statusDropdown').value = ['Draft', 'Registration', 'Closed'].includes(e.status) ? e.status : 'Closed';
 	order = (e.entries || []).map((x) => x.rsiHandle);
@@ -140,6 +141,7 @@ $w.onReady(async () => {
 				vehicle: $w('#vehicleInput').value || null,
 				maxEntrants: Number($w('#maxInput').value) || null,
 				seriesId: $w('#seriesInput').value || null,
+				broadcastDelaySeconds: Number($w('#delayInput').value) || 0,
 				racersSeeEachOther: $w('#seeEachOtherSwitch').checked,
 				status: $w('#statusDropdown').value
 			});

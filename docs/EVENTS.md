@@ -25,7 +25,8 @@ Each file lists the element IDs to add in the Wix editor at the top.
 1. **Event Control ▸ New event.** Name, type, track, start time (UTC), start gap (staggered), countdown
    (default 30 s), vehicle (e.g. Cyclone / G12), max entrants, series id (e.g. `enduro-2957`, which
    adds the event to the season standings), whether racers see each other on the radar
-   (off for the rally: stream-sniper protection). Status **Draft**, Save.
+   (off for the rally: stream-sniper protection), and the broadcast delay for the public overlay feed
+   (`docs/STREAMING-AND-DATA.md`). Status **Draft**, Save.
 2. Set status to **Registration** and Save. The event appears on the Events page with a Register button.
 3. Racers register with their **RSI handle** and **Discord handle**. A racer's first registration makes
    their Uplink account and shows their pairing string once; they paste it into Uplink ▸ SETUP.

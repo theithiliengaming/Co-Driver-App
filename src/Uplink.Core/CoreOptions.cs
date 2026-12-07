@@ -29,6 +29,15 @@ public sealed class CoreOptions
 	/// <summary>How often each lobby's live position frame is sent to watchers.</summary>
 	public double LiveFrameHz { get; set; } = 4;
 
+	/// <summary>Secret for stream overlays that need real time (?key=...), skipping an event's broadcast delay. Empty = everyone gets the delayed feed.</summary>
+	public string OverlayKey { get; set; } = "";
+
+	/// <summary>Google Sheet sync: the Apps Script web app URL (see website/google-sheets/). Empty = off.</summary>
+	public string SheetsWebhookUrl { get; set; } = "";
+
+	/// <summary>Shared secret the Apps Script checks.</summary>
+	public string SheetsWebhookSecret { get; set; } = "";
+
 	/// <summary>Websites allowed to call the public API from a browser.</summary>
 	public string[] CorsOrigins { get; set; } = [];
 
