@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Text.RegularExpressions.Generated;
 using Uplink.Contracts;
 
 namespace Uplink.Panel;
