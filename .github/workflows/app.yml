@@ -85,11 +85,10 @@ jobs:
           name: Uplink-win-x64
           path: release/Uplink
 
-  # On a version tag (v0.1.0, v0.1.0-test...): one Uplink-kit.zip with the Core, the self-test, the installer,
-  # the tracks, the website code and the Windows app, attached to a GitHub Release. The installer gives the
-  # app this server's address, so one build serves any Core.
+  # Every build: one Uplink-kit.zip with the Core, the self-test, the installer, the tracks, the website code and
+  # the Windows app, downloadable from the run's Artifacts; on a version tag or a published release it is also
+  # attached to the GitHub Release. The installer gives the app the server's address, so one build serves any Core.
   kit:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: app
     runs-on: ubuntu-24.04
     permissions:
@@ -105,7 +104,13 @@ jobs:
           path: app-build/Uplink
       - name: Build the kit
         run: APP_DIR=app-build/Uplink bash tools/make-kit.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Uplink-kit
+          path: out/Uplink-kit.zip
+          compression-level: 0
       - name: Attach to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -17,8 +17,12 @@ No firewall setup is needed: the installer turns on the server's own firewall (p
 
 ## 2. Get the kit
 
-On GitHub: **theithiliengaming/uplink ▸ Releases ▸ the newest release ▸ Uplink-kit.zip** (download it to your PC).
-It holds the server, the installer, the self-test, the tracks, the website code and the Windows app.
+On GitHub: **theithiliengaming/uplink ▸ Actions ▸ app-windows ▸ the newest green run ▸ Artifacts ▸ Uplink-kit**
+(download it to your PC and unzip once: inside is `Uplink-kit.zip`). It holds the server, the installer, the
+self-test, the tracks, the website code and the Windows app.
+
+For a permanent download link instead: **Releases ▸ Draft a new release ▸ tag `v0.1.0-test` ▸ Publish**; the
+build attaches `Uplink-kit.zip` to the release a few minutes later.
 
 ## 3. Copy it to the droplet and install
 
