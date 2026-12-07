@@ -441,7 +441,7 @@ public class MainWindow : Window
 		((ISupportInitialize)textBlock).BeginInit();
 		children3.Add(textBlock);
 		textBlock2.Classes.Add("heading");
-		textBlock2.Text = "PATHFINDER";
+		textBlock2.Text = "UPLINK";
 		textBlock2.Margin = new Thickness(14.0, 0.0, 12.0, 0.0);
 		textBlock2.VerticalAlignment = VerticalAlignment.Center;
 		textBlock2.FontSize = 12.0;

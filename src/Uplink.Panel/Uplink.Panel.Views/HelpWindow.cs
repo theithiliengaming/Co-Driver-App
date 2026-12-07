@@ -88,7 +88,7 @@ public class HelpWindow : Window
 		((ISupportInitialize)textBlock).BeginInit();
 		children.Add(textBlock);
 		textBlock2.Classes.Add("heading");
-		textBlock2.Text = "PATHFINDER";
+		textBlock2.Text = "UPLINK";
 		textBlock2.FontSize = 13.0;
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children2 = stackPanel4.Children;
