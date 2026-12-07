@@ -32,7 +32,7 @@ jobs:
           cd /tmp/core
           Core__AdminApiKey=ci-admin-key Core__PublicHost=localhost Core__DataDirectory=/tmp/core/data \
           Core__CertificatePath=/tmp/core/data/mqtt.pfx Urls=http://127.0.0.1:5080 \
-          Core__SheetsWebhookUrl=http://127.0.0.1:5099/ Core__SheetsWebhookSecret=e2e-sheet-secret \
+          Core__SheetsWebhookUrl=http://127.0.0.1:5099/ Core__SheetsWebhookSecret=e2e-sheet-secret Core__DiscordWebhookUrl=http://127.0.0.1:5099/discord \
             nohup dotnet "$GITHUB_WORKSPACE/src/Uplink.Core/bin/Release/net10.0/Uplink.Core.dll" > core.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5080/api/health && break; sleep 1; done
 
@@ -42,3 +42,4 @@ jobs:
       - name: Core log
         if: always()
         run: cat /tmp/core/core.log
+

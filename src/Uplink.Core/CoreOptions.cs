@@ -38,6 +38,16 @@ public sealed class CoreOptions
 	/// <summary>Shared secret the Apps Script checks.</summary>
 	public string SheetsWebhookSecret { get; set; } = "";
 
+	/// <summary>Discord: a channel webhook URL (channel ▸ Edit ▸ Integrations ▸ Webhooks). Event starts, results and season
+	/// standings are posted there. Empty = off.</summary>
+	public string DiscordWebhookUrl { get; set; } = "";
+
+	/// <summary>Who to ping when an event goes live, e.g. "&lt;@&amp;1437830651234484284&gt;" for a role. Empty = no ping.</summary>
+	public string DiscordMention { get; set; } = "";
+
+	/// <summary>The public site for links in Discord posts, e.g. the website's Uplink page.</summary>
+	public string WebsiteUrl { get; set; } = "";
+
 	/// <summary>Websites allowed to call the public API from a browser.</summary>
 	public string[] CorsOrigins { get; set; } = [];
 

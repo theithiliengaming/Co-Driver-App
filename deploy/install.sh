@@ -1,14 +1,30 @@
 #!/usr/bin/env bash
-# First-time setup of the Uplink Core on a fresh Ubuntu 24.04 VPS. Run as root from the unzipped kit:
+# First-time setup (or upgrade) of the Uplink Core on a fresh Ubuntu 24.04 droplet. Run as root from the unzipped kit:
+#
+#   sudo bash deploy/install.sh                                   # test address: <your-ip>.sslip.io, no domain needed
+#   sudo bash deploy/install.sh core.yourdomain.com               # your own (sub)domain, once its DNS points here
 #   sudo bash deploy/install.sh core.yourdomain.com https://www.yourwebsite.com
+#
+# Running it again upgrades the Core and keeps your data and /etc/uplink-core.env (secrets, sheet, Discord).
 set -euo pipefail
-HOST="${1:?usage: install.sh <core host name> <website url>}"
-SITE="${2:?usage: install.sh <core host name> <website url>}"
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 
+PUBLIC_IP="$(curl -4 -s --max-time 5 https://api.ipify.org || curl -4 -s --max-time 5 https://ifconfig.me || hostname -I | awk '{print $1}')"
+HOST="${1:-${PUBLIC_IP//./-}.sslip.io}"
+SITE="${2:-}"
+echo "== Uplink Core for https://$HOST  (this droplet: $PUBLIC_IP)"
+
 echo "== packages"
+export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q aspnetcore-runtime-10.0 debian-keyring debian-archive-keyring apt-transport-https curl ufw
+if ! apt-get install -y -q aspnetcore-runtime-10.0; then
+  echo "   .NET 10 not in this Ubuntu's feed - adding the Ubuntu .NET backports archive"
+  apt-get install -y -q software-properties-common
+  add-apt-repository -y ppa:dotnet/backports
+  apt-get update -q
+  apt-get install -y -q aspnetcore-runtime-10.0
+fi
+apt-get install -y -q debian-keyring debian-archive-keyring apt-transport-https curl ufw unzip
 if ! command -v caddy >/dev/null; then
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
@@ -17,32 +33,71 @@ fi
 
 echo "== service user and files"
 id uplink >/dev/null 2>&1 || useradd --system --home /opt/uplink-core --shell /usr/sbin/nologin uplink
+systemctl stop uplink-core 2>/dev/null || true
 mkdir -p /opt/uplink-core/data/maps
+find /opt/uplink-core -mindepth 1 -maxdepth 1 ! -name data -exec rm -rf {} +   # old program files; data stays
 cp -r "$KIT/core/." /opt/uplink-core/
 cp -rn "$KIT/maps/." /opt/uplink-core/data/maps/
 chown -R uplink:uplink /opt/uplink-core
 
 if [ ! -f /etc/uplink-core.env ]; then
-  sed -e "s#core.example.com#$HOST#" -e "s#https://www.example.com#$SITE#" -e "s#CHANGE-ME#$(openssl rand -hex 32)#" -e "s#OVERLAY-KEY#$(openssl rand -hex 16)#" -e "s#SHEET-SECRET#$(openssl rand -hex 24)#" "$KIT/deploy/uplink-core.env.example" > /etc/uplink-core.env
+  sed -e "s#core.example.com#$HOST#" -e "s#CHANGE-ME#$(openssl rand -hex 32)#" -e "s#OVERLAY-KEY#$(openssl rand -hex 16)#" \
+      -e "s#SHEET-SECRET#$(openssl rand -hex 24)#" "$KIT/deploy/uplink-core.env.example" > /etc/uplink-core.env
+  [ -n "$SITE" ] && sed -i "s#^Core__WebsiteUrl=.*#Core__WebsiteUrl=$SITE#" /etc/uplink-core.env
   chmod 600 /etc/uplink-core.env
+else
+  # Upgrade: add settings that newer Cores know about, keep everything already set.
+  for key in Core__OverlayKey Core__SheetsWebhookUrl Core__SheetsWebhookSecret Core__DiscordWebhookUrl Core__DiscordMention Core__WebsiteUrl; do
+    grep -q "^$key=" /etc/uplink-core.env || grep "^$key=" "$KIT/deploy/uplink-core.env.example" \
+      | sed -e "s#OVERLAY-KEY#$(openssl rand -hex 16)#" -e "s#SHEET-SECRET#$(openssl rand -hex 24)#" >> /etc/uplink-core.env
+  done
+  HOST="$(grep '^Core__PublicHost=' /etc/uplink-core.env | cut -d= -f2)"
 fi
 cp "$KIT/deploy/uplink-core.service" /etc/systemd/system/
 sed "s#core.example.com#$HOST#" "$KIT/deploy/Caddyfile" > /etc/caddy/Caddyfile
 
-echo "== firewall: ssh, https, mqtt"
+echo "== firewall: ssh, http(s), mqtt"
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 8883/tcp && ufw --force enable
 
 systemctl daemon-reload
-systemctl enable --now uplink-core
-systemctl reload caddy || systemctl restart caddy
-sleep 4
+systemctl enable uplink-core
+systemctl restart uplink-core
+systemctl reload caddy 2>/dev/null || systemctl restart caddy
+for i in $(seq 1 30); do curl -sf http://127.0.0.1:5080/api/health >/dev/null && break; sleep 1; done
+
+FP="$(curl -s http://127.0.0.1:5080/api/core | sed -n 's/.*"fingerprint":"\([0-9a-fA-F]*\)".*/\1/p')"
+
+if [ -d "$KIT/app/Uplink" ] && [ -n "$FP" ]; then
+  echo "== Windows app download, set up for this server"
+  TMPAPP="$(mktemp -d)"
+  cp -r "$KIT/app/Uplink" "$TMPAPP/Uplink"
+  printf '[{"host":"%s","port":8883,"fingerprint":"%s","label":"Interstellar"}]\n' "$HOST" "$FP" > "$TMPAPP/Uplink/Uplink.Cores.json"
+  mkdir -p /opt/uplink-core/wwwroot/download
+  rm -f /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
+  (cd "$TMPAPP" && zip -qr /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip Uplink)
+  chown -R uplink:uplink /opt/uplink-core/wwwroot
+  rm -rf "$TMPAPP"
+fi
 echo
-echo "== done"
-echo "Admin API key (put it in the Wix Secrets Manager as UPLINK_ADMIN_KEY):"
-grep '^Core__AdminApiKey=' /etc/uplink-core.env | cut -d= -f2
-echo "Google Sheet secret (Apps Script ▸ Project Settings ▸ Script Properties ▸ UPLINK_SECRET):"
-grep '^Core__SheetsWebhookSecret=' /etc/uplink-core.env | cut -d= -f2
-echo "Overlay key (only for OBS overlays that should skip the broadcast delay):"
-grep '^Core__OverlayKey=' /etc/uplink-core.env | cut -d= -f2
-echo "MQTT certificate fingerprint (goes into Uplink.Cores.json; pairing strings carry it too):"
-curl -s http://127.0.0.1:5080/api/core; echo
+echo "================================================================"
+echo " Uplink Core is running"
+echo "================================================================"
+echo " Address (app, website, overlays):  https://$HOST"
+echo " MQTT port:                         8883"
+echo " Certificate fingerprint:           $FP"
+echo
+echo " Racers' page (download + how to connect):  https://$HOST/"
+echo " Overlay launcher:  https://$HOST/overlay/"
+echo " Health check:      https://$HOST/api/health   (HTTPS can take a minute the first time)"
+echo
+echo " Keep these private:"
+echo "  Admin API key  (Wix Secrets Manager ▸ UPLINK_ADMIN_KEY):"
+echo "    $(grep '^Core__AdminApiKey=' /etc/uplink-core.env | cut -d= -f2)"
+echo "  Google Sheet secret  (Apps Script ▸ Script Properties ▸ UPLINK_SECRET):"
+echo "    $(grep '^Core__SheetsWebhookSecret=' /etc/uplink-core.env | cut -d= -f2)"
+echo "  Overlay key  (only in OBS, see docs):"
+echo "    $(grep '^Core__OverlayKey=' /etc/uplink-core.env | cut -d= -f2)"
+echo
+echo " Settings: sudo nano /etc/uplink-core.env  then  sudo systemctl restart uplink-core"
+echo " Self-test (a throwaway Core, your data untouched):  sudo bash $KIT/deploy/selftest.sh"
+echo "================================================================"

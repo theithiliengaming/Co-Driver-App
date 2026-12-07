@@ -3,6 +3,7 @@ using Uplink.Core;
 using Uplink.Core.Api;
 using Uplink.Core.Broadcast;
 using Uplink.Core.Broker;
+using Uplink.Core.Discord;
 using Uplink.Core.Events;
 using Uplink.Core.Lobbies;
 using Uplink.Core.Maps;
@@ -34,10 +35,18 @@ builder.Services.AddSingleton<BroadcastService>();
 builder.Services.AddSingleton(sp => new SheetsSync(options, sp.GetRequiredService<RacerRegistry>(), sp.GetRequiredService<EventStore>(),
 	sp.GetRequiredService<ResultStore>(), sp.GetRequiredService<MapLibrary>(), sp.GetRequiredService<ILogger<SheetsSync>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<SheetsSync>());
+builder.Services.AddSingleton(sp => new DiscordNotifier.MapsFacade(id => id is { } m ? sp.GetRequiredService<MapLibrary>().Find(m)?.Map.Name : null));
+builder.Services.AddSingleton<DiscordNotifier>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DiscordNotifier>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BroadcastService>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BrokerHost>());
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddCors(cors => cors.AddDefaultPolicy(p => p.WithOrigins(options.CorsOrigins).AllowAnyHeader().WithMethods("GET")));
+// The public API is read-only data, so "*" (any website, Wix embeds included) is allowed; admin calls need the key anyway.
+builder.Services.AddCors(cors => cors.AddDefaultPolicy(p =>
+{
+	if (options.CorsOrigins.Length == 0 || options.CorsOrigins.Contains("*")) p.AllowAnyOrigin(); else p.WithOrigins(options.CorsOrigins);
+	p.AllowAnyHeader().WithMethods("GET");
+}));
 
 var app = builder.Build();
 app.UseCors();

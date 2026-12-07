@@ -76,6 +76,8 @@ public sealed partial class CoreHub
 
 	/// <summary>Raised when a race or event ends and its result is stored.</summary>
 	public event Action<RaceResult>? RaceFinished;
+	/// <summary>Raised when officials press Start Race (inside the hub's lock: handlers only queue work).</summary>
+	public event Action<RaceEvent>? EventStarted;
 
 	private DateTime Now => _time.GetUtcNow().UtcDateTime;
 
@@ -664,6 +666,7 @@ public sealed partial class CoreHub
 			if (problem != null) return AdminOutcome.Fail(problem);
 		}
 		ev.FirstStartUtc = first;
+		EventStarted?.Invoke(ev);
 		_lobbies.Save();
 		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
 		outbound.AddRange(Control(lobby.Everyone(), RacerCommand.StartPublishing, null));

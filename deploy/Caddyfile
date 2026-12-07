@@ -1,13 +1,10 @@
-# Caddy gives the website API a real HTTPS certificate (Let's Encrypt) automatically.
-# Install Caddy, put this at /etc/caddy/Caddyfile, replace the host, then: sudo systemctl reload caddy
+# Caddy gives the Core a real HTTPS certificate (Let's Encrypt) automatically, and passes everything to it:
+# the website API (/api), the racers' download page (/), the app download (/download) and the stream overlays (/overlay).
 # MQTT (port 8883) does NOT go through Caddy - the Core serves it itself with its own pinned certificate.
 core.example.com {
 	encode gzip
-	reverse_proxy /api/* 127.0.0.1:5080 {
-		# the live feed streams; do not buffer it
+	reverse_proxy 127.0.0.1:5080 {
+		# the live feeds stream; do not buffer them
 		flush_interval -1
 	}
-	# stream overlays for OBS and the overlay launcher page
-	reverse_proxy /overlay/* 127.0.0.1:5080
-	respond / "Uplink Core" 200
 }

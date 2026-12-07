@@ -17,10 +17,13 @@
   the Core with a launcher page and demo mode, per-event broadcast delay. Google Sheet copy of racers,
   events, entries, results, standings and leaderboards, with a public JSON web app for embeds and
   Discord. See `docs/STREAMING-AND-DATA.md`.
+* **Live-test kit**: one `Uplink-kit.zip` per release (Core, installer, self-test, tracks, website code, Windows
+  app); installer works without a domain (sslip.io), serves a racers' page with an app download already set up
+  for that server; Discord posts (event live, results, season standings); one-page Wix "Uplink" page code.
 
 ## Next, in order
 
-### 1. Server live (you)
+### 1. Server live (you) — follow `docs/LIVE-TEST.md`
 1. DigitalOcean droplet + DNS record + `deploy/install.sh` (see `docs/SETUP.md`), then the Google Sheet
    web app (`docs/STREAMING-AND-DATA.md`).
 2. Repository variables `UPLINK_CORE_HOST`, `UPLINK_CORE_FINGERPRINT` (and `UPLINK_CORE_PORT` if

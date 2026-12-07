@@ -23,6 +23,7 @@ var port = int.Parse(args[3]);
 // Optional: a port to play the Google Sheet web app on (the Core is started with Core__SheetsWebhookUrl pointing at it).
 var sheetPort = args.Length > 4 ? int.Parse(args[4]) : 0;
 var sheetPushes = new List<JsonElement>();
+var discordPosts = new List<JsonElement>();
 if (sheetPort > 0)
 {
 	var listener = new System.Net.HttpListener();
@@ -35,7 +36,9 @@ if (sheetPort > 0)
 			var ctx = await listener.GetContextAsync();
 			string body;
 			using (var reader = new StreamReader(ctx.Request.InputStream)) body = await reader.ReadToEndAsync();
-			lock (sheetPushes) sheetPushes.Add(JsonDocument.Parse(body).RootElement.Clone());
+			var parsed = JsonDocument.Parse(body).RootElement.Clone();
+			if (ctx.Request.Url!.AbsolutePath.StartsWith("/discord")) lock (discordPosts) discordPosts.Add(parsed);
+			else lock (sheetPushes) sheetPushes.Add(parsed);
 			var answer = System.Text.Encoding.UTF8.GetBytes("{\"ok\":true}");
 			ctx.Response.ContentType = "application/json";
 			await ctx.Response.OutputStream.WriteAsync(answer);
@@ -366,6 +369,16 @@ if (sheetPort > 0)
 	}
 }
 else Console.WriteLine("  (skipped: no sheet port given)");
+
+Console.WriteLine("== Discord posts");
+if (sheetPort > 0)
+{
+	List<string> texts;
+	lock (discordPosts) texts = discordPosts.Select(p => p.ToString()).ToList();
+	Check(texts.Any(t => t.Contains("Enduro Stage 1 is live")), "Discord: \"event is live\" posted at Start Race");
+	Check(texts.Any(t => t.Contains("Enduro Stage 1") && t.Contains("results") && t.Contains($"Guest_{suffix}")), "Discord: event results posted");
+	Check(texts.Any(t => t.Contains("Season standings")), $"Discord: season standings posted ({texts.Count} posts)");
+}
 
 Console.WriteLine("== permissions");
 var spy = new MqttClientFactory().CreateMqttClient();
