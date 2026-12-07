@@ -66,6 +66,14 @@ jobs:
           }
           $windows = (Get-Process -Id $p.Id).MainWindowTitle
           Write-Host "Uplink is running (pid $($p.Id)), main window: '$windows'"
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:RUNNER_TEMP\uplink.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          Write-Host "SCREENSHOT $($b.Width)x$($b.Height)"
+          Write-Host ("SCREENSHOT-BASE64:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\uplink.png")))
           Stop-Process -Id $p.Id -Force
 
       - uses: actions/upload-artifact@v4
