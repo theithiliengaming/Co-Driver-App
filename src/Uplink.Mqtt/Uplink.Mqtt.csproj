@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Uplink.Mqtt</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup />
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' == 'true'">
+    <Reference Include="MQTTnet"><HintPath>$(OfflineRefDir)MQTTnet.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

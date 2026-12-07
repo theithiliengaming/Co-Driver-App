@@ -1,0 +1,128 @@
+using System;
+using System.Text;
+
+namespace Uplink.Ocr;
+
+public sealed class SlotScorer
+{
+	private readonly TemplateBank _bank;
+
+	private readonly float _shadowAlpha;
+
+	private readonly int _advance;
+
+	private readonly double _pitch;
+
+	private float[] _scores = Array.Empty<float>();
+
+	private readonly float[] _window;
+
+	private readonly float[] _bgWindow;
+
+	public int SlotCount { get; private set; }
+
+	public int CharCount => _bank.Chars.Length;
+
+	public float[] Scores => _scores;
+
+	public SlotScorer(GlyphAtlas atlas, TemplateBank bank, float shadowAlpha = 0.9f)
+	{
+		_bank = bank;
+		_shadowAlpha = shadowAlpha;
+		_advance = atlas.Advance;
+		_pitch = atlas.Pitch;
+		_window = new float[bank.CellSize];
+		_bgWindow = new float[bank.CellSize];
+	}
+
+	public int CountSlots(int width, double x0)
+	{
+		int i;
+		for (i = 0; x0 + _pitch * (double)i + (double)_advance <= (double)(width + 1); i++)
+		{
+		}
+		return i;
+	}
+
+	public void Compute(LineImage line, double x0)
+	{
+		int width = line.Width;
+		int height = line.Height;
+		SlotCount = CountSlots(width, x0);
+		int charCount = CharCount;
+		if (_scores.Length < SlotCount * charCount)
+		{
+			_scores = new float[SlotCount * charCount];
+		}
+		int cellSize = _bank.CellSize;
+		for (int i = 0; i < SlotCount; i++)
+		{
+			double num = x0 + _pitch * (double)i;
+			int num2 = (int)Math.Floor(num);
+			int phase = _bank.PhaseIndex(num - (double)num2);
+			int xStart = num2 - _bank.Pad;
+			GatherWindow(line.Luma, width, height, xStart, _window, _bank.CellH, _bank.CellW);
+			GatherWindow(line.Background, width, height, xStart, _bgWindow, _bank.CellH, _bank.CellW);
+			float[] array = _bank.GlyphMasks(phase);
+			float[] array2 = _bank.ShadowMasks(phase);
+			int num3 = i * charCount;
+			for (int j = 0; j < charCount; j++)
+			{
+				int num4 = j * cellSize;
+				float num5 = 0f;
+				for (int k = 0; k < cellSize; k++)
+				{
+					float num6 = array[num4 + k];
+					float num7 = _bgWindow[k] * (1f - _shadowAlpha * array2[num4 + k]);
+					float num8 = 255f * num6 + (1f - num6) * num7 - _window[k];
+					num5 += num8 * num8;
+				}
+				_scores[num3 + j] = 0f - num5;
+			}
+		}
+	}
+
+	private static void GatherWindow(float[] src, int w, int h, int xStart, float[] dst, int cellH, int cellW)
+	{
+		for (int i = 0; i < cellH; i++)
+		{
+			int num = ((i < h) ? i : (h - 1)) * w;
+			int num2 = i * cellW;
+			for (int j = 0; j < cellW; j++)
+			{
+				int num3 = xStart + j;
+				if (num3 < 0)
+				{
+					num3 = 0;
+				}
+				else if (num3 >= w)
+				{
+					num3 = w - 1;
+				}
+				dst[num2 + j] = src[num + num3];
+			}
+		}
+	}
+
+	public string DecodeGreedy()
+	{
+		int charCount = CharCount;
+		StringBuilder stringBuilder = new StringBuilder(SlotCount);
+		for (int i = 0; i < SlotCount; i++)
+		{
+			int num = 0;
+			float num2 = -1f / 0f;
+			int num3 = i * charCount;
+			for (int j = 0; j < charCount; j++)
+			{
+				if (_scores[num3 + j] > num2)
+				{
+					num2 = _scores[num3 + j];
+					num = j;
+				}
+			}
+			stringBuilder.Append(_bank.Chars[num]);
+		}
+		return stringBuilder.ToString();
+	}
+}

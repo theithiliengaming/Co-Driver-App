@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Uplink.Capture</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup />
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.Ocr/Uplink.Ocr.csproj" />
+    <ProjectReference Include="../Uplink.Contracts/Uplink.Contracts.csproj" />
+    <ProjectReference Include="../Uplink.Recording/Uplink.Recording.csproj" />
+    <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
+  </ItemGroup>
+</Project>

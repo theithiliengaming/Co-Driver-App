@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Uplink.Panel</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Uplink.Cores.json" />
+    <None Remove="_AvaloniaResources" />
+    <EmbeddedResource Include="Uplink.Cores.json" LogicalName="Uplink.Cores.json" />
+    <EmbeddedResource Include="_AvaloniaResources" LogicalName="!AvaloniaResources" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.Capture/Uplink.Capture.csproj" />
+    <ProjectReference Include="../Uplink.Recording/Uplink.Recording.csproj" />
+    <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
+    <ProjectReference Include="../Uplink.MapEditor/Uplink.MapEditor.csproj" />
+    <ProjectReference Include="../Uplink.Ocr/Uplink.Ocr.csproj" />
+    <ProjectReference Include="../Uplink.Contracts/Uplink.Contracts.csproj" />
+    <ProjectReference Include="../Uplink.Navigation/Uplink.Navigation.csproj" />
+    <ProjectReference Include="../Uplink.ViewHost/Uplink.ViewHost.csproj" />
+    <ProjectReference Include="../Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj" />
+    <ProjectReference Include="../Uplink.Link/Uplink.Link.csproj" />
+    <ProjectReference Include="../Uplink.Time/Uplink.Time.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
+    <PackageReference Include="Avalonia" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.18" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.18" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' == 'true'">
+    <Reference Include="Avalonia.Base"><HintPath>$(OfflineRefDir)Avalonia.Base.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Controls"><HintPath>$(OfflineRefDir)Avalonia.Controls.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Desktop"><HintPath>$(OfflineRefDir)Avalonia.Desktop.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Fonts.Inter"><HintPath>$(OfflineRefDir)Avalonia.Fonts.Inter.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Markup"><HintPath>$(OfflineRefDir)Avalonia.Markup.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Markup.Xaml"><HintPath>$(OfflineRefDir)Avalonia.Markup.Xaml.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Themes.Fluent"><HintPath>$(OfflineRefDir)Avalonia.Themes.Fluent.dll</HintPath></Reference>
+    <Reference Include="CommunityToolkit.Mvvm"><HintPath>$(OfflineRefDir)CommunityToolkit.Mvvm.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(OfflineRefDir)Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+    <Reference Include="System.Security.Cryptography.ProtectedData"><HintPath>$(OfflineRefDir)System.Security.Cryptography.ProtectedData.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3019 @@
+<!doctype html>
+<!--
+  Uplink 3D radar.
+
+  A display surface, not a tool. It is pointed at by a broadcast source and by whoever is watching, so
+  everything that is a control has moved to the panel that serves this page - the track list, the run
+  statistics, the connection, the filters. Two panels serve it: an operator's, watching an event, and a
+  racer's, watching the lobby they are in. What is left here is a row of buttons, because a person
+  standing at a stream still has to be able to frame the field, show the map, load a file and turn the
+  trails off without alt-tabbing.
+
+  How a racer is drawn - shape, colour, team, name - comes from the Core, so two operators streaming one
+  race cannot show an audience different colours: the event's document for an operator, the lobby's own
+  look for a racer. What this person does with their own screen comes from their panel over the same
+  event stream.
+
+  No server, no build step, no CDN: the projection is in rcv.js, which is also where the tests point.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uplink — radar</title>
+<style>
+  /*
+    The panel's palette and its two typefaces: the UI in the system's sans, every number in a monospace so a
+    column of them lines up and a digit does not change width as it ticks.
+  */
+  :root {
+    --bg: #050c0d;
+    --card: #071012;
+    --ghost: rgba(13,26,36,.93);
+    --line: #123f47;
+    --line2: #1b525c;
+    --ghostline: #23818e;
+    --ink: #e6e4de;
+    --dim: #908c80;
+    --faint: #666258;
+    --head: #5ce1e6;
+    --ok: #5fe0a0;
+    --warn: #ff7700;
+    --bad: #ff5f6d;
+    --gold: #ff914d;
+    --sel: #0b7486;
+    --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+               font: 13px/1.4 var(--ui); overflow: hidden; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  #stage { position: relative; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+
+  /*
+    The controls, top left: the panel's own segmented groups, chips and buttons, translucent over the map. This
+    sits in the corner of a stream, so it has to be reachable without being part of the picture.
+
+    Three kinds, because they are three kinds of thing: a segment is one choice of several (what is shown, where
+    the camera is), a chip is a switch that is on or off, and Load is an action.
+  */
+  #buttons { position: absolute; left: 12px; top: 12px; right: 300px; z-index: 3;
+             display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: flex; border: 1px solid var(--line2); border-radius: 5px; overflow: hidden;
+         background: var(--ghost); }
+  .seg button { background: none; border: 0; padding: 5px 11px; color: var(--dim);
+                font-weight: 600; font-size: 11.5px; letter-spacing: .04em; white-space: nowrap; }
+  /* A border on the left of every one but the first: the first is always shown, and a hidden one in the middle
+     then leaves no doubled line and no missing one. */
+  .seg button:not(:first-child) { border-left: 1px solid var(--line2); }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: var(--sel); color: #fff; }
+  .seg.big button { font-size: 12px; letter-spacing: .12em; font-weight: 700; padding: 6px 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--ghost); border: 1px solid var(--line2); border-radius: 12px;
+          padding: 3px 10px 3px 8px; font-size: 11.5px; color: var(--dim);
+          display: flex; align-items: center; gap: 6px; }
+  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--faint); }
+  .chip:hover { color: var(--ink); }
+  .chip.on { color: var(--ink); border-color: var(--ghostline); }
+  .chip.on::before { background: var(--head); border-color: var(--head); }
+  .chip:disabled { opacity: .4; cursor: not-allowed; }
+  .btn { background: var(--ghost); border: 1px solid var(--ghostline); border-radius: 4px;
+         padding: 5px 11px; font-size: 12px; color: var(--ink); }
+  .btn:hover { border-color: var(--head); }
+  .sep { width: 1px; height: 22px; background: var(--line2); }
+
+  .pill { font: 600 10.5px var(--ui); letter-spacing: .06em; border-radius: 9px; padding: 1px 8px;
+          border: 1px solid var(--line2); color: var(--dim); white-space: nowrap; }
+  .pill.ok { border-color: #2d7a55; color: var(--ok); }
+  .pill.warn { border-color: #8a562f; color: var(--warn); }
+  .pill.bad { border-color: #8a3b44; color: var(--bad); }
+
+  /*
+    The phase and the countdown, top right, in a card: the one thing on this page that has to be readable from
+    across a room, because it is what a stream cuts to. Hidden while there is no race, so an empty card does not
+    sit in the corner saying nothing.
+  */
+  #phase { position: absolute; right: 12px; top: 12px; z-index: 3; min-width: 200px; max-width: 300px;
+           background: var(--ghost); border: 1px solid var(--line2); border-radius: 6px; padding: 8px 12px; }
+  #phase:empty { display: none; }
+  #phase .name { font: 700 10.5px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase;
+                 display: flex; align-items: center; gap: 8px; }
+  #phase .count { font: 700 30px/1.1 var(--mono); color: var(--warn); }
+  #phase .count.run { color: var(--ok); }
+  #phase .sub { font-size: 11.5px; color: var(--dim); }
+
+  /*
+    The zoom: a rail down the right-hand side, marked in how much of the world the height of the screen
+    covers. A wheel zooms by a factor and says nothing about where it has got to; this says "a kilometre"
+    and can be dragged straight there, which is what reading a gap between two racers needs.
+  */
+  #zoom { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 3;
+          display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+          background: var(--ghost); border: 1px solid var(--line2); border-radius: 6px; padding: 8px 6px; }
+  #zoom .rail { position: relative; height: min(46vh, 340px); display: flex; }
+  #zoomSlider { writing-mode: vertical-lr; height: 100%; width: 18px; margin: 0; accent-color: #03b4c9;
+                flex: none; cursor: pointer; }
+  #zoomTicks { position: relative; width: 56px; height: 100%; margin-right: 4px; }
+  #zoomTicks span { position: absolute; right: 0; transform: translateY(-50%); color: var(--dim);
+                    font: 10px var(--mono); white-space: nowrap; }
+  #zoomTicks span::after { content: ''; display: inline-block; width: 6px; height: 1px; margin-left: 4px;
+                           vertical-align: middle; background: var(--ghostline); }
+  #zoomValue { color: var(--head); font: 11px var(--mono); white-space: nowrap; align-self: center; }
+  #zoom.hidden { display: none; }
+
+  /*
+    The compass, bottom right: where north is on the screen, and a handle to turn the map. Read off the
+    projection rather than off the camera's angles, so it says what the picture shows whatever moved it.
+  */
+  #compass { position: absolute; right: 12px; bottom: 70px; z-index: 3; text-align: center; user-select: none;
+             width: 120px; background: var(--ghost); border: 1px solid var(--line2); border-radius: 6px;
+             padding: 8px; }
+  #compass.hidden { display: none; }
+  #compass .ring { fill: var(--card); stroke: var(--ghostline); stroke-width: 1.5; }
+  #compass .north { fill: var(--bad); }
+  #compass .south { fill: var(--dim); }
+  #compass text { fill: var(--ink); font-size: 9px; font-family: var(--ui); cursor: pointer; }
+  #compassValue { color: var(--dim); font: 10.5px var(--mono); }
+  #compass .s { fill: var(--dim); }
+  #compass .target { fill: rgba(255,214,102,.95); }
+  #compass svg { cursor: grab; display: block; margin: 0 auto; }
+  #headingMode { width: 100%; margin-top: 6px; background: #08171a; border: 1px solid var(--line2);
+                 border-radius: 4px; font-size: 11.5px; padding: 3px 4px; cursor: pointer; }
+
+  /*
+    With the standing open on the right, everything that lives on the right moves over beside it - the canvas too.
+    Narrowed rather than drawn under the panel, because the camera frames and centres on the canvas: drawn under
+    it, "Show all" put the leading team behind the table and a followed team in the middle of it.
+  */
+  #stage.state canvas { width: calc(100% - 454px); }
+  #stage.state #zoom { right: 456px; }
+  #stage.state #compass { right: 456px; }
+  #stage.state #transport { right: 456px; }
+
+  /*
+    One label per racer, following its marker - the panel's card shape, with the racer's colour down its left.
+
+    DOM rather than drawn on the canvas: a canvas has no hover, so an expanding panel there means
+    hand-rolled hit-testing and hand-rolled easing - a great deal of code for a worse result than one CSS
+    transition. The layer ignores pointer events so dragging the view still works; each label takes them
+    back for itself.
+  */
+  #labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+  .label {
+    position: absolute; pointer-events: auto; transform: translate(10px, -50%); cursor: pointer;
+    background: rgba(7,12,18,.9); border: 1px solid var(--line2); border-left: 3px solid var(--head);
+    border-radius: 4px; padding: 3px 8px; white-space: nowrap; font-size: 12px;
+    /*
+      A ceiling, because the name is typed by an operator and nothing else bounds it. Relative to the
+      window so it is a share of the picture rather than a number that is generous on a desk monitor and
+      covers half the canvas on a stream overlay.
+    */
+    max-width: min(30ch, 26vw);
+    transition: background .15s ease;
+  }
+  /* Expanded it needs the room for a position, and it is the only one open at a time. */
+  .label:hover { background: rgba(10,20,30,.97); max-width: min(52ch, 46vw); z-index: 1; }
+  .label.followed { border-left-width: 6px; box-shadow: 0 0 0 1px var(--head); }
+  .label .head { display: flex; gap: 8px; align-items: baseline; }
+  /* min-width 0 is what lets the name shrink instead of pushing the speed out of the box. */
+  .label .name { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .label .speed, .label .alt { color: var(--dim); font: 11px var(--mono); flex: none; }
+  /*
+    width: 0 while collapsed, and it is the whole point of this rule.
+
+    `overflow: hidden` clips height, not width, so a collapsed panel still made the box as wide as its
+    widest hidden row - `position 12.090  -419.179  200.129`, 42 characters against a head of about 15.
+    Every label on screen was two and a half times the width it needed, which is what "the label field is
+    often too long" was. Only max-height is animated; the width changes at once, under the panel that is
+    opening over it.
+  */
+  .label .more {
+    max-height: 0; opacity: 0; overflow: hidden; width: 0;
+    transition: max-height .18s ease, opacity .18s ease;
+  }
+  .label:hover .more { max-height: 140px; opacity: 1; width: auto; margin-top: 3px; }
+  .label .more div { overflow: hidden; text-overflow: ellipsis; }
+  .label .more div { color: var(--dim); font-size: 11px; line-height: 1.5; }
+  .label .more b { color: var(--ink); font-weight: normal; font-family: var(--mono); }
+  .label.stale { border-left-color: var(--bad); }
+  .label.out .name { color: var(--dim); text-decoration: line-through; }
+
+  #hint { position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+          background: rgba(5,8,13,.86); z-index: 1; }
+  #hint.hidden { display: none; }
+  #hint strong { color: var(--head); display: block; font-size: 15px; margin-bottom: 6px; }
+  #hint code, #hint span { color: var(--dim); }
+
+  /* The transport for a loaded recording or a match: a card, with the speed as one choice of four. */
+  #transport { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
+               display: flex; align-items: center; gap: 12px;
+               background: var(--ghost); border: 1px solid var(--line2); border-radius: 6px; padding: 7px 12px; }
+  #transport.hidden { display: none; }
+  input[type=range] { flex: 1; accent-color: #03b4c9; }
+  #play { width: 34px; height: 28px; background: #1d4d56; border: 1px solid #03b4c9; border-radius: 4px;
+          color: #faf7ee; font-weight: 700; }
+  #clock { color: var(--head); font: 600 14px var(--mono); min-width: 110px; }
+  #clock.bad { color: var(--warn); }
+
+  /* Bottom left: the scale, the body, and anything that went wrong - small mono chips, no panel. */
+  #status { position: absolute; left: 12px; bottom: 12px; z-index: 3; pointer-events: none;
+            display: flex; gap: 6px; flex-wrap: wrap; max-width: 60%; }
+  #status.raised { bottom: 62px; }
+  #status span { background: var(--ghost); border: 1px solid var(--line); border-radius: 10px; padding: 2px 9px;
+                 font: 11px var(--mono); color: var(--dim); }
+  #status span.warn { color: var(--warn); border-color: #8a562f; }
+  #status span.bad { color: var(--bad); border-color: #8a3b44; }
+
+  /*
+    RACE STATE: the standing beside the course. Teams rather than people, ranked by how far along the course their
+    tracked person is - the official's table, which a racer's view never receives.
+  */
+  #standing { position: absolute; right: 12px; top: 110px; bottom: 12px; width: 430px; z-index: 3;
+              background: rgba(7,12,18,.94); border: 1px solid var(--line2); border-radius: 6px;
+              display: flex; flex-direction: column; }
+  #standing h3 { margin: 0; padding: 10px 12px 6px; color: var(--dim); font-size: 11px; font-weight: 700;
+                 letter-spacing: .13em; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #standing h3 .r { margin-left: auto; font: 11px var(--mono); letter-spacing: 0; }
+  #standing .tools { padding: 0 12px 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #standing .tools .gap { flex: 1; }
+  #standing .scroll { overflow-x: hidden; overflow-y: auto; flex: 1; }
+  /* Fixed widths, so a long place name or team is cut short rather than pushing STATE out of the panel. */
+  #standing table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  #standing col.rank { width: 26px; }
+  #standing col.km { width: 50px; }
+  #standing col.off { width: 40px; }
+  #standing col.state { width: 72px; }
+  #standing td.team, #standing td.place { overflow: hidden; text-overflow: ellipsis; }
+  #standing th { font: 700 10px var(--ui); letter-spacing: .1em; color: var(--dim); text-align: left;
+                 padding: 5px 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0;
+                 background: var(--card); }
+  #standing th.num { text-align: right; }
+  #standing td { padding: 5px 6px; border-bottom: 1px solid #0c252a; white-space: nowrap; vertical-align: top; }
+  #standing td.num { font-family: var(--mono); text-align: right; }
+  #standing td.num.warn { color: var(--warn); }
+  #standing td .who { font-size: 10.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+  #standing tbody tr { cursor: pointer; }
+  #standing tbody tr:hover td { background: #0a2226; }
+  #standing tbody tr.f td { background: #0b2d33; }
+  #standing tbody tr.out td { color: var(--dim); }
+  #standing .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px;
+                  vertical-align: -1px; }
+  #standing .empty { padding: 12px; color: var(--dim); }
+  #standing .legend { padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--dim);
+                      display: flex; gap: 12px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="labels"></div>
+
+  <div id="buttons">
+    <!-- What is shown: everybody as they fly, or the teams on the course. RACE STATE appears once a standing has
+         arrived, which only an official's panel ever sends. -->
+    <div class="seg big" id="modeSeg">
+      <button id="btnLive" class="on" title="Everybody as they fly: markers, trails and labels">LIVE</button>
+      <button id="btnState" title="The teams on the course, ranked by how far along it they are" hidden>RACE STATE</button>
+    </div>
+    <div class="sep"></div>
+    <div class="seg" id="camSeg">
+      <button id="btnAll" title="Frame everything being tracked">Show all</button>
+      <button id="btnMap" title="Frame the body this run is on">Map</button>
+      <button id="btnMe" title="Follow yourself" hidden>Me</button>
+      <button id="btnPivot" title="What the view turns round: the planet's centre, or the racer being tracked" hidden></button>
+    </div>
+    <div class="sep"></div>
+    <div class="chips">
+      <button id="btnGrid" class="chip" title="The ground grid - a map's own where it has one, otherwise a plane through what is on screen at a round spacing">Grid</button>
+      <button id="btnLabels" class="chip" title="The name and speed following each racer">Labels</button>
+      <button id="btnPoints" class="chip" title="The distance beside a map's marked points. The markers stay">Points</button>
+      <button id="btnBounds" class="chip" title="The edge of the playable area, where the map declares one. Not the same as what the view frames on">Bounds</button>
+      <button id="btnTrails" class="chip" title="Path lines behind each racer">Trails</button>
+      <button id="btnSkip" class="chip" title="Leave mis-decoded samples out of the path and out of the framing - one of them a million kilometres out otherwise sets the scale">Skip bad</button>
+    </div>
+    <button id="btnLoad" class="btn" title="Open a recording">Load…</button>
+    <input id="file" type="file" accept=".csv" multiple hidden>
+  </div>
+
+  <div id="phase"></div>
+
+  <div id="compass" class="hidden" title="Drag to turn the map. Press N for north at the top">
+    <svg viewBox="-32 -32 64 64" width="64" height="64">
+      <circle r="29" class="ring"></circle>
+      <g id="compassRose">
+        <path d="M0,-25 L6,-4 L0,-8 L-6,-4 Z" class="north"></path>
+        <path d="M0,25 L6,4 L0,8 L-6,4 Z" class="south"></path>
+        <text id="compassN" y="-13" text-anchor="middle">N</text>
+        <text y="19" text-anchor="middle" class="s">S</text>
+      </g>
+      <path id="compassTarget" d="M0,-31 L4,-24 L-4,-24 Z" class="target" style="display:none"></path>
+    </svg>
+    <div id="compassValue"></div>
+    <select id="headingMode" title="Which way the top of the screen faces"></select>
+  </div>
+
+  <div id="zoom" class="hidden">
+    <div class="rail">
+      <div id="zoomTicks"></div>
+      <input id="zoomSlider" type="range" min="0" max="1000" step="1" value="0"
+             title="Zoom: the distance to the surface - the height over the ground, or the distance to the racer pivoted on">
+    </div>
+    <div id="zoomValue"></div>
+  </div>
+
+  <div id="hint">
+    <div>
+      <strong>Nothing to draw yet</strong>
+      <span>Waiting for the Core, or drop a recording here.</span>
+    </div>
+  </div>
+
+  <div id="standing" hidden>
+    <h3>STANDING <span id="standingPills"></span><span class="r" id="standingWhen"></span></h3>
+    <div class="tools">
+      <div class="seg" id="groupSeg" title="Which server's teams"></div>
+      <span class="gap"></span>
+      <div class="seg" id="divisionSeg" title="Which division's teams"></div>
+    </div>
+    <div class="scroll">
+      <table>
+        <colgroup><col class="rank"><col class="team"><col class="place"><col class="km"><col class="off"><col class="state"></colgroup>
+        <thead><tr><th>#</th><th>TEAM</th><th>LAST PLACE</th><th class="num">KM</th><th class="num">OFF</th><th>STATE</th></tr></thead>
+        <tbody id="standingRows"></tbody>
+      </table>
+      <div class="empty" id="standingEmpty" hidden>No team matches these filters.</div>
+    </div>
+    <div class="legend">
+      <span>KM: along the course, of the tracked person</span>
+      <span>OFF: km from the course line</span>
+      <span>press a team to follow it</span>
+    </div>
+  </div>
+
+  <div id="transport" class="hidden">
+    <button id="play">▶</button>
+    <input id="scrub" type="range" min="0" max="0" value="0" step="1">
+    <span id="clock">—</span>
+    <div class="seg" id="speed" title="Playback speed">
+      <button data-speed="0.25">0.25×</button>
+      <button data-speed="1" class="on">1×</button>
+      <button data-speed="4">4×</button>
+      <button data-speed="20">20×</button>
+    </div>
+  </div>
+
+  <div id="status"></div>
+</div>
+
+<script src="rcv.js"></script>
+<script>
+'use strict';
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const el = id => document.getElementById(id);
+
+// `altitude` is the globe's, above the ground: the distance from the centre is the ground plus it, so the camera
+// keeps its height while the ground under the field is re-measured.
+// `heading` is the compass bearing at the top of the screen on a body, the one number the compass shows and
+// turns: a turn of the picture on the globe, the way the camera faces when following (RCV.globeRoll/followYaw).
+const view = { yaw: 0.7, pitch: 0.45, distance: 1, target: [0, 0, 0], fov: 55, altitude: 1, heading: 0 };
+let run = null;            // { meta, samples, malformed }
+let points = [];           // series for the chosen coordinate set
+let fit = null, stats = null, rawStats = null, jumps = [], excluded = [];
+let excludedSet = new Set();
+let cursor = 0, playing = false, lastFrameMs = 0;
+
+/** The playback clock, owned by RCV. `cursor` is a copy of `play.cursor` for everything that draws. */
+let play = { cursor: 0, at: 0, ended: true };
+
+let liveTracks = new Map();   // uuid -> { points, speedMps, ... }
+let match = null;             // a whole match being watched back: { racers, from, to }
+let matchTracks = new Map();  // where everybody is at the instant the transport is on
+let matchAt = 0;              // that instant, in ms
+let matchZero = 0;            // the instant the race started, so the clock can read as match time
+let liveSource = null;
+let liveColour = new Map();   // uuid -> palette index, assigned on first sight so colours stay put
+let framed = false;           // has the camera been pointed at anything yet
+// 'all', 'map', or 'free' once somebody has moved it by hand - and on a body, 'globe' or 'follow' instead.
+let cameraMode = 'all';
+let followUuid = null;        // who 'follow' is following
+let selfUuid = null;          // who this panel is signed in as, when it is a racer's
+let globeFraming = null;      // what the globe was last framed on - 'field' or 'planet' - until moved by hand
+
+/*
+ * The zoom: the distance from the camera to the surface it is looking at - the height over the ground with the
+ * planet as the pivot, the distance to the racer with a racer as the pivot. Five metres to a planet and then
+ * some, and never less than five metres: nothing goes under the ground.
+ */
+const ZOOM_MIN_KM = 0.005;
+const ZOOM_MAX_KM = 20000;
+
+/*
+ * Which way the top of the screen faces: 'north' keeps north at the top, 'free' is wherever it was turned to,
+ * and a map point's id faces that point - the bearing to the next checkpoint, kept as everybody moves.
+ */
+let headingMode = 'north';
+
+/** The pole of a body in its own frame, local and global alike: it turns about Z. */
+const POLE = [0, 0, 1];
+
+/** What maps the panel serves and which container each is in, from /maps/index.json. */
+let mapIndex = [];
+let problem = '';
+
+/*
+ * What the Core says the event looks like, and what this operator's panel says about their own screen.
+ *
+ * Both arrive on the event stream. The first is shared by every view of one race - colours, shapes,
+ * teams, the bodies - and the second is not: trails, the trace, who is hidden. Keeping them apart is
+ * the whole reason there are two.
+ */
+let presentation = { bodies: [], teams: [], racers: [], defaultShape: 'dot', map: {} };
+let settings = { showTrails: true, showTrace: true, traceSeconds: 8, labels: 'NameAndSpeed',
+                 hidden: [], showMap: true, set: 'Local', skipMisdecoded: true,
+                 // This window's own, not the panel's: neither is in ViewSettings, so a settings message
+                 // from the panel merges over the rest and leaves these alone.
+                 showGrid: true, showPointLabels: true, showBoundary: true };
+
+/*
+ * What this browser remembers between openings.
+ *
+ * <p>Whoever is watching sets these buttons for how they like to watch, and having to set them again every
+ * time the page is opened is the sort of thing that makes somebody stop using them. Per browser, because
+ * that is whose screen it is: two operators on one Core are two different sets of preferences, and the panel
+ * already owns the ones that belong to the race.
+ *
+ * <p><b>An explicit list.</b> Persisting whatever happens to be in `settings` would quietly start
+ * remembering the next setting somebody adds, including one that ought to come from the panel every time -
+ * and the symptom would be a stale value that survives being corrected.
+ *
+ * <p>A panel push still wins, because it arrives after the restore and merges over it. That is the same
+ * "whichever acted last" rule the buttons already follow, and it is why what is written back is the merged
+ * result rather than only what a button did: the file then holds what is actually on screen.
+ */
+const REMEMBERED = ['showMap', 'showGrid', 'showPointLabels', 'showBoundary',
+                    'showTrails', 'showTrace', 'skipMisdecoded'];
+
+/** The one remembered setting that is not a switch. Restored only from this list, because it becomes a
+ *  comparison in three places and a value from outside it would quietly mean "off". */
+const LABEL_MODES = ['Off', 'Name', 'NameAndSpeed'];
+const STORE = 'pathfinder.view.v1';
+
+function remember(change) {
+  settings = Object.assign({}, settings, change);
+  try {
+    const keep = { labels: settings.labels };
+    for (const key of REMEMBERED) keep[key] = settings[key];
+    localStorage.setItem(STORE, JSON.stringify(keep));
+  } catch (err) {
+    // A private window, or site data blocked. Storage is a convenience here and nothing above it may depend
+    // on having worked - the buttons still work for this session, which is the whole of what is lost.
+  }
+}
+
+function recall() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (err) { saved = null; }
+  if (!saved || typeof saved !== 'object') return;
+
+  // Only the keys on the list, and only a value of the shape that key takes. Something else in there is a
+  // file from another version or another hand, and a view that trusted it would draw whatever it said.
+  const restored = {};
+  for (const key of REMEMBERED) {
+    if (typeof saved[key] === 'boolean') restored[key] = saved[key];
+  }
+  if (LABEL_MODES.includes(saved.labels)) restored.labels = saved.labels;
+  settings = Object.assign({}, settings, restored);
+}
+
+let coreState = null;
+let frameSet = 'Local';       // which coordinate set the live frames carry
+
+/*
+ * The one race a racer's panel is about.
+ *
+ * A racer's panel has no Core state and must not - that is the whole registry, and an official's. It sends its
+ * own race instead, which carries everything this page reads off one: the phase, the countdown and the map. An
+ * official's panel sends the state, and there the race comes out of that. Without this a lobby's view drew no
+ * station and no countdown, because both are read off the race.
+ */
+let ownRace = null;
+
+/*
+ * How far this machine's clock is behind the corrected one, in milliseconds, as the panel that served the page
+ * measured it.
+ *
+ * Every countdown here is on the corrected clock. The start is an instant on the Core's synchronised clock, and
+ * this page used to count down to it on `Date.now()` - the machine's own clock, uncorrected, which was measured
+ * 418 ms out on the machine this was written on. The browser and the panel read the same system clock, so the
+ * panel's offset is exactly the correction the page needs. Zero until the panel says otherwise, which is what the
+ * page did before.
+ */
+let clockOffsetMs = 0;
+
+function correctedNow() { return Date.now() + clockOffsetMs; }
+
+/*
+ * Who each racer is, from the Core's registry, for a label nobody has styled.
+ *
+ * resolveStyle has always taken a registered name as the fallback before the uuid, and nothing here ever passed
+ * one - every live label an operator had not named on GLOBAL read as eight hex digits. The registry is on the
+ * state an official's panel sends; a racer's panel names its lobby's members in the presentation instead.
+ */
+let registeredNames = new Map();
+
+/*
+ * How the race being watched back looked when it was flown, when the Core recorded it. Takes the place of the
+ * live presentation while a match is loaded, so a team restyled since - or a guest who has changed colour -
+ * does not change a race already flown.
+ */
+let matchLook = null;
+
+/*
+ * The map this view is drawing, if any.
+ *
+ * `map` is the definition the panel served and `mapLines` is what it comes to on screen: the models'
+ * edges and the grid, already in the map's local kilometres, so the draw path treats them exactly like
+ * the sphere wireframe. Built once when a map is loaded rather than per frame - a station is a few
+ * thousand edges and placing them is arithmetic that never changes.
+ *
+ * `mapId` is what is loaded or being loaded, so a state message arriving thirty times a minute naming
+ * the same map does not refetch it.
+ */
+let map = null;
+let mapLines = { models: [], grid: [], boundary: [] };
+let mapId = null;
+
+/*
+ * RACE STATE: the rally and its standing, and which of the two pictures is on screen.
+ *
+ * `rally` is the event's definition - groups, teams, the course - and only an official's panel sends it, so it is
+ * also what decides that a hidden place may be drawn exactly (RCV.exactHiddenPoints). `standing` is where each
+ * team's tracked person was at the last progress beat, replaced whole by the next one. LIVE draws people as they
+ * fly; RACE STATE draws teams on the course, and nothing of one is drawn in the other - two pictures of one field
+ * at two different instants is not a view of anything.
+ *
+ * Neither the mode nor the filters are remembered between openings: the page opens on what is flying, which is
+ * what it always did, and the store's key list is not where a new picture goes to be forgotten.
+ */
+let rally = null;
+let standing = null;
+let viewMode = 'live';            // 'live' or 'state'
+let standingGroup = 'all';
+let standingDivision = 'all';
+let followTeamId = null;          // who 'follow' is following in RACE STATE - a team, by its tracked person's marker
+let playbackSpeed = 1;
+
+// --- live from the panel that served this page ---------------------------------------------------
+
+/*
+ * EventSource rather than MQTT-over-WebSocket.
+ *
+ * This page has no dependencies and no build step, and the only practical way to get an MQTT client into
+ * it would be a CDN script tag - which would also stop it working without internet access. EventSource is
+ * built into the browser, is one-way, and reconnects by itself, which is the shape of "show me where
+ * everyone is".
+ *
+ * What serves it is an operator panel on this machine. The Core speaks MQTT only, which a browser cannot;
+ * the panel is already an MQTT client and bridges the two. There is no key here because the address is
+ * loopback: the only thing that can reach it is whoever is sitting at the keyboard.
+ */
+function connectLive() {
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+    problem = 'opened as a file, so there is no panel to connect to';
+    renderStatus();
+    return;
+  }
+
+  liveSource = new EventSource(location.origin + '/live');
+
+  liveSource.onopen = () => { problem = ''; renderStatus(); };
+
+  liveSource.onerror = () => {
+    // EventSource retries on its own, so this is "trying again" rather than "failed". Saying failed
+    // would be a lie somebody then acts on by restarting something that is already recovering.
+    // "The panel", not "the operator panel": a racer's panel serves this page too.
+    problem = liveSource && liveSource.readyState === 2
+      ? 'disconnected - is the panel that served this page still running?'
+      : 'reconnecting to the panel...';
+    renderStatus();
+  };
+
+  liveSource.addEventListener('frame', e => {
+    const frame = parse(e.data);
+    if (!frame) return;
+    frameSet = frame.set || frameSet;
+    RCV.applyFrame(liveTracks, frame);
+    // The first frame is often the first word of which body this is, and so of which map has its places.
+    if (!map) refreshMap();
+    // Graded as it arrives, by the detector a recording goes through. The live stream used to be drawn as it
+    // came, so one misread digit drew a line to nowhere, set the framing, and left Skip bad with nothing to do.
+    for (const racer of frame.racers || []) RCV.gradeTrack(liveTracks.get(racer.uuid));
+    syncButtons();
+    draw();
+  });
+
+  liveSource.addEventListener('state', e => {
+    coreState = parse(e.data) || coreState;
+    registeredNames = new Map(((coreState && coreState.registered) || []).map(r => [r.uuid, r.name]));
+    renderPhase();
+    refreshMap();
+    // The standing's session pills are read off these races.
+    if (standing) renderStanding();
+  });
+
+  // A racer's panel sends its own race rather than the Core's state - see ownRace.
+  liveSource.addEventListener('race', e => {
+    ownRace = parse(e.data) || ownRace;
+    renderPhase();
+    refreshMap();
+  });
+
+  // The corrected clock - see clockOffsetMs. Sent on connect and again when it moves.
+  liveSource.addEventListener('clock', e => {
+    const said = parse(e.data);
+    if (!said || !Number.isFinite(said.offsetMs)) return;
+    clockOffsetMs = said.offsetMs;
+    renderPhase();
+  });
+
+  // Watch a whole match back. The message names the field; the samples come from /track, one request per
+  // racer, because a match at 30 Hz is megabytes and an event stream is the wrong place to put it.
+  liveSource.addEventListener('match', e => {
+    const asked = parse(e.data);
+    if (asked && asked.runId) loadMatch(asked);
+  });
+
+  // How the event looks. Sent on connect and again whenever anybody edits it - including another
+  // operator, which is why it lives in the Core rather than in each panel.
+  liveSource.addEventListener('presentation', e => {
+    presentation = parse(e.data) || presentation;
+    draw();
+  });
+
+  // The rally being run - an official's panel only. Its course, its teams' names and groups, and the licence to
+  // draw a hidden place exactly. Sent on connect and again whenever the event changes it.
+  liveSource.addEventListener('rally', e => {
+    rally = parse(e.data) || rally;
+    refreshMap();
+    renderStanding();
+    renderPhase();
+    syncButtons();
+    draw();
+  });
+
+  // Where every team stands, each progress beat. The latest replaces the previous whole: a team it leaves out is
+  // a team the Core has stopped standing, not one that kept its old place.
+  liveSource.addEventListener('standing', e => {
+    const next = parse(e.data);
+    if (!next || !Array.isArray(next.teams)) return;
+    standing = next;
+    renderStanding();
+    syncButtons();
+    if (viewMode === 'state') draw();
+  });
+
+  // Who this panel is, on a racer's panel - what "Me" frames and follows. An official's panel never sends it.
+  liveSource.addEventListener('self', e => {
+    const said = parse(e.data);
+    selfUuid = said && said.uuid ? said.uuid : null;
+    syncButtons();
+  });
+
+  // This operator's own view settings.
+  liveSource.addEventListener('view', e => {
+    const next = parse(e.data);
+    if (!next) return;
+    // Through remember(), so the store holds what is on screen rather than only what a button did. Whichever
+    // acted last wins, and after a reload that is still true.
+    remember(next);
+    if (run) rebuild(false);           // the coordinate set may have changed under us
+    syncButtons();
+    draw();
+  });
+}
+
+function parse(data) {
+  try { return JSON.parse(data); } catch (err) { return null; }
+}
+
+// --- loading a recording --------------------------------------------------------------------------
+
+function loadText(text) {
+  try {
+    run = RCV.parseCsv(text);
+  } catch (e) {
+    problem = 'could not parse that file: ' + e.message;
+    renderStatus();
+    return;
+  }
+  if (run.samples.length === 0) {
+    run = null;
+    problem = 'no samples in that file';
+    renderStatus();
+    return;
+  }
+  problem = '';
+  el('transport').classList.remove('hidden');
+  el('status').classList.add('raised');
+  rebuild(true);
+}
+
+/** Rebuild everything that depends on the chosen coordinate set. */
+function rebuild(resetView) {
+  if (!run) return;
+  const which = String(settings.set || 'Local').toLowerCase();
+  points = RCV.series(run.samples, which);
+
+  if (points.length === 0) {
+    // A run can legitimately have one series and not the other - some situations only need global.
+    problem = 'this run has no ' + which + ' coordinates';
+    fit = stats = rawStats = null; jumps = []; excluded = []; excludedSet = new Set();
+    el('scrub').max = 0;
+    report();
+    draw();
+    return;
+  }
+
+  // Statistics come from the path with mis-decoded samples taken out, and how many were taken out is
+  // reported alongside. A single bad digit turned a 102 km drive into 1 800 280 km, and a number that
+  // wrong beside a plausible-looking trace is worse than no number at all.
+  const cleaned = RCV.clean(points);
+  excluded = cleaned.excluded;
+  excludedSet = new Set(excluded.map(e => e.index));
+  rawStats = excluded.length ? RCV.pathStats(points) : null;
+  stats = RCV.pathStats(cleaned.kept);
+  fit = RCV.fitLine(cleaned.kept);
+  jumps = RCV.outliers(cleaned.kept);
+
+  // Re-anchored on the new series, which may be a different length or a different coordinate set -
+  // a clock left pointing at the old one would jump on the next frame.
+  play = RCV.seekPlayback(play, points, Math.min(cursor, points.length - 1));
+  cursor = play.cursor;
+  el('scrub').max = String(points.length - 1);
+  el('scrub').value = String(cursor);
+
+  if (resetView) showAll();
+  report();
+  draw();
+}
+
+/*
+ * Tell the panel what this page worked out.
+ *
+ * The side panel that used to show it is gone - it was on the stream - but the numbers are worth
+ * keeping, and the arithmetic is already here and tested here. Sent on load rather than per frame:
+ * it changes when a file is loaded or the coordinate set switches, and nothing else.
+ */
+function report() {
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+
+  const missing = run ? run.samples.length - points.length : 0;
+  const incomplete = points.filter(p => (p.sample.flags & 2) !== 0).length;
+  const body = RCV.summarise({
+    run, set: String(settings.set || 'Local').toLowerCase(), stats, fit, rawStats,
+    excluded: excluded.length, jumps: jumps.length,
+    malformed: run ? run.malformed : 0, missing, incomplete,
+    liveTracks: liveTracks.size, camera: cameraMode,
+  });
+
+  fetch('/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    // The page must not wait on it and must not complain when the panel is not listening: a report is
+    // for a person to read, not something the view depends on.
+  }).catch(() => {});
+}
+
+// --- framing ---------------------------------------------------------------------------------------
+
+/** Everything being tracked, in one frame. The default, and the first button. */
+/**
+ * The run's points as the camera should frame them.
+ *
+ * Not the same set the path is drawn from - the cursor is an index into `points`, so that array cannot be
+ * filtered. Only the bounds are, which is where a single mis-decoded sample a million kilometres out
+ * otherwise sets the scale and flattens the real path to a dot.
+ */
+function framedRunPoints() {
+  // A match's `points` are a time axis, not a path: the positions are in the per-racer tracks, which the
+  // camera already sees through visibleTracks. Framing on the axis as well would add a second, meaningless
+  // set of coordinates to the bounds.
+  if (match) return [];
+  return RCV.framedPoints(points, excludedSet, settings.skipMisdecoded !== false);
+}
+
+/**
+ * The live tracks as the camera should frame them: without their mis-decoded points while skipping is on.
+ *
+ * The same reason a loaded run is framed without them. One misread position a million kilometres out sets the
+ * bounds, and the field then collapses to a dot at the centre - which on the live stream nothing prevented.
+ */
+function framedLiveTracks(tracks) {
+  const skip = settings.skipMisdecoded !== false;
+  const framedTracks = new Map();
+  for (const [uuid, entry] of tracks) {
+    framedTracks.set(uuid, { points: RCV.framedPoints(entry.points, entry.excluded, skip) });
+  }
+  return framedTracks;
+}
+
+/** How many live points are mis-decoded across what is on screen. Zero for a match, whose tracks are cut from
+ *  what was kept. */
+function liveExcluded(tracks) {
+  let count = 0;
+  for (const entry of tracks.values()) count += entry.excluded ? entry.excluded.size : 0;
+  return count;
+}
+
+function showAll() {
+  // On a body, everybody is framed on the globe: looking down at the field from as high as it takes.
+  if (onBody()) { showGlobe('field'); return; }
+
+  // A match is framed on the whole of it, not on where everybody happens to be at this instant. "Show all"
+  // asked of a replay sitting on its first second would otherwise frame six markers on the start line and
+  // hide the race - and the framing would change under the eye every time the transport moved.
+  const world = viewMode === 'state'
+    ? RCV.viewBounds({ runPoints: statePoints() })
+    : match
+    ? RCV.viewBounds({ runPoints: matchPoints() })
+    : RCV.viewBounds({ runPoints: framedRunPoints(), liveTracks: framedLiveTracks(visibleTracks()) });
+  if (!world) return;
+  cameraMode = 'all';
+  view.target = world.centre;
+  view.distance = Math.max(world.span * 2.2, 0.05);
+  framed = true;
+  syncButtons();
+}
+
+/**
+ * The body this run is on.
+ *
+ * In local coordinates its centre is the origin - that is what local means - so the camera goes to
+ * (0,0,0) and far enough out to see a 295 km sphere. In global coordinates the body sits at its
+ * catalogue centre instead.
+ */
+function showMap() {
+  // A loaded map first: its range is a number somebody measured for this place, where a body's radius is
+  // 295 km of planet with a 750 m station somewhere on it. Framing on the planet to look at a race track
+  // is the picture a map exists to replace. A map *of* a planet is the planet, and that is the globe.
+  if (onBody()) { showGlobe('planet'); draw(); return; }
+  if (map && settings.showMap) { showMapRange(); draw(); return; }
+
+  const body = currentBody();
+  if (!body) {
+    problem = 'no body to show: the Core has no map, or this run names no container';
+    renderStatus();
+    return;
+  }
+  cameraMode = 'map';
+  view.target = frameIsGlobal() ? [body.centreKmX, body.centreKmY, body.centreKmZ] : [0, 0, 0];
+  view.distance = Math.max(body.radiusKm * 3.2, 1);
+  framed = true;
+  syncButtons();
+  draw();
+}
+
+function frameIsGlobal() {
+  return (run ? String(settings.set || 'Local') : frameSet).toLowerCase() === 'global';
+}
+
+// --- the map ------------------------------------------------------------------------------------
+//
+// A map is a place a race is run on: a centre, a sphere to frame on, a grid, some named points and up to
+// three models. It is served by the panel, because a map arrives on disk by being copied in - which is
+// the whole reason it is a folder and not something compiled.
+
+/**
+ * Load the map a race names, or drop the one that is loaded.
+ *
+ * <p>Guarded on the id, because a state message arrives about once a second and a station is a hundred
+ * kilobytes: refetching it every message would be a megabyte a minute for a picture that never changes.
+ *
+ * <p>The failure is said rather than left blank. A map that did not load and a race with no map produce
+ * the identical picture - no ground - and this page has already paid for a check that could not tell
+ * drawing from not drawing.
+ */
+/**
+ * The map to draw: the race's when it names one, otherwise the panel's map of the body being looked at.
+ *
+ * A race is what used to be the only way a map arrived, so a view of a field nobody had prepared a race for drew
+ * Daymar with none of the places on it - SCD-1, Eager Flats - though the panel had the map all along.
+ */
+function refreshMap() {
+  const race = currentRace();
+  // The rally's map after the race's own: its course is a list of that map's points, and a standing with no map
+  // under it is teams floating round nothing.
+  wantMap((race && race.mapId) || (rally && rally.mapId) || bodyMapId());
+}
+
+/**
+ * The served map of the body in view, matched on the container's name with the separators taken out - the run
+ * header says Stanton_2b, the container file Stanton2b, a live sample OOC_Stanton_2b_Daymar - and never by
+ * folding case, which would make pyro3 and Pyro3 the same place.
+ */
+function bodyMapId() {
+  const container = currentContainerOfTheField();
+  if (!container) return null;
+  const strip = text => String(text || '').replace(/[^A-Za-z0-9]/g, '');
+  const wanted = strip(container);
+  if (wanted.length < 4) return null;
+  const found = mapIndex.find(m => m.kind === 'Body' &&
+    (strip(m.container).endsWith(wanted) || wanted.endsWith(strip(m.container))));
+  return found ? found.id : null;
+}
+
+/** As currentContainer, but never answered by the map itself - choosing the map from the map is a circle. */
+function currentContainerOfTheField() {
+  if (run && run.meta.zone) return run.meta.zone;
+  if (match && match.container) return match.container;
+  for (const entry of liveTracks.values()) if (entry.container) return entry.container;
+  return null;
+}
+
+/** Once, at start: what maps there are. A page opened as a file has none, which is an ordinary state. */
+async function loadMapIndex() {
+  if (location.protocol === 'file:') return;
+  try {
+    const response = await fetch('maps/index.json');
+    if (!response.ok) return;
+    const list = await response.json();
+    mapIndex = Array.isArray(list) ? list : [];
+    refreshMap();
+  } catch (err) {
+    // An older panel serves no index; the race's map still arrives the way it always did.
+  }
+}
+
+function wantMap(id) {
+  const wanted = id || null;
+  if (wanted === mapId) return;
+
+  mapId = wanted;
+  map = null;
+  mapLines = { models: [], grid: [], boundary: [] };
+
+  if (!wanted) { draw(); return; }
+  loadMap(wanted);
+}
+
+async function loadMap(id) {
+  try {
+    const response = await fetch('maps/' + encodeURIComponent(id) + '/map.json');
+    if (!response.ok) throw new Error('map.json: HTTP ' + response.status);
+    const definition = await response.json();
+
+    // Still the map that was asked for. A second race could have named another one while this was in
+    // flight, and the late answer must not overwrite the current one.
+    if (mapId !== id) return;
+
+    const models = [];
+    for (const model of definition.models || []) {
+      const file = await fetch('maps/' + encodeURIComponent(id) + '/' + encodeURIComponent(model.file));
+      if (!file.ok) throw new Error(model.file + ': HTTP ' + file.status);
+      models.push(RCV.modelLines(RCV.readGlb(await file.arrayBuffer()), model));
+    }
+    if (mapId !== id) return;
+
+    map = definition;
+    mapLines = {
+      models,
+      grid: definition.grid ? RCV.gridLines(definition.grid, definition.rangeKm) : [],
+      // The edge of the playable area. Built once here with everything else: it never moves, and a sphere of
+      // polylines rebuilt per frame would be arithmetic on the drawing path for a picture that cannot change.
+      boundary: RCV.boundaryLines(definition.boundary, definition.centreKm),
+    };
+    problem = null;
+    // Framed on the map rather than on the flight, which is what a map is for: two operators watching one
+    // race see one picture instead of a different scale each. Only when nothing has been framed by hand.
+    if (!framed) { if (onBody()) showGlobe('planet'); else showMapRange(); }
+    draw();
+  } catch (err) {
+    if (mapId !== id) return;
+    problem = 'map ' + id + ' did not load: ' + err.message;
+    renderStatus();
+  }
+}
+
+/** Frame on the map's own sphere. The range is the point of the map file: a view framed on whatever
+ *  anybody happened to fly is a different scale every time. */
+function showMapRange() {
+  if (!map) return;
+  cameraMode = 'map';
+  view.target = frameIsGlobal() ? view.target : (map.centreKm || [0, 0, 0]).slice();
+  view.distance = Math.max(Number(map.rangeKm) * 2.2, 1);
+  framed = true;
+  syncButtons();
+}
+
+// --- the globe and following ----------------------------------------------------------------------------
+//
+// On a body the camera is a globe: its target is the body's centre, it looks straight down, and it turns about
+// the pole. Every zoom and drag is about the ground under the cursor - see the globe section of rcv.js for why
+// the free orbit could not do that. Following puts the target on one racer instead, with up out of the ground
+// beneath them, so the ground is level wherever on the planet they are.
+
+/**
+ * Is this view on a body - so a globe? A map of a station is not, even though the station is near one: it
+ * declares its own ground and its own range, and those are what it is to be framed on.
+ */
+function onBody() {
+  if (!currentBody()) return false;
+  // Compared without case. The panel serves the map re-serialised from the C# record, where the kind is the
+  // enum's name - "Body" - and the file on disk says "body". Comparing with 'body' made every planet map read as
+  // a station the moment the page began loading the body's map by itself, and the whole globe silently fell back
+  // to the free orbit: the flat grid, the pivot on the racers, no compass. Reported as exactly those three.
+  if (map && settings.showMap) return !map.kind || String(map.kind).toLowerCase() === 'body';
+  return true;
+}
+
+function bodyCentre() {
+  const body = currentBody();
+  if (!body) return [0, 0, 0];
+  return frameIsGlobal() ? [body.centreKmX, body.centreKmY, body.centreKmZ] : [0, 0, 0];
+}
+
+/** The newest position of a track that is not a mis-decode, or null. What a marker is drawn on, too. */
+function latestGood(entry) {
+  const points = entry && entry.points;
+  if (!points) return null;
+  for (let i = points.length - 1; i >= 0; i--) {
+    if (!entry.excluded || !entry.excluded.has(i)) return points[i].p;
+  }
+  return null;
+}
+
+/** Where everybody on screen is now - the live field, a match at its instant, or a loaded run's cursor. */
+function fieldPositions() {
+  // In RACE STATE the field is the teams: where each tracked person stood at the last beat.
+  if (viewMode === 'state') return standingRows().filter(r => r.p).map(r => r.p);
+  const out = [];
+  for (const [, entry] of visibleTracks()) {
+    const p = latestGood(entry);
+    if (p) out.push(p);
+  }
+  if (!match && points.length > 0 && points[cursor]) out.push(points[cursor].p);
+  return out;
+}
+
+function distanceFrom(c, p) { return Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]); }
+function unit(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+
+/**
+ * The radius of the ground under the field: the lowest racer, a few metres down.
+ *
+ * <p>Not the catalogue's radius. Daymar is 295 km in the container file and its ground is 300 to 600 m above
+ * that where anybody has raced, so a globe measured from 295 put its lowest heights *under* the drivers - the
+ * camera passed beneath them and looked down at nothing. The lowest racer is ground or near it nearly always;
+ * a flight with nobody on the ground just means the heights are above the lowest flyer. Anything implausibly
+ * far from the body is ignored rather than allowed to move the ground.</p>
+ */
+function groundRadius() {
+  const body = currentBody();
+  if (!body) return 0;
+  const c = bodyCentre();
+  let low = Infinity;
+  for (const p of fieldPositions()) {
+    const r = distanceFrom(c, p);
+    if (r > body.radiusKm * 0.95 && r < body.radiusKm * 1.05) low = Math.min(low, r);
+  }
+  return Number.isFinite(low) ? low - 0.005 : body.radiusKm;
+}
+
+/** The followed racer's position now, or null when they are not on screen. */
+function followedPosition() {
+  // In RACE STATE a team is followed, at its marker - the same mechanism, a different subject.
+  if (viewMode === 'state') {
+    const row = followTeamId ? standingRows().find(r => r.teamId === followTeamId) : null;
+    return row && row.p ? row.p : null;
+  }
+  if (!followUuid) return null;
+  const entry = visibleTracks().get(followUuid);
+  return entry ? latestGood(entry) : null;
+}
+
+/** The distance from the camera to what it is looking at, in kilometres - what the zoom slider is about. */
+function currentRange() {
+  return cameraMode === 'globe' ? view.altitude : view.distance;
+}
+
+/**
+ * The globe, over the field or over the whole planet, with the planet's centre as the pivot.
+ *
+ * Over the field: looking straight down at the middle of everybody, as high as it takes to have them all on
+ * screen with room round them - from two racers 3 m apart to a field across a hemisphere. Over the planet, or
+ * with nobody there: the whole body, turned the way it was.
+ */
+function showGlobe(what) {
+  const body = currentBody();
+  if (!body) return;
+  const c = bodyCentre();
+  const field = what === 'field' ? fieldPositions() : [];
+
+  let direction = null, height = body.radiusKm * 2.6;
+  if (field.length > 0) {
+    const mean = [0, 0, 0];
+    for (const p of field) { mean[0] += p[0] / field.length; mean[1] += p[1] / field.length; mean[2] += p[2] / field.length; }
+    direction = unit([mean[0] - c[0], mean[1] - c[1], mean[2] - c[2]]);
+    let spread = 0;
+    for (const p of field) spread = Math.max(spread, distanceFrom(mean, p));
+    height = Math.min(Math.max(spread * 2 * 1.6, 0.3), body.radiusKm * 2.6);
+  } else if (cameraMode !== 'globe') {
+    direction = unit([0.4, -0.5, 0.75]);
+  }
+  if (direction) {
+    const angles = RCV.orbitAngles(direction, POLE);
+    view.yaw = angles.yaw;
+    view.pitch = Math.max(-1.5, Math.min(1.5, angles.pitch));
+  }
+  view.altitude = clampRange(RCV.rangeForViewHeight(height, view.fov));
+  cameraMode = 'globe';
+  globeFraming = what;
+  framed = true;
+  syncButtons();
+}
+
+/**
+ * Track one racer: they become the pivot, close in. Pressing a label or Me.
+ *
+ * The racer stays remembered after the pivot goes back to the planet, so the pivot button can come back to them.
+ */
+function follow(uuid) {
+  followUuid = uuid;
+  const position = followedPosition();
+  if (!position) { followUuid = null; return; }
+  setPivot('object', { closeIn: true });
+}
+
+/** Track one team in RACE STATE - a press on its row or its label. The same pivot as following a racer. */
+function followTeam(teamId) {
+  followTeamId = teamId;
+  const position = followedPosition();
+  if (!position) { followTeamId = null; syncButtons(); return; }
+  setPivot('object', { closeIn: true });
+}
+
+/**
+ * The pivot: the planet's centre, or the racer being tracked. The one thing that changes between the two - the
+ * mouse, the wheel, the rail and the compass all do the same thing either way, about whichever pivot it is.
+ * Switching keeps the picture where it was: the same place in the middle, the same distance, the same heading.
+ */
+function setPivot(which, { closeIn = false } = {}) {
+  if (which === 'object') {
+    const position = followedPosition();
+    if (!position) return;
+    const range = currentRange();
+    view.distance = closeIn ? Math.min(range, 0.5) : range;
+    view.distance = clampRange(view.distance);
+    view.target = position.slice();
+    // Over their shoulder rather than straight down: with a racer as the pivot a perspective is worth having.
+    view.pitch = 0.5;
+    cameraMode = 'follow';
+  } else if (cameraMode === 'follow') {
+    const position = followedPosition() || view.target;
+    if (onBody()) {
+      const c = bodyCentre();
+      const angles = RCV.orbitAngles([position[0] - c[0], position[1] - c[1], position[2] - c[2]], POLE);
+      view.yaw = angles.yaw;
+      view.pitch = Math.max(-1.5, Math.min(1.5, angles.pitch));
+      view.altitude = clampRange(view.distance);
+      cameraMode = 'globe';
+    } else {
+      view.target = position.slice();
+      cameraMode = 'free';
+    }
+  }
+  globeFraming = null;
+  framed = true;
+  syncButtons();
+  draw();
+}
+
+/** Back to the planet as the pivot. Esc, or the pivot button. */
+function stopFollowing() { setPivot('planet'); }
+
+function clampRange(km) { return Math.max(ZOOM_MIN_KM, Math.min(ZOOM_MAX_KM, km)); }
+
+/** Set the distance to the surface, keeping whatever is in the middle in the middle. */
+function zoomToRange(km) {
+  if (cameraMode === 'globe') view.altitude = clampRange(km);
+  else view.distance = clampRange(km);
+  if (cameraMode === 'globe') globeFraming = null;
+  else if (cameraMode !== 'follow') cameraMode = 'free';
+  framed = true;
+  syncButtons();
+  draw();
+}
+
+/** The rail's marks. Built once: the range is fixed. */
+function buildZoomTicks() {
+  const holder = el('zoomTicks');
+  holder.replaceChildren();
+  for (const tick of RCV.zoomTicks(ZOOM_MIN_KM, ZOOM_MAX_KM)) {
+    const span = document.createElement('span');
+    span.textContent = RCV.formatSpan(tick.height);
+    // Inset by half a thumb, which is where the slider's own ends are.
+    span.style.top = `calc(8px + (100% - 16px) * ${(1 - tick.at).toFixed(4)})`;
+    holder.appendChild(span);
+  }
+}
+
+let zoomDragging = false;
+
+/**
+ * Apply the heading mode before a frame is drawn: north at the top, or facing the chosen point from wherever the
+ * middle of the picture is. Free leaves it where it was turned to.
+ */
+function applyHeading() {
+  if (!onBody() || (cameraMode !== 'globe' && cameraMode !== 'follow')) return;
+  if (headingMode === 'north') { view.heading = 0; return; }
+  if (headingMode === 'free') return;
+  const point = mapPoint(headingMode);
+  if (!point) { headingMode = 'north'; view.heading = 0; return; }
+  const spec = cameraSpec();
+  view.heading = RCV.bearing(surfaceFocus(spec, groundRadius()), point.localKm, bodyCentre());
+}
+
+function mapPoint(id) {
+  return RCV.shownPoints(map).find(pt => pt.id === id) || null;
+}
+
+/** A manual turn: the heading is the person's now, so it stops following north or a point. */
+function turnBy(radians) {
+  view.heading -= radians;
+  headingMode = 'free';
+  syncHeadingChoice();
+}
+
+/**
+ * The compass: north and south where the picture shows them, the chosen point's bearing on the ring, and the
+ * bearing at the top of the screen. Read off the projection rather than off the camera's angles, so it says
+ * what the picture shows whatever moved it.
+ */
+function syncCompass(spec) {
+  const shown = onBody() && (cameraMode === 'globe' || cameraMode === 'follow');
+  el('compass').classList.toggle('hidden', !shown);
+  if (!shown) return;
+  const focus = surfaceFocus(spec, groundRadius());
+  const north = RCV.northOnScreen(spec, focus, bodyCentre());
+  if (north === null) return;
+  el('compassRose').setAttribute('transform', `rotate(${(north * 180 / Math.PI).toFixed(2)})`);
+
+  // The chosen point, on the ring at its bearing from the middle of the picture: north's angle plus the bearing.
+  const target = headingMode !== 'north' && headingMode !== 'free' ? mapPoint(headingMode) : null;
+  el('compassTarget').style.display = target ? '' : 'none';
+  if (target) {
+    const b = RCV.bearing(focus, target.localKm, bodyCentre());
+    el('compassTarget').setAttribute('transform', `rotate(${((north + b) * 180 / Math.PI).toFixed(2)})`);
+  }
+  const top = ((view.heading * 180 / Math.PI) % 360 + 360) % 360;
+  el('compassValue').textContent = `top ${top.toFixed(0)}°`;
+}
+
+/** The heading list: north, free, and one entry per point of the map in view - rebuilt when the map changes. */
+let headingChoicesFor = null;
+function syncHeadingChoice() {
+  const select = el('headingMode');
+  // Only the places a screen may name: "Facing The Betty" would be the secret in a dropdown.
+  const points = RCV.shownPoints(map);
+  const key = (map ? map.id : '') + ':' + points.length;
+  if (key !== headingChoicesFor) {
+    headingChoicesFor = key;
+    select.replaceChildren();
+    const option = (value, text) => {
+      const o = document.createElement('option');
+      o.value = value;
+      o.textContent = text;
+      select.appendChild(o);
+    };
+    option('north', 'North up');
+    option('free', 'Free');
+    for (const point of points) option(point.id, 'Facing ' + point.name);
+  }
+  select.value = headingMode;
+}
+
+/** The angle of a pointer round the compass's centre, in radians clockwise from up. */
+function compassAngle(e) {
+  const r = el('compass').querySelector('svg').getBoundingClientRect();
+  return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2)));
+}
+
+let compassDrag = null;
+
+/** The rail follows the camera, except while somebody is dragging it. */
+function syncZoom() {
+  const shown = !!framed;
+  el('zoom').classList.toggle('hidden', !shown);
+  if (!shown) return;
+  const range = currentRange();
+  if (!zoomDragging) {
+    el('zoomSlider').value = String(Math.round((1 - RCV.zoomToSlider(range, ZOOM_MIN_KM, ZOOM_MAX_KM)) * 1000));
+  }
+  // What the number is, said: the height over the ground, or the distance to the racer and their height over it.
+  let text = RCV.formatSpan(range);
+  if (cameraMode === 'globe') {
+    text = 'altitude ' + text;
+  } else if (cameraMode === 'follow' && onBody()) {
+    const eye = RCV.cameraFrame(cameraSpec()).eye;
+    text = 'distance ' + text + ' · altitude ' + RCV.formatSpan(Math.max(0, distanceFrom(bodyCentre(), eye) - groundRadius()));
+  } else {
+    text = 'distance ' + text;
+  }
+  el('zoomValue').textContent = text;
+}
+
+/** The container this view is about: a loaded run's header, a match's, or what the racers are reporting. */
+function currentContainer() {
+  if (run && run.meta.zone) return run.meta.zone;
+  // A match names one, from the recordings themselves - without it the map has nothing to draw, and a
+  // replay over an unnamed body looks exactly like a replay that is not drawing.
+  if (match && match.container) return match.container;
+  for (const entry of liveTracks.values()) if (entry.container) return entry.container;
+  // Last, the map's own frame: a map of a planet is drawn round its body before anybody has flown, and
+  // without this a race prepared on Daymar showed its three places floating round nothing.
+  if (map && map.frame && map.frame.container) return map.frame.container;
+  return null;
+}
+
+function currentBody() {
+  return settings.showMap ? RCV.bodyFor(presentation, currentContainer()) : null;
+}
+
+/**
+ * Is the body worth drawing at this zoom?
+ *
+ * Daymar is 295 km across and a race track is a few kilometres. Framed on the track, the camera sits on
+ * the sphere's surface and its wireframe becomes a wall of lines straight through the race - measured,
+ * it painted 3.8 % of the screen and hid the trails. So it is drawn when it reads as a body and left out
+ * when it does not, and the status line says which, because a map that silently is not there is the
+ * thing this project keeps paying for.
+ */
+function bodyIsLegible() {
+  const body = currentBody();
+  // The globe and following always show it: drawn as the surface at a spacing for the zoom, with its far side
+  // hidden, the wall of lines this rule was written against cannot happen - and on a planet the surface is the
+  // only reference there is for which way anybody is going. Measured by the render check, which found the
+  // surface missing while following: the rule below hid it at every distance a follow uses.
+  if (body && (cameraMode === 'globe' || cameraMode === 'follow') && onBody()) return true;
+  return !!body && view.distance > body.radiusKm * 0.08;
+}
+
+function visibleTracks() {
+  const hidden = new Set(settings.hidden || []);
+  const shown = new Map();
+  // A match being watched back replaces the live field rather than drawing beside it: two sets of markers
+  // for the same racers, one from an hour ago and one from now, is not a view of anything.
+  const source = match ? matchTracks : liveTracks;
+  for (const [uuid, entry] of source) if (!hidden.has(uuid)) shown.set(uuid, entry);
+  return shown;
+}
+
+// --- drawing ---------------------------------------------------------------------------------------
+
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(r.height * dpr);
+  draw();
+}
+
+function draw() {
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  ctx.fillRect(0, 0, w, h);
+
+  const tracks = visibleTracks();
+
+  // Gated on "is there anything to frame", not on "is a run loaded". The earlier version tested the
+  // loaded run and returned early, with the live drawing further down the same function - so a live
+  // session with no file produced a full track list over a blank canvas.
+  // A map counts as something to draw. Without this a view on a prepared race with nobody flying yet
+  // showed the "nothing to draw" hint over a station it had already fetched - and the hint would have been
+  // the only evidence, since the map had loaded perfectly.
+  const state = viewMode === 'state';
+  const world = state
+    ? RCV.viewBounds({ runPoints: statePoints() })
+    : RCV.viewBounds({ runPoints: framedRunPoints(), liveTracks: framedLiveTracks(tracks) });
+  if (world === null && !currentBody() && !(map && settings.showMap)) {
+    el('hint').classList.remove('hidden');
+    clearLabels();
+    renderStatus();
+    return;
+  }
+  el('hint').classList.add('hidden');
+
+  // A body with nobody on it yet is still something to frame - the globe - where it used to leave the camera
+  // at the origin, inside the planet.
+  if (!framed && (world || onBody())) showAll();
+
+  applyHeading();
+  const spec = cameraSpec();
+  project = RCV.makeCamera(spec);
+  // Two projectors off one spec, and the second is the one nearly everything uses. `project` answers where a
+  // *point* is and null for one behind the camera, which is all a marker or a label needs. Anything that
+  // draws a *line* goes through `segments`, which clips instead of refusing - see makeSegments in rcv.js for
+  // what dropping a segment whole did to the map's grid. Module-level because every draw helper below wants
+  // it and draw() is the only thing that ever sets it.
+  segments = RCV.makeSegments(spec);
+
+  // One button, both grids.
+  //
+  // The position grid is derived from whatever is on screen; a map's is declared in kilometres. Where a map
+  // has one, its own replaces the derived one - two spacings in two planes is not twice the information, it
+  // is a picture nobody can read a distance off, which is the only thing a grid is for. But GRID means "no
+  // grid" either way: a button that switched off one of two grids would leave the thing somebody was trying
+  // to get rid of still on screen.
+  canvas.dataset.gridStep = '';
+  // On a body the body is the grid: its surface, in lines of latitude and longitude as fine as the zoom wants.
+  // A flat grid beside it was a second grid in a second plane, which is a picture nobody can read a distance off.
+  if (settings.showGrid !== false && world && !mapHasGrid() && !onBody()) drawGrid(world);
+  drawBody(spec);
+  drawMap();
+
+  if (state) {
+    // The course and the teams on it, and nothing of the live picture: a standing is ten seconds old by design,
+    // and a live marker beside it would put one person in two places.
+    drawCourse();
+    drawStanding();
+  } else {
+    // A loaded run's own path. Not a match: there, `points` is a list of instants with no position in it - the
+    // positions are per racer - so drawing it put a path and a cursor marker at the local origin, a white dot
+    // with a halo sitting nowhere near the flight. Reported as exactly that.
+    if (!match && points.length > 0) {
+      if (settings.showTrails) drawPath(0, points.length - 1, '#1c5d68', 1.2);
+      if (settings.showTrace) drawPath(Math.max(0, cursor - 120), cursor, '#5ce1e6', 2.6);
+      drawExcluded();
+      drawCursorMarker(world);
+    }
+
+    drawTracks(tracks);
+  }
+  renderStatus();
+  syncZoom();
+  syncCompass(spec);
+  syncHeadingChoice();
+  // The follow button names whoever is followed, and their label may only just have been made.
+  if (cameraMode === 'follow') syncButtons();
+}
+
+/**
+ * A trail, a trace and a marker per racer, plus the label that follows it.
+ *
+ * The shape and the colour come from the Core's document; the trace and the trails come from this
+ * operator's panel. A racer nobody has configured falls back to the palette by first-sight index, which
+ * is what keeps this from silently restyling every event that already existed.
+ */
+function drawTracks(tracks) {
+  const seen = new Set();
+
+  // Palette indices for everyone, including the hidden - assigned in the order they were first heard from,
+  // which is the order the panel assigns them in too. Assigning only to what is drawn would give an
+  // unstyled racer one colour here and another in the panel's list the moment somebody was unticked.
+  //
+  // From the match when one is loaded, because then `liveTracks` is empty: walking it assigned nothing, so
+  // every replayed racer reached resolveStyle with no index and they were all drawn the same colour. The
+  // match's own order rather than the frame's, so the colours do not depend on who happened to be flying at
+  // the instant the transport is sitting on.
+  // The ground a label's height is measured from: the lowest racer, the reference the zoom uses too. Worked out
+  // once per frame - it walks every track - and only on a body, where there is a ground at all.
+  const ground = onBody() ? groundRadius() + 0.005 : null;
+  const centre = ground === null ? null : bodyCentre();
+
+  const everyone = match ? match.racers.map(racer => racer.uuid) : [...liveTracks.keys()];
+  for (const uuid of everyone) {
+    if (!liveColour.has(uuid)) liveColour.set(uuid, liveColour.size);
+  }
+
+  // A match being watched back is drawn in the look it was flown in when the Core recorded one, and the live
+  // look otherwise - see matchLook.
+  const look = match && matchLook ? matchLook : presentation;
+  const skip = settings.skipMisdecoded !== false;
+
+  for (const [uuid, entry] of tracks) {
+    // Without its mis-decoded points while skipping is on, which is what a match replay already did: the line
+    // joins the good samples either side, the marker and the label sit on the last good one, and a position a
+    // million kilometres out is not drawn at all.
+    const trail = RCV.framedPoints(entry.points, entry.excluded, skip);
+    if (trail.length === 0) continue;
+
+    // A live label nobody has styled reads as the registered name rather than as eight hex digits. A match's
+    // label is already the name its panel sent, so it wins there.
+    const named = match ? entry.label : (registeredNames.get(uuid) || entry.label);
+    const style = RCV.resolveStyle(look, uuid, liveColour.get(uuid), named);
+
+    const projected = trail.map(point => project(point.p));
+
+    if (settings.showTrails) {
+      ctx.strokeStyle = style.colour;
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.55;
+      strokePolyline(segments, trail, positionOf);
+      ctx.globalAlpha = 1;
+    }
+
+    // The trace: the last few seconds, thicker. What makes the direction of travel readable on a still
+    // frame of a stream, which a uniform line is not.
+    if (settings.showTrace) {
+      const tail = RCV.recentPoints(trail, settings.traceSeconds);
+      if (tail.length > 1) {
+        ctx.strokeStyle = style.colour;
+        ctx.lineWidth = 3.4;
+        ctx.lineCap = 'round';
+        strokePolyline(segments, tail, positionOf);
+        ctx.lineCap = 'butt';
+      }
+    }
+
+    // With skipping off they are drawn, and ringed where they landed - the same honesty a loaded run offers, so a
+    // decode error can still be told from a manoeuvre.
+    if (!skip && entry.excluded && entry.excluded.size > 0) {
+      ctx.strokeStyle = '#ff5f6d';
+      ctx.lineWidth = 1.6;
+      for (const index of entry.excluded) {
+        const q = entry.points[index] ? project(entry.points[index].p) : null;
+        if (!q) continue;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    const head = projected[projected.length - 1];
+    if (!head) continue;
+
+    const heading = RCV.screenHeading(projected.slice(-6));
+    if (heading !== null) entry.heading = heading;
+
+    drawMarker(style.shape, head.x, head.y, 5.5 * (window.devicePixelRatio || 1),
+               style.colour, entry.heading || 0);
+
+    const at = trail[trail.length - 1].p;
+    placeLabel(uuid, entry, style, head, ground === null ? null : distanceFrom(centre, at) - ground);
+    seen.add(uuid);
+  }
+
+  // Labels for racers that have gone, or been hidden, go with them.
+  for (const [uuid, node] of labels) {
+    if (!seen.has(uuid)) { node.remove(); labels.delete(uuid); }
+  }
+}
+
+function drawMarker(shape, x, y, size, colour, heading) {
+  const path = RCV.markerPath(shape, x, y, size, heading);
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 2;
+
+  if (path.kind === 'circle') {
+    ctx.beginPath();
+    ctx.arc(path.x, path.y, path.r, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  if (path.kind === 'poly') {
+    ctx.beginPath();
+    path.points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  for (const [[ax, ay], [bx, by]] of path.segments) {
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+}
+
+/**
+ * A world-space polyline, clipped segment by segment.
+ *
+ * Takes world points rather than projected ones, which it did not: the caller used to map the projection over
+ * them and any point behind the camera broke the line there. A clipped segment keeps the part that is on
+ * screen, so a polyline crossing behind the camera is drawn up to where it leaves the view instead of ending
+ * early - which is what the sphere wireframe needs the moment somebody flies inside it.
+ */
+function strokePolyline(segments, items, get) {
+  ctx.beginPath();
+  for (let i = 1; i < items.length; i++) {
+    const a = get ? get(items[i - 1]) : items[i - 1];
+    const b = get ? get(items[i]) : items[i];
+    if (!segments(a, b, seg)) continue;
+    ctx.moveTo(seg[0], seg[1]);
+    ctx.lineTo(seg[2], seg[3]);
+  }
+  ctx.stroke();
+}
+
+/** Where a track's samples keep their position, for the accessor above. */
+const positionOf = point => point.p;
+
+/**
+ * The body being raced on, as a wireframe.
+ *
+ * Lines rather than a filled sphere: this projection has no depth buffer, so a solid planet would hide
+ * whichever half of the race is behind it - and the tracks are the point.
+ */
+function drawBody(spec) {
+  const body = currentBody();
+  if (!body || !bodyIsLegible()) return;
+
+  const centre = bodyCentre();
+  const eye = RCV.cameraFrame(spec).eye;
+
+  // The surface being looked at, as lines of latitude and longitude on the ground the racers are on - not on the
+  // catalogue's sphere, which is hundreds of metres under them - at a spacing the zoom can read, anchored to the
+  // planet so that somebody driving moves across it. Grid off leaves the planet's outline in 30° lines.
+  if (onBody() && (cameraMode === 'globe' || cameraMode === 'follow')) {
+    const ground = groundRadius();
+    const facing = RCV.sphereFacing(eye, centre, ground);
+    const levels = RCV.surfaceGrid(spec, centre, ground, surfaceFocus(spec, ground));
+    // Grid off leaves the coarsest level - the planet's outline in 30° lines.
+    const shown = settings.showGrid !== false ? levels : levels.slice(0, 1);
+    for (const level of shown) {
+      for (const band of level.bands) {
+        const a = 0.6 * level.alpha * band.alpha;
+        if (a < 0.02) continue;
+        strokeSurface(band.lines, facing, `rgba(43,106,134,${a.toFixed(3)})`);
+      }
+    }
+    // The status line names the finest spacing that is properly on screen.
+    const readable = shown.filter(l => l.alpha >= 0.5);
+    if (settings.showGrid !== false && readable.length) {
+      canvas.dataset.gridStep = String(readable[readable.length - 1].step * Math.PI / 180 * ground);
+    }
+    return;
+  }
+
+  const detail = presentation.map && presentation.map.wireframeDetail ? presentation.map.wireframeDetail : 16;
+  // Round the real pole, so a globe turned about it shows its own latitudes; and only the near side, because
+  // there is no depth buffer to hide the far one and from low down it is a knot of lines in the middle.
+  strokeSurface(RCV.sphereWireframe(centre, body.radiusKm, detail, POLE),
+                RCV.sphereFacing(eye, centre, body.radiusKm), 'rgba(43,106,134,.55)');
+}
+
+/** Polylines on a sphere, each segment drawn only where both ends are on the near side. */
+function strokeSurface(lines, facing, colour) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const ring of lines) {
+    for (let i = 1; i < ring.length; i++) {
+      if (!facing(ring[i - 1]) || !facing(ring[i])) continue;
+      if (!segments(ring[i - 1], ring[i], seg)) continue;
+      ctx.moveTo(seg[0], seg[1]);
+      ctx.lineTo(seg[2], seg[3]);
+    }
+  }
+  ctx.stroke();
+}
+
+/** The ground at the middle of the picture: under the globe's camera, or under whoever is followed. */
+function surfaceFocus(spec, ground) {
+  const c = bodyCentre();
+  const at = cameraMode === 'follow' ? spec.target : RCV.cameraFrame(spec).eye;
+  const up = unit([at[0] - c[0], at[1] - c[1], at[2] - c[2]]);
+  return [c[0] + up[0] * ground, c[1] + up[1] * ground, c[2] + up[2] * ground];
+}
+
+
+/**
+ * The map: its grid, its models, and its named points.
+ *
+ * <p>Drawn behind the tracks and dimmer than them, in that order, because the map is what the flight is
+ * against and not the thing being looked at. Wireframe for the same reason the body is: there is no depth
+ * buffer here, so a solid station would hide whichever racers are behind it.
+ */
+function drawMap() {
+  if (!map || !settings.showMap) return;
+
+  if (settings.showGrid !== false && mapLines.grid.length > 0) {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(43,106,134,.28)';
+    strokeSegments(segments, mapLines.grid);
+    // The spacing on the status line is the map's, and it is the better number: declared rather than derived
+    // from whatever happens to be on screen, so it does not change as somebody zooms.
+    canvas.dataset.gridStep = String(map.grid.stepKm);
+  }
+
+  ctx.strokeStyle = 'rgba(127,227,255,.5)';
+  for (const model of mapLines.models) strokeSegments(segments, model);
+
+  /*
+    The boundary, in the colour that means a limit rather than a thing.
+
+    Its own switch, because it is the one part of a map somebody wants off while the rest stays: a shell of
+    lines drawn from inside sits over everything, and a caster framing a finish does not want it across the
+    shot. Drawn last of the map's three so it reads as being in front - which, from inside it, is true.
+  */
+  if (settings.showBoundary !== false && mapLines.boundary.length > 0) {
+    ctx.strokeStyle = 'rgba(255,138,147,.38)';
+    for (const ring of mapLines.boundary) strokePolyline(segments, ring);
+  }
+
+  drawMapPoints();
+}
+
+/**
+ * Many two-point lines as one path.
+ *
+ * <p>The station is 3227 edges. One begin-and-stroke pair each would be 3227 separate rasterisations a frame
+ * that the browser cannot batch - and at 30 Hz with six racers on screen that is the frame budget gone on the
+ * part of the picture that never moves. One path, one stroke.
+ */
+function strokeSegments(segments, lines) {
+  ctx.beginPath();
+  for (const [from, to] of lines) {
+    if (!segments(from, to, seg)) continue;
+    ctx.moveTo(seg[0], seg[1]);
+    ctx.lineTo(seg[2], seg[3]);
+  }
+  ctx.stroke();
+}
+
+/**
+ * The map's named points.
+ *
+ * <p>One type so far - an anchor, which something is measured to - and its mode says what is computed
+ * about it. The distance is to the camera's target rather than to a racer: the target is where the person
+ * is looking, and "how far is that from Kareah" is the question a map answers.
+ *
+ * <p>The marker is drawn whatever the label setting says. Switching the labels off is about the text beside
+ * a point, not about losing where it is - a cross costs nothing to read and is the thing the distance is
+ * measured from.
+ */
+function drawMapPoints() {
+  const body = currentBody();
+  const onPlanet = onBody() && !!body;
+  // Points on the far side of a planet are behind it. There is no depth buffer, so without this the places on
+  // the other hemisphere were drawn through the ground as if they were under the field.
+  const facing = onPlanet ? RCV.sphereFacing(RCV.cameraFrame(cameraSpec()).eye, bodyCentre(), groundRadius())
+                          : () => true;
+  // A hidden place's area, greyed, under the named ones: the racer knows it is somewhere in there, and nothing
+  // drawn says where or what it is.
+  if (onPlanet) {
+    for (const area of RCV.hiddenAreas(map)) {
+      const ring = RCV.areaOutline(area.centreKm, area.radiusKm, bodyCentre(), groundRadius());
+      const seen = ring.filter(facing).map(project).filter(Boolean);
+      if (seen.length < 3) continue;
+      const dpr = window.devicePixelRatio || 1;
+      ctx.beginPath();
+      seen.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(150,160,172,.16)';
+      ctx.fill();
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.strokeStyle = 'rgba(170,180,192,.55)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // The shown places, and on an official's view - one that has the rally - the hidden ones exactly as well, dashed so
+  // nobody standing at that screen mistakes the secret for a place every racer can see. Without a rally the list
+  // of exact ones is empty and this is the racer's picture, unchanged: the area above and nothing else.
+  const drawn = RCV.shownPoints(map).map(point => ({ point, hidden: false }))
+    .concat(RCV.exactHiddenPoints(map, rally).map(point => ({ point, hidden: true })));
+
+  for (const { point, hidden } of drawn) {
+    if (onPlanet && !facing(point.localKm)) continue;
+
+    const at = project(point.localKm);
+    if (!at) continue;
+
+    // A triangle, standing on the point: a place is not a racer, and no racer's marker is an outline. Upright on
+    // the screen whatever the map's turn, because it is a symbol rather than a direction.
+    const dpr = window.devicePixelRatio || 1;
+    const size = 7 * dpr;
+    ctx.strokeStyle = 'rgba(255,214,102,.95)';
+    ctx.fillStyle = hidden ? 'rgba(150,160,172,.25)' : 'rgba(255,214,102,.22)';
+    ctx.lineWidth = 1.4 * dpr;
+    if (hidden) ctx.setLineDash([3 * dpr, 2 * dpr]);
+    ctx.beginPath();
+    ctx.moveTo(at.x, at.y - size);
+    ctx.lineTo(at.x + size * 0.87, at.y + size * 0.5);
+    ctx.lineTo(at.x - size * 0.87, at.y + size * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (settings.showPointLabels === false) continue;
+
+    // On a planet, the name. The reason below for leaving it out is that the station is right there as a model;
+    // a place on a planet has no model, so its name is the only thing that says which cross is SCD-1 - with the
+    // distance from whoever is followed beside it, which is the number somebody racing to it wants.
+    if (onPlanet) {
+      const from = followedPosition();
+      const text = point.name + (hidden ? ' (hidden)' : '') + (from ? '  ' + RCV.formatDistance(Math.hypot(
+        point.localKm[0] - from[0], point.localKm[1] - from[1], point.localKm[2] - from[2])) : '');
+      ctx.fillStyle = 'rgba(255,214,102,.85)';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(text, at.x + 9, at.y - 6);
+      continue;
+    }
+
+    // The distance, and not the name.
+    //
+    // A marked point is a thing that is on screen - the station is right there as a model - so its name is a
+    // caption on a photograph of itself. What cannot be read off the picture is how far away it is, which is
+    // what `mode: distance` is for. The name stays in the file, where the operator picking the map reads it.
+    if (point.mode !== 'distance') continue;
+
+    const t = view.target;
+    const d = Math.hypot(point.localKm[0] - t[0], point.localKm[1] - t[1], point.localKm[2] - t[2]);
+
+    ctx.fillStyle = 'rgba(255,214,102,.85)';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(RCV.formatDistance(d), at.x + 9, at.y - 6);
+  }
+}
+
+// --- race state ------------------------------------------------------------------------------------------
+
+/** The standing as the table and the canvas show it: filtered, furthest along first. */
+function standingRows() {
+  return RCV.standingRows(standing, rally, { group: standingGroup, division: standingDivision });
+}
+
+/** The course's places on the map in view, and the ids it could not place. */
+function currentCourse() {
+  return RCV.coursePoints(map, rally ? rally.course : []);
+}
+
+/** Everything RACE STATE frames on: the teams shown and the course they are on. */
+function statePoints() {
+  const out = standingRows().filter(r => r.p).map(r => ({ p: r.p }));
+  for (const place of currentCourse().points) out.push({ p: place.localKm });
+  return out;
+}
+
+/**
+ * The course: a line through its places in order, start to finish.
+ *
+ * <p>On a body each leg is the great circle the Core measures progress along, so KM in the table is a distance
+ * along the line on screen; a chord would cut through the planet and run under every team on it. The hidden leg
+ * is drawn like the others - this page only has a course on an official's view, which sees the place anyway.
+ */
+function drawCourse() {
+  const course = currentCourse();
+  if (course.points.length < 2) return;
+  const onPlanet = onBody();
+  const path = RCV.coursePath(course.points, onPlanet ? bodyCentre() : null);
+  // Only the near side on a planet, for the reason the surface grid is: no depth buffer hides the far one.
+  const facing = onPlanet ? RCV.sphereFacing(RCV.cameraFrame(cameraSpec()).eye, bodyCentre(), groundRadius())
+                          : () => true;
+  ctx.strokeStyle = 'rgba(255,214,102,.55)';
+  ctx.lineWidth = 2 * (window.devicePixelRatio || 1);
+  ctx.beginPath();
+  for (let i = 1; i < path.length; i++) {
+    if (!facing(path[i - 1]) || !facing(path[i])) continue;
+    if (!segments(path[i - 1], path[i], seg)) continue;
+    ctx.moveTo(seg[0], seg[1]);
+    ctx.lineTo(seg[2], seg[3]);
+  }
+  ctx.stroke();
+  ctx.lineWidth = 1;
+}
+
+/**
+ * One marker per team, at its tracked person's last position, with a label: the team's name and how far along the
+ * course. A team out of the race is greyed and crossed - still where it stopped, because where a team retired is
+ * what the recovery crew is asking.
+ */
+function drawStanding() {
+  const seen = new Set();
+  const dpr = window.devicePixelRatio || 1;
+  const onPlanet = onBody();
+  const facing = onPlanet ? RCV.sphereFacing(RCV.cameraFrame(cameraSpec()).eye, bodyCentre(), groundRadius())
+                          : () => true;
+
+  for (const row of standingRows()) {
+    if (!row.p || !facing(row.p)) continue;
+    const at = project(row.p);
+    if (!at) continue;
+    const out = RCV.isOut(row.status);
+    const colour = RCV.teamColour(presentation, row.teamId, row.name, row.colourIndex);
+    const r = 6 * dpr;
+
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = out ? '#908c80' : colour;
+    ctx.fill();
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeStyle = '#050c0d';
+    ctx.stroke();
+    if (out) {
+      ctx.strokeStyle = '#ff5f6d';
+      ctx.lineWidth = 2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(at.x - r, at.y - r); ctx.lineTo(at.x + r, at.y + r);
+      ctx.moveTo(at.x + r, at.y - r); ctx.lineTo(at.x - r, at.y + r);
+      ctx.stroke();
+    }
+
+    placeTeamLabel(row, out ? '#908c80' : colour, at, out);
+    seen.add('team:' + row.teamId);
+  }
+
+  // The live picture's labels, and teams no longer shown, go.
+  for (const [key, node] of labels) {
+    if (!seen.has(key)) { node.remove(); labels.delete(key); }
+  }
+}
+
+/**
+ * A team's label: its name, how far along the course, and on hover who is tracked, the last place, how far off the
+ * line and what the event says. The racer label's shape and its rules - textContent only, a node per team moved
+ * rather than rebuilt, the labels switch respected - keyed apart from the racers' so the two never share a node.
+ */
+function placeTeamLabel(team, colour, head, out) {
+  const key = 'team:' + team.teamId;
+  if (settings.labels === 'Off') {
+    const existing = labels.get(key);
+    if (existing) { existing.remove(); labels.delete(key); }
+    return;
+  }
+  let node = labels.get(key);
+  if (!node) {
+    node = document.createElement('div');
+    node.className = 'label';
+    node.innerHTML = '<div class="head"><span class="name"></span><span class="speed"></span>' +
+                     '<span class="alt"></span></div><div class="more"></div>';
+    node.title = 'Follow';
+    node.addEventListener('click', () => followTeam(team.teamId));
+    el('labels').appendChild(node);
+    labels.set(key, node);
+  }
+  node.style.borderLeftColor = colour;
+  node.classList.toggle('out', out);
+  node.querySelector('.name').textContent = team.name;
+  node.querySelector('.speed').textContent = team.distanceKm === null ? '' : team.distanceKm.toFixed(1) + ' km';
+  node.querySelector('.alt').textContent = out ? team.status.toUpperCase() : '';
+  node.querySelector('.more').replaceChildren(
+    row('tracked', team.handle || '—'),
+    row('last', RCV.placeName(map, team.lastPlace, !!rally) || '—'),
+    row('off course', team.offCourseKm === null ? '—' : team.offCourseKm.toFixed(1) + ' km'),
+    row('state', team.status || '—'),
+    row('group', [team.groupName, team.division].filter(Boolean).join(' · ') || '—'));
+  const dpr = window.devicePixelRatio || 1;
+  node.style.left = (head.x / dpr) + 'px';
+  node.style.top = (head.y / dpr) + 'px';
+}
+
+/**
+ * The STANDING panel: the filters, the table, and the session state of the groups shown.
+ *
+ * Built from DOM nodes with textContent, never innerHTML: team names and handles are typed by whoever entered the
+ * event and travel through the Core. Rebuilt on every standing, which is once a beat - a table of a few dozen rows.
+ */
+function renderStanding() {
+  const choices = RCV.standingChoices(standing, rally);
+  // A filter that names a group or division no longer present falls back to all, or the table would be empty for
+  // a reason nothing on screen says.
+  if (standingGroup !== 'all' && !choices.groups.some(g => g.id === standingGroup)) standingGroup = 'all';
+  if (standingDivision !== 'all' && !choices.divisions.includes(standingDivision)) standingDivision = 'all';
+
+  fillSeg(el('groupSeg'), [{ id: 'all', name: 'All' }, ...choices.groups], standingGroup, id => {
+    standingGroup = id; renderStanding(); draw();
+  });
+  fillSeg(el('divisionSeg'), [{ id: 'all', name: 'All' }, ...choices.divisions.map(d => ({ id: d, name: d }))],
+          standingDivision, id => { standingDivision = id; renderStanding(); draw(); });
+  // One group is no choice at all, and neither is a division nobody declared.
+  el('groupSeg').hidden = choices.groups.length < 2;
+  el('divisionSeg').hidden = choices.divisions.length < 1;
+
+  // The session state of each group shown, read off the Core's races where the group's race can be named.
+  const pills = el('standingPills');
+  pills.replaceChildren();
+  const races = (coreState && coreState.races) || [];
+  for (const group of choices.groups) {
+    if (standingGroup !== 'all' && group.id !== standingGroup) continue;
+    const race = rally ? RCV.rallyGroupRace(races, rally.raceId, group.id) : null;
+    if (!race || !race.phase) continue;
+    const pill = document.createElement('span');
+    pill.className = 'pill ' + (race.phase === 'Running' ? 'ok'
+      : race.phase === 'CountingDown' || race.phase === 'Armed' || race.phase === 'Preparing' ? 'warn' : '');
+    pill.textContent = group.name + ' · ' + RCV.phaseWord(race.phase).toLowerCase();
+    pills.appendChild(pill);
+  }
+
+  const when = standing && Number.isFinite(standing.tUtcMicros) && standing.tUtcMicros > 0
+    ? new Date(standing.tUtcMicros / 1000).toISOString().slice(11, 19) + 'Z' : '';
+  const every = rally && rally.settings && rally.settings.progressEverySec
+    ? 'every ' + rally.settings.progressEverySec + ' s' : '';
+  el('standingWhen').textContent = [when, every].filter(Boolean).join(' · ');
+
+  const body = el('standingRows');
+  body.replaceChildren();
+  const rows = standingRows();
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.dataset.team = r.teamId;
+    tr.classList.toggle('out', RCV.isOut(r.status));
+    tr.title = r.p ? 'Follow ' + r.name : r.name + ' has no current position';
+    tr.addEventListener('click', () => followTeam(r.teamId));
+
+    const cell = (text, className) => {
+      const td = document.createElement('td');
+      if (className) td.className = className;
+      td.textContent = text;
+      tr.appendChild(td);
+      return td;
+    };
+    cell(String(r.rank), 'num');
+    const team = cell('', 'team');
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    sw.style.background = RCV.teamColour(presentation, r.teamId, r.name, r.colourIndex);
+    team.appendChild(sw);
+    team.appendChild(document.createTextNode(r.name));
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = [r.handle, r.division, r.groupName].filter(Boolean).join(' · ');
+    team.appendChild(who);
+    cell(RCV.placeName(map, r.lastPlace, !!rally) || '—', 'place').title = RCV.placeName(map, r.lastPlace, !!rally);
+    cell(r.distanceKm === null ? '—' : r.distanceKm.toFixed(1), 'num');
+    cell(r.offCourseKm === null ? '—' : r.offCourseKm.toFixed(1),
+         'num' + (r.offCourseKm !== null && r.offCourseKm > 5 ? ' warn' : ''));
+    const state = cell('');
+    if (r.status) {
+      const pill = document.createElement('span');
+      pill.className = 'pill ' + RCV.statusTone(r.status);
+      pill.textContent = r.status;
+      state.appendChild(pill);
+    } else {
+      state.textContent = '—';
+    }
+    body.appendChild(tr);
+  }
+  el('standingEmpty').hidden = rows.length > 0 || !standing;
+  syncFollowedRow();
+}
+
+/** A segmented control's buttons, rebuilt only when what it offers changes, so a press is never lost to a rebuild. */
+function fillSeg(holder, options, selected, choose) {
+  const key = JSON.stringify(options);
+  if (holder.dataset.key !== key) {
+    holder.dataset.key = key;
+    holder.replaceChildren();
+    for (const option of options) {
+      const button = document.createElement('button');
+      button.dataset.id = option.id;
+      button.textContent = option.name;
+      button.addEventListener('click', () => choose(option.id));
+      holder.appendChild(button);
+    }
+  }
+  for (const button of holder.children) button.classList.toggle('on', button.dataset.id === selected);
+}
+
+function syncFollowedRow() {
+  const following = viewMode === 'state' && cameraMode === 'follow' && !!followTeamId;
+  for (const tr of el('standingRows').children) {
+    tr.classList.toggle('f', following && tr.dataset.team === followTeamId);
+  }
+}
+
+/**
+ * LIVE or RACE STATE. The camera stays where it was unless it was framing everything, in which case it frames
+ * everything in the new picture; a follow ends, because whoever it followed is not in the other one.
+ */
+function setViewMode(mode) {
+  if (mode === viewMode) return;
+  if (mode === 'state' && !standing) return;
+  if (cameraMode === 'follow') stopFollowing();
+  const wasAll = cameraMode === 'all' || (cameraMode === 'globe' && globeFraming === 'field');
+  viewMode = mode;
+  followTeamId = null;
+  el('stage').classList.toggle('state', viewMode === 'state');
+  el('standing').hidden = viewMode !== 'state';
+  clearLabels();
+  // The canvas changes width with the mode, and its pixels have to follow before anything is framed on them.
+  resize();
+  if (wasAll) showAll();
+  renderStanding();
+  syncButtons();
+  draw();
+}
+
+/** A ground plane through the path centre, with lines at a round spacing for scale. */
+function drawGrid(b) {
+  const step = niceStep(b.span / 8);
+  const half = step * 6;
+  const y = b.min[1];
+
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#123f47';
+  for (let i = -6; i <= 6; i++) {
+    const o = i * step;
+    line(segments, [b.centre[0] + o, y, b.centre[2] - half], [b.centre[0] + o, y, b.centre[2] + half]);
+    line(segments, [b.centre[0] - half, y, b.centre[2] + o], [b.centre[0] + half, y, b.centre[2] + o]);
+  }
+  ctx.strokeStyle = '#1d5863';
+  ctx.lineWidth = 1.6;
+  line(segments, [b.centre[0] - half, y, b.centre[2]], [b.centre[0] + half, y, b.centre[2]]);
+  line(segments, [b.centre[0], y, b.centre[2] - half], [b.centre[0], y, b.centre[2] + half]);
+
+  canvas.dataset.gridStep = String(step);
+}
+
+function drawPath(from, to, colour, width) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+
+  // The line is broken at each mis-decoded sample rather than drawn through it. One wrong digit is a
+  // position that was never visited, so a line to it and back is a claim about a flight that did not
+  // happen - and two of them near each other make a recording unreadable. The samples themselves are
+  // still ringed by drawExcluded, so nothing is hidden; what goes away is only the false path.
+  for (const [a, b] of RCV.pathRuns(from, to, excludedSet, settings.skipMisdecoded !== false)) {
+    for (let i = a + 1; i <= b; i++) {
+      if (!segments(points[i - 1].p, points[i].p, seg)) continue;
+      ctx.moveTo(seg[0], seg[1]);
+      ctx.lineTo(seg[2], seg[3]);
+    }
+  }
+  ctx.stroke();
+
+  // Mark the jumps in place: seeing where a recording breaks matters more than a count of them.
+  ctx.fillStyle = '#ff5f6d';
+  for (const j of jumps) {
+    if (j.index < from || j.index > to) continue;
+    const s = project(points[j.index].p);
+    if (!s) continue;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/*
+ * Ring the mis-decoded samples in red - only when they are being drawn at all.
+ *
+ * With skipping off they stay visible on purpose: the statistics exclude them, so without a mark the radar
+ * would show an excursion the report does not account for and nothing could tell a decode error from a
+ * manoeuvre. With skipping on they are out of the view entirely, rings included - a ring is a position, and a
+ * position a million kilometres away is the thing that made the view unusable. The status line still says how
+ * many there were, which is where that fact belongs once they are not on screen.
+ */
+function drawExcluded() {
+  if (excluded.length === 0 || settings.skipMisdecoded !== false) return;
+  ctx.strokeStyle = '#ff5f6d';
+  ctx.lineWidth = 1.6;
+  for (const e of excluded) {
+    const q = project(e.p);
+    if (!q) continue;
+    ctx.beginPath();
+    ctx.arc(q.x, q.y, 5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawCursorMarker(b) {
+  // Playback runs the cursor through every sample, mis-decoded ones included. Drawing the marker on one
+  // would throw the crosshair a million kilometres out for a frame, which is the same distraction the
+  // skipping exists to remove.
+  if (settings.skipMisdecoded !== false && excludedSet.has(cursor)) return;
+  const p = points[cursor].p;
+  const s = project(p);
+  if (!s || !b) return;
+
+  ctx.strokeStyle = '#5ce1e6';
+  ctx.lineWidth = 1;
+  // A dropped line to the ground plane is what makes height readable on a flat screen.
+  line(segments, p, [p[0], b.min[1], p[2]]);
+
+  ctx.fillStyle = '#faf7ee';
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(127,227,255,.5)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 11, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/*
+ * Every line on this canvas goes through here.
+ *
+ * `segments` clips, where the point projector can only refuse: a segment with one end behind the camera used
+ * to be dropped whole, which is invisible for a short one and made the map's 24 km grid lines disappear as
+ * soon as the camera came close and looked along the plane. Reported as a grid that was not being drawn.
+ *
+ * The scratch array is a module-level four, not one per call. 3277 segments a frame at 30 Hz is where that
+ * starts to matter, and it is the only reason this reads the way it does.
+ */
+const seg = [0, 0, 0, 0];
+
+/*
+ * The two projectors for the frame being drawn. Set by draw(), read by every helper below.
+ *
+ * Module level rather than threaded through eight signatures, and they go together deliberately: `project`
+ * answers where a *point* is and null for one behind the camera, which is all a marker or a label needs;
+ * anything drawing a *line* goes through `segments`, which clips instead of refusing. Passing one and not
+ * the other is how a helper ends up dropping segments again.
+ */
+let project = null;
+let segments = null;
+
+function line(segments, a, b) {
+  if (!segments(a, b, seg)) return;
+  ctx.beginPath();
+  ctx.moveTo(seg[0], seg[1]);
+  ctx.lineTo(seg[2], seg[3]);
+  ctx.stroke();
+}
+
+/** 1, 2 or 5 times a power of ten, so the scale legend is a number a human recognises. */
+function niceStep(raw) {
+  if (!(raw > 0)) return 0.001;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / mag;
+  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag;
+}
+
+// --- the following labels ---------------------------------------------------------------------------
+
+const labels = new Map();     // uuid -> element
+
+/*
+ * One element per racer, moved rather than rebuilt.
+ *
+ * Rebuilding the node every frame would restart the CSS transition and collapse whatever somebody is
+ * hovering, which is exactly the moment they are trying to read it. So the nodes persist and only their
+ * text and position change.
+ *
+ * Every value goes in through textContent. Names and team names are typed by an operator and travel
+ * through the Core; building this with innerHTML would put that straight into the page.
+ */
+function placeLabel(uuid, entry, style, head, heightKm = null) {
+  if (settings.labels === 'Off') {
+    const existing = labels.get(uuid);
+    if (existing) { existing.remove(); labels.delete(uuid); }
+    return;
+  }
+
+  let node = labels.get(uuid);
+  if (!node) {
+    node = document.createElement('div');
+    node.className = 'label';
+    node.innerHTML = '<div class="head"><span class="name"></span><span class="speed"></span>' +
+                     '<span class="alt"></span></div>' +
+                     '<div class="more"></div>';
+    // Pressing a label follows that racer - the one control on the page that is about one person, so it sits
+    // on the thing that already names them.
+    node.title = 'Follow';
+    node.addEventListener('click', () => follow(uuid));
+    el('labels').appendChild(node);
+    labels.set(uuid, node);
+  }
+
+  node.style.borderLeftColor = style.colour;
+  node.classList.toggle('stale', entry.clock === 'Unsynchronised');
+  node.querySelector('.name').textContent = style.name;
+  node.querySelector('.speed').textContent =
+    settings.labels === 'NameAndSpeed' ? RCV.formatSpeed(entry.speedMps || 0) : '';
+  // The height over the ground beside the speed - which of two racers side by side on the map is the ship. There
+  // is no terrain here, so "the ground" is the lowest racer's: a driver reads about 0, a ship its height over them.
+  node.querySelector('.alt').textContent =
+    settings.labels === 'NameAndSpeed' && heightKm !== null ? RCV.formatHeight(heightKm) : '';
+
+  const last = entry.points[entry.points.length - 1];
+  const more = node.querySelector('.more');
+  more.replaceChildren(
+    row('team', style.team || '—'),
+    row('position', last ? last.p.map(v => v.toFixed(3)).join('  ') : '—'),
+    row('container', entry.container || '—'),
+    row('speed', RCV.formatSpeed(entry.speedMps || 0)),
+    ...(heightKm === null ? [] : [row('height', RCV.formatHeight(heightKm) + ' over the lowest racer')]),
+    row('clock', entry.clock || '—'),
+    row('last', last ? new Date(last.t).toISOString().slice(11, 19) + 'Z' : '—'));
+
+  // Device pixels on the canvas, CSS pixels in the layer above it.
+  const dpr = window.devicePixelRatio || 1;
+  node.style.left = (head.x / dpr) + 'px';
+  node.style.top = (head.y / dpr) + 'px';
+}
+
+function row(label, value) {
+  const div = document.createElement('div');
+  const b = document.createElement('b');
+  b.textContent = value;
+  div.textContent = label + ' ';
+  div.appendChild(b);
+  return div;
+}
+
+function clearLabels() {
+  for (const [, node] of labels) node.remove();
+  labels.clear();
+}
+
+// --- the corners --------------------------------------------------------------------------------------
+
+function renderStatus() {
+  const parts = [];
+  const step = Number(canvas.dataset.gridStep || 0);
+  if (step) parts.push('grid ' + RCV.formatDistance(step));
+
+  const body = currentBody();
+  if (body) {
+    parts.push(body.name + ' r=' + RCV.formatDistance(body.radiusKm) +
+               (bodyIsLegible() ? '' : ' (zoom out or press MAP to see it)'));
+  }
+
+  if (run && run.meta.zone) parts.push(run.meta.zone);
+  // Said for a match as well as for a loaded run. What was left out is part of reading the drawing: a path
+  // that skips a sample looks like a path that was flown that way unless the count is on screen.
+  // "tracked" rather than "racers": what is on the canvas is not always a race, and the count is about what
+  // is being followed. Mis-decoded in the ordinary colour - it is a fact about the recording worth knowing,
+  // not a warning worth pulling the eye off the field for.
+  if (match) {
+    parts.push(match.racers.length + ' tracked');
+    if (match.excluded) parts.push(match.excluded + ' mis-decoded');
+  }
+  if (excluded.length) parts.push(excluded.length + ' mis-decoded');
+  // The live stream is graded now too, and the count belongs here for the same reason: once nothing is drawn
+  // for them, this is the only place that says they were there.
+  const liveBad = match ? 0 : liveExcluded(visibleTracks());
+  if (liveBad) parts.push(liveBad + ' live mis-decoded');
+
+  // What RACE STATE could not draw, said where every other gap is said: a course with a place missing is a
+  // different course, and it would otherwise just look like a shorter one.
+  const warnings = [];
+  if (viewMode === 'state' && rally) {
+    const course = currentCourse();
+    if (course.missing.length) {
+      warnings.push(course.missing.length + ' course place(s) not on this map' + (map ? '' : ' - no map loaded'));
+    }
+    const placed = standingRows().filter(r => r.p).length;
+    parts.push(placed + ' team(s) placed');
+  }
+  if (rally && RCV.exactHiddenPoints(map, rally).length) warnings.push('hidden places drawn exactly');
+  if (problem) warnings.push(problem);
+
+  // One chip per fact. textContent rather than markup: `problem` carries file names and map ids from outside.
+  const holder = el('status');
+  holder.replaceChildren();
+  for (const text of parts) {
+    const span = document.createElement('span');
+    span.textContent = text;
+    holder.appendChild(span);
+  }
+  for (const text of warnings) {
+    const span = document.createElement('span');
+    span.className = 'warn';
+    span.textContent = text;
+    holder.appendChild(span);
+  }
+}
+
+/*
+ * The phase and the countdown, top right.
+ *
+ * The one thing on this page that has to be readable from across a room: it is what a stream cuts to.
+ */
+/*
+ * Which race this view is about.
+ *
+ * `races` is per group - several run at once, a match each - and this page watches one panel, which
+ * watches one field. The one that is doing something wins, because a Core always has a default group
+ * sitting in Idle and showing that instead of the countdown would be worse than showing nothing.
+ *
+ * This read used to be `coreState.race`, which has not been on the wire since races became per group -
+ * so the phase box and the countdown, the one thing on this page meant to be readable from across a
+ * room, were permanently empty. Nothing caught it, because an empty box is also what a Core with no
+ * race looks like.
+ */
+function currentRace() {
+  // A racer's panel names its own race; there is only one and it is the one this view is about.
+  if (ownRace) return ownRace;
+  const races = (coreState && coreState.races) || [];
+  for (const race of races) if (race.phase && race.phase !== 'Idle') return race;
+  return races.length > 0 ? races[0] : null;
+}
+
+function renderPhase() {
+  const race = currentRace();
+  if (!race) { el('phase').textContent = ''; return; }
+
+  const node = el('phase');
+  node.replaceChildren();
+
+  // The phase as words, with the match it is about in a pill beside it.
+  const name = document.createElement('div');
+  name.className = 'name';
+  name.textContent = RCV.phaseWord(race.phase);
+  const label = race.matchName || race.sessionName;
+  if (label) {
+    const pill = document.createElement('span');
+    pill.className = 'pill ' + (race.phase === 'Running' ? 'ok' : race.phase === 'CountingDown' ? 'warn' : '');
+    pill.textContent = label + (race.round ? ' · ' + race.round : '');
+    name.appendChild(pill);
+  }
+  node.appendChild(name);
+
+  // On the corrected clock, never the browser's own - see clockOffsetMs.
+  const left = race.phase === 'CountingDown' ? RCV.countdownText(race.startsAtUtcMicros, correctedNow()) : null;
+  if (left !== null) {
+    const count = document.createElement('div');
+    count.className = 'count' + (left === 'GO' ? ' run' : '');
+    count.textContent = left;
+    node.appendChild(count);
+  }
+
+  // The event this view is about, on an official's view of a rally.
+  if (rally && rally.name) {
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = rally.name;
+    node.appendChild(sub);
+  }
+}
+
+
+// --- buttons -------------------------------------------------------------------------------------------
+
+function syncButtons() {
+  el('btnAll').classList.toggle('on', cameraMode === 'all' || (cameraMode === 'globe' && globeFraming === 'field'));
+  el('btnMap').classList.toggle('on', cameraMode === 'map' || (cameraMode === 'globe' && globeFraming === 'planet'));
+
+  // LIVE or RACE STATE, and RACE STATE only once there is a standing to show.
+  const state = viewMode === 'state';
+  el('btnState').hidden = !standing;
+  el('btnLive').classList.toggle('on', !state);
+  el('btnState').classList.toggle('on', state);
+
+  // "Me" only where there is a me and they are on screen: a racer's panel, signed in, flying.
+  const meThere = !state && !!selfUuid && visibleTracks().has(selfUuid);
+  el('btnMe').hidden = !meThere;
+  el('btnMe').classList.toggle('on', cameraMode === 'follow' && followUuid === selfUuid);
+
+  // The pivot, said, and switched: shown once there is somebody to pivot on - a racer, or in RACE STATE a team.
+  const followKey = state ? (followTeamId ? 'team:' + followTeamId : null) : followUuid;
+  const following = cameraMode === 'follow' && !!followKey;
+  const tracked = state ? !!followKey && !!followedPosition() : !!followUuid && visibleTracks().has(followUuid);
+  el('btnPivot').hidden = !(tracked && onBody());
+  if (tracked) {
+    const node = labels.get(followKey);
+    const fallback = state ? followTeamId : followUuid.slice(0, 8);
+    const name = node ? node.querySelector('.name').textContent : fallback;
+    el('btnPivot').textContent = following ? 'Pivot: ' + name : 'Pivot: planet';
+    el('btnPivot').title = following ? 'Turning round ' + name + ' - press for the planet\'s centre'
+                                     : 'Turning round the planet\'s centre - press for ' + name;
+    el('btnPivot').classList.toggle('on', following);
+  }
+  for (const [key, node] of labels) node.classList.toggle('followed', following && key === followKey);
+  syncFollowedRow();
+  el('btnGrid').classList.toggle('on', settings.showGrid !== false);
+  el('btnLabels').classList.toggle('on', settings.labels !== 'Off');
+  el('btnPoints').classList.toggle('on', settings.showPointLabels !== false);
+  el('btnBounds').classList.toggle('on', settings.showBoundary !== false);
+  // Nothing to switch until a map declares one. A live control that does nothing is worse than a dim one.
+  el('btnBounds').disabled = mapLines.boundary.length === 0;
+  // Nothing to label until a map brings some. A live control that does nothing is worse than a dim one.
+  el('btnPoints').disabled = !map || (map.points || []).length === 0;
+  el('btnTrails').classList.toggle('on', !!settings.showTrails);
+  el('btnSkip').classList.toggle('on', settings.skipMisdecoded !== false);
+  // Only meaningful where something was actually excluded. A match counts, and so does the live stream now that
+  // it is graded - it used to be left out, so in a lobby, which is nothing but live, the button was always dead
+  // while the bad points it exists for were on screen. Reported as exactly that.
+  el('btnSkip').disabled = excluded.length === 0 && !(match && match.excluded > 0) &&
+                           (match || liveExcluded(liveTracks) === 0);
+}
+
+el('btnLive').addEventListener('click', () => setViewMode('live'));
+el('btnState').addEventListener('click', () => setViewMode('state'));
+el('btnAll').addEventListener('click', () => { showAll(); draw(); });
+el('btnMap').addEventListener('click', showMap);
+el('btnMe').addEventListener('click', () => { if (selfUuid) follow(selfUuid); });
+el('btnPivot').addEventListener('click', () => setPivot(cameraMode === 'follow' ? 'planet' : 'object'));
+window.addEventListener('keydown', e => { if (e.key === 'Escape') stopFollowing(); });
+el('headingMode').addEventListener('change', e => {
+  headingMode = e.target.value;
+  draw();
+});
+
+// Turning the compass turns the map with it: what is under the pointer stays under it, so dragging north to the
+// right puts north on the right. Pressing the N puts it back at the top.
+el('compass').addEventListener('pointerdown', e => {
+  // Only the dial turns. The heading list sits inside the compass, and capturing the pointer for a drag swallowed
+  // the click that opens it - "a dropdown under the compass that does not open".
+  if (!e.target.closest('svg')) return;
+  if (e.target === el('compassN')) {
+    headingMode = 'north';
+    syncHeadingChoice();
+    draw();
+    return;
+  }
+  compassDrag = { angle: compassAngle(e) };
+  el('compass').setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+el('compass').addEventListener('pointermove', e => {
+  if (!compassDrag) return;
+  const angle = compassAngle(e);
+  turnBy(Math.atan2(Math.sin(angle - compassDrag.angle), Math.cos(angle - compassDrag.angle)));
+  compassDrag.angle = angle;
+  draw();
+});
+el('compass').addEventListener('pointerup', e => {
+  compassDrag = null;
+  el('compass').releasePointerCapture(e.pointerId);
+});
+
+el('zoomSlider').addEventListener('input', e => {
+  zoomDragging = true;
+  zoomToRange(RCV.sliderToZoom(1 - Number(e.target.value) / 1000, ZOOM_MIN_KM, ZOOM_MAX_KM));
+});
+el('zoomSlider').addEventListener('change', () => { zoomDragging = false; syncZoom(); });
+buildZoomTicks();
+loadMapIndex();
+el('btnLoad').addEventListener('click', () => el('file').click());
+el('btnGrid').addEventListener('click', () => {
+  remember({ showGrid: settings.showGrid === false });
+  syncButtons();
+  draw();
+});
+el('btnLabels').addEventListener('click', () => {
+  // Back to NameAndSpeed rather than to whatever it was before Off. Name-only exists and nothing here can
+  // choose it, which is deliberate: a button with two states says what it does, and a third that only the
+  // panel can reach cannot be got to by accident.
+  remember({ labels: settings.labels === 'Off' ? 'NameAndSpeed' : 'Off' });
+  syncButtons();
+  draw();
+});
+el('btnPoints').addEventListener('click', () => {
+  remember({ showPointLabels: settings.showPointLabels === false });
+  syncButtons();
+  draw();
+});
+el('btnBounds').addEventListener('click', () => {
+  remember({ showBoundary: settings.showBoundary === false });
+  syncButtons();
+  draw();
+});
+el('btnTrails').addEventListener('click', () => {
+  // Local to this window. The panel can also set it, and whichever acted last wins - which is what
+  // somebody standing at the stream expects from a button in front of them.
+  remember({ showTrails: !settings.showTrails });
+  syncButtons();
+  draw();
+});
+el('btnSkip').addEventListener('click', () => {
+  remember({ skipMisdecoded: settings.skipMisdecoded === false });
+  // A match has to be rebuilt to see it: which samples are drawn is decided when everybody is placed at the
+  // instant the transport is on, and nothing else would notice the setting had changed.
+  syncMatch();
+  syncButtons();
+  draw();
+});
+
+// --- interaction ----------------------------------------------------------------------------------------
+
+/*
+ * Left drags, the wheel zooms, the right button turns - and all three are about the point under the cursor.
+ *
+ * The camera orbits its target and the target always lands in the middle of the screen, so every one of
+ * these has to undo that. The arithmetic is in rcv.js, where it is tested to the pixel: a pivot that is
+ * nearly right reads as a heavy mouse rather than as a defect, which is exactly the kind of thing that
+ * survives for months here.
+ */
+let drag = null;
+
+/** The cursor in the canvas's own pixels, which is the space the camera projects into. */
+function cursorAt(e) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * canvas.width / r.width,
+    y: (e.clientY - r.top) * canvas.height / r.height,
+  };
+}
+
+/** What the camera is doing now, as the shape rcv.js takes. Built here and nowhere else - the drawing uses
+ *  this too, because two copies would be two answers to "which way is up". */
+function cameraSpec() {
+  const base = { yaw: view.yaw, pitch: view.pitch, fovDeg: view.fov, width: canvas.width, height: canvas.height };
+
+  if (cameraMode === 'globe' && currentBody()) {
+    return { ...base, target: bodyCentre(), distance: groundRadius() + view.altitude, worldUp: POLE,
+             roll: RCV.globeRoll(view.heading) };
+  }
+
+  if (cameraMode === 'follow') {
+    // Up is out of the ground under them on a body, so their ground is level on screen wherever they are;
+    // in open space there is no ground, and the scene's up stands.
+    const at = followedPosition() || view.target;
+    view.target = at;
+    const up = onBody() ? unit([at[0] - bodyCentre()[0], at[1] - bodyCentre()[1], at[2] - bodyCentre()[2]])
+                        : worldUp();
+    // Facing the heading, so the compass and the picture agree and a follow starts the way the globe was turned:
+    // north at the top unless somebody turned it. It used to keep whatever yaw the globe had, which in the
+    // ground's own axes is an arbitrary bearing - "it turns everything to some orientation, and a wrong one".
+    const yaw = onBody() ? RCV.followYaw(view.heading) : view.yaw;
+    const spec = { ...base, yaw, target: at, distance: view.distance, worldUp: up };
+    // Never under the ground: looking up at them from below their horizon is lifted until the eye is above it.
+    if (onBody()) {
+      spec.pitch = RCV.keepAboveGround(spec, bodyCentre(), groundRadius());
+      view.pitch = spec.pitch;
+    }
+    return spec;
+  }
+
+  return { ...base, target: view.target, distance: view.distance, worldUp: worldUp() };
+}
+
+/**
+ * Which way is up for what is being drawn.
+ *
+ * <p>Out of the planet - local +Y - unless a map says otherwise, and a map does: its grid is its ground, so
+ * the grid's normal is the axis. Kareah's is local +Z, and without this the map's plane is drawn as a wall
+ * with the station on its side and the whole race with it.
+ *
+ * <p><b>Read off the grid rather than given its own field.</b> "Which plane the grid lies in" and "which way
+ * is up" are one fact, and a second field for it would be a second answer that can disagree - with the
+ * symptom being a grid that is not level in a view that thinks it is. A map with no grid falls back to its
+ * first model's own up axis, which is the same fact again from the only other thing that states it.
+ */
+/** Whether a map is drawing a grid of its own, which is what replaces the position grid. */
+function mapHasGrid() {
+  return !!(map && settings.showMap && mapLines.grid.length > 0);
+}
+
+function worldUp() {
+  if (!map || !settings.showMap) return [0, 1, 0];
+  if (map.grid && map.grid.normalLocal) return map.grid.normalLocal;
+  const model = (map.models || [])[0];
+  return (model && model.modelUpToLocal) || [0, 1, 0];
+}
+
+canvas.addEventListener('pointerdown', e => {
+  // Left pans, right turns, and anything else is left alone - a middle click is a paste on some systems and
+  // a browser gesture on others.
+  if (e.button !== 0 && e.button !== 2) return;
+  e.preventDefault();
+  drag = { ...cursorAt(e), turning: e.button === 2 };
+  canvas.classList.add('dragging');
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const now = cursorAt(e);
+
+  /*
+   * On a body the two buttons do the same two things whatever the pivot is:
+   *
+   *   left   - move round the pivot. The planet as the pivot: the ground under the cursor stays under it, which
+   *            is the globe turning about its centre. A racer as the pivot: the camera goes round them, the
+   *            horizontal movement round and the vertical up and over.
+   *   right  - turn: left and right turns the picture, the same turn the compass makes. With a racer as the
+   *            pivot, up and down tilts as well.
+   *
+   * The heading mode is let go of only by a turn: moving round the planet keeps north up if north is up.
+   */
+  if (onBody() && (cameraMode === 'globe' || cameraMode === 'follow')) {
+    const dx = now.x - drag.x, dy = now.y - drag.y;
+    const k = 2.4 / canvas.height;
+    if (!drag.turning && cameraMode === 'globe') {
+      const turned = RCV.globeDrag(cameraSpec(), drag.x, drag.y, now.x, now.y, bodyCentre(), groundRadius());
+      view.yaw = turned.yaw;
+      view.pitch = turned.pitch;
+      globeFraming = null;
+    } else if (!drag.turning) {
+      turnBy(dx * k);
+      view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + dy * 1.8 / canvas.height));
+    } else {
+      turnBy(dx * k);
+      if (cameraMode === 'follow') view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + dy * 1.8 / canvas.height));
+    }
+    drag = { ...now, turning: drag.turning };
+    syncButtons();
+    draw();
+    return;
+  }
+
+  // Off a body, following orbits round them with either button: a pan would take the camera off them.
+  if (cameraMode === 'follow') {
+    view.yaw -= (now.x - drag.x) * 2.4 / canvas.height;
+    view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + (now.y - drag.y) * 1.8 / canvas.height));
+    drag = { ...now, turning: drag.turning };
+    draw();
+    return;
+  }
+
+  if (drag.turning) {
+    // Scaled by the canvas height so the same physical movement turns the same amount whatever the screen
+    // or the pixel ratio is.
+    const turned = RCV.orbitAbout(cameraSpec(), drag.x, drag.y,
+                                  -(now.x - drag.x) * 2.4 / canvas.height,
+                                  (now.y - drag.y) * 1.8 / canvas.height);
+    view.yaw = turned.yaw;
+    view.pitch = turned.pitch;
+    view.target = turned.target;
+  } else {
+    view.target = RCV.panBy(cameraSpec(), drag.x, drag.y, now.x, now.y).target;
+  }
+
+  // Framing by hand means the camera is the person's now: a later frame arriving must not take it back.
+  cameraMode = 'free';
+  framed = true;
+  drag = { ...now, turning: drag.turning };
+  syncButtons();
+  draw();
+});
+
+canvas.addEventListener('pointerup', e => {
+  drag = null;
+  canvas.classList.remove('dragging');
+  canvas.releasePointerCapture(e.pointerId);
+});
+
+// Or the right button opens a menu over the field instead of turning it.
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const cursor = cursorAt(e);
+  const factor = Math.exp(e.deltaY * 0.0012);
+  const near = ZOOM_MIN_KM;
+  const far = ZOOM_MAX_KM;
+
+  // On the globe, about the ground under the cursor; following, about the person followed, wherever the
+  // cursor is - they are the point of the picture.
+  if (cameraMode === 'globe') {
+    const zoomed = RCV.globeZoomAt(cameraSpec(), cursor.x, cursor.y, factor, bodyCentre(), groundRadius(),
+                                   { minAltitude: near, maxAltitude: far });
+    view.yaw = zoomed.yaw;
+    view.pitch = zoomed.pitch;
+    view.altitude = zoomed.altitude;
+    globeFraming = null;
+    syncButtons();
+    draw();
+    return;
+  }
+  if (cameraMode === 'follow') {
+    view.distance = Math.max(near, Math.min(far, view.distance * factor));
+    draw();
+    return;
+  }
+
+  const zoomed = RCV.zoomAt(cameraSpec(), cursor.x, cursor.y, factor);
+  view.distance = zoomed.distance;
+  view.target = zoomed.target;
+  cameraMode = 'free';
+  framed = true;
+  syncButtons();
+  draw();
+}, { passive: false });
+
+el('scrub').addEventListener('input', e => {
+  // Through seekPlayback, so the accumulated clock is re-anchored. Assigning the cursor alone would
+  // leave the clock where it was and the next frame would drag the cursor straight back.
+  play = RCV.seekPlayback(play, points, Number(e.target.value));
+  cursor = play.cursor;
+  renderClock();
+  syncMatch();
+  draw();
+});
+el('play').addEventListener('click', togglePlay);
+// One of four speeds. Read by the next tick, so changing it mid-play carries on from where the clock is.
+for (const button of el('speed').querySelectorAll('button')) {
+  button.addEventListener('click', () => {
+    playbackSpeed = Number(button.dataset.speed) || 1;
+    for (const other of el('speed').querySelectorAll('button')) other.classList.toggle('on', other === button);
+  });
+}
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+});
+
+function togglePlay() {
+  if (points.length === 0) return;
+  playing = !playing;
+  el('play').textContent = playing ? '❚❚' : '▶';
+  if (playing) {
+    play = RCV.startPlayback(points, cursor);
+    cursor = play.cursor;
+    lastFrameMs = performance.now();
+    requestAnimationFrame(tick);
+  }
+}
+
+/**
+ * Advance by wall-clock time against the recording's own timestamps, not one sample per frame, so
+ * playback runs at the speed the flight actually happened.
+ *
+ * The arithmetic is in RCV.advancePlayback, where it is tested. It used to be here, and it was wrong
+ * in a way no test could see: it re-derived the target from the current sample every frame, so a
+ * display frame shorter than the gap between two samples advanced nothing and discarded its elapsed
+ * time - 1x on a 60 Hz screen against a 30 Hz recording never moved at all.
+ */
+function tick(now) {
+  if (!playing) return;
+
+  play = RCV.advancePlayback(play, points, now - lastFrameMs, playbackSpeed);
+  lastFrameMs = now;
+  cursor = play.cursor;
+
+  el('scrub').value = String(cursor);
+  renderClock();
+  syncMatch();
+  draw();
+
+  if (play.ended) { playing = false; el('play').textContent = '▶'; return; }
+  requestAnimationFrame(tick);
+}
+
+// --- watching a match back --------------------------------------------------------------------------
+
+/**
+ * Fetch every participant's recording and put them on one transport.
+ *
+ * The panel names the field; the samples come from /track, which asks the Core for what it collected when
+ * the match finished. One request per racer, in parallel - a match at 30 Hz is megabytes and belongs in a
+ * response, not in the event stream that carries the instruction.
+ *
+ * A racer whose recording cannot be had is left out and said so in the status line. Refusing the whole
+ * match because one file is missing would be the wrong direction: five of six is still the match, and the
+ * person watching can see who is absent.
+ */
+async function loadMatch(asked) {
+  problem = '';
+  el('status').classList.add('raised');
+  renderStatus();
+
+  const which = String(settings.set || 'Local').toLowerCase();
+  const wanted = Array.isArray(asked.racers) ? asked.racers : [];
+  const missing = [];
+
+  const fetched = await Promise.all(wanted.map(async racer => {
+    try {
+      const url = '/track?uuid=' + encodeURIComponent(racer.uuid) +
+                  '&run=' + encodeURIComponent(asked.runId) +
+                  '&set=' + encodeURIComponent(which);
+      const response = await fetch(url);
+      if (!response.ok) { missing.push(racer.name || racer.uuid); return null; }
+
+      const segment = await response.json();
+      const points = (segment.samples || []).map(s => ({
+        t: s.tUtcMicros / 1000,
+        p: [s.x, s.y, s.z],
+      }));
+      if (points.length === 0) { missing.push(racer.name || racer.uuid); return null; }
+      // From the samples themselves, which is where the recorder put it. Without a container the map has
+      // nothing to draw, and a replay over an unnamed body reads as a replay that is not working.
+      const named = (segment.samples || []).find(s => s.container);
+      return {
+        uuid: racer.uuid,
+        name: racer.name || racer.uuid.slice(0, 8),
+        points,
+        container: named ? named.container : null,
+      };
+    } catch (e) {
+      missing.push(racer.name || racer.uuid);
+      return null;
+    }
+  }));
+
+  match = RCV.makeMatch(fetched.filter(Boolean));
+  if (!match) {
+    matchLook = null;
+    problem = 'nothing of that match could be fetched';
+    run = null;
+    renderStatus();
+    return;
+  }
+
+  // The look it was flown in, when the Core recorded one. Absent for a race from before races were recorded,
+  // which then draws in the live look as every replay used to.
+  matchLook = asked.presentation && typeof asked.presentation === 'object' ? asked.presentation : null;
+
+  // The time axis the transport runs on: every instant any racer has a sample at, in order. The existing
+  // scrub, speed and clock then work unchanged - they move a cursor along a list of instants, and what is
+  // drawn at each one is the per-racer tracks rather than one path.
+  const instants = new Set();
+  for (const racer of match.racers) for (const point of racer.points) instants.add(point.t);
+  points = [...instants].sort((a, b) => a - b).map(t => ({ t, p: [0, 0, 0] }));
+
+  run = null;
+  excluded = []; excludedSet = new Set(); stats = rawStats = fit = null; jumps = [];
+  cursor = 0;
+  play = RCV.seekPlayback(play, points, 0);
+  el('scrub').max = String(points.length - 1);
+  el('scrub').value = '0';
+  el('transport').classList.remove('hidden');
+
+  if (missing.length) problem = 'no recording for ' + missing.join(', ');
+
+  // Zero on the match clock. The instant the race began when the panel knew it and sent it; otherwise the
+  // first sample, and then the clock counts up from 0:00.000 and never goes negative. A run file does not
+  // record where the start was, so there is nothing else to derive it from.
+  matchZero = Number.isFinite(asked.startsAtUtcMicros) && asked.startsAtUtcMicros > 0
+    ? asked.startsAtUtcMicros / 1000
+    : match.from;
+
+  syncMatch();
+  renderClock();
+  showAll();
+  renderStatus();
+  report();
+}
+
+/**
+ * Every point of the whole match, for framing it.
+ *
+ * Mis-decoded samples left out, for the reason the loaded-run path already learned: one sample a million
+ * kilometres out sets the bounds and flattens the real path to a dot at the centre. Filtering the drawing
+ * and not the framing fixes nothing.
+ */
+function matchPoints() {
+  if (!match) return [];
+  const skip = settings.skipMisdecoded !== false;
+  const all = [];
+  for (const racer of match.racers) {
+    for (const point of (skip ? racer.points : racer.all)) all.push(point);
+  }
+  return all;
+}
+
+/**
+ * The clock, as time from the start of the match rather than the time of day.
+ *
+ * A wall clock answers a question nobody watching a replay is asking, and it actively misleads: a recording
+ * made at half past seven says half past seven while somebody is looking at the first lap. It was also
+ * written in exactly one place - inside the animation loop - so it said nothing until play was pressed and
+ * nothing again when the scrub moved, which is why it appeared to jump.
+ *
+ * Negative and red before zero, because recording starts when the countdown does and the run-up is part of
+ * what there is to watch.
+ */
+function renderClock() {
+  const node = el('clock');
+  if (points.length === 0) { node.textContent = '—'; node.classList.remove('bad'); return; }
+
+  const at = points[Math.max(0, Math.min(cursor, points.length - 1))].t;
+  const zero = match ? matchZero : points[0].t;
+  const shown = RCV.matchClock(at, zero);
+
+  node.textContent = shown.text;
+  node.classList.toggle('bad', shown.before);
+}
+
+/** Put everybody where they were at the instant the transport is on. */
+function syncMatch() {
+  if (!match || points.length === 0) return;
+  matchAt = points[Math.max(0, Math.min(cursor, points.length - 1))].t;
+  // The whole flight so far, with mis-decoded samples left out unless somebody asked for them. The trace
+  // length is not passed: the thick recent segment is cut from this trail by the drawing, exactly as it is
+  // on a live track, and cutting it here left the thin full line drawn from the same few seconds.
+  matchTracks = RCV.matchAt(match, matchAt, { skipMisdecoded: settings.skipMisdecoded !== false });
+}
+
+// --- files ------------------------------------------------------------------------------------------
+
+async function readFiles(files) {
+  const parts = [];
+  // Sorted by name: the hour files are yyyy-MM-ddTHH.csv, so an ordinal sort is chronological.
+  for (const f of [...files].sort((a, b) => a.name.localeCompare(b.name))) parts.push(await f.text());
+  loadText(parts.join('\n'));
+}
+
+el('file').addEventListener('change', e => readFiles(e.target.files));
+for (const type of ['dragenter', 'dragover']) {
+  document.addEventListener(type, e => { e.preventDefault(); });
+}
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) readFiles(e.dataTransfer.files);
+});
+
+// Closed explicitly: a page left open with a dead EventSource retries forever.
+window.addEventListener('beforeunload', () => { if (liveSource) liveSource.close(); });
+window.addEventListener('resize', resize);
+
+// The countdown has to tick between messages - the Core sends a state change, not a stream of numbers.
+setInterval(renderPhase, 100);
+
+// Before syncButtons, and before the stream is opened: the buttons have to come up showing what this
+// browser last chose, and a panel push arriving a moment later merges over it.
+recall();
+
+syncButtons();
+connectLive();
+resize();
+</script>
+</body>
+</html>

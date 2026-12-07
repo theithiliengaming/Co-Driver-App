@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>annotations</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS0618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS8632;CS0169;CS0414;CS0649;CS1998;CA1416;CS0108</NoWarn>
+    <!-- Offline build: reference the third-party DLLs from a folder instead of NuGet. Off by default. -->
+    <OfflineRefDir Condition="'$(OfflineRefDir)' == ''">$(MSBuildThisFileDirectory)../lib/</OfflineRefDir>
+  </PropertyGroup>
+</Project>

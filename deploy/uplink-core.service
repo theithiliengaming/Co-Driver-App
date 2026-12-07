@@ -1,0 +1,25 @@
+# systemd unit for the Uplink Core.  Install:  sudo cp uplink-core.service /etc/systemd/system/
+#                                              sudo systemctl daemon-reload && sudo systemctl enable --now uplink-core
+[Unit]
+Description=Uplink Core (Interstellar eSports race server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=uplink
+Group=uplink
+WorkingDirectory=/opt/uplink-core
+ExecStart=/usr/bin/dotnet /opt/uplink-core/Uplink.Core.dll
+# Secrets and per-server settings live here, not in appsettings.json (see setup guide).
+EnvironmentFile=/etc/uplink-core.env
+Restart=always
+RestartSec=5
+# Hardening: the Core only needs its own folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/uplink-core/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Uplink.MapEditor.Views</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="_AvaloniaResources" />
+    <EmbeddedResource Include="_AvaloniaResources" LogicalName="!AvaloniaResources" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.MapEditor/Uplink.MapEditor.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
+    <PackageReference Include="Avalonia" Version="11.3.18" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' == 'true'">
+    <Reference Include="Avalonia.Base"><HintPath>$(OfflineRefDir)Avalonia.Base.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Controls"><HintPath>$(OfflineRefDir)Avalonia.Controls.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Markup"><HintPath>$(OfflineRefDir)Avalonia.Markup.dll</HintPath></Reference>
+    <Reference Include="Avalonia.Markup.Xaml"><HintPath>$(OfflineRefDir)Avalonia.Markup.Xaml.dll</HintPath></Reference>
+    <Reference Include="CommunityToolkit.Mvvm"><HintPath>$(OfflineRefDir)CommunityToolkit.Mvvm.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

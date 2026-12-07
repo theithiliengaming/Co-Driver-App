@@ -1,0 +1,85 @@
+{
+  "formatVersion": 1,
+  "kind": "body",
+  "id": "63e9c66c-81e9-47fd-9b51-a89e0d4e7d00",
+  "name": "Daymar",
+  "location": "Persistent Universe",
+  "frame": {
+    "container": "OOC_Stanton_2b_Daymar",
+    "containerId": 2
+  },
+  "centre": {
+    "localKm": [
+      0,
+      0,
+      0
+    ]
+  },
+  "range": {
+    "sphereRadiusKm": 320
+  },
+  "models": [],
+  "points": [
+    {
+      "id": "scd-1",
+      "name": "Shubin Mining Facility SCD-1",
+      "type": "anchor",
+      "mode": "distance",
+      "show": "always",
+      "localKm": [
+        126.025172,
+        -149.581469,
+        221.253344
+      ]
+    },
+    {
+      "id": "eager-flats-gate",
+      "name": "Eager Flats checkpoint",
+      "type": "gate",
+      "mode": "distance",
+      "show": "always",
+      "localKm": [
+        200.5458,
+        -104.924,
+        190.0979
+      ],
+      "gate": {
+        "widthM": 2,
+        "heightM": 2,
+        "headingDeg": 277.6
+      }
+    },
+    {
+      "id": "hidden-1",
+      "name": "",
+      "type": "anchor",
+      "mode": "distance",
+      "show": "hidden",
+      "localKm": [
+        236.99,
+        -175.416,
+        -16.234
+      ],
+      "area": {
+        "centreKm": [
+          236.99,
+          -175.416,
+          -16.234
+        ],
+        "radiusKm": 30
+      }
+    },
+    {
+      "id": "kudre-ore",
+      "name": "Kudre Ore",
+      "type": "anchor",
+      "mode": "distance",
+      "show": "always",
+      "localKm": [
+        146.617154,
+        -177.093294,
+        -184.862263
+      ]
+    }
+  ]
+}

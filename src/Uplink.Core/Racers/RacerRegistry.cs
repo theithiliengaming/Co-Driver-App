@@ -1,0 +1,175 @@
+using System.Security.Cryptography;
+using System.Text;
+using Uplink.Core.Storage;
+
+namespace Uplink.Core.Racers;
+
+public sealed class Racer
+{
+	public string Uuid { get; set; } = "";
+	public string RsiHandle { get; set; } = "";
+	public string DisplayName { get; set; } = "";
+	/// <summary>The member id from the website, so the site can find a racer again.</summary>
+	public string? WebsiteMemberId { get; set; }
+	public string KeySalt { get; set; } = "";
+	public string KeyHash { get; set; } = "";
+	public bool Enabled { get; set; } = true;
+	public DateTime CreatedUtc { get; set; }
+	public DateTime? LastSeenUtc { get; set; }
+	public string? LastVersion { get; set; }
+}
+
+public sealed class RacerFile
+{
+	public List<Racer> Racers { get; set; } = [];
+}
+
+public sealed record Registration(Racer Racer, string Key, string Pairing);
+
+/// <summary>
+/// Who may connect. Each racer has a UUID and a random key; the Core keeps only a salted hash of
+/// the key. The key is shown once, inside the pairing string the racer pastes into Uplink.
+/// The keys are 256 random bits, so one SHA-256 round is enough - there is nothing to guess.
+/// </summary>
+public sealed class RacerRegistry
+{
+	private readonly JsonFile<RacerFile> _file;
+	private readonly Dictionary<string, Racer> _byUuid = new(StringComparer.OrdinalIgnoreCase);
+	private readonly object _gate = new();
+	private readonly Func<string> _fingerprint;
+
+	public RacerRegistry(CoreOptions options, Func<string> fingerprint)
+	{
+		_fingerprint = fingerprint;
+		_file = new JsonFile<RacerFile>(options.PathIn("racers.json"));
+		foreach (var racer in _file.Load().Racers) _byUuid[racer.Uuid] = racer;
+	}
+
+	public event Action<Racer>? Changed;
+
+	public IReadOnlyList<Racer> All { get { lock (_gate) return _byUuid.Values.ToList(); } }
+
+	public Racer? Find(string? uuid)
+	{
+		if (uuid == null) return null;
+		lock (_gate) return _byUuid.GetValueOrDefault(uuid);
+	}
+
+	public Racer? FindByHandle(string? handle)
+	{
+		if (string.IsNullOrWhiteSpace(handle)) return null;
+		lock (_gate) return _byUuid.Values.FirstOrDefault(r => string.Equals(r.RsiHandle, handle.Trim(), StringComparison.OrdinalIgnoreCase));
+	}
+
+	public Racer? FindByMember(string? memberId)
+	{
+		if (string.IsNullOrWhiteSpace(memberId)) return null;
+		lock (_gate) return _byUuid.Values.FirstOrDefault(r => r.WebsiteMemberId == memberId);
+	}
+
+	public static string? ProblemWithHandle(string? handle)
+	{
+		if (string.IsNullOrWhiteSpace(handle)) return "an RSI handle is required";
+		var h = handle.Trim();
+		if (h.Length is < 3 or > 60) return "an RSI handle is 3 to 60 characters";
+		if (!h.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) return "an RSI handle is letters, digits, '_' and '-'";
+		return null;
+	}
+
+	public (Registration? Done, string? Error) Register(string rsiHandle, string? displayName, string? memberId)
+	{
+		var problem = ProblemWithHandle(rsiHandle);
+		if (problem != null) return (null, problem);
+		lock (_gate)
+		{
+			if (FindByHandle(rsiHandle) is { } existing) return (null, $"{existing.RsiHandle} is already registered");
+			if (memberId != null && FindByMember(memberId) != null) return (null, "this website member already has a racer");
+			var racer = new Racer
+			{
+				Uuid = Guid.NewGuid().ToString("D"),
+				RsiHandle = rsiHandle.Trim(),
+				DisplayName = string.IsNullOrWhiteSpace(displayName) ? rsiHandle.Trim() : displayName.Trim(),
+				WebsiteMemberId = memberId,
+				CreatedUtc = DateTime.UtcNow
+			};
+			var key = NewKey(racer);
+			_byUuid[racer.Uuid] = racer;
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return (new Registration(racer, key, PairingFor(racer, key)), null);
+		}
+	}
+
+	/// <summary>Issues a new key; the old one stops working at the next connection.</summary>
+	public Registration? RotateKey(string uuid)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return null;
+			var key = NewKey(racer);
+			SaveLocked();
+			return new Registration(racer, key, PairingFor(racer, key));
+		}
+	}
+
+	public bool SetEnabled(string uuid, bool enabled)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
+			racer.Enabled = enabled;
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return true;
+		}
+	}
+
+	public bool Rename(string uuid, string displayName)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer) || string.IsNullOrWhiteSpace(displayName)) return false;
+			racer.DisplayName = displayName.Trim();
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return true;
+		}
+	}
+
+	public bool Verify(string? uuid, string? key)
+	{
+		if (uuid == null || key == null) return false;
+		Racer? racer;
+		lock (_gate) racer = _byUuid.GetValueOrDefault(uuid);
+		if (racer == null || !racer.Enabled) return false;
+		var expected = Convert.FromBase64String(racer.KeyHash);
+		return CryptographicOperations.FixedTimeEquals(expected, Hash(racer.KeySalt, key));
+	}
+
+	public void Seen(string uuid, string? version)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return;
+			racer.LastSeenUtc = DateTime.UtcNow;
+			if (version != null) racer.LastVersion = version;
+			SaveLocked();
+		}
+	}
+
+	public string PairingFor(Racer racer, string key) => $"{racer.Uuid}:{key}:{_fingerprint()}";
+
+	private static string NewKey(Racer racer)
+	{
+		var key = Base64Url(RandomNumberGenerator.GetBytes(32));
+		racer.KeySalt = Base64Url(RandomNumberGenerator.GetBytes(16));
+		racer.KeyHash = Convert.ToBase64String(Hash(racer.KeySalt, key));
+		return key;
+	}
+
+	private static byte[] Hash(string salt, string key) => SHA256.HashData(Encoding.UTF8.GetBytes(salt + ":" + key));
+
+	private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+	private void SaveLocked() => _file.Save(new RacerFile { Racers = _byUuid.Values.OrderBy(r => r.CreatedUtc).ToList() });
+}

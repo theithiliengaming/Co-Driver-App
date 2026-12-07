@@ -1,0 +1,287 @@
+using System;
+using System.CodeDom.Compiler;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.XamlIl.Runtime;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using CompiledAvaloniaXaml;
+using Uplink.Capture;
+using Uplink.Navigation;
+using Uplink.Panel.Interop;
+using Uplink.Panel.ViewModels;
+
+namespace Uplink.Panel.Views;
+
+public class NavOverlayWindow : Window
+{
+	private static readonly IBrush MarkerBrush = new SolidColorBrush(Color.FromRgb(127, 227, 255));
+
+	private static readonly IBrush LabelBrush = new SolidColorBrush(Color.FromRgb(207, 233, 245));
+
+	private static readonly IBrush ShadowBrush = new SolidColorBrush(Color.FromArgb(176, 4, 10, 16));
+
+	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(176, 79, 168, 204));
+
+	private double _scale = 1.0;
+
+	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
+	internal Canvas MarkerCanvas;
+
+	[CompilerGenerated]
+	private static Action<object> _0021XamlIlPopulateOverride;
+
+	public NavOverlayWindow()
+	{
+		InitializeComponent();
+		Opened += OnOpened;
+	}
+
+	private void OnOpened(object? sender, EventArgs e)
+	{
+		Background = Brushes.Transparent;
+		TransparencyLevelHint = new _003C_003Ez__ReadOnlySingleElementList<WindowTransparencyLevel>(WindowTransparencyLevel.Transparent);
+		Win32ClickThrough.Apply(this, clickThrough: true);
+	}
+
+	public void Track(GameWindowState game)
+	{
+		if (game.Found)
+		{
+			if (Position.X != game.X || Position.Y != game.Y)
+			{
+				Position = new PixelPoint(game.X, game.Y);
+			}
+			_scale = ((RenderScaling <= 0.0) ? 1.0 : RenderScaling);
+			double num = (double)game.Width / _scale;
+			double num2 = (double)game.Height / _scale;
+			if (Math.Abs(Width - num) > 0.5 || Math.Abs(Height - num2) > 0.5)
+			{
+				Width = num;
+				Height = num2;
+			}
+		}
+	}
+
+	public void Draw(IReadOnlyList<NavTargetViewModel> targets)
+	{
+		Canvas canvas = this.FindControl<Canvas>("MarkerCanvas");
+		if (canvas == null)
+		{
+			return;
+		}
+		canvas.Children.Clear();
+		double num = Width * _scale;
+		double num2 = Height * _scale;
+		if (num <= 0.0 || num2 <= 0.0)
+		{
+			return;
+		}
+		int num3 = 0;
+		foreach (NavTargetViewModel item in targets.Where((NavTargetViewModel t) => t.Near))
+		{
+			Pinned(canvas, num / 2.0, num2 * 0.12 + (double)(num3++ * 44) * _scale, item);
+		}
+		foreach (NavTargetViewModel target in targets)
+		{
+			ScreenPoint? screen = target.Screen;
+			if (!screen.HasValue)
+			{
+				continue;
+			}
+			ScreenPoint valueOrDefault = screen.GetValueOrDefault();
+			if (valueOrDefault.InFront)
+			{
+				if (valueOrDefault.OnScreen)
+				{
+					Marker(canvas, valueOrDefault.X, valueOrDefault.Y, target);
+				}
+				else
+				{
+					EdgeIndicator(canvas, valueOrDefault.X, valueOrDefault.Y, num, num2);
+				}
+			}
+		}
+	}
+
+	private void Pinned(Canvas canvas, double centreX, double top, NavTargetViewModel target)
+	{
+		Border border = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(3.0),
+			Padding = new Thickness(8.0, 3.0),
+			Child = new StackPanel
+			{
+				Spacing = 0.0,
+				Children = 
+				{
+					(Control)new TextBlock
+					{
+						Text = "◆ " + target.Name,
+						Foreground = LabelBrush,
+						FontSize = 13.0,
+						FontWeight = FontWeight.DemiBold,
+						HorizontalAlignment = HorizontalAlignment.Center
+					},
+					(Control)new TextBlock
+					{
+						Text = target.Fix,
+						Foreground = MarkerBrush,
+						FontSize = 12.0,
+						FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"),
+						HorizontalAlignment = HorizontalAlignment.Center
+					}
+				}
+			}
+		};
+		border.Measure(Size.Infinity);
+		Add(canvas, border, centreX - border.DesiredSize.Width * _scale / 2.0, top);
+	}
+
+	private void Marker(Canvas canvas, double x, double y, NavTargetViewModel target)
+	{
+		Add(canvas, new Ellipse
+		{
+			Width = 18.0,
+			Height = 18.0,
+			Stroke = MarkerBrush,
+			StrokeThickness = 1.5,
+			Fill = Brushes.Transparent
+		}, x - 9.0, y - 9.0);
+		Add(canvas, new Ellipse
+		{
+			Width = 3.0,
+			Height = 3.0,
+			Fill = MarkerBrush
+		}, x - 1.5, y - 1.5);
+		Border control = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(3.0),
+			Padding = new Thickness(5.0, 2.0),
+			Child = new StackPanel
+			{
+				Spacing = 0.0,
+				Children = 
+				{
+					(Control)new TextBlock
+					{
+						Text = target.Name,
+						Foreground = LabelBrush,
+						FontSize = 12.0,
+						FontWeight = FontWeight.DemiBold
+					},
+					(Control)new TextBlock
+					{
+						Text = target.Fix,
+						Foreground = MarkerBrush,
+						FontSize = 11.0,
+						FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace")
+					}
+				}
+			}
+		};
+		Add(canvas, control, x + 9.0 + 4.0, y - 10.0);
+	}
+
+	private void EdgeIndicator(Canvas canvas, double x, double y, double w, double h)
+	{
+		double num = w / 2.0;
+		double num2 = h / 2.0;
+		double num3 = x - num;
+		double num4 = y - num2;
+		if (!(Math.Abs(num3) < 1E-06) || !(Math.Abs(num4) < 1E-06))
+		{
+			double num5 = Math.Max(1.0, num - 26.0);
+			double num6 = Math.Max(1.0, num2 - 26.0);
+			double num7 = Math.Min((Math.Abs(num3) > 1E-06) ? (num5 / Math.Abs(num3)) : 1.7976931348623157E+308, (Math.Abs(num4) > 1E-06) ? (num6 / Math.Abs(num4)) : 1.7976931348623157E+308);
+			double num8 = num + num3 * num7;
+			double num9 = num2 + num4 * num7;
+			double angle = Math.Atan2(num4, num3) * 180.0 / Math.PI;
+			Path control = new Path
+			{
+				Data = Geometry.Parse($"M 0,0 L {11.0},{5.5} L 0,{11.0} Z"),
+				Fill = EdgeBrush,
+				RenderTransform = new RotateTransform(angle)
+			};
+			Add(canvas, control, num8 - 5.5, num9 - 5.5);
+		}
+	}
+
+	private void Add(Canvas canvas, Control control, double left, double top)
+	{
+		Canvas.SetLeft(control, left / _scale);
+		Canvas.SetTop(control, top / _scale);
+		canvas.Children.Add(control);
+	}
+
+	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
+	[ExcludeFromCodeCoverage]
+	public void InitializeComponent(bool loadXaml = true)
+	{
+		if (loadXaml)
+		{
+			_0021XamlIlPopulateTrampoline(this);
+		}
+		INameScope nameScope = this.FindNameScope();
+		MarkerCanvas = ((nameScope != null) ? nameScope.Find<Canvas>("MarkerCanvas") : null);
+	}
+
+	[CompilerGenerated]
+	private static void _0021XamlIlPopulate(IServiceProvider P_0, NavOverlayWindow P_1)
+	{
+		XamlIlContext.Context<NavOverlayWindow> context = new XamlIlContext.Context<NavOverlayWindow>(P_0, new object[1] { _0021AvaloniaResources.NamespaceInfo_003A_002FViews_002FNavOverlayWindow_002Eaxaml.Singleton }, "avares://Uplink.Panel/Views/NavOverlayWindow.axaml")
+		{
+			RootObject = P_1,
+			IntermediateRoot = P_1
+		};
+		((ISupportInitialize)P_1).BeginInit();
+		P_1.Title = "Uplink navigation";
+		P_1.WindowStartupLocation = WindowStartupLocation.Manual;
+		P_1.Topmost = true;
+		P_1.ShowActivated = false;
+		P_1.ShowInTaskbar = false;
+		P_1.CanResize = false;
+		P_1.SystemDecorations = SystemDecorations.None;
+		P_1.TransparencyLevelHint = new WindowTransparencyLevel[1] { WindowTransparencyLevel.Transparent };
+		P_1.Background = new ImmutableSolidColorBrush(16777215u);
+		P_1.IsHitTestVisible = false;
+		Canvas canvas2;
+		Canvas canvas = (canvas2 = new Canvas());
+		((ISupportInitialize)canvas).BeginInit();
+		P_1.Content = canvas;
+		canvas2.Name = "MarkerCanvas";
+		object element = canvas2;
+		context.AvaloniaNameScope.Register("MarkerCanvas", element);
+		canvas2.Background = new ImmutableSolidColorBrush(16777215u);
+		canvas2.IsHitTestVisible = false;
+		((ISupportInitialize)canvas2).EndInit();
+		((ISupportInitialize)P_1).EndInit();
+		if (P_1 is StyledElement styled)
+		{
+			NameScope.SetNameScope(styled, context.AvaloniaNameScope);
+		}
+		context.AvaloniaNameScope.Complete();
+	}
+
+	[CompilerGenerated]
+	private static void _0021XamlIlPopulateTrampoline(NavOverlayWindow P_0)
+	{
+		if (_0021XamlIlPopulateOverride != null)
+		{
+			_0021XamlIlPopulateOverride(P_0);
+		}
+		else
+		{
+			_0021XamlIlPopulate(XamlIlRuntimeHelpers.CreateRootServiceProviderV3(null), P_0);
+		}
+	}
+}

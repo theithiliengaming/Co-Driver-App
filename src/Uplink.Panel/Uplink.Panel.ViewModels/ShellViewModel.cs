@@ -1,0 +1,2439 @@
+using System;
+using System.CodeDom.Compiler;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel.__Internals;
+using CommunityToolkit.Mvvm.Input;
+using Uplink.Capture;
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Protocol;
+using Uplink.Recording;
+using Uplink.Time;
+using Uplink.ViewHost;
+
+namespace Uplink.Panel.ViewModels;
+
+public sealed class ShellViewModel : ObservableObject, IDisposable
+{
+	private sealed class LinkSharing(CoreLinkViewModel core) : IMapSharing
+	{
+		public string Self => core.Uuid;
+
+		public PartitionAssignment? Membership => core.CurrentMembership;
+
+		public Task<MapUploadAnswer> ShareAsync(byte[] package, string lobby)
+		{
+			return core.ShareMapAsync(package, lobby);
+		}
+
+		public Task<MapUploadAnswer> UnshareAsync(Guid mapId, string lobby)
+		{
+			return core.UnshareMapAsync(mapId, lobby);
+		}
+	}
+
+	private readonly PanelSettingsStore _store;
+
+	private readonly HotkeyService _hotkeys = new HotkeyService();
+
+	private readonly OcrSession _session;
+
+	private readonly ISessionEnvironment _environment;
+
+	private PanelSettings _settings;
+
+	private readonly bool _locked;
+
+	private readonly IReadOnlyList<CoreAddress> _fixedCores;
+
+	private readonly string _navSession;
+
+	private Dictionary<string, ContainerFrame> _frames = new Dictionary<string, ContainerFrame>();
+
+	private readonly GameWindow _gameWindow = new GameWindow();
+
+	private GameWindowState _game;
+
+	private bool _navigationWas;
+
+	private DateTime _handoffArmedUntil = DateTime.MinValue;
+
+	private readonly PanelLobbySurface _lobbySurface;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor("IsRunPage", new string[] { "IsRallyPage", "IsRunsPage", "IsSetupPage", "IsViewPage", "IsLobbyPage", "IsSettingsPage", "IsSimpleRunPage", "IsMapsPage" })]
+	private ShellPage _page;
+
+	[ObservableProperty]
+	private bool _captureOn;
+
+	[ObservableProperty]
+	private string _deckMode = "";
+
+	[ObservableProperty]
+	private string _deckModeDescription = "";
+
+	[ObservableProperty]
+	private IBrush _deckModeBrush = Brushes.Gray;
+
+	[ObservableProperty]
+	private string _startText = "";
+
+	[ObservableProperty]
+	private string _startDetail = "";
+
+	[ObservableProperty]
+	private bool _startIsStop;
+
+	[ObservableProperty]
+	private bool _startIsConnect;
+
+	[ObservableProperty]
+	private bool _startIsBusy;
+
+	[ObservableProperty]
+	private string _linkChipLabel = "MODE";
+
+	[ObservableProperty]
+	private string _linkChipText = "";
+
+	[ObservableProperty]
+	private IReadOnlyList<KeyHint> _keyStrip = Array.Empty<KeyHint>();
+
+	[ObservableProperty]
+	private string _simpleModeName = "";
+
+	[ObservableProperty]
+	private string _simpleModeDescription = "";
+
+	[ObservableProperty]
+	private string _simpleLine = "";
+
+	[ObservableProperty]
+	private string _simpleSub = "";
+
+	[ObservableProperty]
+	private string _simpleFixText = "";
+
+	[ObservableProperty]
+	private bool _simpleHasFix;
+
+	[ObservableProperty]
+	private bool _simpleOk;
+
+	[ObservableProperty]
+	private bool _simpleWarn;
+
+	[ObservableProperty]
+	private bool _simpleBad;
+
+	private StatusFix _simpleFix;
+
+	[ObservableProperty]
+	private bool _engineFailed;
+
+	[ObservableProperty]
+	private string _setupSummary = "";
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor("IsSheetOpen", new string[] { "IsDisableSheet" })]
+	private PanelSheet _sheet;
+
+	[ObservableProperty]
+	private string _sheetTitle = "";
+
+	[ObservableProperty]
+	private IReadOnlyList<string> _sheetPoints = Array.Empty<string>();
+
+	[ObservableProperty]
+	private string _sheetConfirm = "";
+
+	private static readonly IBrush DimBrush = new SolidColorBrush(Color.Parse("#908C80"));
+
+	[ObservableProperty]
+	private bool _hudVisible;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor("CapturingText")]
+	private bool _isCapturing;
+
+	private string _answerHint = "";
+
+	private string _zone = "";
+
+	private bool _engineWanted;
+
+	private bool _outputsWanted;
+
+	private bool _engineStarting;
+
+	private string? _refusal;
+
+	private long _refusals;
+
+	private bool _runRefused;
+
+	private bool _boxesRefused;
+
+	private bool _wasRecording;
+
+	private string? _recalibrate;
+
+	private DateTime _nextHudLook;
+
+	private volatile bool _lookingForHud;
+
+	private int _hudLook;
+
+	private long _seenAtLook;
+
+	private int _hudRecalibrations;
+
+	private readonly LivePublisher _live;
+
+	private readonly SoloRace _race;
+
+	private readonly RallyGates _rallyGates;
+
+	private readonly LobbyRacers _lobbyRacers = new LobbyRacers();
+
+	private readonly StartSignal _signal;
+
+	private DateTime? _coreStartArmed;
+
+	private PanelMode _modeApplied;
+
+	private readonly MapLibrary _library = new MapLibrary(Path.Combine(AppContext.BaseDirectory, "maps"), AppContext.BaseDirectory);
+
+	private readonly MapSync _mapSync;
+
+	private IReadOnlyDictionary<string, ContainerEntry> _entries = new Dictionary<string, ContainerEntry>();
+
+	private SessionLogFile? _appLog;
+
+	private IDisposable? _appLogAttachment;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showRallyCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showMapsCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showRunCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showRunsCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showSetupCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showSettingsCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showViewCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showLobbyCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showSimpleCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? showAdvancedCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private AsyncRelayCommand? simpleFixItCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? testOcrCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? pressBigButtonCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? confirmSheetCommand;
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? closeSheetCommand;
+
+	public CoreLinkViewModel Core { get; }
+
+	public ControlViewModel Control { get; }
+
+	public SettingsViewModel Settings { get; }
+
+	public HudViewModel Hud { get; }
+
+	public NavigationViewModel Nav { get; }
+
+	public SavedPointStore Points { get; }
+
+	public bool NavigationOn => (object)NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map != null;
+
+	public bool NavOverlayWanted => NavigationOverlay.Wanted(NavigationOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
+
+	public GameWindowState GameRect => _game;
+
+	public (int Graded, int Suspect) CoordinateAgreement => Nav.Agreement;
+
+	public AlignmentStore Alignments { get; } = new AlignmentStore();
+
+	public CaptureViewModel Boxes { get; }
+
+	public RunsListViewModel Runs { get; }
+
+	public LobbyViewModel Lobby { get; }
+
+	public bool IsRunPage => Page == ShellPage.Run;
+
+	public bool IsRallyPage => Page == ShellPage.Rally;
+
+	public RallyViewModel Rally { get; }
+
+	public bool RallyVisible
+	{
+		get
+		{
+			if (Mode == PanelMode.Remote)
+			{
+				return Rally.HasRally;
+			}
+			return false;
+		}
+	}
+
+	public bool IsRunsPage => Page == ShellPage.Runs;
+
+	public bool IsMapsPage => Page == ShellPage.Maps;
+
+	public MapsViewModel MapsPage { get; }
+
+	public bool MapsVisible => PanelModes.OffersMaps(Mode);
+
+	public bool IsSetupPage => Page == ShellPage.Setup;
+
+	public bool IsViewPage => Page == ShellPage.View;
+
+	public bool IsLobbyPage => Page == ShellPage.Lobby;
+
+	public bool IsSettingsPage => Page == ShellPage.Settings;
+
+	public bool IsSimpleRunPage => Page != ShellPage.Setup;
+
+	public LobbyControlViewModel LobbyControl => Core.LobbyControl;
+
+	public bool CoreVisible => PanelModes.FollowsTheCore(Mode);
+
+	public bool ViewVisible => PanelModes.ShowsView(Mode, Lobby.MayWatchRecords);
+
+	public bool LobbyVisible => PanelModes.OffersLobbyControl(Mode);
+
+	public bool CaptureToolsVisible { get; }
+
+	public bool ShouldConnectAtStartup
+	{
+		get
+		{
+			if (CoreVisible)
+			{
+				return Core.HasKey;
+			}
+			return false;
+		}
+	}
+
+	public bool IsSimple => _settings.View == PanelView.Easy;
+
+	public bool IsAdvanced => !IsSimple;
+
+	public bool SimpleShowsCore
+	{
+		get
+		{
+			if (CoreVisible && !RallyVisible)
+			{
+				return Mode != PanelMode.Lobby;
+			}
+			return false;
+		}
+	}
+
+	public string SetupTestHint
+	{
+		get
+		{
+			if (!IsSimple)
+			{
+				return "Start the OCR engine alone and look at the numbers on RUN.";
+			}
+			return "Start the OCR engine alone - the line at the top says whether it reads the game.";
+		}
+	}
+
+	public bool IsSheetOpen => Sheet != PanelSheet.None;
+
+	public bool IsDisableSheet => Sheet == PanelSheet.Disable;
+
+	private string StartHint => HotkeyService.Format(HotkeyService.Parse(_settings.StartStopHotkey, _settings.StartStopModifiers));
+
+	public string CapturingText
+	{
+		get
+		{
+			if (!IsCapturing)
+			{
+				return "";
+			}
+			return "SAVING";
+		}
+	}
+
+	public PanelSettings CurrentSettings => _settings;
+
+	private CoreAddress _address => PanelCores.Addresses(_fixedCores.Count > 0, _fixedCores, _settings.CoreHost, _settings.CorePort, _settings.CoreFingerprint)[0];
+
+	public TimeSpan HudLookEvery { get; } = TimeSpan.FromSeconds(10L);
+
+	private PanelMode Mode => PanelModes.Effective(_settings.Mode, Core.EventMatch.Length > 0);
+
+	public ContainerIndex Containers { get; private set; } = ContainerIndex.Empty;
+
+	public CapturePlayRequest? ForcedCapturePlay { get; init; }
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public ShellPage Page
+	{
+		get
+		{
+			return _page;
+		}
+		set
+		{
+			if (!EqualityComparer<ShellPage>.Default.Equals(_page, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Page);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsRunPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsRallyPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsRunsPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsSetupPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsViewPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsLobbyPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsSettingsPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsSimpleRunPage);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsMapsPage);
+				_page = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Page);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsRunPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsRallyPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsRunsPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsSetupPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsViewPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsLobbyPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsSettingsPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsSimpleRunPage);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsMapsPage);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool CaptureOn
+	{
+		get
+		{
+			return _captureOn;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_captureOn, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.CaptureOn);
+				_captureOn = value;
+				OnCaptureOnChanged(value);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.CaptureOn);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string DeckMode
+	{
+		get
+		{
+			return _deckMode;
+		}
+		[MemberNotNull("_deckMode")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_deckMode, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.DeckMode);
+				_deckMode = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.DeckMode);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string DeckModeDescription
+	{
+		get
+		{
+			return _deckModeDescription;
+		}
+		[MemberNotNull("_deckModeDescription")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_deckModeDescription, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.DeckModeDescription);
+				_deckModeDescription = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.DeckModeDescription);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IBrush DeckModeBrush
+	{
+		get
+		{
+			return _deckModeBrush;
+		}
+		[MemberNotNull("_deckModeBrush")]
+		set
+		{
+			if (!EqualityComparer<IBrush>.Default.Equals(_deckModeBrush, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.DeckModeBrush);
+				_deckModeBrush = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.DeckModeBrush);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string StartText
+	{
+		get
+		{
+			return _startText;
+		}
+		[MemberNotNull("_startText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_startText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StartText);
+				_startText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StartText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string StartDetail
+	{
+		get
+		{
+			return _startDetail;
+		}
+		[MemberNotNull("_startDetail")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_startDetail, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StartDetail);
+				_startDetail = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StartDetail);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool StartIsStop
+	{
+		get
+		{
+			return _startIsStop;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_startIsStop, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StartIsStop);
+				_startIsStop = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StartIsStop);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool StartIsConnect
+	{
+		get
+		{
+			return _startIsConnect;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_startIsConnect, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StartIsConnect);
+				_startIsConnect = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StartIsConnect);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool StartIsBusy
+	{
+		get
+		{
+			return _startIsBusy;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_startIsBusy, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.StartIsBusy);
+				_startIsBusy = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.StartIsBusy);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string LinkChipLabel
+	{
+		get
+		{
+			return _linkChipLabel;
+		}
+		[MemberNotNull("_linkChipLabel")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_linkChipLabel, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LinkChipLabel);
+				_linkChipLabel = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LinkChipLabel);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string LinkChipText
+	{
+		get
+		{
+			return _linkChipText;
+		}
+		[MemberNotNull("_linkChipText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_linkChipText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LinkChipText);
+				_linkChipText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LinkChipText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IReadOnlyList<KeyHint> KeyStrip
+	{
+		get
+		{
+			return _keyStrip;
+		}
+		[MemberNotNull("_keyStrip")]
+		set
+		{
+			if (!EqualityComparer<IReadOnlyList<KeyHint>>.Default.Equals(_keyStrip, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.KeyStrip);
+				_keyStrip = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.KeyStrip);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SimpleModeName
+	{
+		get
+		{
+			return _simpleModeName;
+		}
+		[MemberNotNull("_simpleModeName")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_simpleModeName, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleModeName);
+				_simpleModeName = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleModeName);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SimpleModeDescription
+	{
+		get
+		{
+			return _simpleModeDescription;
+		}
+		[MemberNotNull("_simpleModeDescription")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_simpleModeDescription, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleModeDescription);
+				_simpleModeDescription = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleModeDescription);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SimpleLine
+	{
+		get
+		{
+			return _simpleLine;
+		}
+		[MemberNotNull("_simpleLine")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_simpleLine, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleLine);
+				_simpleLine = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleLine);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SimpleSub
+	{
+		get
+		{
+			return _simpleSub;
+		}
+		[MemberNotNull("_simpleSub")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_simpleSub, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleSub);
+				_simpleSub = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleSub);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SimpleFixText
+	{
+		get
+		{
+			return _simpleFixText;
+		}
+		[MemberNotNull("_simpleFixText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_simpleFixText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleFixText);
+				_simpleFixText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleFixText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool SimpleHasFix
+	{
+		get
+		{
+			return _simpleHasFix;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_simpleHasFix, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleHasFix);
+				_simpleHasFix = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleHasFix);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool SimpleOk
+	{
+		get
+		{
+			return _simpleOk;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_simpleOk, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleOk);
+				_simpleOk = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleOk);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool SimpleWarn
+	{
+		get
+		{
+			return _simpleWarn;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_simpleWarn, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleWarn);
+				_simpleWarn = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleWarn);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool SimpleBad
+	{
+		get
+		{
+			return _simpleBad;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_simpleBad, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SimpleBad);
+				_simpleBad = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SimpleBad);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool EngineFailed
+	{
+		get
+		{
+			return _engineFailed;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_engineFailed, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.EngineFailed);
+				_engineFailed = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.EngineFailed);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SetupSummary
+	{
+		get
+		{
+			return _setupSummary;
+		}
+		[MemberNotNull("_setupSummary")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_setupSummary, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SetupSummary);
+				_setupSummary = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SetupSummary);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public PanelSheet Sheet
+	{
+		get
+		{
+			return _sheet;
+		}
+		set
+		{
+			if (!EqualityComparer<PanelSheet>.Default.Equals(_sheet, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Sheet);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsSheetOpen);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsDisableSheet);
+				_sheet = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Sheet);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsSheetOpen);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsDisableSheet);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SheetTitle
+	{
+		get
+		{
+			return _sheetTitle;
+		}
+		[MemberNotNull("_sheetTitle")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_sheetTitle, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SheetTitle);
+				_sheetTitle = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SheetTitle);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IReadOnlyList<string> SheetPoints
+	{
+		get
+		{
+			return _sheetPoints;
+		}
+		[MemberNotNull("_sheetPoints")]
+		set
+		{
+			if (!EqualityComparer<IReadOnlyList<string>>.Default.Equals(_sheetPoints, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SheetPoints);
+				_sheetPoints = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SheetPoints);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string SheetConfirm
+	{
+		get
+		{
+			return _sheetConfirm;
+		}
+		[MemberNotNull("_sheetConfirm")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_sheetConfirm, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SheetConfirm);
+				_sheetConfirm = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SheetConfirm);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HudVisible
+	{
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hudVisible, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HudVisible);
+				_hudVisible = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HudVisible);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool IsCapturing
+	{
+		get
+		{
+			return _isCapturing;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_isCapturing, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsCapturing);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.CapturingText);
+				_isCapturing = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsCapturing);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.CapturingText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowRallyCommand => showRallyCommand ?? (showRallyCommand = new RelayCommand(ShowRally));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowMapsCommand => showMapsCommand ?? (showMapsCommand = new RelayCommand(ShowMaps));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowRunCommand => showRunCommand ?? (showRunCommand = new RelayCommand(ShowRun));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowRunsCommand => showRunsCommand ?? (showRunsCommand = new RelayCommand(ShowRuns));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowSetupCommand => showSetupCommand ?? (showSetupCommand = new RelayCommand(ShowSetup));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowSettingsCommand => showSettingsCommand ?? (showSettingsCommand = new RelayCommand(ShowSettings));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowViewCommand => showViewCommand ?? (showViewCommand = new RelayCommand(ShowView));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowLobbyCommand => showLobbyCommand ?? (showLobbyCommand = new RelayCommand(ShowLobby));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowSimpleCommand => showSimpleCommand ?? (showSimpleCommand = new RelayCommand(ShowSimple));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ShowAdvancedCommand => showAdvancedCommand ?? (showAdvancedCommand = new RelayCommand(ShowAdvanced));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IAsyncRelayCommand SimpleFixItCommand => simpleFixItCommand ?? (simpleFixItCommand = new AsyncRelayCommand(SimpleFixIt));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand TestOcrCommand => testOcrCommand ?? (testOcrCommand = new RelayCommand(TestOcr));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand PressBigButtonCommand => pressBigButtonCommand ?? (pressBigButtonCommand = new RelayCommand(PressBigButton));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand ConfirmSheetCommand => confirmSheetCommand ?? (confirmSheetCommand = new RelayCommand(ConfirmSheet));
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand CloseSheetCommand => closeSheetCommand ?? (closeSheetCommand = new RelayCommand(CloseSheet));
+
+	public event Action? HudChanged;
+
+	public ShellViewModel(ISessionEnvironment environment, PanelSettingsStore? store = null, bool captureTools = false, bool syncClock = true, bool locked = false, IReadOnlyList<CoreAddress>? fixedCores = null)
+	{
+		_locked = locked;
+		IReadOnlyList<CoreAddress> readOnlyList = fixedCores;
+		if (readOnlyList == null)
+		{
+			if (!PanelCores.IsFixedHere)
+			{
+				IReadOnlyList<CoreAddress> readOnlyList2 = Array.Empty<CoreAddress>();
+				readOnlyList = readOnlyList2;
+			}
+			else
+			{
+				readOnlyList = DefaultCore.List;
+			}
+		}
+		_fixedCores = readOnlyList;
+		CaptureToolsVisible = captureTools;
+		_store = store ?? new PanelSettingsStore();
+		PanelSettings panelSettings = _store.Load();
+		_settings = panelSettings with
+		{
+			Mode = PanelModes.UsableWith(panelSettings.Mode, locked)
+		};
+		if (_store.LoadedCredentialWasReadable)
+		{
+			_store.TrySave(_settings, out string _);
+		}
+		_session = new OcrSession(environment);
+		_environment = environment;
+		Settings = new SettingsViewModel(_store, _settings, OnSettingsApplied);
+		Settings.UseMaps(_library.Maps);
+		Settings.OfferModes(locked);
+		Settings.ModeLock = () => (!_outputsWanted) ? null : (PanelModes.Name(Mode) + " is on - stop it first.");
+		Settings.CaptureBoxApplied = CaptureBoxApplied;
+		Core = new CoreLinkViewModel(() => _settings.RunsRoot, new ClockOptions
+		{
+			Enabled = syncClock
+		})
+		{
+			StoredPairing = _settings.CorePairing,
+			FixedCores = _fixedCores,
+			Fingerprint = (_address.Fingerprint ?? ""),
+			Host = _address.Host,
+			Port = _address.Port.ToString(CultureInfo.InvariantCulture),
+			OfferRuns = _settings.OfferRuns,
+			HomeHost = _settings.HomeHost,
+			HomePort = ((_settings.HomePort == 0) ? "" : _settings.HomePort.ToString(CultureInfo.InvariantCulture)),
+			HomeFingerprint = _settings.HomeFingerprint
+		};
+		Core.Remember = SaveCoreSettings;
+		Core.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		{
+			if (e.PropertyName == "LinkText")
+			{
+				_session.Messages.Trace("core: " + Core.LinkText);
+			}
+			else if (e.PropertyName == "Status" && Core.Status.Length > 0)
+			{
+				_session.Messages.Trace("core says: " + Core.Status);
+			}
+		};
+		Control = new ControlViewModel(environment, PanelSettingsStore.ResolveRunsRoot(_settings), _session)
+		{
+			KeepMissDecodes = _settings.KeepMissDecodes,
+			ModeProvider = () => Mode,
+			RemoteRecordsLocallyProvider = () => _settings.RemoteRecordsLocally,
+			ModeActiveProvider = () => _outputsWanted,
+			RefusalProvider = () => _refusal,
+			RefusalCountProvider = () => _refusals,
+			ToggleEngine = ToggleEngine,
+			ToggleMode = ToggleModeOnThePanel,
+			CoordinateAgreement = () => CoordinateAgreement
+		};
+		_live = new LivePublisher((PositionUpdate update) =>
+		{
+			Core.Offer(update);
+		}, () => _zone, () => Core.Uuid)
+		{
+			Clock = () => Core.ClockQuality
+		};
+		_race = new SoloRace((string note) =>
+		{
+			_session.NoteRun(note);
+		});
+		_signal = new StartSignal(() => Core.Time.UtcNow);
+		_rallyGates = new RallyGates((RallyArrival arrival) =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Rally?.Arrived(arrival);
+			});
+			Task.Run(() =>
+			{
+				Core.OfferArrival(arrival);
+			});
+		});
+		_session.Observer = new SampleFan(_live, _race, _rallyGates);
+		Hud = new HudViewModel(_session);
+		_lobbySurface = new PanelLobbySurface(Core);
+		Lobby = new LobbyViewModel(_lobbySurface, SaveViewSettings);
+		Lobby.Load(_settings.ToViewSettings());
+		Lobby.LiveAllowed = PanelModes.WatchesLive(Mode);
+		Core.FrameReceived += (string partition, PositionFrame frame) =>
+		{
+			Lobby.Apply(partition, frame);
+			_lobbyRacers.Observe(frame);
+		};
+		Core.MembershipChanged += (PartitionAssignment assignment) =>
+		{
+			Lobby.Apply(assignment);
+		};
+		Core.RaceChanged += (RaceState race) =>
+		{
+			Lobby.Apply(race);
+		};
+		Lobby.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		{
+			if (!(e.PropertyName != "MayWatchRecords"))
+			{
+				OnPropertyChanged("ViewVisible");
+				if (!ViewVisible && Page == ShellPage.View)
+				{
+					Page = ShellPage.Run;
+				}
+			}
+		};
+		Boxes = new CaptureViewModel(_session, () => _settings, SaveBoxSettings);
+		Runs = new RunsListViewModel(() => Control.RunsRoot);
+		Rally = new RallyViewModel(Core, Look, () => Core.Time.UtcNow);
+		Rally.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		{
+			if (e.PropertyName == "Radar")
+			{
+				Hud.ShowRadar(Rally.Radar);
+			}
+			if (e.PropertyName == "RadarText" && Rally.RadarText.Length > 0)
+			{
+				Hud.Acted = "radar: " + Rally.RadarText;
+			}
+		};
+		Rally.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		{
+			if (!(e.PropertyName != "HasRally"))
+			{
+				OnPropertyChanged("RallyVisible");
+				OnPropertyChanged("SimpleShowsCore");
+				if (!RallyVisible && Page == ShellPage.Rally)
+				{
+					Page = ShellPage.Run;
+				}
+			}
+		};
+		_navSession = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+		Points = new SavedPointStore();
+		Points.Load();
+		Alignments.Load();
+		Nav = new NavigationViewModel(Points, () => NavigationOn, () => _navSession)
+		{
+			Frames = () => _frames,
+			Latest = () => (!_session.TryGetLatest(out PositionSample sample)) ? null : sample,
+			Viewport = () =>
+			{
+				GameWindowState game = _game;
+				return (!game.Found) ? (Width: 0, Height: 0) : (Width: game.Width, Height: game.Height);
+			},
+			Map = () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap),
+			SurfaceDistance = () => _settings.NavSurfaceDistance,
+			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
+		};
+		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(Mode);
+		_modeApplied = Mode;
+		Core.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		{
+			if (e.PropertyName == "EventMatch")
+			{
+				ApplyMode();
+			}
+		};
+		LoadCatalog();
+		MapsPage = new MapsViewModel(_library, new LinkSharing(Core), () => Points.All, (string c) => _entries.GetValueOrDefault(c), (string c) => _frames.GetValueOrDefault(c), (string what) =>
+		{
+			_session.Messages.Add(MessageLevel.Info, what);
+		});
+		_mapSync = new MapSync(_library, Core.FetchMapAsync);
+		_mapSync.Report += (string what) =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				_session.Messages.Add(MessageLevel.Warning, what);
+			});
+		};
+		_library.Changed += () =>
+		{
+			Dispatcher.UIThread.Post(OnMapsChanged);
+		};
+		Core.CoreMapsChanged += (IReadOnlyList<MapSummary> maps) =>
+		{
+			_mapSync.CoreListed(maps);
+		};
+		Core.MembershipChanged += (PartitionAssignment assignment) =>
+		{
+			_mapSync.LobbiesListed(LobbyMaps(assignment));
+			MapsPage.Refresh();
+		};
+		_lobbySurface.UseMaps(_library.MapsFor(Core.RaceGroup));
+		ApplyHotkeys();
+		_hotkeys.Start();
+	}
+
+	public void MarkHere()
+	{
+		if (!NavigationOn)
+		{
+			Hud.Acted = "no map - choose one on SETUP";
+			return;
+		}
+		Nav.SaveHereCommand.Execute(null);
+		Hud.Acted = Nav.Status ?? "marked";
+	}
+
+	public async Task ConfirmReadyAsync()
+	{
+		if (!PanelModes.FollowsTheCore(Mode))
+		{
+			Hud.Acted = "this panel is not following a Core";
+			return;
+		}
+		if (Core.HasConfirmedReady)
+		{
+			Hud.Acted = "already ready";
+			return;
+		}
+		await Core.ConfirmReadyCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+		Hud.Acted = (Core.HasConfirmedReady ? "ready - the Core has been told" : (Core.Status ?? "not ready yet"));
+	}
+
+	public async Task AcknowledgeNoticeAsync()
+	{
+		if (Core.HasHandoff)
+		{
+			await AnswerHandoffAsync().ConfigureAwait(continueOnCapturedContext: true);
+		}
+		else if (Core.HasNoticeToAnswer)
+		{
+			await Core.AcknowledgeNoticeCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	private async Task AnswerHandoffAsync()
+	{
+		DateTime utcNow = DateTime.UtcNow;
+		if (_handoffArmedUntil < utcNow)
+		{
+			_handoffArmedUntil = utcNow + TimeSpan.FromSeconds(3L);
+			Hud.Acted = "press " + _answerHint + " again to join";
+		}
+		else
+		{
+			_handoffArmedUntil = DateTime.MinValue;
+			await Core.AcceptHandoffCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	private void RecordAlignments()
+	{
+		LiveAlignment alignment = Nav.Alignment;
+		string fileName = Path.GetFileName(string.IsNullOrWhiteSpace(_settings.ObjectContainersCsvPath) ? ContainerCatalog.DefaultPath : _settings.ObjectContainersCsvPath);
+		foreach (KeyValuePair<string, AlignmentReport> item in alignment.All())
+		{
+			item.Deconstruct(out var key, out var value);
+			string container = key;
+			AlignmentReport report = value;
+			if (report.Samples >= 90 && !(report.CentreSpreadMetres >= 40.0))
+			{
+				Alignments.Record(MeasuredAlignment.From(container, report, Core.Time.UtcNow, fileName), out key);
+			}
+		}
+	}
+
+	public PointsViewModel CreatePointsViewModel()
+	{
+		return new PointsViewModel(Points, () => _frames, () => Core.Time.UtcNow);
+	}
+
+	[RelayCommand]
+	private void ShowRally()
+	{
+		if (RallyVisible)
+		{
+			Page = ShellPage.Rally;
+		}
+	}
+
+	[RelayCommand]
+	private void ShowMaps()
+	{
+		if (MapsVisible)
+		{
+			MapsPage.RefreshPlaces();
+			Page = ShellPage.Maps;
+		}
+	}
+
+	[RelayCommand]
+	private void ShowRun()
+	{
+		Page = ShellPage.Run;
+	}
+
+	[RelayCommand]
+	private void ShowRuns()
+	{
+		Runs.Refresh();
+		Page = ShellPage.Runs;
+	}
+
+	[RelayCommand]
+	private void ShowSetup()
+	{
+		Page = ShellPage.Setup;
+	}
+
+	[RelayCommand]
+	private void ShowSettings()
+	{
+		Page = ShellPage.Settings;
+	}
+
+	[RelayCommand]
+	private void ShowView()
+	{
+		if (ViewVisible)
+		{
+			Page = ShellPage.View;
+		}
+	}
+
+	[RelayCommand]
+	private void ShowLobby()
+	{
+		if (LobbyVisible)
+		{
+			Page = ShellPage.Lobby;
+		}
+	}
+
+	public async Task ConnectAtStartupAsync()
+	{
+		if (ShouldConnectAtStartup)
+		{
+			await Core.ConnectCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	[RelayCommand]
+	private void ShowSimple()
+	{
+		Settings.View = PanelView.Easy;
+	}
+
+	[RelayCommand]
+	private void ShowAdvanced()
+	{
+		Settings.View = PanelView.Advanced;
+	}
+
+	[RelayCommand]
+	private async Task SimpleFixIt()
+	{
+		switch (_simpleFix)
+		{
+		case StatusFix.FindIt:
+			ShowSetup();
+			break;
+		case StatusFix.Acknowledge:
+			await Core.AcknowledgeNoticeCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+			break;
+		case StatusFix.Connect:
+			await Core.ConnectCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+			break;
+		case StatusFix.Enable:
+			PressBigButton();
+			break;
+		case StatusFix.OpenSetup:
+			ShowSetup();
+			break;
+		case StatusFix.OpenAdvanced:
+			ShowAdvanced();
+			break;
+		case StatusFix.None:
+			break;
+		}
+	}
+
+	private void RefreshSimple()
+	{
+		SimpleModeName = PanelModes.SimpleName(Mode);
+		SimpleModeDescription = PanelModes.SimpleDescription(Mode);
+		SimpleStatus simpleStatus = SimpleStatus.Describe(Control.GamePresent, Control.EngineTone, Core.HasNoticeToAnswer ? Core.NoticeText : null, Mode, Core.IsConnected, Core.IsRejected, _outputsWanted, Mode == PanelMode.Race && _outputsWanted && Control.IsRecording, Core.HasKey || Core.Pairing.Trim().Length > 0, (StartHint == "-") ? "" : StartHint);
+		SimpleLine = simpleStatus.Line;
+		SimpleSub = simpleStatus.Sub;
+		SimpleFixText = simpleStatus.FixText;
+		SimpleHasFix = simpleStatus.Fix != StatusFix.None;
+		_simpleFix = simpleStatus.Fix;
+		SimpleOk = simpleStatus.Tone == StatusTone.Ok;
+		SimpleWarn = simpleStatus.Tone == StatusTone.Warn;
+		SimpleBad = simpleStatus.Tone == StatusTone.Bad;
+	}
+
+	[RelayCommand]
+	private void TestOcr()
+	{
+		ToggleEngine();
+	}
+
+	[RelayCommand]
+	private void PressBigButton()
+	{
+		if (StartIsBusy)
+		{
+			return;
+		}
+		if (!PanelModes.FollowsTheCore(Mode))
+		{
+			ToggleModeOnThePanel();
+			RefreshDeck();
+			return;
+		}
+		PanelMode mode;
+		bool racing;
+		if (_outputsWanted)
+		{
+			mode = Mode;
+			RacePhase? racePhaseNow = Core.RacePhaseNow;
+			if (racePhaseNow.HasValue)
+			{
+				RacePhase valueOrDefault = racePhaseNow.GetValueOrDefault();
+				if ((uint)(valueOrDefault - 3) <= 1u)
+				{
+					racing = true;
+					goto IL_005f;
+				}
+			}
+			racing = false;
+			goto IL_005f;
+		}
+		PanelMode mode2 = Mode;
+		string text;
+		if (_locked)
+		{
+			text = "the organiser's Core";
+		}
+		else
+		{
+			text = ((_fixedCores.Count > 0) ? _fixedCores[0].Describe() : Core.Host);
+		}
+		ConnectionWords.Words words = ConnectionWords.On(mode2, text, Core.SignedInAs, (object)Core.Brief != null);
+		goto IL_00cd;
+		IL_00cd:
+		ConnectionWords.Words words2 = words;
+		SheetTitle = words2.Title;
+		SheetPoints = words2.Points;
+		SheetConfirm = words2.Confirm;
+		Sheet = ((!_outputsWanted) ? PanelSheet.Consent : PanelSheet.Disable);
+		return;
+		IL_005f:
+		words = ConnectionWords.Off(mode, racing);
+		goto IL_00cd;
+	}
+
+	[RelayCommand]
+	private void ConfirmSheet()
+	{
+		PanelSheet sheet = Sheet;
+		Sheet = PanelSheet.None;
+		if ((sheet == PanelSheet.Consent && !_outputsWanted) || (sheet == PanelSheet.Disable && _outputsWanted))
+		{
+			ToggleModeOnThePanel();
+		}
+		RefreshDeck();
+	}
+
+	[RelayCommand]
+	private void CloseSheet()
+	{
+		Sheet = PanelSheet.None;
+	}
+
+	private void RefreshDeck()
+	{
+		DeckMode = PanelModes.Name(Mode).ToUpperInvariant();
+		DeckModeDescription = PanelModes.Description(Mode);
+		DeckModeBrush = ((Control.ModeTone == ModeTone.Inactive) ? DimBrush : Control.ModeBrush);
+		bool flag = _engineStarting && _session.State == SessionState.Off;
+		bool flag2 = (StartIsBusy = _outputsWanted && ((_session.State == SessionState.Starting) | flag));
+		StartIsStop = !flag2 && _outputsWanted;
+		StartIsConnect = !flag2 && !_outputsWanted && PanelModes.FollowsTheCore(Mode);
+		string startText;
+		if (flag2)
+		{
+			startText = (flag ? "STARTING" : Control.EngineText);
+		}
+		else
+		{
+			startText = PanelModes.StartLabel(Mode, _outputsWanted);
+		}
+		StartText = startText;
+		string startDetail;
+		if (flag2)
+		{
+			startDetail = (flag ? "preparing the engine" : Control.EngineDetail);
+		}
+		else if (PanelModes.FollowsTheCore(Mode) && _outputsWanted)
+		{
+			startDetail = "switched off only here, after a warning";
+		}
+		else
+		{
+			startDetail = ((PanelModes.FollowsTheCore(Mode) && !Core.IsConnected) ? "connect on SETUP first" : StartHint);
+		}
+		StartDetail = startDetail;
+		LinkChipLabel = (PanelModes.FollowsTheCore(Mode) ? "LINK" : "MODE");
+		LinkChipText = Mode switch
+		{
+			PanelMode.Lobby => _outputsWanted ? "live" : "offline", 
+			PanelMode.Remote => _outputsWanted ? "connection on" : "connection off", 
+			_ => _outputsWanted ? (PanelModes.Name(Mode).ToUpperInvariant() + " · on") : "not running", 
+		};
+		IReadOnlyList<KeyHint> readOnlyList = KeysNow();
+		if (!readOnlyList.SequenceEqual(KeyStrip))
+		{
+			KeyStrip = readOnlyList;
+			Hud.Keys = readOnlyList;
+		}
+		EngineFailed = Control.EngineTone == EngineTone.Failed;
+		bool[] array = ((!PanelModes.FollowsTheCore(Mode)) ? new bool[4] { true, Control.GamePresent, Control.IsEngineRunning, NavigationOn } : new bool[5] { true, Control.GamePresent, Control.IsEngineRunning, NavigationOn, Core.IsConnected });
+		SetupSummary = $"{array.Count((bool d) => d)} of {array.Length} done";
+		RefreshSimple();
+		Rally.Refresh();
+		if (RallyVisible)
+		{
+			Hud.ShowTarget(Rally.NextPlace, NextPlaceFix(), Rally.TeamName);
+		}
+		else
+		{
+			Hud.ShowTarget("", "", "");
+		}
+	}
+
+	private IReadOnlyList<double>? Look()
+	{
+		if (_session.TryGetLatest(out PositionSample sample))
+		{
+			double? pitch = sample.Pitch;
+			if (pitch.HasValue)
+			{
+				double valueOrDefault = pitch.GetValueOrDefault();
+				pitch = sample.Roll;
+				if (pitch.HasValue)
+				{
+					double valueOrDefault2 = pitch.GetValueOrDefault();
+					pitch = sample.Yaw;
+					if (pitch.HasValue)
+					{
+						double valueOrDefault3 = pitch.GetValueOrDefault();
+						Vec3 vec = CameraDirection.Forward(valueOrDefault, valueOrDefault2, valueOrDefault3);
+						return new _003C_003Ez__ReadOnlyArray<double>(new double[3] { vec.X, vec.Y, vec.Z });
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	public void ReportAttack()
+	{
+		if (!RallyVisible)
+		{
+			Hud.Acted = "not in a rally";
+			return;
+		}
+		if (!Rally.HasQuickRequest)
+		{
+			Hud.Acted = "this event has no quick request";
+			return;
+		}
+		Rally.RaiseQuick();
+		Hud.Acted = Rally.QuickRequestName + " called - your position went with it";
+	}
+
+	public async Task PingRadarAsync()
+	{
+		if (!RallyVisible)
+		{
+			Hud.Acted = "not in a rally";
+		}
+		else
+		{
+			await Rally.Ping().ConfigureAwait(continueOnCapturedContext: true);
+		}
+	}
+
+	private string NextPlaceFix()
+	{
+		string text = Nav.Targets.FirstOrDefault((NavTargetViewModel t) => string.Equals(t.Name, Rally.NextPlace, StringComparison.OrdinalIgnoreCase))?.Fix;
+		if (text == null)
+		{
+			if (!Rally.NextPlace.Contains("hidden", StringComparison.Ordinal))
+			{
+				return "";
+			}
+			text = "in the grey area";
+		}
+		return text;
+	}
+
+	private IReadOnlyList<KeyHint> KeysNow()
+	{
+		List<KeyHint> list = new List<KeyHint>();
+		List<KeyHint> list2 = list;
+		string key = Key(_settings.StartStopHotkey, _settings.StartStopModifiers);
+		list2.Add(new KeyHint(key, Mode switch
+		{
+			PanelMode.Lobby => "go live", 
+			PanelMode.Remote => "connect", 
+			_ => PanelModes.Name(Mode).ToLowerInvariant(), 
+		}));
+		list.Add(new KeyHint(Key(_settings.HudToggleHotkey, _settings.HudToggleModifiers), "Game HUD"));
+		List<KeyHint> list3 = list;
+		if (NavigationOn)
+		{
+			list3.Add(new KeyHint(Key(_settings.MarkHotkey, _settings.MarkModifiers), "mark place"));
+		}
+		if (PanelModes.FollowsTheCore(Mode))
+		{
+			list3.Add(new KeyHint(Key(_settings.ReadyHotkey, _settings.ReadyModifiers), RallyVisible ? "team ready" : "I am ready"));
+			if (RallyVisible)
+			{
+				list3.Add(new KeyHint(Key(_settings.RadarHotkey, _settings.RadarModifiers), "radar"));
+				if (Rally.HasQuickRequest)
+				{
+					list3.Add(new KeyHint(Key(_settings.AttackHotkey, _settings.AttackModifiers), "attack!"));
+				}
+			}
+			list3.Add(new KeyHint(Key(_settings.AnswerHotkey, _settings.AnswerModifiers), "answer"));
+		}
+		List<KeyHint> list4 = new List<KeyHint>();
+		list4.AddRange(list3.Where((KeyHint k) => k.Key.Length > 0 && k.Key != "-"));
+		return new _003C_003Ez__ReadOnlyList<KeyHint>(list4);
+		static string Key(string? key2, string? modifiers)
+		{
+			return HotkeyService.Format(HotkeyService.Parse(key2, modifiers));
+		}
+	}
+
+	public void Refresh()
+	{
+		Core.Refresh();
+		_game = _gameWindow.Resolve();
+		string zone;
+		if (_session.TryGetLatest(out PositionSample sample))
+		{
+			string text = OcrSession.NameFromContainer(sample);
+			if (text != null && text.Length > 0)
+			{
+				zone = text;
+				goto IL_0047;
+			}
+		}
+		zone = "";
+		goto IL_0047;
+		IL_0047:
+		_zone = zone;
+		Reconcile();
+		bool isRecording = _session.IsRecording;
+		if (_wasRecording && !isRecording)
+		{
+			Core.OfferCatalogue();
+			Runs.Refresh();
+		}
+		_wasRecording = isRecording;
+		Control.PollGame();
+		EngineReadout engine = PanelModes.DescribeEngine(_session.State, Control.GamePresent, _session.CaptureFailing, _session.CapturePlay != null, _session.StartProgress);
+		ModeReadout modeReadout = PanelModes.DescribeMode(Mode, _outputsWanted, _settings.RemoteRecordsLocally);
+		string eventMatch = Core.EventMatch;
+		if (eventMatch != null && eventMatch.Length > 0 && Mode != _settings.Mode)
+		{
+			modeReadout = modeReadout with
+			{
+				Detail = "the event match '" + eventMatch + "' holds this panel - Lobby comes back after it"
+			};
+		}
+		Control.Refresh(engine, modeReadout);
+		IsCapturing = _session.Boxes != null;
+		Hud.CaptureShown = IsCapturing;
+		LookForHudWhileMissing();
+		RefreshDeck();
+		if (NavigationOn != _navigationWas)
+		{
+			_navigationWas = NavigationOn;
+			OnPropertyChanged("NavigationOn");
+			Hud.NavigationOn = _navigationWas;
+		}
+		Nav.Refresh();
+		if (CaptureToolsVisible)
+		{
+			Boxes.Refresh();
+		}
+		DateTime utcNow = Core.Time.UtcNow;
+		if (Mode == PanelMode.Race && _race.WantsStop(utcNow))
+		{
+			_outputsWanted = false;
+			Reconcile();
+		}
+		RaceReadout raceReadout = ((Mode == PanelMode.Race) ? _race.Describe(utcNow) : PanelModes.DescribeRace(Mode, Core.IsConnected, Core.Phase, Core.Countdown, Core.CountdownRemaining, Core.IsAwaitingYou, Core.RaceCollectsRuns));
+		bool flag = Mode == PanelMode.Lobby && NavigationOn;
+		Core.WatchForNavigationAsync(flag);
+		if (!flag)
+		{
+			_lobbyRacers.Clear();
+		}
+		if (PanelModes.FollowsTheCore(Mode))
+		{
+			raceReadout = CoreRaceTiming.WithRunningTime(raceReadout, Core.RacePhaseNow, Core.RaceStartUtc, utcNow);
+			if (CoreRaceTiming.ShouldArm(Core.RacePhaseNow, Core.RaceStartUtc, _coreStartArmed, _settings.RaceTones, Core.HasConfirmedReady))
+			{
+				_signal.Arm(Core.RaceStartUtc.Value);
+				_coreStartArmed = Core.RaceStartUtc;
+			}
+			else
+			{
+				DateTime? coreStartArmed = _coreStartArmed;
+				if (coreStartArmed.HasValue && CoreRaceTiming.ShouldSilence(Core.RacePhaseNow))
+				{
+					_signal.Cancel();
+					_coreStartArmed = null;
+				}
+			}
+		}
+		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
+		_rallyGates.Arm(PanelModes.FollowsTheCore(Mode) ? RallyCourse.For(Core.LinkRace, Core.Brief, Core.HasConfirmedReady, _library.Find(Core.RaceMapId ?? Guid.Empty, Core.RaceGroup)) : null);
+		_session.TryGetLatest(out PositionSample sample2);
+		MapDefinition mapDefinition = _library.Find(Core.RaceMapId ?? Guid.Empty, Core.RaceGroup);
+		double? surfaceRadiusKm = ((_settings.NavSurfaceDistance && (object)mapDefinition != null && _frames.TryGetValue(mapDefinition.Frame.Container, out ContainerFrame value)) ? new double?(value.RadiusKm) : ((double?)null));
+		string anchors = MapAnchors.Describe(mapDefinition, Containers, _zone, sample2?.Local, surfaceRadiusKm);
+		Hud.Refresh(_zone, engine, modeReadout, raceReadout, anchors);
+		if (Core.HasHandoff)
+		{
+			Hud.NoticeText = Core.HandoffPrompt + "   [" + _answerHint + " twice]";
+			Hud.NoticeIsSevere = true;
+			return;
+		}
+		NoticeReadout noticeReadout = Core.NoticeReadout(_answerHint);
+		Hud.NoticeText = (noticeReadout.Showing ? noticeReadout.Text : "");
+		HudViewModel hud = Hud;
+		NoticeKind kind = noticeReadout.Kind;
+		bool noticeIsSevere = (uint)(kind - 1) <= 1u;
+		hud.NoticeIsSevere = noticeIsSevere;
+	}
+
+	private void SetRefusal(string? why)
+	{
+		_refusal = why;
+		if (why != null)
+		{
+			_refusals++;
+		}
+	}
+
+	public void ToggleEngine()
+	{
+		string text = LockedRefusal();
+		if (text != null)
+		{
+			Refuse(text);
+			return;
+		}
+		KeyVerdict verdict = PanelModes.ForOcrKey(Mode, _engineWanted, _outputsWanted);
+		Apply(verdict);
+	}
+
+	public void ToggleMode()
+	{
+		ToggleMode(fromTheGame: true);
+	}
+
+	public void ToggleModeOnThePanel()
+	{
+		ToggleMode(fromTheGame: false);
+	}
+
+	private void ToggleMode(bool fromTheGame)
+	{
+		string text = LockedRefusal();
+		if (text != null)
+		{
+			Refuse(text);
+			return;
+		}
+		KeyVerdict verdict = PanelModes.ForModeKey(Mode, _settings.RemoteRecordsLocally, _engineWanted, _outputsWanted, fromTheGame);
+		Apply(verdict);
+	}
+
+	private string? LockedRefusal()
+	{
+		return LockedPanel.Refuse(_locked, Core.SignedInAs.Length > 0);
+	}
+
+	private void Refuse(string why)
+	{
+		SetRefusal(why);
+		Reconcile();
+	}
+
+	private void Apply(KeyVerdict verdict)
+	{
+		SetRefusal(verdict.Refusal);
+		if (verdict.WantEngine != _engineWanted || verdict.WantOutputs != _outputsWanted)
+		{
+			_session.Messages.Trace($"{Mode}: engine {(verdict.WantEngine ? "on" : "off")}, {(verdict.WantOutputs ? "mode on" : "mode off")}");
+		}
+		_engineWanted = verdict.WantEngine;
+		_outputsWanted = verdict.WantOutputs;
+		Reconcile();
+	}
+
+	private void Reconcile()
+	{
+		PanelMode mode = Mode;
+		CaptureWish wish = Core.Wish;
+		ModeOutputs want = PanelModes.Wanted(mode, _settings.RemoteRecordsLocally, _outputsWanted, wish);
+		bool flag = PanelModes.WantsBoxes(CaptureOn, CaptureToolsVisible, _session.CapturePlay != null);
+		bool forTheCore = PanelModes.FollowsTheCore(mode) && wish.Record;
+		bool flag2 = PanelModes.WantsEngine(mode, _engineWanted, want, Core.EngineWish || Core.RaceWantsEngine);
+		_live.Enabled = want.Wire;
+		SessionState state = _session.State;
+		if (state == SessionState.Failed && !_engineStarting)
+		{
+			if (_engineWanted || _outputsWanted || Core.EngineWish || Core.RaceWantsEngine)
+			{
+				_engineWanted = (_outputsWanted = false);
+				Core.DropEngineWish();
+				SetRefusal(_session.LastError);
+			}
+			return;
+		}
+		if (flag2 && state == SessionState.Off && !_engineStarting)
+		{
+			StartEngine();
+			return;
+		}
+		bool flag3 = !flag2;
+		if (flag3)
+		{
+			bool flag4 = (uint)(state - 1) <= 1u;
+			flag3 = flag4;
+		}
+		if (flag3)
+		{
+			RecordAlignments();
+			EndRace();
+			_session.Stop();
+			return;
+		}
+		if (state == SessionState.Off && !_engineStarting)
+		{
+			_recalibrate = null;
+		}
+		if (state != SessionState.Running)
+		{
+			return;
+		}
+		string recalibrate = _recalibrate;
+		if (recalibrate != null && !_session.IsRecording)
+		{
+			_recalibrate = null;
+			_session.Messages.Add(MessageLevel.Info, "re-calibrating: " + recalibrate);
+			RecordAlignments();
+			_session.Stop();
+			if (flag2)
+			{
+				StartEngine();
+			}
+			return;
+		}
+		if (!want.Run)
+		{
+			if (_session.IsRecording)
+			{
+				EndRace();
+				_session.StopRun();
+			}
+			_runRefused = false;
+		}
+		else if (!_session.IsRecording && !_runRefused)
+		{
+			StartRun(forTheCore);
+		}
+		if (!flag)
+		{
+			if (_session.Boxes != null)
+			{
+				_session.StopBoxes();
+			}
+			_boxesRefused = false;
+		}
+		else if (_session.Boxes == null && !_boxesRefused)
+		{
+			StartBoxes();
+		}
+	}
+
+	public void RequestRecalibration(string why)
+	{
+		SessionState state = _session.State;
+		bool flag = ((state == SessionState.Off || state == SessionState.Failed) ? true : false);
+		if (!flag || _engineStarting)
+		{
+			_recalibrate = why;
+			_session.Messages.Trace("re-calibration asked for: " + why);
+			Reconcile();
+		}
+	}
+
+	private string CaptureBoxApplied()
+	{
+		RequestRecalibration("the capture box was changed");
+		if (_recalibrate == null)
+		{
+			SessionState state = _session.State;
+			bool flag = ((state == SessionState.Off || state == SessionState.Failed) ? true : false);
+			if (!flag || _engineStarting)
+			{
+				return "Saved. The engine is re-calibrating on this box now.";
+			}
+			return "Saved. The next engine start uses this box.";
+		}
+		return "Saved. The engine is recording, so it keeps the old box until the mode is stopped - then it re-calibrates on this one by itself.";
+	}
+
+	private void LookForHudWhileMissing()
+	{
+		if (_session.State != SessionState.Running)
+		{
+			_nextHudLook = default;
+			return;
+		}
+		bool flag = _session.TryGetLatest(out PositionSample sample) && !sample.Flags.HasFlag(SampleFlags.LayoutUnresolved);
+		if (flag)
+		{
+			_hudRecalibrations = 0;
+		}
+		int num = Volatile.Read(in _hudLook);
+		if (num == 2 || (num == 1 && (flag || !Control.HudMissing)))
+		{
+			Interlocked.Exchange(ref _hudLook, 0);
+		}
+		else if (num == 1 && _session.SamplesSeen > Interlocked.Read(in _seenAtLook))
+		{
+			Interlocked.Exchange(ref _hudLook, 0);
+			if (_hudRecalibrations < 1)
+			{
+				_hudRecalibrations++;
+				RequestRecalibration("the HUD is in view now");
+				return;
+			}
+		}
+		if (!Control.HudMissing || _lookingForHud || num != 0)
+		{
+			return;
+		}
+		DateTime utcNow = DateTime.UtcNow;
+		if (!(utcNow < _nextHudLook))
+		{
+			_nextHudLook = utcNow + HudLookEvery;
+			_lookingForHud = true;
+			Task.Run(() => _environment.LookForHud()).ContinueWith((Task<bool?> t) =>
+			{
+				Interlocked.Exchange(ref _seenAtLook, _session.SamplesSeen);
+				Volatile.Write(ref _hudLook, (t.IsCompletedSuccessfully && t.Result == true) ? 1 : 2);
+				_lookingForHud = false;
+			}, TaskScheduler.Default);
+		}
+	}
+
+	private void StartEngine()
+	{
+		_engineStarting = true;
+		SessionRequest request = new SessionRequest
+		{
+			RunsRoot = Control.RunsRoot,
+			RateHz = _settings.TrackingHz,
+			MissDecodes = (_settings.KeepMissDecodes ? MissDecodePolicy.Keep : MissDecodePolicy.Drop),
+			Containers = Containers,
+			Time = Core.Time,
+			PlayBoxes = (ForcedCapturePlay ?? (CaptureToolsVisible ? Boxes.CapturePlayRequest : null)),
+			CrossCheck = ((_frames.Count > 0) ? new ContainerCrossCheck(_frames) : null)
+		};
+		Task.Run(() => _session.TryStart(request, out string _)).ContinueWith((Task<bool> _) => _engineStarting = false, TaskScheduler.Default);
+	}
+
+	private void BeginRace()
+	{
+		_race.Begin(Core.Time.UtcNow, TimeSpan.FromSeconds(_settings.RaceCountdownSeconds), RaceFinish());
+		if (_settings.RaceTones)
+		{
+			DateTime? startUtc = _race.StartUtc;
+			if (startUtc.HasValue)
+			{
+				DateTime valueOrDefault = startUtc.GetValueOrDefault();
+				_signal.Arm(valueOrDefault);
+			}
+		}
+	}
+
+	private SoloRaceFinish? RaceFinish()
+	{
+		return SoloRaceFinish.From(_library.Maps, _settings.NavigationMap, _settings.RaceFinish);
+	}
+
+	private void EndRace()
+	{
+		_signal.Cancel();
+		if (_race.IsActive)
+		{
+			_race.Stop(Core.Time.UtcNow);
+		}
+	}
+
+	private void StartRun(bool forTheCore)
+	{
+		RunRequest request = new RunRequest
+		{
+			Zone = (forTheCore ? Core.RaceContainer : null),
+			Visibility = (forTheCore ? RunVisibility.Public : RunVisibility.Private),
+			RunId = (forTheCore ? Core.MatchRunId : null),
+			AllowUnnamedContainer = true
+		};
+		if (_session.TryStartRun(request, out string error))
+		{
+			if (Mode == PanelMode.Race)
+			{
+				BeginRace();
+			}
+			return;
+		}
+		_runRefused = true;
+		SetRefusal(error);
+		if (forTheCore)
+		{
+			Core.Status = "The race started but recording could not: " + error;
+			Core.StatusIsBad = true;
+		}
+	}
+
+	private void StartBoxes()
+	{
+		BoxCaptureRequest request = Boxes.CaptureRequest with
+		{
+			Zone = _zone
+		};
+		if (!_session.TryStartBoxes(request, out string error))
+		{
+			_boxesRefused = true;
+			SetRefusal(error);
+		}
+	}
+
+	private string? ClassificationOf(string? name)
+	{
+		if (name != null && name.Length > 0)
+		{
+			ContainerIndex containers = Containers;
+			if (containers != null && containers.TryFind(name, out ContainerMatch match, out string _))
+			{
+				return match.Classification;
+			}
+		}
+		return null;
+	}
+
+	private bool ApplyMode()
+	{
+		PanelMode mode = Mode;
+		PanelMode modeApplied = _modeApplied;
+		_modeApplied = mode;
+		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(mode);
+		Lobby.LiveAllowed = PanelModes.WatchesLive(mode);
+		if (!Lobby.LiveAllowed && Lobby.IsWatchingLive)
+		{
+			Lobby.StopAsync();
+		}
+		if (mode == modeApplied)
+		{
+			return false;
+		}
+		Reconcile();
+		OnPropertyChanged("CoreVisible");
+		OnPropertyChanged("ViewVisible");
+		OnPropertyChanged("LobbyVisible");
+		if (!ViewVisible && Page == ShellPage.View)
+		{
+			Page = ShellPage.Run;
+		}
+		if (!LobbyVisible && Page == ShellPage.Lobby)
+		{
+			Page = ShellPage.Run;
+		}
+		OnPropertyChanged("MapsVisible");
+		if (!MapsVisible && Page == ShellPage.Maps)
+		{
+			Page = ShellPage.Run;
+		}
+		OnPropertyChanged("RallyVisible");
+		OnPropertyChanged("SimpleShowsCore");
+		if (!RallyVisible && Page == ShellPage.Rally)
+		{
+			Page = ShellPage.Run;
+		}
+		Sheet = PanelSheet.None;
+		RefreshDeck();
+		return true;
+	}
+
+	private void OnSettingsApplied(PanelSettings settings)
+	{
+		bool flag = settings.View != _settings.View;
+		bool num = settings.HudVisible != _settings.HudVisible || Math.Abs(settings.HudOpacity - _settings.HudOpacity) > 0.001 || settings.HudClickThrough != _settings.HudClickThrough;
+		bool flag2 = settings.ObjectContainersCsvPath != _settings.ObjectContainersCsvPath;
+		bool remoteRecordsLocally = _settings.RemoteRecordsLocally;
+		_settings = settings;
+		if (flag)
+		{
+			OnPropertyChanged("IsSimple");
+			OnPropertyChanged("IsAdvanced");
+			OnPropertyChanged("SetupTestHint");
+		}
+		if (flag2)
+		{
+			LoadCatalog();
+		}
+		Control.KeepMissDecodes = settings.KeepMissDecodes;
+		Control.RunsRoot = PanelSettingsStore.ResolveRunsRoot(settings);
+		Boxes.RunsRootMovedTo(Control.RunsRoot);
+		ApplyHotkeys();
+		if (!ApplyMode() && settings.RemoteRecordsLocally != remoteRecordsLocally)
+		{
+			Reconcile();
+		}
+		if (num)
+		{
+			HudVisible = settings.HudVisible;
+			HudChanged?.Invoke();
+		}
+	}
+
+	private void OnMapsChanged()
+	{
+		Settings.UseMaps(_library.Maps);
+		_lobbySurface.UseMaps(_library.MapsFor(Core.RaceGroup));
+		MapsPage.Refresh();
+		OnPropertyChanged("NavigationOn");
+	}
+
+	private static Dictionary<string, IReadOnlyList<MapSummary>> LobbyMaps(PartitionAssignment assignment)
+	{
+		return assignment.Lobbies.Concat(assignment.Joined).GroupBy((LobbyDescriptor l) => l.PartitionId, StringComparer.Ordinal).ToDictionary((IGrouping<string, LobbyDescriptor> g) => g.Key, (IGrouping<string, LobbyDescriptor> g) => g.First().Maps, StringComparer.Ordinal);
+	}
+
+	private void LoadCatalog()
+	{
+		string text = _settings.ObjectContainersCsvPath;
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			text = ContainerCatalog.DefaultPath;
+		}
+		if (!File.Exists(text))
+		{
+			Containers = ContainerIndex.Empty;
+			Lobby.UseBodies(Array.Empty<MapBody>());
+			Settings.CatalogStatus = "not found: " + text;
+			return;
+		}
+		try
+		{
+			ContainerCatalog containerCatalog = ContainerCatalog.LoadObjectContainers(text, out CatalogImportReport report);
+			Lobby.UseBodies(MapBodies.From(containerCatalog.Entries));
+			Containers = new ContainerIndex(containerCatalog.Entries);
+			_entries = (from e in containerCatalog.Entries.Where((ContainerEntry e) =>
+				{
+					string classification = e.Classification;
+					return classification != null && classification.Length > 0;
+				})
+				group e by e.Classification).ToDictionary((IGrouping<string, ContainerEntry> g) => g.Key, (IGrouping<string, ContainerEntry> g) => g.First(), StringComparer.Ordinal);
+			_frames = (from e in containerCatalog.Entries.Where((ContainerEntry e) =>
+				{
+					string classification = e.Classification;
+					return classification != null && classification.Length > 0 && e.RotationSpeedHours > 0.0;
+				})
+				group e by e.Classification).ToDictionary((IGrouping<string, ContainerEntry> g) => g.Key, (IGrouping<string, ContainerEntry> g) => ContainerFrame.From(g.First()), StringComparer.Ordinal);
+			Nav.UseFrames(_frames);
+			Settings.CatalogStatus = $"{report}  ·  {Containers.Count} with a classification";
+		}
+		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
+		{
+			Containers = ContainerIndex.Empty;
+			Lobby.UseBodies(Array.Empty<MapBody>());
+			Settings.CatalogStatus = "could not read the file: " + ex.Message;
+		}
+	}
+
+	private void ApplyHotkeys()
+	{
+		_hotkeys.Register("mode", HotkeyService.Parse(_settings.StartStopHotkey, _settings.StartStopModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(ToggleMode);
+		});
+		_hotkeys.Register("ocr", HotkeyService.Parse(_settings.OcrHotkey, _settings.OcrModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(ToggleEngine);
+		});
+		_hotkeys.Register("hud", HotkeyService.Parse(_settings.HudToggleHotkey, _settings.HudToggleModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Settings.HudVisible = !Settings.HudVisible;
+			});
+		});
+		_hotkeys.Register("mark", HotkeyService.Parse(_settings.MarkHotkey, _settings.MarkModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(MarkHere);
+		});
+		_hotkeys.Register("ready", HotkeyService.Parse(_settings.ReadyHotkey, _settings.ReadyModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				ConfirmReadyAsync();
+			});
+		});
+		_hotkeys.Register("answer", HotkeyService.Parse(_settings.AnswerHotkey, _settings.AnswerModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				AcknowledgeNoticeAsync();
+			});
+		});
+		_hotkeys.Register("attack", HotkeyService.Parse(_settings.AttackHotkey, _settings.AttackModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(ReportAttack);
+		});
+		_hotkeys.Register("radar", HotkeyService.Parse(_settings.RadarHotkey, _settings.RadarModifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				PingRadarAsync();
+			});
+		});
+		Hud.Scale = _settings.HudScale;
+		Hud.ShowsPosition = _settings.HudShowsPosition;
+		Hud.ShowsKeys = _settings.HudShowsKeys;
+		Hud.StartStopHint = HotkeyService.Format(HotkeyService.Parse(_settings.StartStopHotkey, _settings.StartStopModifiers));
+		Hud.OcrHint = HotkeyService.Format(HotkeyService.Parse(_settings.OcrHotkey, _settings.OcrModifiers));
+		Hud.HudToggleHint = HotkeyService.Format(HotkeyService.Parse(_settings.HudToggleHotkey, _settings.HudToggleModifiers));
+		Hud.MarkHint = HotkeyService.Format(HotkeyService.Parse(_settings.MarkHotkey, _settings.MarkModifiers));
+		Hud.ReadyHint = HotkeyService.Format(HotkeyService.Parse(_settings.ReadyHotkey, _settings.ReadyModifiers));
+		_answerHint = HotkeyService.Format(HotkeyService.Parse(_settings.AnswerHotkey, _settings.AnswerModifiers));
+		_navigationWas = NavigationOn;
+		Hud.NavigationOn = _navigationWas;
+	}
+
+	public void RememberHudPosition(double x, double y)
+	{
+		_settings = _settings with
+		{
+			HudX = x,
+			HudY = y
+		};
+		Settings.RememberHudPosition(x, y);
+	}
+
+	public WindowPlacement? PlacementOf(RememberedWindow which)
+	{
+		return _settings.Of(which);
+	}
+
+	public void RememberWindow(RememberedWindow which, WindowPlacement placement)
+	{
+		_settings = _settings.With(which, placement);
+		Settings.RememberWindow(which, placement);
+	}
+
+	public void SaveCoreSettings()
+	{
+		Settings.ApplyCoreLink(Core.StoredPairing, Core.Fingerprint, Core.Host, Core.Port, Core.OfferRuns, (Core.HomeHost, Core.HomePort, Core.HomeFingerprint));
+	}
+
+	private void SaveBoxSettings(PanelSettings settings)
+	{
+		_settings = settings.Clamp();
+		Settings.Replace(_settings);
+	}
+
+	private void SaveViewSettings(ViewSettings view)
+	{
+		_settings = _settings.WithView(view).Clamp();
+		Settings.Replace(_settings);
+	}
+
+	public void Dispose()
+	{
+		_hotkeys.Dispose();
+		_signal.Dispose();
+		Control.Dispose();
+		_lobbySurface.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2L));
+		Core.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2L));
+		_session.Dispose();
+		if (_appLog != null)
+		{
+			_session.Messages.Trace("panel closed");
+			_appLogAttachment?.Dispose();
+			_appLog.Dispose();
+		}
+	}
+
+	public void AttachApplicationLog(SessionLogFile log)
+	{
+		_appLog = log;
+		string[] array = new string[5]
+		{
+			"Uplink " + BuildInfo.Describe + ", started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + (_locked ? ", locked build" : "") + (CaptureToolsVisible ? ", capture tools on" : ""),
+			"cores: " + ((_fixedCores.Count > 0) ? ("fixed, " + CoreList.Describe(_fixedCores)) : ("from settings, " + _settings.CoreHost + ":" + _settings.CorePort.ToString(CultureInfo.InvariantCulture))) + ((_fixedCores.Count == 0 && DefaultCore.IsConfigured) ? (" (default " + CoreList.Describe(DefaultCore.List) + ")") : ""),
+			"settings: " + _store.FilePath,
+			"runs: " + PanelSettingsStore.ResolveRunsRoot(_settings),
+			$"mode: {Mode}, view: {_settings.View}, capture: {_settings.CaptureMethod}, rate {_settings.TrackingHz} Hz"
+		};
+		foreach (string text in array)
+		{
+			log.Write(new SessionMessage(DateTime.Now, MessageLevel.Info, text));
+		}
+		string lastLoadError = _store.LastLoadError;
+		if (lastLoadError != null)
+		{
+			log.Write(new SessionMessage(DateTime.Now, MessageLevel.Warning, "settings: " + lastLoadError));
+		}
+		_appLogAttachment = _session.Messages.Attach(log);
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	private void OnCaptureOnChanged(bool value)
+	{
+		_session.Messages.Trace(value ? "capture switched on" : "capture switched off");
+		Reconcile();
+	}
+}

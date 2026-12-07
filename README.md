@@ -1,0 +1,49 @@
+# Uplink — Interstellar eSports
+
+Uplink is Interstellar eSports' race telemetry tool for Star Citizen, with its own race server (the
+**Uplink Core**) and a website integration. It is based on **PathFinder 1.3.0 by Dext3r09**, used and
+modified with his permission.
+
+Uplink reads your ship's position from the game's debug text (`r_DisplayInfo 3`) 20–30 times a second,
+and uses it to navigate, race the clock, and race other people in lobbies and events run on the Core.
+
+## What is in this kit
+
+| Folder | What it is |
+|---|---|
+| `src/` | The whole solution (`Uplink.slnx`): the app's 13 projects, recovered from PathFinder 1.3.0 and renamed, plus `Uplink.Core`, the new race server. |
+| `tests/Uplink.EndToEnd/` | Drives a running Core with the app's own link code: sign-in, lobby, race, timing, results, live feed, permissions. 29 checks. |
+| `core/` | A ready-built Core for a Linux VPS (needs the .NET 10 ASP.NET Core runtime). |
+| `deploy/` | VPS setup: install script, systemd service, Caddy (HTTPS) config, settings template. |
+| `website/` | Wix Velo code: racer sign-up and pairing strings, results, leaderboards, events, and a live radar embed. |
+| `maps/` | Core tracks. Each folder is one map, in PathFinder's map format (old tracks drop straight in). |
+| `assets/` | The HUD font atlases the OCR matches against, and the container / POI databases. |
+| `docs/` | `SETUP.md` (server + website), `CORE.md` (what the Core does and how), `ROADMAP.md` (what is next). |
+
+## How the pieces fit
+
+```
+ Star Citizen ──(screen text)──▶ Uplink app ──MQTT over TLS :8883──▶ Uplink Core ◀──HTTPS /api──  Wix website
+                                  (Windows)     pinned certificate     (your VPS)                  (sign-up, results,
+                                                                                                    leaderboards, live)
+```
+
+* A racer signs in on the website and gets a **pairing string** (`uuid:key:fingerprint`), pastes it into
+  Uplink once, and is connected to the Interstellar Core.
+* Lobby hosts invite racers by RSI handle, pick a track, prepare, and start one countdown for everyone.
+* The Core times each racer through the track's gates in order, ends the race when everyone is through,
+  and publishes the results and per-track leaderboards to the website.
+
+## Building
+
+On Windows with the .NET 10 SDK: `dotnet build src/Uplink.slnx`. The app is `src/Uplink.Panel`; the
+server is `src/Uplink.Core` (`dotnet publish src/Uplink.Core -c Release -o out`).
+
+Run the end-to-end test against a Core: `dotnet run --project tests/Uplink.EndToEnd -- http://127.0.0.1:5080/ <admin key> 127.0.0.1 8883`.
+
+## Status
+
+See `docs/ROADMAP.md`. In short: the Core, website API and all non-UI app libraries build and pass the
+end-to-end test. The app's window (`Uplink.Panel`, `Uplink.MapEditor.Views`) is recovered compiled-XAML
+code and has not yet been built — it needs the full Avalonia packages from NuGet, which were unavailable
+in the environment this kit was made in.

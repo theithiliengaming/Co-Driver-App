@@ -1,0 +1,11 @@
+// The Cores the published Uplink app connects to, most important first.
+// Set "host" to the Core's DNS name and "fingerprint" to what the Core prints at start-up
+// (also at https://<host>/api/core). The fingerprint pins the Core's certificate.
+[
+{
+"host": "core.example.com",
+"port": 8883,
+"fingerprint": "",
+"label": "Interstellar"
+}
+]

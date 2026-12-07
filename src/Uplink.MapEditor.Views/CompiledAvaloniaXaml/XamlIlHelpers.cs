@@ -1,0 +1,1245 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
+using Avalonia.Data.Core;
+using CommunityToolkit.Mvvm.Input;
+using Uplink.MapEditor;
+
+namespace CompiledAvaloniaXaml;
+
+[CompilerGenerated]
+internal class XamlIlHelpers
+{
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Field;
+
+	private static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Field;
+
+	private static object Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Getter(object P_0)
+	{
+		return ((MapEditorSession)P_0).Editor;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Field = new ClrPropertyInfo("Editor", Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Getter, null, typeof(MapEditorViewModel));
+		return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EEditor_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Name;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).Name = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Field = new ClrPropertyInfo("Name", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EName_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Location;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).Location = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Field = new ClrPropertyInfo("Location", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ELocation_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Id;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).Id = (Guid)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Field = new ClrPropertyInfo("Id", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Setter, typeof(Guid));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EId_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).IsBody;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).IsBody = (bool)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Field = new ClrPropertyInfo("IsBody", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Setter, typeof(bool));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EIsBody_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Container;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).Container = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Field = new ClrPropertyInfo("Container", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainer_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).ContainerId;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).ContainerId = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Field = new ClrPropertyInfo("ContainerId", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EContainerId_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).CentreX;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).CentreX = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Field = new ClrPropertyInfo("CentreX", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).CentreY;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).CentreY = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Field = new ClrPropertyInfo("CentreY", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).CentreZ;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).CentreZ = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Field = new ClrPropertyInfo("CentreZ", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECentreZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).RangeKm;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).RangeKm = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Field = new ClrPropertyInfo("RangeKm", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ERangeKm_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).HasBoundary;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).HasBoundary = (bool)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Field = new ClrPropertyInfo("HasBoundary", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Setter, typeof(bool));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasBoundary_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).BoundaryKm;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).BoundaryKm = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Field = new ClrPropertyInfo("BoundaryKm", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EBoundaryKm_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).HasGrid;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).HasGrid = (bool)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Field = new ClrPropertyInfo("HasGrid", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Setter, typeof(bool));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EHasGrid_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridNormalX;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridNormalX = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Field = new ClrPropertyInfo("GridNormalX", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridNormalY;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridNormalY = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Field = new ClrPropertyInfo("GridNormalY", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridNormalZ;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridNormalZ = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Field = new ClrPropertyInfo("GridNormalZ", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridNormalZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridThroughX;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridThroughX = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Field = new ClrPropertyInfo("GridThroughX", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridThroughY;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridThroughY = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Field = new ClrPropertyInfo("GridThroughY", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridThroughZ;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridThroughZ = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Field = new ClrPropertyInfo("GridThroughZ", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridThroughZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).GridStepKm;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).GridStepKm = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Field = new ClrPropertyInfo("GridStepKm", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EGridStepKm_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).NewPointCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Field = new ClrPropertyInfo("NewPointCommand", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Getter, null, typeof(IRelayCommand));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ENewPointCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Points;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Field = new ClrPropertyInfo("Points", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Getter, null, typeof(ObservableCollection<MapPointRow>));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EPoints_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).Name;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).Name = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Field = new ClrPropertyInfo("Name", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EName_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).Id;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).Id = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Field = new ClrPropertyInfo("Id", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EId_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).IsGate;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).IsGate = (bool)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Field = new ClrPropertyInfo("IsGate", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Setter, typeof(bool));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsGate_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).IsHidden;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).IsHidden = (bool)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Field = new ClrPropertyInfo("IsHidden", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Setter, typeof(bool));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EIsHidden_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).RemoveCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field = new ClrPropertyInfo("RemoveCommand", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Getter, null, typeof(IRelayCommand));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).X;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).X = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Field = new ClrPropertyInfo("X", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).Y;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).Y = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Field = new ClrPropertyInfo("Y", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).Z;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).Z = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Field = new ClrPropertyInfo("Z", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).GateWidthM;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).GateWidthM = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Field = new ClrPropertyInfo("GateWidthM", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateWidthM_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).GateHeightM;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).GateHeightM = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Field = new ClrPropertyInfo("GateHeightM", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeightM_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).GateHeadingDeg;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).GateHeadingDeg = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Field = new ClrPropertyInfo("GateHeadingDeg", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EGateHeadingDeg_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).HasArea;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).HasArea = (bool)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Field = new ClrPropertyInfo("HasArea", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Setter, typeof(bool));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EHasArea_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).AreaX;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).AreaX = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Field = new ClrPropertyInfo("AreaX", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).AreaY;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).AreaY = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Field = new ClrPropertyInfo("AreaY", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).AreaZ;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).AreaZ = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Field = new ClrPropertyInfo("AreaZ", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Getter(object P_0)
+	{
+		return ((MapPointRow)P_0).AreaRadiusKm;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Setter(object P_0, object P_1)
+	{
+		((MapPointRow)P_0).AreaRadiusKm = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Field = new ClrPropertyInfo("AreaRadiusKm", Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Getter, Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapPointRow_002CUplink_002EMapEditor_002EAreaRadiusKm_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Models;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Field = new ClrPropertyInfo("Models", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Getter, null, typeof(ObservableCollection<MapModelRow>));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EModels_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).File;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Field = new ClrPropertyInfo("File", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Getter, null, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EFile_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).Meshes;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).Meshes = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Field = new ClrPropertyInfo("Meshes", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EMeshes_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).RemoveCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field = new ClrPropertyInfo("RemoveCommand", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Getter, null, typeof(IRelayCommand));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ERemoveCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).X;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).X = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Field = new ClrPropertyInfo("X", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).Y;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).Y = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Field = new ClrPropertyInfo("Y", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).Z;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).Z = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Field = new ClrPropertyInfo("Z", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).ScaleKmPerUnit;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).ScaleKmPerUnit = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Field = new ClrPropertyInfo("ScaleKmPerUnit", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EScaleKmPerUnit_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).UpX;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).UpX = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Field = new ClrPropertyInfo("UpX", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpX_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).UpY;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).UpY = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Field = new ClrPropertyInfo("UpY", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpY_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).UpZ;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).UpZ = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Field = new ClrPropertyInfo("UpZ", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002EUpZ_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Getter(object P_0)
+	{
+		return ((MapModelRow)P_0).SpinDeg;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Setter(object P_0, object P_1)
+	{
+		((MapModelRow)P_0).SpinDeg = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Field = new ClrPropertyInfo("SpinDeg", Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Getter, Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapModelRow_002CUplink_002EMapEditor_002ESpinDeg_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).Problem;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorViewModel)P_0).Problem = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Field = new ClrPropertyInfo("Problem", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Getter, Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002EProblem_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Getter(object P_0)
+	{
+		return ((MapEditorSession)P_0).AddModelCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Field = new ClrPropertyInfo("AddModelCommand", Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Getter, null, typeof(IAsyncRelayCommand));
+		return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EAddModelCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).CanAddModel;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Field = new ClrPropertyInfo("CanAddModel", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Getter, null, typeof(bool));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECanAddModel_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Getter(object P_0)
+	{
+		return ((MapEditorViewModel)P_0).CheckCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Field = new ClrPropertyInfo("CheckCommand", Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Getter, null, typeof(IRelayCommand));
+		return Uplink_002EMapEditor_002EMapEditorViewModel_002CUplink_002EMapEditor_002ECheckCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Getter(object P_0)
+	{
+		return ((MapEditorSession)P_0).ExportCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Field = new ClrPropertyInfo("ExportCommand", Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Getter, null, typeof(IAsyncRelayCommand));
+		return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EExportCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Getter(object P_0)
+	{
+		return ((MapEditorSession)P_0).SaveText;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Field = new ClrPropertyInfo("SaveText", Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Getter, null, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveText_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Getter(object P_0)
+	{
+		return ((MapEditorSession)P_0).SaveCommand;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Field = new ClrPropertyInfo("SaveCommand", Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Getter, null, typeof(IAsyncRelayCommand));
+		return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002ESaveCommand_0021Field;
+	}
+
+	private static object Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Getter(object P_0)
+	{
+		return ((MapEditorSession)P_0).Status;
+	}
+
+	private static void Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Setter(object P_0, object P_1)
+	{
+		((MapEditorSession)P_0).Status = (string)P_1;
+	}
+
+	public static IPropertyInfo Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Property()
+	{
+		if (Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Field != null)
+		{
+			return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Field;
+		}
+		Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Field = new ClrPropertyInfo("Status", Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Getter, Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Setter, typeof(string));
+		return Uplink_002EMapEditor_002EMapEditorSession_002CUplink_002EMapEditor_002EStatus_0021Field;
+	}
+}

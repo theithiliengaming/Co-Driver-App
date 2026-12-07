@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Uplink.Link</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup />
+  <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
+    <ProjectReference Include="../Uplink.Time/Uplink.Time.csproj" />
+    <ProjectReference Include="../Uplink.Recording/Uplink.Recording.csproj" />
+    <ProjectReference Include="../Uplink.Mqtt/Uplink.Mqtt.csproj" />
+    <ProjectReference Include="../Uplink.Contracts/Uplink.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' == 'true'">
+    <Reference Include="MQTTnet"><HintPath>$(OfflineRefDir)MQTTnet.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(OfflineRefDir)Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The Interstellar eSports Core: MQTT broker + race/lobby service + HTTPS API for the website. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Uplink.Core</AssemblyName>
+    <RootNamespace>Uplink.Core</RootNamespace>
+    <Version>0.1.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
+    <ProjectReference Include="../Uplink.Contracts/Uplink.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageReference Include="MQTTnet.Server" Version="5.2.0.1603" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' == 'true'">
+    <Reference Include="MQTTnet"><HintPath>$(OfflineRefDir)MQTTnet.dll</HintPath></Reference>
+    <Reference Include="MQTTnet.Server"><HintPath>$(OfflineRefDir)MQTTnet.Server.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="appsettings*.json" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

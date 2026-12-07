@@ -1,0 +1,93 @@
+{
+  "formatVersion": 1,
+  "kind": "station",
+  "id": "47a3450d-7081-4052-88b2-0ac6b7a21c06",
+  "name": "Security Post Kareah",
+  "location": "Arena Commander",
+
+  "frame": {
+    "container": "OOC_Stanton_2a_Cellin",
+    "containerId": 10,
+    "note": "Arena Commander reuses Cellin, so a recording's local coordinates are already in this frame."
+  },
+
+  "centre": {
+    "localKm": [11.6357, -419.8373, 200.1292],
+    "note": [
+      "Measured in game, not taken from sc_pois.json. Four points on the circumference of the station's",
+      "large ring fit a circle with residuals below 0.1 m; this is that circle's centre.",
+      "POI 1606 names this station and disagrees: it says x = -620.0, which is 631 km away, and puts the",
+      "station 774.6 km from Cellin's centre where the measurement puts it at 465.2 km. The POI is a",
+      "third-party scrape of the live universe; the measurement is of the place being drawn."
+    ]
+  },
+
+  "range": {
+    "sphereRadiusKm": 12,
+    "note": "What the view frames on, so the scale is the map's and not whatever anybody happened to fly."
+  },
+
+  "boundary": {
+    "type": "sphere",
+    "radiusKm": 10,
+    "note": [
+      "The edge of the playable area - a limit somebody can cross, which is not the same thing as the range",
+      "above. The range is how much the view frames; this is drawn. Smaller than it on purpose: a boundary at",
+      "the edge of the framing sits on the rim of the screen, where nobody can see which side of it they are on."
+    ]
+  },
+
+  "grid": {
+    "normalLocal": [0, 0, 1],
+    "throughKm": [11.6357, -419.8373, 200.1292],
+    "stepKm": 1,
+    "note": [
+      "The ring's own plane: the four measured points have z constant to 0.8 m, and the fitted normal is",
+      "(-0.0003, -0.0014, -0.999999). Rounded to the axis rather than kept as measured - a grid tilted by a",
+      "thousandth of a degree is a grid that looks level and is not, which is worse than one that is."
+    ]
+  },
+
+  "models": [
+    {
+      "file": "StationSPK.glb",
+      "meshes": ["station_bravo1Shape"],
+      "excluded": {
+        "meshes": ["pCylinderShape1", "pCubeShape1", "pCubeShape2", "pCubeShape3", "pCubeShape4"],
+        "why": [
+          "Star-map furniture, not the station. The cylinder is a flat disc - 0.0015 units thick against a",
+          "3.0390 hull - of radius 1.4983, which at this scale is a 2074 m ring around a 750 m station. The",
+          "four quads are billboards of the same kind."
+        ]
+      },
+      "positionKm": [11.6357, -419.8373, 200.1292],
+      "scaleKmPerUnit": 0.69214,
+      "rotation": {
+        "modelUpToLocal": [0, 0, 1],
+        "spinDeg": 0,
+        "note": [
+          "The model is Y-up and its ring's axis is local z, so model +Y maps to local +z. The turn about",
+          "that axis is not in the measurement at all - a circle looks the same however it is spun - so",
+          "spinDeg was checked in game and left at 0, which is correct - not merely unset."
+        ]
+      },
+      "scaleNote": [
+        "0.69214 km per unit = 692.14 m, from 375.08 m measured ring radius over 0.5419 units in the hull.",
+        "Confirmed independently: the hull's widest ring sits at 62 % of its height, and the measurement was",
+        "taken at 'about two thirds'. The model's own <unit> tag claims centimetres, which would make the",
+        "station 3 cm across - it is a star-map asset with no world scale of its own."
+      ]
+    }
+  ],
+
+  "points": [
+    {
+      "id": "kareah-centre",
+      "name": "Security Post Kareah",
+      "type": "anchor",
+      "mode": "distance",
+      "show": "always",
+      "localKm": [11.6357, -419.8373, 200.1292]
+    }
+  ]
+}

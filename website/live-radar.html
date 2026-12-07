@@ -1,0 +1,91 @@
+<!doctype html>
+<!--
+  Uplink live radar - first pass, for a Wix "Embed HTML" (iframe) element.
+
+  Shows the lobbies that are live and public (host chose live viewing "Everyone" and agreed races may be
+  shown publicly), and draws the racers of the chosen one as dots seen from above, with short trails.
+  It is the hook for the full 3D radar from the app's viewer, which comes later.
+
+  Set CORE below. The Core must list your website in Core__CorsOrigins.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Uplink live</title>
+<style>
+  :root { --bg:#050c0d; --ink:#e6e4de; --dim:#908c80; --line:#123f47; --head:#5ce1e6; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); }
+  header b { color:var(--head); letter-spacing:.08em; }
+  select { background:#071012; color:var(--ink); border:1px solid var(--line); padding:3px 6px; }
+  #note { color:var(--dim); margin-left:auto; }
+  canvas { display:block; width:100%; height:calc(100% - 41px); }
+</style>
+</head>
+<body>
+<header><b>UPLINK · LIVE</b><select id="lobby"><option value="">Looking for live races…</option></select><span id="note"></span></header>
+<canvas id="radar"></canvas>
+<script>
+const CORE = 'https://core.example.com';
+const palette = ['#5ce1e6','#ff914d','#5fe0a0','#ff8fa3','#b69cff','#ff7700','#9bf3ff','#e6ff7a'];
+const canvas = document.getElementById('radar'), ctx = canvas.getContext('2d');
+const select = document.getElementById('lobby'), note = document.getElementById('note');
+let source = null, trails = new Map(), colours = new Map();
+
+async function listLobbies() {
+  try {
+    const lobbies = await (await fetch(CORE + '/api/live')).json();
+    const keep = select.value;
+    select.innerHTML = lobbies.length ? '' : '<option value="">No live races right now</option>';
+    for (const l of lobbies) select.add(new Option(`${l.name} · ${l.race || l.phase}`, l.lobbyId));
+    if (lobbies.some(l => l.lobbyId === keep)) select.value = keep;
+    else if (lobbies.length && !source) watch(lobbies[0].lobbyId);
+  } catch { note.textContent = 'Core unreachable'; }
+}
+
+function watch(lobbyId) {
+  if (source) source.close();
+  trails = new Map();
+  if (!lobbyId) return;
+  source = new EventSource(`${CORE}/api/live/${encodeURIComponent(lobbyId)}`);
+  source.addEventListener('frame', e => {
+    const frame = JSON.parse(e.data);
+    for (const r of frame.racers) {
+      if (!colours.has(r.uuid)) colours.set(r.uuid, palette[colours.size % palette.length]);
+      const t = trails.get(r.uuid) || [];
+      t.push([r.x, r.y]); if (t.length > 240) t.shift();
+      trails.set(r.uuid, t);
+    }
+    note.textContent = `${frame.racers.length} racer${frame.racers.length === 1 ? '' : 's'} · ${frame.set} coordinates`;
+    draw();
+  });
+  source.onerror = () => note.textContent = 'reconnecting…';
+}
+
+function draw() {
+  const w = canvas.width = canvas.clientWidth * devicePixelRatio, h = canvas.height = canvas.clientHeight * devicePixelRatio;
+  ctx.fillStyle = '#050c0d'; ctx.fillRect(0, 0, w, h);
+  const pts = [...trails.values()].flat();
+  if (!pts.length) return;
+  let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, y] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const span = Math.max(maxX - minX, maxY - minY, 0.5) * 1.2, cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const scale = Math.min(w, h) / span, px = x => w / 2 + (x - cx) * scale, py = y => h / 2 - (y - cy) * scale;
+  ctx.strokeStyle = '#0d2d33'; ctx.lineWidth = 1;
+  for (let i = -5; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(w/2 + i*w/10, 0); ctx.lineTo(w/2 + i*w/10, h); ctx.moveTo(0, h/2 + i*h/10); ctx.lineTo(w, h/2 + i*h/10); ctx.stroke(); }
+  for (const [uuid, t] of trails) {
+    ctx.strokeStyle = colours.get(uuid); ctx.globalAlpha = .45; ctx.lineWidth = 2 * devicePixelRatio;
+    ctx.beginPath(); t.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = colours.get(uuid);
+    const [x, y] = t[t.length - 1]; ctx.beginPath(); ctx.arc(px(x), py(y), 5 * devicePixelRatio, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#908c80'; ctx.font = `${11 * devicePixelRatio}px system-ui`;
+  ctx.fillText(`${(span / 10).toFixed(span < 10 ? 2 : 1)} km per grid square`, 10 * devicePixelRatio, h - 10 * devicePixelRatio);
+}
+
+select.onchange = () => watch(select.value);
+addEventListener('resize', draw);
+listLobbies(); setInterval(listLobbies, 15000);
+</script>
+</body>
+</html>

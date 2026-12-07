@@ -1,0 +1,629 @@
+using System;
+using System.CodeDom.Compiler;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel.__Internals;
+using CommunityToolkit.Mvvm.Input;
+using Uplink.Contracts;
+using Uplink.Navigation;
+
+namespace Uplink.Panel.ViewModels;
+
+public sealed class NavigationViewModel : ObservableObject
+{
+	private readonly SavedPointStore _points;
+
+	private readonly Func<bool> _on;
+
+	private readonly Func<string> _session;
+
+	private readonly MarkerSmoother _smoother = new MarkerSmoother();
+
+	[ObservableProperty]
+	private string _mapText = "";
+
+	[ObservableProperty]
+	private string? _fixWarning;
+
+	[ObservableProperty]
+	private string _container = "—";
+
+	[ObservableProperty]
+	private string _latitude = "—";
+
+	[ObservableProperty]
+	private string _longitude = "—";
+
+	[ObservableProperty]
+	private string _height = "—";
+
+	[ObservableProperty]
+	private string _heading = "—";
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor("CanSave")]
+	private bool _hasFix;
+
+	[CompilerGenerated]
+	private Action? TargetsChanged;
+
+	[ObservableProperty]
+	private string? _status;
+
+	[ObservableProperty]
+	private string _newName = "";
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	private RelayCommand? saveHereCommand;
+
+	public Func<IReadOnlyDictionary<string, ContainerFrame>> Frames { get; init; } = () => new Dictionary<string, ContainerFrame>();
+
+	public Func<PositionSample?> Latest { get; init; } = () => (PositionSample?)null;
+
+	public Func<(int Width, int Height)> Viewport { get; init; } = () => (Width: 0, Height: 0);
+
+	public Func<NavigationMaps.Choice> Map { get; init; } = () => new NavigationMaps.Choice(null, "no map");
+
+	public Func<IReadOnlyList<NavPoint>> Others { get; init; } = () => Array.Empty<NavPoint>();
+
+	public Func<bool> SurfaceDistance { get; init; } = () => false;
+
+	public LiveAlignment Alignment { get; private set; } = new LiveAlignment((string _) => (ContainerFrame?)null);
+
+	public (int Graded, int Suspect) Agreement => (Graded: Alignment.Graded, Suspect: Alignment.Suspect);
+
+	public bool CanSave
+	{
+		get
+		{
+			if (HasFix)
+			{
+				return _on();
+			}
+			return false;
+		}
+	}
+
+	public List<NavTargetViewModel> Targets { get; } = new List<NavTargetViewModel>();
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string MapText
+	{
+		get
+		{
+			return _mapText;
+		}
+		[MemberNotNull("_mapText")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_mapText, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.MapText);
+				_mapText = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.MapText);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string? FixWarning
+	{
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_fixWarning, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.FixWarning);
+				_fixWarning = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.FixWarning);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string Container
+	{
+		get
+		{
+			return _container;
+		}
+		[MemberNotNull("_container")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_container, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Container);
+				_container = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Container);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string Latitude
+	{
+		get
+		{
+			return _latitude;
+		}
+		[MemberNotNull("_latitude")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_latitude, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Latitude);
+				_latitude = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Latitude);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string Longitude
+	{
+		get
+		{
+			return _longitude;
+		}
+		[MemberNotNull("_longitude")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_longitude, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Longitude);
+				_longitude = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Longitude);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string Height
+	{
+		get
+		{
+			return _height;
+		}
+		[MemberNotNull("_height")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_height, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Height);
+				_height = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Height);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string Heading
+	{
+		get
+		{
+			return _heading;
+		}
+		[MemberNotNull("_heading")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_heading, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Heading);
+				_heading = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Heading);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public bool HasFix
+	{
+		get
+		{
+			return _hasFix;
+		}
+		set
+		{
+			if (!EqualityComparer<bool>.Default.Equals(_hasFix, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasFix);
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.CanSave);
+				_hasFix = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasFix);
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.CanSave);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string? Status
+	{
+		get
+		{
+			return _status;
+		}
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_status, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Status);
+				_status = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Status);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public string NewName
+	{
+		get
+		{
+			return _newName;
+		}
+		[MemberNotNull("_newName")]
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(_newName, value))
+			{
+				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NewName);
+				_newName = value;
+				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NewName);
+			}
+		}
+	}
+
+	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.RelayCommandGenerator", "8.4.0.0")]
+	[ExcludeFromCodeCoverage]
+	public IRelayCommand SaveHereCommand => saveHereCommand ?? (saveHereCommand = new RelayCommand(SaveHere));
+
+	public NavigationViewModel(SavedPointStore points, Func<bool> on, Func<string> session)
+	{
+		_points = points;
+		_on = on;
+		_session = session;
+	}
+
+	public void UseFrames(IReadOnlyDictionary<string, ContainerFrame> frames)
+	{
+		Alignment = new LiveAlignment(frames);
+	}
+
+	public void Refresh()
+	{
+		if (!_on())
+		{
+			Clear();
+			return;
+		}
+		PositionSample positionSample = Latest();
+		IReadOnlyDictionary<string, ContainerFrame> readOnlyDictionary = Frames();
+		ContainerFrame value = null;
+		string text = positionSample?.ContainerClassification;
+		if (text != null && text.Length > 0)
+		{
+			readOnlyDictionary.TryGetValue(text, out value);
+		}
+		if ((object)positionSample != null && value != null)
+		{
+			DecodeAgreement.Verdict verdict = Alignment.Observe(positionSample);
+			object fixWarning;
+			if (!verdict.Suspect)
+			{
+				fixWarning = null;
+			}
+			else
+			{
+				IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
+				DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(99, 1, invariantCulture);
+				handler.AppendLiteral("the two coordinate rows disagree by ");
+				handler.AppendFormatted(verdict.DisagreementMetres, "N0");
+				handler.AppendLiteral(" m - one of them ");
+				handler.AppendLiteral("was misread, so this fix is not navigated from");
+				fixWarning = string.Create(invariantCulture, ref handler);
+			}
+			FixWarning = (string?)fixWarning;
+			if (verdict.Suspect)
+			{
+				Clear();
+				return;
+			}
+			value = Alignment.Best(value);
+		}
+		else
+		{
+			FixWarning = null;
+		}
+		UpdatePosition(positionSample, value);
+		Rebuild(positionSample, value, readOnlyDictionary);
+	}
+
+	private void Clear()
+	{
+		string text = (Heading = "—");
+		string text3 = (Height = text);
+		string text5 = (Longitude = text3);
+		string container = (Latitude = text5);
+		Container = container;
+		HasFix = false;
+		if (Targets.Count > 0)
+		{
+			Targets.Clear();
+			TargetsChanged?.Invoke();
+		}
+	}
+
+	private void UpdatePosition(PositionSample? sample, ContainerFrame? here)
+	{
+		HasFix = sample?.HasPosition ?? false;
+		string text5;
+		string container;
+		if ((object)sample == null || !HasFix)
+		{
+			string text = (Heading = "—");
+			string text3 = (Height = text);
+			text5 = (Longitude = text3);
+			container = (Latitude = text5);
+			Container = container;
+			return;
+		}
+		string containerName = sample.ContainerName;
+		Container = ((containerName != null && containerName.Length > 0) ? (containerName + "  (" + sample.ContainerClassification + ")") : (sample.ContainerClassification ?? "open space"));
+		string heading;
+		if (here != null)
+		{
+			Vec3? local = sample.Local;
+			if (local.HasValue)
+			{
+				Vec3 valueOrDefault = local.GetValueOrDefault();
+				Geographic geographic = Geodetic.ToGeographic(valueOrDefault, here.RadiusKm);
+				Latitude = Degrees(geographic.LatitudeDegrees);
+				Longitude = Degrees(geographic.LongitudeDegrees);
+				IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
+				IFormatProvider provider = invariantCulture;
+				DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(2, 1, invariantCulture);
+				handler.AppendFormatted(geographic.HeightMetres, "N0");
+				handler.AppendLiteral(" m");
+				Height = string.Create(provider, ref handler);
+				double? yaw = sample.Yaw;
+				if (yaw.HasValue)
+				{
+					double valueOrDefault2 = yaw.GetValueOrDefault();
+					yaw = sample.Pitch;
+					if (yaw.HasValue)
+					{
+						double valueOrDefault3 = yaw.GetValueOrDefault();
+						yaw = sample.Roll;
+						if (yaw.HasValue)
+						{
+							double valueOrDefault4 = yaw.GetValueOrDefault();
+							LookDirection? lookDirection = CameraDirection.Over(valueOrDefault, valueOrDefault3, valueOrDefault4, valueOrDefault2, here.AngleAt(sample.TimestampUtc));
+							if (lookDirection.HasValue)
+							{
+								LookDirection valueOrDefault5 = lookDirection.GetValueOrDefault();
+								invariantCulture = CultureInfo.InvariantCulture;
+								IFormatProvider provider2 = invariantCulture;
+								DefaultInterpolatedStringHandler handler2 = new DefaultInterpolatedStringHandler(1, 1, invariantCulture);
+								handler2.AppendFormatted(valueOrDefault5.HeadingDegrees, "000");
+								handler2.AppendLiteral("°");
+								heading = string.Create(provider2, ref handler2);
+								goto IL_020d;
+							}
+						}
+					}
+				}
+				heading = "—";
+				goto IL_020d;
+			}
+		}
+		text5 = (Height = "—");
+		container = (Longitude = text5);
+		Latitude = container;
+		Heading = "no body";
+		return;
+		IL_020d:
+		Heading = heading;
+	}
+
+	private void Rebuild(PositionSample? sample, ContainerFrame? here, IReadOnlyDictionary<string, ContainerFrame> frames)
+	{
+		Targets.Clear();
+		NavigationMaps.Choice choice = Map();
+		MapDefinition map = choice.Map;
+		MapText = (((object)map != null) ? (map.Name + "  ·  " + choice.Source) : choice.Source);
+		List<NavPoint> list = new List<NavPoint>();
+		list.AddRange(MapNavPoints.From(choice.Map));
+		list.AddRange(from p in _points.InSession(_session())
+			where p.Shown
+			select p);
+		list.AddRange(Others());
+		(int, int) tuple = Viewport();
+		int item = tuple.Item1;
+		int item2 = tuple.Item2;
+		List<(NavTargetViewModel, double)> list2 = new List<(NavTargetViewModel, double)>();
+		using (List<NavPoint>.Enumerator enumerator = list.GetEnumerator())
+		{
+			NavTargetViewModel navTargetViewModel;
+			double num;
+			for (; enumerator.MoveNext(); list2.Add((navTargetViewModel, num)))
+			{
+				NavPoint current = enumerator.Current;
+				navTargetViewModel = new NavTargetViewModel
+				{
+					Point = current
+				};
+				num = 1.7976931348623157E+308;
+				double num2 = 1.7976931348623157E+308;
+				frames.TryGetValue(current.Container, out ContainerFrame value);
+				if (value != null)
+				{
+					value = Alignment.Best(value);
+				}
+				DateTime? dateTime = sample?.TimestampUtc;
+				DateTime valueOrDefault;
+				Vec3 valueOrDefault2;
+				Vec3 valueOrDefault3;
+				ContainerFrame containerFrame;
+				Vec3 toLocalKm;
+				Vec3 fromLocalKm;
+				if (dateTime.HasValue)
+				{
+					valueOrDefault = dateTime.GetValueOrDefault();
+					Vec3? global = sample.Global;
+					if (global.HasValue)
+					{
+						valueOrDefault2 = global.GetValueOrDefault();
+						global = NavPoints.GlobalAt(current, value, valueOrDefault);
+						if (global.HasValue)
+						{
+							valueOrDefault3 = global.GetValueOrDefault();
+							if (value != null && value.RadiusKm > 0.0)
+							{
+								containerFrame = value;
+								toLocalKm = containerFrame.GlobalToLocal(valueOrDefault3, valueOrDefault);
+								if (here != null && here.Classification == containerFrame.Classification)
+								{
+									global = sample.Local;
+									if (global.HasValue)
+									{
+										Vec3 valueOrDefault4 = global.GetValueOrDefault();
+										fromLocalKm = valueOrDefault4;
+										goto IL_020b;
+									}
+								}
+								fromLocalKm = containerFrame.GlobalToLocal(valueOrDefault2, valueOrDefault);
+								goto IL_020b;
+							}
+							num = (num2 = SurfaceNavigation.OpenSpace(valueOrDefault2, valueOrDefault3));
+							navTargetViewModel.Fix = Distance(num) + "  ·  direct";
+							goto IL_0301;
+						}
+					}
+				}
+				navTargetViewModel.Fix = ((value == null && current.Container.Length > 0) ? "container unknown" : "no position yet");
+				continue;
+				IL_0301:
+				navTargetViewModel.Near = num2 * 1000.0 < 15.0;
+				if (navTargetViewModel.Near || item <= 0 || item2 <= 0)
+				{
+					continue;
+				}
+				double? fov = sample.Fov;
+				if (!fov.HasValue)
+				{
+					continue;
+				}
+				double valueOrDefault5 = fov.GetValueOrDefault();
+				fov = sample.Pitch;
+				if (fov.HasValue)
+				{
+					double valueOrDefault6 = fov.GetValueOrDefault();
+					fov = sample.Yaw;
+					if (fov.HasValue)
+					{
+						double valueOrDefault7 = fov.GetValueOrDefault();
+						navTargetViewModel.Screen = _smoother.Smooth(current.Id, ScreenProjection.Project(valueOrDefault2, valueOrDefault3, valueOrDefault6, sample.Roll.GetValueOrDefault(), valueOrDefault7, valueOrDefault5, item, item2), valueOrDefault, item);
+					}
+				}
+				continue;
+				IL_020b:
+				SurfaceFix surfaceFix = SurfaceNavigation.Between(fromLocalKm, toLocalKm, containerFrame.RadiusKm);
+				num2 = surfaceFix.StraightKm;
+				bool flag = SurfaceDistance();
+				num = (flag ? surfaceFix.SurfaceKm : surfaceFix.StraightKm);
+				IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
+				DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(13, 4, invariantCulture);
+				handler.AppendFormatted(Distance(num));
+				handler.AppendFormatted(flag ? " surface" : "");
+				handler.AppendLiteral("  ·  ");
+				handler.AppendFormatted(surfaceFix.HeadingDegrees, "000");
+				handler.AppendLiteral("°  ·  ");
+				handler.AppendFormatted(surfaceFix.ClimbMetres, "+#;-#;0");
+				handler.AppendLiteral(" m");
+				navTargetViewModel.Fix = string.Create(invariantCulture, ref handler);
+				goto IL_0301;
+			}
+		}
+		foreach (var item4 in list2.OrderBy(((NavTargetViewModel Vm, double Sort) t) => t.Sort))
+		{
+			NavTargetViewModel item3 = item4.Item1;
+			Targets.Add(item3);
+		}
+		_smoother.Keep((from t in Targets
+			where t.Screen.HasValue
+			select t.Point.Id).ToHashSet(StringComparer.Ordinal));
+		TargetsChanged?.Invoke();
+	}
+
+	private static string Distance(double km)
+	{
+		IFormatProvider invariantCulture;
+		if (!(km < 1.0))
+		{
+			invariantCulture = CultureInfo.InvariantCulture;
+			IFormatProvider provider = invariantCulture;
+			DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(3, 1, invariantCulture);
+			handler.AppendFormatted(km, "N1");
+			handler.AppendLiteral(" km");
+			return string.Create(provider, ref handler);
+		}
+		invariantCulture = CultureInfo.InvariantCulture;
+		IFormatProvider provider2 = invariantCulture;
+		DefaultInterpolatedStringHandler handler2 = new DefaultInterpolatedStringHandler(2, 1, invariantCulture);
+		handler2.AppendFormatted(km * 1000.0, "N0");
+		handler2.AppendLiteral(" m");
+		return string.Create(provider2, ref handler2);
+	}
+
+	private static string Degrees(double value)
+	{
+		IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
+		DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(1, 1, invariantCulture);
+		handler.AppendFormatted(value, "0.0000");
+		handler.AppendLiteral("°");
+		return string.Create(invariantCulture, ref handler);
+	}
+
+	[RelayCommand]
+	private void SaveHere()
+	{
+		PositionSample positionSample = Latest();
+		if ((object)positionSample == null || !positionSample.HasPosition || !_on())
+		{
+			Status = "no position to save";
+			return;
+		}
+		string text = NewName.Trim();
+		if (text.Length == 0)
+		{
+			IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
+			DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(5, 1, invariantCulture);
+			handler.AppendLiteral("Mark ");
+			handler.AppendFormatted(_points.Count + 1);
+			text = string.Create(invariantCulture, ref handler);
+		}
+		NavPoint navPoint = NavPoints.FromSample(SavedPointStore.NewId(), text, positionSample, _session());
+		if (_points.Save(navPoint, out string error))
+		{
+			NewName = "";
+			Status = "saved " + navPoint.Name;
+			Refresh();
+		}
+		else
+		{
+			Status = "could not save: " + error;
+		}
+	}
+}

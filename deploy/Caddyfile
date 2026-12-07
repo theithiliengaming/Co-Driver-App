@@ -1,0 +1,11 @@
+# Caddy gives the website API a real HTTPS certificate (Let's Encrypt) automatically.
+# Install Caddy, put this at /etc/caddy/Caddyfile, replace the host, then: sudo systemctl reload caddy
+# MQTT (port 8883) does NOT go through Caddy - the Core serves it itself with its own pinned certificate.
+core.example.com {
+	encode gzip
+	reverse_proxy /api/* 127.0.0.1:5080 {
+		# the live feed streams; do not buffer it
+		flush_interval -1
+	}
+	respond / "Uplink Core" 200
+}

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Uplink.ViewHost</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Uplink.OperatorClient.Viewer.index.html" />
+    <None Remove="Uplink.OperatorClient.Viewer.rcv.js" />
+    <EmbeddedResource Include="Uplink.OperatorClient.Viewer.index.html" LogicalName="Uplink.OperatorClient.Viewer.index.html" />
+    <EmbeddedResource Include="Uplink.OperatorClient.Viewer.rcv.js" LogicalName="Uplink.OperatorClient.Viewer.rcv.js" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Uplink.Contracts/Uplink.Contracts.csproj" />
+    <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OfflineRefs)' == 'true'">
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(OfflineRefDir)Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

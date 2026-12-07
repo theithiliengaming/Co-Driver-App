@@ -1,0 +1,16 @@
+<Solution>
+  <Project Path="Uplink.Capture/Uplink.Capture.csproj" />
+  <Project Path="Uplink.Contracts/Uplink.Contracts.csproj" />
+  <Project Path="Uplink.Link/Uplink.Link.csproj" />
+  <Project Path="Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj" />
+  <Project Path="Uplink.MapEditor/Uplink.MapEditor.csproj" />
+  <Project Path="Uplink.Mqtt/Uplink.Mqtt.csproj" />
+  <Project Path="Uplink.Navigation/Uplink.Navigation.csproj" />
+  <Project Path="Uplink.Ocr/Uplink.Ocr.csproj" />
+  <Project Path="Uplink.Panel/Uplink.Panel.csproj" />
+  <Project Path="Uplink.Protocol/Uplink.Protocol.csproj" />
+  <Project Path="Uplink.Recording/Uplink.Recording.csproj" />
+  <Project Path="Uplink.Time/Uplink.Time.csproj" />
+  <Project Path="Uplink.ViewHost/Uplink.ViewHost.csproj" />
+  <Project Path="Uplink.Core/Uplink.Core.csproj" />
+</Solution>
