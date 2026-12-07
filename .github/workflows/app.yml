@@ -35,6 +35,27 @@ jobs:
           Copy-Item -Recurse assets release/Uplink/Assets
           Copy-Item -Recurse maps release/Uplink/maps
 
+      - name: List the release
+        shell: pwsh
+        run: Get-ChildItem release/Uplink -Recurse | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
+
+      - name: Smoke test - start the app and check it stays up
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          Start-Sleep -Seconds 20
+          $p.Refresh()
+          if ($p.HasExited) {
+            Write-Host "Uplink exited early with code $($p.ExitCode)"
+            Get-ChildItem release/Uplink -Filter *.log -Recurse | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 80 }
+            Get-WinEvent -LogName Application -MaxEvents 30 | Where-Object { $_.ProviderName -match '.NET Runtime|Application Error' } | Format-List TimeCreated, Message | Out-String -Width 300
+            exit 1
+          }
+          $windows = (Get-Process -Id $p.Id).MainWindowTitle
+          Write-Host "Uplink is running (pid $($p.Id)), main window: '$windows'"
+          Stop-Process -Id $p.Id -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: Uplink-win-x64
