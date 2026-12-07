@@ -1,0 +1,5 @@
+bin/
+obj/
+*.pfx
+*.env
+data/
