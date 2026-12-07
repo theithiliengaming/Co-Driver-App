@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths: ['src/**', '.github/workflows/app.yml']
     tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:
@@ -107,6 +109,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Uplink $GITHUB_REF_NAME" --prerelease \
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Uplink $GITHUB_REF_NAME" --prerelease \
             --notes "Uplink-kit.zip: copy it to the server, unzip, and run sudo bash Uplink-kit/deploy/install.sh (see docs/DIGITALOCEAN.md)." || true
           gh release upload "$GITHUB_REF_NAME" out/Uplink-kit.zip --clobber
