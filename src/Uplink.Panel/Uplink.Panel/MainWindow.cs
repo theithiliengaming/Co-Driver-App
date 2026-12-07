@@ -377,7 +377,7 @@ public class MainWindow : Window
 		((ISupportInitialize)P_1).BeginInit();
 		context.PushParent(P_1);
 		P_1.Title = "Uplink";
-		P_1.Icon = (WindowIcon)new IconTypeConverter().ConvertFrom(context, CultureInfo.InvariantCulture, "/Assets/pathfinder.ico");
+		P_1.Icon = (WindowIcon)new IconTypeConverter().ConvertFrom(context, CultureInfo.InvariantCulture, "/Assets/uplink.ico");
 		P_1.Width = 620.0;
 		P_1.MinWidth = 520.0;
 		P_1.Height = 900.0;

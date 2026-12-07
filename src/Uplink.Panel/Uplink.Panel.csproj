@@ -18,9 +18,8 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Uplink.Cores.json" />
-    <None Remove="_AvaloniaResources" />
     <EmbeddedResource Include="Uplink.Cores.json" LogicalName="Uplink.Cores.json" />
-    <EmbeddedResource Include="_AvaloniaResources" LogicalName="!AvaloniaResources" />
+    <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Uplink.Capture/Uplink.Capture.csproj" />
