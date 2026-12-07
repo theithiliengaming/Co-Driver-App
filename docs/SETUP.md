@@ -2,16 +2,25 @@
 
 About an hour, most of it waiting for DNS.
 
-## 1. Rent the server
+## 1. Create the DigitalOcean droplet
 
-Any Linux VPS with **Ubuntu 24.04**, 1–2 vCPU, 2 GB RAM, 20 GB disk is plenty for dozens of racers
-(Hetzner CX22, DigitalOcean Basic, Vultr, OVH — roughly $5–15/month). Pick a region near most racers.
+1. DigitalOcean ▸ **Create ▸ Droplets**.
+2. Region: closest to most racers (for example New York or Toronto for North America).
+3. Image: **Ubuntu 24.04 (LTS) x64**.
+4. Size: **Basic ▸ Regular**, 2 GB RAM / 1 vCPU (1 GB works for a small group; resize later if needed).
+5. Authentication: **SSH key** (add your PC's public key) — safer than a password.
+6. Options: tick **Monitoring**; **Backups** are worth it (they hold your racers and the certificate).
+7. Hostname: `uplink-core`. Create, then copy the droplet's **IPv4 address**.
+8. **Networking ▸ Firewalls ▸ Create Firewall** named `uplink-core`, inbound rules: SSH (TCP 22),
+   HTTP (TCP 80), HTTPS (TCP 443), and Custom TCP **8883**. Apply it to the `uplink-core` droplet.
+   Leave outbound as is.
 
-## 2. Point a domain at it
+## 2. Point a subdomain at it (domain on Wix)
 
-In your domain's DNS, add an **A record** such as `core.interstellaresports.com` → the VPS's IPv4 address.
-(Use the subdomain you want; this guide calls it `core.yourdomain.com`.) Wait until
-`ping core.yourdomain.com` answers with the VPS address.
+1. Wix account ▸ **Domains** ▸ the domain's **⋯ (Domain Actions)** ▸ **Manage DNS Records**.
+2. In **A (Host)** click **+ Add Record**: Host Name `core`, Value = the droplet's IPv4. Save.
+   (If the domain is only *pointed* to Wix, add the record at the company that hosts its DNS instead.)
+3. Wait until `ping core.yourdomain.com` answers with the droplet's address (minutes, sometimes hours).
 
 ## 3. Install the Core
 
@@ -39,6 +48,13 @@ Settings live in `/etc/uplink-core.env`; after a change, `sudo systemctl restart
 Logs: `journalctl -u uplink-core -f`.
 
 ## 4. Point the app at your Core
+
+GitHub ▸ the `uplink` repo ▸ **Settings ▸ Secrets and variables ▸ Actions ▸ Variables**: add
+`UPLINK_CORE_HOST` = `core.yourdomain.com` and `UPLINK_CORE_FINGERPRINT` = the printed fingerprint
+(`UPLINK_CORE_PORT` only if not 8883). The next Windows build points at your Core. (Alternatively edit
+`src/Uplink.Panel/Uplink.Cores.json` by hand.)
+
+### Old manual way
 
 In `src/Uplink.Panel/Uplink.Cores.json`, set `host` to `core.yourdomain.com`, `port` to `8883` and
 `fingerprint` to the printed fingerprint, then build the app. (Pairing strings carry the fingerprint as
