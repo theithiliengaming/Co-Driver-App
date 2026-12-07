@@ -542,7 +542,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension9 = compiledBindingExtension8.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)stackPanel13, compiledBindingExtension9);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(stackPanel13, compiledBindingExtension9);
 		Controls children8 = stackPanel13.Children;
 		Avalonia.Controls.Panel panel2;
 		Avalonia.Controls.Panel panel = (panel2 = new Avalonia.Controls.Panel());
@@ -825,7 +825,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension20 = compiledBindingExtension19.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock19, compiledBindingExtension20);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock19, compiledBindingExtension20);
 		context.PopParent();
 		((ISupportInitialize)textBlock18).EndInit();
 		Controls children23 = grid13.Children;
@@ -1055,7 +1055,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension35 = compiledBindingExtension34.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)border17, compiledBindingExtension35);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(border17, compiledBindingExtension35);
 		Grid grid23;
 		Grid grid22 = (grid23 = new Grid());
 		((ISupportInitialize)grid22).BeginInit();
@@ -1119,7 +1119,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension39 = compiledBindingExtension38.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)border21, compiledBindingExtension39);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(border21, compiledBindingExtension39);
 		Grid grid27;
 		Grid grid26 = (grid27 = new Grid());
 		((ISupportInitialize)grid26).BeginInit();
@@ -1183,7 +1183,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension43 = compiledBindingExtension42.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)border25, compiledBindingExtension43);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(border25, compiledBindingExtension43);
 		Grid grid31;
 		Grid grid30 = (grid31 = new Grid());
 		((ISupportInitialize)grid30).BeginInit();
@@ -1262,7 +1262,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension49 = compiledBindingExtension48.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)border29, compiledBindingExtension49);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(border29, compiledBindingExtension49);
 		Grid grid35;
 		Grid grid34 = (grid35 = new Grid());
 		((ISupportInitialize)grid34).BeginInit();
@@ -1410,7 +1410,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension56 = compiledBindingExtension55.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock61, compiledBindingExtension56);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock61, compiledBindingExtension56);
 		StyledProperty<IBrush?> foregroundProperty5 = TextBlock.ForegroundProperty;
 		CompiledBindingExtension compiledBindingExtension57 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002EControl_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EControlViewModel_002CUplink_002EPanel_002EStatusBrush_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.ForegroundProperty;

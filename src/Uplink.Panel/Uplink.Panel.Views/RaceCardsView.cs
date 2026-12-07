@@ -172,7 +172,7 @@ public class RaceCardsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension6 = compiledBindingExtension5.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock15, compiledBindingExtension6);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock15, compiledBindingExtension6);
 		context.PopParent();
 		((ISupportInitialize)textBlock14).EndInit();
 		context.PopParent();
@@ -600,7 +600,7 @@ public class RaceCardsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension25 = compiledBindingExtension24.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock49, compiledBindingExtension25);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock49, compiledBindingExtension25);
 		context.PopParent();
 		((ISupportInitialize)textBlock48).EndInit();
 		context.PopParent();

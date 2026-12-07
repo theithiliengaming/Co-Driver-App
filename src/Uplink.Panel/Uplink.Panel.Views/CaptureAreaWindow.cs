@@ -1206,7 +1206,7 @@ public class CaptureAreaWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension10 = compiledBindingExtension9.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock55, compiledBindingExtension10);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock55, compiledBindingExtension10);
 		context.PopParent();
 		((ISupportInitialize)textBlock54).EndInit();
 		Controls children42 = stackPanel23.Children;
@@ -1570,7 +1570,7 @@ public class CaptureAreaWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension23 = compiledBindingExtension22.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock85, compiledBindingExtension23);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock85, compiledBindingExtension23);
 		StyledProperty<bool> isVisibleProperty2 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension24 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Not().Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECaptureAreaViewModel_002CUplink_002EPanel_002EStatusIsBad_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -1601,7 +1601,7 @@ public class CaptureAreaWindow : Window
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension27 = compiledBindingExtension26.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock89, compiledBindingExtension27);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock89, compiledBindingExtension27);
 		StyledProperty<bool> isVisibleProperty3 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension28 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECaptureAreaViewModel_002CUplink_002EPanel_002EStatusIsBad_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;

@@ -156,7 +156,7 @@ public class CoreSettingsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension4 = compiledBindingExtension3.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock9, compiledBindingExtension4);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock9, compiledBindingExtension4);
 		context.PopParent();
 		((ISupportInitialize)textBlock7).EndInit();
 		Controls children6 = stackPanel13.Children;
@@ -514,7 +514,7 @@ public class CoreSettingsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension19 = compiledBindingExtension18.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock29, compiledBindingExtension19);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock29, compiledBindingExtension19);
 		context.PopParent();
 		((ISupportInitialize)textBlock28).EndInit();
 		context.PopParent();
@@ -598,7 +598,7 @@ public class CoreSettingsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension24 = compiledBindingExtension23.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock41, compiledBindingExtension24);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock41, compiledBindingExtension24);
 		context.PopParent();
 		((ISupportInitialize)textBlock40).EndInit();
 		Controls children33 = stackPanel9.Children;
@@ -623,7 +623,7 @@ public class CoreSettingsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension27 = compiledBindingExtension26.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock45, compiledBindingExtension27);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock45, compiledBindingExtension27);
 		context.PopParent();
 		((ISupportInitialize)textBlock44).EndInit();
 		context.PopParent();
@@ -741,7 +741,7 @@ public class CoreSettingsView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension32 = compiledBindingExtension31.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock55, compiledBindingExtension32);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock55, compiledBindingExtension32);
 		context.PopParent();
 		((ISupportInitialize)textBlock54).EndInit();
 		Controls children41 = stackPanel37.Children;

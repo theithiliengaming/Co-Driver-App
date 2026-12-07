@@ -380,7 +380,7 @@ public class SimpleView : UserControl
 		context.ProvideTargetProperty = ToolTip.TipProperty;
 		CompiledBindingExtension compiledBindingExtension26 = compiledBindingExtension25.ProvideValue(context);
 		context.ProvideTargetProperty = null;
-		XamlDynamicSetters._003C_003EXamlDynamicSetter_3((ToolTip)(object)textBlock21, compiledBindingExtension26);
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_3(textBlock21, compiledBindingExtension26);
 		context.PopParent();
 		((ISupportInitialize)textBlock20).EndInit();
 		Controls children12 = grid13.Children;

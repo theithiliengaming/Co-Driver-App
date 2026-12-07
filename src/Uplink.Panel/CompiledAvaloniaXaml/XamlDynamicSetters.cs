@@ -43,7 +43,7 @@ internal class XamlDynamicSetters
 		}
 	}
 
-	public static void _003C_003EXamlDynamicSetter_3(ToolTip P_0, CompiledBindingExtension P_1)
+	public static void _003C_003EXamlDynamicSetter_3(Control P_0, CompiledBindingExtension P_1)
 	{
 		if (P_1 != null)
 		{
