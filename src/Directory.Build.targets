@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    The recovered projects already contain the code the MVVM toolkit's source generators wrote when
+    PathFinder was first built (observable properties, relay commands). Running the generators again
+    defines everything twice, so they are switched off here. New code that wants [ObservableProperty]
+    or [RelayCommand] should live in a project that sets UseMvvmGenerators=true.
+  -->
+  <Target Name="DropRecoveredMvvmGenerators" BeforeTargets="CoreCompile" Condition="'$(UseMvvmGenerators)' != 'true'">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Analyzer.Filename)').StartsWith('CommunityToolkit.Mvvm'))" />
+    </ItemGroup>
+  </Target>
+</Project>
