@@ -63,21 +63,63 @@ public sealed class LineDecoder
 		return Decode(image, X0);
 	}
 
+	/// <summary>
+	/// How many frames a found sub-pixel offset is trusted before the full sweep runs again. The HUD text does not
+	/// move on screen, so once the best offset is known one decode per frame is enough; the sweep (several decodes)
+	/// comes back every this many frames, whenever the line's score drops, and whenever X0 changes.
+	/// </summary>
+	public static int SweepEveryFrames { get; set; } = 30;
+
+	private double? _lockedOffset;
+
+	private float _lockedScore;
+
+	private double _lockedX0 = double.NaN;
+
+	private int _sinceSweep;
+
+	/// <summary>Sweeps run since the decoder was made (for the timing report).</summary>
+	public long Sweeps { get; private set; }
+
 	public LineDecode DecodeRefined(LineImage image, double halfWidth, double step = 0.125)
 	{
 		if (halfWidth <= 0.0)
 		{
 			return Decode(image, X0);
 		}
+		if (_lockedOffset is double locked && _lockedX0 == X0 && _sinceSweep < SweepEveryFrames)
+		{
+			LineDecode quick = Decode(image, X0 + locked);
+			if (quick.Fields.Count != 0 && quick.Score >= _lockedScore - (Math.Abs(_lockedScore) * 0.15f + 0.5f))
+			{
+				_lockedScore = quick.Score;
+				_sinceSweep++;
+				return quick;
+			}
+		}
+		Sweeps++;
 		LineDecode lineDecode = null;
+		double bestOffset = 0.0;
 		for (double num = 0.0 - halfWidth; num <= halfWidth + 1E-09; num += step)
 		{
 			LineDecode lineDecode2 = Decode(image, X0 + num);
 			if (lineDecode2.Fields.Count != 0 && ((object)lineDecode == null || lineDecode2.Score > lineDecode.Score))
 			{
 				lineDecode = lineDecode2;
+				bestOffset = num;
 			}
 		}
+		if ((object)lineDecode != null)
+		{
+			_lockedOffset = bestOffset;
+			_lockedScore = lineDecode.Score;
+			_lockedX0 = X0;
+		}
+		else
+		{
+			_lockedOffset = null;
+		}
+		_sinceSweep = 0;
 		return lineDecode ?? Decode(image, X0);
 	}
 

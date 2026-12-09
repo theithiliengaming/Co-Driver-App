@@ -5,6 +5,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
+    <!-- Light on the game: workstation GC without the background GC thread; the app allocates little per frame. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <PropertyGroup>
     <LangVersion>14.0</LangVersion>

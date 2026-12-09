@@ -26,6 +26,25 @@ public sealed class HudFrameDecoder : IFrameDecoder
 
 	private int _sinceRootCheck;
 
+	/// <summary>Frames between checks that the root container is still on the global row (each check is a full line decode).</summary>
+	public static int RootCheckEveryFrames { get; set; } = 15;
+
+	/// <summary>The orientation line (camera direction, FOV) is decoded on every this-many-th frame and reused between.</summary>
+	public static int OrientationEveryFrames { get; set; } = 3;
+
+	private long _frames;
+
+	private LineDecode? _lastOrientation;
+
+	private byte[] _previousFrame = Array.Empty<byte>();
+
+	private int _previousLength = -1;
+
+	private PositionSample? _previousSample;
+
+	/// <summary>Frames that were pixel-for-pixel the same as the one before, so their decode was skipped.</summary>
+	public long UnchangedFrames { get; private set; }
+
 	private bool? _rootStillOnGlobalRow;
 
 	private bool _resolvedThisFrame;
@@ -94,6 +113,16 @@ public sealed class HudFrameDecoder : IFrameDecoder
 	public PositionSample Decode(ReadOnlySpan<byte> bgra, int stride, DateTime timestampUtc, out FrameStageTimings timings)
 	{
 		FrameStageTimings t = default;
+		// The HUD text only changes when something moves: an identical frame decodes to the same sample.
+		if (_previousSample != null && bgra.Length == _previousLength && Tracker.State != LayoutState.Resolving
+			&& bgra.SequenceEqual(_previousFrame.AsSpan(0, _previousLength)))
+		{
+			UnchangedFrames++;
+			LastFrameResearched = false;
+			timings = t;
+			return _previousSample with { TimestampUtc = timestampUtc };
+		}
+		_frames++;
 		LastFrameResearched = false;
 		_resolvedThisFrame = false;
 		if (_trackContainerStack && Tracker.State == LayoutState.Resolving)
@@ -103,10 +132,20 @@ public sealed class HudFrameDecoder : IFrameDecoder
 		}
 		LineDecode lineDecode = DecodeLine(bgra, stride, HudLine.Global, ref t);
 		LineDecode l = (HasLocalRow ? DecodeLine(bgra, stride, HudLine.Local, ref t) : null);
-		LineDecode o = DecodeLine(bgra, stride, HudLine.Orientation, ref t);
+		LineDecode o = (_lastOrientation != null && !_resolvedThisFrame && _frames % Math.Max(1, OrientationEveryFrames) != 0)
+			? _lastOrientation
+			: (_lastOrientation = DecodeLine(bgra, stride, HudLine.Orientation, ref t));
 		CheckRootPeriodically(lineDecode.X0, ref t);
 		timings = t;
-		return Build(timestampUtc, lineDecode, l, o);
+		PositionSample sample = Build(timestampUtc, lineDecode, l, o);
+		if (_previousFrame.Length < bgra.Length)
+		{
+			_previousFrame = new byte[bgra.Length];
+		}
+		bgra.CopyTo(_previousFrame);
+		_previousLength = bgra.Length;
+		_previousSample = sample;
+		return sample;
 	}
 
 	private void ResolveRows(ReadOnlySpan<byte> bgra, int stride, ref FrameStageTimings t)
@@ -132,7 +171,7 @@ public sealed class HudFrameDecoder : IFrameDecoder
 	private void CheckRootPeriodically(double x0, ref FrameStageTimings t)
 	{
 		_rootStillOnGlobalRow = null;
-		if (_trackContainerStack && Tracker.State != LayoutState.Resolving && !_resolvedThisFrame && Tracker.Assignment.GlobalRow == Tracker.Assignment.RootRow && ++_sinceRootCheck >= 1)
+		if (_trackContainerStack && Tracker.State != LayoutState.Resolving && !_resolvedThisFrame && Tracker.Assignment.GlobalRow == Tracker.Assignment.RootRow && ++_sinceRootCheck >= RootCheckEveryFrames)
 		{
 			_sinceRootCheck = 0;
 			_rootStillOnGlobalRow = RootOnFilledRow(Resolver(), _lumaBuffers[HudLine.Global], x0, ref t);

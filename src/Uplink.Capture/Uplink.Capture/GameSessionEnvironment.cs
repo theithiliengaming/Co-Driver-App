@@ -43,9 +43,14 @@ public sealed class GameSessionEnvironment : ISessionEnvironment
 		_assetDirectory = assetDirectory ?? Path.Combine(AppContext.BaseDirectory, "Assets");
 	}
 
+	// The panel asks about 20 times a second. One GameWindow keeps the window handle between calls, so a running game
+	// costs a few window calls instead of listing every process on the PC each time.
+	private GameWindow? _presence;
+
 	public bool IsGamePresent(out string description)
 	{
-		GameWindowState gameWindowState = new GameWindow(_windowTitle, _processName).Resolve();
+		_presence ??= new GameWindow(_windowTitle, _processName);
+		GameWindowState gameWindowState = _presence.Resolve();
 		if (!gameWindowState.Found)
 		{
 			description = $"not found - looking for a window titled \"{_windowTitle}\" or a process named \"{_processName}\"";

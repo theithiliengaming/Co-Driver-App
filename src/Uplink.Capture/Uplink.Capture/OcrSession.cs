@@ -616,8 +616,10 @@ public sealed class OcrSession : IRecorderObserver, IDisposable
 			})
 			{
 				IsBackground = true,
-				Name = "pathfinder-recorder",
-				Priority = ThreadPriority.AboveNormal
+				Name = "uplink-capture",
+				// Mostly asleep between grabs; WGC stamps frames when the game presents them, so normal priority keeps
+				// timing exact without competing with the game.
+				Priority = ThreadPriority.Normal
 			};
 			lock (_gate)
 			{

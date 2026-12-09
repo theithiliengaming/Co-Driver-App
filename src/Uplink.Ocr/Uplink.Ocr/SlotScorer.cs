@@ -68,16 +68,7 @@ public sealed class SlotScorer
 			int num3 = i * charCount;
 			for (int j = 0; j < charCount; j++)
 			{
-				int num4 = j * cellSize;
-				float num5 = 0f;
-				for (int k = 0; k < cellSize; k++)
-				{
-					float num6 = array[num4 + k];
-					float num7 = _bgWindow[k] * (1f - _shadowAlpha * array2[num4 + k]);
-					float num8 = 255f * num6 + (1f - num6) * num7 - _window[k];
-					num5 += num8 * num8;
-				}
-				_scores[num3 + j] = 0f - num5;
+				_scores[num3 + j] = 0f - Distance(array.AsSpan(j * cellSize, cellSize), array2.AsSpan(j * cellSize, cellSize), _bgWindow.AsSpan(0, cellSize), _window.AsSpan(0, cellSize), _shadowAlpha);
 			}
 		}
 	}
@@ -124,5 +115,42 @@ public sealed class SlotScorer
 			stringBuilder.Append(_bank.Chars[num]);
 		}
 		return stringBuilder.ToString();
+	}
+
+	/// <summary>
+	/// Squared difference between a window and a glyph drawn over its background with its shadow:
+	/// sum of (255*g + (1-g)*bg*(1 - a*sh) - w)^2. SIMD over the cell (8 or 16 floats at a time), scalar tail.
+	/// </summary>
+	private static float Distance(ReadOnlySpan<float> glyph, ReadOnlySpan<float> shadow, ReadOnlySpan<float> background, ReadOnlySpan<float> window, float shadowAlpha)
+	{
+		int n = glyph.Length;
+		int k = 0;
+		float sum = 0f;
+		if (System.Numerics.Vector.IsHardwareAccelerated && n >= System.Numerics.Vector<float>.Count)
+		{
+			var acc = System.Numerics.Vector<float>.Zero;
+			var one = System.Numerics.Vector<float>.One;
+			var white = new System.Numerics.Vector<float>(255f);
+			var alpha = new System.Numerics.Vector<float>(shadowAlpha);
+			ReadOnlySpan<System.Numerics.Vector<float>> g = System.Runtime.InteropServices.MemoryMarshal.Cast<float, System.Numerics.Vector<float>>(glyph);
+			ReadOnlySpan<System.Numerics.Vector<float>> sh = System.Runtime.InteropServices.MemoryMarshal.Cast<float, System.Numerics.Vector<float>>(shadow);
+			ReadOnlySpan<System.Numerics.Vector<float>> bg = System.Runtime.InteropServices.MemoryMarshal.Cast<float, System.Numerics.Vector<float>>(background);
+			ReadOnlySpan<System.Numerics.Vector<float>> w = System.Runtime.InteropServices.MemoryMarshal.Cast<float, System.Numerics.Vector<float>>(window);
+			for (int v = 0; v < g.Length; v++)
+			{
+				var gv = g[v];
+				var d = white * gv + (one - gv) * (bg[v] * (one - alpha * sh[v])) - w[v];
+				acc += d * d;
+			}
+			sum = System.Numerics.Vector.Sum(acc);
+			k = g.Length * System.Numerics.Vector<float>.Count;
+		}
+		for (; k < n; k++)
+		{
+			float gk = glyph[k];
+			float d = 255f * gk + (1f - gk) * (background[k] * (1f - shadowAlpha * shadow[k])) - window[k];
+			sum += d * d;
+		}
+		return sum;
 	}
 }

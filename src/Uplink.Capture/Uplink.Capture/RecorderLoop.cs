@@ -117,8 +117,9 @@ public sealed class RecorderLoop
 			})
 			{
 				IsBackground = true,
-				Name = "pathfinder-decode",
-				Priority = ThreadPriority.AboveNormal
+				Name = "uplink-decode",
+				// Below the game's threads: Star Citizen keeps its frame rate; a late decode only drops a sample.
+				Priority = ThreadPriority.BelowNormal
 			};
 			thread.Start();
 			try

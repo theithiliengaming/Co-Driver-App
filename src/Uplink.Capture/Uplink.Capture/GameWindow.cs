@@ -153,6 +153,8 @@ public sealed class GameWindow
 		ProcessName = processName;
 	}
 
+	private long _nextDetect;
+
 	public GameWindowState Resolve()
 	{
 		if (_handle != 0)
@@ -164,8 +166,15 @@ public sealed class GameWindow
 			}
 			_handle = 0;
 		}
+		// Looking for the game lists every process; when it is not running, look at most twice a second.
+		long now = Environment.TickCount64;
+		if (now < _nextDetect)
+		{
+			return default;
+		}
 		GameWindowState result2 = Detect();
 		_handle = result2.Handle;
+		_nextDetect = result2.Found ? 0 : now + 500;
 		return result2;
 	}
 
@@ -231,17 +240,32 @@ public sealed class GameWindow
 		return new GameWindowState(handle, rect.Left, rect.Top, rect.Width, rect.Height, (int)processId, ProcessNameOf((int)processId), rect2.Width, rect2.Height);
 	}
 
+	// Process.GetProcessById walks every process on the PC; the window is looked up for every captured frame,
+	// so the name of a process id is remembered (a game window keeps its process for its whole life).
+	private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> _processNames = new();
+
 	private static string ProcessNameOf(int processId)
 	{
+		if (_processNames.TryGetValue(processId, out string? known))
+		{
+			return known;
+		}
+		string name;
 		try
 		{
 			using Process process = Process.GetProcessById(processId);
-			return process.ProcessName;
+			name = process.ProcessName;
 		}
 		catch (Exception)
 		{
 			return string.Empty;
 		}
+		if (_processNames.Count > 256)
+		{
+			_processNames.Clear();
+		}
+		_processNames[processId] = name;
+		return name;
 	}
 
 	public IEnumerable<WindowAbove> WindowsAbove()
