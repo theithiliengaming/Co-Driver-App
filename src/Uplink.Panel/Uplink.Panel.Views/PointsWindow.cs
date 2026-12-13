@@ -138,7 +138,7 @@ public class PointsWindow : Window
 
 	private async void ImportPlaces(object? sender, RoutedEventArgs e)
 	{
-		if (!(DataContext is PointsViewModel vm))
+		if (!(DataContext is Uplink.Panel.ViewModels.PointsViewModel vm))
 		{
 			return;
 		}
