@@ -374,7 +374,7 @@ public sealed class RoutesWindow : Window
 			_detail.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
 			return;
 		}
-		_detail.Children.Add(Hint("Numbered in your order, which is how they are labelled on the overlay. While you drive, a NEXT banner at the top of the overlay names the next point and, from 1.5 km out, shows its note. Changes save at once; the track's own points stay as they are."));
+		_detail.Children.Add(Hint("Numbered in your order, which is how they are labelled on the overlay. While you drive, the next point is drawn bright with a ring, and its note (if it has one) shows at the top of the overlay from 1.5 km out. Changes save at once; the track's own points stay as they are."));
 		for (int i = 0; i < layer.Points.Count; i++)
 		{
 			_detail.Children.Add(PointRow(layer, layer.Points[i], i));
