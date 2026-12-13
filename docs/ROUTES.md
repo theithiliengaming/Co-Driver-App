@@ -39,7 +39,7 @@ never changed, and timing still uses only the track's gates.
      banner then always shows the next point's name, distance, heading and climb, and adds the note
      from 1.5 km out. With short labels off, each marker has its name and details beside it.
    * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km
-     out, in large type, like a co-driver's call. A point without a note shows no banner. The
+     out, in large type, like a co-driver's call. With full labels, a point without a note shows no banner. The
      navigation card in the app always shows the next point and its distance.
 6. **Race day:** choose the track on SETUP and leave your route ticked as **Use as my overlay layer**. The
    overlay draws the track's points plus your shown points, each with its icon, colour and number. The
