@@ -24,7 +24,7 @@ if ! apt-get install -y -q aspnetcore-runtime-10.0; then
   apt-get update -q
   apt-get install -y -q aspnetcore-runtime-10.0
 fi
-apt-get install -y -q debian-keyring debian-archive-keyring apt-transport-https curl ufw unzip
+apt-get install -y -q debian-keyring debian-archive-keyring apt-transport-https curl ufw unzip zip
 if ! command -v caddy >/dev/null; then
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
@@ -37,7 +37,7 @@ systemctl stop uplink-core 2>/dev/null || true
 mkdir -p /opt/uplink-core/data/maps
 find /opt/uplink-core -mindepth 1 -maxdepth 1 ! -name data -exec rm -rf {} +   # old program files; data stays
 cp -r "$KIT/core/." /opt/uplink-core/
-cp -rn "$KIT/maps/." /opt/uplink-core/data/maps/
+cp -r --update=none "$KIT/maps/." /opt/uplink-core/data/maps/
 chown -R uplink:uplink /opt/uplink-core
 
 if [ ! -f /etc/uplink-core.env ]; then
@@ -69,6 +69,7 @@ FP="$(curl -s http://127.0.0.1:5080/api/core | sed -n 's/.*"fingerprint":"\([0-9
 
 if [ -d "$KIT/app/Uplink" ] && [ -n "$FP" ]; then
   echo "== Windows app download, set up for this server"
+  command -v zip >/dev/null || apt-get install -y -q zip
   TMPAPP="$(mktemp -d)"
   cp -r "$KIT/app/Uplink" "$TMPAPP/Uplink"
   printf '[{"host":"%s","port":8883,"fingerprint":"%s","label":"Interstellar"}]\n' "$HOST" "$FP" > "$TMPAPP/Uplink/Uplink.Cores.json"

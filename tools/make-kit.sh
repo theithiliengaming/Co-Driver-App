@@ -10,6 +10,9 @@ dotnet publish "$ROOT/tests/Uplink.EndToEnd/Uplink.EndToEnd.csproj" -c Release -
 find "$OUT" \( -name '*.pdb' -o -name 'web.config' -o -name '*.gz' -o -name '*.br' \) -delete
 cp -r "$ROOT/deploy" "$ROOT/maps" "$ROOT/website" "$ROOT/docs" "$OUT/"
 cp "$ROOT/README.md" "$OUT/"
-if [ -n "${APP_DIR:-}" ]; then mkdir -p "$OUT/app" && cp -r "$APP_DIR" "$OUT/app/Uplink"; fi   # the Windows app
+if [ -n "${APP_DIR:-}" ]; then   # the Windows app, without debug symbols or the CI smoke test's log
+  mkdir -p "$OUT/app" && cp -r "$APP_DIR" "$OUT/app/Uplink"
+  find "$OUT/app" \( -name '*.pdb' -o -name '*.log' \) -delete
+fi
 (cd "$ROOT/out" && zip -qr Uplink-kit.zip Uplink-kit)
 echo "built $ROOT/out/Uplink-kit.zip ($(du -h "$ROOT/out/Uplink-kit.zip" | cut -f1))"
