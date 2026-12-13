@@ -201,5 +201,38 @@ Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(1
 Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel(2, null) == "2", "no distance yet: just the number");
 Check(RouteFormat.ShortLabel(2, 0.9) == "2·900m" && RouteFormat.ShortLabel(3, 2.14) == "3·2.1km", "short label is number and distance, tight");
 
+// Local marks when the HUD's local line is unreadable (LocalFix)
+var moon = new ContainerFrame(Daymar, "Daymar", new Vec3(-18930539.540, -2610158.765, 0), 295.0, 432.85, 2.48, 117.48224842); // assets/sc_containers.csv
+var frames = new Dictionary<string, ContainerFrame> { [Daymar] = moon };
+var markedAt = new DateTime(2026, 12, 13, 15, 0, 0, DateTimeKind.Utc);
+var onGround = Vec.Scale(Vec.Normalise(new Vec3(200.5, -104.9, 190.1)), 295.0);
+var groundGlobal = moon.LocalToGlobal(onGround, markedAt);
+var unread = new PositionSample { TimestampUtc = markedAt, Global = groundGlobal, Flags = SampleFlags.NoContainer };
+
+var fixedSample = LocalFix.Apply(unread, frames, null, out var inferred);
+Check(inferred && fixedSample.ContainerClassification == Daymar, "no local line, on Daymar: works out the body");
+Check(Vec.Distance(fixedSample.Local!.Value, onGround) * 1000 < 0.01, "the worked-out local position is the spot on the ground");
+Check(!fixedSample.Flags.HasFlag(SampleFlags.NoContainer) && LocalFix.HasReadLocal(fixedSample), "the fixed sample counts as local");
+var fixedPoint = NavPoints.FromSample("x1", "Mark 1", fixedSample, "s");
+Check(fixedPoint.Frame == NavFrame.Local && fixedPoint.Container == Daymar, "Ctrl+F8 then saves a Local mark");
+var anHourLater = markedAt.AddHours(1);
+var wherePointIsLater = NavPoints.GlobalAt(fixedPoint, moon, anHourLater)!.Value;
+Check(Vec.Distance(wherePointIsLater, moon.LocalToGlobal(onGround, anHourLater)) * 1000 < 0.01, "the Local mark turns with the moon (no drift)");
+var oldGlobalMark = NavPoints.FromSample("x2", "Mark 2", unread, "s");
+Check(oldGlobalMark.Frame == NavFrame.Global && Vec.Distance(NavPoints.GlobalAt(oldGlobalMark, null, anHourLater)!.Value, moon.LocalToGlobal(onGround, anHourLater)) > 10, "without the fix the same mark would be Global and drift kilometres in an hour");
+var pinned = moon.GlobalToLocal(new Vec3(oldGlobalMark.X, oldGlobalMark.Y, oldGlobalMark.Z), markedAt);
+Check(LocalFix.NearestBody(groundGlobal, frames) == moon && Vec.Distance(pinned, onGround) * 1000 < 0.01, "a drifted Global mark can be pinned back where it was saved");
+
+var readSample = At(10, 20, 30) with { Global = groundGlobal };
+Check(ReferenceEquals(LocalFix.Apply(readSample, frames, null, out var notInferred), readSample) && !notInferred, "a local line read from the HUD is used as it is");
+var inSpace = new PositionSample { TimestampUtc = markedAt, Global = new Vec3(-18930539.540, -2610158.765, 5000), Flags = SampleFlags.NoContainer };
+// A racer's real reading on Daymar (13 Dec 2026): global read, local line not read.
+var racer = new PositionSample { TimestampUtc = markedAt, Global = new Vec3(-18930477.25180, -2610347.03650, 218.80720), Flags = SampleFlags.NoContainer };
+var racerFixed = LocalFix.Apply(racer, frames, null, out var racerInferred);
+Check(racerInferred && racerFixed.ContainerClassification == Daymar && Math.Abs(Vec.Length(racerFixed.Local!.Value) - 295.0) < 1.0, "a real Daymar reading with no local line is placed on Daymar's surface");
+Check(ReferenceEquals(LocalFix.Apply(inSpace, frames, null, out var spaceInferred), inSpace) && !spaceInferred, "in open space a mark stays Global");
+var routeLayer = new RouteLayer { Name = "fix" };
+Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Container == Daymar, "My Routes accepts the worked-out mark");
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

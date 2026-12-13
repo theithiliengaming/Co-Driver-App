@@ -311,6 +311,15 @@ public sealed class NavigationViewModel : ObservableObject
 		_session = session;
 	}
 
+	/// <summary>
+	/// The sample with a local position on the body the racer is on. If the HUD's local line was not read, it is
+	/// worked out from the global position (see <see cref="LocalFix"/>), so a mark never drifts with the body.
+	/// </summary>
+	public PositionSample WithLocal(PositionSample sample, out bool inferred)
+	{
+		return LocalFix.Apply(sample, Frames(), Alignment.Best, out inferred);
+	}
+
 	public void UseFrames(IReadOnlyDictionary<string, ContainerFrame> frames)
 	{
 		Alignment = new LiveAlignment(frames);
@@ -325,13 +334,26 @@ public sealed class NavigationViewModel : ObservableObject
 		}
 		PositionSample positionSample = Latest();
 		IReadOnlyDictionary<string, ContainerFrame> readOnlyDictionary = Frames();
+		// The HUD's local line may be unreadable while the global line is fine: navigate from the local position
+		// worked out on the body underneath, so distances, headings and the HUD still work on the ground.
+		bool inferredHere = false;
+		if ((object)positionSample != null)
+		{
+			positionSample = LocalFix.Apply(positionSample, readOnlyDictionary, Alignment.Best, out inferredHere);
+		}
 		ContainerFrame value = null;
 		string text = positionSample?.ContainerClassification;
 		if (text != null && text.Length > 0)
 		{
 			readOnlyDictionary.TryGetValue(text, out value);
 		}
-		if ((object)positionSample != null && value != null)
+		if ((object)positionSample != null && value != null && inferredHere)
+		{
+			// Worked out from the global line, so there is no second row to cross-check or to align from.
+			FixWarning = "local worked out from global - the HUD's local line is not being read";
+			value = Alignment.Best(value);
+		}
+		else if ((object)positionSample != null && value != null)
 		{
 			DecodeAgreement.Verdict verdict = Alignment.Observe(positionSample);
 			object fixWarning;
@@ -732,11 +754,12 @@ public sealed class NavigationViewModel : ObservableObject
 			handler.AppendFormatted(_points.Count + 1);
 			text = string.Create(invariantCulture, ref handler);
 		}
+		positionSample = WithLocal(positionSample, out bool inferred);
 		NavPoint navPoint = NavPoints.FromSample(SavedPointStore.NewId(), text, positionSample, _session());
 		if (_points.Save(navPoint, out string error))
 		{
 			NewName = "";
-			Status = "saved " + navPoint.Name;
+			Status = "saved " + navPoint.Name + (inferred ? " (local worked out from global - the HUD's local line was not readable)" : (navPoint.Frame == NavFrame.Global ? " as global - not on a known planet or moon" : ""));
 			Refresh();
 		}
 		else

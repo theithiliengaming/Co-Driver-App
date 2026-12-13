@@ -522,6 +522,29 @@ public sealed class PointsViewModel : ObservableObject
 		}
 		ContainerFrame containerFrame = FrameFor(selected);
 		DateTime utc = _now();
+		bool pinned = false;
+		// A global point near a planet or moon (usually a mark made while the HUD's local line was unreadable)
+		// has been drifting since it was saved. Pin it to the body where it was at the moment it was saved,
+		// not where the body has turned away from it since.
+		if (selected.Frame == NavFrame.Global && valueOrDefault != NavFrame.Global && containerFrame == null)
+		{
+			Vec3 marked = new Vec3(selected.X, selected.Y, selected.Z);
+			ContainerFrame body = LocalFix.NearestBody(marked, _frames());
+			if (body != null)
+			{
+				Vec3 local = body.GlobalToLocal(marked, selected.SavedUtc);
+				selected = selected with
+				{
+					Frame = NavFrame.Local,
+					Container = body.Classification,
+					X = local.X,
+					Y = local.Y,
+					Z = local.Z
+				};
+				containerFrame = body;
+				pinned = true;
+			}
+		}
 		NavPoint navPoint;
 		switch (valueOrDefault)
 		{
@@ -585,7 +608,7 @@ public sealed class PointsViewModel : ObservableObject
 		}
 		else if (_store.Save(converted, out error))
 		{
-			Status = $"{converted.Name} is now held as {valueOrDefault}";
+			Status = $"{converted.Name} is now held as {valueOrDefault}" + (pinned ? $" on {converted.Container}, where it was when saved" : "");
 			Reload();
 			Selected = Points.FirstOrDefault((NavPoint x) => x.Id == converted.Id);
 		}
