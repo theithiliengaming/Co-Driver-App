@@ -134,6 +134,42 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("OSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
+      - name: Smoke test - light theme (panel)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $p = Start-Process -FilePath $exe -ArgumentList '--light' -WorkingDirectory (Split-Path $exe) -PassThru
+          Start-Sleep -Seconds 20
+          $p.Refresh()
+          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:RUNNER_TEMP\light.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\light.png"))
+          for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("LSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+          Stop-Process -Id $p.Id -Force
+
+      - name: Smoke test - light theme (My Routes)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $p = Start-Process -FilePath $exe -ArgumentList '--light','--routes-preview' -WorkingDirectory (Split-Path $exe) -PassThru
+          Start-Sleep -Seconds 20
+          $p.Refresh()
+          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:RUNNER_TEMP\lightroutes.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\lightroutes.png"))
+          for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("LRSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+          Stop-Process -Id $p.Id -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: Uplink-win-x64

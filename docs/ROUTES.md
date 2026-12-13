@@ -35,7 +35,7 @@ never changed, and timing still uses only the track's gates.
      **Ctrl+F11** for the next point, **Ctrl+Shift+F11** for the previous one. Both keys can be changed
      in My Routes, and the HUD shows what is next after each press. **Restart from 1** starts over.
    * **Short marker labels** (My Routes ▸ *While driving*). Each marker shows only its number and
-     distance (`2  ·  900 m`) just above its icon, and faint points show only their number. The top
+     distance (`2·900m`) just above its icon, and faint points show only their number. The top
      banner then always shows the next point's name, distance, heading and climb, and adds the note
      from 1.5 km out. With short labels off, each marker has its name and details beside it.
    * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km

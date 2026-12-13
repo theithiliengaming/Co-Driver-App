@@ -199,7 +199,7 @@ Directory.Delete(keyFolder, recursive: true);
 Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
 Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");
 Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel(2, null) == "2", "no distance yet: just the number");
-Check(RouteFormat.ShortLabel(2, 0.9) == "2  ·  900 m", "short label is number and distance");
+Check(RouteFormat.ShortLabel(2, 0.9) == "2·900m" && RouteFormat.ShortLabel(3, 2.14) == "3·2.1km", "short label is number and distance, tight");
 
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

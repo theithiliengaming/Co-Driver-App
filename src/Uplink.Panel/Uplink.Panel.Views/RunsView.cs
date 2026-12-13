@@ -34,7 +34,7 @@ public class RunsView : UserControl
 			((ISupportInitialize)obj).BeginInit();
 			Border border = (Border)obj;
 			context.PushParent(border);
-			border.BorderBrush = new ImmutableSolidColorBrush(4278986026u);
+			border.BorderBrush = UiTheme.Brush(4278986026u);
 			border.BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0);
 			border.Padding = new Thickness(0.0, 5.0, 0.0, 5.0);
 			Grid grid2;

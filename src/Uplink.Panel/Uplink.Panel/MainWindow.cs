@@ -100,7 +100,7 @@ public class MainWindow : Window
 			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
 			textBlock5.FontFamily = new FontFamily(((IUriContext)context).BaseUri, "Consolas, Cascadia Mono, monospace");
 			textBlock5.FontSize = 10.0;
-			textBlock5.Foreground = new ImmutableSolidColorBrush(4287663232u);
+			textBlock5.Foreground = UiTheme.Brush(4287663232u);
 			context.PopParent();
 			((ISupportInitialize)textBlock3).EndInit();
 			context.PopParent();
@@ -120,7 +120,7 @@ public class MainWindow : Window
 			context.ProvideTargetProperty = null;
 			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
 			textBlock9.FontSize = 10.5;
-			textBlock9.Foreground = new ImmutableSolidColorBrush(4287663232u);
+			textBlock9.Foreground = UiTheme.Brush(4287663232u);
 			textBlock9.HorizontalAlignment = HorizontalAlignment.Center;
 			context.PopParent();
 			((ISupportInitialize)textBlock8).EndInit();
@@ -149,7 +149,7 @@ public class MainWindow : Window
 			((ISupportInitialize)textBlock).BeginInit();
 			children.Add(textBlock);
 			textBlock2.Text = "•";
-			textBlock2.Foreground = new ImmutableSolidColorBrush(4287663232u);
+			textBlock2.Foreground = UiTheme.Brush(4287663232u);
 			((ISupportInitialize)textBlock2).EndInit();
 			Controls children2 = grid.Children;
 			TextBlock textBlock4;
@@ -167,7 +167,7 @@ public class MainWindow : Window
 			context.ProvideTargetProperty = null;
 			AvaloniaObjectExtensions.Bind(textBlock6, textProperty, binding);
 			textBlock6.TextWrapping = TextWrapping.Wrap;
-			textBlock6.Foreground = new ImmutableSolidColorBrush(4293321950u);
+			textBlock6.Foreground = UiTheme.Brush(4293321950u);
 			context.PopParent();
 			((ISupportInitialize)textBlock5).EndInit();
 			context.PopParent();
@@ -382,7 +382,7 @@ public class MainWindow : Window
 		P_1.MinWidth = 520.0;
 		P_1.Height = 900.0;
 		P_1.MinHeight = 600.0;
-		P_1.Background = new ImmutableSolidColorBrush(4278520845u);
+		P_1.Background = UiTheme.Brush(4278520845u);
 		P_1.ExtendClientAreaToDecorationsHint = true;
 		P_1.ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
 		P_1.ExtendClientAreaTitleBarHeightHint = -1.0;
@@ -414,7 +414,7 @@ public class MainWindow : Window
 		grid9.Name = "TitleBar";
 		object element = grid9;
 		context.AvaloniaNameScope.Register("TitleBar", element);
-		grid9.Background = new ImmutableSolidColorBrush(4278652946u);
+		grid9.Background = UiTheme.Brush(4278652946u);
 		ColumnDefinitions columnDefinitions = new ColumnDefinitions();
 		columnDefinitions.Capacity = 4;
 		columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
@@ -567,7 +567,7 @@ public class MainWindow : Window
 		style.Selector = ((Selector?)null).OfType(typeof(Ellipse));
 		Setter setter = new Setter();
 		setter.Property = Shape.FillProperty;
-		setter.Value = new ImmutableSolidColorBrush(4285294942u);
+		setter.Value = UiTheme.Brush(4285294942u);
 		style.Add(setter);
 		styles.Add(style);
 		((ISupportInitialize)ellipse2).EndInit();
@@ -582,7 +582,7 @@ public class MainWindow : Window
 		Ellipse ellipse7 = ellipse6;
 		ellipse7.Width = 7.0;
 		ellipse7.Height = 7.0;
-		ellipse7.Fill = new ImmutableSolidColorBrush(4284473504u);
+		ellipse7.Fill = UiTheme.Brush(4284473504u);
 		StyledProperty<bool> isVisibleProperty2 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension10 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002ECore_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECoreLinkViewModel_002CUplink_002EPanel_002EIsConnected_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -601,7 +601,7 @@ public class MainWindow : Window
 		Ellipse ellipse11 = ellipse6;
 		ellipse11.Width = 7.0;
 		ellipse11.Height = 7.0;
-		ellipse11.Fill = new ImmutableSolidColorBrush(4294926189u);
+		ellipse11.Fill = UiTheme.Brush(4294926189u);
 		StyledProperty<bool> isVisibleProperty3 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension11 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002ECore_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECoreLinkViewModel_002CUplink_002EPanel_002EIsRejected_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -728,8 +728,8 @@ public class MainWindow : Window
 		CompiledBindingExtension binding8 = compiledBindingExtension14.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(border9, isVisibleProperty5, binding8);
-		border9.Background = new ImmutableSolidColorBrush(4278587667u);
-		border9.BorderBrush = new ImmutableSolidColorBrush(4279385927u);
+		border9.Background = UiTheme.Brush(4278587667u);
+		border9.BorderBrush = UiTheme.Brush(4279385927u);
 		border9.BorderThickness = new Thickness(0.0, 1.0, 0.0, 1.0);
 		border9.Padding = new Thickness(14.0, 8.0, 14.0, 10.0);
 		StackPanel stackPanel17;
@@ -885,7 +885,7 @@ public class MainWindow : Window
 		textBlock23.FontSize = 10.5;
 		textBlock23.FontWeight = FontWeight.Bold;
 		textBlock23.LetterSpacing = 1.0;
-		textBlock23.Foreground = new ImmutableSolidColorBrush(4294938957u);
+		textBlock23.Foreground = UiTheme.Brush(4294938957u);
 		textBlock23.VerticalAlignment = VerticalAlignment.Center;
 		ToolTip.SetTip(textBlock23, "HUD frames are being saved now");
 		context.PopParent();
@@ -1467,8 +1467,8 @@ public class MainWindow : Window
 		CompiledBindingExtension binding36 = compiledBindingExtension60.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(border33, isVisibleProperty9, binding36);
-		border33.Background = new ImmutableSolidColorBrush(4278652946u);
-		border33.BorderBrush = new ImmutableSolidColorBrush(4279385927u);
+		border33.Background = UiTheme.Brush(4278652946u);
+		border33.BorderBrush = UiTheme.Brush(4279385927u);
 		border33.BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0);
 		UniformGrid uniformGrid2;
 		UniformGrid uniformGrid = (uniformGrid2 = new UniformGrid());
@@ -1935,8 +1935,8 @@ public class MainWindow : Window
 		CompiledBindingExtension binding67 = compiledBindingExtension105.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(border37, isVisibleProperty24, binding67);
-		border37.Background = new ImmutableSolidColorBrush(4278455567u);
-		border37.BorderBrush = new ImmutableSolidColorBrush(4279385927u);
+		border37.Background = UiTheme.Brush(4278455567u);
+		border37.BorderBrush = UiTheme.Brush(4279385927u);
 		border37.BorderThickness = new Thickness(0.0, 1.0, 0.0, 0.0);
 		border37.Padding = new Thickness(8.0, 5.0, 8.0, 5.0);
 		ItemsControl itemsControl2;
@@ -1979,7 +1979,7 @@ public class MainWindow : Window
 		Border border41 = border4;
 		Grid.SetRow(border41, 1);
 		Grid.SetRowSpan(border41, 4);
-		border41.Background = new ImmutableSolidColorBrush(2952790016u);
+		border41.Background = UiTheme.Brush(2952790016u);
 		StyledProperty<bool> isVisibleProperty25 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension107 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002EIsSheetOpen_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;

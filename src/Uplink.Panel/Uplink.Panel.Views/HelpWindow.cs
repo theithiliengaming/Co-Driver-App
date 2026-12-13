@@ -71,7 +71,7 @@ public class HelpWindow : Window
 		P_1.Width = 460.0;
 		P_1.SizeToContent = SizeToContent.Height;
 		P_1.CanResize = false;
-		P_1.Background = new ImmutableSolidColorBrush(4278851611u);
+		P_1.Background = UiTheme.Brush(4278851611u);
 		P_1.WindowStartupLocation = WindowStartupLocation.CenterOwner;
 		StackPanel stackPanel2;
 		StackPanel stackPanel = (stackPanel2 = new StackPanel());
@@ -142,7 +142,7 @@ public class HelpWindow : Window
 		textBlock9.Classes.Add("value");
 		textBlock9.FontSize = 14.0;
 		textBlock9.FontWeight = FontWeight.Bold;
-		textBlock9.Foreground = new ImmutableSolidColorBrush(4293321950u);
+		textBlock9.Foreground = UiTheme.Brush(4293321950u);
 		StyledProperty<string?> textProperty = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EHelpViewModel_002CUplink_002EPanel_002EVersion_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;

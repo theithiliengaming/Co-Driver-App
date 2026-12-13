@@ -158,7 +158,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	[ObservableProperty]
 	private string _sheetConfirm = "";
 
-	private static readonly IBrush DimBrush = new SolidColorBrush(Color.Parse("#908C80"));
+	private static readonly IBrush DimBrush = new SolidColorBrush(UiTheme.Parse("#908C80"));
 
 	[ObservableProperty]
 	private bool _hudVisible;

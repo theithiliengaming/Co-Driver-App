@@ -83,15 +83,15 @@ public class CaptureView : UserControl
 		style.Selector = ((Selector?)null).OfType(typeof(TextBox)).Class("field");
 		Setter setter = new Setter();
 		setter.Property = TemplatedControl.BackgroundProperty;
-		setter.Value = new ImmutableSolidColorBrush(4279050532u);
+		setter.Value = UiTheme.Brush(4279050532u);
 		style.Add(setter);
 		Setter setter2 = new Setter();
 		setter2.Property = TemplatedControl.BorderBrushProperty;
-		setter2.Value = new ImmutableSolidColorBrush(4280517006u);
+		setter2.Value = UiTheme.Brush(4280517006u);
 		style.Add(setter2);
 		Setter setter3 = new Setter();
 		setter3.Property = TemplatedControl.ForegroundProperty;
-		setter3.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter3.Value = UiTheme.Brush(4293321950u);
 		style.Add(setter3);
 		Setter setter4 = new Setter();
 		setter4.Property = TemplatedControl.FontFamilyProperty;
@@ -154,7 +154,7 @@ public class CaptureView : UserControl
 		children4.Add(textBlock5);
 		textBlock6.Classes.Add("label");
 		textBlock6.TextWrapping = TextWrapping.Wrap;
-		textBlock6.Foreground = new ImmutableSolidColorBrush(4284277222u);
+		textBlock6.Foreground = UiTheme.Brush(4284277222u);
 		textBlock6.Text = "Arming here does not start anything. The big button at the top - or its hotkey - begins the session, exactly as it does without these tools.";
 		((ISupportInitialize)textBlock6).EndInit();
 		((ISupportInitialize)stackPanel7).EndInit();
@@ -532,7 +532,7 @@ public class CaptureView : UserControl
 		context.PushParent(textBlock16);
 		TextBlock textBlock29 = textBlock16;
 		textBlock29.Classes.Add("label");
-		textBlock29.Foreground = new ImmutableSolidColorBrush(4294932224u);
+		textBlock29.Foreground = UiTheme.Brush(4294932224u);
 		textBlock29.TextWrapping = TextWrapping.Wrap;
 		StyledProperty<string?> textProperty4 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension15 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECaptureViewModel_002CUplink_002EPanel_002ELoopWarning_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -641,7 +641,7 @@ public class CaptureView : UserControl
 		TextBlock textBlock35 = textBlock16;
 		textBlock35.Classes.Add("value");
 		textBlock35.FontSize = 13.0;
-		textBlock35.Foreground = new ImmutableSolidColorBrush(4294932224u);
+		textBlock35.Foreground = UiTheme.Brush(4294932224u);
 		textBlock35.TextWrapping = TextWrapping.Wrap;
 		StyledProperty<string?> textProperty5 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension20 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECaptureViewModel_002CUplink_002EPanel_002EArmedText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());

@@ -114,7 +114,7 @@ public class RaceCardsView : UserControl
 		CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock7, textProperty, binding);
-		textBlock7.Foreground = new ImmutableSolidColorBrush(4284277222u);
+		textBlock7.Foreground = UiTheme.Brush(4284277222u);
 		textBlock7.FontSize = 24.0;
 		textBlock7.FontWeight = FontWeight.Bold;
 		textBlock7.VerticalAlignment = VerticalAlignment.Center;
@@ -131,7 +131,7 @@ public class RaceCardsView : UserControl
 		Grid.SetColumn(textBlock11, 1);
 		textBlock11.Classes.Add("value");
 		textBlock11.FontSize = 28.0;
-		textBlock11.Foreground = new ImmutableSolidColorBrush(4294932224u);
+		textBlock11.Foreground = UiTheme.Brush(4294932224u);
 		textBlock11.VerticalAlignment = VerticalAlignment.Center;
 		StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECoreLinkViewModel_002CUplink_002EPanel_002ECountdown_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -358,7 +358,7 @@ public class RaceCardsView : UserControl
 		children18.Add(ellipse);
 		ellipse2.Width = 7.0;
 		ellipse2.Height = 7.0;
-		ellipse2.Fill = new ImmutableSolidColorBrush(4284473504u);
+		ellipse2.Fill = UiTheme.Brush(4284473504u);
 		ellipse2.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)ellipse2).EndInit();
 		Controls children19 = stackPanel21.Children;

@@ -56,15 +56,15 @@ public class CoreSettingsView : UserControl
 		style.Selector = ((Selector?)null).OfType(typeof(TextBox)).Class("field");
 		Setter setter = new Setter();
 		setter.Property = TemplatedControl.BackgroundProperty;
-		setter.Value = new ImmutableSolidColorBrush(4279050532u);
+		setter.Value = UiTheme.Brush(4279050532u);
 		style.Add(setter);
 		Setter setter2 = new Setter();
 		setter2.Property = TemplatedControl.BorderBrushProperty;
-		setter2.Value = new ImmutableSolidColorBrush(4280517006u);
+		setter2.Value = UiTheme.Brush(4280517006u);
 		style.Add(setter2);
 		Setter setter3 = new Setter();
 		setter3.Property = TemplatedControl.ForegroundProperty;
-		setter3.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter3.Value = UiTheme.Brush(4293321950u);
 		style.Add(setter3);
 		Setter setter4 = new Setter();
 		setter4.Property = TemplatedControl.FontFamilyProperty;
@@ -446,7 +446,7 @@ public class CoreSettingsView : UserControl
 		children25.Add(ellipse);
 		ellipse2.Width = 7.0;
 		ellipse2.Height = 7.0;
-		ellipse2.Fill = new ImmutableSolidColorBrush(4285294942u);
+		ellipse2.Fill = UiTheme.Brush(4285294942u);
 		ellipse2.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)ellipse2).EndInit();
 		Controls children26 = stackPanel29.Children;
@@ -460,7 +460,7 @@ public class CoreSettingsView : UserControl
 		Ellipse ellipse7 = ellipse6;
 		ellipse7.Width = 7.0;
 		ellipse7.Height = 7.0;
-		ellipse7.Fill = new ImmutableSolidColorBrush(4284473504u);
+		ellipse7.Fill = UiTheme.Brush(4284473504u);
 		ellipse7.VerticalAlignment = VerticalAlignment.Center;
 		ellipse7.Margin = new Thickness(-13.0, 0.0, 0.0, 0.0);
 		StyledProperty<bool> isVisibleProperty4 = Visual.IsVisibleProperty;
@@ -481,7 +481,7 @@ public class CoreSettingsView : UserControl
 		Ellipse ellipse11 = ellipse6;
 		ellipse11.Width = 7.0;
 		ellipse11.Height = 7.0;
-		ellipse11.Fill = new ImmutableSolidColorBrush(4294926189u);
+		ellipse11.Fill = UiTheme.Brush(4294926189u);
 		ellipse11.VerticalAlignment = VerticalAlignment.Center;
 		ellipse11.Margin = new Thickness(-13.0, 0.0, 0.0, 0.0);
 		StyledProperty<bool> isVisibleProperty5 = Visual.IsVisibleProperty;
@@ -923,7 +923,7 @@ public class CoreSettingsView : UserControl
 		style2.Selector = ((Selector?)null).OfType(typeof(TextBlock));
 		Setter setter6 = new Setter();
 		setter6.Property = TextBlock.ForegroundProperty;
-		setter6.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter6.Value = UiTheme.Brush(4287663232u);
 		style2.Add(setter6);
 		styles2.Add(style2);
 		context.PopParent();

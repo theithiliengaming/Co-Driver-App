@@ -22,9 +22,9 @@ namespace Uplink.Panel.Views;
 /// </summary>
 public sealed class RoutesWindow : Window
 {
-	private static readonly IBrush DimBrush = new SolidColorBrush(Color.FromRgb(140, 160, 172));
+	private static readonly IBrush DimBrush = UiTheme.Brush(0xFF908C80u);
 
-	private static readonly IBrush WarnBrush = new SolidColorBrush(Color.FromRgb(255, 176, 32));
+	private static readonly IBrush WarnBrush = UiTheme.Brush(0xFFFF7700u);
 
 	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
 
@@ -120,7 +120,7 @@ public sealed class RoutesWindow : Window
 			Content = "Short marker labels",
 			IsChecked = _vm.Store.ShortLabels
 		};
-		ToolTip.SetTip(shortLabels, "On: each marker shows only its number and distance (2 · 900 m) above the icon, and the top banner shows the next point's name, heading and note. Off: name and details beside each marker.");
+		ToolTip.SetTip(shortLabels, "On: each marker shows only its number and distance (2·900m) above the icon, and the top banner shows the next point's name, heading and note. Off: name and details beside each marker.");
 		shortLabels.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 		{
 			_vm.Store.SetShortLabels(shortLabels.IsChecked == true);
@@ -406,7 +406,7 @@ public sealed class RoutesWindow : Window
 			VerticalAlignment = VerticalAlignment.Center,
 			HorizontalAlignment = HorizontalAlignment.Right,
 			Margin = new Thickness(0.0, 0.0, 6.0, 0.0),
-			Foreground = (point.Shown ? Brushes.White : DimBrush)
+			Foreground = (point.Shown ? UiTheme.Brush(0xFFE6E4DEu) : DimBrush)
 		}, col++);
 		Place(row, SmallButton("▲", "Move up", index > 0, (object? _, RoutedEventArgs _) =>
 		{

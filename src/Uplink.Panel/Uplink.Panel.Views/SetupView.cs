@@ -424,7 +424,7 @@ public class SetupView : UserControl
 		CompiledBindingExtension compiledBindingExtension9 = compiledBindingExtension8.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		XamlDynamicSetters._003C_003EXamlDynamicSetter_6(listBox4, compiledBindingExtension9);
-		listBox4.Background = new ImmutableSolidColorBrush(16777215u);
+		listBox4.Background = UiTheme.Brush(16777215u);
 		listBox4.BorderThickness = new Thickness(0.0, 0.0, 0.0, 0.0);
 		listBox4.Padding = new Thickness(0.0, 0.0, 0.0, 0.0);
 		DataTemplate dataTemplate;

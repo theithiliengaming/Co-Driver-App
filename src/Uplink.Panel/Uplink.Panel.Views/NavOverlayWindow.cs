@@ -43,6 +43,9 @@ public class NavOverlayWindow : Window
 	public NavOverlayWindow()
 	{
 		InitializeComponent();
+		// Over the game: always the dark look, whatever the panel's theme (UiTheme).
+		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+		Foreground = new ImmutableSolidColorBrush(4293321950u);
 		Opened += OnOpened;
 	}
 
@@ -311,7 +314,7 @@ public class NavOverlayWindow : Window
 		{
 			Background = ShadowBrush,
 			CornerRadius = new CornerRadius(3.0),
-			Padding = new Thickness(4.0, 0.0),
+			Padding = new Thickness(3.0, 0.0),
 			Opacity = target.Faded ? 0.4 : 1.0,
 			Child = new TextBlock
 			{

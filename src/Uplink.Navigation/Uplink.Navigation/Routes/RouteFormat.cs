@@ -14,11 +14,11 @@ public static class RouteFormat
 		return System.Math.Round(d).ToString("0", CultureInfo.InvariantCulture) + " km";
 	}
 
-	/// <summary>The short marker label: the point's number, then its distance ("2  ·  900 m").</summary>
+	/// <summary>The short marker label, kept tight: the point's number, then its distance ("2·900m", "3·2.1km").</summary>
 	public static string ShortLabel(int order, double? km)
 	{
-		var distance = ShortDistance(km);
+		var distance = ShortDistance(km).Replace(" ", "");
 		var number = order.ToString(CultureInfo.InvariantCulture);
-		return distance.Length == 0 ? number : number + "  ·  " + distance;
+		return distance.Length == 0 ? number : number + "·" + distance;
 	}
 }
