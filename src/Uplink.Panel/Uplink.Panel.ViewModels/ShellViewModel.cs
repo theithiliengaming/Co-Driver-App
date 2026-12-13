@@ -1359,7 +1359,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public RoutesViewModel CreateRoutesViewModel()
 	{
-		return new RoutesViewModel(Routes, () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map, () => (!_session.TryGetLatest(out PositionSample sample)) ? null : sample, (string what) =>
+		return new RoutesViewModel(Routes, () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map, () => (!_session.TryGetLatest(out PositionSample sample)) ? null : Nav.WithLocal(sample, out bool _), (string what) =>
 		{
 			_session.Messages.Add(MessageLevel.Warning, what);
 		})
