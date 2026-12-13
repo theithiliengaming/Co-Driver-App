@@ -205,8 +205,8 @@ public class NavOverlayWindow : Window
 	private void RouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route)
 	{
 		IBrush brush = BrushOf(route.Colour);
-		Control icon = RouteIconControl.Create(RouteIcons.Find(route.Icon), brush, IconEdgeBrush, 22.0);
-		Add(canvas, icon, x - 11.0, y - 11.0);
+		Control icon = RouteIconControl.Create(RouteIcons.Find(route.Icon), brush, IconEdgeBrush, 24.0);
+		Add(canvas, icon, x - 12.0, y - 12.0);
 		Border control = new Border
 		{
 			Background = ShadowBrush,
@@ -236,7 +236,7 @@ public class NavOverlayWindow : Window
 				}
 			}
 		};
-		Add(canvas, control, x + 11.0 + 4.0, y - 10.0);
+		Add(canvas, control, x + 12.0 + 4.0, y - 10.0);
 	}
 
 	private static IBrush BrushOf(string colour)

@@ -117,7 +117,7 @@ public sealed class RoutesWindow : Window
 		ScrollViewer right = new ScrollViewer
 		{
 			Content = _detail,
-			HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
+			HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
 		};
 		Grid.SetColumn(right, 1);
 		grid.Children.Add(right);
@@ -291,7 +291,7 @@ public sealed class RoutesWindow : Window
 	{
 		Grid row = new Grid
 		{
-			ColumnDefinitions = new ColumnDefinitions("34,30,30,30,*,150,130,70,34"),
+			ColumnDefinitions = new ColumnDefinitions("30,30,30,32,*,160,124,74,36"),
 			Margin = new Thickness(0.0, 1.0)
 		};
 		int col = 0;
@@ -317,7 +317,7 @@ public sealed class RoutesWindow : Window
 				_vm.Save(layer);
 			}
 		}), col++);
-		Control preview = RouteIconControl.Create(RouteIcons.Find(point.Icon), Brush(point.Colour), EdgeBrush, 20.0);
+		Control preview = RouteIconControl.Create(RouteIcons.Find(point.Icon), Brush(point.Colour), EdgeBrush, 24.0);
 		preview.VerticalAlignment = VerticalAlignment.Center;
 		preview.HorizontalAlignment = HorizontalAlignment.Center;
 		preview.Opacity = (point.Shown ? 1.0 : 0.4);

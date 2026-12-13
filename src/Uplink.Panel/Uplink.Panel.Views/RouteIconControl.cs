@@ -28,7 +28,7 @@ public static class RouteIconControl
 			canvas.Children.Add(new Path
 			{
 				Data = Geometry.Parse(icon.Symbol),
-				Stroke = edge,
+				Stroke = icon.SymbolOnShape ? edge : fill,
 				StrokeThickness = 1.7,
 				StrokeLineCap = PenLineCap.Round,
 				StrokeJoin = PenLineJoin.Round
