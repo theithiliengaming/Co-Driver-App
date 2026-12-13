@@ -18,7 +18,7 @@ and uses it to navigate, race the clock, and race other people in lobbies and ev
 | `website/` | Wix Velo code: racer sign-up and pairing strings, results, leaderboards, events, and a live radar embed. |
 | `maps/` | Core tracks. Each folder is one map, in PathFinder's map format (old tracks drop straight in). |
 | `assets/` | The HUD font atlases the OCR matches against, and the container / POI databases. |
-| `docs/` | `SETUP.md` (server + website), `CORE.md` (what the Core does and how), `ROADMAP.md` (what is next). |
+| `docs/` | `SETUP.md` (server + website), `CORE.md` (what the Core does and how), `ROUTES.md` (racers' own route layers), `ROADMAP.md` (what is next). |
 
 ## How the pieces fit
 
