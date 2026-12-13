@@ -38,6 +38,12 @@ public sealed class RouteStore
 	/// <summary>With <see cref="RouteFocus.NextAndNear"/>: points closer than this (km) are bright too.</summary>
 	public double FocusKm { get; private set; } = 4.0;
 
+	/// <summary>
+	/// Short marker labels: just the point's number and distance above its icon. The name, heading and
+	/// note go in the overlay's top banner instead.
+	/// </summary>
+	public bool ShortLabels { get; private set; }
+
 	/// <summary>Hotkey that moves the NEXT point on by one, e.g. "Ctrl+F11". Empty: none.</summary>
 	public string NextKey { get; private set; } = RouteHotkeys.DefaultNext;
 
@@ -231,6 +237,16 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	public void SetShortLabels(bool on)
+	{
+		lock (_gate)
+		{
+			ShortLabels = on;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
 	/// <summary>Sets the next / previous point hotkeys ("" turns one off). False, with the reason, when one is not a hotkey.</summary>
 	public bool SetKeys(string next, string previous, out string? problem)
 	{
@@ -275,6 +291,7 @@ public sealed class RouteStore
 				Focus = focus;
 			if (root.TryGetProperty("focusKm", out var fk) && fk.TryGetDouble(out var km) && double.IsFinite(km))
 				FocusKm = Math.Clamp(km, 0.5, 50.0);
+			ShortLabels = root.TryGetProperty("shortLabels", out var sl) && sl.ValueKind == JsonValueKind.True;
 			if (root.TryGetProperty("nextKey", out var nk) && nk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(nk.GetString(), out var next, out _))
 				NextKey = next;
 			if (root.TryGetProperty("previousKey", out var pk) && pk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(pk.GetString(), out var previous, out _))
@@ -300,6 +317,7 @@ public sealed class RouteStore
 				w.WriteBoolean("markIntoActive", MarkIntoActive);
 				w.WriteString("focus", Focus.ToString());
 				w.WriteNumber("focusKm", FocusKm);
+				w.WriteBoolean("shortLabels", ShortLabels);
 				w.WriteString("nextKey", NextKey);
 				w.WriteString("previousKey", PreviousKey);
 				w.WriteEndObject();

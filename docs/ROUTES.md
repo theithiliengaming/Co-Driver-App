@@ -34,6 +34,10 @@ never changed, and timing still uses only the track's gates.
      through any point (point 1 too, for a restart) puts it back in step. You can also step it by hand:
      **Ctrl+F11** for the next point, **Ctrl+Shift+F11** for the previous one. Both keys can be changed
      in My Routes, and the HUD shows what is next after each press. **Restart from 1** starts over.
+   * **Short marker labels** (My Routes ▸ *While driving*). Each marker shows only its number and
+     distance (`2  ·  900 m`) just above its icon, and faint points show only their number. The top
+     banner then always shows the next point's name, distance, heading and climb, and adds the note
+     from 1.5 km out. With short labels off, each marker has its name and details beside it.
    * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km
      out, in large type, like a co-driver's call. A point without a note shows no banner. The
      navigation card in the app always shows the next point and its distance.
@@ -84,7 +88,7 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
   Icon ids: `waypoint checkpoint wp-control wp-navigation start finish caution-1 caution-2 caution-3 hazard
   slow rocks steep cliff canyon mountain crest bump dip rough water jump left right flag`.
 * `routes/routes-settings.json` remembers the overlay layer, the mark-key switch, which points are bright
-  (`focus`, `focusKm`) and the step hotkeys (`nextKey`, `previousKey`).
+  (`focus`, `focusKm`), short labels (`shortLabels`) and the step hotkeys (`nextKey`, `previousKey`).
 * A track's `map.json` is refused on import with a pointer to the Maps page, and a route file is never
   read as a track.
 

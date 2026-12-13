@@ -76,6 +76,12 @@ public sealed class NavigationViewModel : ObservableObject
 	/// <summary>Which route points are bright while driving, and the "near" distance in km.</summary>
 	public Func<(RouteFocus Focus, double Km)> RouteFocusSetting { get; init; } = () => (RouteFocus.All, 0.0);
 
+	/// <summary>Whether route markers carry only their number and distance (details in the top banner).</summary>
+	public Func<bool> RouteShortLabelsSetting { get; init; } = () => false;
+
+	/// <summary>Short route marker labels are on (read by the overlay).</summary>
+	public bool RouteShortLabels { get; private set; }
+
 	/// <summary>The route layer's name for the navigation card, when one is drawn.</summary>
 	public Func<MapDefinition?, string?> RouteLabel { get; init; } = (MapDefinition? _) => null;
 
@@ -649,6 +655,7 @@ public sealed class NavigationViewModel : ObservableObject
 		}
 		RouteNext = _routeProgress.Update(ordered);
 		RouteFinished = _routeProgress.Finished;
+		RouteShortLabels = RouteShortLabelsSetting();
 		(RouteFocus focus, double focusKm) = RouteFocusSetting();
 		string nextId = RouteNext?.Target.Point.Id;
 		foreach (NavTargetViewModel target in Targets)

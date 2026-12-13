@@ -20,7 +20,7 @@ public static class RoutesPreview
 	private static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
 
 	/// <summary>
-	/// `--overlay-preview`: the navigation overlay over a made-up scene, with route markers and the NEXT
+	/// `--overlay-preview`: the navigation overlay over a made-up scene, with short route labels and the NEXT
 	/// banner showing a note, so the drawing can be checked without the game.
 	/// </summary>
 	public static void ShowOverlay(Window? owner)
@@ -89,6 +89,7 @@ public static class RoutesPreview
 				Route = route[i]
 			};
 			vm.Fix = places[i].Fix;
+			vm.StraightKm = new double[5] { 2.4, 0.9, 2.1, 4.8, 6.2 }[i];
 			// As while driving with "Next + points within 4 km": point 2 is next, 3 is near, the rest faint.
 			vm.IsNext = i == 1;
 			vm.Faded = i != 1 && i != 2;
@@ -118,7 +119,7 @@ public static class RoutesPreview
 		RouteNext next = new RouteNext(route[1], 0.9, 2, route.Count, route[2], Approaching: true);
 		Avalonia.Threading.DispatcherTimer.RunOnce(() =>
 		{
-			overlay.Draw(targets, next);
+			overlay.Draw(targets, next, shortLabels: true);
 		}, TimeSpan.FromSeconds(1.0));
 	}
 

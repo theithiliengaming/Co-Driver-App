@@ -333,7 +333,7 @@ public class MainWindow : Window
 		}
 		_overlay.Opacity = shell.CurrentSettings.NavOverlayOpacity;
 		_overlay.Track(shell.GameRect);
-		_overlay.Draw(shell.Nav.Targets, shell.Nav.RouteNext);
+		_overlay.Draw(shell.Nav.Targets, shell.Nav.RouteNext, shell.Nav.RouteShortLabels);
 	}
 
 	private void OnClosing(object? sender, WindowClosingEventArgs e)

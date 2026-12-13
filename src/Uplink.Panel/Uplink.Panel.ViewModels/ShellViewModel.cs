@@ -1262,6 +1262,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			Route = (MapDefinition? map) => RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
 			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
 			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
+			RouteShortLabelsSetting = () => Routes.ShortLabels,
 			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
 		};
 		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(Mode);

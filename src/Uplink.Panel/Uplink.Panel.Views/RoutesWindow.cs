@@ -115,10 +115,21 @@ public sealed class RoutesWindow : Window
 		left.Children.Add(Heading("WHILE DRIVING"));
 		left.Children.Add(Hint("Bright points stand out; the rest of the route is drawn faint."));
 		left.Children.Add(FocusChoice());
+		CheckBox shortLabels = new CheckBox
+		{
+			Content = "Short marker labels",
+			IsChecked = _vm.Store.ShortLabels
+		};
+		ToolTip.SetTip(shortLabels, "On: each marker shows only its number and distance (2 · 900 m) above the icon, and the top banner shows the next point's name, heading and note. Off: name and details beside each marker.");
+		shortLabels.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			_vm.Store.SetShortLabels(shortLabels.IsChecked == true);
+		};
+		left.Children.Add(shortLabels);
 		left.Children.Add(Hint("Step the NEXT point by hand (it also moves on by itself as you pass each point):"));
 		left.Children.Add(KeyBox("Next point", _vm.Store.NextKey, next: true));
 		left.Children.Add(KeyBox("Previous point", _vm.Store.PreviousKey, next: false));
-		left.Children.Add(Hint("A point's note shows at the top of the overlay from 1.5 km out. Points without a note show no banner."));
+		left.Children.Add(Hint("A point's note shows at the top of the overlay from 1.5 km out. With full labels, points without a note show no banner; with short labels the banner always shows the next point's details."));
 		Grid.SetColumn(left, 0);
 		grid.Children.Add(left);
 		ScrollViewer right = new ScrollViewer

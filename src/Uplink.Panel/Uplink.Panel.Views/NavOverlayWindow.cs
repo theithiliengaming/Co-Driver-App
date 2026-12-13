@@ -74,12 +74,19 @@ public class NavOverlayWindow : Window
 
 	public void Draw(IReadOnlyList<NavTargetViewModel> targets)
 	{
-		Draw(targets, null);
+		Draw(targets, null, shortLabels: false);
 	}
 
-	/// <summary>Draws the markers, and the route banner (next point, its note) when <paramref name="next"/> is given.</summary>
-	public void Draw(IReadOnlyList<NavTargetViewModel> targets, RouteNext? next)
+	private bool _shortLabels;
+
+	/// <summary>
+	/// Draws the markers, and the route banner when <paramref name="next"/> is given. With
+	/// <paramref name="shortLabels"/>, route markers show only their number and distance, and the banner
+	/// carries the next point's details all the time (its note still only when close).
+	/// </summary>
+	public void Draw(IReadOnlyList<NavTargetViewModel> targets, RouteNext? next, bool shortLabels)
 	{
+		_shortLabels = shortLabels;
 		Canvas canvas = this.FindControl<Canvas>("MarkerCanvas");
 		if (canvas == null)
 		{
@@ -92,7 +99,7 @@ public class NavOverlayWindow : Window
 		{
 			return;
 		}
-		if (next != null && next.Approaching && next.Target.Note.Length > 0)
+		if (next != null && (shortLabels || (next.Approaching && next.Target.Note.Length > 0)))
 		{
 			RouteBanner(canvas, num / 2.0, num2 * 0.035, next, targets);
 		}
@@ -216,6 +223,11 @@ public class NavOverlayWindow : Window
 	{
 		IBrush brush = BrushOf(route.Colour);
 		Control icon = RouteIconControl.Create(RouteIcons.Find(route.Icon), brush, IconEdgeBrush, 24.0);
+		if (_shortLabels)
+		{
+			ShortRouteMarker(canvas, x, y, target, route, brush, icon);
+			return;
+		}
 		if (target.Faded)
 		{
 			// Upcoming but not next: a faint icon and name only, so the next point stands out.
@@ -272,6 +284,46 @@ public class NavOverlayWindow : Window
 			}
 		};
 		Add(canvas, control, x + (target.IsNext ? 18.0 : 12.0) + 4.0, y - 10.0);
+	}
+
+	/// <summary>Short label: the icon, with "number · distance" just above it.</summary>
+	private void ShortRouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route, IBrush brush, Control icon)
+	{
+		double half = 12.0;
+		if (target.Faded)
+		{
+			icon.Opacity = 0.3;
+		}
+		else if (target.IsNext)
+		{
+			half = 18.0;
+			Add(canvas, new Ellipse
+			{
+				Width = 36.0,
+				Height = 36.0,
+				Stroke = brush,
+				StrokeThickness = 2.0,
+				Fill = ShadowBrush
+			}, x - 18.0, y - 18.0);
+		}
+		Add(canvas, icon, x - 12.0, y - 12.0);
+		Border label = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(3.0),
+			Padding = new Thickness(4.0, 0.0),
+			Opacity = target.Faded ? 0.4 : 1.0,
+			Child = new TextBlock
+			{
+				Text = target.Faded ? route.Order.ToString(System.Globalization.CultureInfo.InvariantCulture) : RouteFormat.ShortLabel(route.Order, target.StraightKm),
+				Foreground = target.Faded ? LabelBrush : brush,
+				FontSize = 11.0,
+				FontWeight = FontWeight.Bold,
+				FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace")
+			}
+		};
+		label.Measure(Size.Infinity);
+		Add(canvas, label, x - label.DesiredSize.Width * _scale / 2.0, y - half - 2.0 - label.DesiredSize.Height * _scale);
 	}
 
 	/// <summary>
