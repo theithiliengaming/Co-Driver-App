@@ -970,6 +970,13 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
+			if (array.Contains("--from-places-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.ShowFromPlaces(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
 			if (array.Contains("--overlay-preview"))
 			{
 				Dispatcher.UIThread.Post(() =>

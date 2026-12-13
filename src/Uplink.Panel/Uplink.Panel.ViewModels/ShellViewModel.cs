@@ -1364,7 +1364,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			_session.Messages.Add(MessageLevel.Warning, what);
 		})
 		{
-			ResetProgress = Nav.ResetRouteProgress
+			ResetProgress = Nav.ResetRouteProgress,
+			SavedPlaces = () => Points.All,
+			Tracks = () => _library.MapsFor(Core.RaceGroup),
+			Frames = () => _frames
 		};
 	}
 

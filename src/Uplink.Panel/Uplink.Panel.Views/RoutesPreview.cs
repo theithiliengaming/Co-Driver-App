@@ -19,6 +19,52 @@ public static class RoutesPreview
 {
 	private static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
 
+	/// <summary>`--from-places-preview`: the "New route from places" window over made-up saved places.</summary>
+	public static void ShowFromPlaces(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-routes-preview-places");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		MapDefinition track = null;
+		string mapFile = Path.Combine(AppContext.BaseDirectory, "maps", "daymar", "map.json");
+		if (File.Exists(mapFile) && MapFile.TryRead(mapFile, out MapDefinition map, out string _))
+		{
+			track = map;
+		}
+		string daymar = track?.Frame.Container ?? "OOC_Stanton_2b_Daymar";
+		DateTime t0 = new DateTime(2026, 12, 10, 19, 0, 0, DateTimeKind.Utc);
+		List<NavPoint> places = new List<NavPoint>
+		{
+			new NavPoint { Id = "p1", Name = "Start - Shubin north gate", Frame = NavFrame.Local, Container = daymar, X = 126, Y = -149, Z = 221, SavedUtc = t0 },
+			new NavPoint { Id = "p2", Name = "Rock garden", Comment = "stay left of the boulder", Kind = NavPointKind.Caution, Frame = NavFrame.Local, Container = daymar, X = 140, Y = -140, Z = 215, SavedUtc = t0.AddMinutes(6) },
+			new NavPoint { Id = "p3", Name = "Canyon drop", Frame = NavFrame.Local, Container = daymar, X = 160, Y = -128, Z = 205, SavedUtc = t0.AddMinutes(11) },
+			new NavPoint { Id = "p4", Name = "Wreck on Cellin", Frame = NavFrame.Local, Container = "OOC_Stanton_2a_Cellin", X = 1, Y = 2, Z = 3, SavedUtc = t0.AddMinutes(20) },
+			new NavPoint { Id = "p5", Name = "Eager Flats approach", Frame = NavFrame.Local, Container = daymar, X = 198, Y = -106, Z = 191, SavedUtc = t0.AddMinutes(25) }
+		};
+		RoutesViewModel vm = new RoutesViewModel(store, () => track, () => null, (string _) =>
+		{
+		})
+		{
+			SavedPlaces = () => places,
+			Tracks = () => (track == null) ? Array.Empty<MapDefinition>() : new MapDefinition[1] { track }
+		};
+		RouteFromPlacesWindow window = new RouteFromPlacesWindow(vm, null, (RouteLayer _) =>
+		{
+		});
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+	}
+
 	/// <summary>
 	/// `--overlay-preview`: the navigation overlay over a made-up scene, with short route labels and the NEXT
 	/// banner showing a note, so the drawing can be checked without the game.

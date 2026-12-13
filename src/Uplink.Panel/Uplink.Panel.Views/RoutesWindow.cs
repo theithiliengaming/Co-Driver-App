@@ -111,6 +111,13 @@ public sealed class RoutesWindow : Window
 			_ = ImportAsync();
 		}));
 		left.Children.Add(buttons);
+		Button fromPlaces = MakeButton("New route from places…", (object? _, RoutedEventArgs _) =>
+		{
+			OpenFromPlaces(null);
+		});
+		fromPlaces.HorizontalAlignment = HorizontalAlignment.Stretch;
+		ToolTip.SetTip(fromPlaces, "Make a route from your saved places, or from a places file (PathFinder's nav-points.json): pick the track, tick the places, set their order.");
+		left.Children.Add(fromPlaces);
 		left.Children.Add(_status);
 		left.Children.Add(Heading("WHILE DRIVING"));
 		left.Children.Add(Hint("Bright points stand out; the rest of the route is drawn faint."));
@@ -220,6 +227,17 @@ public sealed class RoutesWindow : Window
 		});
 		Place(row, box, 1);
 		return row;
+	}
+
+	private void OpenFromPlaces(RouteLayer? into)
+	{
+		RouteFromPlacesWindow window = new RouteFromPlacesWindow(_vm, into, (RouteLayer made) =>
+		{
+			_selected = made.Id;
+			Say(((into == null) ? "'" + made.Name + "' made from places - " : "places added - ") + made.Points.Count + " points. Set icons, colours and notes below.");
+			Redraw();
+		});
+		window.ShowDialog(this);
 	}
 
 	private void OnStoreChanged()
@@ -347,6 +365,10 @@ public sealed class RoutesWindow : Window
 		actions.Children.Add(MakeButton("Mark here now", (object? _, RoutedEventArgs _) =>
 		{
 			Say(_vm.MarkInto(layer, newName.Text));
+		}));
+		actions.Children.Add(MakeButton("Add places…", (object? _, RoutedEventArgs _) =>
+		{
+			OpenFromPlaces(layer);
 		}));
 		actions.Children.Add(MakeButton("Show all", (object? _, RoutedEventArgs _) =>
 		{

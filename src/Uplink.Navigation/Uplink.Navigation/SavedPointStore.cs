@@ -136,8 +136,46 @@ public sealed class SavedPointStore
 	{
 		added = 0;
 		updated = 0;
-		skipped = 0;
-		List<NavPoint> incoming = new List<NavPoint>();
+		if (!TryRead(json, out List<NavPoint> incoming, out skipped, out error))
+		{
+			return false;
+		}
+		lock (_gate)
+		{
+			foreach (NavPoint point in incoming)
+			{
+				int at = _points.FindIndex((NavPoint p) => p.Id == point.Id);
+				if (at < 0)
+				{
+					_points.Add(point);
+					added++;
+				}
+				else if (point.SavedUtc > _points[at].SavedUtc)
+				{
+					_points[at] = point;
+					updated++;
+				}
+				else
+				{
+					skipped++;
+				}
+			}
+			if (added == 0 && updated == 0)
+			{
+				error = null;
+				return true;
+			}
+			return Flush(out error);
+		}
+	}
+
+	/// <summary>Reads the places in a saved-places file (PathFinder's or Uplink's nav-points.json) without keeping them.</summary>
+	public static bool TryRead(string json, out List<NavPoint> incoming, out int unreadable, out string? error)
+	{
+		incoming = new List<NavPoint>();
+		unreadable = 0;
+		error = null;
+		int skipped = 0;
 		try
 		{
 			using (JsonDocument doc = JsonDocument.Parse(json))
@@ -172,38 +210,13 @@ public sealed class SavedPointStore
 			error = "not a saved-places file: " + ex.Message;
 			return false;
 		}
+		unreadable = skipped;
 		if (incoming.Count == 0)
 		{
 			error = "no readable places in that file";
 			return false;
 		}
-		lock (_gate)
-		{
-			foreach (NavPoint point in incoming)
-			{
-				int at = _points.FindIndex((NavPoint p) => p.Id == point.Id);
-				if (at < 0)
-				{
-					_points.Add(point);
-					added++;
-				}
-				else if (point.SavedUtc > _points[at].SavedUtc)
-				{
-					_points[at] = point;
-					updated++;
-				}
-				else
-				{
-					skipped++;
-				}
-			}
-			if (added == 0 && updated == 0)
-			{
-				error = null;
-				return true;
-			}
-			return Flush(out error);
-		}
+		return true;
 	}
 
 	public static string NewId()
