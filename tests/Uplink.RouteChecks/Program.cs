@@ -1,0 +1,205 @@
+// Checks for My Routes: run with `dotnet run --project tests/Uplink.RouteChecks`. Exit code 1 on any failure.
+using System.Text;
+using Uplink.Contracts;
+using Uplink.Navigation;
+
+var failures = 0;
+var checks = 0;
+void Check(bool ok, string what)
+{
+	checks++;
+	if (!ok) failures++;
+	Console.WriteLine((ok ? "  ok   " : "  FAIL ") + what);
+}
+
+const string Daymar = "OOC_Stanton_2b_Daymar";
+var daymarId = Guid.Parse("63e9c66c-81e9-47fd-9b51-a89e0d4e7d00");
+
+PositionSample At(double x, double y, double z, string container = Daymar) => new()
+{
+	TimestampUtc = new DateTime(2026, 12, 13, 1, 0, 0, DateTimeKind.Utc),
+	Global = new Vec3(1, 2, 3),
+	Local = new Vec3(x, y, z),
+	ContainerClassification = container,
+};
+
+// Marking
+var layer = new RouteLayer { Name = "My Daymar line", ForMapId = daymarId, ForMapName = "Daymar" };
+Check(layer.TryMark(At(200.5, -104.9, 190.1), "Rock garden", out var p1, out _) && p1!.Name == "Rock garden", "marks a named point");
+Check(layer.Container == Daymar, "the first mark sets the route's container");
+Check(layer.TryMark(At(201, -105, 190), null, out var p2, out _) && p2!.Name == "Point 2", "an unnamed mark gets a number");
+Check(!layer.TryMark(At(1, 2, 3, "OOC_Stanton_2a_Cellin"), null, out _, out var elsewhere) && elsewhere!.Contains("Cellin"), "refuses a mark on another moon");
+Check(!layer.TryMark(new PositionSample { TimestampUtc = DateTime.UtcNow, Global = new Vec3(1, 2, 3) }, null, out _, out _), "refuses a mark without a local position");
+Check(!layer.TryMark(null, null, out _, out _), "refuses a mark with no position");
+layer.TryMark(At(202, -106, 191), "Cliff edge", out var p3, out _);
+p3!.Icon = "cliff";
+p3.Colour = "#FF4D4D";
+Check(layer.Points.Select(p => p.Id).Distinct().Count() == 3, "point ids are unique");
+
+// Order
+Check(layer.Move(p3.Id, -1) && layer.IndexOf(p3.Id) == 1, "moves a point up");
+Check(!layer.Move(p1!.Id, -1), "the first point cannot move up");
+Check(layer.Move(p1.Id, 5) && layer.IndexOf(p1.Id) == 2, "moving past the end stops at the end");
+Check(layer.Remove(p2!.Id) && layer.Points.Count == 2, "deletes a point");
+var p4Id = layer.NewPointId();
+Check(layer.Points.All(p => p.Id != p4Id), "a new id after a delete is not reused");
+
+// File round trip
+p1.Note = "stay left of the boulder";
+p1.Shown = false;
+var bytes = RouteFile.Write(layer);
+var text = Encoding.UTF8.GetString(bytes);
+Check(text.Contains("\"kind\": \"route-layer\"") && text.Contains("\"localKm\""), "writes a map.json-shaped route file");
+Check(RouteFile.TryRead(bytes, out var back, out var problem), "reads its own file back" + (problem is null ? "" : ": " + problem));
+Check(back!.Id == layer.Id && back.Name == layer.Name && back.ForMapId == daymarId && back.Container == Daymar, "keeps id, name, track and container");
+Check(back.Points.Select(p => p.Id).SequenceEqual(layer.Points.Select(p => p.Id)), "keeps the order");
+var b3 = back.Points.First(p => p.Id == p3.Id);
+Check(b3.Icon == "cliff" && b3.Colour == "#FF4D4D" && b3.X == 202 && b3.Z == 191, "keeps icon, colour and position");
+var b1 = back.Points.First(p => p.Id == p1.Id);
+Check(!b1.Shown && b1.Note == "stay left of the boulder", "keeps on/off and the note");
+
+// Bad files
+Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes("{}"), out _, out _), "refuses an empty object");
+var mapJson = File.Exists("maps/daymar/map.json") ? File.ReadAllBytes("maps/daymar/map.json") : Encoding.UTF8.GetBytes("{\"formatVersion\":1,\"kind\":\"body\"}");
+Check(!RouteFile.TryRead(mapJson, out _, out var notRoute) && notRoute!.Contains("track"), "a track's map.json is refused with a pointer to the Maps page");
+Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes(text.Replace("\"localKm\": [", "\"localKm\": [\"x\",")), out _, out _), "refuses a point without three numbers");
+var loose = text.Replace("\"icon\": \"cliff\"", "\"icon\": \"spaceship\"").Replace("#FF4D4D", "purple");
+Check(RouteFile.TryRead(Encoding.UTF8.GetBytes(loose), out var looseBack, out _) && looseBack!.Points.First(p => p.Id == p3.Id) is { Icon: "waypoint", Colour: RouteColours.Default }, "an unknown icon or colour falls back to the default");
+Check(RouteColours.Normalise("ffb020") == "#FFB020" && RouteColours.Normalise("#12345") == null, "colour checks");
+Check(RouteFile.FileNameFor(layer) == "my-daymar-line.route.json", "export file name");
+
+// Overlay targets
+var targets = RouteTargets.From(layer);
+Check(targets.Count == 1 && targets[0].Order == 1 && targets[0].Point.Name == "1. Cliff edge", "only shown points are targets, numbered in route order");
+Check(targets[0].Point.Frame == NavFrame.Local && targets[0].Point.Container == Daymar && RouteTargets.IsFromRoute(targets[0].Point), "targets are local to the route's container");
+layer.Shown = false;
+Check(RouteTargets.From(layer).Count == 0, "a hidden layer draws nothing");
+layer.Shown = true;
+MapDefinition Map(Guid id, string name, string container) => new()
+{
+	Id = id, Name = name, Location = "Stanton", Frame = new MapFrame(container, 2), CentreKm = [0, 0, 0], RangeKm = 320,
+	Models = Array.Empty<MapModel>(), Points = Array.Empty<MapPoint>(),
+};
+var daymarMap = Map(daymarId, "Daymar", Daymar);
+var otherMap = Map(Guid.NewGuid(), "Cellin loop", "OOC_Stanton_2a_Cellin");
+var sameMoon = Map(Guid.NewGuid(), "Daymar copy", Daymar);
+Check(RouteTargets.AppliesTo(layer, daymarMap) && RouteTargets.AppliesTo(layer, sameMoon) && !RouteTargets.AppliesTo(layer, otherMap), "a layer goes with its track or moon only");
+
+// Store
+var folder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
+var store = new RouteStore(folder);
+store.Load();
+var changes = 0;
+store.Changed += () => changes++;
+Check(store.All.Count == 0, "a new store is empty");
+Check(store.Save(layer, out _) && File.Exists(Path.Combine(folder, layer.Id.ToString("N") + RouteFile.Extension)), "saves a route file");
+store.SetActive(layer.Id);
+Check(store.Active?.Id == layer.Id && store.ActiveTargets.Count == 1, "sets the active layer and its targets");
+store.SetMarkIntoActive(false);
+var again = new RouteStore(folder);
+again.Load();
+Check(again.All.Count == 1 && again.ActiveId == layer.Id && !again.MarkIntoActive, "remembers routes, the active layer and the mark setting");
+var made = again.Create("Second line", daymarId, "Daymar", Daymar);
+Check(again.All.Count == 2 && again.Find(made.Id) != null, "creates a route");
+Check(again.TryImport(bytes, out var imported, out var replaced, out _) && replaced && imported!.Id == layer.Id && again.All.Count == 2, "importing the same route replaces it");
+var copy = RouteFile.Write(new RouteLayer { Name = "Friend's line", Container = Daymar });
+Check(again.TryImport(copy, out _, out var replaced2, out _) && !replaced2 && again.All.Count == 3, "importing another route adds it");
+Check(again.Delete(layer.Id, out _) && again.Active == null && again.All.Count == 2, "deleting the active route clears the overlay");
+File.WriteAllText(Path.Combine(folder, "broken" + RouteFile.Extension), "{ nope");
+again.Load();
+Check(again.All.Count == 2 && again.LoadProblems.Count == 1, "a broken file is reported, the rest load");
+Check(changes > 0, "the store reports changes");
+Directory.Delete(folder, recursive: true);
+
+// Icons
+Check(RouteIcons.All.Select(i => i.Id).Distinct().Count() == RouteIcons.All.Count && RouteIcons.Find("nope").Id == RouteIcons.Default, "icon ids are unique and unknown ones fall back");
+
+Check(RouteIcons.All.All(i => RouteIcons.Groups.Contains(i.Group)) && RouteIcons.Groups.All(g => RouteIcons.InGroup(g).Any()), "every icon is in a listed group, and no group is empty");
+Check(RouteIcons.All.All(i => i.Shape != null || i.Line != null), "every icon draws something");
+Check(RouteIcons.All.All(i => i.SuggestedColour == null || RouteColours.Normalise(i.SuggestedColour) != null), "suggested colours are colours");
+var wp = RouteIcons.Find("waypoint");
+var d3 = RouteIcons.Find("caution-3");
+var nav = RouteIcons.Find("wp-navigation");
+Check(RouteIcons.ColourAfterChange(RouteColours.Default, wp, d3) == "#FF4D4D", "a default-coloured point takes the new icon's colour");
+Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, nav) == "#FF6BD6", "a point still in the old icon's colour takes the new one's");
+Check(RouteIcons.ColourAfterChange("#5BE37D", d3, nav) == "#5BE37D", "a colour the racer chose is kept");
+Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, wp) == RouteColours.Default, "back to a plain icon, back to the default colour");
+Check(RouteIcons.Find("caution-2").Shape!.Split('M').Length - 1 == 4, "caution 2 is two marks (bar and dot each)");
+var fiaLayer = new RouteLayer { Name = "FIA", Container = Daymar };
+fiaLayer.Points.Add(new RoutePoint { Id = "p1", Icon = "canyon", Colour = "#FFE45C" });
+Check(RouteFile.TryRead(RouteFile.Write(fiaLayer), out var fiaBack, out _) && fiaBack!.Points[0].Icon == "canyon", "new icons survive a save");
+
+// Following the route: next point and its note
+var run = new RouteLayer { Name = "Run", Container = Daymar };
+for (var i = 1; i <= 4; i++) run.Points.Add(new RoutePoint { Id = "p" + i, Name = "P" + i, Note = i == 2 ? "brake before the lip" : "" });
+var runTargets = RouteTargets.From(run);
+List<(RouteTarget, double?)> At4(params double?[] km) => runTargets.Select((t, i) => (t, km[i])).ToList();
+var progress = new RouteProgress();
+var n = progress.Update(At4(3.0, 9.0, 15.0, 20.0));
+Check(n != null && n.Target.Name == "P1" && n.Position == 1 && n.Count == 4 && !n.Approaching && n.Then?.Name == "P2", "before the start the next point is the first");
+n = progress.Update(At4(0.05, 6.0, 12.0, 18.0));
+Check(n?.Target.Name == "P2", "passing point 1 moves on to point 2");
+n = progress.Update(At4(0.5, 1.2, 8.0, 15.0));
+Check(n?.Target.Name == "P2" && n.Approaching && n.Target.Note == "brake before the lip", "coming up to point 2 shows its note");
+n = progress.Update(At4(5.0, 4.0, 0.02, 3.0));
+Check(n?.Target.Name == "P4" && n.Then == null, "skipping point 2 and passing 3 goes on to 4");
+n = progress.Update(At4(20.0, 15.0, 3.0, 0.01));
+Check(n == null && progress.Finished, "passing the last point finishes the route");
+n = progress.Update(At4(0.03, 9.0, 15.0, 20.0));
+Check(n?.Target.Name == "P2", "back at point 1 (a restart) starts over");
+run.Points.Insert(1, new RoutePoint { Id = "p9", Name = "New" });
+runTargets = RouteTargets.From(run);
+n = progress.Update(runTargets.Select(t => (t, (double?)50.0)).ToList());
+Check(n?.Target.Name == "New", "a point added after the last passed one becomes the next");
+progress.Reset();
+n = progress.Update(runTargets.Select(t => (t, (double?)null)).ToList());
+Check(n?.Target.Name == "P1" && !n.Approaching, "reset starts from the first; no distance, no note yet");
+
+// Stepping by hand (hotkeys)
+var stepping = new RouteProgress();
+var five = new RouteLayer { Name = "Five", Container = Daymar };
+for (var i = 1; i <= 5; i++) five.Points.Add(new RoutePoint { Id = "s" + i, Name = "S" + i });
+var fiveTargets = RouteTargets.From(five);
+List<(RouteTarget, double?)> At5(params double?[] km) => fiveTargets.Select((t, i) => (t, km[i])).ToList();
+stepping.Update(At5(1, 2, 3, 4, 5));
+Check(stepping.Step(1) && stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S2", "the next-point key moves on by one");
+Check(stepping.Step(2) && stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S4", "and again");
+Check(stepping.Step(-1) && stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S3", "the previous-point key moves back");
+Check(!stepping.Step(-5) || stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S1", "stepping back stops at the first point");
+stepping.Step(1);
+Check(stepping.Update(At5(0.01, 2, 3, 4, 5))?.Target.Name == "S2", "sitting at point 1 after a step does not undo the step");
+stepping.Update(At5(0.5, 2, 3, 4, 5));
+Check(stepping.Update(At5(0.01, 2, 3, 4, 5))?.Target.Name == "S2", "leaving and coming back to point 1 counts as passing it again");
+
+// Hotkeys
+Check(RouteHotkeys.TryNormalise("ctrl + shift + f11", out var hk, out _) && hk == "Ctrl+Shift+F11", "hotkeys are written the standard way");
+Check(RouteHotkeys.Split("Ctrl+Shift+F11") == ("F11", "Control,Shift"), "hotkeys split into key and modifiers");
+Check(RouteHotkeys.TryNormalise("F11", out var bare, out _) && bare == "F11", "an F-key alone is allowed");
+Check(!RouteHotkeys.TryNormalise("N", out _, out _), "a bare letter is refused (typing in chat)");
+Check(!RouteHotkeys.TryNormalise("Ctrl+Banana", out _, out _) && !RouteHotkeys.TryNormalise("Hyper+F2", out _, out _), "unknown keys and modifiers are refused");
+Check(RouteHotkeys.TryNormalise("", out var none, out _) && none == "", "empty turns a hotkey off");
+var keyFolder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
+var keyStore = new RouteStore(keyFolder);
+keyStore.Load();
+Check(keyStore.NextKey == RouteHotkeys.DefaultNext && keyStore.Focus == RouteFocus.NextAndNear && keyStore.FocusKm == 4.0, "defaults: Ctrl+F11 / Ctrl+Shift+F11, next and within 4 km bright");
+Check(!keyStore.SetKeys("Ctrl+F2", "ctrl+f2", out _), "next and previous cannot share a key");
+Check(keyStore.SetKeys("Alt+N", "Alt+P", out _), "keys can be changed");
+keyStore.SetFocus(RouteFocus.NextOnly, 3);
+var keyAgain = new RouteStore(keyFolder);
+keyAgain.Load();
+Check(keyAgain.NextKey == "Alt+N" && keyAgain.PreviousKey == "Alt+P" && keyAgain.Focus == RouteFocus.NextOnly && keyAgain.FocusKm == 3, "keys and focus are remembered");
+Check(!keyAgain.ShortLabels, "full marker labels by default");
+keyAgain.SetShortLabels(true);
+var keyThird = new RouteStore(keyFolder);
+keyThird.Load();
+Check(keyThird.ShortLabels, "the short-labels choice is remembered");
+Directory.Delete(keyFolder, recursive: true);
+
+// Short labels
+Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
+Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");
+Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel(2, null) == "2", "no distance yet: just the number");
+Check(RouteFormat.ShortLabel(2, 0.9) == "2·900m" && RouteFormat.ShortLabel(3, 2.14) == "3·2.1km", "short label is number and distance, tight");
+
+Console.WriteLine($"{checks - failures} of {checks} route checks passed");
+return failures == 0 ? 0 : 1;

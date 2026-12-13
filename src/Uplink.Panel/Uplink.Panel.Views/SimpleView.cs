@@ -417,8 +417,8 @@ public class SimpleView : UserControl
 		context.PushParent(border4);
 		Border border9 = border4;
 		Grid.SetRow(border9, 1);
-		border9.Background = new ImmutableSolidColorBrush(4278652946u);
-		border9.BorderBrush = new ImmutableSolidColorBrush(4279385927u);
+		border9.Background = UiTheme.Brush(4278652946u);
+		border9.BorderBrush = UiTheme.Brush(4279385927u);
 		border9.BorderThickness = new Thickness(0.0, 1.0, 0.0, 1.0);
 		UniformGrid uniformGrid2;
 		UniformGrid uniformGrid = (uniformGrid2 = new UniformGrid());
@@ -545,7 +545,7 @@ public class SimpleView : UserControl
 		Grid.SetColumn(textBlock27, 1);
 		textBlock27.FontSize = 14.0;
 		textBlock27.FontWeight = FontWeight.DemiBold;
-		textBlock27.Foreground = new ImmutableSolidColorBrush(4293321950u);
+		textBlock27.Foreground = UiTheme.Brush(4293321950u);
 		StyledProperty<string?> textProperty6 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension33 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002ESimpleModeName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -681,7 +681,7 @@ public class SimpleView : UserControl
 		textBlock39.FontSize = 11.0;
 		textBlock39.FontWeight = FontWeight.Bold;
 		textBlock39.LetterSpacing = 1.0;
-		textBlock39.Foreground = new ImmutableSolidColorBrush(4294938957u);
+		textBlock39.Foreground = UiTheme.Brush(4294938957u);
 		textBlock39.VerticalAlignment = VerticalAlignment.Center;
 		context.PopParent();
 		((ISupportInitialize)textBlock38).EndInit();
@@ -1133,7 +1133,7 @@ public class SimpleView : UserControl
 		children52.Add(textBlock64);
 		textBlock65.FontSize = 12.5;
 		textBlock65.FontWeight = FontWeight.DemiBold;
-		textBlock65.Foreground = new ImmutableSolidColorBrush(4293321950u);
+		textBlock65.Foreground = UiTheme.Brush(4293321950u);
 		textBlock65.Text = "Game HUD";
 		((ISupportInitialize)textBlock65).EndInit();
 		Controls children53 = stackPanel47.Children;
@@ -1205,7 +1205,7 @@ public class SimpleView : UserControl
 		children57.Add(textBlock68);
 		textBlock69.FontSize = 12.5;
 		textBlock69.FontWeight = FontWeight.DemiBold;
-		textBlock69.Foreground = new ImmutableSolidColorBrush(4293321950u);
+		textBlock69.Foreground = UiTheme.Brush(4293321950u);
 		textBlock69.Text = "Game Overlay";
 		((ISupportInitialize)textBlock69).EndInit();
 		Controls children58 = stackPanel49.Children;

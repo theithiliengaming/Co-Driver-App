@@ -57,7 +57,7 @@ public class MapEditorWindow : Window
 		P_1.MinWidth = 720.0;
 		P_1.Height = 760.0;
 		P_1.MinHeight = 460.0;
-		P_1.Background = new ImmutableSolidColorBrush(4278851611u);
+		P_1.Background = UiTheme.Brush(4278851611u);
 		P_1.WindowStartupLocation = WindowStartupLocation.CenterOwner;
 		MapEditorView mapEditorView2;
 		MapEditorView mapEditorView = (mapEditorView2 = new MapEditorView());

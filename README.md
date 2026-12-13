@@ -18,7 +18,7 @@ and uses it to navigate, race the clock, and race other people in lobbies and ev
 | `website/` | Wix Velo code: racer sign-up and pairing strings, results, leaderboards, events, and a live radar embed. |
 | `maps/` | Core tracks. Each folder is one map, in PathFinder's map format (old tracks drop straight in). |
 | `assets/` | The HUD font atlases the OCR matches against, and the container / POI databases. |
-| `docs/` | `SETUP.md` (server + website), `CORE.md` (what the Core does and how), `ROADMAP.md` (what is next). |
+| `docs/` | `SETUP.md` (server + website), `CORE.md` (what the Core does and how), `ROUTES.md` (racers' own route layers), `ROADMAP.md` (what is next). |
 
 ## How the pieces fit
 
@@ -40,6 +40,14 @@ On Windows with the .NET 10 SDK: `dotnet build src/Uplink.slnx`. The app is `src
 server is `src/Uplink.Core` (`dotnet publish src/Uplink.Core -c Release -o out`).
 
 Run the end-to-end test against a Core: `dotnet run --project tests/Uplink.EndToEnd -- http://127.0.0.1:5080/ <admin key> 127.0.0.1 8883`.
+
+## Appearance
+
+The panel comes in **Dark** (as designed) and **Light**: Settings ▸ **APPEARANCE**. The choice is kept in
+`appearance.json` beside the app and applies the next time Uplink starts (`--light` / `--dark` override it
+for one run). The Game HUD and Game Overlay stay dark either way, so they read over the game. In code,
+every fixed colour in the panel's windows goes through `UiTheme` (`src/Uplink.Panel/Uplink.Panel/UiTheme.cs`),
+which maps each dark-theme colour to its light counterpart by role.
 
 ## Status
 

@@ -14,6 +14,18 @@ public sealed class NavTargetViewModel : ObservableObject
 
 	public required NavPoint Point { get; init; }
 
+	/// <summary>Set when the point is from the racer's route layer: how to draw it.</summary>
+	public RouteTarget? Route { get; init; }
+
+	/// <summary>Straight-line distance in km, once there is a position.</summary>
+	public double? StraightKm { get; set; }
+
+	/// <summary>A route point drawn faint while driving (not the next one, not near).</summary>
+	public bool Faded { get; set; }
+
+	/// <summary>The next point on the racer's route.</summary>
+	public bool IsNext { get; set; }
+
 	public string Name => Point.Name;
 
 	public string Where
@@ -24,6 +36,10 @@ public sealed class NavTargetViewModel : ObservableObject
 			if (MapNavPoints.IsFromMap(Point))
 			{
 				return "map · " + Point.Comment;
+			}
+			if (RouteTargets.IsFromRoute(Point))
+			{
+				return "route · " + Point.Comment;
 			}
 			if (!LobbyRacers.IsRacer(Point))
 			{

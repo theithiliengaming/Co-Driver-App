@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Panel.ViewModels;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// `Uplink.Panel.exe --routes-preview` opens My Routes on a made-up Daymar route in a temporary folder,
+/// so the window can be looked at (and screenshotted in CI) without the game. Real routes are untouched.
+/// </summary>
+public static class RoutesPreview
+{
+	private static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
+
+	/// <summary>
+	/// `--overlay-preview`: the navigation overlay over a made-up scene, with short route labels and the NEXT
+	/// banner showing a note, so the drawing can be checked without the game.
+	/// </summary>
+	public static void ShowOverlay(Window? owner)
+	{
+		Window scene = new Window
+		{
+			Title = "Uplink · overlay preview (made-up scene)",
+			Width = 1000.0,
+			Height = 640.0,
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			SystemDecorations = SystemDecorations.None,
+			Background = new LinearGradientBrush
+			{
+				StartPoint = new RelativePoint(0.0, 0.0, RelativeUnit.Relative),
+				EndPoint = new RelativePoint(0.0, 1.0, RelativeUnit.Relative),
+				GradientStops =
+				{
+					new GradientStop(Color.FromRgb(120, 150, 175), 0.0),
+					new GradientStop(Color.FromRgb(200, 212, 220), 0.45),
+					new GradientStop(Color.FromRgb(150, 128, 105), 0.55),
+					new GradientStop(Color.FromRgb(70, 58, 48), 1.0)
+				}
+			}
+		};
+		scene.Show();
+		RouteLayer layer = new RouteLayer
+		{
+			Name = "My Daymar line",
+			Container = "OOC_Stanton_2b_Daymar"
+		};
+		(string Name, string Icon, string Colour, string Note)[] points = new (string, string, string, string)[5]
+		{
+			("Leave Shubin north", "start", "#5BE37D", ""),
+			("Drop into canyon", "canyon", "#FF4D4D", "Brake before the lip, stay left of the boulders"),
+			("Rock garden", "caution-2", "#FF8A3D", ""),
+			("Water at the valley floor", "water", "#4D8BFF", ""),
+			("Eager Flats", "checkpoint", "#A97BFF", "")
+		};
+		for (int i = 0; i < points.Length; i++)
+		{
+			layer.Points.Add(new RoutePoint
+			{
+				Id = "p" + (i + 1),
+				Name = points[i].Name,
+				Icon = points[i].Icon,
+				Colour = points[i].Colour,
+				Note = points[i].Note
+			});
+		}
+		IReadOnlyList<RouteTarget> route = RouteTargets.From(layer);
+		(double X, double Y, string Fix)[] places = new (double, double, string)[5]
+		{
+			(-1.0, -1.0, "2.4 km  ·  190°  ·  -40 m"),
+			(470.0, 330.0, "900 m  ·  012°  ·  -85 m"),
+			(640.0, 300.0, "2.1 km  ·  034°  ·  -60 m"),
+			(760.0, 315.0, "4.8 km  ·  041°  ·  -95 m"),
+			(860.0, 290.0, "6.2 km  ·  048°  ·  +10 m")
+		};
+		List<NavTargetViewModel> targets = new List<NavTargetViewModel>();
+		for (int i = 0; i < route.Count; i++)
+		{
+			NavTargetViewModel vm = new NavTargetViewModel
+			{
+				Point = route[i].Point,
+				Route = route[i]
+			};
+			vm.Fix = places[i].Fix;
+			vm.StraightKm = new double[5] { 2.4, 0.9, 2.1, 4.8, 6.2 }[i];
+			// As while driving with "Next + points within 4 km": point 2 is next, 3 is near, the rest faint.
+			vm.IsNext = i == 1;
+			vm.Faded = i != 1 && i != 2;
+			vm.Screen = (places[i].X < 0.0) ? new ScreenPoint(-200.0, 400.0, 2.4, OnScreen: false) : new ScreenPoint(places[i].X, places[i].Y, 1.0, OnScreen: true);
+			targets.Add(vm);
+		}
+		NavTargetViewModel trackPoint = new NavTargetViewModel
+		{
+			Point = new NavPoint
+			{
+				Id = "map:preview:kudre",
+				Name = "Kudre Ore",
+				Comment = "Daymar"
+			}
+		};
+		trackPoint.Fix = "14.0 km  ·  300°";
+		trackPoint.Screen = new ScreenPoint(200.0, 280.0, 14.0, OnScreen: true);
+		targets.Add(trackPoint);
+		NavOverlayWindow overlay = new NavOverlayWindow
+		{
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Width = 1000.0,
+			Height = 640.0
+		};
+		overlay.Show(scene);
+		RouteNext next = new RouteNext(route[1], 0.9, 2, route.Count, route[2], Approaching: true);
+		Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+		{
+			overlay.Draw(targets, next, shortLabels: true);
+		}, TimeSpan.FromSeconds(1.0));
+	}
+
+	/// <summary>`--icons-preview`: every route icon, on dark ground and on bright (snow) ground, for checking how they read.</summary>
+	public static void ShowIcons(Window? owner)
+	{
+		StackPanel all = new StackPanel
+		{
+			Spacing = 4.0,
+			Margin = new Thickness(10.0)
+		};
+		foreach (string group in RouteIcons.Groups)
+		{
+			all.Children.Add(new TextBlock
+			{
+				Text = group.ToUpperInvariant(),
+				FontSize = 11.0,
+				FontWeight = FontWeight.Bold,
+				Margin = new Thickness(0.0, 4.0, 0.0, 0.0)
+			});
+			WrapPanel tiles = new WrapPanel();
+			foreach (RouteIcon icon in RouteIcons.InGroup(group))
+			{
+				(byte r, byte g, byte b) = RouteColours.Rgb(icon.SuggestedColour ?? RouteColours.Default);
+				IBrush fill = new SolidColorBrush(Color.FromRgb(r, g, b));
+				StackPanel tile = new StackPanel
+				{
+					Width = 92.0,
+					Spacing = 1.0,
+					Margin = new Thickness(0.0, 0.0, 4.0, 4.0)
+				};
+				StackPanel pair = new StackPanel
+				{
+					Orientation = Orientation.Horizontal,
+					HorizontalAlignment = HorizontalAlignment.Center
+				};
+				pair.Children.Add(new Border
+				{
+					Background = new SolidColorBrush(Color.FromRgb(20, 26, 30)),
+					Padding = new Thickness(4.0),
+					Child = RouteIconControl.Create(icon, fill, Edge, 30.0)
+				});
+				pair.Children.Add(new Border
+				{
+					Background = new SolidColorBrush(Color.FromRgb(222, 230, 234)),
+					Padding = new Thickness(4.0),
+					Child = RouteIconControl.Create(icon, fill, Edge, 30.0)
+				});
+				tile.Children.Add(pair);
+				tile.Children.Add(new TextBlock
+				{
+					Text = icon.Name,
+					FontSize = 10.0,
+					TextAlignment = TextAlignment.Center,
+					TextWrapping = TextWrapping.Wrap
+				});
+				tiles.Children.Add(tile);
+			}
+			all.Children.Add(tiles);
+		}
+		Window window = new Window
+		{
+			Title = "Uplink · route icons",
+			Width = 1000.0,
+			Height = 720.0,
+			WindowStartupLocation = WindowStartupLocation.CenterScreen,
+			Content = new ScrollViewer
+			{
+				Content = all
+			}
+		};
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+	}
+
+	public static void Show(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-routes-preview");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		MapDefinition track = null;
+		string mapFile = Path.Combine(AppContext.BaseDirectory, "maps", "daymar", "map.json");
+		if (File.Exists(mapFile) && MapFile.TryRead(mapFile, out MapDefinition map, out string _))
+		{
+			track = map;
+		}
+		RouteLayer layer = new RouteLayer
+		{
+			Name = "My Daymar line",
+			ForMapId = track?.Id,
+			ForMapName = track?.Name ?? "Daymar",
+			Container = track?.Frame.Container ?? "OOC_Stanton_2b_Daymar"
+		};
+		(string Name, string Icon, string Colour, bool Shown, string Note)[] points = new (string, string, string, bool, string)[7]
+		{
+			("Leave Shubin north", "start", "#5BE37D", true, ""),
+			("Rock garden", "caution-2", "#FF8A3D", true, "stay left of the big boulder"),
+			("Blind crest", "crest", "#7FE3FF", true, ""),
+			("Drop into canyon", "canyon", "#FF4D4D", true, "brake before the lip"),
+			("Water at the valley floor", "water", "#4D8BFF", true, ""),
+			("Hard left at the ridge", "left", "#5BE37D", true, ""),
+			("Old line (unused)", "flag", "#A97BFF", false, "")
+		};
+		for (int i = 0; i < points.Length; i++)
+		{
+			layer.Points.Add(new RoutePoint
+			{
+				Id = "p" + (i + 1),
+				Name = points[i].Name,
+				Icon = points[i].Icon,
+				Colour = points[i].Colour,
+				Shown = points[i].Shown,
+				Note = points[i].Note,
+				X = 200.0 + i,
+				Y = -105.0 - i,
+				Z = 190.0 - i,
+				MarkedUtc = DateTime.UtcNow
+			});
+		}
+		store.Save(layer, out string _);
+		store.SetActive(layer.Id);
+		RoutesWindow window = new RoutesWindow(new RoutesViewModel(store, () => track, () => null, (string _) =>
+		{
+		}));
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+	}
+}

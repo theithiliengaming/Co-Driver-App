@@ -33,6 +33,78 @@ public class SettingsView : UserControl
 		InitializeComponent();
 	}
 
+	/// <summary>APPEARANCE: dark or light panel (UiTheme). Applies at the next start.</summary>
+	private static Control AppearanceCard()
+	{
+		Expander card = new Expander
+		{
+			IsExpanded = true,
+			Header = new TextBlock
+			{
+				Text = "APPEARANCE",
+				Classes = { "section" }
+			}
+		};
+		card.Classes.Add("card");
+		ComboBox choice = new ComboBox
+		{
+			Items =
+			{
+				(object)new ComboBoxItem { Content = "Dark" },
+				(object)new ComboBoxItem { Content = "Light" }
+			},
+			SelectedIndex = UiTheme.SavedLight ? 1 : 0,
+			MinWidth = 160.0
+		};
+		TextBlock note = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap,
+			Text = "The look of the panel and its windows. Applies the next time Uplink starts. The Game HUD and Game Overlay stay dark either way, so they read over the game."
+		};
+		note.Classes.Add("value-dim");
+		choice.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			bool light = choice.SelectedIndex == 1;
+			if (!UiTheme.Save(light))
+			{
+				note.Text = "Could not save the choice (appearance.json beside the app is not writable).";
+			}
+			else if (light != UiTheme.Light)
+			{
+				note.Text = (light ? "Light" : "Dark") + " from the next start - close Uplink and open it again.";
+			}
+			else
+			{
+				note.Text = "The look of the panel and its windows. Applies the next time Uplink starts. The Game HUD and Game Overlay stay dark either way, so they read over the game.";
+			}
+		};
+		StackPanel row = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 10.0,
+			Children =
+			{
+				(Control)new TextBlock
+				{
+					Text = "theme",
+					VerticalAlignment = VerticalAlignment.Center,
+					Classes = { "label" }
+				},
+				(Control)choice
+			}
+		};
+		card.Content = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				(Control)row,
+				(Control)note
+			}
+		};
+		return card;
+	}
+
 	private async void BrowseCatalog(object? sender, RoutedEventArgs e)
 	{
 		object dataContext = DataContext;
@@ -135,6 +207,7 @@ public class SettingsView : UserControl
 		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
 		stackPanel5.Spacing = 10.0;
 		Controls children = stackPanel5.Children;
+		children.Add(AppearanceCard());
 		Expander expander2;
 		Expander expander = (expander2 = new Expander());
 		((ISupportInitialize)expander).BeginInit();

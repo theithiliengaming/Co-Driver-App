@@ -17,6 +17,8 @@
   the Core with a launcher page and demo mode, per-event broadcast delay. Google Sheet copy of racers,
   events, entries, results, standings and leaderboards, with a public JSON web app for embeds and
   Discord. See `docs/STREAMING-AND-DATA.md`.
+* **My Routes**: racers' own route layers on top of a track (mark, name, icon, colour, reorder, show/hide,
+  export/import as `.route.json`), drawn on the overlay with the track. See `docs/ROUTES.md`.
 * **Live-test kit**: one `Uplink-kit.zip` per release (Core, installer, self-test, tracks, website code, Windows
   app); installer works without a domain (sslip.io), serves a racers' page with an app download already set up
   for that server; Discord posts (event live, results, season standings); one-page Wix "Uplink" page code.

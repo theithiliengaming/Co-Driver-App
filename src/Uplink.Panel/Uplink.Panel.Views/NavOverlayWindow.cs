@@ -30,6 +30,8 @@ public class NavOverlayWindow : Window
 
 	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(176, 79, 168, 204));
 
+	private static readonly IBrush IconEdgeBrush = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
+
 	private double _scale = 1.0;
 
 	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
@@ -41,6 +43,9 @@ public class NavOverlayWindow : Window
 	public NavOverlayWindow()
 	{
 		InitializeComponent();
+		// Over the game: always the dark look, whatever the panel's theme (UiTheme).
+		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+		Foreground = new ImmutableSolidColorBrush(4293321950u);
 		Opened += OnOpened;
 	}
 
@@ -72,6 +77,19 @@ public class NavOverlayWindow : Window
 
 	public void Draw(IReadOnlyList<NavTargetViewModel> targets)
 	{
+		Draw(targets, null, shortLabels: false);
+	}
+
+	private bool _shortLabels;
+
+	/// <summary>
+	/// Draws the markers, and the route banner when <paramref name="next"/> is given. With
+	/// <paramref name="shortLabels"/>, route markers show only their number and distance, and the banner
+	/// carries the next point's details all the time (its note still only when close).
+	/// </summary>
+	public void Draw(IReadOnlyList<NavTargetViewModel> targets, RouteNext? next, bool shortLabels)
+	{
+		_shortLabels = shortLabels;
 		Canvas canvas = this.FindControl<Canvas>("MarkerCanvas");
 		if (canvas == null)
 		{
@@ -83,6 +101,10 @@ public class NavOverlayWindow : Window
 		if (num <= 0.0 || num2 <= 0.0)
 		{
 			return;
+		}
+		if (next != null && (shortLabels || (next.Approaching && next.Target.Note.Length > 0)))
+		{
+			RouteBanner(canvas, num / 2.0, num2 * 0.035, next, targets);
 		}
 		int num3 = 0;
 		foreach (NavTargetViewModel item in targets.Where((NavTargetViewModel t) => t.Near))
@@ -101,11 +123,18 @@ public class NavOverlayWindow : Window
 			{
 				if (valueOrDefault.OnScreen)
 				{
-					Marker(canvas, valueOrDefault.X, valueOrDefault.Y, target);
+					if (target.Route != null)
+					{
+						RouteMarker(canvas, valueOrDefault.X, valueOrDefault.Y, target, target.Route);
+					}
+					else
+					{
+						Marker(canvas, valueOrDefault.X, valueOrDefault.Y, target);
+					}
 				}
-				else
+				else if (!target.Faded)
 				{
-					EdgeIndicator(canvas, valueOrDefault.X, valueOrDefault.Y, num, num2);
+					EdgeIndicator(canvas, valueOrDefault.X, valueOrDefault.Y, num, num2, (target.Route != null) ? Faded(target.Route.Colour) : EdgeBrush);
 				}
 			}
 		}
@@ -126,7 +155,7 @@ public class NavOverlayWindow : Window
 					(Control)new TextBlock
 					{
 						Text = "◆ " + target.Name,
-						Foreground = LabelBrush,
+						Foreground = (target.Route != null) ? BrushOf(target.Route.Colour) : LabelBrush,
 						FontSize = 13.0,
 						FontWeight = FontWeight.DemiBold,
 						HorizontalAlignment = HorizontalAlignment.Center
@@ -192,7 +221,213 @@ public class NavOverlayWindow : Window
 		Add(canvas, control, x + 9.0 + 4.0, y - 10.0);
 	}
 
-	private void EdgeIndicator(Canvas canvas, double x, double y, double w, double h)
+	/// <summary>A point from the racer's route layer: its icon in its colour, numbered label beside it.</summary>
+	private void RouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route)
+	{
+		IBrush brush = BrushOf(route.Colour);
+		Control icon = RouteIconControl.Create(RouteIcons.Find(route.Icon), brush, IconEdgeBrush, 24.0);
+		if (_shortLabels)
+		{
+			ShortRouteMarker(canvas, x, y, target, route, brush, icon);
+			return;
+		}
+		if (target.Faded)
+		{
+			// Upcoming but not next: a faint icon and name only, so the next point stands out.
+			icon.Opacity = 0.3;
+			Add(canvas, icon, x - 12.0, y - 12.0);
+			Add(canvas, new TextBlock
+			{
+				Text = target.Name,
+				Foreground = LabelBrush,
+				FontSize = 11.0,
+				Opacity = 0.4
+			}, x + 12.0 + 4.0, y - 7.0);
+			return;
+		}
+		if (target.IsNext)
+		{
+			Add(canvas, new Ellipse
+			{
+				Width = 36.0,
+				Height = 36.0,
+				Stroke = brush,
+				StrokeThickness = 2.0,
+				Fill = ShadowBrush
+			}, x - 18.0, y - 18.0);
+		}
+		Add(canvas, icon, x - 12.0, y - 12.0);
+		Border control = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(3.0),
+			Padding = new Thickness(5.0, 2.0),
+			BorderBrush = brush,
+			BorderThickness = new Thickness(2.0, 0.0, 0.0, 0.0),
+			Child = new StackPanel
+			{
+				Spacing = 0.0,
+				Children =
+				{
+					(Control)new TextBlock
+					{
+						Text = target.Name,
+						Foreground = LabelBrush,
+						FontSize = 12.0,
+						FontWeight = FontWeight.DemiBold
+					},
+					(Control)new TextBlock
+					{
+						Text = target.Fix,
+						Foreground = brush,
+						FontSize = 11.0,
+						FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace")
+					}
+				}
+			}
+		};
+		Add(canvas, control, x + (target.IsNext ? 18.0 : 12.0) + 4.0, y - 10.0);
+	}
+
+	/// <summary>Short label: the icon, with "number · distance" just above it.</summary>
+	private void ShortRouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route, IBrush brush, Control icon)
+	{
+		double half = 12.0;
+		if (target.Faded)
+		{
+			icon.Opacity = 0.3;
+		}
+		else if (target.IsNext)
+		{
+			half = 18.0;
+			Add(canvas, new Ellipse
+			{
+				Width = 36.0,
+				Height = 36.0,
+				Stroke = brush,
+				StrokeThickness = 2.0,
+				Fill = ShadowBrush
+			}, x - 18.0, y - 18.0);
+		}
+		Add(canvas, icon, x - 12.0, y - 12.0);
+		Border label = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(3.0),
+			Padding = new Thickness(3.0, 0.0),
+			Opacity = target.Faded ? 0.4 : 1.0,
+			Child = new TextBlock
+			{
+				Text = target.Faded ? route.Order.ToString(System.Globalization.CultureInfo.InvariantCulture) : RouteFormat.ShortLabel(route.Order, target.StraightKm),
+				Foreground = target.Faded ? LabelBrush : brush,
+				FontSize = 11.0,
+				FontWeight = FontWeight.Bold,
+				FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace")
+			}
+		};
+		label.Measure(Size.Infinity);
+		Add(canvas, label, x - label.DesiredSize.Width * _scale / 2.0, y - half - 2.0 - label.DesiredSize.Height * _scale);
+	}
+
+	/// <summary>
+	/// Top-centre banner: the next point on the racer's route (icon, number and name, distance and
+	/// heading), then its note in large type once they are within <see cref="RouteProgress.NoteKm"/>.
+	/// </summary>
+	private void RouteBanner(Canvas canvas, double centreX, double top, RouteNext next, IReadOnlyList<NavTargetViewModel> targets)
+	{
+		RouteTarget target = next.Target;
+		IBrush brush = BrushOf(target.Colour);
+		string fix = targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == target.Point.Id)?.Fix ?? "";
+		StackPanel head = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 8.0,
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		head.Children.Add(new TextBlock
+		{
+			Text = "NEXT",
+			Foreground = brush,
+			FontSize = 11.0,
+			FontWeight = FontWeight.Bold,
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		Control icon = RouteIconControl.Create(RouteIcons.Find(target.Icon), brush, IconEdgeBrush, 20.0);
+		icon.VerticalAlignment = VerticalAlignment.Center;
+		head.Children.Add(icon);
+		head.Children.Add(new TextBlock
+		{
+			Text = target.Point.Name,
+			Foreground = LabelBrush,
+			FontSize = 14.0,
+			FontWeight = FontWeight.DemiBold,
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		head.Children.Add(new TextBlock
+		{
+			Text = fix,
+			Foreground = brush,
+			FontSize = 12.0,
+			FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"),
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		StackPanel body = new StackPanel
+		{
+			Spacing = 3.0
+		};
+		body.Children.Add(head);
+		if (next.Approaching && target.Note.Length > 0)
+		{
+			body.Children.Add(new TextBlock
+			{
+				Text = target.Note,
+				Foreground = Brushes.White,
+				FontSize = 17.0,
+				FontWeight = FontWeight.SemiBold,
+				TextWrapping = TextWrapping.Wrap,
+				MaxWidth = 560.0,
+				TextAlignment = TextAlignment.Center,
+				HorizontalAlignment = HorizontalAlignment.Center
+			});
+		}
+		if (next.Then != null)
+		{
+			body.Children.Add(new TextBlock
+			{
+				Text = "then " + next.Then.Point.Name,
+				Foreground = LabelBrush,
+				Opacity = 0.7,
+				FontSize = 11.0,
+				HorizontalAlignment = HorizontalAlignment.Center
+			});
+		}
+		Border banner = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(4.0),
+			Padding = new Thickness(12.0, 5.0),
+			BorderBrush = brush,
+			BorderThickness = new Thickness(0.0, 0.0, 0.0, next.Approaching ? 3.0 : 1.0),
+			Opacity = next.Approaching ? 1.0 : 0.85,
+			Child = body
+		};
+		banner.Measure(Size.Infinity);
+		Add(canvas, banner, centreX - banner.DesiredSize.Width * _scale / 2.0, top);
+	}
+
+	private static IBrush BrushOf(string colour)
+	{
+		(byte r, byte g, byte b) = RouteColours.Rgb(colour);
+		return new SolidColorBrush(Color.FromRgb(r, g, b));
+	}
+
+	private static IBrush Faded(string colour)
+	{
+		(byte r, byte g, byte b) = RouteColours.Rgb(colour);
+		return new SolidColorBrush(Color.FromArgb(200, r, g, b));
+	}
+
+	private void EdgeIndicator(Canvas canvas, double x, double y, double w, double h, IBrush fill)
 	{
 		double num = w / 2.0;
 		double num2 = h / 2.0;
@@ -209,7 +444,7 @@ public class NavOverlayWindow : Window
 			Path control = new Path
 			{
 				Data = Geometry.Parse($"M 0,0 L {11.0},{5.5} L 0,{11.0} Z"),
-				Fill = EdgeBrush,
+				Fill = fill,
 				RenderTransform = new RotateTransform(angle)
 			};
 			Add(canvas, control, num8 - 5.5, num9 - 5.5);

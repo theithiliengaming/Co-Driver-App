@@ -189,6 +189,9 @@ public class HudWindow : Window
 	public HudWindow()
 	{
 		InitializeComponent();
+		// Over the game: always the dark look, whatever the panel's theme (UiTheme).
+		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+		Foreground = new ImmutableSolidColorBrush(4293321950u);
 		Opened += OnOpened;
 	}
 

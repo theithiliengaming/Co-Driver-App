@@ -167,17 +167,17 @@ public sealed class ControlViewModel : ObservableObject, IDisposable
 	[NotifyPropertyChangedFor("RaceClockBrush")]
 	private bool _raceIdle;
 
-	private static readonly IBrush Ok = new SolidColorBrush(Color.Parse("#5FE0A0"));
+	private static readonly IBrush Ok = new SolidColorBrush(UiTheme.Parse("#5FE0A0"));
 
-	private static readonly IBrush Warn = new SolidColorBrush(Color.Parse("#FF7700"));
+	private static readonly IBrush Warn = new SolidColorBrush(UiTheme.Parse("#FF7700"));
 
-	private static readonly IBrush Bad = new SolidColorBrush(Color.Parse("#FF5F6D"));
+	private static readonly IBrush Bad = new SolidColorBrush(UiTheme.Parse("#FF5F6D"));
 
-	private static readonly IBrush Dim = new SolidColorBrush(Color.Parse("#908C80"));
+	private static readonly IBrush Dim = new SolidColorBrush(UiTheme.Parse("#908C80"));
 
-	private static readonly IBrush Faint = new SolidColorBrush(Color.Parse("#666258"));
+	private static readonly IBrush Faint = new SolidColorBrush(UiTheme.Parse("#666258"));
 
-	private static readonly IBrush Wire = new SolidColorBrush(Color.Parse("#5CE1E6"));
+	private static readonly IBrush Wire = new SolidColorBrush(UiTheme.Parse("#5CE1E6"));
 
 	public static readonly TimeSpan HealthEvery = TimeSpan.FromSeconds(60L);
 

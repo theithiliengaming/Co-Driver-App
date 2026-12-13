@@ -39,7 +39,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -63,7 +63,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4291216313u)
+				Color = UiTheme.ColorOf(4291216313u)
 			};
 		}
 
@@ -72,7 +72,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4287663232u)
+				Color = UiTheme.ColorOf(4287663232u)
 			};
 		}
 
@@ -81,7 +81,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4280517006u)
+				Color = UiTheme.ColorOf(4280517006u)
 			};
 		}
 
@@ -90,7 +90,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279980636u)
+				Color = UiTheme.ColorOf(4279980636u)
 			};
 		}
 
@@ -99,7 +99,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -108,7 +108,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -117,7 +117,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -126,7 +126,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278720282u)
+				Color = UiTheme.ColorOf(4278720282u)
 			};
 		}
 
@@ -135,7 +135,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278852896u)
+				Color = UiTheme.ColorOf(4278852896u)
 			};
 		}
 
@@ -144,7 +144,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278720282u)
+				Color = UiTheme.ColorOf(4278720282u)
 			};
 		}
 
@@ -153,7 +153,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279980636u)
+				Color = UiTheme.ColorOf(4279980636u)
 			};
 		}
 
@@ -162,7 +162,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4280517006u)
+				Color = UiTheme.ColorOf(4280517006u)
 			};
 		}
 
@@ -171,7 +171,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4284277222u)
+				Color = UiTheme.ColorOf(4284277222u)
 			};
 		}
 
@@ -180,7 +180,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4284899928u)
+				Color = UiTheme.ColorOf(4284899928u)
 			};
 		}
 
@@ -189,7 +189,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4284899928u)
+				Color = UiTheme.ColorOf(4284899928u)
 			};
 		}
 
@@ -198,7 +198,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4284899928u)
+				Color = UiTheme.ColorOf(4284899928u)
 			};
 		}
 
@@ -207,7 +207,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -216,7 +216,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -225,7 +225,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -234,7 +234,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4284899928u)
+				Color = UiTheme.ColorOf(4284899928u)
 			};
 		}
 
@@ -243,7 +243,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278720282u)
+				Color = UiTheme.ColorOf(4278720282u)
 			};
 		}
 
@@ -252,7 +252,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278852896u)
+				Color = UiTheme.ColorOf(4278852896u)
 			};
 		}
 
@@ -261,7 +261,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278852896u)
+				Color = UiTheme.ColorOf(4278852896u)
 			};
 		}
 
@@ -270,7 +270,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278720282u)
+				Color = UiTheme.ColorOf(4278720282u)
 			};
 		}
 
@@ -279,7 +279,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279980636u)
+				Color = UiTheme.ColorOf(4279980636u)
 			};
 		}
 
@@ -288,7 +288,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4280517006u)
+				Color = UiTheme.ColorOf(4280517006u)
 			};
 		}
 
@@ -297,7 +297,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4280517006u)
+				Color = UiTheme.ColorOf(4280517006u)
 			};
 		}
 
@@ -306,7 +306,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4287663232u)
+				Color = UiTheme.ColorOf(4287663232u)
 			};
 		}
 
@@ -315,7 +315,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279980636u)
+				Color = UiTheme.ColorOf(4279980636u)
 			};
 		}
 
@@ -324,7 +324,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -333,7 +333,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4294967295u)
+				Color = UiTheme.ColorOf(4294967295u)
 			};
 		}
 
@@ -342,7 +342,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -351,7 +351,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279050532u)
+				Color = UiTheme.ColorOf(4279050532u)
 			};
 		}
 
@@ -360,7 +360,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279380783u)
+				Color = UiTheme.ColorOf(4279380783u)
 			};
 		}
 
@@ -369,7 +369,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279380783u)
+				Color = UiTheme.ColorOf(4279380783u)
 			};
 		}
 
@@ -378,7 +378,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4280517006u)
+				Color = UiTheme.ColorOf(4280517006u)
 			};
 		}
 
@@ -387,7 +387,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -396,7 +396,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -405,7 +405,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4287663232u)
+				Color = UiTheme.ColorOf(4287663232u)
 			};
 		}
 
@@ -414,7 +414,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4291216313u)
+				Color = UiTheme.ColorOf(4291216313u)
 			};
 		}
 
@@ -423,7 +423,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4291216313u)
+				Color = UiTheme.ColorOf(4291216313u)
 			};
 		}
 
@@ -432,7 +432,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278886837u)
+				Color = UiTheme.ColorOf(4278886837u)
 			};
 		}
 
@@ -441,7 +441,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -450,7 +450,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -459,7 +459,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -468,7 +468,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -477,7 +477,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -486,7 +486,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4294967295u)
+				Color = UiTheme.ColorOf(4294967295u)
 			};
 		}
 
@@ -495,7 +495,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4294967295u)
+				Color = UiTheme.ColorOf(4294967295u)
 			};
 		}
 
@@ -504,7 +504,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4294967295u)
+				Color = UiTheme.ColorOf(4294967295u)
 			};
 		}
 
@@ -513,7 +513,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -522,7 +522,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -531,7 +531,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -540,7 +540,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -549,7 +549,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -558,7 +558,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -567,7 +567,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4280517006u)
+				Color = UiTheme.ColorOf(4280517006u)
 			};
 		}
 
@@ -576,7 +576,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -585,7 +585,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -594,7 +594,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279050532u)
+				Color = UiTheme.ColorOf(4279050532u)
 			};
 		}
 
@@ -603,7 +603,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279380783u)
+				Color = UiTheme.ColorOf(4279380783u)
 			};
 		}
 
@@ -612,7 +612,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4279380783u)
+				Color = UiTheme.ColorOf(4279380783u)
 			};
 		}
 
@@ -621,7 +621,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278886837u)
+				Color = UiTheme.ColorOf(4278886837u)
 			};
 		}
 
@@ -630,7 +630,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -639,7 +639,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4278432969u)
+				Color = UiTheme.ColorOf(4278432969u)
 			};
 		}
 
@@ -648,7 +648,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4294967295u)
+				Color = UiTheme.ColorOf(4294967295u)
 			};
 		}
 
@@ -657,7 +657,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -666,7 +666,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -675,7 +675,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -684,7 +684,7 @@ public class App : Application
 			XamlIlContext.Context<App> context = CreateContext(P_0);
 			return new SolidColorBrush
 			{
-				Color = Color.FromUInt32(4293321950u)
+				Color = UiTheme.ColorOf(4293321950u)
 			};
 		}
 
@@ -862,9 +862,9 @@ public class App : Application
 			((StyledElement)obj).Name = "Root";
 			object element = obj;
 			context.AvaloniaNameScope.Register("Root", element);
-			((AvaloniaObject)obj).SetValue(Border.BackgroundProperty, (IBrush)new ImmutableSolidColorBrush(16777215u), BindingPriority.Template);
+			((AvaloniaObject)obj).SetValue(Border.BackgroundProperty, (IBrush)UiTheme.Brush(16777215u), BindingPriority.Template);
 			((AvaloniaObject)obj).SetValue(Border.BorderThicknessProperty, new Thickness(0.0, 0.0, 0.0, 2.0), BindingPriority.Template);
-			((AvaloniaObject)obj).SetValue(Border.BorderBrushProperty, (IBrush)new ImmutableSolidColorBrush(16777215u), BindingPriority.Template);
+			((AvaloniaObject)obj).SetValue(Border.BorderBrushProperty, (IBrush)UiTheme.Brush(16777215u), BindingPriority.Template);
 			AvaloniaObjectExtensions.Bind((AvaloniaObject)obj, Decorator.PaddingProperty, new TemplateBinding(TemplatedControl.PaddingProperty).ProvideValue());
 			ContentPresenter contentPresenter2;
 			ContentPresenter contentPresenter = (contentPresenter2 = new ContentPresenter());
@@ -962,6 +962,35 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the map editor window could not be constructed: {value2}");
 			}
+			try
+			{
+				new RoutesWindow(shell.CreateRoutesViewModel());
+			}
+			catch (Exception value3)
+			{
+				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
+			}
+			if (array.Contains("--overlay-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.ShowOverlay(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
+			if (array.Contains("--icons-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.ShowIcons(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
+			if (array.Contains("--routes-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.Show(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
 		}
 		base.OnFrameworkInitializationCompleted();
 		void Found(HudFound found)
@@ -1033,7 +1062,7 @@ public class App : Application
 		{
 			resourceDictionary.EnsureCapacity(resourceDictionary.Count + 71);
 		}
-		app2.RequestedThemeVariant = ThemeVariant.Dark;
+		app2.RequestedThemeVariant = UiTheme.Variant;
 		((ResourceDictionary)app2.Resources).AddDeferred((object)"SystemControlForegroundBaseHighBrush", XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<object>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_1.Build_1), context));
 		((ResourceDictionary)app2.Resources).AddDeferred((object)"SystemControlForegroundBaseMediumHighBrush", XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<object>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_1.Build_2), context));
 		((ResourceDictionary)app2.Resources).AddDeferred((object)"SystemControlForegroundBaseMediumBrush", XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<object>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_1.Build_3), context));
@@ -1111,7 +1140,7 @@ public class App : Application
 		style.Selector = ((Selector?)null).OfType(typeof(Window));
 		Setter setter = new Setter();
 		setter.Property = TemplatedControl.ForegroundProperty;
-		setter.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter.Value = UiTheme.Brush(4293321950u);
 		style.Add(setter);
 		styles.Add(style);
 		Styles styles2 = app2.Styles;
@@ -1139,7 +1168,7 @@ public class App : Application
 		style4.Selector = ((Selector?)null).OfType(typeof(ScrollBar));
 		Setter setter4 = new Setter();
 		setter4.Property = TemplatedControl.BackgroundProperty;
-		setter4.Value = new ImmutableSolidColorBrush(16777215u);
+		setter4.Value = UiTheme.Brush(16777215u);
 		style4.Add(setter4);
 		styles4.Add(style4);
 		Styles styles5 = app2.Styles;
@@ -1185,7 +1214,7 @@ public class App : Application
 		style7.Selector = ((Selector?)null).OfType(typeof(Thumb)).Class("pfthumb");
 		Setter setter11 = new Setter();
 		setter11.Property = TemplatedControl.BackgroundProperty;
-		setter11.Value = new ImmutableSolidColorBrush(4279980636u);
+		setter11.Value = UiTheme.Brush(4279980636u);
 		style7.Add(setter11);
 		Setter setter12 = new Setter();
 		setter12.Property = TemplatedControl.TemplateProperty;
@@ -1200,7 +1229,7 @@ public class App : Application
 		style8.Selector = ((Selector?)null).OfType(typeof(Thumb)).Class("pfthumb").Class(":pointerover");
 		Setter setter13 = new Setter();
 		setter13.Property = TemplatedControl.BackgroundProperty;
-		setter13.Value = new ImmutableSolidColorBrush(4280517006u);
+		setter13.Value = UiTheme.Brush(4280517006u);
 		style8.Add(setter13);
 		styles8.Add(style8);
 		Styles styles9 = app2.Styles;
@@ -1208,7 +1237,7 @@ public class App : Application
 		style9.Selector = ((Selector?)null).OfType(typeof(Thumb)).Class("pfthumb").Class(":pressed");
 		Setter setter14 = new Setter();
 		setter14.Property = TemplatedControl.BackgroundProperty;
-		setter14.Value = new ImmutableSolidColorBrush(4278432969u);
+		setter14.Value = UiTheme.Brush(4278432969u);
 		style9.Add(setter14);
 		styles9.Add(style9);
 		Styles styles10 = app2.Styles;
@@ -1216,7 +1245,7 @@ public class App : Application
 		style10.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("label");
 		Setter setter15 = new Setter();
 		setter15.Property = TextBlock.ForegroundProperty;
-		setter15.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter15.Value = UiTheme.Brush(4287663232u);
 		style10.Add(setter15);
 		Setter setter16 = new Setter();
 		setter16.Property = TextBlock.FontSizeProperty;
@@ -1228,7 +1257,7 @@ public class App : Application
 		style11.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("section");
 		Setter setter17 = new Setter();
 		setter17.Property = TextBlock.ForegroundProperty;
-		setter17.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter17.Value = UiTheme.Brush(4287663232u);
 		style11.Add(setter17);
 		Setter setter18 = new Setter();
 		setter18.Property = TextBlock.FontSizeProperty;
@@ -1248,7 +1277,7 @@ public class App : Application
 		style12.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("heading");
 		Setter setter21 = new Setter();
 		setter21.Property = TextBlock.ForegroundProperty;
-		setter21.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter21.Value = UiTheme.Brush(4284277222u);
 		style12.Add(setter21);
 		Setter setter22 = new Setter();
 		setter22.Property = TextBlock.FontSizeProperty;
@@ -1272,7 +1301,7 @@ public class App : Application
 		style13.Add(setter25);
 		Setter setter26 = new Setter();
 		setter26.Property = TextBlock.ForegroundProperty;
-		setter26.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter26.Value = UiTheme.Brush(4293321950u);
 		style13.Add(setter26);
 		Setter setter27 = new Setter();
 		setter27.Property = TextBlock.FontSizeProperty;
@@ -1288,7 +1317,7 @@ public class App : Application
 		style14.Add(setter28);
 		Setter setter29 = new Setter();
 		setter29.Property = TextBlock.ForegroundProperty;
-		setter29.Value = new ImmutableSolidColorBrush(4285294942u);
+		setter29.Value = UiTheme.Brush(4285294942u);
 		style14.Add(setter29);
 		Setter setter30 = new Setter();
 		setter30.Property = TextBlock.FontSizeProperty;
@@ -1300,7 +1329,7 @@ public class App : Application
 		style15.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("ok");
 		Setter setter31 = new Setter();
 		setter31.Property = TextBlock.ForegroundProperty;
-		setter31.Value = new ImmutableSolidColorBrush(4284473504u);
+		setter31.Value = UiTheme.Brush(4284473504u);
 		style15.Add(setter31);
 		styles15.Add(style15);
 		Styles styles16 = app2.Styles;
@@ -1308,7 +1337,7 @@ public class App : Application
 		style16.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("warn");
 		Setter setter32 = new Setter();
 		setter32.Property = TextBlock.ForegroundProperty;
-		setter32.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter32.Value = UiTheme.Brush(4294932224u);
 		style16.Add(setter32);
 		styles16.Add(style16);
 		Styles styles17 = app2.Styles;
@@ -1316,7 +1345,7 @@ public class App : Application
 		style17.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("bad");
 		Setter setter33 = new Setter();
 		setter33.Property = TextBlock.ForegroundProperty;
-		setter33.Value = new ImmutableSolidColorBrush(4294926189u);
+		setter33.Value = UiTheme.Brush(4294926189u);
 		style17.Add(setter33);
 		styles17.Add(style17);
 		Styles styles18 = app2.Styles;
@@ -1324,11 +1353,11 @@ public class App : Application
 		style18.Selector = ((Selector?)null).OfType(typeof(Border)).Class("card");
 		Setter setter34 = new Setter();
 		setter34.Property = Border.BackgroundProperty;
-		setter34.Value = new ImmutableSolidColorBrush(4278652946u);
+		setter34.Value = UiTheme.Brush(4278652946u);
 		style18.Add(setter34);
 		Setter setter35 = new Setter();
 		setter35.Property = Border.BorderBrushProperty;
-		setter35.Value = new ImmutableSolidColorBrush(4279385927u);
+		setter35.Value = UiTheme.Brush(4279385927u);
 		style18.Add(setter35);
 		Setter setter36 = new Setter();
 		setter36.Property = Border.BorderThicknessProperty;
@@ -1348,11 +1377,11 @@ public class App : Application
 		style19.Selector = ((Selector?)null).OfType(typeof(Button)).Class("primary");
 		Setter setter39 = new Setter();
 		setter39.Property = TemplatedControl.BackgroundProperty;
-		setter39.Value = new ImmutableSolidColorBrush(4280110422u);
+		setter39.Value = UiTheme.Brush(4280110422u);
 		style19.Add(setter39);
 		Setter setter40 = new Setter();
 		setter40.Property = TemplatedControl.BorderBrushProperty;
-		setter40.Value = new ImmutableSolidColorBrush(4278432969u);
+		setter40.Value = UiTheme.Brush(4278432969u);
 		style19.Add(setter40);
 		Setter setter41 = new Setter();
 		setter41.Property = TemplatedControl.BorderThicknessProperty;
@@ -1360,7 +1389,7 @@ public class App : Application
 		style19.Add(setter41);
 		Setter setter42 = new Setter();
 		setter42.Property = TemplatedControl.ForegroundProperty;
-		setter42.Value = new ImmutableSolidColorBrush(4294637550u);
+		setter42.Value = UiTheme.Brush(4294637550u);
 		style19.Add(setter42);
 		Setter setter43 = new Setter();
 		setter43.Property = TemplatedControl.CornerRadiusProperty;
@@ -1382,11 +1411,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter46 = new Setter();
 		setter46.Property = ContentPresenter.BackgroundProperty;
-		setter46.Value = new ImmutableSolidColorBrush(4280706159u);
+		setter46.Value = UiTheme.Brush(4280706159u);
 		style20.Add(setter46);
 		Setter setter47 = new Setter();
 		setter47.Property = ContentPresenter.BorderBrushProperty;
-		setter47.Value = new ImmutableSolidColorBrush(4278432969u);
+		setter47.Value = UiTheme.Brush(4278432969u);
 		style20.Add(setter47);
 		styles20.Add(style20);
 		Styles styles21 = app2.Styles;
@@ -1394,15 +1423,15 @@ public class App : Application
 		style21.Selector = ((Selector?)null).OfType(typeof(Button)).Class("stop");
 		Setter setter48 = new Setter();
 		setter48.Property = TemplatedControl.BackgroundProperty;
-		setter48.Value = new ImmutableSolidColorBrush(4284097584u);
+		setter48.Value = UiTheme.Brush(4284097584u);
 		style21.Add(setter48);
 		Setter setter49 = new Setter();
 		setter49.Property = TemplatedControl.BorderBrushProperty;
-		setter49.Value = new ImmutableSolidColorBrush(4292896358u);
+		setter49.Value = UiTheme.Brush(4292896358u);
 		style21.Add(setter49);
 		Setter setter50 = new Setter();
 		setter50.Property = TemplatedControl.ForegroundProperty;
-		setter50.Value = new ImmutableSolidColorBrush(4294957529u);
+		setter50.Value = UiTheme.Brush(4294957529u);
 		style21.Add(setter50);
 		styles21.Add(style21);
 		Styles styles22 = app2.Styles;
@@ -1412,7 +1441,7 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter51 = new Setter();
 		setter51.Property = ContentPresenter.BackgroundProperty;
-		setter51.Value = new ImmutableSolidColorBrush(4285607998u);
+		setter51.Value = UiTheme.Brush(4285607998u);
 		style22.Add(setter51);
 		styles22.Add(style22);
 		Styles styles23 = app2.Styles;
@@ -1420,11 +1449,11 @@ public class App : Application
 		style23.Selector = ((Selector?)null).OfType(typeof(Button)).Class("ghost");
 		Setter setter52 = new Setter();
 		setter52.Property = TemplatedControl.BackgroundProperty;
-		setter52.Value = new ImmutableSolidColorBrush(4279050532u);
+		setter52.Value = UiTheme.Brush(4279050532u);
 		style23.Add(setter52);
 		Setter setter53 = new Setter();
 		setter53.Property = TemplatedControl.BorderBrushProperty;
-		setter53.Value = new ImmutableSolidColorBrush(4280517006u);
+		setter53.Value = UiTheme.Brush(4280517006u);
 		style23.Add(setter53);
 		Setter setter54 = new Setter();
 		setter54.Property = TemplatedControl.BorderThicknessProperty;
@@ -1432,7 +1461,7 @@ public class App : Application
 		style23.Add(setter54);
 		Setter setter55 = new Setter();
 		setter55.Property = TemplatedControl.ForegroundProperty;
-		setter55.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter55.Value = UiTheme.Brush(4293321950u);
 		style23.Add(setter55);
 		Setter setter56 = new Setter();
 		setter56.Property = TemplatedControl.CornerRadiusProperty;
@@ -1454,11 +1483,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter59 = new Setter();
 		setter59.Property = ContentPresenter.BackgroundProperty;
-		setter59.Value = new ImmutableSolidColorBrush(4279579706u);
+		setter59.Value = UiTheme.Brush(4279579706u);
 		style24.Add(setter59);
 		Setter setter60 = new Setter();
 		setter60.Property = ContentPresenter.BorderBrushProperty;
-		setter60.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter60.Value = UiTheme.Brush(4284277222u);
 		style24.Add(setter60);
 		styles24.Add(style24);
 		Styles styles25 = app2.Styles;
@@ -1466,11 +1495,11 @@ public class App : Application
 		style25.Selector = ((Selector?)null).OfType(typeof(ToggleButton)).Class("arm");
 		Setter setter61 = new Setter();
 		setter61.Property = TemplatedControl.BackgroundProperty;
-		setter61.Value = new ImmutableSolidColorBrush(4279050532u);
+		setter61.Value = UiTheme.Brush(4279050532u);
 		style25.Add(setter61);
 		Setter setter62 = new Setter();
 		setter62.Property = TemplatedControl.BorderBrushProperty;
-		setter62.Value = new ImmutableSolidColorBrush(4280517006u);
+		setter62.Value = UiTheme.Brush(4280517006u);
 		style25.Add(setter62);
 		Setter setter63 = new Setter();
 		setter63.Property = TemplatedControl.BorderThicknessProperty;
@@ -1478,7 +1507,7 @@ public class App : Application
 		style25.Add(setter63);
 		Setter setter64 = new Setter();
 		setter64.Property = TemplatedControl.ForegroundProperty;
-		setter64.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter64.Value = UiTheme.Brush(4293321950u);
 		style25.Add(setter64);
 		Setter setter65 = new Setter();
 		setter65.Property = TemplatedControl.CornerRadiusProperty;
@@ -1500,11 +1529,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter68 = new Setter();
 		setter68.Property = ContentPresenter.BackgroundProperty;
-		setter68.Value = new ImmutableSolidColorBrush(4279579706u);
+		setter68.Value = UiTheme.Brush(4279579706u);
 		style26.Add(setter68);
 		Setter setter69 = new Setter();
 		setter69.Property = ContentPresenter.BorderBrushProperty;
-		setter69.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter69.Value = UiTheme.Brush(4284277222u);
 		style26.Add(setter69);
 		styles26.Add(style26);
 		Styles styles27 = app2.Styles;
@@ -1514,15 +1543,15 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter70 = new Setter();
 		setter70.Property = ContentPresenter.BackgroundProperty;
-		setter70.Value = new ImmutableSolidColorBrush(4283050256u);
+		setter70.Value = UiTheme.Brush(4283050256u);
 		style27.Add(setter70);
 		Setter setter71 = new Setter();
 		setter71.Property = ContentPresenter.BorderBrushProperty;
-		setter71.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter71.Value = UiTheme.Brush(4294932224u);
 		style27.Add(setter71);
 		Setter setter72 = new Setter();
 		setter72.Property = ContentPresenter.ForegroundProperty;
-		setter72.Value = new ImmutableSolidColorBrush(4294953376u);
+		setter72.Value = UiTheme.Brush(4294953376u);
 		style27.Add(setter72);
 		styles27.Add(style27);
 		Styles styles28 = app2.Styles;
@@ -1533,11 +1562,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter73 = new Setter();
 		setter73.Property = ContentPresenter.BackgroundProperty;
-		setter73.Value = new ImmutableSolidColorBrush(4284364053u);
+		setter73.Value = UiTheme.Brush(4284364053u);
 		style28.Add(setter73);
 		Setter setter74 = new Setter();
 		setter74.Property = ContentPresenter.BorderBrushProperty;
-		setter74.Value = new ImmutableSolidColorBrush(4294938957u);
+		setter74.Value = UiTheme.Brush(4294938957u);
 		style28.Add(setter74);
 		styles28.Add(style28);
 		Styles styles29 = app2.Styles;
@@ -1545,11 +1574,11 @@ public class App : Application
 		style29.Selector = ((Selector?)null).OfType(typeof(Expander)).Class("card");
 		Setter setter75 = new Setter();
 		setter75.Property = TemplatedControl.BackgroundProperty;
-		setter75.Value = new ImmutableSolidColorBrush(4278652946u);
+		setter75.Value = UiTheme.Brush(4278652946u);
 		style29.Add(setter75);
 		Setter setter76 = new Setter();
 		setter76.Property = TemplatedControl.BorderBrushProperty;
-		setter76.Value = new ImmutableSolidColorBrush(4279385927u);
+		setter76.Value = UiTheme.Brush(4279385927u);
 		style29.Add(setter76);
 		Setter setter77 = new Setter();
 		setter77.Property = TemplatedControl.BorderThicknessProperty;
@@ -1592,7 +1621,7 @@ public class App : Application
 		style30.Add(setter84);
 		Setter setter85 = new Setter();
 		setter85.Property = TemplatedControl.BackgroundProperty;
-		setter85.Value = new ImmutableSolidColorBrush(16777215u);
+		setter85.Value = UiTheme.Brush(16777215u);
 		style30.Add(setter85);
 		Setter setter86 = new Setter();
 		setter86.Property = TemplatedControl.PaddingProperty;
@@ -1617,7 +1646,7 @@ public class App : Application
 		style31.Add(setter88);
 		Setter setter89 = new Setter();
 		setter89.Property = TextBlock.ForegroundProperty;
-		setter89.Value = new ImmutableSolidColorBrush(4284899928u);
+		setter89.Value = UiTheme.Brush(4284899928u);
 		style31.Add(setter89);
 		Setter setter90 = new Setter();
 		setter90.Property = TextBlock.FontSizeProperty;
@@ -1640,7 +1669,7 @@ public class App : Application
 		style33.Selector = ((Selector?)null).OfType(typeof(ToggleButton)).Class("cardhead").Class(":pointerover");
 		Setter setter92 = new Setter();
 		setter92.Property = TemplatedControl.BackgroundProperty;
-		setter92.Value = new ImmutableSolidColorBrush(4278851611u);
+		setter92.Value = UiTheme.Brush(4278851611u);
 		style33.Add(setter92);
 		styles33.Add(style33);
 		Styles styles34 = app2.Styles;
@@ -1651,7 +1680,7 @@ public class App : Application
 			.Name("Chevron");
 		Setter setter93 = new Setter();
 		setter93.Property = TextBlock.ForegroundProperty;
-		setter93.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter93.Value = UiTheme.Brush(4287663232u);
 		style34.Add(setter93);
 		styles34.Add(style34);
 		Styles styles35 = app2.Styles;
@@ -1659,7 +1688,7 @@ public class App : Application
 		style35.Selector = ((Selector?)null).OfType(typeof(Border)).Class("subhead");
 		Setter setter94 = new Setter();
 		setter94.Property = Border.BorderBrushProperty;
-		setter94.Value = new ImmutableSolidColorBrush(4278986026u);
+		setter94.Value = UiTheme.Brush(4278986026u);
 		style35.Add(setter94);
 		Setter setter95 = new Setter();
 		setter95.Property = Border.BorderThicknessProperty;
@@ -1679,7 +1708,7 @@ public class App : Application
 		style36.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("subhead");
 		Setter setter98 = new Setter();
 		setter98.Property = TextBlock.ForegroundProperty;
-		setter98.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter98.Value = UiTheme.Brush(4287663232u);
 		style36.Add(setter98);
 		Setter setter99 = new Setter();
 		setter99.Property = TextBlock.FontSizeProperty;
@@ -1701,7 +1730,7 @@ public class App : Application
 			.Class("section");
 		Setter setter102 = new Setter();
 		setter102.Property = TextBlock.ForegroundProperty;
-		setter102.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter102.Value = UiTheme.Brush(4287663232u);
 		style37.Add(setter102);
 		styles37.Add(style37);
 		Styles styles38 = app2.Styles;
@@ -1721,7 +1750,7 @@ public class App : Application
 		style38.Add(setter105);
 		Setter setter106 = new Setter();
 		setter106.Property = TemplatedControl.BackgroundProperty;
-		setter106.Value = new ImmutableSolidColorBrush(16777215u);
+		setter106.Value = UiTheme.Brush(16777215u);
 		style38.Add(setter106);
 		Setter setter107 = new Setter();
 		setter107.Property = TemplatedControl.BorderThicknessProperty;
@@ -1733,7 +1762,7 @@ public class App : Application
 		style38.Add(setter108);
 		Setter setter109 = new Setter();
 		setter109.Property = TemplatedControl.ForegroundProperty;
-		setter109.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter109.Value = UiTheme.Brush(4287663232u);
 		style38.Add(setter109);
 		Setter setter110 = new Setter();
 		setter110.Property = ContentControl.HorizontalContentAlignmentProperty;
@@ -1755,11 +1784,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter113 = new Setter();
 		setter113.Property = ContentPresenter.BackgroundProperty;
-		setter113.Value = new ImmutableSolidColorBrush(4279579706u);
+		setter113.Value = UiTheme.Brush(4279579706u);
 		style39.Add(setter113);
 		Setter setter114 = new Setter();
 		setter114.Property = TextElement.ForegroundProperty;
-		setter114.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter114.Value = UiTheme.Brush(4293321950u);
 		style39.Add(setter114);
 		styles39.Add(style39);
 		Styles styles40 = app2.Styles;
@@ -1769,11 +1798,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter115 = new Setter();
 		setter115.Property = ContentPresenter.BackgroundProperty;
-		setter115.Value = new ImmutableSolidColorBrush(4290787627u);
+		setter115.Value = UiTheme.Brush(4290787627u);
 		style40.Add(setter115);
 		Setter setter116 = new Setter();
 		setter116.Property = TextElement.ForegroundProperty;
-		setter116.Value = new ImmutableSolidColorBrush(4294967295u);
+		setter116.Value = UiTheme.Brush(4294967295u);
 		style40.Add(setter116);
 		styles40.Add(style40);
 		Styles styles41 = app2.Styles;
@@ -1781,7 +1810,7 @@ public class App : Application
 		style41.Selector = ((Selector?)null).OfType(typeof(RadioButton)).Class("nav");
 		Setter setter117 = new Setter();
 		setter117.Property = TemplatedControl.ForegroundProperty;
-		setter117.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter117.Value = UiTheme.Brush(4287663232u);
 		style41.Add(setter117);
 		Setter setter118 = new Setter();
 		setter118.Property = TemplatedControl.FontSizeProperty;
@@ -1828,7 +1857,7 @@ public class App : Application
 		style42.Selector = ((Selector?)null).OfType(typeof(RadioButton)).Class("nav").Class(":pointerover");
 		Setter setter127 = new Setter();
 		setter127.Property = TemplatedControl.ForegroundProperty;
-		setter127.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter127.Value = UiTheme.Brush(4293321950u);
 		style42.Add(setter127);
 		styles42.Add(style42);
 		Styles styles43 = app2.Styles;
@@ -1839,7 +1868,7 @@ public class App : Application
 			.Name("Root");
 		Setter setter128 = new Setter();
 		setter128.Property = Border.BackgroundProperty;
-		setter128.Value = new ImmutableSolidColorBrush(4278985254u);
+		setter128.Value = UiTheme.Brush(4278985254u);
 		style43.Add(setter128);
 		styles43.Add(style43);
 		Styles styles44 = app2.Styles;
@@ -1847,7 +1876,7 @@ public class App : Application
 		style44.Selector = ((Selector?)null).OfType(typeof(RadioButton)).Class("nav").Class(":checked");
 		Setter setter129 = new Setter();
 		setter129.Property = TemplatedControl.ForegroundProperty;
-		setter129.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter129.Value = UiTheme.Brush(4284277222u);
 		style44.Add(setter129);
 		styles44.Add(style44);
 		Styles styles45 = app2.Styles;
@@ -1858,7 +1887,7 @@ public class App : Application
 			.Name("Root");
 		Setter setter130 = new Setter();
 		setter130.Property = Border.BorderBrushProperty;
-		setter130.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter130.Value = UiTheme.Brush(4284277222u);
 		style45.Add(setter130);
 		styles45.Add(style45);
 		Styles styles46 = app2.Styles;
@@ -1866,7 +1895,7 @@ public class App : Application
 		style46.Selector = ((Selector?)null).OfType(typeof(Border)).Class("badge");
 		Setter setter131 = new Setter();
 		setter131.Property = Border.BackgroundProperty;
-		setter131.Value = new ImmutableSolidColorBrush(4278652946u);
+		setter131.Value = UiTheme.Brush(4278652946u);
 		style46.Add(setter131);
 		Setter setter132 = new Setter();
 		setter132.Property = Border.BorderThicknessProperty;
@@ -1886,11 +1915,11 @@ public class App : Application
 		style47.Selector = ((Selector?)null).OfType(typeof(Border)).Class("chip");
 		Setter setter135 = new Setter();
 		setter135.Property = Border.BackgroundProperty;
-		setter135.Value = new ImmutableSolidColorBrush(4278652946u);
+		setter135.Value = UiTheme.Brush(4278652946u);
 		style47.Add(setter135);
 		Setter setter136 = new Setter();
 		setter136.Property = Border.BorderBrushProperty;
-		setter136.Value = new ImmutableSolidColorBrush(4279385927u);
+		setter136.Value = UiTheme.Brush(4279385927u);
 		style47.Add(setter136);
 		Setter setter137 = new Setter();
 		setter137.Property = Border.BorderThicknessProperty;
@@ -1914,7 +1943,7 @@ public class App : Application
 		style48.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("chipkey");
 		Setter setter141 = new Setter();
 		setter141.Property = TextBlock.ForegroundProperty;
-		setter141.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter141.Value = UiTheme.Brush(4287663232u);
 		style48.Add(setter141);
 		Setter setter142 = new Setter();
 		setter142.Property = TextBlock.FontSizeProperty;
@@ -1946,7 +1975,7 @@ public class App : Application
 		style49.Add(setter147);
 		Setter setter148 = new Setter();
 		setter148.Property = TextBlock.ForegroundProperty;
-		setter148.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter148.Value = UiTheme.Brush(4293321950u);
 		style49.Add(setter148);
 		Setter setter149 = new Setter();
 		setter149.Property = Layoutable.VerticalAlignmentProperty;
@@ -1962,7 +1991,7 @@ public class App : Application
 		style50.Selector = ((Selector?)null).OfType(typeof(Button)).Class("link");
 		Setter setter151 = new Setter();
 		setter151.Property = TemplatedControl.BackgroundProperty;
-		setter151.Value = new ImmutableSolidColorBrush(16777215u);
+		setter151.Value = UiTheme.Brush(16777215u);
 		style50.Add(setter151);
 		Setter setter152 = new Setter();
 		setter152.Property = TemplatedControl.BorderThicknessProperty;
@@ -1974,7 +2003,7 @@ public class App : Application
 		style50.Add(setter153);
 		Setter setter154 = new Setter();
 		setter154.Property = TemplatedControl.ForegroundProperty;
-		setter154.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter154.Value = UiTheme.Brush(4284277222u);
 		style50.Add(setter154);
 		Setter setter155 = new Setter();
 		setter155.Property = TemplatedControl.FontSizeProperty;
@@ -1988,11 +2017,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter156 = new Setter();
 		setter156.Property = ContentPresenter.BackgroundProperty;
-		setter156.Value = new ImmutableSolidColorBrush(16777215u);
+		setter156.Value = UiTheme.Brush(16777215u);
 		style51.Add(setter156);
 		Setter setter157 = new Setter();
 		setter157.Property = TextElement.ForegroundProperty;
-		setter157.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter157.Value = UiTheme.Brush(4293321950u);
 		style51.Add(setter157);
 		styles51.Add(style51);
 		Styles styles52 = app2.Styles;
@@ -2000,7 +2029,7 @@ public class App : Application
 		style52.Selector = ((Selector?)null).OfType(typeof(Button)).Class("dismiss");
 		Setter setter158 = new Setter();
 		setter158.Property = TemplatedControl.BackgroundProperty;
-		setter158.Value = new ImmutableSolidColorBrush(16777215u);
+		setter158.Value = UiTheme.Brush(16777215u);
 		style52.Add(setter158);
 		Setter setter159 = new Setter();
 		setter159.Property = TemplatedControl.BorderThicknessProperty;
@@ -2016,7 +2045,7 @@ public class App : Application
 		style52.Add(setter161);
 		Setter setter162 = new Setter();
 		setter162.Property = TemplatedControl.ForegroundProperty;
-		setter162.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter162.Value = UiTheme.Brush(4287663232u);
 		style52.Add(setter162);
 		Setter setter163 = new Setter();
 		setter163.Property = TemplatedControl.FontSizeProperty;
@@ -2030,11 +2059,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter164 = new Setter();
 		setter164.Property = ContentPresenter.BackgroundProperty;
-		setter164.Value = new ImmutableSolidColorBrush(16777215u);
+		setter164.Value = UiTheme.Brush(16777215u);
 		style53.Add(setter164);
 		Setter setter165 = new Setter();
 		setter165.Property = TextElement.ForegroundProperty;
-		setter165.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter165.Value = UiTheme.Brush(4293321950u);
 		style53.Add(setter165);
 		styles53.Add(style53);
 		Styles styles54 = app2.Styles;
@@ -2042,11 +2071,11 @@ public class App : Application
 		style54.Selector = ((Selector?)null).OfType(typeof(Button)).Class("start");
 		Setter setter166 = new Setter();
 		setter166.Property = TemplatedControl.BackgroundProperty;
-		setter166.Value = new ImmutableSolidColorBrush(4280110422u);
+		setter166.Value = UiTheme.Brush(4280110422u);
 		style54.Add(setter166);
 		Setter setter167 = new Setter();
 		setter167.Property = TemplatedControl.BorderBrushProperty;
-		setter167.Value = new ImmutableSolidColorBrush(4278432969u);
+		setter167.Value = UiTheme.Brush(4278432969u);
 		style54.Add(setter167);
 		Setter setter168 = new Setter();
 		setter168.Property = TemplatedControl.BorderThicknessProperty;
@@ -2054,7 +2083,7 @@ public class App : Application
 		style54.Add(setter168);
 		Setter setter169 = new Setter();
 		setter169.Property = TemplatedControl.ForegroundProperty;
-		setter169.Value = new ImmutableSolidColorBrush(4294637550u);
+		setter169.Value = UiTheme.Brush(4294637550u);
 		style54.Add(setter169);
 		Setter setter170 = new Setter();
 		setter170.Property = TemplatedControl.CornerRadiusProperty;
@@ -2076,11 +2105,11 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter173 = new Setter();
 		setter173.Property = ContentPresenter.BackgroundProperty;
-		setter173.Value = new ImmutableSolidColorBrush(4280250491u);
+		setter173.Value = UiTheme.Brush(4280250491u);
 		style55.Add(setter173);
 		Setter setter174 = new Setter();
 		setter174.Property = ContentPresenter.BorderBrushProperty;
-		setter174.Value = new ImmutableSolidColorBrush(4278432969u);
+		setter174.Value = UiTheme.Brush(4278432969u);
 		style55.Add(setter174);
 		styles55.Add(style55);
 		Styles styles56 = app2.Styles;
@@ -2088,15 +2117,15 @@ public class App : Application
 		style56.Selector = ((Selector?)null).OfType(typeof(Button)).Class("start").Class("stop");
 		Setter setter175 = new Setter();
 		setter175.Property = TemplatedControl.BackgroundProperty;
-		setter175.Value = new ImmutableSolidColorBrush(4284096296u);
+		setter175.Value = UiTheme.Brush(4284096296u);
 		style56.Add(setter175);
 		Setter setter176 = new Setter();
 		setter176.Property = TemplatedControl.BorderBrushProperty;
-		setter176.Value = new ImmutableSolidColorBrush(4292371054u);
+		setter176.Value = UiTheme.Brush(4292371054u);
 		style56.Add(setter176);
 		Setter setter177 = new Setter();
 		setter177.Property = TemplatedControl.ForegroundProperty;
-		setter177.Value = new ImmutableSolidColorBrush(4294957532u);
+		setter177.Value = UiTheme.Brush(4294957532u);
 		style56.Add(setter177);
 		styles56.Add(style56);
 		Styles styles57 = app2.Styles;
@@ -2107,7 +2136,7 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter178 = new Setter();
 		setter178.Property = ContentPresenter.BackgroundProperty;
-		setter178.Value = new ImmutableSolidColorBrush(4285607998u);
+		setter178.Value = UiTheme.Brush(4285607998u);
 		style57.Add(setter178);
 		styles57.Add(style57);
 		Styles styles58 = app2.Styles;
@@ -2119,11 +2148,11 @@ public class App : Application
 		});
 		Setter setter179 = new Setter();
 		setter179.Property = TemplatedControl.BackgroundProperty;
-		setter179.Value = new ImmutableSolidColorBrush(4279385388u);
+		setter179.Value = UiTheme.Brush(4279385388u);
 		style58.Add(setter179);
 		Setter setter180 = new Setter();
 		setter180.Property = TemplatedControl.BorderBrushProperty;
-		setter180.Value = new ImmutableSolidColorBrush(4282363514u);
+		setter180.Value = UiTheme.Brush(4282363514u);
 		style58.Add(setter180);
 		Setter setter181 = new Setter();
 		setter181.Property = TemplatedControl.BorderThicknessProperty;
@@ -2131,7 +2160,7 @@ public class App : Application
 		style58.Add(setter181);
 		Setter setter182 = new Setter();
 		setter182.Property = TemplatedControl.ForegroundProperty;
-		setter182.Value = new ImmutableSolidColorBrush(4291425757u);
+		setter182.Value = UiTheme.Brush(4291425757u);
 		style58.Add(setter182);
 		Setter setter183 = new Setter();
 		setter183.Property = TemplatedControl.CornerRadiusProperty;
@@ -2164,11 +2193,11 @@ public class App : Application
 		});
 		Setter setter186 = new Setter();
 		setter186.Property = ContentPresenter.BackgroundProperty;
-		setter186.Value = new ImmutableSolidColorBrush(4279783482u);
+		setter186.Value = UiTheme.Brush(4279783482u);
 		style60.Add(setter186);
 		Setter setter187 = new Setter();
 		setter187.Property = ContentPresenter.BorderBrushProperty;
-		setter187.Value = new ImmutableSolidColorBrush(4284473504u);
+		setter187.Value = UiTheme.Brush(4284473504u);
 		style60.Add(setter187);
 		styles60.Add(style60);
 		Styles styles61 = app2.Styles;
@@ -2176,15 +2205,15 @@ public class App : Application
 		style61.Selector = ((Selector?)null).OfType(typeof(Button)).Class("start").Class("busy");
 		Setter setter188 = new Setter();
 		setter188.Property = TemplatedControl.BackgroundProperty;
-		setter188.Value = new ImmutableSolidColorBrush(4282000404u);
+		setter188.Value = UiTheme.Brush(4282000404u);
 		style61.Add(setter188);
 		Setter setter189 = new Setter();
 		setter189.Property = TemplatedControl.BorderBrushProperty;
-		setter189.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter189.Value = UiTheme.Brush(4294932224u);
 		style61.Add(setter189);
 		Setter setter190 = new Setter();
 		setter190.Property = TemplatedControl.ForegroundProperty;
-		setter190.Value = new ImmutableSolidColorBrush(4294955696u);
+		setter190.Value = UiTheme.Brush(4294955696u);
 		style61.Add(setter190);
 		styles61.Add(style61);
 		Styles styles62 = app2.Styles;
@@ -2225,7 +2254,7 @@ public class App : Application
 		style64.Add(setter196);
 		Setter setter197 = new Setter();
 		setter197.Property = Border.BorderBrushProperty;
-		setter197.Value = new ImmutableSolidColorBrush(4284899928u);
+		setter197.Value = UiTheme.Brush(4284899928u);
 		style64.Add(setter197);
 		Setter setter198 = new Setter();
 		setter198.Property = Layoutable.VerticalAlignmentProperty;
@@ -2245,11 +2274,11 @@ public class App : Application
 		style65.Selector = ((Selector?)null).OfType(typeof(Border)).Class("checkdot").Class("ok");
 		Setter setter201 = new Setter();
 		setter201.Property = Border.BorderBrushProperty;
-		setter201.Value = new ImmutableSolidColorBrush(4284473504u);
+		setter201.Value = UiTheme.Brush(4284473504u);
 		style65.Add(setter201);
 		Setter setter202 = new Setter();
 		setter202.Property = Border.BackgroundProperty;
-		setter202.Value = new ImmutableSolidColorBrush(4279909678u);
+		setter202.Value = UiTheme.Brush(4279909678u);
 		style65.Add(setter202);
 		styles65.Add(style65);
 		Styles styles66 = app2.Styles;
@@ -2257,11 +2286,11 @@ public class App : Application
 		style66.Selector = ((Selector?)null).OfType(typeof(Border)).Class("checkdot").Class("bad");
 		Setter setter203 = new Setter();
 		setter203.Property = Border.BorderBrushProperty;
-		setter203.Value = new ImmutableSolidColorBrush(4294926189u);
+		setter203.Value = UiTheme.Brush(4294926189u);
 		style66.Add(setter203);
 		Setter setter204 = new Setter();
 		setter204.Property = Border.BackgroundProperty;
-		setter204.Value = new ImmutableSolidColorBrush(4282194464u);
+		setter204.Value = UiTheme.Brush(4282194464u);
 		style66.Add(setter204);
 		styles66.Add(style66);
 		Styles styles67 = app2.Styles;
@@ -2269,7 +2298,7 @@ public class App : Application
 		style67.Selector = ((Selector?)null).OfType(typeof(Border)).Class("checkdot").Class("wait");
 		Setter setter205 = new Setter();
 		setter205.Property = Border.BorderBrushProperty;
-		setter205.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter205.Value = UiTheme.Brush(4294932224u);
 		style67.Add(setter205);
 		styles67.Add(style67);
 		Styles styles68 = app2.Styles;
@@ -2277,7 +2306,7 @@ public class App : Application
 		style68.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("checktitle");
 		Setter setter206 = new Setter();
 		setter206.Property = TextBlock.ForegroundProperty;
-		setter206.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter206.Value = UiTheme.Brush(4293321950u);
 		style68.Add(setter206);
 		Setter setter207 = new Setter();
 		setter207.Property = TextBlock.FontSizeProperty;
@@ -2293,7 +2322,7 @@ public class App : Application
 		style69.Selector = ((Selector?)null).OfType(typeof(Border)).Class("seg");
 		Setter setter209 = new Setter();
 		setter209.Property = Border.BorderBrushProperty;
-		setter209.Value = new ImmutableSolidColorBrush(4279980636u);
+		setter209.Value = UiTheme.Brush(4279980636u);
 		style69.Add(setter209);
 		Setter setter210 = new Setter();
 		setter210.Property = Border.BorderThicknessProperty;
@@ -2313,7 +2342,7 @@ public class App : Application
 		style70.Selector = ((Selector?)null).OfType(typeof(Button)).Class("seg");
 		Setter setter213 = new Setter();
 		setter213.Property = TemplatedControl.BackgroundProperty;
-		setter213.Value = new ImmutableSolidColorBrush(4279050532u);
+		setter213.Value = UiTheme.Brush(4279050532u);
 		style70.Add(setter213);
 		Setter setter214 = new Setter();
 		setter214.Property = TemplatedControl.BorderThicknessProperty;
@@ -2337,7 +2366,7 @@ public class App : Application
 		style70.Add(setter218);
 		Setter setter219 = new Setter();
 		setter219.Property = TemplatedControl.ForegroundProperty;
-		setter219.Value = new ImmutableSolidColorBrush(4287663232u);
+		setter219.Value = UiTheme.Brush(4287663232u);
 		style70.Add(setter219);
 		styles70.Add(style70);
 		Styles styles71 = app2.Styles;
@@ -2345,11 +2374,11 @@ public class App : Application
 		style71.Selector = ((Selector?)null).OfType(typeof(Button)).Class("seg").Class("on");
 		Setter setter220 = new Setter();
 		setter220.Property = TemplatedControl.BackgroundProperty;
-		setter220.Value = new ImmutableSolidColorBrush(4278940806u);
+		setter220.Value = UiTheme.Brush(4278940806u);
 		style71.Add(setter220);
 		Setter setter221 = new Setter();
 		setter221.Property = TemplatedControl.ForegroundProperty;
-		setter221.Value = new ImmutableSolidColorBrush(4294967295u);
+		setter221.Value = UiTheme.Brush(4294967295u);
 		style71.Add(setter221);
 		styles71.Add(style71);
 		Styles styles72 = app2.Styles;
@@ -2359,7 +2388,7 @@ public class App : Application
 			.OfType(typeof(ContentPresenter));
 		Setter setter222 = new Setter();
 		setter222.Property = TextElement.ForegroundProperty;
-		setter222.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter222.Value = UiTheme.Brush(4293321950u);
 		style72.Add(setter222);
 		styles72.Add(style72);
 		Styles styles73 = app2.Styles;
@@ -2367,11 +2396,11 @@ public class App : Application
 		style73.Selector = ((Selector?)null).OfType(typeof(Border)).Class("status");
 		Setter setter223 = new Setter();
 		setter223.Property = Border.BackgroundProperty;
-		setter223.Value = new ImmutableSolidColorBrush(4278652946u);
+		setter223.Value = UiTheme.Brush(4278652946u);
 		style73.Add(setter223);
 		Setter setter224 = new Setter();
 		setter224.Property = Border.BorderBrushProperty;
-		setter224.Value = new ImmutableSolidColorBrush(4284899928u);
+		setter224.Value = UiTheme.Brush(4284899928u);
 		style73.Add(setter224);
 		Setter setter225 = new Setter();
 		setter225.Property = Border.BorderThicknessProperty;
@@ -2395,7 +2424,7 @@ public class App : Application
 		style74.Selector = ((Selector?)null).OfType(typeof(Border)).Class("status").Class("ok");
 		Setter setter229 = new Setter();
 		setter229.Property = Border.BorderBrushProperty;
-		setter229.Value = new ImmutableSolidColorBrush(4284473504u);
+		setter229.Value = UiTheme.Brush(4284473504u);
 		style74.Add(setter229);
 		styles74.Add(style74);
 		Styles styles75 = app2.Styles;
@@ -2403,7 +2432,7 @@ public class App : Application
 		style75.Selector = ((Selector?)null).OfType(typeof(Border)).Class("status").Class("warn");
 		Setter setter230 = new Setter();
 		setter230.Property = Border.BorderBrushProperty;
-		setter230.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter230.Value = UiTheme.Brush(4294932224u);
 		style75.Add(setter230);
 		styles75.Add(style75);
 		Styles styles76 = app2.Styles;
@@ -2411,7 +2440,7 @@ public class App : Application
 		style76.Selector = ((Selector?)null).OfType(typeof(Border)).Class("status").Class("bad");
 		Setter setter231 = new Setter();
 		setter231.Property = Border.BorderBrushProperty;
-		setter231.Value = new ImmutableSolidColorBrush(4294926189u);
+		setter231.Value = UiTheme.Brush(4294926189u);
 		style76.Add(setter231);
 		styles76.Add(style76);
 		Styles styles77 = app2.Styles;
@@ -2427,7 +2456,7 @@ public class App : Application
 		style77.Add(setter233);
 		Setter setter234 = new Setter();
 		setter234.Property = TextBlock.ForegroundProperty;
-		setter234.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter234.Value = UiTheme.Brush(4293321950u);
 		style77.Add(setter234);
 		styles77.Add(style77);
 		Styles styles78 = app2.Styles;
@@ -2438,7 +2467,7 @@ public class App : Application
 			.Class("statusline");
 		Setter setter235 = new Setter();
 		setter235.Property = TextBlock.ForegroundProperty;
-		setter235.Value = new ImmutableSolidColorBrush(4284473504u);
+		setter235.Value = UiTheme.Brush(4284473504u);
 		style78.Add(setter235);
 		styles78.Add(style78);
 		Styles styles79 = app2.Styles;
@@ -2449,7 +2478,7 @@ public class App : Application
 			.Class("statusline");
 		Setter setter236 = new Setter();
 		setter236.Property = TextBlock.ForegroundProperty;
-		setter236.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter236.Value = UiTheme.Brush(4294932224u);
 		style79.Add(setter236);
 		styles79.Add(style79);
 		Styles styles80 = app2.Styles;
@@ -2460,7 +2489,7 @@ public class App : Application
 			.Class("statusline");
 		Setter setter237 = new Setter();
 		setter237.Property = TextBlock.ForegroundProperty;
-		setter237.Value = new ImmutableSolidColorBrush(4294926189u);
+		setter237.Value = UiTheme.Brush(4294926189u);
 		style80.Add(setter237);
 		styles80.Add(style80);
 		Styles styles81 = app2.Styles;
@@ -2468,7 +2497,7 @@ public class App : Application
 		style81.Selector = ((Selector?)null).OfType(typeof(Border)).Class("courserow");
 		Setter setter238 = new Setter();
 		setter238.Property = Border.BorderBrushProperty;
-		setter238.Value = new ImmutableSolidColorBrush(4278986026u);
+		setter238.Value = UiTheme.Brush(4278986026u);
 		style81.Add(setter238);
 		Setter setter239 = new Setter();
 		setter239.Property = Border.BorderThicknessProperty;
@@ -2484,7 +2513,7 @@ public class App : Application
 		style82.Selector = ((Selector?)null).OfType(typeof(Border)).Class("courserow").Class("next");
 		Setter setter241 = new Setter();
 		setter241.Property = Border.BackgroundProperty;
-		setter241.Value = new ImmutableSolidColorBrush(4278854182u);
+		setter241.Value = UiTheme.Brush(4278854182u);
 		style82.Add(setter241);
 		styles82.Add(style82);
 		Styles styles83 = app2.Styles;
@@ -2500,7 +2529,7 @@ public class App : Application
 		style84.Selector = ((Selector?)null).OfType(typeof(Border)).Class("person");
 		Setter setter243 = new Setter();
 		setter243.Property = Border.BorderBrushProperty;
-		setter243.Value = new ImmutableSolidColorBrush(4279980636u);
+		setter243.Value = UiTheme.Brush(4279980636u);
 		style84.Add(setter243);
 		Setter setter244 = new Setter();
 		setter244.Property = Border.BorderThicknessProperty;
@@ -2520,7 +2549,7 @@ public class App : Application
 		style85.Selector = ((Selector?)null).OfType(typeof(Border)).Class("person").Class("me");
 		Setter setter247 = new Setter();
 		setter247.Property = Border.BorderBrushProperty;
-		setter247.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter247.Value = UiTheme.Brush(4284277222u);
 		style85.Add(setter247);
 		styles85.Add(style85);
 		Styles styles86 = app2.Styles;
@@ -2532,7 +2561,7 @@ public class App : Application
 		style86.Add(setter248);
 		Setter setter249 = new Setter();
 		setter249.Property = Border.BackgroundProperty;
-		setter249.Value = new ImmutableSolidColorBrush(4279385927u);
+		setter249.Value = UiTheme.Brush(4279385927u);
 		style86.Add(setter249);
 		Setter setter250 = new Setter();
 		setter250.Property = Layoutable.MarginProperty;
@@ -2544,7 +2573,7 @@ public class App : Application
 		style87.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("feed");
 		Setter setter251 = new Setter();
 		setter251.Property = TextBlock.ForegroundProperty;
-		setter251.Value = new ImmutableSolidColorBrush(4293321950u);
+		setter251.Value = UiTheme.Brush(4293321950u);
 		style87.Add(setter251);
 		styles87.Add(style87);
 		Styles styles88 = app2.Styles;
@@ -2552,7 +2581,7 @@ public class App : Application
 		style88.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("feed").Class("gold");
 		Setter setter252 = new Setter();
 		setter252.Property = TextBlock.ForegroundProperty;
-		setter252.Value = new ImmutableSolidColorBrush(4294938957u);
+		setter252.Value = UiTheme.Brush(4294938957u);
 		style88.Add(setter252);
 		styles88.Add(style88);
 		Styles styles89 = app2.Styles;
@@ -2560,7 +2589,7 @@ public class App : Application
 		style89.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("section").Class("bad");
 		Setter setter253 = new Setter();
 		setter253.Property = TextBlock.ForegroundProperty;
-		setter253.Value = new ImmutableSolidColorBrush(4294926189u);
+		setter253.Value = UiTheme.Brush(4294926189u);
 		style89.Add(setter253);
 		styles89.Add(style89);
 		Styles styles90 = app2.Styles;
@@ -2568,11 +2597,11 @@ public class App : Application
 		style90.Selector = ((Selector?)null).OfType(typeof(Border)).Class("kbd");
 		Setter setter254 = new Setter();
 		setter254.Property = Border.BackgroundProperty;
-		setter254.Value = new ImmutableSolidColorBrush(4278720282u);
+		setter254.Value = UiTheme.Brush(4278720282u);
 		style90.Add(setter254);
 		Setter setter255 = new Setter();
 		setter255.Property = Border.BorderBrushProperty;
-		setter255.Value = new ImmutableSolidColorBrush(4279980636u);
+		setter255.Value = UiTheme.Brush(4279980636u);
 		style90.Add(setter255);
 		Setter setter256 = new Setter();
 		setter256.Property = Border.BorderThicknessProperty;
@@ -2592,11 +2621,11 @@ public class App : Application
 		style91.Selector = ((Selector?)null).OfType(typeof(Border)).Class("sheet");
 		Setter setter259 = new Setter();
 		setter259.Property = Border.BackgroundProperty;
-		setter259.Value = new ImmutableSolidColorBrush(4278720025u);
+		setter259.Value = UiTheme.Brush(4278720025u);
 		style91.Add(setter259);
 		Setter setter260 = new Setter();
 		setter260.Property = Border.BorderBrushProperty;
-		setter260.Value = new ImmutableSolidColorBrush(4279980636u);
+		setter260.Value = UiTheme.Brush(4279980636u);
 		style91.Add(setter260);
 		Setter setter261 = new Setter();
 		setter261.Property = Border.BorderThicknessProperty;
@@ -2616,7 +2645,7 @@ public class App : Application
 		style92.Selector = ((Selector?)null).OfType(typeof(Border)).Class("sheet").Class("warn");
 		Setter setter264 = new Setter();
 		setter264.Property = Border.BorderBrushProperty;
-		setter264.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter264.Value = UiTheme.Brush(4294932224u);
 		style92.Add(setter264);
 		styles92.Add(style92);
 		Styles styles93 = app2.Styles;
@@ -2624,7 +2653,7 @@ public class App : Application
 		style93.Selector = ((Selector?)null).OfType(typeof(TextBlock)).Class("sheettitle");
 		Setter setter265 = new Setter();
 		setter265.Property = TextBlock.ForegroundProperty;
-		setter265.Value = new ImmutableSolidColorBrush(4284277222u);
+		setter265.Value = UiTheme.Brush(4284277222u);
 		style93.Add(setter265);
 		Setter setter266 = new Setter();
 		setter266.Property = TextBlock.FontSizeProperty;
@@ -2647,7 +2676,7 @@ public class App : Application
 			.Class("sheettitle");
 		Setter setter269 = new Setter();
 		setter269.Property = TextBlock.ForegroundProperty;
-		setter269.Value = new ImmutableSolidColorBrush(4294932224u);
+		setter269.Value = UiTheme.Brush(4294932224u);
 		style94.Add(setter269);
 		styles94.Add(style94);
 		context.PopParent();

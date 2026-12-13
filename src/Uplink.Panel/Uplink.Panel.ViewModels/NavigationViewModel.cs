@@ -70,6 +70,21 @@ public sealed class NavigationViewModel : ObservableObject
 
 	public Func<IReadOnlyList<NavPoint>> Others { get; init; } = () => Array.Empty<NavPoint>();
 
+	/// <summary>The racer's own route layer for the track being navigated (My Routes), already filtered to the track.</summary>
+	public Func<MapDefinition?, IReadOnlyList<RouteTarget>> Route { get; init; } = (MapDefinition? _) => Array.Empty<RouteTarget>();
+
+	/// <summary>Which route points are bright while driving, and the "near" distance in km.</summary>
+	public Func<(RouteFocus Focus, double Km)> RouteFocusSetting { get; init; } = () => (RouteFocus.All, 0.0);
+
+	/// <summary>Whether route markers carry only their number and distance (details in the top banner).</summary>
+	public Func<bool> RouteShortLabelsSetting { get; init; } = () => false;
+
+	/// <summary>Short route marker labels are on (read by the overlay).</summary>
+	public bool RouteShortLabels { get; private set; }
+
+	/// <summary>The route layer's name for the navigation card, when one is drawn.</summary>
+	public Func<MapDefinition?, string?> RouteLabel { get; init; } = (MapDefinition? _) => null;
+
 	public Func<bool> SurfaceDistance { get; init; } = () => false;
 
 	public LiveAlignment Alignment { get; private set; } = new LiveAlignment((string _) => (ContainerFrame?)null);
@@ -358,6 +373,8 @@ public sealed class NavigationViewModel : ObservableObject
 		string container = (Latitude = text5);
 		Container = container;
 		HasFix = false;
+		RouteNext = null;
+		RouteNextText = "";
 		if (Targets.Count > 0)
 		{
 			Targets.Clear();
@@ -442,9 +459,19 @@ public sealed class NavigationViewModel : ObservableObject
 		Targets.Clear();
 		NavigationMaps.Choice choice = Map();
 		MapDefinition map = choice.Map;
-		MapText = (((object)map != null) ? (map.Name + "  ·  " + choice.Source) : choice.Source);
+		string mapText = (((object)map != null) ? (map.Name + "  ·  " + choice.Source) : choice.Source);
+		string routeLabel = RouteLabel(map);
+		MapText = (routeLabel == null) ? mapText : (mapText + "  +  " + routeLabel);
 		List<NavPoint> list = new List<NavPoint>();
 		list.AddRange(MapNavPoints.From(choice.Map));
+		Dictionary<string, RouteTarget> routeStyles = new Dictionary<string, RouteTarget>(StringComparer.Ordinal);
+		foreach (RouteTarget routeTarget in Route(map))
+		{
+			if (routeStyles.TryAdd(routeTarget.Point.Id, routeTarget))
+			{
+				list.Add(routeTarget.Point);
+			}
+		}
 		list.AddRange(from p in _points.InSession(_session())
 			where p.Shown
 			select p);
@@ -462,7 +489,8 @@ public sealed class NavigationViewModel : ObservableObject
 				NavPoint current = enumerator.Current;
 				navTargetViewModel = new NavTargetViewModel
 				{
-					Point = current
+					Point = current,
+					Route = routeStyles.GetValueOrDefault(current.Id)
 				};
 				num = 1.7976931348623157E+308;
 				double num2 = 1.7976931348623157E+308;
@@ -515,6 +543,7 @@ public sealed class NavigationViewModel : ObservableObject
 				navTargetViewModel.Fix = ((value == null && current.Container.Length > 0) ? "container unknown" : "no position yet");
 				continue;
 				IL_0301:
+				navTargetViewModel.StraightKm = num2;
 				navTargetViewModel.Near = num2 * 1000.0 < 15.0;
 				if (navTargetViewModel.Near || item <= 0 || item2 <= 0)
 				{
@@ -564,7 +593,96 @@ public sealed class NavigationViewModel : ObservableObject
 		_smoother.Keep((from t in Targets
 			where t.Screen.HasValue
 			select t.Point.Id).ToHashSet(StringComparer.Ordinal));
+		UpdateRouteNext();
 		TargetsChanged?.Invoke();
+	}
+
+	private readonly RouteProgress _routeProgress = new RouteProgress();
+
+	private string _routeNextText = "";
+
+	/// <summary>The next point on the racer's route and its note, for the overlay's banner. Null when no route is drawn.</summary>
+	public RouteNext? RouteNext { get; private set; }
+
+	/// <summary>True when every point on the route has been passed.</summary>
+	public bool RouteFinished { get; private set; }
+
+	/// <summary>One line for the navigation card: the next route point, how far, and its note when close.</summary>
+	public string RouteNextText
+	{
+		get
+		{
+			return _routeNextText;
+		}
+		private set
+		{
+			if (_routeNextText != value)
+			{
+				_routeNextText = value;
+				OnPropertyChanged("RouteNextText");
+			}
+		}
+	}
+
+	public void ResetRouteProgress()
+	{
+		_routeProgress.Reset();
+	}
+
+	/// <summary>Moves the NEXT point on or back by hand (the route hotkeys). Returns what is next now, for the HUD.</summary>
+	public string StepRoute(int by)
+	{
+		if (!_routeProgress.Step(by))
+		{
+			return (RouteNext == null) ? "no route to step through" : ((by > 0) ? "already at the last point" : "already at the first point");
+		}
+		Refresh();
+		return (RouteNext == null) ? "route: every point passed" : ("route: next is " + RouteNext.Target.Point.Name);
+	}
+
+	private void UpdateRouteNext()
+	{
+		List<(RouteTarget, double?)> ordered = (from t in Targets
+			where t.Route != null
+			orderby t.Route.Order
+			select (t.Route, t.StraightKm)).ToList();
+		if (ordered.Count == 0)
+		{
+			RouteNext = null;
+			RouteFinished = false;
+			RouteNextText = "";
+			return;
+		}
+		RouteNext = _routeProgress.Update(ordered);
+		RouteFinished = _routeProgress.Finished;
+		RouteShortLabels = RouteShortLabelsSetting();
+		(RouteFocus focus, double focusKm) = RouteFocusSetting();
+		string nextId = RouteNext?.Target.Point.Id;
+		foreach (NavTargetViewModel target in Targets)
+		{
+			if (target.Route != null)
+			{
+				target.IsNext = target.Point.Id == nextId;
+				bool near = focus == RouteFocus.NextAndNear && target.StraightKm is double km && km <= focusKm;
+				target.Faded = focus != RouteFocus.All && !target.IsNext && !near;
+			}
+		}
+		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);
+	}
+
+	public static string RouteNextLine(RouteNext? next, bool finished, IEnumerable<NavTargetViewModel> targets)
+	{
+		if (next == null)
+		{
+			return finished ? "Route: every point passed" : "";
+		}
+		string fix = targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id)?.Fix ?? "";
+		string line = "Next " + next.Target.Point.Name + "  ·  " + fix;
+		if (next.Approaching && next.Target.Note.Length > 0)
+		{
+			line = line + "  —  " + next.Target.Note;
+		}
+		return line;
 	}
 
 	private static string Distance(double km)

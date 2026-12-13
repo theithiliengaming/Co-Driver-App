@@ -158,7 +158,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	[ObservableProperty]
 	private string _sheetConfirm = "";
 
-	private static readonly IBrush DimBrush = new SolidColorBrush(Color.Parse("#908C80"));
+	private static readonly IBrush DimBrush = new SolidColorBrush(UiTheme.Parse("#908C80"));
 
 	[ObservableProperty]
 	private bool _hudVisible;
@@ -279,6 +279,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public NavigationViewModel Nav { get; }
 
 	public SavedPointStore Points { get; }
+
+	/// <summary>The racer's own route layers (My Routes), drawn on top of the track.</summary>
+	public RouteStore Routes { get; }
 
 	public bool NavigationOn => (object)NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map != null;
 
@@ -1238,6 +1241,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_navSession = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
 		Points = new SavedPointStore();
 		Points.Load();
+		Routes = new RouteStore();
+		Routes.Load();
+		Routes.Changed += () =>
+		{
+			Dispatcher.UIThread.Post(OnRoutesChanged);
+		};
 		Alignments.Load();
 		Nav = new NavigationViewModel(Points, () => NavigationOn, () => _navSession)
 		{
@@ -1250,6 +1259,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			},
 			Map = () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap),
 			SurfaceDistance = () => _settings.NavSurfaceDistance,
+			Route = (MapDefinition? map) => RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
+			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
+			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
+			RouteShortLabelsSetting = () => Routes.ShortLabels,
 			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
 		};
 		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(Mode);
@@ -1292,8 +1305,84 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_hotkeys.Start();
 	}
 
+	private string _routeKeysApplied = "";
+
+	/// <summary>Registers the route's next / previous point hotkeys (My Routes; default Ctrl+F11 and Ctrl+Shift+F11).</summary>
+	private void ApplyRouteHotkeys()
+	{
+		_routeKeysApplied = Routes.NextKey + "|" + Routes.PreviousKey;
+		RegisterRouteKey("route-next", Routes.NextKey, 1);
+		RegisterRouteKey("route-previous", Routes.PreviousKey, -1);
+	}
+
+	private void RegisterRouteKey(string id, string hotkey, int by)
+	{
+		if (hotkey.Length == 0)
+		{
+			// The hotkey service has no way to remove one: park it on a combination no one presses.
+			_hotkeys.Register(id, HotkeyService.Parse("F24", "Control,Alt,Shift,Windows"), () =>
+			{
+			});
+			return;
+		}
+		(string key, string modifiers) = RouteHotkeys.Split(hotkey);
+		_hotkeys.Register(id, HotkeyService.Parse(key, modifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Hud.Acted = Nav.StepRoute(by);
+			});
+		});
+	}
+
+	private void OnRoutesChanged()
+	{
+		if (Routes.NextKey + "|" + Routes.PreviousKey != _routeKeysApplied)
+		{
+			ApplyRouteHotkeys();
+		}
+	}
+
+	private string? RouteLabelFor(MapDefinition? map)
+	{
+		RouteLayer active = Routes.Active;
+		if (active == null)
+		{
+			return null;
+		}
+		if (!active.Shown)
+		{
+			return "route " + active.Name + " (hidden)";
+		}
+		return RouteTargets.AppliesTo(active, map) ? ("route " + active.Name) : ("route " + active.Name + " is for another track");
+	}
+
+	public RoutesViewModel CreateRoutesViewModel()
+	{
+		return new RoutesViewModel(Routes, () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map, () => (!_session.TryGetLatest(out PositionSample sample)) ? null : sample, (string what) =>
+		{
+			_session.Messages.Add(MessageLevel.Warning, what);
+		})
+		{
+			ResetProgress = Nav.ResetRouteProgress
+		};
+	}
+
 	public void MarkHere()
 	{
+		RouteLayer route = Routes.Active;
+		if (route != null && Routes.MarkIntoActive)
+		{
+			string name = Nav.NewName;
+			string result = CreateRoutesViewModel().MarkInto(route, name);
+			if (result.StartsWith("added ", StringComparison.Ordinal))
+			{
+				Nav.NewName = "";
+			}
+			Nav.Status = "route: " + result;
+			Hud.Acted = "route: " + result;
+			return;
+		}
 		if (!NavigationOn)
 		{
 			Hud.Acted = "no map - choose one on SETUP";
@@ -2340,6 +2429,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				PingRadarAsync();
 			});
 		});
+		ApplyRouteHotkeys();
 		Hud.Scale = _settings.HudScale;
 		Hud.ShowsPosition = _settings.HudShowsPosition;
 		Hud.ShowsKeys = _settings.HudShowsKeys;

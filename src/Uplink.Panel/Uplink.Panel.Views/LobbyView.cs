@@ -211,8 +211,8 @@ public class LobbyView : UserControl
 		CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(border5, isVisibleProperty, binding);
-		border5.Background = new ImmutableSolidColorBrush(4280949261u);
-		border5.BorderBrush = new ImmutableSolidColorBrush(4294932224u);
+		border5.Background = UiTheme.Brush(4280949261u);
+		border5.BorderBrush = UiTheme.Brush(4294932224u);
 		StackPanel stackPanel7;
 		StackPanel stackPanel6 = (stackPanel7 = new StackPanel());
 		((ISupportInitialize)stackPanel6).BeginInit();
@@ -227,7 +227,7 @@ public class LobbyView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Foreground = new ImmutableSolidColorBrush(4294932224u);
+		textBlock2.Foreground = UiTheme.Brush(4294932224u);
 		textBlock2.Text = "RECORDINGS";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
@@ -241,7 +241,7 @@ public class LobbyView : UserControl
 		TextBlock textBlock7 = textBlock6;
 		textBlock7.Classes.Add("value");
 		textBlock7.TextWrapping = TextWrapping.Wrap;
-		textBlock7.Foreground = new ImmutableSolidColorBrush(4294953376u);
+		textBlock7.Foreground = UiTheme.Brush(4294953376u);
 		StyledProperty<string?> textProperty = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ELobbyViewModel_002CUplink_002EPanel_002EWarning_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;

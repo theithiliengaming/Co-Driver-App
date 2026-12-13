@@ -60,7 +60,7 @@ public class RallyCardsView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock5 = textBlock4;
 			textBlock5.FontWeight = FontWeight.DemiBold;
-			textBlock5.Foreground = new ImmutableSolidColorBrush(4293321950u);
+			textBlock5.Foreground = UiTheme.Brush(4293321950u);
 			StyledProperty<string?> textProperty = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -394,7 +394,7 @@ public class RallyCardsView : UserControl
 			TextBlock textBlock3 = (textBlock4 = textBlock2);
 			context.PushParent(textBlock4);
 			TextBlock textBlock5 = textBlock4;
-			textBlock5.Foreground = new ImmutableSolidColorBrush(4293321950u);
+			textBlock5.Foreground = UiTheme.Brush(4293321950u);
 			StyledProperty<string?> textProperty = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002ETeam_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -500,7 +500,7 @@ public class RallyCardsView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock5 = textBlock4;
 			textBlock5.FontSize = 12.5;
-			textBlock5.Foreground = new ImmutableSolidColorBrush(4293321950u);
+			textBlock5.Foreground = UiTheme.Brush(4293321950u);
 			StyledProperty<string?> textProperty = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension5 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -603,8 +603,8 @@ public class RallyCardsView : UserControl
 		context.PushParent(border4);
 		Border border5 = border4;
 		border5.Classes.Add("card");
-		border5.BorderBrush = new ImmutableSolidColorBrush(4287249220u);
-		border5.Background = new ImmutableSolidColorBrush(4279699982u);
+		border5.BorderBrush = UiTheme.Brush(4287249220u);
+		border5.Background = UiTheme.Brush(4279699982u);
 		StyledProperty<bool> isVisibleProperty = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EIsOut_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -781,7 +781,7 @@ public class RallyCardsView : UserControl
 		textBlock25.Classes.Add("value");
 		textBlock25.FontSize = 30.0;
 		textBlock25.FontWeight = FontWeight.Bold;
-		textBlock25.Foreground = new ImmutableSolidColorBrush(4284277222u);
+		textBlock25.Foreground = UiTheme.Brush(4284277222u);
 		textBlock25.Height = 40.0;
 		StyledProperty<string?> textProperty5 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension6 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ESessionClock_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -823,7 +823,7 @@ public class RallyCardsView : UserControl
 		TextBlock textBlock31 = textBlock6;
 		textBlock31.FontSize = 15.0;
 		textBlock31.FontWeight = FontWeight.DemiBold;
-		textBlock31.Foreground = new ImmutableSolidColorBrush(4293321950u);
+		textBlock31.Foreground = UiTheme.Brush(4293321950u);
 		StyledProperty<string?> textProperty6 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension7 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ETeamName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;
