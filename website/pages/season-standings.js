@@ -4,7 +4,7 @@
 // Set SERIES to the series id you give the season's events on the Event Control page.
 import { fetch } from 'wix-fetch';
 
-const CORE = 'https://core.example.com';
+const CORE = 'https://164-92-114-108.sslip.io';
 const SERIES = 'enduro-2957';
 
 const time = (ms) => {

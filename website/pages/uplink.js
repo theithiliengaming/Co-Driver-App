@@ -24,7 +24,7 @@ import { registerForEvent, getMyRacer } from 'backend/uplink.web';
 import { authentication } from 'wix-members-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 
-const CORE = 'https://core.example.com';
+const CORE = 'https://164-92-114-108.sslip.io';
 const SERIES = 'enduro-2957'; // the season shown in the standings
 const get = async (path) => (await fetch(`${CORE}/api${path}`, { method: 'GET' })).json();
 let chosen = null;

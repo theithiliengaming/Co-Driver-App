@@ -9,7 +9,7 @@
 // Delete the parts for elements a page does not have.
 import { fetch } from 'wix-fetch';
 
-const CORE = 'https://core.example.com';
+const CORE = 'https://164-92-114-108.sslip.io';
 const get = async (path) => (await fetch(`${CORE}/api${path}`, { method: 'GET' })).json();
 
 export function formatTime(ms) {

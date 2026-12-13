@@ -14,7 +14,7 @@ import { fetch } from 'wix-fetch';
 import { getSecret } from 'wix-secrets-backend';
 import { currentMember } from 'wix-members-backend';
 
-const CORE = 'https://core.example.com';
+const CORE = 'https://164-92-114-108.sslip.io';
 
 async function admin(path, method = 'GET', body = undefined) {
 	const key = await getSecret('UPLINK_ADMIN_KEY');

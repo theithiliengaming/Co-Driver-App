@@ -20,7 +20,7 @@ import {
 } from 'backend/uplink.web';
 import { fetch } from 'wix-fetch';
 
-const CORE = 'https://core.example.com';
+const CORE = 'https://164-92-114-108.sslip.io';
 let events = [];
 let current = null;
 let order = [];
