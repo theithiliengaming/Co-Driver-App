@@ -27,6 +27,9 @@ public sealed class RoutesViewModel
 
 	public RouteStore Store { get; }
 
+	/// <summary>Starts following the route again from its first point (the overlay's NEXT banner).</summary>
+	public Action ResetProgress { get; init; } = () => { };
+
 	public MapDefinition? Track => _track();
 
 	/// <summary>A new, empty route for the track being navigated (or for wherever the first mark is made).</summary>

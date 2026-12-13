@@ -18,6 +18,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions.CompiledBindings;
 using Avalonia.Markup.Xaml.Templates;
 using Avalonia.Markup.Xaml.XamlIl.Runtime;
 using Avalonia.Media;
+using Avalonia.Threading;
 using CompiledAvaloniaXaml;
 using Uplink.Panel.ViewModels;
 
@@ -226,9 +227,66 @@ public class ControlView : UserControl
 	public ControlView()
 	{
 		InitializeComponent();
+		DataContextChanged += (object? _, EventArgs _) =>
+		{
+			FollowRouteNext();
+		};
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			FollowRouteNext();
+		};
 	}
 
 	private RoutesWindow? _routes;
+
+	private TextBlock? _routeNext;
+
+	private NavigationViewModel? _routeNav;
+
+	/// <summary>Keeps the "next route point" line on the navigation card in step with navigation.</summary>
+	private void FollowRouteNext()
+	{
+		NavigationViewModel nav = (DataContext as ShellViewModel)?.Nav ?? ((TopLevel.GetTopLevel(this) as Window)?.DataContext as ShellViewModel)?.Nav;
+		if (nav == _routeNav)
+		{
+			return;
+		}
+		if (_routeNav != null)
+		{
+			_routeNav.PropertyChanged -= OnRouteNavChanged;
+		}
+		_routeNav = nav;
+		if (_routeNav != null)
+		{
+			_routeNav.PropertyChanged += OnRouteNavChanged;
+		}
+		ShowRouteNext();
+	}
+
+	private void OnRouteNavChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (e.PropertyName == "RouteNextText")
+		{
+			if (Dispatcher.UIThread.CheckAccess())
+			{
+				ShowRouteNext();
+			}
+			else
+			{
+				Dispatcher.UIThread.Post(ShowRouteNext);
+			}
+		}
+	}
+
+	private void ShowRouteNext()
+	{
+		if (_routeNext != null)
+		{
+			string text = _routeNav?.RouteNextText ?? "";
+			_routeNext.Text = text;
+			_routeNext.IsVisible = text.Length > 0;
+		}
+	}
 
 	private void OpenRoutes(object? sender, RoutedEventArgs e)
 	{
@@ -1050,6 +1108,12 @@ public class ControlView : UserControl
 		routesButton.Content = "My routes…";
 		ToolTip.SetTip(routesButton, "Your own points on top of the track: mark, name, colour, reorder, hide, export");
 		routesButton.Click += context.RootObject.OpenRoutes;
+		TextBlock routeNext = new TextBlock();
+		children38.Add(routeNext);
+		routeNext.FontSize = 12.0;
+		routeNext.TextWrapping = TextWrapping.Wrap;
+		routeNext.IsVisible = false;
+		context.RootObject._routeNext = routeNext;
 		context.PopParent();
 		((ISupportInitialize)stackPanel12).EndInit();
 		context.PopParent();

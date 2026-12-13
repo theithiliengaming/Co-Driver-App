@@ -114,5 +114,46 @@ Directory.Delete(folder, recursive: true);
 // Icons
 Check(RouteIcons.All.Select(i => i.Id).Distinct().Count() == RouteIcons.All.Count && RouteIcons.Find("nope").Id == RouteIcons.Default, "icon ids are unique and unknown ones fall back");
 
+Check(RouteIcons.All.All(i => RouteIcons.Groups.Contains(i.Group)) && RouteIcons.Groups.All(g => RouteIcons.InGroup(g).Any()), "every icon is in a listed group, and no group is empty");
+Check(RouteIcons.All.All(i => i.Shape != null || i.Line != null), "every icon draws something");
+Check(RouteIcons.All.All(i => i.SuggestedColour == null || RouteColours.Normalise(i.SuggestedColour) != null), "suggested colours are colours");
+var wp = RouteIcons.Find("waypoint");
+var d3 = RouteIcons.Find("caution-3");
+var nav = RouteIcons.Find("wp-navigation");
+Check(RouteIcons.ColourAfterChange(RouteColours.Default, wp, d3) == "#FF4D4D", "a default-coloured point takes the new icon's colour");
+Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, nav) == "#FF6BD6", "a point still in the old icon's colour takes the new one's");
+Check(RouteIcons.ColourAfterChange("#5BE37D", d3, nav) == "#5BE37D", "a colour the racer chose is kept");
+Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, wp) == RouteColours.Default, "back to a plain icon, back to the default colour");
+Check(RouteIcons.Find("caution-2").Shape!.Split('M').Length - 1 == 4, "caution 2 is two marks (bar and dot each)");
+var fiaLayer = new RouteLayer { Name = "FIA", Container = Daymar };
+fiaLayer.Points.Add(new RoutePoint { Id = "p1", Icon = "canyon", Colour = "#FFE45C" });
+Check(RouteFile.TryRead(RouteFile.Write(fiaLayer), out var fiaBack, out _) && fiaBack!.Points[0].Icon == "canyon", "new icons survive a save");
+
+// Following the route: next point and its note
+var run = new RouteLayer { Name = "Run", Container = Daymar };
+for (var i = 1; i <= 4; i++) run.Points.Add(new RoutePoint { Id = "p" + i, Name = "P" + i, Note = i == 2 ? "brake before the lip" : "" });
+var runTargets = RouteTargets.From(run);
+List<(RouteTarget, double?)> At4(params double?[] km) => runTargets.Select((t, i) => (t, km[i])).ToList();
+var progress = new RouteProgress();
+var n = progress.Update(At4(3.0, 9.0, 15.0, 20.0));
+Check(n != null && n.Target.Name == "P1" && n.Position == 1 && n.Count == 4 && !n.Approaching && n.Then?.Name == "P2", "before the start the next point is the first");
+n = progress.Update(At4(0.05, 6.0, 12.0, 18.0));
+Check(n?.Target.Name == "P2", "passing point 1 moves on to point 2");
+n = progress.Update(At4(0.5, 1.2, 8.0, 15.0));
+Check(n?.Target.Name == "P2" && n.Approaching && n.Target.Note == "brake before the lip", "coming up to point 2 shows its note");
+n = progress.Update(At4(5.0, 4.0, 0.02, 3.0));
+Check(n?.Target.Name == "P4" && n.Then == null, "skipping point 2 and passing 3 goes on to 4");
+n = progress.Update(At4(20.0, 15.0, 3.0, 0.01));
+Check(n == null && progress.Finished, "passing the last point finishes the route");
+n = progress.Update(At4(0.03, 9.0, 15.0, 20.0));
+Check(n?.Target.Name == "P2", "back at point 1 (a restart) starts over");
+run.Points.Insert(1, new RoutePoint { Id = "p9", Name = "New" });
+runTargets = RouteTargets.From(run);
+n = progress.Update(runTargets.Select(t => (t, (double?)50.0)).ToList());
+Check(n?.Target.Name == "New", "a point added after the last passed one becomes the next");
+progress.Reset();
+n = progress.Update(runTargets.Select(t => (t, (double?)null)).ToList());
+Check(n?.Target.Name == "P1" && !n.Approaching, "reset starts from the first; no distance, no note yet");
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

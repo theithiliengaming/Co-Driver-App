@@ -14,13 +14,24 @@ never changed, and timing still uses only the track's gates.
    you mark it, type the name in the navigation card first, or use **Mark here now** in the window.
 4. In My Routes, each point can be:
    * **renamed**, with an optional **note**;
-   * given an **icon**: Waypoint, Hazard, Bump, Cliff / drop, Rocks, Steep terrain, Jump / crest,
-     Slow down, Turn left, Turn right, Water / mud, Line / note;
-   * given a **colour**;
+   * given an **icon** (the menu is grouped):
+     * *Waypoints*: Waypoint, Checkpoint CP, Control waypoint C, Navigation waypoint N, Start, Finish
+     * *Cautions*: Caution ! / !! / !!! (rally road-book danger levels), Hazard, Slow down
+     * *Terrain*: Rocks, Steep slope, Cliff / drop, Canyon, Mountain / ridge, Crest (blind), Bump,
+       Dip / ditch, Rough ground, Water / mud, Jump
+     * *Directions & notes*: Turn left, Turn right, Note
+   * given a **colour**. Picking an icon gives a point its usual colour (cautions yellow to red, water blue,
+     and so on) unless you chose a colour yourself;
    * **moved** up or down (▲ ▼). The overlay labels points with their number in this order;
    * **shown or hidden** (or **Show all / Hide all**);
    * **deleted** (✕).
-5. **Race day:** choose the track on SETUP and leave your route ticked as **Use as my overlay layer**. The
+5. **Notes while racing:** the overlay shows a **NEXT** banner at the top: the next point on your route
+   (its icon, number, name, distance, heading and climb), then the one after it. From **1.5 km** out the
+   banner also shows that point's **note** in large type, like a co-driver's call. The same line appears
+   on the navigation card in the app. Passing within 80 m of a point moves the banner on. Driving
+   through any point (point 1 included, for a restart) puts it back in step, and **Restart from 1** in
+   My Routes starts it over.
+6. **Race day:** choose the track on SETUP and leave your route ticked as **Use as my overlay layer**. The
    overlay draws the track's points plus your shown points, each with its icon, colour and number. The
    navigation card shows `Daymar · chosen on SETUP  +  route My Daymar line`.
 
@@ -62,8 +73,10 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
 
 * `localKm` is local to `frame.container`, in km: the same numbers the HUD's local line and a track's
   points use.
-* Points are in the racer's order. `icon` is one of `waypoint hazard bump cliff rocks steep jump slow
-  left right water flag`; `colour` is `#RRGGBB`. Unknown values fall back to a cyan waypoint.
+* Points are in the racer's order. `note` is shown on the overlay as the racer comes up to the point;
+  `colour` is `#RRGGBB`. Unknown values fall back to a cyan waypoint.
+  Icon ids: `waypoint checkpoint wp-control wp-navigation start finish caution-1 caution-2 caution-3 hazard
+  slow rocks steep cliff canyon mountain crest bump dip rough water jump left right flag`.
 * `routes/routes-settings.json` remembers the overlay layer and the mark-key switch.
 * A track's `map.json` is refused on import with a pointer to the Maps page, and a route file is never
   read as a track.
@@ -75,9 +88,10 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
 * Window: `src/Uplink.Panel/Uplink.Panel.Views/RoutesWindow.cs`, built in code with no XAML. Overlay drawing:
   `NavOverlayWindow.RouteMarker`.
 * Checks: `dotnet run --project tests/Uplink.RouteChecks` (also in build-and-test).
-* `Uplink.Panel.exe --routes-preview` opens the window on a made-up Daymar route in a temp folder. CI
-  screenshots it.
+* `Uplink.Panel.exe --routes-preview` opens the window on a made-up Daymar route in a temp folder;
+  `--icons-preview` shows every icon on dark and bright ground; `--overlay-preview` draws the overlay with
+  route markers and the NEXT banner over a made-up scene. CI screenshots all three.
+* Following the route: `RouteProgress` (Uplink.Navigation); the banner is `NavOverlayWindow.RouteBanner`.
 
-**Possible next steps:** a "next point" pointer that steps through the route in order as you pass each
-point, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
+**Possible next steps:** a setting for the 1.5 km note distance, a hotkey for Restart from 1, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
 stream.

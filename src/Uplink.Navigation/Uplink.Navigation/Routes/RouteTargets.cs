@@ -6,7 +6,14 @@ using Uplink.Contracts;
 namespace Uplink.Navigation;
 
 /// <summary>A route point turned into something navigation can aim at, with how to draw it.</summary>
-public sealed record RouteTarget(NavPoint Point, string Icon, string Colour, int Order);
+public sealed record RouteTarget(NavPoint Point, string Icon, string Colour, int Order)
+{
+	/// <summary>The racer's note for this point, shown as they come up to it.</summary>
+	public string Note { get; init; } = "";
+
+	/// <summary>The point's own name, without its number.</summary>
+	public string Name { get; init; } = "";
+}
 
 public static class RouteTargets
 {
@@ -37,7 +44,11 @@ public static class RouteTargets
 				Y = p.Y,
 				Z = p.Z,
 				SavedUtc = p.MarkedUtc,
-			}, p.Icon, p.Colour, order));
+			}, p.Icon, p.Colour, order)
+			{
+				Note = p.Note,
+				Name = p.Name
+			});
 		}
 		return list;
 	}

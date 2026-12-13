@@ -50,7 +50,7 @@ public sealed class RoutesWindow : Window
 	{
 		_vm = vm;
 		Title = "Uplink · My Routes";
-		Width = 1000.0;
+		Width = 1080.0;
 		Height = 660.0;
 		MinWidth = 760.0;
 		MinHeight = 420.0;
@@ -258,6 +258,13 @@ public sealed class RoutesWindow : Window
 		{
 			SetAllShown(layer, shown: false);
 		}));
+		Button restart = MakeButton("Restart from 1", (object? _, RoutedEventArgs _) =>
+		{
+			_vm.ResetProgress();
+			Say("following the route from point 1 again");
+		});
+		ToolTip.SetTip(restart, "The overlay's NEXT banner follows you along the route; this starts it again at the first point. Driving through point 1 does the same.");
+		actions.Children.Add(restart);
 		actions.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
 		{
 			_ = ExportAsync(layer);
@@ -280,7 +287,7 @@ public sealed class RoutesWindow : Window
 			_detail.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
 			return;
 		}
-		_detail.Children.Add(Hint("Numbered in your order, which is how they are labelled on the overlay. Changes save at once; the track's own points stay as they are."));
+		_detail.Children.Add(Hint("Numbered in your order, which is how they are labelled on the overlay. While you drive, a NEXT banner at the top of the overlay names the next point and, from 1.5 km out, shows its note. Changes save at once; the track's own points stay as they are."));
 		for (int i = 0; i < layer.Points.Count; i++)
 		{
 			_detail.Children.Add(PointRow(layer, layer.Points[i], i));
@@ -291,7 +298,7 @@ public sealed class RoutesWindow : Window
 	{
 		Grid row = new Grid
 		{
-			ColumnDefinitions = new ColumnDefinitions("30,30,30,32,*,160,124,74,36"),
+			ColumnDefinitions = new ColumnDefinitions("30,30,30,32,*,210,124,74,36"),
 			Margin = new Thickness(0.0, 1.0)
 		};
 		int col = 0;
@@ -343,7 +350,7 @@ public sealed class RoutesWindow : Window
 		TextBox note = new TextBox
 		{
 			Text = point.Note,
-			Watermark = "note (optional)",
+			Watermark = "note: shown at the top of the overlay as you come up to this point",
 			FontSize = 11.0,
 			MinHeight = 24.0
 		};
@@ -383,44 +390,97 @@ public sealed class RoutesWindow : Window
 		return row;
 	}
 
+	/// <summary>
+	/// The icon menu, grouped (Basic, then the road-book groups). Only the current icon is built until the
+	/// menu is opened, so a long route redraws quickly.
+	/// </summary>
 	private ComboBox IconChoice(RouteLayer layer, RoutePoint point)
 	{
 		ComboBox box = new ComboBox
 		{
 			HorizontalAlignment = HorizontalAlignment.Stretch,
 			VerticalAlignment = VerticalAlignment.Top,
-			Margin = new Thickness(6.0, 0.0, 0.0, 0.0)
+			Margin = new Thickness(6.0, 0.0, 0.0, 0.0),
+			MaxDropDownHeight = 520.0
 		};
-		IReadOnlyList<RouteIcon> icons = RouteIcons.All;
-		foreach (RouteIcon icon in icons)
-		{
-			StackPanel item = new StackPanel
-			{
-				Orientation = Orientation.Horizontal,
-				Spacing = 6.0
-			};
-			item.Children.Add(RouteIconControl.Create(icon, Brush(point.Colour), EdgeBrush, 16.0));
-			item.Children.Add(new TextBlock
-			{
-				Text = icon.Name,
-				VerticalAlignment = VerticalAlignment.Center
-			});
-			box.Items.Add(new ComboBoxItem
-			{
-				Content = item
-			});
-		}
 		RouteIcon current = RouteIcons.Find(point.Icon);
-		box.SelectedIndex = IndexOf(icons, current);
-		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		List<RouteIcon?> entries = new List<RouteIcon?> { current };
+		bool filling = false;
+		box.Items.Add(IconItem(current, point.Colour));
+		box.SelectedIndex = 0;
+		box.DropDownOpened += (object? _, EventArgs _) =>
 		{
-			if (!_building && box.SelectedIndex >= 0 && box.SelectedIndex < icons.Count && icons[box.SelectedIndex].Id != point.Icon)
+			if (entries.Count > 1)
 			{
-				point.Icon = icons[box.SelectedIndex].Id;
-				_vm.Save(layer);
+				return;
+			}
+			filling = true;
+			try
+			{
+				entries.Clear();
+				box.Items.Clear();
+				foreach (string group in RouteIcons.Groups)
+				{
+					entries.Add(null);
+					box.Items.Add(new ComboBoxItem
+					{
+						Content = new TextBlock
+						{
+							Text = group.ToUpperInvariant(),
+							FontSize = 11.0,
+							FontWeight = FontWeight.Bold,
+							Foreground = DimBrush
+						},
+						IsEnabled = false
+					});
+					foreach (RouteIcon icon in RouteIcons.InGroup(group))
+					{
+						entries.Add(icon);
+						box.Items.Add(IconItem(icon, (icon.Id == current.Id) ? point.Colour : RouteIcons.ColourAfterChange(point.Colour, current, icon)));
+					}
+				}
+				box.SelectedIndex = entries.FindIndex((RouteIcon? i) => i != null && i.Id == current.Id);
+			}
+			finally
+			{
+				filling = false;
 			}
 		};
+		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_building || filling || box.SelectedIndex < 0 || box.SelectedIndex >= entries.Count)
+			{
+				return;
+			}
+			RouteIcon chosen = entries[box.SelectedIndex];
+			if (chosen == null || chosen.Id == point.Icon)
+			{
+				return;
+			}
+			point.Colour = RouteIcons.ColourAfterChange(point.Colour, RouteIcons.Find(point.Icon), chosen);
+			point.Icon = chosen.Id;
+			_vm.Save(layer);
+		};
 		return box;
+	}
+
+	private static ComboBoxItem IconItem(RouteIcon icon, string colour)
+	{
+		StackPanel item = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 6.0
+		};
+		item.Children.Add(RouteIconControl.Create(icon, Brush(colour), EdgeBrush, 18.0));
+		item.Children.Add(new TextBlock
+		{
+			Text = icon.Name,
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		return new ComboBoxItem
+		{
+			Content = item
+		};
 	}
 
 	private ComboBox ColourChoice(RouteLayer layer, RoutePoint point)

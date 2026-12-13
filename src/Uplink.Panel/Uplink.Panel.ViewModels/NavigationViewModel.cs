@@ -364,6 +364,8 @@ public sealed class NavigationViewModel : ObservableObject
 		string container = (Latitude = text5);
 		Container = container;
 		HasFix = false;
+		RouteNext = null;
+		RouteNextText = "";
 		if (Targets.Count > 0)
 		{
 			Targets.Clear();
@@ -532,6 +534,7 @@ public sealed class NavigationViewModel : ObservableObject
 				navTargetViewModel.Fix = ((value == null && current.Container.Length > 0) ? "container unknown" : "no position yet");
 				continue;
 				IL_0301:
+				navTargetViewModel.StraightKm = num2;
 				navTargetViewModel.Near = num2 * 1000.0 < 15.0;
 				if (navTargetViewModel.Near || item <= 0 || item2 <= 0)
 				{
@@ -581,7 +584,73 @@ public sealed class NavigationViewModel : ObservableObject
 		_smoother.Keep((from t in Targets
 			where t.Screen.HasValue
 			select t.Point.Id).ToHashSet(StringComparer.Ordinal));
+		UpdateRouteNext();
 		TargetsChanged?.Invoke();
+	}
+
+	private readonly RouteProgress _routeProgress = new RouteProgress();
+
+	private string _routeNextText = "";
+
+	/// <summary>The next point on the racer's route and its note, for the overlay's banner. Null when no route is drawn.</summary>
+	public RouteNext? RouteNext { get; private set; }
+
+	/// <summary>True when every point on the route has been passed.</summary>
+	public bool RouteFinished { get; private set; }
+
+	/// <summary>One line for the navigation card: the next route point, how far, and its note when close.</summary>
+	public string RouteNextText
+	{
+		get
+		{
+			return _routeNextText;
+		}
+		private set
+		{
+			if (_routeNextText != value)
+			{
+				_routeNextText = value;
+				OnPropertyChanged("RouteNextText");
+			}
+		}
+	}
+
+	public void ResetRouteProgress()
+	{
+		_routeProgress.Reset();
+	}
+
+	private void UpdateRouteNext()
+	{
+		List<(RouteTarget, double?)> ordered = (from t in Targets
+			where t.Route != null
+			orderby t.Route.Order
+			select (t.Route, t.StraightKm)).ToList();
+		if (ordered.Count == 0)
+		{
+			RouteNext = null;
+			RouteFinished = false;
+			RouteNextText = "";
+			return;
+		}
+		RouteNext = _routeProgress.Update(ordered);
+		RouteFinished = _routeProgress.Finished;
+		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);
+	}
+
+	public static string RouteNextLine(RouteNext? next, bool finished, IEnumerable<NavTargetViewModel> targets)
+	{
+		if (next == null)
+		{
+			return finished ? "Route: every point passed" : "";
+		}
+		string fix = targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id)?.Fix ?? "";
+		string line = "Next " + next.Target.Point.Name + "  ·  " + fix;
+		if (next.Approaching && next.Target.Note.Length > 0)
+		{
+			line = line + "  —  " + next.Target.Note;
+		}
+		return line;
 	}
 
 	private static string Distance(double km)

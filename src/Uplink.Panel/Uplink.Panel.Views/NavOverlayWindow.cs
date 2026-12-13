@@ -74,6 +74,12 @@ public class NavOverlayWindow : Window
 
 	public void Draw(IReadOnlyList<NavTargetViewModel> targets)
 	{
+		Draw(targets, null);
+	}
+
+	/// <summary>Draws the markers, and the route banner (next point, its note) when <paramref name="next"/> is given.</summary>
+	public void Draw(IReadOnlyList<NavTargetViewModel> targets, RouteNext? next)
+	{
 		Canvas canvas = this.FindControl<Canvas>("MarkerCanvas");
 		if (canvas == null)
 		{
@@ -85,6 +91,10 @@ public class NavOverlayWindow : Window
 		if (num <= 0.0 || num2 <= 0.0)
 		{
 			return;
+		}
+		if (next != null)
+		{
+			RouteBanner(canvas, num / 2.0, num2 * 0.035, next, targets);
 		}
 		int num3 = 0;
 		foreach (NavTargetViewModel item in targets.Where((NavTargetViewModel t) => t.Near))
@@ -237,6 +247,92 @@ public class NavOverlayWindow : Window
 			}
 		};
 		Add(canvas, control, x + 12.0 + 4.0, y - 10.0);
+	}
+
+	/// <summary>
+	/// Top-centre banner: the next point on the racer's route (icon, number and name, distance and
+	/// heading), then its note in large type once they are within <see cref="RouteProgress.NoteKm"/>.
+	/// </summary>
+	private void RouteBanner(Canvas canvas, double centreX, double top, RouteNext next, IReadOnlyList<NavTargetViewModel> targets)
+	{
+		RouteTarget target = next.Target;
+		IBrush brush = BrushOf(target.Colour);
+		string fix = targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == target.Point.Id)?.Fix ?? "";
+		StackPanel head = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 8.0,
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		head.Children.Add(new TextBlock
+		{
+			Text = "NEXT",
+			Foreground = brush,
+			FontSize = 11.0,
+			FontWeight = FontWeight.Bold,
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		Control icon = RouteIconControl.Create(RouteIcons.Find(target.Icon), brush, IconEdgeBrush, 20.0);
+		icon.VerticalAlignment = VerticalAlignment.Center;
+		head.Children.Add(icon);
+		head.Children.Add(new TextBlock
+		{
+			Text = target.Point.Name,
+			Foreground = LabelBrush,
+			FontSize = 14.0,
+			FontWeight = FontWeight.DemiBold,
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		head.Children.Add(new TextBlock
+		{
+			Text = fix,
+			Foreground = brush,
+			FontSize = 12.0,
+			FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"),
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		StackPanel body = new StackPanel
+		{
+			Spacing = 3.0
+		};
+		body.Children.Add(head);
+		if (next.Approaching && target.Note.Length > 0)
+		{
+			body.Children.Add(new TextBlock
+			{
+				Text = target.Note,
+				Foreground = Brushes.White,
+				FontSize = 17.0,
+				FontWeight = FontWeight.SemiBold,
+				TextWrapping = TextWrapping.Wrap,
+				MaxWidth = 560.0,
+				TextAlignment = TextAlignment.Center,
+				HorizontalAlignment = HorizontalAlignment.Center
+			});
+		}
+		if (next.Then != null)
+		{
+			body.Children.Add(new TextBlock
+			{
+				Text = "then " + next.Then.Point.Name,
+				Foreground = LabelBrush,
+				Opacity = 0.7,
+				FontSize = 11.0,
+				HorizontalAlignment = HorizontalAlignment.Center
+			});
+		}
+		Border banner = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(4.0),
+			Padding = new Thickness(12.0, 5.0),
+			BorderBrush = brush,
+			BorderThickness = new Thickness(0.0, 0.0, 0.0, next.Approaching ? 3.0 : 1.0),
+			Opacity = next.Approaching ? 1.0 : 0.85,
+			Child = body
+		};
+		banner.Measure(Size.Infinity);
+		Add(canvas, banner, centreX - banner.DesiredSize.Width * _scale / 2.0, top);
 	}
 
 	private static IBrush BrushOf(string colour)

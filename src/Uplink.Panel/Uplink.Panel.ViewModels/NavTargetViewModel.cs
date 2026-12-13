@@ -17,6 +17,9 @@ public sealed class NavTargetViewModel : ObservableObject
 	/// <summary>Set when the point is from the racer's route layer: how to draw it.</summary>
 	public RouteTarget? Route { get; init; }
 
+	/// <summary>Straight-line distance in km, once there is a position.</summary>
+	public double? StraightKm { get; set; }
+
 	public string Name => Point.Name;
 
 	public string Where
