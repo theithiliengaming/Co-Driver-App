@@ -334,13 +334,26 @@ public sealed class NavigationViewModel : ObservableObject
 		}
 		PositionSample positionSample = Latest();
 		IReadOnlyDictionary<string, ContainerFrame> readOnlyDictionary = Frames();
+		// The HUD's local line may be unreadable while the global line is fine: navigate from the local position
+		// worked out on the body underneath, so distances, headings and the HUD still work on the ground.
+		bool inferredHere = false;
+		if ((object)positionSample != null)
+		{
+			positionSample = LocalFix.Apply(positionSample, readOnlyDictionary, Alignment.Best, out inferredHere);
+		}
 		ContainerFrame value = null;
 		string text = positionSample?.ContainerClassification;
 		if (text != null && text.Length > 0)
 		{
 			readOnlyDictionary.TryGetValue(text, out value);
 		}
-		if ((object)positionSample != null && value != null)
+		if ((object)positionSample != null && value != null && inferredHere)
+		{
+			// Worked out from the global line, so there is no second row to cross-check or to align from.
+			FixWarning = "local worked out from global - the HUD's local line is not being read";
+			value = Alignment.Best(value);
+		}
+		else if ((object)positionSample != null && value != null)
 		{
 			DecodeAgreement.Verdict verdict = Alignment.Observe(positionSample);
 			object fixWarning;

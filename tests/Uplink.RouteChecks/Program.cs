@@ -202,7 +202,7 @@ Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel(2, null) =
 Check(RouteFormat.ShortLabel(2, 0.9) == "2·900m" && RouteFormat.ShortLabel(3, 2.14) == "3·2.1km", "short label is number and distance, tight");
 
 // Local marks when the HUD's local line is unreadable (LocalFix)
-var moon = new ContainerFrame(Daymar, "Daymar", new Vec3(-18962.2, -2664.4, 0), 295.0, 342.0, 2.48, 29.9);
+var moon = new ContainerFrame(Daymar, "Daymar", new Vec3(-18930539.540, -2610158.765, 0), 295.0, 432.85, 2.48, 117.48224842); // assets/sc_containers.csv
 var frames = new Dictionary<string, ContainerFrame> { [Daymar] = moon };
 var markedAt = new DateTime(2026, 12, 13, 15, 0, 0, DateTimeKind.Utc);
 var onGround = Vec.Scale(Vec.Normalise(new Vec3(200.5, -104.9, 190.1)), 295.0);
@@ -225,7 +225,11 @@ Check(LocalFix.NearestBody(groundGlobal, frames) == moon && Vec.Distance(pinned,
 
 var readSample = At(10, 20, 30) with { Global = groundGlobal };
 Check(ReferenceEquals(LocalFix.Apply(readSample, frames, null, out var notInferred), readSample) && !notInferred, "a local line read from the HUD is used as it is");
-var inSpace = new PositionSample { TimestampUtc = markedAt, Global = new Vec3(-18962.2, -2664.4, 5000), Flags = SampleFlags.NoContainer };
+var inSpace = new PositionSample { TimestampUtc = markedAt, Global = new Vec3(-18930539.540, -2610158.765, 5000), Flags = SampleFlags.NoContainer };
+// A racer's real reading on Daymar (13 Dec 2026): global read, local line not read.
+var racer = new PositionSample { TimestampUtc = markedAt, Global = new Vec3(-18930477.25180, -2610347.03650, 218.80720), Flags = SampleFlags.NoContainer };
+var racerFixed = LocalFix.Apply(racer, frames, null, out var racerInferred);
+Check(racerInferred && racerFixed.ContainerClassification == Daymar && Math.Abs(Vec.Length(racerFixed.Local!.Value) - 295.0) < 1.0, "a real Daymar reading with no local line is placed on Daymar's surface");
 Check(ReferenceEquals(LocalFix.Apply(inSpace, frames, null, out var spaceInferred), inSpace) && !spaceInferred, "in open space a mark stays Global");
 var routeLayer = new RouteLayer { Name = "fix" };
 Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Container == Daymar, "My Routes accepts the worked-out mark");
