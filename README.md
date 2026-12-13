@@ -41,6 +41,14 @@ server is `src/Uplink.Core` (`dotnet publish src/Uplink.Core -c Release -o out`)
 
 Run the end-to-end test against a Core: `dotnet run --project tests/Uplink.EndToEnd -- http://127.0.0.1:5080/ <admin key> 127.0.0.1 8883`.
 
+## Appearance
+
+The panel comes in **Dark** (as designed) and **Light**: Settings ▸ **APPEARANCE**. The choice is kept in
+`appearance.json` beside the app and applies the next time Uplink starts (`--light` / `--dark` override it
+for one run). The Game HUD and Game Overlay stay dark either way, so they read over the game. In code,
+every fixed colour in the panel's windows goes through `UiTheme` (`src/Uplink.Panel/Uplink.Panel/UiTheme.cs`),
+which maps each dark-theme colour to its light counterpart by role.
+
 ## Status
 
 See `docs/ROADMAP.md`. In short: the Core, website API and all non-UI app libraries build and pass the
