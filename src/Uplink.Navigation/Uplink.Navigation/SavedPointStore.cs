@@ -127,6 +127,85 @@ public sealed class SavedPointStore
 		}
 	}
 
+	/// <summary>
+	/// Adds the places from another saved-places file (PathFinder's or another Uplink's nav-points.json).
+	/// A place already here (same id) is replaced only when the imported copy was saved later; the rest
+	/// are added. Returns false, with the reason, when the file is not a saved-places file.
+	/// </summary>
+	public bool Import(string json, out int added, out int updated, out int skipped, out string? error)
+	{
+		added = 0;
+		updated = 0;
+		skipped = 0;
+		List<NavPoint> incoming = new List<NavPoint>();
+		try
+		{
+			using (JsonDocument doc = JsonDocument.Parse(json))
+			{
+				if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("kind", out _))
+				{
+					error = "that is a track or route file, not saved places (tracks go on the Maps page, routes in My Routes)";
+					return false;
+				}
+			}
+			NavPointFileDto file = JsonSerializer.Deserialize(json, NavPointJsonContext.Default.NavPointFileDto);
+			if (file?.Points == null)
+			{
+				error = "that file has no saved places in it (expected nav-points.json)";
+				return false;
+			}
+			foreach (NavPointDto item in file.Points)
+			{
+				NavPoint point = item?.ToPoint();
+				if ((object)point != null)
+				{
+					incoming.Add(point);
+				}
+				else
+				{
+					skipped++;
+				}
+			}
+		}
+		catch (JsonException ex)
+		{
+			error = "not a saved-places file: " + ex.Message;
+			return false;
+		}
+		if (incoming.Count == 0)
+		{
+			error = "no readable places in that file";
+			return false;
+		}
+		lock (_gate)
+		{
+			foreach (NavPoint point in incoming)
+			{
+				int at = _points.FindIndex((NavPoint p) => p.Id == point.Id);
+				if (at < 0)
+				{
+					_points.Add(point);
+					added++;
+				}
+				else if (point.SavedUtc > _points[at].SavedUtc)
+				{
+					_points[at] = point;
+					updated++;
+				}
+				else
+				{
+					skipped++;
+				}
+			}
+			if (added == 0 && updated == 0)
+			{
+				error = null;
+				return true;
+			}
+			return Flush(out error);
+		}
+	}
+
 	public static string NewId()
 	{
 		return Guid.NewGuid().ToString("N").Substring(0, 12);

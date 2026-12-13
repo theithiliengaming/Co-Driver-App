@@ -651,6 +651,18 @@ public sealed class PointsViewModel : ObservableObject
 	}
 
 	[RelayCommand]
+	/// <summary>Adds the places from another saved-places file (e.g. PathFinder's nav-points.json).</summary>
+	public void Import(string json, string fileName)
+	{
+		if (!_store.Import(json, out int added, out int updated, out int skipped, out string error))
+		{
+			Status = fileName + " was not imported: " + error;
+			return;
+		}
+		Reload();
+		Status = "from " + fileName + ": " + added + " added, " + updated + " updated" + ((skipped > 0) ? (", " + skipped + " already here") : "");
+	}
+
 	private void Reload()
 	{
 		string keep = Selected?.Id;

@@ -1,4 +1,8 @@
 using System;
+using System.Threading.Tasks;
+using Avalonia.Platform.Storage;
+using System.Collections.Generic;
+using System.IO;
 using System.CodeDom.Compiler;
 using System.Collections;
 using System.ComponentModel;
@@ -131,6 +135,45 @@ public class PointsWindow : Window
 
 	[CompilerGenerated]
 	private static Action<object> _0021XamlIlPopulateOverride;
+
+	private async void ImportPlaces(object? sender, RoutedEventArgs e)
+	{
+		if (!(DataContext is Uplink.Panel.ViewModels.PointsViewModel vm))
+		{
+			return;
+		}
+		try
+		{
+			IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+			{
+				Title = "Import saved places (PathFinder or Uplink nav-points.json)",
+				AllowMultiple = false,
+				FileTypeFilter = new FilePickerFileType[1]
+				{
+					new FilePickerFileType("Saved places")
+					{
+						Patterns = new string[1] { "*.json" }
+					}
+				}
+			});
+			if (files.Count == 0)
+			{
+				return;
+			}
+			string json;
+			await using (Stream stream = await files[0].OpenReadAsync())
+			{
+				using StreamReader reader = new StreamReader(stream);
+				json = await reader.ReadToEndAsync();
+			}
+			vm.Import(json, files[0].Name);
+		}
+		catch (Exception ex)
+		{
+			vm.Import("", "the file");
+			Console.Error.WriteLine("import places: " + ex.Message);
+		}
+	}
 
 	public PointsWindow()
 	{
@@ -439,6 +482,16 @@ public class PointsWindow : Window
 		AvaloniaObjectExtensions.Bind(textBlock7, textProperty, binding);
 		context.PopParent();
 		((ISupportInitialize)textBlock5).EndInit();
+		Button importButton = new Button
+		{
+			Content = "Import places…",
+			HorizontalAlignment = HorizontalAlignment.Stretch,
+			Margin = new Thickness(0.0, 8.0, 0.0, 0.0)
+		};
+		ToolTip.SetTip(importButton, "Add the places from another saved-places file, such as PathFinder's nav-points.json (in the PathFinder folder). Places already here are kept.");
+		DockPanel.SetDock(importButton, Dock.Bottom);
+		importButton.Click += context.RootObject.ImportPlaces;
+		dockPanel4.Children.Add(importButton);
 		Controls children4 = dockPanel4.Children;
 		ListBox listBox2;
 		ListBox listBox = (listBox2 = new ListBox());

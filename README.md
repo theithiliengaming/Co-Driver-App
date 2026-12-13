@@ -45,7 +45,7 @@ Run the end-to-end test against a Core: `dotnet run --project tests/Uplink.EndTo
 
 The panel comes in **Dark** (as designed) and **Light**: Settings ▸ **APPEARANCE**. The choice is kept in
 `appearance.json` beside the app and applies the next time Uplink starts (`--light` / `--dark` override it
-for one run). The Game HUD and Game Overlay stay dark either way, so they read over the game. In code,
+for one run). **Restart Uplink now** next to the choice applies it straight away. The Game HUD and Game Overlay stay dark either way, so they read over the game. In code,
 every fixed colour in the panel's windows goes through `UiTheme` (`src/Uplink.Panel/Uplink.Panel/UiTheme.cs`),
 which maps each dark-theme colour to its light counterpart by role.
 

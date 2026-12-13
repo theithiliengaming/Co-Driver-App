@@ -33,6 +33,33 @@ public class SettingsView : UserControl
 		InitializeComponent();
 	}
 
+	/// <summary>Starts a new Uplink and closes this one, so a new look (UiTheme) takes effect.</summary>
+	private static void RestartUplink(TextBlock note)
+	{
+		try
+		{
+			string exe = Environment.ProcessPath;
+			if (string.IsNullOrEmpty(exe))
+			{
+				note.Text = "Could not find Uplink's program file - close it and open it again.";
+				return;
+			}
+			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+			{
+				UseShellExecute = false,
+				WorkingDirectory = AppContext.BaseDirectory
+			});
+			if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+			{
+				desktop.Shutdown();
+			}
+		}
+		catch (Exception ex)
+		{
+			note.Text = "Could not restart (" + ex.Message + ") - close Uplink and open it again.";
+		}
+	}
+
 	/// <summary>APPEARANCE: dark or light panel (UiTheme). Applies at the next start.</summary>
 	private static Control AppearanceCard()
 	{
@@ -93,6 +120,21 @@ public class SettingsView : UserControl
 				(Control)choice
 			}
 		};
+		Button restart = new Button
+		{
+			Content = "Restart Uplink now",
+			IsVisible = UiTheme.SavedLight != UiTheme.Light
+		};
+		ToolTip.SetTip(restart, "Closes Uplink and opens it again with the chosen look. Don't use it during a race.");
+		restart.Click += (object? _, RoutedEventArgs _) =>
+		{
+			RestartUplink(note);
+		};
+		choice.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			restart.IsVisible = (choice.SelectedIndex == 1) != UiTheme.Light;
+		};
+		row.Children.Add(restart);
 		card.Content = new StackPanel
 		{
 			Spacing = 8.0,

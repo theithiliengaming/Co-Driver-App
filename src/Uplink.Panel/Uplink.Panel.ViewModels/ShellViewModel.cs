@@ -1371,6 +1371,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public void MarkHere()
 	{
 		RouteLayer route = Routes.Active;
+		if (route == null && Routes.MarkIntoActive && NavigationOn)
+		{
+			// No route yet: the first mark starts one for this track, so marks get icons, colours and notes.
+			route = CreateRoutesViewModel().NewRoute();
+		}
 		if (route != null && Routes.MarkIntoActive)
 		{
 			string name = Nav.NewName;
@@ -2439,8 +2444,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Hud.MarkHint = HotkeyService.Format(HotkeyService.Parse(_settings.MarkHotkey, _settings.MarkModifiers));
 		Hud.ReadyHint = HotkeyService.Format(HotkeyService.Parse(_settings.ReadyHotkey, _settings.ReadyModifiers));
 		_answerHint = HotkeyService.Format(HotkeyService.Parse(_settings.AnswerHotkey, _settings.AnswerModifiers));
+		// Tell the views too: the poll only reports a change from _navigationWas, so setting it here without
+		// a notification left the NAVIGATION card hidden (and SETUP's Map step unticked) after choosing a map.
 		_navigationWas = NavigationOn;
 		Hud.NavigationOn = _navigationWas;
+		OnPropertyChanged("NavigationOn");
 	}
 
 	public void RememberHudPosition(double x, double y)
