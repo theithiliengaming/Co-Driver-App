@@ -30,6 +30,11 @@ public sealed class RouteProgress
 
 	private string? _passedId;
 
+	private IReadOnlyList<string> _ids = Array.Empty<string>();
+
+	// After a manual step, a point the racer is sitting at does not count as passed until they leave it.
+	private bool _holdUntilClear;
+
 	public bool Finished { get; private set; }
 
 	/// <summary>
@@ -61,7 +66,12 @@ public sealed class RouteProgress
 				passed = i;
 			}
 		}
-		if (passed >= 0)
+		_ids = ordered.Select(o => o.Target.Point.Id).ToArray();
+		if (passed < 0)
+		{
+			_holdUntilClear = false;
+		}
+		else if (!_holdUntilClear)
 		{
 			_passedId = ordered[passed].Target.Point.Id;
 		}
@@ -94,6 +104,41 @@ public sealed class RouteProgress
 	{
 		_passedId = null;
 		Finished = false;
+		_holdUntilClear = true;
+	}
+
+	/// <summary>
+	/// Moves the NEXT point on (positive) or back (negative) by hand, for the hotkeys. Works on the points
+	/// seen at the last <see cref="Update"/>. False when it cannot move further.
+	/// </summary>
+	public bool Step(int by)
+	{
+		if (_ids.Count == 0 || by == 0)
+		{
+			return false;
+		}
+		var next = 0;
+		if (_passedId != null)
+		{
+			var at = -1;
+			for (var i = 0; i < _ids.Count; i++)
+			{
+				if (_ids[i] == _passedId)
+				{
+					at = i;
+					break;
+				}
+			}
+			next = at + 1;
+		}
+		var to = Math.Clamp(next + by, 0, _ids.Count - 1);
+		if (to == next)
+		{
+			return false;
+		}
+		_passedId = to == 0 ? null : _ids[to - 1];
+		_holdUntilClear = true;
+		return true;
 	}
 
 	private static string LayerOf(RouteTarget target)

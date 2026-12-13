@@ -112,6 +112,13 @@ public sealed class RoutesWindow : Window
 		}));
 		left.Children.Add(buttons);
 		left.Children.Add(_status);
+		left.Children.Add(Heading("WHILE DRIVING"));
+		left.Children.Add(Hint("Bright points stand out; the rest of the route is drawn faint."));
+		left.Children.Add(FocusChoice());
+		left.Children.Add(Hint("Step the NEXT point by hand (it also moves on by itself as you pass each point):"));
+		left.Children.Add(KeyBox("Next point", _vm.Store.NextKey, next: true));
+		left.Children.Add(KeyBox("Previous point", _vm.Store.PreviousKey, next: false));
+		left.Children.Add(Hint("A point's note shows at the top of the overlay from 1.5 km out. Points without a note show no banner."));
 		Grid.SetColumn(left, 0);
 		grid.Children.Add(left);
 		ScrollViewer right = new ScrollViewer
@@ -122,6 +129,86 @@ public sealed class RoutesWindow : Window
 		Grid.SetColumn(right, 1);
 		grid.Children.Add(right);
 		return grid;
+	}
+
+	private static readonly (string Text, RouteFocus Focus, double Km)[] FocusOptions = new (string, RouteFocus, double)[5]
+	{
+		("All points bright", RouteFocus.All, 4.0),
+		("Next point only", RouteFocus.NextOnly, 4.0),
+		("Next + points within 3 km", RouteFocus.NextAndNear, 3.0),
+		("Next + points within 4 km", RouteFocus.NextAndNear, 4.0),
+		("Next + points within 5 km", RouteFocus.NextAndNear, 5.0)
+	};
+
+	private ComboBox FocusChoice()
+	{
+		ComboBox box = new ComboBox
+		{
+			HorizontalAlignment = HorizontalAlignment.Stretch
+		};
+		foreach ((string Text, RouteFocus Focus, double Km) option in FocusOptions)
+		{
+			box.Items.Add(new ComboBoxItem
+			{
+				Content = option.Text
+			});
+		}
+		int current = 0;
+		for (int i = 0; i < FocusOptions.Length; i++)
+		{
+			if (FocusOptions[i].Focus == _vm.Store.Focus && (FocusOptions[i].Focus != RouteFocus.NextAndNear || Math.Abs(FocusOptions[i].Km - _vm.Store.FocusKm) < 0.01))
+			{
+				current = i;
+				break;
+			}
+		}
+		box.SelectedIndex = current;
+		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (box.SelectedIndex >= 0 && box.SelectedIndex < FocusOptions.Length)
+			{
+				(string Text, RouteFocus Focus, double Km) chosen = FocusOptions[box.SelectedIndex];
+				_vm.Store.SetFocus(chosen.Focus, chosen.Km);
+			}
+		};
+		return box;
+	}
+
+	private Control KeyBox(string label, string value, bool next)
+	{
+		Grid row = new Grid
+		{
+			ColumnDefinitions = new ColumnDefinitions("100,*")
+		};
+		Place(row, new TextBlock
+		{
+			Text = label,
+			VerticalAlignment = VerticalAlignment.Center,
+			FontSize = 12.0
+		}, 0);
+		TextBox box = new TextBox
+		{
+			Text = value,
+			Watermark = "none",
+			FontSize = 12.0
+		};
+		ToolTip.SetTip(box, "Write it like Ctrl+F11 or Ctrl+Shift+F11. Empty: no hotkey.");
+		Commit(box, (string text) =>
+		{
+			string nextKey = next ? text : _vm.Store.NextKey;
+			string previousKey = next ? _vm.Store.PreviousKey : text;
+			if (_vm.Store.SetKeys(nextKey, previousKey, out string problem))
+			{
+				box.Text = next ? _vm.Store.NextKey : _vm.Store.PreviousKey;
+				Say(label + " key: " + ((box.Text.Length > 0) ? box.Text : "none"));
+			}
+			else
+			{
+				Say(label + " key not changed: " + problem);
+			}
+		});
+		Place(row, box, 1);
+		return row;
 	}
 
 	private void OnStoreChanged()

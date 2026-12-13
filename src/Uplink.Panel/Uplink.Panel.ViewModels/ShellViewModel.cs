@@ -1243,6 +1243,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Points.Load();
 		Routes = new RouteStore();
 		Routes.Load();
+		Routes.Changed += () =>
+		{
+			Dispatcher.UIThread.Post(OnRoutesChanged);
+		};
 		Alignments.Load();
 		Nav = new NavigationViewModel(Points, () => NavigationOn, () => _navSession)
 		{
@@ -1257,6 +1261,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			SurfaceDistance = () => _settings.NavSurfaceDistance,
 			Route = (MapDefinition? map) => RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
 			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
+			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
 			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
 		};
 		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(Mode);
@@ -1297,6 +1302,44 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_lobbySurface.UseMaps(_library.MapsFor(Core.RaceGroup));
 		ApplyHotkeys();
 		_hotkeys.Start();
+	}
+
+	private string _routeKeysApplied = "";
+
+	/// <summary>Registers the route's next / previous point hotkeys (My Routes; default Ctrl+F11 and Ctrl+Shift+F11).</summary>
+	private void ApplyRouteHotkeys()
+	{
+		_routeKeysApplied = Routes.NextKey + "|" + Routes.PreviousKey;
+		RegisterRouteKey("route-next", Routes.NextKey, 1);
+		RegisterRouteKey("route-previous", Routes.PreviousKey, -1);
+	}
+
+	private void RegisterRouteKey(string id, string hotkey, int by)
+	{
+		if (hotkey.Length == 0)
+		{
+			// The hotkey service has no way to remove one: park it on a combination no one presses.
+			_hotkeys.Register(id, HotkeyService.Parse("F24", "Control,Alt,Shift,Windows"), () =>
+			{
+			});
+			return;
+		}
+		(string key, string modifiers) = RouteHotkeys.Split(hotkey);
+		_hotkeys.Register(id, HotkeyService.Parse(key, modifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Hud.Acted = Nav.StepRoute(by);
+			});
+		});
+	}
+
+	private void OnRoutesChanged()
+	{
+		if (Routes.NextKey + "|" + Routes.PreviousKey != _routeKeysApplied)
+		{
+			ApplyRouteHotkeys();
+		}
 	}
 
 	private string? RouteLabelFor(MapDefinition? map)
@@ -2385,6 +2428,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				PingRadarAsync();
 			});
 		});
+		ApplyRouteHotkeys();
 		Hud.Scale = _settings.HudScale;
 		Hud.ShowsPosition = _settings.HudShowsPosition;
 		Hud.ShowsKeys = _settings.HudShowsKeys;

@@ -32,6 +32,18 @@ public sealed class RouteStore
 	/// <summary>Whether the mark key adds the current position to the active route (instead of saved places).</summary>
 	public bool MarkIntoActive { get; private set; } = true;
 
+	/// <summary>Which route points are drawn bright while driving; the rest are faded.</summary>
+	public RouteFocus Focus { get; private set; } = RouteFocus.NextAndNear;
+
+	/// <summary>With <see cref="RouteFocus.NextAndNear"/>: points closer than this (km) are bright too.</summary>
+	public double FocusKm { get; private set; } = 4.0;
+
+	/// <summary>Hotkey that moves the NEXT point on by one, e.g. "Ctrl+F11". Empty: none.</summary>
+	public string NextKey { get; private set; } = RouteHotkeys.DefaultNext;
+
+	/// <summary>Hotkey that moves the NEXT point back by one, e.g. "Ctrl+Shift+F11". Empty: none.</summary>
+	public string PreviousKey { get; private set; } = RouteHotkeys.DefaultPrevious;
+
 	public IReadOnlyList<string> LoadProblems { get; private set; } = Array.Empty<string>();
 
 	/// <summary>Raised after any change, on the thread that made it.</summary>
@@ -208,6 +220,39 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	public void SetFocus(RouteFocus focus, double km)
+	{
+		lock (_gate)
+		{
+			Focus = focus;
+			FocusKm = Math.Clamp(km, 0.5, 50.0);
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>Sets the next / previous point hotkeys ("" turns one off). False, with the reason, when one is not a hotkey.</summary>
+	public bool SetKeys(string next, string previous, out string? problem)
+	{
+		if (!RouteHotkeys.TryNormalise(next, out var n, out problem) || !RouteHotkeys.TryNormalise(previous, out var p, out problem))
+		{
+			return false;
+		}
+		if (n.Length > 0 && n == p)
+		{
+			problem = "next and previous need different keys";
+			return false;
+		}
+		lock (_gate)
+		{
+			NextKey = n;
+			PreviousKey = p;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+		return true;
+	}
+
 	private string PathOf(Guid id) => Path.Combine(Folder, id.ToString("N") + RouteFile.Extension);
 
 	private void RebuildTargets()
@@ -226,6 +271,14 @@ public sealed class RouteStore
 			var root = doc.RootElement;
 			ActiveId = root.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.String && Guid.TryParse(a.GetString(), out var g) ? g : null;
 			MarkIntoActive = !root.TryGetProperty("markIntoActive", out var m) || m.ValueKind != JsonValueKind.False;
+			if (root.TryGetProperty("focus", out var f) && f.ValueKind == JsonValueKind.String && Enum.TryParse<RouteFocus>(f.GetString(), ignoreCase: true, out var focus))
+				Focus = focus;
+			if (root.TryGetProperty("focusKm", out var fk) && fk.TryGetDouble(out var km) && double.IsFinite(km))
+				FocusKm = Math.Clamp(km, 0.5, 50.0);
+			if (root.TryGetProperty("nextKey", out var nk) && nk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(nk.GetString(), out var next, out _))
+				NextKey = next;
+			if (root.TryGetProperty("previousKey", out var pk) && pk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(pk.GetString(), out var previous, out _))
+				PreviousKey = previous;
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
 		{
@@ -245,6 +298,10 @@ public sealed class RouteStore
 				if (ActiveId is { } id) w.WriteString("active", id.ToString());
 				else w.WriteNull("active");
 				w.WriteBoolean("markIntoActive", MarkIntoActive);
+				w.WriteString("focus", Focus.ToString());
+				w.WriteNumber("focusKm", FocusKm);
+				w.WriteString("nextKey", NextKey);
+				w.WriteString("previousKey", PreviousKey);
 				w.WriteEndObject();
 			}
 			File.WriteAllBytes(Path.Combine(Folder, SettingsFile), buffer.ToArray());

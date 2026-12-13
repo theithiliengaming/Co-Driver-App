@@ -155,5 +155,40 @@ progress.Reset();
 n = progress.Update(runTargets.Select(t => (t, (double?)null)).ToList());
 Check(n?.Target.Name == "P1" && !n.Approaching, "reset starts from the first; no distance, no note yet");
 
+// Stepping by hand (hotkeys)
+var stepping = new RouteProgress();
+var five = new RouteLayer { Name = "Five", Container = Daymar };
+for (var i = 1; i <= 5; i++) five.Points.Add(new RoutePoint { Id = "s" + i, Name = "S" + i });
+var fiveTargets = RouteTargets.From(five);
+List<(RouteTarget, double?)> At5(params double?[] km) => fiveTargets.Select((t, i) => (t, km[i])).ToList();
+stepping.Update(At5(1, 2, 3, 4, 5));
+Check(stepping.Step(1) && stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S2", "the next-point key moves on by one");
+Check(stepping.Step(2) && stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S4", "and again");
+Check(stepping.Step(-1) && stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S3", "the previous-point key moves back");
+Check(!stepping.Step(-5) || stepping.Update(At5(1, 2, 3, 4, 5))?.Target.Name == "S1", "stepping back stops at the first point");
+stepping.Step(1);
+Check(stepping.Update(At5(0.01, 2, 3, 4, 5))?.Target.Name == "S2", "sitting at point 1 after a step does not undo the step");
+stepping.Update(At5(0.5, 2, 3, 4, 5));
+Check(stepping.Update(At5(0.01, 2, 3, 4, 5))?.Target.Name == "S2", "leaving and coming back to point 1 counts as passing it again");
+
+// Hotkeys
+Check(RouteHotkeys.TryNormalise("ctrl + shift + f11", out var hk, out _) && hk == "Ctrl+Shift+F11", "hotkeys are written the standard way");
+Check(RouteHotkeys.Split("Ctrl+Shift+F11") == ("F11", "Control,Shift"), "hotkeys split into key and modifiers");
+Check(RouteHotkeys.TryNormalise("F11", out var bare, out _) && bare == "F11", "an F-key alone is allowed");
+Check(!RouteHotkeys.TryNormalise("N", out _, out _), "a bare letter is refused (typing in chat)");
+Check(!RouteHotkeys.TryNormalise("Ctrl+Banana", out _, out _) && !RouteHotkeys.TryNormalise("Hyper+F2", out _, out _), "unknown keys and modifiers are refused");
+Check(RouteHotkeys.TryNormalise("", out var none, out _) && none == "", "empty turns a hotkey off");
+var keyFolder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
+var keyStore = new RouteStore(keyFolder);
+keyStore.Load();
+Check(keyStore.NextKey == RouteHotkeys.DefaultNext && keyStore.Focus == RouteFocus.NextAndNear && keyStore.FocusKm == 4.0, "defaults: Ctrl+F11 / Ctrl+Shift+F11, next and within 4 km bright");
+Check(!keyStore.SetKeys("Ctrl+F2", "ctrl+f2", out _), "next and previous cannot share a key");
+Check(keyStore.SetKeys("Alt+N", "Alt+P", out _), "keys can be changed");
+keyStore.SetFocus(RouteFocus.NextOnly, 3);
+var keyAgain = new RouteStore(keyFolder);
+keyAgain.Load();
+Check(keyAgain.NextKey == "Alt+N" && keyAgain.PreviousKey == "Alt+P" && keyAgain.Focus == RouteFocus.NextOnly && keyAgain.FocusKm == 3, "keys and focus are remembered");
+Directory.Delete(keyFolder, recursive: true);
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

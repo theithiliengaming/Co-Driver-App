@@ -77,7 +77,7 @@ public static class RoutesPreview
 			(-1.0, -1.0, "2.4 km  ·  190°  ·  -40 m"),
 			(470.0, 330.0, "900 m  ·  012°  ·  -85 m"),
 			(640.0, 300.0, "2.1 km  ·  034°  ·  -60 m"),
-			(760.0, 315.0, "3.8 km  ·  041°  ·  -95 m"),
+			(760.0, 315.0, "4.8 km  ·  041°  ·  -95 m"),
 			(860.0, 290.0, "6.2 km  ·  048°  ·  +10 m")
 		};
 		List<NavTargetViewModel> targets = new List<NavTargetViewModel>();
@@ -89,6 +89,9 @@ public static class RoutesPreview
 				Route = route[i]
 			};
 			vm.Fix = places[i].Fix;
+			// As while driving with "Next + points within 4 km": point 2 is next, 3 is near, the rest faint.
+			vm.IsNext = i == 1;
+			vm.Faded = i != 1 && i != 2;
 			vm.Screen = (places[i].X < 0.0) ? new ScreenPoint(-200.0, 400.0, 2.4, OnScreen: false) : new ScreenPoint(places[i].X, places[i].Y, 1.0, OnScreen: true);
 			targets.Add(vm);
 		}

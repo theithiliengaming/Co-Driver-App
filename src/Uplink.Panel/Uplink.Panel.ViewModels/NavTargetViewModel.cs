@@ -20,6 +20,12 @@ public sealed class NavTargetViewModel : ObservableObject
 	/// <summary>Straight-line distance in km, once there is a position.</summary>
 	public double? StraightKm { get; set; }
 
+	/// <summary>A route point drawn faint while driving (not the next one, not near).</summary>
+	public bool Faded { get; set; }
+
+	/// <summary>The next point on the racer's route.</summary>
+	public bool IsNext { get; set; }
+
 	public string Name => Point.Name;
 
 	public string Where

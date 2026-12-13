@@ -92,7 +92,7 @@ public class NavOverlayWindow : Window
 		{
 			return;
 		}
-		if (next != null)
+		if (next != null && next.Approaching && next.Target.Note.Length > 0)
 		{
 			RouteBanner(canvas, num / 2.0, num2 * 0.035, next, targets);
 		}
@@ -122,7 +122,7 @@ public class NavOverlayWindow : Window
 						Marker(canvas, valueOrDefault.X, valueOrDefault.Y, target);
 					}
 				}
-				else
+				else if (!target.Faded)
 				{
 					EdgeIndicator(canvas, valueOrDefault.X, valueOrDefault.Y, num, num2, (target.Route != null) ? Faded(target.Route.Colour) : EdgeBrush);
 				}
@@ -216,6 +216,31 @@ public class NavOverlayWindow : Window
 	{
 		IBrush brush = BrushOf(route.Colour);
 		Control icon = RouteIconControl.Create(RouteIcons.Find(route.Icon), brush, IconEdgeBrush, 24.0);
+		if (target.Faded)
+		{
+			// Upcoming but not next: a faint icon and name only, so the next point stands out.
+			icon.Opacity = 0.3;
+			Add(canvas, icon, x - 12.0, y - 12.0);
+			Add(canvas, new TextBlock
+			{
+				Text = target.Name,
+				Foreground = LabelBrush,
+				FontSize = 11.0,
+				Opacity = 0.4
+			}, x + 12.0 + 4.0, y - 7.0);
+			return;
+		}
+		if (target.IsNext)
+		{
+			Add(canvas, new Ellipse
+			{
+				Width = 36.0,
+				Height = 36.0,
+				Stroke = brush,
+				StrokeThickness = 2.0,
+				Fill = ShadowBrush
+			}, x - 18.0, y - 18.0);
+		}
 		Add(canvas, icon, x - 12.0, y - 12.0);
 		Border control = new Border
 		{
@@ -246,7 +271,7 @@ public class NavOverlayWindow : Window
 				}
 			}
 		};
-		Add(canvas, control, x + 12.0 + 4.0, y - 10.0);
+		Add(canvas, control, x + (target.IsNext ? 18.0 : 12.0) + 4.0, y - 10.0);
 	}
 
 	/// <summary>

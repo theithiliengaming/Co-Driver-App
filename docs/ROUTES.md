@@ -25,12 +25,18 @@ never changed, and timing still uses only the track's gates.
    * **moved** up or down (▲ ▼). The overlay labels points with their number in this order;
    * **shown or hidden** (or **Show all / Hide all**);
    * **deleted** (✕).
-5. **Notes while racing:** the overlay shows a **NEXT** banner at the top: the next point on your route
-   (its icon, number, name, distance, heading and climb), then the one after it. From **1.5 km** out the
-   banner also shows that point's **note** in large type, like a co-driver's call. The same line appears
-   on the navigation card in the app. Passing within 80 m of a point moves the banner on. Driving
-   through any point (point 1 included, for a restart) puts it back in step, and **Restart from 1** in
-   My Routes starts it over.
+5. **While driving:**
+   * **Bright and faint points.** The next point on your route is drawn bright, with a ring around it.
+     By default, points within 4 km are bright too, and the rest of the route is faint, so the next
+     point stands out. In My Routes ▸ *While driving* you can choose: all points bright, next point
+     only, or next plus points within 3, 4 or 5 km.
+   * **Moving on.** The next point moves on by itself when you pass within 80 m of a point. Driving
+     through any point (point 1 too, for a restart) puts it back in step. You can also step it by hand:
+     **Ctrl+F11** for the next point, **Ctrl+Shift+F11** for the previous one. Both keys can be changed
+     in My Routes, and the HUD shows what is next after each press. **Restart from 1** starts over.
+   * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km
+     out, in large type, like a co-driver's call. A point without a note shows no banner. The
+     navigation card in the app always shows the next point and its distance.
 6. **Race day:** choose the track on SETUP and leave your route ticked as **Use as my overlay layer**. The
    overlay draws the track's points plus your shown points, each with its icon, colour and number. The
    navigation card shows `Daymar · chosen on SETUP  +  route My Daymar line`.
@@ -77,7 +83,8 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
   `colour` is `#RRGGBB`. Unknown values fall back to a cyan waypoint.
   Icon ids: `waypoint checkpoint wp-control wp-navigation start finish caution-1 caution-2 caution-3 hazard
   slow rocks steep cliff canyon mountain crest bump dip rough water jump left right flag`.
-* `routes/routes-settings.json` remembers the overlay layer and the mark-key switch.
+* `routes/routes-settings.json` remembers the overlay layer, the mark-key switch, which points are bright
+  (`focus`, `focusKm`) and the step hotkeys (`nextKey`, `previousKey`).
 * A track's `map.json` is refused on import with a pointer to the Maps page, and a route file is never
   read as a track.
 
@@ -93,5 +100,5 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
   route markers and the NEXT banner over a made-up scene. CI screenshots all three.
 * Following the route: `RouteProgress` (Uplink.Navigation); the banner is `NavOverlayWindow.RouteBanner`.
 
-**Possible next steps:** a setting for the 1.5 km note distance, a hotkey for Restart from 1, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
+**Possible next steps:** a setting for the 1.5 km note distance, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
 stream.

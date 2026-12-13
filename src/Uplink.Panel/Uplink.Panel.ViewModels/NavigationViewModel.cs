@@ -73,6 +73,9 @@ public sealed class NavigationViewModel : ObservableObject
 	/// <summary>The racer's own route layer for the track being navigated (My Routes), already filtered to the track.</summary>
 	public Func<MapDefinition?, IReadOnlyList<RouteTarget>> Route { get; init; } = (MapDefinition? _) => Array.Empty<RouteTarget>();
 
+	/// <summary>Which route points are bright while driving, and the "near" distance in km.</summary>
+	public Func<(RouteFocus Focus, double Km)> RouteFocusSetting { get; init; } = () => (RouteFocus.All, 0.0);
+
 	/// <summary>The route layer's name for the navigation card, when one is drawn.</summary>
 	public Func<MapDefinition?, string?> RouteLabel { get; init; } = (MapDefinition? _) => null;
 
@@ -620,6 +623,17 @@ public sealed class NavigationViewModel : ObservableObject
 		_routeProgress.Reset();
 	}
 
+	/// <summary>Moves the NEXT point on or back by hand (the route hotkeys). Returns what is next now, for the HUD.</summary>
+	public string StepRoute(int by)
+	{
+		if (!_routeProgress.Step(by))
+		{
+			return (RouteNext == null) ? "no route to step through" : ((by > 0) ? "already at the last point" : "already at the first point");
+		}
+		Refresh();
+		return (RouteNext == null) ? "route: every point passed" : ("route: next is " + RouteNext.Target.Point.Name);
+	}
+
 	private void UpdateRouteNext()
 	{
 		List<(RouteTarget, double?)> ordered = (from t in Targets
@@ -635,6 +649,17 @@ public sealed class NavigationViewModel : ObservableObject
 		}
 		RouteNext = _routeProgress.Update(ordered);
 		RouteFinished = _routeProgress.Finished;
+		(RouteFocus focus, double focusKm) = RouteFocusSetting();
+		string nextId = RouteNext?.Target.Point.Id;
+		foreach (NavTargetViewModel target in Targets)
+		{
+			if (target.Route != null)
+			{
+				target.IsNext = target.Point.Id == nextId;
+				bool near = focus == RouteFocus.NextAndNear && target.StraightKm is double km && km <= focusKm;
+				target.Faded = focus != RouteFocus.All && !target.IsNext && !near;
+			}
+		}
 		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);
 	}
 
