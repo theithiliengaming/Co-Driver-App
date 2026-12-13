@@ -14,6 +14,9 @@ public sealed class NavTargetViewModel : ObservableObject
 
 	public required NavPoint Point { get; init; }
 
+	/// <summary>Set when the point is from the racer's route layer: how to draw it.</summary>
+	public RouteTarget? Route { get; init; }
+
 	public string Name => Point.Name;
 
 	public string Where
@@ -24,6 +27,10 @@ public sealed class NavTargetViewModel : ObservableObject
 			if (MapNavPoints.IsFromMap(Point))
 			{
 				return "map · " + Point.Comment;
+			}
+			if (RouteTargets.IsFromRoute(Point))
+			{
+				return "route · " + Point.Comment;
 			}
 			if (!LobbyRacers.IsRacer(Point))
 			{

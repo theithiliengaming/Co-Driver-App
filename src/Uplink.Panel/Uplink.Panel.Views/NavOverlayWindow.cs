@@ -30,6 +30,8 @@ public class NavOverlayWindow : Window
 
 	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(176, 79, 168, 204));
 
+	private static readonly IBrush IconEdgeBrush = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
+
 	private double _scale = 1.0;
 
 	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
@@ -101,11 +103,18 @@ public class NavOverlayWindow : Window
 			{
 				if (valueOrDefault.OnScreen)
 				{
-					Marker(canvas, valueOrDefault.X, valueOrDefault.Y, target);
+					if (target.Route != null)
+					{
+						RouteMarker(canvas, valueOrDefault.X, valueOrDefault.Y, target, target.Route);
+					}
+					else
+					{
+						Marker(canvas, valueOrDefault.X, valueOrDefault.Y, target);
+					}
 				}
 				else
 				{
-					EdgeIndicator(canvas, valueOrDefault.X, valueOrDefault.Y, num, num2);
+					EdgeIndicator(canvas, valueOrDefault.X, valueOrDefault.Y, num, num2, (target.Route != null) ? Faded(target.Route.Colour) : EdgeBrush);
 				}
 			}
 		}
@@ -126,7 +135,7 @@ public class NavOverlayWindow : Window
 					(Control)new TextBlock
 					{
 						Text = "◆ " + target.Name,
-						Foreground = LabelBrush,
+						Foreground = (target.Route != null) ? BrushOf(target.Route.Colour) : LabelBrush,
 						FontSize = 13.0,
 						FontWeight = FontWeight.DemiBold,
 						HorizontalAlignment = HorizontalAlignment.Center
@@ -192,7 +201,57 @@ public class NavOverlayWindow : Window
 		Add(canvas, control, x + 9.0 + 4.0, y - 10.0);
 	}
 
-	private void EdgeIndicator(Canvas canvas, double x, double y, double w, double h)
+	/// <summary>A point from the racer's route layer: its icon in its colour, numbered label beside it.</summary>
+	private void RouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route)
+	{
+		IBrush brush = BrushOf(route.Colour);
+		Control icon = RouteIconControl.Create(RouteIcons.Find(route.Icon), brush, IconEdgeBrush, 22.0);
+		Add(canvas, icon, x - 11.0, y - 11.0);
+		Border control = new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(3.0),
+			Padding = new Thickness(5.0, 2.0),
+			BorderBrush = brush,
+			BorderThickness = new Thickness(2.0, 0.0, 0.0, 0.0),
+			Child = new StackPanel
+			{
+				Spacing = 0.0,
+				Children =
+				{
+					(Control)new TextBlock
+					{
+						Text = target.Name,
+						Foreground = LabelBrush,
+						FontSize = 12.0,
+						FontWeight = FontWeight.DemiBold
+					},
+					(Control)new TextBlock
+					{
+						Text = target.Fix,
+						Foreground = brush,
+						FontSize = 11.0,
+						FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace")
+					}
+				}
+			}
+		};
+		Add(canvas, control, x + 11.0 + 4.0, y - 10.0);
+	}
+
+	private static IBrush BrushOf(string colour)
+	{
+		(byte r, byte g, byte b) = RouteColours.Rgb(colour);
+		return new SolidColorBrush(Color.FromRgb(r, g, b));
+	}
+
+	private static IBrush Faded(string colour)
+	{
+		(byte r, byte g, byte b) = RouteColours.Rgb(colour);
+		return new SolidColorBrush(Color.FromArgb(200, r, g, b));
+	}
+
+	private void EdgeIndicator(Canvas canvas, double x, double y, double w, double h, IBrush fill)
 	{
 		double num = w / 2.0;
 		double num2 = h / 2.0;
@@ -209,7 +268,7 @@ public class NavOverlayWindow : Window
 			Path control = new Path
 			{
 				Data = Geometry.Parse($"M 0,0 L {11.0},{5.5} L 0,{11.0} Z"),
-				Fill = EdgeBrush,
+				Fill = fill,
 				RenderTransform = new RotateTransform(angle)
 			};
 			Add(canvas, control, num8 - 5.5, num9 - 5.5);

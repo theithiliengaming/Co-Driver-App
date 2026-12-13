@@ -26,6 +26,9 @@ jobs:
           done
           dotnet build tests/Uplink.EndToEnd/Uplink.EndToEnd.csproj -c Release
 
+      - name: Route layer checks (My Routes)
+        run: dotnet run --project tests/Uplink.RouteChecks -c Release
+
       - name: Start a Core with the kit's tracks
         run: |
           mkdir -p /tmp/core/data/maps && cp -r maps/. /tmp/core/data/maps/

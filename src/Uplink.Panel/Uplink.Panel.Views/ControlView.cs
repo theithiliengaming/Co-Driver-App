@@ -228,6 +228,28 @@ public class ControlView : UserControl
 		InitializeComponent();
 	}
 
+	private RoutesWindow? _routes;
+
+	private void OpenRoutes(object? sender, RoutedEventArgs e)
+	{
+		if (!(TopLevel.GetTopLevel(this) is Window { DataContext: ShellViewModel dataContext } window))
+		{
+			return;
+		}
+		RoutesWindow routes = _routes;
+		if (routes != null && routes.IsVisible)
+		{
+			routes.Activate();
+			return;
+		}
+		_routes = new RoutesWindow(dataContext.CreateRoutesViewModel());
+		_routes.Closed += (object? _, EventArgs _) =>
+		{
+			_routes = null;
+		};
+		_routes.Show(window);
+	}
+
 	private void OpenPoints(object? sender, RoutedEventArgs e)
 	{
 		if (!(TopLevel.GetTopLevel(this) is Window { DataContext: ShellViewModel dataContext } window))
@@ -1021,6 +1043,13 @@ public class ControlView : UserControl
 		button7.AddHandler((RoutedEvent)Button.ClickEvent, (Delegate)new EventHandler<RoutedEventArgs>(context.RootObject.OpenPoints), RoutingStrategies.Direct | RoutingStrategies.Bubble, false);
 		button7.Content = "Saved places…";
 		((ISupportInitialize)button7).EndInit();
+		Button routesButton = new Button();
+		children38.Add(routesButton);
+		routesButton.Classes.Add("ghost");
+		routesButton.HorizontalAlignment = HorizontalAlignment.Left;
+		routesButton.Content = "My routes…";
+		ToolTip.SetTip(routesButton, "Your own points on top of the track: mark, name, colour, reorder, hide, export");
+		routesButton.Click += context.RootObject.OpenRoutes;
 		context.PopParent();
 		((ISupportInitialize)stackPanel12).EndInit();
 		context.PopParent();

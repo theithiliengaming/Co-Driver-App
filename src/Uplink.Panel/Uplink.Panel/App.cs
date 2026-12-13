@@ -962,6 +962,14 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the map editor window could not be constructed: {value2}");
 			}
+			try
+			{
+				new RoutesWindow(shell.CreateRoutesViewModel());
+			}
+			catch (Exception value3)
+			{
+				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
+			}
 		}
 		base.OnFrameworkInitializationCompleted();
 		void Found(HudFound found)

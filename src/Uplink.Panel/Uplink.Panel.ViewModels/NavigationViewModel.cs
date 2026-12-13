@@ -70,6 +70,12 @@ public sealed class NavigationViewModel : ObservableObject
 
 	public Func<IReadOnlyList<NavPoint>> Others { get; init; } = () => Array.Empty<NavPoint>();
 
+	/// <summary>The racer's own route layer for the track being navigated (My Routes), already filtered to the track.</summary>
+	public Func<MapDefinition?, IReadOnlyList<RouteTarget>> Route { get; init; } = (MapDefinition? _) => Array.Empty<RouteTarget>();
+
+	/// <summary>The route layer's name for the navigation card, when one is drawn.</summary>
+	public Func<MapDefinition?, string?> RouteLabel { get; init; } = (MapDefinition? _) => null;
+
 	public Func<bool> SurfaceDistance { get; init; } = () => false;
 
 	public LiveAlignment Alignment { get; private set; } = new LiveAlignment((string _) => (ContainerFrame?)null);
@@ -442,9 +448,19 @@ public sealed class NavigationViewModel : ObservableObject
 		Targets.Clear();
 		NavigationMaps.Choice choice = Map();
 		MapDefinition map = choice.Map;
-		MapText = (((object)map != null) ? (map.Name + "  ·  " + choice.Source) : choice.Source);
+		string mapText = (((object)map != null) ? (map.Name + "  ·  " + choice.Source) : choice.Source);
+		string routeLabel = RouteLabel(map);
+		MapText = (routeLabel == null) ? mapText : (mapText + "  +  " + routeLabel);
 		List<NavPoint> list = new List<NavPoint>();
 		list.AddRange(MapNavPoints.From(choice.Map));
+		Dictionary<string, RouteTarget> routeStyles = new Dictionary<string, RouteTarget>(StringComparer.Ordinal);
+		foreach (RouteTarget routeTarget in Route(map))
+		{
+			if (routeStyles.TryAdd(routeTarget.Point.Id, routeTarget))
+			{
+				list.Add(routeTarget.Point);
+			}
+		}
 		list.AddRange(from p in _points.InSession(_session())
 			where p.Shown
 			select p);
@@ -462,7 +478,8 @@ public sealed class NavigationViewModel : ObservableObject
 				NavPoint current = enumerator.Current;
 				navTargetViewModel = new NavTargetViewModel
 				{
-					Point = current
+					Point = current,
+					Route = routeStyles.GetValueOrDefault(current.Id)
 				};
 				num = 1.7976931348623157E+308;
 				double num2 = 1.7976931348623157E+308;

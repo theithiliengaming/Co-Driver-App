@@ -280,6 +280,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public SavedPointStore Points { get; }
 
+	/// <summary>The racer's own route layers (My Routes), drawn on top of the track.</summary>
+	public RouteStore Routes { get; }
+
 	public bool NavigationOn => (object)NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map != null;
 
 	public bool NavOverlayWanted => NavigationOverlay.Wanted(NavigationOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
@@ -1238,6 +1241,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_navSession = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
 		Points = new SavedPointStore();
 		Points.Load();
+		Routes = new RouteStore();
+		Routes.Load();
 		Alignments.Load();
 		Nav = new NavigationViewModel(Points, () => NavigationOn, () => _navSession)
 		{
@@ -1250,6 +1255,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			},
 			Map = () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap),
 			SurfaceDistance = () => _settings.NavSurfaceDistance,
+			Route = (MapDefinition? map) => RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
+			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
 			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
 		};
 		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(Mode);
@@ -1292,8 +1299,43 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_hotkeys.Start();
 	}
 
+	private string? RouteLabelFor(MapDefinition? map)
+	{
+		RouteLayer active = Routes.Active;
+		if (active == null)
+		{
+			return null;
+		}
+		if (!active.Shown)
+		{
+			return "route " + active.Name + " (hidden)";
+		}
+		return RouteTargets.AppliesTo(active, map) ? ("route " + active.Name) : ("route " + active.Name + " is for another track");
+	}
+
+	public RoutesViewModel CreateRoutesViewModel()
+	{
+		return new RoutesViewModel(Routes, () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map, () => (!_session.TryGetLatest(out PositionSample sample)) ? null : sample, (string what) =>
+		{
+			_session.Messages.Add(MessageLevel.Warning, what);
+		});
+	}
+
 	public void MarkHere()
 	{
+		RouteLayer route = Routes.Active;
+		if (route != null && Routes.MarkIntoActive)
+		{
+			string name = Nav.NewName;
+			string result = CreateRoutesViewModel().MarkInto(route, name);
+			if (result.StartsWith("added ", StringComparison.Ordinal))
+			{
+				Nav.NewName = "";
+			}
+			Nav.Status = "route: " + result;
+			Hud.Acted = "route: " + result;
+			return;
+		}
 		if (!NavigationOn)
 		{
 			Hud.Acted = "no map - choose one on SETUP";

@@ -1,0 +1,118 @@
+// Checks for My Routes: run with `dotnet run --project tests/Uplink.RouteChecks`. Exit code 1 on any failure.
+using System.Text;
+using Uplink.Contracts;
+using Uplink.Navigation;
+
+var failures = 0;
+var checks = 0;
+void Check(bool ok, string what)
+{
+	checks++;
+	if (!ok) failures++;
+	Console.WriteLine((ok ? "  ok   " : "  FAIL ") + what);
+}
+
+const string Daymar = "OOC_Stanton_2b_Daymar";
+var daymarId = Guid.Parse("63e9c66c-81e9-47fd-9b51-a89e0d4e7d00");
+
+PositionSample At(double x, double y, double z, string container = Daymar) => new()
+{
+	TimestampUtc = new DateTime(2026, 12, 13, 1, 0, 0, DateTimeKind.Utc),
+	Global = new Vec3(1, 2, 3),
+	Local = new Vec3(x, y, z),
+	ContainerClassification = container,
+};
+
+// Marking
+var layer = new RouteLayer { Name = "My Daymar line", ForMapId = daymarId, ForMapName = "Daymar" };
+Check(layer.TryMark(At(200.5, -104.9, 190.1), "Rock garden", out var p1, out _) && p1!.Name == "Rock garden", "marks a named point");
+Check(layer.Container == Daymar, "the first mark sets the route's container");
+Check(layer.TryMark(At(201, -105, 190), null, out var p2, out _) && p2!.Name == "Point 2", "an unnamed mark gets a number");
+Check(!layer.TryMark(At(1, 2, 3, "OOC_Stanton_2a_Cellin"), null, out _, out var elsewhere) && elsewhere!.Contains("Cellin"), "refuses a mark on another moon");
+Check(!layer.TryMark(new PositionSample { TimestampUtc = DateTime.UtcNow, Global = new Vec3(1, 2, 3) }, null, out _, out _), "refuses a mark without a local position");
+Check(!layer.TryMark(null, null, out _, out _), "refuses a mark with no position");
+layer.TryMark(At(202, -106, 191), "Cliff edge", out var p3, out _);
+p3!.Icon = "cliff";
+p3.Colour = "#FF4D4D";
+Check(layer.Points.Select(p => p.Id).Distinct().Count() == 3, "point ids are unique");
+
+// Order
+Check(layer.Move(p3.Id, -1) && layer.IndexOf(p3.Id) == 1, "moves a point up");
+Check(!layer.Move(p1!.Id, -1), "the first point cannot move up");
+Check(layer.Move(p1.Id, 5) && layer.IndexOf(p1.Id) == 2, "moving past the end stops at the end");
+Check(layer.Remove(p2!.Id) && layer.Points.Count == 2, "deletes a point");
+var p4Id = layer.NewPointId();
+Check(layer.Points.All(p => p.Id != p4Id), "a new id after a delete is not reused");
+
+// File round trip
+p1.Note = "stay left of the boulder";
+p1.Shown = false;
+var bytes = RouteFile.Write(layer);
+var text = Encoding.UTF8.GetString(bytes);
+Check(text.Contains("\"kind\": \"route-layer\"") && text.Contains("\"localKm\""), "writes a map.json-shaped route file");
+Check(RouteFile.TryRead(bytes, out var back, out var problem), "reads its own file back" + (problem is null ? "" : ": " + problem));
+Check(back!.Id == layer.Id && back.Name == layer.Name && back.ForMapId == daymarId && back.Container == Daymar, "keeps id, name, track and container");
+Check(back.Points.Select(p => p.Id).SequenceEqual(layer.Points.Select(p => p.Id)), "keeps the order");
+var b3 = back.Points.First(p => p.Id == p3.Id);
+Check(b3.Icon == "cliff" && b3.Colour == "#FF4D4D" && b3.X == 202 && b3.Z == 191, "keeps icon, colour and position");
+var b1 = back.Points.First(p => p.Id == p1.Id);
+Check(!b1.Shown && b1.Note == "stay left of the boulder", "keeps on/off and the note");
+
+// Bad files
+Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes("{}"), out _, out _), "refuses an empty object");
+var mapJson = File.Exists("maps/daymar/map.json") ? File.ReadAllBytes("maps/daymar/map.json") : Encoding.UTF8.GetBytes("{\"formatVersion\":1,\"kind\":\"body\"}");
+Check(!RouteFile.TryRead(mapJson, out _, out var notRoute) && notRoute!.Contains("track"), "a track's map.json is refused with a pointer to the Maps page");
+Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes(text.Replace("\"localKm\": [", "\"localKm\": [\"x\",")), out _, out _), "refuses a point without three numbers");
+var loose = text.Replace("\"icon\": \"cliff\"", "\"icon\": \"spaceship\"").Replace("#FF4D4D", "purple");
+Check(RouteFile.TryRead(Encoding.UTF8.GetBytes(loose), out var looseBack, out _) && looseBack!.Points.First(p => p.Id == p3.Id) is { Icon: "waypoint", Colour: RouteColours.Default }, "an unknown icon or colour falls back to the default");
+Check(RouteColours.Normalise("ffb020") == "#FFB020" && RouteColours.Normalise("#12345") == null, "colour checks");
+Check(RouteFile.FileNameFor(layer) == "my-daymar-line.route.json", "export file name");
+
+// Overlay targets
+var targets = RouteTargets.From(layer);
+Check(targets.Count == 1 && targets[0].Order == 1 && targets[0].Point.Name == "1. Cliff edge", "only shown points are targets, numbered in route order");
+Check(targets[0].Point.Frame == NavFrame.Local && targets[0].Point.Container == Daymar && RouteTargets.IsFromRoute(targets[0].Point), "targets are local to the route's container");
+layer.Shown = false;
+Check(RouteTargets.From(layer).Count == 0, "a hidden layer draws nothing");
+layer.Shown = true;
+MapDefinition Map(Guid id, string name, string container) => new()
+{
+	Id = id, Name = name, Location = "Stanton", Frame = new MapFrame(container, 2), CentreKm = [0, 0, 0], RangeKm = 320,
+	Models = Array.Empty<MapModel>(), Points = Array.Empty<MapPoint>(),
+};
+var daymarMap = Map(daymarId, "Daymar", Daymar);
+var otherMap = Map(Guid.NewGuid(), "Cellin loop", "OOC_Stanton_2a_Cellin");
+var sameMoon = Map(Guid.NewGuid(), "Daymar copy", Daymar);
+Check(RouteTargets.AppliesTo(layer, daymarMap) && RouteTargets.AppliesTo(layer, sameMoon) && !RouteTargets.AppliesTo(layer, otherMap), "a layer goes with its track or moon only");
+
+// Store
+var folder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
+var store = new RouteStore(folder);
+store.Load();
+var changes = 0;
+store.Changed += () => changes++;
+Check(store.All.Count == 0, "a new store is empty");
+Check(store.Save(layer, out _) && File.Exists(Path.Combine(folder, layer.Id.ToString("N") + RouteFile.Extension)), "saves a route file");
+store.SetActive(layer.Id);
+Check(store.Active?.Id == layer.Id && store.ActiveTargets.Count == 1, "sets the active layer and its targets");
+store.SetMarkIntoActive(false);
+var again = new RouteStore(folder);
+again.Load();
+Check(again.All.Count == 1 && again.ActiveId == layer.Id && !again.MarkIntoActive, "remembers routes, the active layer and the mark setting");
+var made = again.Create("Second line", daymarId, "Daymar", Daymar);
+Check(again.All.Count == 2 && again.Find(made.Id) != null, "creates a route");
+Check(again.TryImport(bytes, out var imported, out var replaced, out _) && replaced && imported!.Id == layer.Id && again.All.Count == 2, "importing the same route replaces it");
+var copy = RouteFile.Write(new RouteLayer { Name = "Friend's line", Container = Daymar });
+Check(again.TryImport(copy, out _, out var replaced2, out _) && !replaced2 && again.All.Count == 3, "importing another route adds it");
+Check(again.Delete(layer.Id, out _) && again.Active == null && again.All.Count == 2, "deleting the active route clears the overlay");
+File.WriteAllText(Path.Combine(folder, "broken" + RouteFile.Extension), "{ nope");
+again.Load();
+Check(again.All.Count == 2 && again.LoadProblems.Count == 1, "a broken file is reported, the rest load");
+Check(changes > 0, "the store reports changes");
+Directory.Delete(folder, recursive: true);
+
+// Icons
+Check(RouteIcons.All.Select(i => i.Id).Distinct().Count() == RouteIcons.All.Count && RouteIcons.Find("nope").Id == RouteIcons.Default, "icon ids are unique and unknown ones fall back");
+
+Console.WriteLine($"{checks - failures} of {checks} route checks passed");
+return failures == 0 ? 0 : 1;
