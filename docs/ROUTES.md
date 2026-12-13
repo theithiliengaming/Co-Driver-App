@@ -109,6 +109,22 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
 **Possible next steps:** a setting for the 1.5 km note distance, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
 stream.
 
+## A route from saved places
+
+My Routes ▸ **New route from places…** (or **Add places…** on a route) opens a list of places:
+
+1. Choose the **track**.
+2. The places come from **your saved places**. You can also use **Load a places file…** to take them
+   from a `nav-points.json` (PathFinder's, or a friend's) without adding them to your saved places.
+3. Places on the track's moon are ticked. Places elsewhere are shown greyed out, with where they are.
+   Local, lat/long and global places all work. A global place is pinned to the moon where it was when
+   it was saved.
+4. Put them in order with ▲▼. They start out oldest first.
+5. Click **Create route** or **Add to route**.
+
+Names and notes carry over, and cautions get the Hazard icon. Icons, colours and notes can then be set
+for each point in My Routes.
+
 ## Places from PathFinder
 
 Saved places (navigation card ▸ **Saved places…**) has an **Import places…** button. Pick PathFinder's

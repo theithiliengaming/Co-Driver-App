@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Uplink.Contracts;
 using Uplink.Navigation;
 
@@ -26,6 +27,52 @@ public sealed class RoutesViewModel
 	}
 
 	public RouteStore Store { get; }
+
+	/// <summary>The racer's saved places (navigation card ▸ Saved places).</summary>
+	public Func<IReadOnlyList<NavPoint>> SavedPlaces { get; init; } = () => Array.Empty<NavPoint>();
+
+	/// <summary>The tracks (maps) installed here, for choosing which one a route is for.</summary>
+	public Func<IReadOnlyList<MapDefinition>> Tracks { get; init; } = () => Array.Empty<MapDefinition>();
+
+	/// <summary>Planet and moon frames, for placing lat/long and global places.</summary>
+	public Func<IReadOnlyDictionary<string, ContainerFrame>> Frames { get; init; } = () => new Dictionary<string, ContainerFrame>();
+
+	/// <summary>
+	/// Makes a route from places (new, or added to <paramref name="into"/>), for <paramref name="track"/>.
+	/// Returns the route, or null with the reason.
+	/// </summary>
+	public RouteLayer? RouteFromPlaces(MapDefinition track, IReadOnlyList<PlaceOnTrack> chosen, string name, RouteLayer? into, out string message)
+	{
+		RouteLayer layer = into ?? new RouteLayer
+		{
+			Name = UniqueName(string.IsNullOrWhiteSpace(name) ? ("My " + track.Name + " line") : name.Trim()),
+			ForMapId = track.Id,
+			ForMapName = track.Name,
+			Container = track.Frame.Container
+		};
+		if (into != null && into.Container.Length > 0 && into.Container != track.Frame.Container)
+		{
+			message = "'" + into.Name + "' is on " + into.Container + ", not on " + track.Name + "'s moon";
+			return null;
+		}
+		int added = Uplink.Navigation.RouteFromPlaces.AddTo(layer, chosen, track.Frame.Container);
+		if (added == 0)
+		{
+			message = "none of the ticked places are on " + track.Name + "'s moon";
+			return null;
+		}
+		if (!Store.Save(layer, out string problem))
+		{
+			message = problem ?? "could not save the route";
+			return null;
+		}
+		if (into == null || Store.ActiveId == null)
+		{
+			Store.SetActive(layer.Id);
+		}
+		message = added + " places " + ((into == null) ? "made into '" : "added to '") + layer.Name + "'";
+		return layer;
+	}
 
 	/// <summary>Starts following the route again from its first point (the overlay's NEXT banner).</summary>
 	public Action ResetProgress { get; init; } = () => { };

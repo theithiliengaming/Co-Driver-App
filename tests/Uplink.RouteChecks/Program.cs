@@ -217,6 +217,23 @@ Check(mine.Import(pfJson, out var again1, out var again2, out _, out _) && again
 Check(!mine.Import("{ nope", out _, out _, out _, out _) && !mine.Import(File.ReadAllText("maps/daymar/map.json"), out _, out _, out _, out var notPlaces) && notPlaces != null, "a broken file or a map.json is refused");
 Directory.Delete(placesDir, recursive: true);
 
+// A route from saved places
+var noFrames = new Dictionary<string, ContainerFrame>();
+var places = new List<NavPoint>
+{
+	new() { Id = "r1", Name = "Start gate", Frame = NavFrame.Local, Container = Daymar, X = 10, Y = 20, Z = 30, SavedUtc = t0 },
+	new() { Id = "r2", Name = "Boulders", Comment = "keep left", Kind = NavPointKind.Caution, Frame = NavFrame.Local, Container = Daymar, X = 11, Y = 21, Z = 31, SavedUtc = t0.AddMinutes(5) },
+	new() { Id = "r3", Name = "Cellin rock", Frame = NavFrame.Local, Container = "OOC_Stanton_2a_Cellin", X = 1, Y = 1, Z = 1, SavedUtc = t0 },
+	new() { Id = "r4", Name = "Station", Frame = NavFrame.Global, X = 1e6, Y = 2e6, Z = 3e6, SavedUtc = t0 },
+};
+var placed = RouteFromPlaces.Place(places, Daymar, noFrames);
+Check(placed.Count(p => p.Usable) == 2 && placed.First(p => p.Place.Id == "r3").Problem!.Contains("Cellin") && placed.First(p => p.Place.Id == "r4").Problem == "in open space", "places on the track's moon are usable; others say where they are");
+var fromPlaces = new RouteLayer { Name = "From places", ForMapId = daymarId, ForMapName = "Daymar" };
+Check(RouteFromPlaces.AddTo(fromPlaces, placed, Daymar) == 2 && fromPlaces.Container == Daymar, "usable places become route points");
+Check(fromPlaces.Points[0].Name == "Start gate" && fromPlaces.Points[1] is { Name: "Boulders", Icon: "hazard", Note: "keep left" } && fromPlaces.Points[1].X == 11, "names, notes, positions and a hazard icon for cautions carry over, in order");
+Check(RouteFromPlaces.AddTo(fromPlaces, placed.Where(p => p.Place.Id == "r1"), Daymar) == 1 && fromPlaces.Points.Select(p => p.Id).Distinct().Count() == 3, "adding more places to an existing route appends them");
+Check(SavedPointStore.TryRead(pfJson, out var readOnly, out _, out _) && readOnly.Count == 2, "a places file can be read without importing it");
+
 // Short labels
 Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
 Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");
