@@ -970,6 +970,13 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
+			if (array.Contains("--routes-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.Show(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
 		}
 		base.OnFrameworkInitializationCompleted();
 		void Found(HudFound found)

@@ -108,7 +108,7 @@ public sealed class RoutesWindow : Window
 		}));
 		buttons.Children.Add(MakeButton("Import…", (object? _, RoutedEventArgs _) =>
 		{
-			ImportAsync();
+			_ = ImportAsync();
 		}));
 		left.Children.Add(buttons);
 		left.Children.Add(_status);
@@ -260,7 +260,7 @@ public sealed class RoutesWindow : Window
 		}));
 		actions.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
 		{
-			ExportAsync(layer);
+			_ = ExportAsync(layer);
 		}));
 		actions.Children.Add(MakeButton(_confirmDelete ? "Really delete?" : "Delete route", (object? _, RoutedEventArgs _) =>
 		{
