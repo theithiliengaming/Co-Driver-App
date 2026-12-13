@@ -195,6 +195,28 @@ keyThird.Load();
 Check(keyThird.ShortLabels, "the short-labels choice is remembered");
 Directory.Delete(keyFolder, recursive: true);
 
+// Importing saved places (e.g. PathFinder's nav-points.json)
+var placesDir = Path.Combine(Path.GetTempPath(), "uplink-places-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(placesDir);
+var pfFile = Path.Combine(placesDir, "pathfinder-nav-points.json");
+var pf = new SavedPointStore(pfFile);
+pf.Load();
+var t0 = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+pf.Save(new NavPoint { Id = "aaa111", Name = "Wreck site", Frame = NavFrame.Local, Container = Daymar, X = 1, Y = 2, Z = 3, SavedUtc = t0 }, out _);
+pf.Save(new NavPoint { Id = "bbb222", Name = "Cave", Frame = NavFrame.Local, Container = Daymar, X = 4, Y = 5, Z = 6, SavedUtc = t0 }, out _);
+var mine = new SavedPointStore(Path.Combine(placesDir, "uplink-nav-points.json"));
+mine.Load();
+mine.Save(new NavPoint { Id = "bbb222", Name = "Cave (renamed)", Frame = NavFrame.Local, Container = Daymar, X = 4, Y = 5, Z = 6, SavedUtc = t0.AddDays(1) }, out _);
+var pfJson = File.ReadAllText(pfFile);
+Check(mine.Import(pfJson, out var pAdded, out var pUpdated, out var pSkipped, out _) && pAdded == 1 && pUpdated == 0 && pSkipped == 1, "importing places adds new ones and keeps a newer copy already here");
+Check(mine.All.Any(p => p.Name == "Wreck site") && mine.All.Any(p => p.Name == "Cave (renamed)"), "imported places sit beside your own");
+var reread = new SavedPointStore(Path.Combine(placesDir, "uplink-nav-points.json"));
+reread.Load();
+Check(reread.Count == 2, "imported places are saved");
+Check(mine.Import(pfJson, out var again1, out var again2, out _, out _) && again1 == 0 && again2 == 0, "importing the same file twice adds nothing");
+Check(!mine.Import("{ nope", out _, out _, out _, out _) && !mine.Import(File.ReadAllText("maps/daymar/map.json"), out _, out _, out _, out var notPlaces) && notPlaces != null, "a broken file or a map.json is refused");
+Directory.Delete(placesDir, recursive: true);
+
 // Short labels
 Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
 Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");

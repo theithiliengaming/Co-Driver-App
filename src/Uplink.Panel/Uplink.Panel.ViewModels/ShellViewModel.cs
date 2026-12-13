@@ -1371,6 +1371,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public void MarkHere()
 	{
 		RouteLayer route = Routes.Active;
+		if (route == null && Routes.MarkIntoActive && NavigationOn)
+		{
+			// No route yet: the first mark starts one for this track, so marks get icons, colours and notes.
+			route = CreateRoutesViewModel().NewRoute();
+		}
 		if (route != null && Routes.MarkIntoActive)
 		{
 			string name = Nav.NewName;

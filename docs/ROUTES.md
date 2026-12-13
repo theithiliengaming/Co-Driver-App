@@ -9,6 +9,8 @@ never changed, and timing still uses only the track's gates.
 1. **SETUP:** choose the track, as usual.
 2. Navigation card ▸ **My routes…** ▸ **New route**. The route is made for that track and becomes your
    overlay layer (● in the list).
+   If you skip this, the first press of the mark key on a track starts a route for you
+   ("My Daymar line") and makes it your overlay layer.
 3. Drive the stage (Race the clock is a good way to practise). At every spot worth remembering, press the **mark key**
    (**Ctrl+F8** unless changed in Settings). The point is added to the end of the route. To name it as
    you mark it, type the name in the navigation card first, or use **Mark here now** in the window.
@@ -106,3 +108,10 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
 
 **Possible next steps:** a setting for the 1.5 km note distance, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
 stream.
+
+## Places from PathFinder
+
+Saved places (navigation card ▸ **Saved places…**) has an **Import places…** button. Pick PathFinder's
+`nav-points.json`, which is in the PathFinder folder. Its places are added beside yours. A place you
+already have is replaced only if the imported copy is newer, and importing the same file twice adds
+nothing.
