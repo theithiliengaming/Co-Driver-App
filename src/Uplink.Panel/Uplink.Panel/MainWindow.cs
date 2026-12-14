@@ -267,7 +267,8 @@ public class MainWindow : Window
 		{
 			_turn.Show(this);
 			(int X, int Y)? at = shell.Routes.TurnPosition;
-			_turn.Position = at.HasValue ? new PixelPoint(at.Value.X, at.Value.Y) : new PixelPoint(game.X + game.Width / 2 - 70, game.Y + game.Height / 14);
+			// First time: top of the game, just right of the centred notes banner (which is at most ~300 px either side of centre).
+			_turn.Position = at.HasValue ? new PixelPoint(at.Value.X, at.Value.Y) : new PixelPoint(game.X + game.Width / 2 + 320, game.Y + (int)(game.Height * 0.035));
 		}
 	}
 
