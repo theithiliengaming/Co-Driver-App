@@ -74,6 +74,26 @@ never changed, and timing still uses only the track's gates.
 
 A route made for another track, or on another moon, is not drawn. The window says so in amber.
 
+## Race position on the route bar
+
+During a live event the event server (Uplink Core) sends each connected racer their place in the field about once
+a second, over the link the app already keeps open (topic `racer/<uuid>/place`). It shows on the left of the
+route bar: **[Position | Notes | Turn]**. With no route followed, the bar shows the position on its own.
+
+| Event | Big number | Gap line | Small line |
+|---|---|---|---|
+| Staggered, on the stage | Place by time at your latest checkpoint (can change as later starters arrive) | `+3.8 s` behind the fastest there | `at CP 4 · fastest: Nova` |
+| Point-to-point, on the stage | Place by distance left | `−0.4 km` behind the car one place up; leading: `+0.3 km` over P2 | `to P2 · 4.1 km to go` |
+| Finished | Place by time | `+10.0 s` behind the leader | `finished · leader: Nova` |
+| Not started | `—` | | `start #5 · in 1:20` |
+
+Orange: behind. Green: leading or fastest. The position is real time for you (not held back by the stream
+delay) and only tells you about yourself and the one driver you are measured against. It disappears if no update
+arrives for 5 seconds. Switch it off with **Race position** under WHILE DRIVING in My Routes.
+
+The server works it out in `PlaceBoard` (Uplink.Protocol) from the same standings the broadcast overlays use;
+the words come from `PlaceText`. Both are covered by `tests/Uplink.RouteChecks`.
+
 ## Sharing routes
 
 **Export…** writes `<route-name>.route.json`. **Import…** reads one. Importing a newer copy of the same

@@ -341,5 +341,52 @@ Check(ReferenceEquals(LocalFix.Apply(inSpace, frames, null, out var spaceInferre
 var routeLayer = new RouteLayer { Name = "fix" };
 Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Container == Daymar, "My Routes accepts the worked-out mark");
 
+
+// Race position: the place each racer is sent by the server, and how the route bar words it.
+{
+	static Uplink.Protocol.PlaceRow Row(string key, string state, int? pos, int order, long[] splits, double? rem = null, long? gap = null) =>
+		new(key, key, state, pos, order, null, splits, 6, rem, gap);
+	// Staggered: Nova and Ash have finished; Kade and Bo are on the stage; Lu has not started; Rex withdrew.
+	var staggered = new List<Uplink.Protocol.PlaceRow>
+	{
+		Row("Nova", "Finished", 1, 1, [60_000, 120_000, 180_000, 240_000, 300_000, 360_000], gap: 0),
+		Row("Ash", "Finished", 2, 2, [61_000, 125_000, 186_000, 244_000, 306_000, 370_000], gap: 10_000),
+		Row("Kade", "Racing", null, 3, [59_000, 122_000, 183_800]),
+		Row("Bo", "Racing", null, 4, []),
+		Row("Lu", "Entered", null, 5, []),
+		Row("Rex", "Withdrawn", null, 6, [])
+	};
+	var sp = Uplink.Protocol.PlaceBoard.Build("e1", "Daymar Dash", "Staggered", staggered, 1);
+	Check(sp["Kade"].Position == 2 && sp["Kade"].Estimated && sp["Kade"].AtCheckpoint == 3, "staggered: on the stage, placed by time at the latest checkpoint");
+	Check(sp["Kade"].GapMs == 3_800 && sp["Kade"].RefName == "Nova" && sp["Kade"].Field == 5, "staggered: gap to the fastest there; withdrawn drivers are not in the field");
+	Check(sp["Ash"].Position == 2 && sp["Ash"].GapMs == 10_000 && sp["Ash"].RefName == "Nova", "finished: place and gap to the leader");
+	Check(sp["Bo"].Position == null && sp["Lu"].Position == null, "no place before the first checkpoint or before the start");
+	var kade = Uplink.Protocol.PlaceText.Describe(sp["Kade"]);
+	Check(kade == new Uplink.Protocol.PlaceView("P2", "/ 5", "+3.8 s", 1, "at CP 3 · fastest: Nova"), $"staggered text: {kade}");
+	var nova = Uplink.Protocol.PlaceText.Describe(sp["Nova"]);
+	Check(nova.Big == "P1" && nova.Gap == "+0.0 s" && nova.Tone == 2 && nova.Detail == "finished · fastest", $"winner text: {nova}");
+	Check(Uplink.Protocol.PlaceText.Describe(sp["Bo"]).Detail == "on stage · first checkpoint ahead", "on the stage, no checkpoint yet");
+	Check(Uplink.Protocol.PlaceText.Describe(sp["Lu"]).Big == "—" && Uplink.Protocol.PlaceText.Describe(sp["Lu"]).Detail == "start #5", "waiting to start");
+
+	// Point-to-point: everyone started together; places by distance left.
+	var p2p = new List<Uplink.Protocol.PlaceRow>
+	{
+		Row("Nova", "Racing", 1, 1, [1, 2], rem: 3.4),
+		Row("Kade", "Racing", 2, 2, [1, 2], rem: 3.7),
+		Row("Ash", "Racing", 3, 3, [1], rem: 4.1)
+	};
+	var pp = Uplink.Protocol.PlaceBoard.Build("e2", "Flats", "PointToPoint", p2p, 1);
+	Check(pp["Ash"].Position == 3 && Math.Abs(pp["Ash"].GapKm!.Value - 0.4) < 1e-9 && pp["Ash"].RefName == "Kade", "point-to-point: km behind the car one place up");
+	var ash = Uplink.Protocol.PlaceText.Describe(pp["Ash"]);
+	Check(ash == new Uplink.Protocol.PlaceView("P3", "/ 3", "−0.4 km", 1, "to P2 · 4.1 km to go"), $"point-to-point text: {ash}");
+	var lead = Uplink.Protocol.PlaceText.Describe(pp["Nova"]);
+	Check(lead.Gap == "+0.3 km" && lead.Tone == 2 && lead.Detail == "over P2 · 3.4 km to go", $"leader text: {lead}");
+	var placeBytes = pp["Ash"].ToBytes();
+	var placeBack = Uplink.Protocol.RacerPlace.FromBytes(placeBytes);
+	Check(placeBack != null && placeBack.Position == 3 && placeBack.RefName == "Kade" && placeBack.Type == "PointToPoint", "the place survives the trip over the wire");
+	Check(Uplink.Protocol.RacerPlace.FromBytes("not json"u8) == null, "a broken message is ignored");
+	Check(Uplink.Protocol.Topics.Place("abc") == "racer/abc/place", "the place topic is the racer's own");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

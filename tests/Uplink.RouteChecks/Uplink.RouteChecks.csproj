@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Uplink.Navigation/Uplink.Navigation.csproj" />
+    <ProjectReference Include="../../src/Uplink.Protocol/Uplink.Protocol.csproj" />
   </ItemGroup>
 </Project>

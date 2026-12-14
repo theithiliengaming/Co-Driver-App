@@ -86,6 +86,30 @@ public sealed partial class CoreHub
 		}
 	}
 
+	/// <summary>
+	/// Sends each online racer in a live event their place in the field (real time: it tells them only about
+	/// themselves and the driver they are measured against). Called once a second with the fresh snapshot.
+	/// </summary>
+	public void SendPlaces(BroadcastSnapshot snapshot)
+	{
+		if (snapshot.Status != "Live" || snapshot.Phase == "Waiting") return;
+		var outbound = new List<Outbound>();
+		lock (_gate)
+		{
+			var ev = _events.Find(snapshot.EventId);
+			if (ev == null) return;
+			var uuids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var e in ev.StartList()) uuids.TryAdd(e.RsiHandle, e.Uuid);
+			var rows = snapshot.Drivers.Select(d => new PlaceRow(d.RsiHandle, d.DisplayName, d.State, d.Position, d.StartOrder, d.StartsInSeconds,
+				d.SplitsMs, d.Checkpoints, d.RemainingKm, d.GapToLeaderMs)).ToList();
+			var places = PlaceBoard.Build(snapshot.EventId, snapshot.Name, snapshot.Type, rows, ProtocolTime.ToMicros(Now));
+			foreach (var (handle, place) in places)
+				if (uuids.TryGetValue(handle, out var uuid) && _online.ContainsKey(uuid))
+					outbound.Add(new Outbound(Topics.Place(uuid), place.ToBytes(), Retain: false, Reliable: false));
+		}
+		Send(outbound);
+	}
+
 	private List<BroadcastDriver> LiveDrivers(RaceEvent ev, Lobby lobby, DateTime now, Func<Vec3, (double X, double Y)> flat)
 	{
 		var rows = new List<(BroadcastDriver Driver, Race Race, string Uuid)>();

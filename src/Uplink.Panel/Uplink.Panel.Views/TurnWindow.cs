@@ -6,12 +6,13 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Uplink.Navigation;
+using Uplink.Protocol;
 using Uplink.Panel.Interop;
 
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// The route bar over the game: the notes for the next route point on the left and its turn card on the
+/// The route bar over the game: the racer's place in the field on the left (during a live event), the notes for the next route point on the left and its turn card on the
 /// right, joined into one bar of one height with a coloured edge along the top (the next point's colour)
 /// and a divider between them. With no note to show, only the turn card is shown. The bar keeps its centre
 /// where it was put as it grows and shrinks. Drag it to move it; mouse wheel over it to resize it (when the
@@ -28,6 +29,30 @@ public sealed class TurnWindow : Window
 	private static readonly IBrush IconEdge = new ImmutableSolidColorBrush(Color.FromArgb(230, 4, 10, 16));
 
 	private const double TurnWidth = 104.0;
+
+	private const double PlaceWidth = 150.0;
+
+	private static readonly IBrush DefaultAccent = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
+
+	private static readonly IBrush Behind = new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77));
+
+	private static readonly IBrush Ahead = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
+
+	private static readonly IBrush OfBrush = new ImmutableSolidColorBrush(Color.FromRgb(144, 140, 128));
+
+	private readonly TextBlock _big = new TextBlock { FontSize = 34.0, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Bottom };
+
+	private readonly TextBlock _of = new TextBlock { FontSize = 16.0, FontWeight = FontWeight.SemiBold, Foreground = OfBrush, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0.0, 0.0, 0.0, 5.0) };
+
+	private readonly TextBlock _gap = new TextBlock { FontSize = 14.0, FontWeight = FontWeight.Bold, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), HorizontalAlignment = HorizontalAlignment.Center };
+
+	private readonly TextBlock _detail = new TextBlock { FontSize = 11.0, Foreground = LabelBrush, Opacity = 0.75, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = PlaceWidth - 10.0 };
+
+	private readonly Border _place;
+
+	private readonly Border _turnPart;
+
+	private IBrush _accent = DefaultAccent;
 
 	private readonly ContentControl _plate = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center };
 
@@ -74,6 +99,24 @@ public sealed class TurnWindow : Window
 		CanResize = false;
 		SizeToContent = SizeToContent.WidthAndHeight;
 		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+		_place = new Border
+		{
+			Width = PlaceWidth,
+			Padding = new Thickness(5.0, 6.0),
+			IsVisible = false,
+			VerticalAlignment = VerticalAlignment.Stretch,
+			Child = new StackPanel
+			{
+				Spacing = 2.0,
+				VerticalAlignment = VerticalAlignment.Center,
+				Children =
+				{
+					(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, HorizontalAlignment = HorizontalAlignment.Center, Children = { (Control)_big, (Control)_of } },
+					(Control)_gap,
+					(Control)_detail
+				}
+			}
+		};
 		_notes = new Border
 		{
 			Padding = new Thickness(14.0, 8.0),
@@ -86,7 +129,7 @@ public sealed class TurnWindow : Window
 				Children = { (Control)_head, (Control)_note, (Control)_then }
 			}
 		};
-		Border turn = new Border
+		Border turn = _turnPart = new Border
 		{
 			Width = TurnWidth,
 			Padding = new Thickness(8.0),
@@ -97,9 +140,11 @@ public sealed class TurnWindow : Window
 				Children = { (Control)_plate, (Control)_distance }
 			}
 		};
-		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto") };
-		Grid.SetColumn(_notes, 0);
-		Grid.SetColumn(turn, 1);
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto") };
+		Grid.SetColumn(_place, 0);
+		Grid.SetColumn(_notes, 1);
+		Grid.SetColumn(turn, 2);
+		row.Children.Add(_place);
 		row.Children.Add(_notes);
 		row.Children.Add(turn);
 		_bar = new Border
@@ -107,6 +152,7 @@ public sealed class TurnWindow : Window
 			Background = Back,
 			CornerRadius = new CornerRadius(6.0),
 			BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0),
+			BorderBrush = DefaultAccent,
 			ClipToBounds = true,
 			Child = row
 		};
@@ -184,7 +230,9 @@ public sealed class TurnWindow : Window
 			_shownKey = key;
 			(byte r, byte g, byte b) = RouteColours.Rgb(target.Colour);
 			IBrush accent = new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
+			_accent = accent;
 			_bar.BorderBrush = accent;
+			_place.BorderBrush = accent;
 			_notes.BorderBrush = accent;
 			_fix.Foreground = accent;
 			_plate.Content = PacePlate.Create(turn?.Call, turn?.AngleDeg ?? 0.0, 64.0);
@@ -206,6 +254,43 @@ public sealed class TurnWindow : Window
 		}
 		_fix.Text = fix;
 		_distance.Text = (km is double d) ? RouteFormat.ShortDistance(d) : "";
+		_turnPart.IsVisible = true;
+		UpdateDivider();
+	}
+
+	/// <summary>No route point to show: only the place section stays (if it is shown).</summary>
+	public void HideRoute()
+	{
+		_shownKey = "";
+		_notes.IsVisible = false;
+		_turnPart.IsVisible = false;
+		_accent = DefaultAccent;
+		_bar.BorderBrush = DefaultAccent;
+		_place.BorderBrush = DefaultAccent;
+		UpdateDivider();
+	}
+
+	/// <summary>Shows the racer's place in the field on the left of the bar, or hides it (null).</summary>
+	public void ShowPlace(PlaceView? place)
+	{
+		_place.IsVisible = place != null;
+		if (place != null)
+		{
+			_big.Text = place.Big;
+			_of.Text = place.Of;
+			_of.IsVisible = place.Of.Length > 0;
+			_gap.Text = place.Gap;
+			_gap.IsVisible = place.Gap.Length > 0;
+			_gap.Foreground = place.Tone switch { 1 => Behind, 2 => Ahead, _ => TextBrush };
+			_detail.Text = place.Detail;
+		}
+		UpdateDivider();
+	}
+
+	private void UpdateDivider()
+	{
+		_place.BorderBrush = _accent;
+		_place.BorderThickness = new Thickness(0.0, 0.0, (_notes.IsVisible || _turnPart.IsVisible) ? 2.0 : 0.0, 0.0);
 	}
 
 	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

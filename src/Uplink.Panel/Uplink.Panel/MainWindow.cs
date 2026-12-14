@@ -1,5 +1,6 @@
 using System;
 using Uplink.Navigation;
+using Uplink.Protocol;
 using Uplink.Capture;
 using System.CodeDom.Compiler;
 using System.Collections;
@@ -248,7 +249,9 @@ public class MainWindow : Window
 		}
 		RouteNext next = shell.Nav.RouteNext;
 		GameWindowState game = shell.GameRect;
-		if (!shell.Routes.TurnShown || next == null || !game.Found)
+		bool route = shell.Routes.TurnShown && next != null;
+		RacerPlace place = shell.Routes.PlaceShown ? shell.Core.LivePlace : null;
+		if ((!route && place == null) || !game.Found)
 		{
 			RouteBarShown = false;
 			_turn?.Hide();
@@ -267,9 +270,17 @@ public class MainWindow : Window
 			};
 		}
 		_turn.SetClickThrough(shell.CurrentSettings.HudClickThrough);
-		NavTargetViewModel nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
-		bool showNotes = shell.Nav.RouteShortLabels || (next.Approaching && next.Target.Note.Length > 0);
-		_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", showNotes);
+		if (route)
+		{
+			NavTargetViewModel nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
+			bool showNotes = shell.Nav.RouteShortLabels || (next.Approaching && next.Target.Note.Length > 0);
+			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", showNotes);
+		}
+		else
+		{
+			_turn.HideRoute();
+		}
+		_turn.ShowPlace((place != null) ? PlaceText.Describe(place) : null);
 		if (!_turn.IsVisible)
 		{
 			_turn.Show(this);
@@ -284,7 +295,8 @@ public class MainWindow : Window
 				_turn.PlaceAt(game.X + game.Width / 2.0, game.Y + game.Height * 0.035);
 			}
 		}
-		RouteBarShown = true;
+		// The overlay's own notes banner stays away only while the bar carries the route.
+		RouteBarShown = route;
 	}
 
 	private void TitleBarPointerPressed(object? sender, PointerPressedEventArgs e)

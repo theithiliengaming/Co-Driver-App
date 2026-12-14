@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Uplink.Contracts;
 using Uplink.Navigation;
+using Uplink.Protocol;
 using Uplink.Panel.ViewModels;
 
 namespace Uplink.Panel.Views;
@@ -26,7 +27,7 @@ public static class RoutesPreview
 		{
 			Title = "Uplink · turn preview (made-up scene)",
 			Width = 1000.0,
-			Height = 520.0,
+			Height = 640.0,
 			Position = new PixelPoint(10, 10),
 			WindowStartupLocation = WindowStartupLocation.Manual,
 			SystemDecorations = SystemDecorations.None,
@@ -74,6 +75,15 @@ public static class RoutesPreview
 			TurnWindow turn = new TurnWindow();
 			RouteTarget then = (bar.Then >= 0) ? targets[bar.Then] : null;
 			turn.Show(new RouteNext(targets[bar.Target], bar.Km, bar.Target + 1, targets.Count, then, Approaching: true), bar.Turn, bar.Km, bar.Fix, bar.Notes);
+			// The race position section: a staggered event (by time at the latest checkpoint), then point-to-point.
+			if (i == 0)
+			{
+				turn.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "Staggered", State = "Racing", Position = 2, Field = 9, Estimated = true, AtCheckpoint = 4, Checkpoints = 9, GapMs = 3800, RefName = "Nova" }));
+			}
+			else if (i == 1)
+			{
+				turn.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "PointToPoint", State = "Racing", Position = 3, Field = 12, GapKm = 0.4, RefName = "Kade", RefPosition = 2, RemainingKm = 4.1 }));
+			}
 			turn.Show(scene);
 			if (i < 2)
 			{
@@ -84,6 +94,12 @@ public static class RoutesPreview
 				turn.PlaceAt(150 + (i - 2) * 240, 330.0);
 			}
 		}
+		// No route followed: the bar is only the race position (leading, point-to-point).
+		TurnWindow only = new TurnWindow();
+		only.HideRoute();
+		only.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "PointToPoint", State = "Racing", Position = 1, Field = 12, GapKm = -0.3, RefName = "Kade", RefPosition = 2, RemainingKm = 6.2 }));
+		only.Show(scene);
+		only.PlaceAt(510.0, 490.0);
 	}
 
 	/// <summary>`--recorder-preview`: the route recorder, paused part-way through a made-up flight.</summary>

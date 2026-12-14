@@ -259,6 +259,9 @@ public sealed class RacerLink : IAsyncDisposable
 
 	public event Action<RaceState>? RaceChanged;
 
+	/// <summary>The racer's place in a live event, about once a second.</summary>
+	public event Action<RacerPlace>? PlaceChanged;
+
 	public event Action<RacerControl>? ControlReceived;
 
 	public event Action<string, long>? RunServed;
@@ -813,9 +816,10 @@ public sealed class RacerLink : IAsyncDisposable
 
 	private async Task SubscribeAsync()
 	{
-		string[] array = new string[18]
+		string[] array = new string[19]
 		{
 			Topics.Control(Uuid),
+			Topics.Place(Uuid),
 			Topics.SnapshotRequest(Uuid),
 			Topics.FileRequest(Uuid),
 			Topics.Membership(Uuid),
@@ -874,6 +878,15 @@ public sealed class RacerLink : IAsyncDisposable
 			if (topic == "race/reporting")
 			{
 				OnReporting(sequence);
+				return;
+			}
+			if (topic == Topics.Place(Uuid))
+			{
+				RacerPlace place = RacerPlace.FromBytes(BuffersExtensions.ToArray(in sequence));
+				if (place != null)
+				{
+					PlaceChanged?.Invoke(place);
+				}
 				return;
 			}
 			if (topic == Topics.Notice(Uuid))

@@ -1063,6 +1063,14 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 
 	public event Action<RaceState>? RaceChanged;
 
+	/// <summary>The racer's latest place in a live event (from the Core, about once a second).</summary>
+	public RacerPlace? Place { get; private set; }
+
+	public DateTime PlaceReceivedUtc { get; private set; }
+
+	/// <summary>The place, while it is fresh (a few seconds old at most) and the link is up.</summary>
+	public RacerPlace? LivePlace => Place != null && DateTime.UtcNow - PlaceReceivedUtc < TimeSpan.FromSeconds(5) ? Place : null;
+
 	public void Offer(PositionUpdate update)
 	{
 		_link?.Offer(update);
@@ -1278,6 +1286,14 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 			Dispatcher.UIThread.Post(() =>
 			{
 				ShowLiveRate();
+			});
+		};
+		_link.PlaceChanged += (RacerPlace place) =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Place = place;
+				PlaceReceivedUtc = DateTime.UtcNow;
 			});
 		};
 		_link.RaceChanged += (RaceState race) =>
