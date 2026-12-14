@@ -446,6 +446,98 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Directory.Delete(sf, true);
 }
 
+
+// Route order: Move to after…, and where new marks go.
+{
+	var ol = new RouteLayer { Name = "Order", Container = "OOC_Stanton_2b_Daymar" };
+	foreach (var id in new[] { "a", "b", "c", "d" }) ol.Points.Add(new RoutePoint { Id = id, Name = id });
+	string Order() => string.Concat(ol.Points.Select(p => p.Id));
+	Check(ol.MoveAfter("a", "c") && Order() == "bcad", "move a point to after another (down the list)");
+	Check(ol.MoveAfter("d", "b") && Order() == "bdca", "move a point to after another (up the list)");
+	Check(ol.MoveAfter("a", "") && Order() == "abdc", "move a point to the start");
+	Check(!ol.MoveAfter("a", "a") && !ol.MoveAfter("x", "a") && !ol.MoveAfter("a", "x"), "cannot move after itself or with an unknown point");
+	var of = Path.Combine(Path.GetTempPath(), "uplink-order-" + Guid.NewGuid().ToString("N"));
+	var os = new RouteStore(of);
+	os.Load();
+	Check(os.InsertAfter(ol.Id) == null, "new marks go at the end by default");
+	var e = new RoutePoint { Id = "e", Name = "e" }; ol.Points.Add(e);
+	os.PlaceMarked(ol, e);
+	Check(Order() == "abdce", "at the end: placing a mark changes nothing");
+	os.SetInsertAfter(ol.Id, "b");
+	var f = new RoutePoint { Id = "f", Name = "f" }; ol.Points.Add(f);
+	os.PlaceMarked(ol, f);
+	var g = new RoutePoint { Id = "g", Name = "g" }; ol.Points.Add(g);
+	os.PlaceMarked(ol, g);
+	Check(Order() == "abfgdce" && os.InsertAfter(ol.Id) == "g", "marks go after the chosen point, in the order made");
+	os.SetInsertAfter(ol.Id, "");
+	var h = new RoutePoint { Id = "h", Name = "h" }; ol.Points.Add(h);
+	os.PlaceMarked(ol, h);
+	Check(Order().StartsWith("h") && os.InsertAfter(ol.Id) == "h", "a mark can go at the start");
+	os.SetInsertAfter(ol.Id, "gone");
+	var i2 = new RoutePoint { Id = "i", Name = "i" }; ol.Points.Add(i2);
+	os.PlaceMarked(ol, i2);
+	Check(Order().EndsWith("i") && os.InsertAfter(ol.Id) == null, "an insert point that was deleted: back to the end");
+	if (Directory.Exists(of)) Directory.Delete(of, true);
+}
+
+
+// Nav Map: projection, heading, zoom and placement.
+{
+	const double Rd = 295.0;
+	var eq = new Vec3(Rd, 0, 0);                               // on the equator, facing +X
+	double a = 1.0 / Rd;                                        // 1 km of arc
+	var north1 = new Vec3(Rd * Math.Cos(a), 0, Rd * Math.Sin(a));
+	var east1 = new Vec3(Rd * Math.Cos(a), Rd * Math.Sin(a), 0);
+	var (ne, nn) = NavMapProjection.Project(eq, north1);
+	Check(Math.Abs(ne) < 1e-9 && Math.Abs(nn - 1.0) < 1e-9, "a point 1 km north maps 1 km straight up (north)");
+	var (ee, en) = NavMapProjection.Project(eq, east1);
+	Check(Math.Abs(ee - 1.0) < 1e-9 && Math.Abs(en) < 1e-9, "a point 1 km east maps 1 km to the east");
+	Check(Math.Abs(NavMapProjection.BearingDeg(eq, east1) - 90) < 1e-6 && Math.Abs(NavMapProjection.BearingDeg(eq, north1)) < 1e-6, "bearings: east 90, north 0");
+	var shubin = new Vec3(126.025172, -149.581469, 221.253344);
+	var eager = new Vec3(200.5458, -104.924, 190.0979);
+	var (se, sn) = NavMapProjection.Project(shubin, eager);
+	Check(Math.Abs(Math.Sqrt(se * se + sn * sn) - 92.5) < 0.3, "Shubin to Eager Flats: the map distance is the true surface distance (92.5 km)");
+	var (r1, f1) = NavMapProjection.HeadingUp(1, 0, 90);
+	Check(Math.Abs(r1) < 1e-9 && Math.Abs(f1 - 1) < 1e-9, "heading east: a point to the east is straight ahead");
+	var (r2, f2) = NavMapProjection.HeadingUp(0, 1, 90);
+	Check(Math.Abs(r2 + 1) < 1e-9 && Math.Abs(f2) < 1e-9, "heading east: a point to the north is on the left");
+
+	var hd = new NavMapHeading();
+	var mapT0 = new DateTime(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+	Check(hd.Update(eq, "D", mapT0, 45) == 45 && !hd.FromTravel, "standing still: the map follows the camera");
+	var moved = new Vec3(Rd * Math.Cos(0.02 / Rd), Rd * Math.Sin(0.02 / Rd), 0);   // 20 m east
+	Check(Math.Abs(hd.Update(moved, "D", mapT0.AddSeconds(1), 300)!.Value - 90) < 0.5 && hd.FromTravel, "moving: the map follows the direction of travel");
+	double? cam = NavMapHeading.CameraHeading(eq, east1, -90);
+	Check(cam is double c1 && Math.Abs(c1 - 180) < 1e-6, "camera heading from a point's bearing and view angle");
+
+	Check(NavMapSettings.Step(5, 1) == 10 && NavMapSettings.Step(5, -1) == 3 && NavMapSettings.Step(0.5, -1) == 0.5 && NavMapSettings.Step(50, 1) == 50, "zoom steps through 0.5 - 50 km");
+	Check(NavMapSettings.AutoRange(0.4) == 1 && NavMapSettings.AutoRange(2.0) == 3 && NavMapSettings.AutoRange(9) == 15 && NavMapSettings.AutoRange(400) == 50 && NavMapSettings.AutoRange(null) == 5, "auto zoom keeps the next waypoint on the map");
+	Check(NavMapSettings.Nearest(4.2) == 5 && new NavMapSettings { Size = 20, RangeKm = 7 }.Clamped() is { Size: 160, RangeKm: 5 or 10 }, "map settings are kept in range");
+
+	var (bl, bt) = ScreenPlacement.Place(ScreenAnchor.BottomRight, 40, 30, 0, 0, 2560, 1440, 340, 340);
+	Check(bl == 2560 - 340 - 40 && bt == 1440 - 340 - 30, "bottom right, padded in from the corner");
+	var (tl, tt) = ScreenPlacement.Place(ScreenAnchor.TopLeft, 10, 20, 100, 50, 1920, 1080, 300, 300);
+	Check(tl == 110 && tt == 70, "top left of a game window that is not at the screen corner");
+	var (cl, ct) = ScreenPlacement.Place(ScreenAnchor.MiddleLeft, 0, 0, 0, 0, 1000, 800, 200, 200);
+	Check(cl == 0 && ct == 300, "middle left is centred up and down");
+
+	foreach (var anc in Enum.GetValues<ScreenAnchor>())
+	{
+		var (pl, pt) = ScreenPlacement.Place(anc, 25, 35, 10, 20, 1920, 1080, 340, 340);
+		Check(ScreenPlacement.PadFor(anc, pl, pt, 10, 20, 1920, 1080, 340, 340) == (25, 35), $"dragging the map keeps it anchored {anc}");
+	}
+	var mf = Path.Combine(Path.GetTempPath(), "uplink-navmap-" + Guid.NewGuid().ToString("N"));
+	var ms = new RouteStore(mf);
+	ms.Load();
+	Check(ms.NavMap == NavMapSettings.Default, "Nav Map defaults: on, rounded square, bottom right");
+	var mapMine = new NavMapSettings { Shown = false, Shape = NavMapShape.Round, Anchor = ScreenAnchor.TopLeft, PadX = 12, PadY = 300, Size = 420, RangeKm = 10, AutoZoom = true, TrackPoints = false, ZoomInKey = "Joy1-B5", ZoomOutKey = "Mouse5" };
+	ms.SetNavMap(mapMine);
+	var ms2 = new RouteStore(mf);
+	ms2.Load();
+	Check(ms2.NavMap == mapMine, "Nav Map settings are remembered");
+	Directory.Delete(mf, true);
+}
+
 // Race position: the place each racer is sent by the server, and how the route bar words it.
 {
 	static Uplink.Protocol.PlaceRow Row(string key, string state, int? pos, int order, long[] splits, double? rem = null, long? gap = null) =>

@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Uplink.Contracts;
+
+namespace Uplink.Navigation;
+
+public enum NavMapShape
+{
+	RoundedSquare,
+	Round
+}
+
+/// <summary>Where on the game window a HUD panel is placed (the padding is measured in from there).</summary>
+public enum ScreenAnchor
+{
+	TopLeft,
+	TopCentre,
+	TopRight,
+	MiddleLeft,
+	MiddleRight,
+	BottomLeft,
+	BottomCentre,
+	BottomRight
+}
+
+/// <summary>Settings ▸ NAV MAP.</summary>
+public sealed record NavMapSettings
+{
+	/// <summary>The whole Nav Map on or off.</summary>
+	public bool Shown { get; init; } = true;
+
+	public NavMapShape Shape { get; init; } = NavMapShape.RoundedSquare;
+
+	public ScreenAnchor Anchor { get; init; } = ScreenAnchor.BottomRight;
+
+	/// <summary>Gap from the chosen side(s) of the game window, pixels (sideways and up/down).</summary>
+	public int PadX { get; init; } = 40;
+
+	public int PadY { get; init; } = 40;
+
+	/// <summary>Width and height of the map, pixels.</summary>
+	public int Size { get; init; } = 340;
+
+	/// <summary>How far ahead the map reaches (player to the top edge), km, when Auto zoom is off.</summary>
+	public double RangeKm { get; init; } = 5.0;
+
+	/// <summary>Zoom so the next waypoint stays on the map.</summary>
+	public bool AutoZoom { get; init; }
+
+	/// <summary>Also draw the track's own points (start, gates, landmarks), not only the route.</summary>
+	public bool TrackPoints { get; init; } = true;
+
+	public string ZoomInKey { get; init; } = "";
+
+	public string ZoomOutKey { get; init; } = "";
+
+	public static readonly double[] Ranges = { 0.5, 1, 2, 3, 5, 10, 15, 25, 50 };
+
+	public static readonly NavMapSettings Default = new();
+
+	public NavMapSettings Clamped() => this with
+	{
+		PadX = Math.Clamp(PadX, 0, 5000),
+		PadY = Math.Clamp(PadY, 0, 5000),
+		Size = Math.Clamp(Size, 160, 1200),
+		RangeKm = Nearest(RangeKm)
+	};
+
+	/// <summary>The listed range closest to <paramref name="km"/>.</summary>
+	public static double Nearest(double km) => double.IsFinite(km) ? Ranges.OrderBy(r => Math.Abs(Math.Log(r / Math.Max(km, 0.01)))).First() : 5.0;
+
+	/// <summary>One zoom step: in (by &lt; 0, closer) or out (by &gt; 0, farther).</summary>
+	public static double Step(double km, int by)
+	{
+		int at = Array.IndexOf(Ranges, Nearest(km));
+		return Ranges[Math.Clamp(at + Math.Sign(by), 0, Ranges.Length - 1)];
+	}
+
+	/// <summary>Auto zoom: the smallest range that keeps the next waypoint well inside the map (1 km at least).</summary>
+	public static double AutoRange(double? nextKm)
+	{
+		if (nextKm is not double km || !double.IsFinite(km)) return 5.0;
+		double want = Math.Max(1.0, km * 1.3);
+		foreach (double r in Ranges)
+			if (r >= want) return r;
+		return Ranges[^1];
+	}
+}
+
+/// <summary>
+/// The map projection: azimuthal equidistant, centred on the racer. Distances and directions from the racer are
+/// true (unlike Mercator, which stretches by 1/cos(latitude): 1.3-1.5x around Daymar's race areas), and over a
+/// few tens of km the shapes are as good as flat.
+/// </summary>
+public static class NavMapProjection
+{
+	/// <summary>Where <paramref name="point"/> is seen from <paramref name="here"/> (both local to the same body, km): km east and km north.</summary>
+	public static (double East, double North) Project(Vec3 here, Vec3 point)
+	{
+		double hl = Vec.Length(here);
+		double pl = Vec.Length(point);
+		if (hl <= 0 || pl <= 0) return (0, 0);
+		var up = new Vec3(here.X / hl, here.Y / hl, here.Z / hl);
+		var q = new Vec3(point.X / pl, point.Y / pl, point.Z / pl);
+		(Vec3 east, Vec3 north) = Axes(up);
+		double cos = Math.Clamp(Dot(up, q), -1.0, 1.0);
+		double c = Math.Acos(cos);
+		var t = new Vec3(q.X - cos * up.X, q.Y - cos * up.Y, q.Z - cos * up.Z);
+		double az = Math.Atan2(Dot(t, east), Dot(t, north));
+		double r = hl * c;
+		return (r * Math.Sin(az), r * Math.Cos(az));
+	}
+
+	/// <summary>Compass bearing (degrees, 0 = north, 90 = east) from <paramref name="here"/> to <paramref name="point"/>.</summary>
+	public static double BearingDeg(Vec3 here, Vec3 point)
+	{
+		(double e, double n) = Project(here, point);
+		return Vec.Normalise360(Math.Atan2(e, n) * 180.0 / Math.PI);
+	}
+
+	/// <summary>Turns east/north km so the heading points up: km to the right and km ahead of the racer.</summary>
+	public static (double Right, double Ahead) HeadingUp(double east, double north, double headingDeg)
+	{
+		double h = headingDeg * Math.PI / 180.0;
+		return (east * Math.Cos(h) - north * Math.Sin(h), east * Math.Sin(h) + north * Math.Cos(h));
+	}
+
+	private static (Vec3 East, Vec3 North) Axes(Vec3 up)
+	{
+		// East is along the body's spin; at a pole any direction will do.
+		var east = new Vec3(-up.Y, up.X, 0.0);
+		double el = Math.Sqrt(east.X * east.X + east.Y * east.Y);
+		east = el < 1e-9 ? new Vec3(1, 0, 0) : new Vec3(east.X / el, east.Y / el, 0.0);
+		var north = new Vec3(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+		return (east, north);
+	}
+
+	private static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+}
+
+/// <summary>Which way is "up" on the map: the direction of travel when moving, else the way the camera faces.</summary>
+public sealed class NavMapHeading
+{
+	public const double MinTravelMetres = 8.0;
+
+	public const double HistorySeconds = 3.0;
+
+	private readonly LinkedList<(Vec3 At, DateTime Utc)> _history = new();
+
+	private string? _container;
+
+	public double? HeadingDeg { get; private set; }
+
+	public bool FromTravel { get; private set; }
+
+	/// <param name="cameraHeadingDeg">Compass heading of the camera, when known (see <see cref="CameraHeading"/>).</param>
+	public double? Update(Vec3 here, string container, DateTime utc, double? cameraHeadingDeg)
+	{
+		if (container != _container)
+		{
+			_container = container;
+			_history.Clear();
+		}
+		while (_history.First != null && (utc - _history.First.Value.Utc).TotalSeconds > HistorySeconds)
+			_history.RemoveFirst();
+		if (_history.Last == null || utc > _history.Last.Value.Utc)
+			_history.AddLast((here, utc));
+		var oldest = _history.First!.Value.At;
+		if (Vec.Distance(oldest, here) * 1000.0 >= MinTravelMetres)
+		{
+			HeadingDeg = NavMapProjection.BearingDeg(oldest, here);
+			FromTravel = true;
+		}
+		else if (cameraHeadingDeg is double cam && double.IsFinite(cam))
+		{
+			HeadingDeg = Vec.Normalise360(cam);
+			FromTravel = false;
+		}
+		return HeadingDeg;
+	}
+
+	/// <summary>
+	/// The camera's compass heading, from any point whose camera angle is known: its bearing minus how far right of
+	/// the view it is.
+	/// </summary>
+	public static double? CameraHeading(Vec3 here, Vec3 point, double? viewAngleDeg) =>
+		viewAngleDeg is double v && double.IsFinite(v) ? Vec.Normalise360(NavMapProjection.BearingDeg(here, point) - v) : null;
+}
+
+/// <summary>Places a panel of a given size against the game window: a corner, an edge's middle, with padding in from there.</summary>
+public static class ScreenPlacement
+{
+	public static (double Left, double Top) Place(ScreenAnchor anchor, int padX, int padY, double gameX, double gameY, double gameWidth, double gameHeight, double width, double height)
+	{
+		double left = anchor switch
+		{
+			ScreenAnchor.TopLeft or ScreenAnchor.MiddleLeft or ScreenAnchor.BottomLeft => gameX + padX,
+			ScreenAnchor.TopRight or ScreenAnchor.MiddleRight or ScreenAnchor.BottomRight => gameX + gameWidth - width - padX,
+			_ => gameX + (gameWidth - width) / 2.0 + padX
+		};
+		double top = anchor switch
+		{
+			ScreenAnchor.TopLeft or ScreenAnchor.TopCentre or ScreenAnchor.TopRight => gameY + padY,
+			ScreenAnchor.BottomLeft or ScreenAnchor.BottomCentre or ScreenAnchor.BottomRight => gameY + gameHeight - height - padY,
+			_ => gameY + (gameHeight - height) / 2.0 + padY
+		};
+		return (left, top);
+	}
+
+	/// <summary>The padding that puts a panel's top-left at (<paramref name="left"/>, <paramref name="top"/>): after dragging it.</summary>
+	public static (int PadX, int PadY) PadFor(ScreenAnchor anchor, double left, double top, double gameX, double gameY, double gameWidth, double gameHeight, double width, double height)
+	{
+		double padX = anchor switch
+		{
+			ScreenAnchor.TopLeft or ScreenAnchor.MiddleLeft or ScreenAnchor.BottomLeft => left - gameX,
+			ScreenAnchor.TopRight or ScreenAnchor.MiddleRight or ScreenAnchor.BottomRight => gameX + gameWidth - width - left,
+			_ => left - (gameX + (gameWidth - width) / 2.0)
+		};
+		double padY = anchor switch
+		{
+			ScreenAnchor.TopLeft or ScreenAnchor.TopCentre or ScreenAnchor.TopRight => top - gameY,
+			ScreenAnchor.BottomLeft or ScreenAnchor.BottomCentre or ScreenAnchor.BottomRight => gameY + gameHeight - height - top,
+			_ => top - (gameY + (gameHeight - height) / 2.0)
+		};
+		return ((int)Math.Round(padX), (int)Math.Round(padY));
+	}
+}

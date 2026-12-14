@@ -91,6 +91,89 @@ public static class RouteSettingsPanels
 		return panel;
 	}
 
+	// ───────────────────────── Settings ▸ NAV MAP ─────────────────────────
+
+	private static readonly (ScreenAnchor Anchor, string Text)[] Anchors =
+	{
+		(ScreenAnchor.TopLeft, "Top left"), (ScreenAnchor.TopCentre, "Top centre"), (ScreenAnchor.TopRight, "Top right"),
+		(ScreenAnchor.MiddleLeft, "Middle left"), (ScreenAnchor.MiddleRight, "Middle right"),
+		(ScreenAnchor.BottomLeft, "Bottom left"), (ScreenAnchor.BottomCentre, "Bottom centre"), (ScreenAnchor.BottomRight, "Bottom right")
+	};
+
+	/// <summary>The Nav Map: on/off, shape, where on the game and the padding, size, zoom, keys, and Rebuild map from route.</summary>
+	public static Control NavMap(RouteStore store, Func<string> rebuild)
+	{
+		TextBlock status = Note("");
+		StackPanel panel = new StackPanel { Spacing = 8.0 };
+		panel.Children.Add(Note("A heading-up map of your route around your vehicle: the top is the way you are going (the camera's way when you stand still). The route line, its points and your vehicle keep their size at every zoom. Points in your game view glow; the next one has an orange ring."));
+		void Save(Func<NavMapSettings, NavMapSettings> change) => store.SetNavMap(change(store.NavMap));
+		NavMapSettings m = store.NavMap;
+		panel.Children.Add(Toggle("Show the Nav Map", "The whole map on or off.", m.Shown, (bool on) => Save((NavMapSettings x) => x with { Shown = on })));
+
+		ComboBox shape = new ComboBox { MinWidth = 160.0 };
+		shape.Items.Add(new ComboBoxItem { Content = "Rounded square" });
+		shape.Items.Add(new ComboBoxItem { Content = "Round" });
+		shape.SelectedIndex = (int)m.Shape;
+		shape.SelectionChanged += (object? _, SelectionChangedEventArgs _) => Save((NavMapSettings x) => x with { Shape = (NavMapShape)Math.Max(0, shape.SelectedIndex) });
+		panel.Children.Add(Line("Shape", shape));
+
+		ComboBox anchor = new ComboBox { MinWidth = 160.0 };
+		foreach (var a in Anchors) anchor.Items.Add(new ComboBoxItem { Content = a.Text });
+		anchor.SelectedIndex = Array.FindIndex(Anchors, ((ScreenAnchor Anchor, string Text) a) => a.Anchor == m.Anchor);
+		anchor.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (anchor.SelectedIndex >= 0) Save((NavMapSettings x) => x with { Anchor = Anchors[anchor.SelectedIndex].Anchor });
+		};
+		panel.Children.Add(Line("Place on the game", anchor));
+
+		TextBox padX = NumberBox(m.PadX.ToString(C), 70.0);
+		TextBox padY = NumberBox(m.PadY.ToString(C), 70.0);
+		TextBox size = NumberBox(m.Size.ToString(C), 70.0);
+		void SaveNumbers()
+		{
+			int x = int.TryParse(padX.Text, NumberStyles.Integer, C, out int px) ? px : store.NavMap.PadX;
+			int y = int.TryParse(padY.Text, NumberStyles.Integer, C, out int py) ? py : store.NavMap.PadY;
+			int z = int.TryParse(size.Text, NumberStyles.Integer, C, out int sz) ? sz : store.NavMap.Size;
+			Save((NavMapSettings n) => n with { PadX = x, PadY = y, Size = z });
+			padX.Text = store.NavMap.PadX.ToString(C);
+			padY.Text = store.NavMap.PadY.ToString(C);
+			size.Text = store.NavMap.Size.ToString(C);
+		}
+		OnCommit(padX, SaveNumbers);
+		OnCommit(padY, SaveNumbers);
+		OnCommit(size, SaveNumbers);
+		panel.Children.Add(Line("Padding sideways", padX, Unit("px in from that side (centre: + right, − left)")));
+		panel.Children.Add(Line("Padding up / down", padY, Unit("px in from the top or bottom (middle: + down, − up)")));
+		panel.Children.Add(Line("Size", size, Unit("px wide and high (160-1200)")));
+
+		ComboBox range = new ComboBox { MinWidth = 120.0 };
+		foreach (double r in NavMapSettings.Ranges) range.Items.Add(new ComboBoxItem { Content = r.ToString("0.#", C) + " km" });
+		range.SelectedIndex = Array.IndexOf(NavMapSettings.Ranges, m.RangeKm);
+		range.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (range.SelectedIndex >= 0) Save((NavMapSettings x) => x with { RangeKm = NavMapSettings.Ranges[range.SelectedIndex] });
+		};
+		panel.Children.Add(Line("Shows ahead", range, Unit("(mouse wheel over the map, or the zoom keys)")));
+		panel.Children.Add(Toggle("Auto zoom", "Zooms by itself so the next waypoint stays on the map (1 km at least). Zooming by hand switches it off.", m.AutoZoom, (bool on) => Save((NavMapSettings x) => x with { AutoZoom = on })));
+		panel.Children.Add(Toggle("Show the track's own points", "Also draw the track's start, gates and landmarks, not only your route.", m.TrackPoints, (bool on) => Save((NavMapSettings x) => x with { TrackPoints = on })));
+
+		(bool, string?) SaveKey(string key, bool zoomIn)
+		{
+			if (!RouteHotkeys.TryNormalise(key, out string normal, out string? problem)) return (false, problem);
+			Save((NavMapSettings x) => zoomIn ? x with { ZoomInKey = normal } : x with { ZoomOutKey = normal });
+			return (true, null);
+		}
+		panel.Children.Add(KeyRow("Zoom in", () => store.NavMap.ZoomInKey, (string key) => SaveKey(key, zoomIn: true), status));
+		panel.Children.Add(KeyRow("Zoom out", () => store.NavMap.ZoomOutKey, (string key) => SaveKey(key, zoomIn: false), status));
+
+		Button rebuildButton = new Button { Content = "Rebuild map from route" };
+		ToolTip.SetTip(rebuildButton, "Draws the map again from your overlay route and the track, so no point is left out. It also does this by itself whenever the route changes.");
+		rebuildButton.Click += (object? _, RoutedEventArgs _) => status.Text = rebuild();
+		panel.Children.Add(rebuildButton);
+		panel.Children.Add(status);
+		return panel;
+	}
+
 	private static CheckBox Toggle(string text, string tip, bool on, Action<bool> set)
 	{
 		CheckBox box = new CheckBox { Content = text, IsChecked = on };

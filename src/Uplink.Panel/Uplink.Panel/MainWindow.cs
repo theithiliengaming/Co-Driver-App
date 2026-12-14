@@ -1,5 +1,6 @@
 using System;
 using Uplink.Navigation;
+using Uplink.Contracts;
 using Uplink.Protocol;
 using Uplink.Capture;
 using System.CodeDom.Compiler;
@@ -232,6 +233,74 @@ public class MainWindow : Window
 		Shell?.Refresh();
 		SyncNavOverlay();
 		SyncTurn();
+		SyncNavMap();
+	}
+
+	private NavMapWindow? _navMap;
+
+	/// <summary>The Nav Map (Settings ▸ NAV MAP): shown while navigating on a body, with a position and a heading.</summary>
+	private void SyncNavMap()
+	{
+		ShellViewModel shell = Shell;
+		if (shell == null || !IsVisible)
+		{
+			return;
+		}
+		NavMapSettings settings = shell.Routes.NavMap;
+		GameWindowState game = shell.GameRect;
+		NavMapFrame frame = settings.Shown && game.Found ? BuildNavMapFrame(shell.Nav, settings) : null;
+		if (frame == null)
+		{
+			_navMap?.Hide();
+			return;
+		}
+		if (_navMap == null)
+		{
+			_navMap = new NavMapWindow();
+			_navMap.Dragged += (int padX, int padY) =>
+			{
+				shell.Routes.SetNavMap(shell.Routes.NavMap with { PadX = padX, PadY = padY });
+			};
+			_navMap.Zoomed += (int by) => shell.ZoomNavMap(by);
+			shell.NavMapRebuildRequested += () => _navMap?.Rebuild();
+		}
+		_navMap.SetClickThrough(shell.CurrentSettings.HudClickThrough);
+		_navMap.SetLook(settings.Size, settings.Shape);
+		_navMap.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, game.X, game.Y, game.Width, game.Height);
+		if (!_navMap.IsVisible)
+		{
+			_navMap.Show(this);
+		}
+		_navMap.Draw(frame);
+	}
+
+	/// <summary>Everything the Nav Map draws, turned heading-up around the racer; null when there is no position or heading yet.</summary>
+	internal static NavMapFrame? BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings)
+	{
+		if (nav.HereLocal is not Vec3 here || nav.MapHeadingDeg is not double heading || string.IsNullOrEmpty(nav.HereContainer))
+		{
+			return null;
+		}
+		string nextId = nav.RouteNext?.Target.Point.Id;
+		System.Collections.Generic.HashSet<string> tied = nav.RouteObstacles.Select(((RouteTarget Target, double? Km) o) => o.Target.Point.Id).ToHashSet(StringComparer.Ordinal);
+		System.Collections.Generic.List<NavMapMark> marks = new System.Collections.Generic.List<NavMapMark>();
+		foreach (NavTargetViewModel t in nav.Targets)
+		{
+			if (t.Point.Frame != NavFrame.Local || t.Point.Container != nav.HereContainer || (t.Route == null && !settings.TrackPoints))
+			{
+				continue;
+			}
+			(double east, double north) = NavMapProjection.Project(here, new Vec3(t.Point.X, t.Point.Y, t.Point.Z));
+			(double right, double ahead) = NavMapProjection.HeadingUp(east, north, heading);
+			marks.Add(new NavMapMark(t.Point.Id, t.Point.Name, t.Route?.Icon ?? "", t.Route?.Colour ?? "#7FE3FF", right, ahead, t.Opacity, t.IsNext, t.Route?.Waypoint ?? false, t.Screen?.OnScreen == true, t.Route != null, t.Route?.Order ?? 0, tied.Contains(t.Point.Id)));
+		}
+		if (marks.Count == 0)
+		{
+			return null;
+		}
+		double? nextKm = nav.RouteNext?.Km;
+		double range = settings.AutoZoom ? NavMapSettings.AutoRange(nextKm) : settings.RangeKm;
+		return new NavMapFrame(range, settings.AutoZoom, heading, marks, nextId, nextKm);
 	}
 
 	/// <summary>The route bar is showing the next route point (its Notes or Turn panel).</summary>
@@ -412,12 +481,13 @@ public class MainWindow : Window
 		if (shell != null)
 		{
 			shell.RememberWindow(RememberedWindow.Main, WindowMemory.Take(this, shell.PlacementOf(RememberedWindow.Main)));
-			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn).ToList())
+			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn && w != _navMap).ToList())
 			{
 				item.Close();
 			}
 		}
 		_timer.Stop();
+		_navMap?.Close();
 		_overlay?.Close();
 		_hud?.Close();
 		Shell?.Dispose();

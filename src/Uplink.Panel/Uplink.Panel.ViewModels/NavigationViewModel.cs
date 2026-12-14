@@ -626,7 +626,41 @@ public sealed class NavigationViewModel : ObservableObject
 			where t.Screen.HasValue
 			select t.Point.Id).ToHashSet(StringComparer.Ordinal));
 		UpdateRouteNext();
+		UpdateMapHeading();
 		TargetsChanged?.Invoke();
+	}
+
+	private readonly NavMapHeading _mapHeading = new NavMapHeading();
+
+	/// <summary>Where the racer is, local to the body underneath (km), for the Nav Map. Null off a body or without a fix.</summary>
+	public Vec3? HereLocal => _hereSample?.Local;
+
+	/// <summary>The body the racer is on (its container), for the Nav Map.</summary>
+	public string? HereContainer => _hereSample?.ContainerClassification;
+
+	/// <summary>Which way is up on the Nav Map: compass degrees of travel, or of the camera when standing still.</summary>
+	public double? MapHeadingDeg { get; private set; }
+
+	private void UpdateMapHeading()
+	{
+		PositionSample here = _hereSample;
+		if ((object)here == null || !here.Local.HasValue || string.IsNullOrEmpty(here.ContainerClassification))
+		{
+			MapHeadingDeg = null;
+			return;
+		}
+		Vec3 at = here.Local.Value;
+		// The camera's heading, from the nearest point on this body whose camera angle is known.
+		double? camera = null;
+		foreach (NavTargetViewModel t in Targets.Where((NavTargetViewModel t) => t.ViewAngleDeg.HasValue && t.Point.Container == here.ContainerClassification && t.Point.Frame == NavFrame.Local).OrderBy((NavTargetViewModel t) => t.StraightKm ?? double.MaxValue))
+		{
+			camera = NavMapHeading.CameraHeading(at, new Vec3(t.Point.X, t.Point.Y, t.Point.Z), t.ViewAngleDeg);
+			if (camera.HasValue)
+			{
+				break;
+			}
+		}
+		MapHeadingDeg = _mapHeading.Update(at, here.ContainerClassification, here.TimestampUtc, camera);
 	}
 
 	private readonly RouteProgress _routeProgress = new RouteProgress();

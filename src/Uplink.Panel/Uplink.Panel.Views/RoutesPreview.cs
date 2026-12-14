@@ -113,6 +113,108 @@ public static class RoutesPreview
 	}
 
 	/// <summary>
+	/// `--navmap-preview`: the Nav Map from real Daymar coordinates - a made-up route from Shubin SCD-1 to the Eager
+	/// Flats checkpoint (92 km), the racer part-way along it with Rock garden next: a rounded square at 3 km, a round
+	/// map at 15 km, and the NAV MAP settings.
+	/// </summary>
+	public static void ShowNavMap(Window? owner)
+	{
+		Vec3 shubin = new Vec3(126.025172, -149.581469, 221.253344);
+		Vec3 eager = new Vec3(200.5458, -104.924, 190.0979);
+		const double R = 295.0;
+		Vec3 a = Vec.Normalise(shubin), b = Vec.Normalise(eager);
+		double ang = Math.Acos(Vec.Dot(a, b));
+		Vec3 axis = Vec.Normalise(new Vec3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X));
+		Vec3 perp = new Vec3(axis.Y * a.Z - axis.Z * a.Y, axis.Z * a.X - axis.X * a.Z, axis.X * a.Y - axis.Y * a.X);
+		Vec3 Along(double f, double sideKm)
+		{
+			double t = ang * f;
+			Vec3 p = Vec.Add(Vec.Scale(a, Math.Cos(t)), Vec.Scale(perp, Math.Sin(t)));
+			double sd = sideKm / R;
+			return Vec.Scale(Vec.Add(Vec.Scale(p, Math.Cos(sd)), Vec.Scale(axis, Math.Sin(sd))), R);
+		}
+		(double F, double Side, string Name, string Icon, string Colour)[] route =
+		{
+			(0.0, 0, "Shubin", "start", "#5BE37D"), (0.08, 1.2, "North gate", "waypoint", "#7FE3FF"), (0.18, -0.8, "Dune line", "waypoint", "#7FE3FF"),
+			(0.28, 1.5, "Old wreck", "checkpoint", "#A97BFF"), (0.36, 0.4, "Ridge", "waypoint", "#7FE3FF"), (0.395, -0.9, "Saddle", "waypoint", "#7FE3FF"),
+			(0.42, 0.3, "Rock garden", "waypoint", "#7FE3FF"), (0.445, 1.1, "Canyon drop", "waypoint", "#7FE3FF"), (0.47, 0.2, "Valley floor", "checkpoint", "#A97BFF"),
+			(0.52, -1.0, "Flat run", "waypoint", "#7FE3FF"), (0.62, 0.6, "Crater rim", "waypoint", "#7FE3FF"), (0.74, -0.5, "Long straight", "waypoint", "#7FE3FF"),
+			(0.86, 0.9, "Last climb", "waypoint", "#7FE3FF"), (1.0, 0, "Eager Flats", "finish", "#5BE37D")
+		};
+		(double F, double Side, string Name, string Icon, string Colour, int Tie)[] obstacles =
+		{
+			(0.415, 0.9, "Boulder field", "rocks", "#FFB020", 6), (0.425, -0.4, "Soft sand", "caution-1", "#FFD23F", 6), (0.44, 1.6, "Cliff edge", "cliff", "#FF4D4D", 7),
+			(0.465, 0.5, "Water", "water", "#4D8BFF", 8), (0.40, -1.6, "Steep bank", "steep", "#FF8A3D", 5)
+		};
+		const int next = 6;
+		Vec3 here = Along(0.408, -0.2);
+		double heading = NavMapProjection.BearingDeg(here, Along(0.425, 0.3));
+		NavMapFrame Frame(double rangeKm, bool auto)
+		{
+			List<NavMapMark> marks = new List<NavMapMark>();
+			NavMapMark Mark(string id, string name, string icon, string colour, Vec3 at, bool waypoint, int order, bool isNext, bool tiedToNext, double opacity)
+			{
+				(double e, double n) = NavMapProjection.Project(here, at);
+				(double r, double f) = NavMapProjection.HeadingUp(e, n, heading);
+				bool onScreen = f > 0 && Math.Abs(Math.Atan2(r, f) * 180.0 / Math.PI) <= 45.0;
+				return new NavMapMark(id, name, icon, colour, r, f, opacity, isNext, waypoint, onScreen, true, order, tiedToNext);
+			}
+			for (int i = 0; i < route.Length; i++)
+			{
+				var w = route[i];
+				double op = (i >= next && i - next < 3) ? 1.0 : 0.3;
+				marks.Add(Mark("w" + i, w.Name, w.Icon, w.Colour, Along(w.F, w.Side), true, i, i == next, false, op));
+			}
+			for (int i = 0; i < obstacles.Length; i++)
+			{
+				var o = obstacles[i];
+				double op = (o.Tie >= next && o.Tie - next < 3) ? 1.0 : 0.3;
+				marks.Add(Mark("o" + i, o.Name, o.Icon, o.Colour, Along(o.F, o.Side), false, 100 + i, false, o.Tie == next, op));
+			}
+			(double se, double sn) = NavMapProjection.Project(here, shubin);
+			(double sr, double sf) = NavMapProjection.HeadingUp(se, sn, heading);
+			marks.Add(new NavMapMark("t-shubin", "Shubin SCD-1", "", "#7FE3FF", sr, sf, 1.0, false, false, false, false, 0, false));
+			double nextKm = Vec.Distance(here, Along(route[next].F, route[next].Side));
+			return new NavMapFrame(rangeKm, auto, heading, marks, "w" + next, nextKm);
+		}
+		NavMapWindow square = new NavMapWindow();
+		square.SetLook(340, NavMapShape.RoundedSquare);
+		square.Show();
+		square.Position = new PixelPoint(20, 20);
+		square.Draw(Frame(3.0, false));
+		NavMapWindow round = new NavMapWindow();
+		round.SetLook(340, NavMapShape.Round);
+		round.Show();
+		round.Position = new PixelPoint(380, 20);
+		round.Draw(Frame(15.0, true));
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-navmap-preview");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		store.SetNavMap(NavMapSettings.Default with { AutoZoom = true, ZoomInKey = "Joy2-B5", ZoomOutKey = "Joy2-B6" });
+		Window settings = new Window
+		{
+			Title = "Uplink · NAV MAP settings preview",
+			Width = 560.0,
+			Height = 720.0,
+			Position = new PixelPoint(740, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Content = new ScrollViewer { Content = new Border { Padding = new Thickness(14.0), Child = RouteSettingsPanels.NavMap(store, () => "map rebuilt from 'Preview' - 19 points") } }
+		};
+		if (owner != null)
+		{
+			settings.Show(owner);
+		}
+		else
+		{
+			settings.Show();
+		}
+	}
+
+	/// <summary>
 	/// `--route-settings-preview`: Settings ▸ ROUTES (keys, route bar placement) beside My Routes' marker brightness,
 	/// with made-up choices (a mouse thumb button and a HOSAS button as keys), over a fake 1600-wide game window with
 	/// the route bar placed top centre, 40 px down.

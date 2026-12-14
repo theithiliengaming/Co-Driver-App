@@ -1314,10 +1314,52 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>Registers the route's next / previous point hotkeys (My Routes; default Ctrl+F11 and Ctrl+Shift+F11).</summary>
 	private void ApplyRouteHotkeys()
 	{
-		_routeKeysApplied = Routes.NextKey + "|" + Routes.PreviousKey + "|" + Routes.TurnKey;
+		_routeKeysApplied = RouteKeysNow();
 		RegisterRouteKey("route-next", Routes.NextKey, 1);
 		RegisterRouteKey("route-previous", Routes.PreviousKey, -1);
 		RegisterRouteKey("route-turn", Routes.TurnKey, 0);
+		RegisterMapKey("map-zoom-in", Routes.NavMap.ZoomInKey, -1);
+		RegisterMapKey("map-zoom-out", Routes.NavMap.ZoomOutKey, 1);
+	}
+
+	private string RouteKeysNow() => Routes.NextKey + "|" + Routes.PreviousKey + "|" + Routes.TurnKey + "|" + Routes.NavMap.ZoomInKey + "|" + Routes.NavMap.ZoomOutKey;
+
+	private void RegisterMapKey(string id, string hotkey, int by)
+	{
+		if (hotkey.Length == 0)
+		{
+			_hotkeys.Register(id, HotkeyService.Parse("F24", "Control,Alt,Shift,Windows"), () =>
+			{
+			});
+			return;
+		}
+		(string key, string modifiers) = RouteHotkeys.Split(hotkey);
+		_hotkeys.Register(id, HotkeyService.Parse(key, modifiers), () =>
+		{
+			Dispatcher.UIThread.Post(() => ZoomNavMap(by));
+		});
+	}
+
+	/// <summary>Zooms the Nav Map one step (mouse wheel over it, or the zoom keys); this switches Auto zoom off.</summary>
+	public void ZoomNavMap(int by)
+	{
+		NavMapSettings map = Routes.NavMap;
+		double from = map.AutoZoom ? NavMapSettings.AutoRange(Nav.RouteNext?.Km) : map.RangeKm;
+		double to = NavMapSettings.Step(from, by);
+		Routes.SetNavMap(map with { RangeKm = to, AutoZoom = false });
+		Hud.Acted = "map " + to.ToString("0.#", CultureInfo.InvariantCulture) + " km" + (map.AutoZoom ? " (auto zoom off)" : "");
+	}
+
+	/// <summary>Asks the Nav Map to draw everything again from the route (Settings ▸ NAV MAP ▸ Rebuild map from route).</summary>
+	public event Action? NavMapRebuildRequested;
+
+	public string RebuildNavMap()
+	{
+		Routes.RebuildActive();
+		NavMapRebuildRequested?.Invoke();
+		Nav.Refresh();
+		RouteLayer active = Routes.Active;
+		return (active == null) ? "map rebuilt - no route is your overlay layer" : ("map rebuilt from '" + active.Name + "' - " + Routes.ActiveTargets.Count + " points");
 	}
 
 	private void RegisterRouteKey(string id, string hotkey, int by)
@@ -1381,7 +1423,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private void OnRoutesChanged()
 	{
-		if (Routes.NextKey + "|" + Routes.PreviousKey + "|" + Routes.TurnKey != _routeKeysApplied)
+		if (RouteKeysNow() != _routeKeysApplied)
 		{
 			ApplyRouteHotkeys();
 		}

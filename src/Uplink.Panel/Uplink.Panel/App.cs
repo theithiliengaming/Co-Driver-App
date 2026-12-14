@@ -970,6 +970,13 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
+			if (array.Contains("--navmap-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.ShowNavMap(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
 			if (array.Contains("--route-settings-preview"))
 			{
 				Dispatcher.UIThread.Post(() =>
