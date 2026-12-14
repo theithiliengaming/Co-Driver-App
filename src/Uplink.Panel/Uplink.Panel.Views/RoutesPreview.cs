@@ -76,10 +76,18 @@ public static class RoutesPreview
 			var bar = bars[i];
 			TurnWindow turn = new TurnWindow();
 			RouteTarget then = (bar.Then >= 0) ? targets[bar.Then] : null;
-			turn.Show(new RouteNext(targets[bar.Target], bar.Km, bar.Target + 1, targets.Count, then, Approaching: bar.Km < 1.5), bar.Turn, bar.Km, bar.Fix, bar.Notes, bar.TurnCard);
+			// The first bar also lists two obstacles tied to its waypoint (obstacles not waypoints).
+			IReadOnlyList<(RouteTarget, double?)> tied = (i == 0)
+				? new (RouteTarget, double?)[2]
+				{
+					(new RouteTarget(new NavPoint { Id = "route:o1", Name = "Boulder field", Frame = NavFrame.Local }, "rocks", "#FFB020", 20) { Waypoint = false, Note = "keep right of the big one" }, 0.62),
+					(new RouteTarget(new NavPoint { Id = "route:o2", Name = "Soft sand", Frame = NavFrame.Local }, "caution-1", "#FFD23F", 21) { Waypoint = false }, 0.79)
+				}
+				: null;
+			turn.Show(new RouteNext(targets[bar.Target], bar.Km, bar.Target + 1, targets.Count, then, Approaching: bar.Km < 1.5), bar.Turn, bar.Km, bar.Fix, bar.Notes, bar.TurnCard, tied);
 			turn.ShowPlace((bar.Place != null) ? PlaceText.Describe(bar.Place) : null);
 			turn.Show(scene);
-			turn.PlaceAt(510.0, 10 + i * 115);
+			turn.PlaceAt(510.0, (i == 0) ? 10 : (40 + i * 115));
 		}
 		(int Target, TurnReading? Turn, double Km)[] cards = new (int, TurnReading?, double)[4]
 		{
@@ -94,14 +102,14 @@ public static class RoutesPreview
 			TurnWindow turn = new TurnWindow();
 			turn.Show(new RouteNext(targets[card.Target], card.Km, card.Target + 1, targets.Count, null, Approaching: true), card.Turn, card.Km, "", false);
 			turn.Show(scene);
-			turn.PlaceAt(150 + i * 240, 475.0);
+			turn.PlaceAt(150 + i * 240, 505.0);
 		}
 		// No route followed: the bar is only the race position (leading, point-to-point).
 		TurnWindow only = new TurnWindow();
 		only.HideRoute();
 		only.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "PointToPoint", State = "Racing", Position = 1, Field = 12, GapKm = -0.3, RefName = "Kade", RefPosition = 2, RemainingKm = 6.2 }));
 		only.Show(scene);
-		only.PlaceAt(510.0, 600.0);
+		only.PlaceAt(510.0, 625.0);
 	}
 
 	/// <summary>

@@ -107,6 +107,10 @@ one waypoint, or a series ("2. Shubin" through "5. Ridge"). It is drawn exactly 
 those waypoints: bright while one of them is the next point (or near, or one of the next N), faint otherwise.
 The route file keeps this as `"obstaclesAreWaypoints": false` and `tieFrom` / `tieTo` point ids.
 
+While a waypoint is next, the route bar's **Notes panel** lists the obstacles tied to it (in route order), under
+the waypoint's own note: each with its icon, name, distance and note. Up to three are listed, then "+N more".
+An obstacle tied to a series is listed for each waypoint in it.
+
 ## Race position on the route bar
 
 During a live event the event server (Uplink Core) sends each connected racer their place in the field about once

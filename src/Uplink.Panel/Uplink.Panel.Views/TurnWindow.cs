@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -64,6 +66,13 @@ public sealed class TurnWindow : Window
 	private readonly TextBlock _fix = new TextBlock { FontSize = 12.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), VerticalAlignment = VerticalAlignment.Center };
 
 	private readonly TextBlock _note = new TextBlock { FontSize = 17.0, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, MaxWidth = 560.0, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+
+	/// <summary>Obstacles tied to the next waypoint: icon, name, distance and note, a row each (up to 3, then "+N more").</summary>
+	private readonly StackPanel _obstacles = new StackPanel { Spacing = 2.0, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0.0, 2.0, 0.0, 0.0) };
+
+	private readonly List<(TextBlock Distance, RouteTarget Target)> _obstacleDistances = new List<(TextBlock, RouteTarget)>();
+
+	public const int MaxObstacleRows = 3;
 
 	private readonly TextBlock _then = new TextBlock { FontSize = 11.0, Foreground = LabelBrush, Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Center };
 
@@ -136,7 +145,7 @@ public sealed class TurnWindow : Window
 			{
 				Spacing = 4.0,
 				VerticalAlignment = VerticalAlignment.Center,
-				Children = { (Control)_head, (Control)_note, (Control)_then }
+				Children = { (Control)_head, (Control)_note, (Control)_obstacles, (Control)_then }
 			}
 		};
 		Border turn = _turnPart = new Border
@@ -247,12 +256,13 @@ public sealed class TurnWindow : Window
 	/// when <paramref name="showNotes"/>, its notes to the left (name, distance, the note from close by, the point after).
 	/// Either can be switched off (<paramref name="showTurn"/>, <paramref name="showNotes"/>).
 	/// </summary>
-	public void Show(RouteNext next, TurnReading? turn, double? km, string fix, bool showNotes, bool showTurn = true)
+	public void Show(RouteNext next, TurnReading? turn, double? km, string fix, bool showNotes, bool showTurn = true, IReadOnlyList<(RouteTarget Target, double? Km)>? obstacles = null)
 	{
 		RouteTarget target = next.Target;
 		bool noteNow = showNotes && next.Approaching && target.Note.Length > 0;
 		bool turnLeft = turn != null && turn.AngleDeg < 0.0;
-		string key = (turn?.Call.ToString() ?? "none") + "|" + ((turn?.Call == TurnCall.TurnAround && turnLeft) ? "L" : "") + "|" + target.Point.Id + "|" + target.Colour + "|" + showNotes + "|" + noteNow + "|" + (next.Then?.Point.Id ?? "");
+		obstacles ??= Array.Empty<(RouteTarget, double?)>();
+		string key = (turn?.Call.ToString() ?? "none") + "|" + ((turn?.Call == TurnCall.TurnAround && turnLeft) ? "L" : "") + "|" + target.Point.Id + "|" + target.Colour + "|" + showNotes + "|" + noteNow + "|" + (next.Then?.Point.Id ?? "") + "|" + string.Join(",", obstacles.Select(((RouteTarget Target, double? Km) o) => o.Target.Point.Id + o.Target.Icon + o.Target.Colour + o.Target.Note.Length));
 		if (key != _shownKey)
 		{
 			_shownKey = key;
@@ -278,13 +288,50 @@ public sealed class TurnWindow : Window
 				_note.IsVisible = noteNow;
 				_then.Text = (next.Then != null) ? ("then " + next.Then.Point.Name) : "";
 				_then.IsVisible = next.Then != null;
+				BuildObstacles(obstacles);
 			}
+		}
+		// Distances change every tick; only their text is updated.
+		foreach ((TextBlock text, RouteTarget o) in _obstacleDistances)
+		{
+			double? okm = obstacles.FirstOrDefault(((RouteTarget Target, double? Km) x) => x.Target == o).Km;
+			text.Text = (okm is double ok) ? RouteFormat.ShortDistance(ok) : "";
 		}
 		_fix.Text = fix;
 		_distance.Text = (km is double d) ? RouteFormat.ShortDistance(d) : "";
 		_turnPart.IsVisible = showTurn;
 		_notes.BorderThickness = new Thickness(0.0, 0.0, showTurn ? 2.0 : 0.0, 0.0);
 		UpdateDivider();
+	}
+
+	private void BuildObstacles(IReadOnlyList<(RouteTarget Target, double? Km)> obstacles)
+	{
+		_obstacles.Children.Clear();
+		_obstacleDistances.Clear();
+		_obstacles.IsVisible = obstacles.Count > 0;
+		for (int i = 0; i < obstacles.Count && i < MaxObstacleRows; i++)
+		{
+			RouteTarget o = obstacles[i].Target;
+			(byte r, byte g, byte b) = RouteColours.Rgb(o.Colour);
+			IBrush colour = new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
+			StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, HorizontalAlignment = HorizontalAlignment.Center };
+			Control icon = RouteIconControl.Create(RouteIcons.Find(o.Icon), colour, IconEdge, 16.0);
+			icon.VerticalAlignment = VerticalAlignment.Center;
+			row.Children.Add(icon);
+			row.Children.Add(new TextBlock { Text = o.Point.Name, Foreground = colour, FontSize = 12.0, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+			TextBlock distance = new TextBlock { Foreground = LabelBrush, FontSize = 11.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
+			row.Children.Add(distance);
+			_obstacleDistances.Add((distance, o));
+			if (o.Note.Length > 0)
+			{
+				row.Children.Add(new TextBlock { Text = o.Note, Foreground = Brushes.White, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 380.0, TextTrimming = TextTrimming.CharacterEllipsis });
+			}
+			_obstacles.Children.Add(row);
+		}
+		if (obstacles.Count > MaxObstacleRows)
+		{
+			_obstacles.Children.Add(new TextBlock { Text = "+" + (obstacles.Count - MaxObstacleRows) + " more obstacles", Foreground = LabelBrush, FontSize = 11.0, Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Center });
+		}
 	}
 
 	/// <summary>No route point to show: only the place section stays (if it is shown).</summary>

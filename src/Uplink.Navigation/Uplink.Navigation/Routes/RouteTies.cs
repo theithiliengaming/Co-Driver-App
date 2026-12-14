@@ -35,6 +35,16 @@ public static class RouteTies
 		return new List<RoutePoint> { Auto(layer, obstacle, waypoints) };
 	}
 
+	/// <summary>
+	/// The obstacles (non-waypoint targets) that show with the waypoint target <paramref name="waypointTargetId"/>,
+	/// in route order: what the route bar's Notes panel lists while that waypoint is next.
+	/// </summary>
+	public static List<RouteTarget> ObstaclesFor(IEnumerable<RouteTarget> targets, string? waypointTargetId)
+	{
+		if (string.IsNullOrEmpty(waypointTargetId)) return new List<RouteTarget>();
+		return targets.Where(t => !t.Waypoint && t.ShowsWith.Contains(waypointTargetId)).OrderBy(t => t.Order).ToList();
+	}
+
 	/// <summary>The waypoint an obstacle shows with when none is chosen (null when the route has no waypoints).</summary>
 	public static RoutePoint? AutoFor(RouteLayer layer, RoutePoint obstacle)
 	{

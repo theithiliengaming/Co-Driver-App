@@ -415,6 +415,11 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	var tt = RouteTargets.From(tl);
 	var cliffTarget = tt.Single(t => t.Name == "cliff");
 	Check(!cliffTarget.Waypoint && cliffTarget.ShowsWith.Count == 3 && cliffTarget.ShowsWith.All(id => tt.Any(t => t.Point.Id == id && t.Waypoint)), "targets carry which waypoints an obstacle shows with");
+	var forW2 = RouteTies.ObstaclesFor(tt, tt.Single(t => t.Name == "w2").Point.Id);
+	Check(forW2.Select(t => t.Name).SequenceEqual(new[] { "cliff" }), "the Notes panel lists the obstacles tied to the next waypoint");
+	var forW3 = RouteTies.ObstaclesFor(tt, tt.Single(t => t.Name == "w3").Point.Id);
+	Check(forW3.Select(t => t.Name).SequenceEqual(new[] { "cliff", "water" }), "in route order, including obstacles tied to a series");
+	Check(RouteTies.ObstaclesFor(tt, null).Count == 0, "no next waypoint: no obstacles listed");
 	Check(RouteFile.TryRead(RouteFile.Write(tl), out var tback, out _) && tback != null && !tback.ObstaclesAreWaypoints
 		&& tback.Points.Single(p => p.Id == "cliff").TieFrom == "w3" && tback.Points.Single(p => p.Id == "cliff").TieTo == "w1", "the route file keeps the obstacle setting and ties");
 
