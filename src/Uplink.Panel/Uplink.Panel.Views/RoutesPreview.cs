@@ -102,6 +102,68 @@ public static class RoutesPreview
 		only.PlaceAt(510.0, 490.0);
 	}
 
+	/// <summary>
+	/// `--route-settings-preview`: Settings ▸ ROUTES (keys, route bar placement) beside My Routes' marker brightness,
+	/// with made-up choices (a mouse thumb button and a HOSAS button as keys), over a fake 1600-wide game window with
+	/// the route bar placed top centre, 40 px down.
+	/// </summary>
+	public static void ShowRouteSettings(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-route-settings-preview");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		store.SetKeys("Mouse5", "Joy2-B14", out _);
+		store.SetBrightness(MarkerBrightness.Default with { BrightNext = 2, FarOn = true, MidOn = true, CheckpointsOn = true, CheckpointOpacity = 0.8 });
+		Window game = new Window
+		{
+			Title = "Uplink · fake game window",
+			Width = 1000.0,
+			Height = 170.0,
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			SystemDecorations = SystemDecorations.None,
+			Background = new SolidColorBrush(Color.FromRgb(160, 140, 115))
+		};
+		game.Show();
+		TurnWindow bar = new TurnWindow();
+		RouteLayer layer = new RouteLayer { Name = "Preview", Container = "OOC_Stanton_2b_Daymar" };
+		layer.Points.Add(new RoutePoint { Id = "a", Name = "Shubin", Icon = "start", Colour = "#5BE37D" });
+		layer.Points.Add(new RoutePoint { Id = "b", Name = "1", Icon = "caution-2", Colour = "#FF8A3D", Note = "Labels show the point's own name, not its order" });
+		IReadOnlyList<RouteTarget> targets = RouteTargets.From(layer);
+		bar.Show(new RouteNext(targets[1], 0.9, 2, 2, null, Approaching: true), new TurnReading(TurnCall.Right30, 28.0, FromTravel: true), 0.9, "900 m  ·  034°  ·  -12 m", true);
+		bar.Show(game);
+		bar.PlaceIn(10.0, 10.0, 1000.0, store.BarAnchor, store.BarOffsetX, store.BarPadTop);
+		ScrollViewer keysAndBar = new ScrollViewer { Content = RouteSettingsPanels.KeysAndBar(store) };
+		ScrollViewer brightness = new ScrollViewer { Content = RouteSettingsPanels.Brightness(store) };
+		Grid.SetColumn(brightness, 1);
+		Window window = new Window
+		{
+			Title = "Uplink · route settings preview",
+			Width = 1000.0,
+			Height = 560.0,
+			Position = new PixelPoint(10, 190),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Content = new Grid
+			{
+				ColumnDefinitions = new ColumnDefinitions("*,300"),
+				Margin = new Thickness(14.0),
+				Children = { (Control)keysAndBar, (Control)brightness }
+			}
+		};
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+	}
+
 	/// <summary>`--recorder-preview`: the route recorder, paused part-way through a made-up flight.</summary>
 	public static void ShowRecorder(Window? owner)
 	{
@@ -272,9 +334,10 @@ public static class RoutesPreview
 			};
 			vm.Fix = places[i].Fix;
 			vm.StraightKm = new double[5] { 2.4, 0.9, 2.1, 4.8, 6.2 }[i];
-			// As while driving with "Next + points within 4 km": point 2 is next, 3 is near, the rest faint.
+			// As while driving with "Next + points within 4 km", checkpoints at 80%: point 2 is next, 3 is near,
+			// the checkpoint is 80%, the rest faint.
 			vm.IsNext = i == 1;
-			vm.Faded = i != 1 && i != 2;
+			vm.Opacity = (MarkerBrightness.Default with { CheckpointsOn = true, CheckpointOpacity = 0.8 }).OpacityOf(RouteFocus.NextAndNear, 4.0, (i >= 1) ? (i - 1) : null, vm.StraightKm, route[i].Icon);
 			vm.Screen = (places[i].X < 0.0) ? new ScreenPoint(-200.0, 400.0, 2.4, OnScreen: false) : new ScreenPoint(places[i].X, places[i].Y, 1.0, OnScreen: true);
 			targets.Add(vm);
 		}

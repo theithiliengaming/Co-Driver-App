@@ -261,12 +261,13 @@ public class MainWindow : Window
 		{
 			_turn = new TurnWindow();
 			_turn.SetScale(shell.Routes.TurnScale);
-			_turn.Moved += (PixelPoint at, double scale) =>
+			_turn.Dragged += (int offsetX, int padTop) =>
 			{
-				if (_turn != null && _turn.IsVisible)
-				{
-					shell.Routes.RememberTurnPanel((at.X, at.Y), scale);
-				}
+				shell.Routes.SetBarPlacement(shell.Routes.BarAnchor, offsetX, padTop);
+			};
+			_turn.Scaled += (double scale) =>
+			{
+				shell.Routes.SetBarScale(scale);
 			};
 		}
 		_turn.SetClickThrough(shell.CurrentSettings.HudClickThrough);
@@ -281,19 +282,15 @@ public class MainWindow : Window
 			_turn.HideRoute();
 		}
 		_turn.ShowPlace((place != null) ? PlaceText.Describe(place) : null);
+		// Lined up with the game window every tick, so it follows the game and the ROUTES settings.
+		if (Math.Abs(_turn.PanelScale - shell.Routes.TurnScale) > 0.001)
+		{
+			_turn.SetScale(shell.Routes.TurnScale);
+		}
+		_turn.PlaceIn(game.X, game.Y, game.Width, shell.Routes.BarAnchor, shell.Routes.BarOffsetX, shell.Routes.BarPadTop);
 		if (!_turn.IsVisible)
 		{
 			_turn.Show(this);
-			(int X, int Y)? at = shell.Routes.TurnPosition;
-			// First time: centred at the top of the game, where the notes banner was.
-			if (at.HasValue)
-			{
-				_turn.PlaceAt(at.Value.X, at.Value.Y);
-			}
-			else
-			{
-				_turn.PlaceAt(game.X + game.Width / 2.0, game.Y + game.Height * 0.035);
-			}
 		}
 		// The overlay's own notes banner stays away only while the bar carries the route.
 		RouteBarShown = route;

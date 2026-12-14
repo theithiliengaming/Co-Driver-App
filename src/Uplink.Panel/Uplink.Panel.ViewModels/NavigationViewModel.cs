@@ -76,7 +76,10 @@ public sealed class NavigationViewModel : ObservableObject
 	/// <summary>Which route points are bright while driving, and the "near" distance in km.</summary>
 	public Func<(RouteFocus Focus, double Km)> RouteFocusSetting { get; init; } = () => (RouteFocus.All, 0.0);
 
-	/// <summary>Whether route markers carry only their number and distance (details in the top banner).</summary>
+	/// <summary>How bright the other route markers are (next N points, distance bands, checkpoints and obstacles).</summary>
+	public Func<MarkerBrightness> RouteBrightnessSetting { get; init; } = () => MarkerBrightness.Default;
+
+	/// <summary>Whether route markers carry only their name and distance (details in the top banner).</summary>
 	public Func<bool> RouteShortLabelsSetting { get; init; } = () => false;
 
 	/// <summary>Short route marker labels are on (read by the overlay).</summary>
@@ -709,14 +712,21 @@ public sealed class NavigationViewModel : ObservableObject
 		UpdateRouteTurn();
 		RouteShortLabels = RouteShortLabelsSetting();
 		(RouteFocus focus, double focusKm) = RouteFocusSetting();
+		MarkerBrightness brightness = RouteBrightnessSetting();
 		string nextId = RouteNext?.Target.Point.Id;
+		int nextIndex = ordered.FindIndex(((RouteTarget, double?) o) => o.Item1.Point.Id == nextId);
+		Dictionary<string, int> indexOf = new Dictionary<string, int>(StringComparer.Ordinal);
+		for (int i = 0; i < ordered.Count; i++)
+		{
+			indexOf[ordered[i].Item1.Point.Id] = i;
+		}
 		foreach (NavTargetViewModel target in Targets)
 		{
 			if (target.Route != null)
 			{
 				target.IsNext = target.Point.Id == nextId;
-				bool near = focus == RouteFocus.NextAndNear && target.StraightKm is double km && km <= focusKm;
-				target.Faded = focus != RouteFocus.All && !target.IsNext && !near;
+				int? stepsAhead = (nextIndex >= 0 && indexOf.TryGetValue(target.Point.Id, out int at) && at >= nextIndex) ? (at - nextIndex) : null;
+				target.Opacity = brightness.OpacityOf(focus, focusKm, stepsAhead, target.StraightKm, target.Route.Icon);
 			}
 		}
 		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);

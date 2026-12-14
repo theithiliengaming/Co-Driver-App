@@ -21,7 +21,7 @@ public static class RouteTargets
 
 	public static bool IsFromRoute(NavPoint point) => point.Id.StartsWith(Prefix, StringComparison.Ordinal);
 
-	/// <summary>The layer's shown points, numbered in the racer's order (hidden points keep their number).</summary>
+	/// <summary>The layer's shown points in the racer's order (hidden points keep their order number), labelled with their own names.</summary>
 	public static IReadOnlyList<RouteTarget> From(RouteLayer layer)
 	{
 		var list = new List<RouteTarget>();
@@ -31,7 +31,8 @@ public static class RouteTargets
 			var p = layer.Points[i];
 			if (!p.Shown) continue;
 			var order = i + 1;
-			var label = p.Name.Length > 0 ? $"{order.ToString(CultureInfo.InvariantCulture)}. {p.Name}" : order.ToString(CultureInfo.InvariantCulture);
+			// Markers, the route bar and the HUD use the racer's own name for the point, not its place in the list.
+			var label = p.Name.Length > 0 ? p.Name : "Point " + order.ToString(CultureInfo.InvariantCulture);
 			list.Add(new RouteTarget(new NavPoint
 			{
 				Id = $"{Prefix}{layer.Id:N}:{p.Id}",

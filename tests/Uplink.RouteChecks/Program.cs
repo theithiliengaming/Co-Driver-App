@@ -70,7 +70,7 @@ Check(RouteFile.FileNameFor(layer) == "my-daymar-line.route.json", "export file 
 
 // Overlay targets
 var targets = RouteTargets.From(layer);
-Check(targets.Count == 1 && targets[0].Order == 1 && targets[0].Point.Name == "1. Cliff edge", "only shown points are targets, numbered in route order");
+Check(targets.Count == 1 && targets[0].Order == 1 && targets[0].Point.Name == "Cliff edge", "only shown points are targets, in route order, labelled with their own name");
 Check(targets[0].Point.Frame == NavFrame.Local && targets[0].Point.Container == Daymar && RouteTargets.IsFromRoute(targets[0].Point), "targets are local to the route's container");
 layer.Shown = false;
 Check(RouteTargets.From(layer).Count == 0, "a hidden layer draws nothing");
@@ -178,6 +178,11 @@ Check(RouteHotkeys.TryNormalise("F11", out var bare, out _) && bare == "F11", "a
 Check(!RouteHotkeys.TryNormalise("N", out _, out _), "a bare letter is refused (typing in chat)");
 Check(!RouteHotkeys.TryNormalise("Ctrl+Banana", out _, out _) && !RouteHotkeys.TryNormalise("Hyper+F2", out _, out _), "unknown keys and modifiers are refused");
 Check(RouteHotkeys.TryNormalise("", out var none, out _) && none == "", "empty turns a hotkey off");
+Check(RouteHotkeys.TryNormalise("mouse4", out var m4, out _) && m4 == "Mouse4" && RouteHotkeys.TryNormalise("XButton2", out var m5, out _) && m5 == "Mouse5", "mouse thumb buttons need no modifier");
+Check(RouteHotkeys.TryNormalise("Joy2 Button 14", out var j1, out _) && j1 == "Joy2-B14" && RouteHotkeys.TryNormalise("joy1-b7", out var j2, out _) && j2 == "Joy1-B7", "joystick / HOSAS buttons are written Joy2-B14");
+Check(!RouteHotkeys.TryNormalise("Joy17-B1", out _, out _) && !RouteHotkeys.TryNormalise("Joy1-B33", out _, out _), "joysticks 1-16, buttons 1-32");
+Check(RouteHotkeys.Split("Joy2-B14") == ("Joy2-B14", "") && RouteHotkeys.Split("Shift+Mouse4") == ("Mouse4", "Shift"), "buttons split for the hotkey reader");
+Check(RouteHotkeys.TryNormalise("Alt+VK109", out var vk, out _) && vk == "Alt+VK109" && !RouteHotkeys.TryNormalise("VK109", out _, out _), "other keys by number, with Ctrl or Alt");
 var keyFolder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
 var keyStore = new RouteStore(keyFolder);
 keyStore.Load();
@@ -193,13 +198,14 @@ keyAgain.SetShortLabels(true);
 var keyThird = new RouteStore(keyFolder);
 keyThird.Load();
 Check(keyThird.ShortLabels, "the short-labels choice is remembered");
-Check(keyThird.TurnShown && keyThird.TurnScale == 1.0 && keyThird.TurnPosition == null && keyThird.TurnKey == "Ctrl+Shift+F8", "turn panel defaults: shown, size 1, top centre, Ctrl+Shift+F8");
+Check(keyThird.TurnShown && keyThird.TurnScale == 1.0 && keyThird.BarAnchor == RouteBarAnchor.Centre && keyThird.BarOffsetX == 0 && keyThird.BarPadTop == RouteStore.DefaultBarPadTop && keyThird.TurnKey == "Ctrl+Shift+F8", "route bar defaults: shown, size 1, top centre of the game, Ctrl+Shift+F8");
 keyThird.SetTurn(false);
-keyThird.RememberTurnPanel((1200, 80), 1.5);
+keyThird.SetBarPlacement(RouteBarAnchor.Right, 30, 120);
+keyThird.SetBarScale(1.5);
 Check(!keyThird.SetTurnKey("Alt+N", out _), "the turn panel key cannot be a route step key");
 var keyFourth = new RouteStore(keyFolder);
 keyFourth.Load();
-Check(!keyFourth.TurnShown && keyFourth.TurnPosition == (1200, 80) && keyFourth.TurnScale == 1.5, "turn panel on/off, place and size are remembered");
+Check(!keyFourth.TurnShown && keyFourth.BarAnchor == RouteBarAnchor.Right && keyFourth.BarOffsetX == 30 && keyFourth.BarPadTop == 120 && keyFourth.TurnScale == 1.5, "route bar on/off, placement and size are remembered");
 Directory.Delete(keyFolder, recursive: true);
 
 // Importing saved places (e.g. PathFinder's nav-points.json)
@@ -305,8 +311,8 @@ Check(TurnGuide.Describe(TurnCall.Left60) == (-60, "60° L") && TurnGuide.Descri
 // Short labels
 Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
 Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");
-Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel(2, null) == "2", "no distance yet: just the number");
-Check(RouteFormat.ShortLabel(2, 0.9) == "2·900m" && RouteFormat.ShortLabel(3, 2.14) == "3·2.1km", "short label is number and distance, tight");
+Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel("Shubin", null) == "Shubin", "no distance yet: just the name");
+Check(RouteFormat.ShortLabel("1", 0.9) == "1·900m" && RouteFormat.ShortLabel("Shubin", 2.14) == "Shubin·2.1km", "short label is the point's own name and distance, tight");
 
 // Local marks when the HUD's local line is unreadable (LocalFix)
 var moon = new ContainerFrame(Daymar, "Daymar", new Vec3(-18930539.540, -2610158.765, 0), 295.0, 432.85, 2.48, 117.48224842); // assets/sc_containers.csv
@@ -341,6 +347,43 @@ Check(ReferenceEquals(LocalFix.Apply(inSpace, frames, null, out var spaceInferre
 var routeLayer = new RouteLayer { Name = "fix" };
 Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Container == Daymar, "My Routes accepts the worked-out mark");
 
+
+
+// Marker brightness and route bar placement.
+{
+	var b = MarkerBrightness.Default;
+	Check(b.OpacityOf(RouteFocus.All, 4, 5, 80, "waypoint") == 1.0, "all points bright: every marker full");
+	Check(b.OpacityOf(RouteFocus.NextOnly, 4, 0, 9, "waypoint") == 1.0 && b.OpacityOf(RouteFocus.NextOnly, 4, 1, 1, "waypoint") == 0.3, "next only: the next point full, the rest faint");
+	Check(b.OpacityOf(RouteFocus.NextAndNear, 4, 3, 3.5, "waypoint") == 1.0 && b.OpacityOf(RouteFocus.NextAndNear, 4, 3, 4.5, "waypoint") == 0.3, "next + points within 4 km");
+	var three = b with { BrightNext = 3 };
+	Check(three.OpacityOf(RouteFocus.NextOnly, 4, 2, 20, "waypoint") == 1.0 && three.OpacityOf(RouteFocus.NextOnly, 4, 3, 20, "waypoint") == 0.3, "the next 3 points bright");
+	Check(three.OpacityOf(RouteFocus.NextOnly, 4, null, 0.5, "waypoint") == 0.3, "points already passed are not counted as next");
+	var bands = b with { FarOn = true, MidOn = true };
+	Check(bands.OpacityOf(RouteFocus.NextOnly, 4, 4, 60, "waypoint") == 0.2, "beyond 50 km: 20%");
+	Check(bands.OpacityOf(RouteFocus.NextOnly, 4, 4, 25, "waypoint") == 0.6 && bands.OpacityOf(RouteFocus.NextOnly, 4, 4, 8, "waypoint") == 0.3, "10 to 50 km: its own opacity; closer: the general one");
+	var kinds = bands with { CheckpointsOn = true, CheckpointOpacity = 0.9, ObstaclesOn = true, ObstacleOpacity = 0.7 };
+	Check(kinds.OpacityOf(RouteFocus.NextOnly, 4, 4, 60, "checkpoint") == 0.9 && kinds.OpacityOf(RouteFocus.NextOnly, 4, 4, 60, "finish") == 0.9, "checkpoints have their own opacity, whatever the distance");
+	Check(kinds.OpacityOf(RouteFocus.NextOnly, 4, 4, 25, "rocks") == 0.7 && kinds.OpacityOf(RouteFocus.NextOnly, 4, 4, 25, "caution-2") == 0.7, "obstacles (cautions, terrain) have their own opacity");
+	Check(kinds.OpacityOf(RouteFocus.NextOnly, 4, 0, 60, "rocks") == 1.0, "the next point is always full");
+	var odd = new MarkerBrightness { BrightNext = 0, OtherOpacity = 3, MidFromKm = 50, MidToKm = 10 }.Clamped();
+	Check(odd.BrightNext == 1 && odd.OtherOpacity == 1.0 && odd.MidFromKm == 10 && odd.MidToKm == 50, "brightness numbers are kept in range");
+
+	var brightFolder = Path.Combine(Path.GetTempPath(), "uplink-brightness-" + Guid.NewGuid().ToString("N"));
+	var brightStore = new RouteStore(brightFolder);
+	brightStore.Load();
+	brightStore.SetBrightness(kinds with { BrightNext = 2 });
+	var brightAgain = new RouteStore(brightFolder);
+	brightAgain.Load();
+	Check(brightAgain.Brightness == (kinds with { BrightNext = 2 }).Clamped(), "brightness settings are remembered");
+	Directory.Delete(brightFolder, true);
+
+	// A 2560-wide game at x=0; bar 700 wide.
+	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Centre, 0, 0, 2560, 700) == 930, "centre: the bar's middle is the game's middle");
+	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Centre, -100, 100, 2560, 700) == 930, "centre: offset moves it, on a game window not at the screen edge");
+	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Left, 20, 0, 2560, 700) == 20 && RouteBarPlacement.BarLeft(RouteBarAnchor.Right, 20, 0, 2560, 700) == 1840, "left / right: the offset is the gap from that edge");
+	foreach (var a in new[] { RouteBarAnchor.Left, RouteBarAnchor.Centre, RouteBarAnchor.Right })
+		Check(RouteBarPlacement.BarLeft(a, RouteBarPlacement.OffsetFor(a, 1234, 0, 2560, 700), 0, 2560, 700) == 1234, $"dragging the bar keeps it lined up {a}");
+}
 
 // Race position: the place each racer is sent by the server, and how the route bar words it.
 {

@@ -24,25 +24,37 @@ never changed, and timing still uses only the track's gates.
      * *Directions & notes*: Turn left, Turn right, Note
    * given a **colour**. Picking an icon gives a point its usual colour (cautions yellow to red, water blue,
      and so on) unless you chose a colour yourself;
-   * **moved** up or down (▲ ▼). The overlay labels points with their number in this order;
+   * **moved** up or down (▲ ▼). This sets the order the route is driven in. On the game, markers, the route
+     bar and the HUD use each point's **own name** (a point named "1" shows as `1`), never its place in the list;
    * **shown or hidden** (or **Show all / Hide all**);
    * **deleted** (✕).
 5. **While driving:**
    * **Bright and faint points.** The next point on your route is drawn bright, with a ring around it.
      By default, points within 4 km are bright too, and the rest of the route is faint, so the next
-     point stands out. In My Routes ▸ *While driving* you can choose: all points bright, next point
-     only, or next plus points within 3, 4 or 5 km.
+     point stands out. In My Routes ▸ *While driving* you choose: all points bright, next points only, or
+     next plus points within a distance you type (0.5–100 km). Then **marker brightness**, first rule wins:
+     1. **Bright: the next N points** (1 = only the next point; the next point is always full).
+     2. Points within the distance above.
+     3. **Checkpoints at …%** (CP, C, N, Start, Finish) and **Obstacles at …%** (cautions, hazards, terrain),
+        each switched on by itself, whatever the distance.
+     4. **Beyond 50 km at 20%** (switch on; both numbers can be changed).
+     5. **From 10 to 50 km at 60%** (switch on; all three numbers can be changed).
+     6. **Other points at 30%.**
    * **Moving on.** The next point moves on by itself when you pass within 80 m of a point. Driving
      through any point (point 1 too, for a restart) puts it back in step. You can also step it by hand:
-     **Ctrl+F11** for the next point, **Ctrl+Shift+F11** for the previous one. Both keys can be changed
-     in My Routes, and the HUD shows what is next after each press. **Restart from 1** starts over.
-   * **Short marker labels** (My Routes ▸ *While driving*). Each marker shows only its number and
-     distance (`2·900m`) just above its icon, and faint points show only their number. The top
+     **Ctrl+F11** for the next point, **Ctrl+Shift+F11** for the previous one. Change them in
+     **Settings ▸ ROUTES**: press **Set…**, then the key, **mouse thumb button** (Mouse4 / Mouse5) or
+     **joystick / HOSAS button** (written `Joy2-B14`: joystick 2, button 14; joysticks 1–16, buttons 1–32 as
+     Windows numbers them). They step whichever route is your overlay layer. The HUD shows what is next after
+     each press, or why nothing happened (no route chosen, route hidden, navigation off, route for another
+     track). **Restart from 1** starts over.
+   * **Short marker labels** (My Routes ▸ *While driving*). Each marker shows only its name and
+     distance (`Shubin·900m`) just above its icon, and faint points show only their name. The top
      banner then always shows the next point's name, distance, heading and climb, and adds the note
      from 1.5 km out. With short labels off, each marker has its name and details beside it.
    * **Route bar** (My Routes ▸ *While driving* ▸ **Turn arrow panel**, or **Ctrl+Shift+F8**). This is one
      bar at the top of the game:
-     * **Notes on the left:** the next point's icon, number, name, distance, heading and climb. Its
+     * **Notes on the left:** the next point's icon, name, distance, heading and climb. Its
        **note** appears in large type from 1.5 km out, followed by "then …" for the point after it.
      * **Turn card on the right**, behind a divider. This is a rally **pace-note card** for the rough way to
        the next point, with the distance below it. A gentle curve means **30**, a firmer one **60**, a square
@@ -54,8 +66,10 @@ never changed, and timing still uses only the track's gates.
      * While you move, the turn is measured against your **direction of travel** over the last few seconds,
        so free-look doesn't swing it. When standing still, it's measured against where the camera looks.
        Calls change only 5° past a boundary, so they don't flicker.
-     * Drag the bar to move it, and use the **mouse wheel** over it to resize it. This works when the Game
-       HUD isn't click-through. Its place and size are remembered.
+     * **Where it sits:** top centre of the Star Citizen window, 40 px down, by default. In **Settings ▸ ROUTES**
+       line it up with the game's left, centre or right, move it sideways (pixels), set how far down from the
+       top it sits, and its size. It follows the game window. You can also drag the bar (that changes the
+       offset and gap) and use the **mouse wheel** over it to resize it, when the Game HUD isn't click-through.
      * With the turn panel off, the notes show on their own at the top, with the same coloured top edge.
    * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km
      out, in large type, like a co-driver's call. With full labels, a point without a note shows no banner. The

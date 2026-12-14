@@ -15,8 +15,9 @@ namespace Uplink.Panel.Views;
 /// The route bar over the game: the racer's place in the field on the left (during a live event), the notes for the next route point on the left and its turn card on the
 /// right, joined into one bar of one height with a coloured edge along the top (the next point's colour)
 /// and a divider between them. With no note to show, only the turn card is shown. The bar keeps its centre
-/// where it was put as it grows and shrinks. Drag it to move it; mouse wheel over it to resize it (when the
-/// HUD is not click-through). Always dark, like the other in-game panels.
+/// lined up with the game window (left, centre or right, with an offset and a gap from the top: Settings ▸ ROUTES) as
+/// it grows and shrinks. Drag it to move it; mouse wheel over it to resize it (when the HUD is not click-through).
+/// Always dark, like the other in-game panels.
 /// </summary>
 public sealed class TurnWindow : Window
 {
@@ -76,14 +77,23 @@ public sealed class TurnWindow : Window
 
 	private string _shownKey = "";
 
-	private double? _centreX;
+	private (double X, double Y, double Width)? _game;
 
-	private double _top;
+	private RouteBarAnchor _anchor = RouteBarAnchor.Centre;
+
+	private int _offsetX;
+
+	private int _padTop;
 
 	private bool _placing;
 
-	/// <summary>Raised after the bar is dragged or resized: its centre X and top Y (pixels) and its size.</summary>
-	public event Action<PixelPoint, double>? Moved;
+	private bool _dragging;
+
+	/// <summary>Raised after the racer drags the bar: the new sideways offset and top padding against the game window.</summary>
+	public event Action<int, int>? Dragged;
+
+	/// <summary>Raised after the racer resizes the bar with the mouse wheel.</summary>
+	public event Action<double>? Scaled;
 
 	public double PanelScale { get; private set; } = 1.0;
 
@@ -161,7 +171,10 @@ public sealed class TurnWindow : Window
 		{
 			if (!_clickThrough && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
 			{
+				_dragging = true;
 				BeginMoveDrag(e);
+				// On Windows the drag runs until the button is let go; elsewhere PointerReleased ends it.
+				FinishDrag();
 			}
 		};
 		PointerWheelChanged += (object? _, PointerWheelEventArgs e) =>
@@ -169,31 +182,45 @@ public sealed class TurnWindow : Window
 			if (!_clickThrough)
 			{
 				SetScale(PanelScale + ((e.Delta.Y > 0.0) ? 0.1 : -0.1));
-				RaiseMoved();
+				Scaled?.Invoke(PanelScale);
 				e.Handled = true;
 			}
 		};
-		PositionChanged += (object? _, PixelPointEventArgs e) =>
-		{
-			if (!_placing)
-			{
-				// Dragged: the new centre is where the racer put it.
-				_centreX = e.Point.X + WidthPixels / 2.0;
-				_top = e.Point.Y;
-				RaiseMoved();
-			}
-		};
+		PointerReleased += (object? _, PointerReleasedEventArgs _) => FinishDrag();
 		Opened += (object? _, EventArgs _) => Win32ClickThrough.Apply(this, _clickThrough);
 	}
 
 	private double WidthPixels => ClientSize.Width * ((DesktopScaling > 0.0) ? DesktopScaling : 1.0);
 
-	/// <summary>Puts the bar's centre at <paramref name="centreX"/> and its top at <paramref name="top"/> (pixels).</summary>
-	public void PlaceAt(double centreX, double top)
+	/// <summary>
+	/// Places the bar against the game window (pixels): lined up left, centre or right, moved sideways by
+	/// <paramref name="offsetX"/> and down from the game's top by <paramref name="padTop"/>. Cheap to call every tick.
+	/// </summary>
+	public void PlaceIn(double gameX, double gameY, double gameWidth, RouteBarAnchor anchor, int offsetX, int padTop)
 	{
-		_centreX = centreX;
-		_top = top;
+		_game = (gameX, gameY, gameWidth);
+		_anchor = anchor;
+		_offsetX = offsetX;
+		_padTop = padTop;
 		Recentre();
+	}
+
+	/// <summary>Puts the bar's centre at <paramref name="centreX"/> and its top at <paramref name="top"/> (pixels).</summary>
+	public void PlaceAt(double centreX, double top) => PlaceIn(centreX, top, 0.0, RouteBarAnchor.Centre, 0, 0);
+
+	private void FinishDrag()
+	{
+		if (!_dragging)
+		{
+			return;
+		}
+		_dragging = false;
+		if (_game is { } game && WidthPixels > 0.0)
+		{
+			_offsetX = RouteBarPlacement.OffsetFor(_anchor, Position.X, game.X, game.Width, WidthPixels);
+			_padTop = Math.Max(0, (int)Math.Round(Position.Y - game.Y));
+			Dragged?.Invoke(_offsetX, _padTop);
+		}
 	}
 
 	public void SetScale(double scale)
@@ -304,11 +331,11 @@ public sealed class TurnWindow : Window
 
 	private void Recentre()
 	{
-		if (_centreX is not double centre || WidthPixels <= 0.0)
+		if (_dragging || _game is not { } game || WidthPixels <= 0.0)
 		{
 			return;
 		}
-		PixelPoint at = new PixelPoint((int)Math.Round(centre - WidthPixels / 2.0), (int)Math.Round(_top));
+		PixelPoint at = new PixelPoint((int)Math.Round(RouteBarPlacement.BarLeft(_anchor, _offsetX, game.X, game.Width, WidthPixels)), (int)Math.Round(game.Y + _padTop));
 		if (at != Position)
 		{
 			_placing = true;
@@ -320,14 +347,6 @@ public sealed class TurnWindow : Window
 			{
 				_placing = false;
 			}
-		}
-	}
-
-	private void RaiseMoved()
-	{
-		if (_centreX is double centre)
-		{
-			Moved?.Invoke(new PixelPoint((int)Math.Round(centre), (int)Math.Round(_top)), PanelScale);
 		}
 	}
 }
