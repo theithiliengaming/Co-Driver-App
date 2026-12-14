@@ -28,13 +28,7 @@ public sealed class TurnWindow : Window
 
 	private static readonly IBrush DimText = new ImmutableSolidColorBrush(4287663232u);
 
-	// An arrow pointing up, centred on (0,0) in a 100 x 100 box; rotated for the call.
-	private const string Arrow = "M0,-44 L30,-8 L12,-8 L12,40 L-12,40 L-12,-8 L-30,-8 Z";
-
-	// A U-turn arrow for "turn around".
-	private const string UTurn = "M-24,40 L-24,-6 A22,22 0 0,1 20,-6 L20,10 L32,10 L12,34 L-8,10 L4,10 L4,-6 A6,6 0 0,0 -8,-6 L-8,40 Z";
-
-	private readonly Path _arrow = new Path { Stretch = Stretch.None, StrokeThickness = 4.0, Stroke = Edge, StrokeJoin = PenLineJoin.Round, RenderTransformOrigin = new RelativePoint(0.0, 0.0, RelativeUnit.Absolute) };
+	private readonly ContentControl _plate = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center };
 
 	private readonly TextBlock _call = new TextBlock { FontSize = 16.0, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center };
 
@@ -67,16 +61,12 @@ public sealed class TurnWindow : Window
 		CanResize = false;
 		SizeToContent = SizeToContent.WidthAndHeight;
 		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
-		Canvas arrowBox = new Canvas { Width = 100.0, Height = 100.0 };
-		Canvas.SetLeft(_arrow, 50.0);
-		Canvas.SetTop(_arrow, 50.0);
-		arrowBox.Children.Add(_arrow);
 		StackPanel body = new StackPanel
 		{
-			Spacing = 2.0,
+			Spacing = 3.0,
 			Children =
 			{
-				(Control)new Viewbox { Width = 72.0, Height = 72.0, Child = arrowBox, HorizontalAlignment = HorizontalAlignment.Center },
+				(Control)_plate,
 				(Control)_call,
 				(Control)_distance,
 				(Control)_name
@@ -131,31 +121,20 @@ public sealed class TurnWindow : Window
 		}
 	}
 
-	/// <summary>Shows the call for the next point. With no reading yet (no position, standing still with no view), shows the distance only.</summary>
+	/// <summary>Shows the call for the next point as a pace-note plate. With no reading yet, a grey plate and the distance only.</summary>
 	public void Show(RouteNext next, TurnReading? turn, double? km)
 	{
-		(byte r, byte g, byte b) = RouteColours.Rgb(next.Target.Colour);
-		string key = (turn?.Call.ToString() ?? "none") + "|" + next.Target.Point.Id + "|" + next.Target.Colour;
+		bool turnLeft = turn != null && turn.AngleDeg < 0.0;
+		string key = (turn?.Call.ToString() ?? "none") + "|" + ((turn?.Call == TurnCall.TurnAround && turnLeft) ? "L" : "") + "|" + next.Target.Point.Id;
 		if (key != _shownKey)
 		{
 			_shownKey = key;
-			IBrush colour = new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
-			_box.BorderBrush = colour;
-			_arrow.Fill = colour;
-			_call.Foreground = colour;
-			if (turn == null)
-			{
-				_arrow.Data = Geometry.Parse("M-10,0 A10,10 0 1,1 10,0 A10,10 0 1,1 -10,0 Z");
-				_arrow.RenderTransform = null;
-				_call.Text = "…";
-			}
-			else
-			{
-				(double arrowDeg, string text) = TurnGuide.Describe(turn.Call);
-				_arrow.Data = Geometry.Parse((turn.Call == TurnCall.TurnAround) ? UTurn : Arrow);
-				_arrow.RenderTransform = (turn.Call == TurnCall.TurnAround) ? null : new RotateTransform(arrowDeg);
-				_call.Text = text;
-			}
+			(byte r, byte g, byte b) = RouteColours.Rgb(PacePlate.SideColour(turn?.Call, turn?.AngleDeg ?? 0.0));
+			IBrush side = new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
+			_box.BorderBrush = side;
+			_call.Foreground = side;
+			_plate.Content = PacePlate.Create(turn?.Call, turn?.AngleDeg ?? 0.0, 84.0);
+			_call.Text = (turn == null) ? "…" : TurnGuide.Describe(turn.Call).Text;
 			_name.Text = next.Target.Point.Name;
 		}
 		_distance.Text = (km is double d) ? RouteFormat.ShortDistance(d) : "";

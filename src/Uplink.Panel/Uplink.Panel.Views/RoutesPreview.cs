@@ -26,7 +26,7 @@ public static class RoutesPreview
 		{
 			Title = "Uplink · turn preview (made-up scene)",
 			Width = 1000.0,
-			Height = 420.0,
+			Height = 520.0,
 			Position = new PixelPoint(10, 10),
 			WindowStartupLocation = WindowStartupLocation.Manual,
 			SystemDecorations = SystemDecorations.None,
@@ -53,27 +53,32 @@ public static class RoutesPreview
 			("Missed turn", "hazard", "#FFB020"),
 			("Water crossing", "water", "#4D8BFF")
 		};
+		// One more panel: waiting for a direction (no reading yet).
 		foreach ((string Name, string Icon, string Colour) p in points)
 		{
 			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = p.Name, Icon = p.Icon, Colour = p.Colour });
 		}
 		IReadOnlyList<RouteTarget> targets = RouteTargets.From(layer);
-		TurnReading?[] turns = new TurnReading?[6]
+		TurnReading?[] turns = new TurnReading?[10]
 		{
 			new TurnReading(TurnCall.Straight, 4.0, FromTravel: true),
+			new TurnReading(TurnCall.Left30, -25.0, FromTravel: true),
 			new TurnReading(TurnCall.Right30, 28.0, FromTravel: true),
 			new TurnReading(TurnCall.Left60, -63.0, FromTravel: true),
-			new TurnReading(TurnCall.Right90, 95.0, FromTravel: true),
-			new TurnReading(TurnCall.TurnAround, 170.0, FromTravel: true),
+			new TurnReading(TurnCall.Right60, 58.0, FromTravel: true),
+			new TurnReading(TurnCall.Left90, -95.0, FromTravel: true),
+			new TurnReading(TurnCall.Right90, 92.0, FromTravel: true),
+			new TurnReading(TurnCall.TurnAround, -170.0, FromTravel: true),
+			new TurnReading(TurnCall.TurnAround, 165.0, FromTravel: true),
 			null
 		};
-		double[] km = new double[6] { 2.4, 0.85, 1.6, 0.32, 3.1, 5.0 };
-		for (int i = 0; i < 6; i++)
+		double[] km = new double[10] { 2.4, 0.85, 1.6, 0.32, 3.1, 5.0, 0.6, 1.1, 0.25, 4.0 };
+		for (int i = 0; i < 10; i++)
 		{
 			TurnWindow turn = new TurnWindow();
-			turn.Show(new RouteNext(targets[i], km[i], i + 1, 6, null, Approaching: false), turns[i], km[i]);
+			turn.Show(new RouteNext(targets[i % targets.Count], km[i], i + 1, 10, null, Approaching: false), turns[i], km[i]);
 			turn.Show(scene);
-			turn.Position = new PixelPoint(30 + i * 160, 60);
+			turn.Position = new PixelPoint(30 + (i % 5) * 190, 30 + (i / 5) * 230);
 		}
 	}
 

@@ -42,8 +42,11 @@ never changed, and timing still uses only the track's gates.
      from 1.5 km out. With short labels off, each marker has its name and details beside it.
    * **Turn arrow panel** (My Routes ▸ *While driving* ▸ **Turn arrow panel**, or **Ctrl+Shift+F8**). This
      is a small panel over the game, top centre to start with. It shows an arrow for the rough way to the
-     next point: **straight**, **30°**, **60°** or **90° left/right**, or **turn around**. Below the arrow
-     are the distance and the point's name, all in the point's colour.
+     next point as a rally **pace-note plate**: a tilted square with a black arrow rising from a dot, bent as far
+     as the turn. That's a gentle curve for **30**, a firmer one for **60**, a square corner for **90** and
+     a hairpin (**Hp**) for **turn around**, with the number in the corner. The **colour gives the side**:
+     teal for left and orange for right, deeper as the turn gets sharper, and light grey for straight on.
+     Below the plate are the call (`60° L`), the distance and the point's name.
      * While you move, it measures against your **direction of travel** over the last few seconds, so
        free-look doesn't swing it. When standing still, it measures against where the camera looks.
      * Calls change only 5° past a boundary, so they don't flicker.
