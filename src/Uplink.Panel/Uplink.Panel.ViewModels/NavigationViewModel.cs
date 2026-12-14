@@ -657,6 +657,9 @@ public sealed class NavigationViewModel : ObservableObject
 	/// <summary>The next point on the racer's route and its note, for the overlay's banner. Null when no route is drawn.</summary>
 	public RouteNext? RouteNext { get; private set; }
 
+	/// <summary>Obstacles tied to the next waypoint, in route order, with how far each is (for the Notes panel).</summary>
+	public IReadOnlyList<(RouteTarget Target, double? Km)> RouteObstacles { get; private set; } = Array.Empty<(RouteTarget, double?)>();
+
 	/// <summary>True when every point on the route has been passed.</summary>
 	public bool RouteFinished { get; private set; }
 
@@ -702,6 +705,7 @@ public sealed class NavigationViewModel : ObservableObject
 			select (t.Route, t.StraightKm)).ToList();
 		if (ordered.Count == 0)
 		{
+			RouteObstacles = Array.Empty<(RouteTarget, double?)>();
 			RouteTurn = null;
 			RouteNext = null;
 			RouteFinished = false;
@@ -749,6 +753,10 @@ public sealed class NavigationViewModel : ObservableObject
 				target.Opacity = (tied >= 0.0) ? tied : brightness.OpacityOf(focus, focusKm, null, target.StraightKm, target.Route.Icon);
 			}
 		}
+		List<RouteTarget> tiedToNext = RouteTies.ObstaclesFor(from t in Targets
+			where t.Route != null
+			select t.Route, RouteNext?.Target.Point.Id);
+		RouteObstacles = tiedToNext.Select((RouteTarget o) => (o, Targets.FirstOrDefault((NavTargetViewModel t) => t.Route == o)?.StraightKm)).ToList();
 		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);
 	}
 

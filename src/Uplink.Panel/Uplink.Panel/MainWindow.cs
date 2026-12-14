@@ -275,7 +275,7 @@ public class MainWindow : Window
 		if (route)
 		{
 			NavTargetViewModel nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
-			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", notes, turnCard);
+			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", notes, turnCard, shell.Nav.RouteObstacles);
 		}
 		else
 		{
