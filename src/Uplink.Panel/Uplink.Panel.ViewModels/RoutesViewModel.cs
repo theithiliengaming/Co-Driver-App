@@ -28,6 +28,36 @@ public sealed class RoutesViewModel
 
 	public RouteStore Store { get; }
 
+	/// <summary>The route recorder (one for the app, so the mark key can reach it while a recording runs).</summary>
+	public RouteRecorder Recorder { get; init; } = new RouteRecorder();
+
+	/// <summary>The current position with a local fix, or null.</summary>
+	public PositionSample? Latest()
+	{
+		return _latest();
+	}
+
+	/// <summary>Saves a finished recording as a route for <paramref name="track"/> and makes it the overlay layer.</summary>
+	public RouteLayer? SaveRecording(string name, out string message)
+	{
+		if (Recorder.Points.Count < 2)
+		{
+			message = "a route needs at least two points - fly a little further";
+			return null;
+		}
+		MapDefinition track = Track;
+		bool sameMoon = track != null && track.Frame.Container == Recorder.Container;
+		RouteLayer layer = Recorder.ToLayer(UniqueName(string.IsNullOrWhiteSpace(name) ? "Recorded route" : name.Trim()), sameMoon ? track.Id : null, sameMoon ? track.Name : "");
+		if (!Store.Save(layer, out string problem))
+		{
+			message = problem ?? "could not save the route";
+			return null;
+		}
+		Store.SetActive(layer.Id);
+		message = "'" + layer.Name + "' saved: " + layer.Points.Count + " points";
+		return layer;
+	}
+
 	/// <summary>The racer's saved places (navigation card ▸ Saved places).</summary>
 	public Func<IReadOnlyList<NavPoint>> SavedPlaces { get; init; } = () => Array.Empty<NavPoint>();
 

@@ -19,6 +19,59 @@ public static class RoutesPreview
 {
 	private static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
 
+	/// <summary>`--recorder-preview`: the route recorder, paused part-way through a made-up flight.</summary>
+	public static void ShowRecorder(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-routes-preview-recorder");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		RouteRecorder recorder = new RouteRecorder { Mode = RecordEvery.Distance, EveryMetres = 500.0 };
+		DateTime t0 = new DateTime(2026, 12, 13, 20, 0, 0, DateTimeKind.Utc);
+		recorder.Start();
+		for (int i = 0; i <= 420; i++)
+		{
+			recorder.Feed(new PositionSample
+			{
+				TimestampUtc = t0.AddSeconds(i),
+				Global = new Vec3(1.0, 2.0, 3.0),
+				Local = new Vec3(126.0 + i * 0.06, -149.0 + Math.Sin(i / 40.0) * 2.0, 221.0),
+				ContainerClassification = "OOC_Stanton_2b_Daymar"
+			});
+			if (i == 200)
+			{
+				recorder.Mark(new PositionSample
+				{
+					TimestampUtc = t0.AddSeconds(i),
+					Global = new Vec3(1.0, 2.0, 3.0),
+					Local = new Vec3(126.0 + i * 0.06, -149.0 + Math.Sin(i / 40.0) * 2.0, 221.0),
+					ContainerClassification = "OOC_Stanton_2b_Daymar"
+				}, "Canyon entry");
+			}
+		}
+		recorder.Pause();
+		RoutesViewModel vm = new RoutesViewModel(store, () => null, () => null, (string _) =>
+		{
+		})
+		{
+			Recorder = recorder
+		};
+		RouteRecorderWindow window = new RouteRecorderWindow(vm, (RouteLayer _) =>
+		{
+		});
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+	}
+
 	/// <summary>`--from-places-preview`: the "New route from places" window over made-up saved places.</summary>
 	public static void ShowFromPlaces(Window? owner)
 	{

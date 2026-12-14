@@ -109,6 +109,26 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
 **Possible next steps:** a setting for the 1.5 km note distance, sharing routes through a lobby, and route points shown on the website's live map for the racer's own
 stream.
 
+## Recording a route by flying it
+
+My Routes ▸ **Record a route…**:
+
+1. Choose the spacing: a point **every N metres** flown along the path (500 m to start with), or
+   **every N seconds** (nothing is kept while the ship stands still).
+2. **● Record**, then fly the route. Uplink reads your position from the debug text (r_DisplayInfo 3)
+   like it does for everything else. No video is recorded.
+3. For a spot that must be kept, press the **mark key** (Ctrl+F8 unless changed) or **Mark here now**.
+   The point is kept whatever the spacing and becomes a checkpoint. A name typed in the navigation card
+   (or the window) is used for it.
+4. **❚❚ Pause / ▶ Resume** at any time. The path flown while paused is not counted.
+5. **■ Stop**, name the route, then **Save route**. It's saved as a normal `.route.json` (Start,
+   numbered waypoints, your marks as checkpoints, Finish) and becomes your overlay layer. Icons, colours,
+   notes and order can then be changed as for any route.
+
+Keep the window open while recording. It can sit behind the game. Points are local to the planet or moon,
+so they turn with it. A route holds up to 500 points: at 500 m spacing, that's about 250 km. Points are
+kept at the ship's height, so fly low for a ground route.
+
 ## A route from saved places
 
 My Routes ▸ **New route from places…** (or **Add places…** on a route) opens a list of places:

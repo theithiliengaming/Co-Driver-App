@@ -283,6 +283,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>The racer's own route layers (My Routes), drawn on top of the track.</summary>
 	public RouteStore Routes { get; }
 
+	/// <summary>Records a route while it is flown (My Routes ▸ Record a route…).</summary>
+	public RouteRecorder Recorder { get; } = new RouteRecorder();
+
 	public bool NavigationOn => (object)NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map != null;
 
 	public bool NavOverlayWanted => NavigationOverlay.Wanted(NavigationOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
@@ -1364,6 +1367,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			_session.Messages.Add(MessageLevel.Warning, what);
 		})
 		{
+			Recorder = Recorder,
 			ResetProgress = Nav.ResetRouteProgress,
 			SavedPlaces = () => Points.All,
 			Tracks = () => _library.MapsFor(Core.RaceGroup),
@@ -1373,6 +1377,22 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public void MarkHere()
 	{
+		if (Recorder.State == RecorderState.Recording || Recorder.State == RecorderState.Paused)
+		{
+			// While a route is being recorded, the mark key forces a point into the recording.
+			PositionSample sample = (!_session.TryGetLatest(out PositionSample latest)) ? null : Nav.WithLocal(latest, out bool _);
+			string name = Nav.NewName;
+			if (Recorder.Mark(sample, name))
+			{
+				Nav.NewName = "";
+				Hud.Acted = "recording: " + Recorder.Points[Recorder.Points.Count - 1].Name + " marked (" + Recorder.Points.Count + " points)";
+			}
+			else
+			{
+				Hud.Acted = "recording: " + Recorder.Problem;
+			}
+			return;
+		}
 		RouteLayer route = Routes.Active;
 		if (route == null && Routes.MarkIntoActive && NavigationOn)
 		{

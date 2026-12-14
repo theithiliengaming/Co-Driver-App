@@ -118,6 +118,18 @@ public sealed class RoutesWindow : Window
 		fromPlaces.HorizontalAlignment = HorizontalAlignment.Stretch;
 		ToolTip.SetTip(fromPlaces, "Make a route from your saved places, or from a places file (PathFinder's nav-points.json): pick the track, tick the places, set their order.");
 		left.Children.Add(fromPlaces);
+		Button record = MakeButton("Record a route…", (object? _, RoutedEventArgs _) =>
+		{
+			new RouteRecorderWindow(_vm, (RouteLayer made) =>
+			{
+				_selected = made.Id;
+				Say("'" + made.Name + "' recorded - " + made.Points.Count + " points. Set icons, colours and notes below.");
+				Redraw();
+			}).Show(this);
+		});
+		record.HorizontalAlignment = HorizontalAlignment.Stretch;
+		ToolTip.SetTip(record, "Fly the route and let Uplink keep a point every N metres or seconds, plus wherever you press the mark key.");
+		left.Children.Add(record);
 		left.Children.Add(_status);
 		left.Children.Add(Heading("WHILE DRIVING"));
 		left.Children.Add(Hint("Bright points stand out; the rest of the route is drawn faint."));
