@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -13,45 +11,60 @@ using Uplink.Panel.Interop;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// The turn arrow panel: a small window over the game that points the rough way to the next route point
-/// (straight, 30°, 60°, 90° left or right, or turn around) with the distance. Drag it to move it and use
-/// the mouse wheel over it to resize it (when the HUD is not click-through, like the Game HUD). Its place
-/// and size are remembered. Always dark, like the other in-game panels.
+/// The route bar over the game: the notes for the next route point on the left and its turn card on the
+/// right, joined into one bar of one height with a coloured edge along the top (the next point's colour)
+/// and a divider between them. With no note to show, only the turn card is shown. The bar keeps its centre
+/// where it was put as it grows and shrinks. Drag it to move it; mouse wheel over it to resize it (when the
+/// HUD is not click-through). Always dark, like the other in-game panels.
 /// </summary>
 public sealed class TurnWindow : Window
 {
-	private static readonly IBrush Back = new ImmutableSolidColorBrush(Color.FromArgb(200, 5, 12, 13));
+	private static readonly IBrush Back = new ImmutableSolidColorBrush(Color.FromArgb(204, 5, 12, 13));
 
-	private static readonly IBrush Edge = new ImmutableSolidColorBrush(Color.FromArgb(255, 4, 10, 16));
+	private static readonly IBrush LabelBrush = new ImmutableSolidColorBrush(Color.FromRgb(207, 233, 245));
 
 	private static readonly IBrush TextBrush = new ImmutableSolidColorBrush(4293321950u);
 
-	private static readonly IBrush DimText = new ImmutableSolidColorBrush(4287663232u);
+	private static readonly IBrush IconEdge = new ImmutableSolidColorBrush(Color.FromArgb(230, 4, 10, 16));
+
+	private const double TurnWidth = 104.0;
 
 	private readonly ContentControl _plate = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center };
 
-	private readonly TextBlock _call = new TextBlock { FontSize = 16.0, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center };
+	private readonly TextBlock _distance = new TextBlock { FontSize = 14.0, FontWeight = FontWeight.Bold, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), HorizontalAlignment = HorizontalAlignment.Center, Foreground = TextBrush };
 
-	private readonly TextBlock _distance = new TextBlock { FontSize = 15.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), HorizontalAlignment = HorizontalAlignment.Center, Foreground = TextBrush };
+	private readonly StackPanel _head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, HorizontalAlignment = HorizontalAlignment.Center };
 
-	private readonly TextBlock _name = new TextBlock { FontSize = 11.0, HorizontalAlignment = HorizontalAlignment.Center, Foreground = DimText, MaxWidth = 170.0, TextTrimming = TextTrimming.CharacterEllipsis };
+	private readonly TextBlock _fix = new TextBlock { FontSize = 12.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), VerticalAlignment = VerticalAlignment.Center };
+
+	private readonly TextBlock _note = new TextBlock { FontSize = 17.0, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, MaxWidth = 560.0, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+
+	private readonly TextBlock _then = new TextBlock { FontSize = 11.0, Foreground = LabelBrush, Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Center };
+
+	private readonly Border _notes;
+
+	private readonly Border _bar;
 
 	private readonly ScaleTransform _scaleTransform = new ScaleTransform(1.0, 1.0);
-
-	private readonly Border _box;
 
 	private bool _clickThrough;
 
 	private string _shownKey = "";
 
-	/// <summary>Raised after the panel is dragged or resized: its position (pixels) and size.</summary>
+	private double? _centreX;
+
+	private double _top;
+
+	private bool _placing;
+
+	/// <summary>Raised after the bar is dragged or resized: its centre X and top Y (pixels) and its size.</summary>
 	public event Action<PixelPoint, double>? Moved;
 
 	public double PanelScale { get; private set; } = 1.0;
 
 	public TurnWindow()
 	{
-		Title = "Uplink · turn";
+		Title = "Uplink · route bar";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		TransparencyLevelHint = new WindowTransparencyLevel[1] { WindowTransparencyLevel.Transparent };
@@ -61,27 +74,43 @@ public sealed class TurnWindow : Window
 		CanResize = false;
 		SizeToContent = SizeToContent.WidthAndHeight;
 		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
-		StackPanel body = new StackPanel
+		_notes = new Border
 		{
-			Spacing = 3.0,
-			Children =
+			Padding = new Thickness(14.0, 8.0),
+			BorderThickness = new Thickness(0.0, 0.0, 2.0, 0.0),
+			VerticalAlignment = VerticalAlignment.Stretch,
+			Child = new StackPanel
 			{
-				(Control)_plate,
-				(Control)_call,
-				(Control)_distance,
-				(Control)_name
+				Spacing = 4.0,
+				VerticalAlignment = VerticalAlignment.Center,
+				Children = { (Control)_head, (Control)_note, (Control)_then }
 			}
 		};
-		_box = new Border
+		Border turn = new Border
+		{
+			Width = TurnWidth,
+			Padding = new Thickness(8.0),
+			Child = new StackPanel
+			{
+				Spacing = 6.0,
+				VerticalAlignment = VerticalAlignment.Center,
+				Children = { (Control)_plate, (Control)_distance }
+			}
+		};
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto") };
+		Grid.SetColumn(_notes, 0);
+		Grid.SetColumn(turn, 1);
+		row.Children.Add(_notes);
+		row.Children.Add(turn);
+		_bar = new Border
 		{
 			Background = Back,
-			CornerRadius = new CornerRadius(8.0),
-			Padding = new Thickness(12.0, 8.0),
+			CornerRadius = new CornerRadius(6.0),
 			BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0),
-			MinWidth = 120.0,
-			Child = body
+			ClipToBounds = true,
+			Child = row
 		};
-		Content = new LayoutTransformControl { LayoutTransform = _scaleTransform, Child = _box };
+		Content = new LayoutTransformControl { LayoutTransform = _scaleTransform, Child = _bar };
 		PointerPressed += (object? _, PointerPressedEventArgs e) =>
 		{
 			if (!_clickThrough && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -94,12 +123,31 @@ public sealed class TurnWindow : Window
 			if (!_clickThrough)
 			{
 				SetScale(PanelScale + ((e.Delta.Y > 0.0) ? 0.1 : -0.1));
-				Moved?.Invoke(Position, PanelScale);
+				RaiseMoved();
 				e.Handled = true;
 			}
 		};
-		PositionChanged += (object? _, PixelPointEventArgs e) => Moved?.Invoke(e.Point, PanelScale);
+		PositionChanged += (object? _, PixelPointEventArgs e) =>
+		{
+			if (!_placing)
+			{
+				// Dragged: the new centre is where the racer put it.
+				_centreX = e.Point.X + WidthPixels / 2.0;
+				_top = e.Point.Y;
+				RaiseMoved();
+			}
+		};
 		Opened += (object? _, EventArgs _) => Win32ClickThrough.Apply(this, _clickThrough);
+	}
+
+	private double WidthPixels => ClientSize.Width * ((DesktopScaling > 0.0) ? DesktopScaling : 1.0);
+
+	/// <summary>Puts the bar's centre at <paramref name="centreX"/> and its top at <paramref name="top"/> (pixels).</summary>
+	public void PlaceAt(double centreX, double top)
+	{
+		_centreX = centreX;
+		_top = top;
+		Recentre();
 	}
 
 	public void SetScale(double scale)
@@ -121,22 +169,80 @@ public sealed class TurnWindow : Window
 		}
 	}
 
-	/// <summary>Shows the call for the next point as a pace-note plate. With no reading yet, a grey plate and the distance only.</summary>
-	public void Show(RouteNext next, TurnReading? turn, double? km)
+	/// <summary>
+	/// Shows the next point: its turn card (null turn: a grey card, still waiting for a direction) and,
+	/// when <paramref name="showNotes"/>, its notes to the left (name, distance, the note from close by, the point after).
+	/// </summary>
+	public void Show(RouteNext next, TurnReading? turn, double? km, string fix, bool showNotes)
 	{
+		RouteTarget target = next.Target;
+		bool noteNow = showNotes && next.Approaching && target.Note.Length > 0;
 		bool turnLeft = turn != null && turn.AngleDeg < 0.0;
-		string key = (turn?.Call.ToString() ?? "none") + "|" + ((turn?.Call == TurnCall.TurnAround && turnLeft) ? "L" : "") + "|" + next.Target.Point.Id;
+		string key = (turn?.Call.ToString() ?? "none") + "|" + ((turn?.Call == TurnCall.TurnAround && turnLeft) ? "L" : "") + "|" + target.Point.Id + "|" + target.Colour + "|" + showNotes + "|" + noteNow + "|" + (next.Then?.Point.Id ?? "");
 		if (key != _shownKey)
 		{
 			_shownKey = key;
-			(byte r, byte g, byte b) = RouteColours.Rgb(PacePlate.SideColour(turn?.Call, turn?.AngleDeg ?? 0.0));
-			IBrush side = new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
-			_box.BorderBrush = side;
-			_call.Foreground = side;
-			_plate.Content = PacePlate.Create(turn?.Call, turn?.AngleDeg ?? 0.0, 84.0);
-			_call.Text = (turn == null) ? "…" : TurnGuide.Describe(turn.Call).Text;
-			_name.Text = next.Target.Point.Name;
+			(byte r, byte g, byte b) = RouteColours.Rgb(target.Colour);
+			IBrush accent = new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
+			_bar.BorderBrush = accent;
+			_notes.BorderBrush = accent;
+			_fix.Foreground = accent;
+			_plate.Content = PacePlate.Create(turn?.Call, turn?.AngleDeg ?? 0.0, 64.0);
+			_notes.IsVisible = showNotes;
+			if (showNotes)
+			{
+				_head.Children.Clear();
+				_head.Children.Add(new TextBlock { Text = "NEXT", Foreground = accent, FontSize = 11.0, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center });
+				Control icon = RouteIconControl.Create(RouteIcons.Find(target.Icon), accent, IconEdge, 20.0);
+				icon.VerticalAlignment = VerticalAlignment.Center;
+				_head.Children.Add(icon);
+				_head.Children.Add(new TextBlock { Text = target.Point.Name, Foreground = LabelBrush, FontSize = 14.0, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+				_head.Children.Add(_fix);
+				_note.Text = noteNow ? target.Note : "";
+				_note.IsVisible = noteNow;
+				_then.Text = (next.Then != null) ? ("then " + next.Then.Point.Name) : "";
+				_then.IsVisible = next.Then != null;
+			}
 		}
+		_fix.Text = fix;
 		_distance.Text = (km is double d) ? RouteFormat.ShortDistance(d) : "";
+	}
+
+	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+	{
+		base.OnPropertyChanged(change);
+		if (change.Property == ClientSizeProperty)
+		{
+			Recentre();
+		}
+	}
+
+	private void Recentre()
+	{
+		if (_centreX is not double centre || WidthPixels <= 0.0)
+		{
+			return;
+		}
+		PixelPoint at = new PixelPoint((int)Math.Round(centre - WidthPixels / 2.0), (int)Math.Round(_top));
+		if (at != Position)
+		{
+			_placing = true;
+			try
+			{
+				Position = at;
+			}
+			finally
+			{
+				_placing = false;
+			}
+		}
+	}
+
+	private void RaiseMoved()
+	{
+		if (_centreX is double centre)
+		{
+			Moved?.Invoke(new PixelPoint((int)Math.Round(centre), (int)Math.Round(_top)), PanelScale);
+		}
 	}
 }

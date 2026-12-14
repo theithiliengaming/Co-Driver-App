@@ -47,7 +47,7 @@ public sealed class RouteStore
 	/// <summary>The turn arrow panel (which way to the next point) is shown while a route is followed.</summary>
 	public bool TurnShown { get; private set; } = true;
 
-	/// <summary>Where the turn arrow panel sits on screen (pixels), or null for top centre of the game.</summary>
+	/// <summary>Where the route bar (notes + turn card) sits: its centre X and top Y on screen (pixels), or null for top centre of the game.</summary>
 	public (int X, int Y)? TurnPosition { get; private set; }
 
 	/// <summary>Size of the turn arrow panel (0.5 to 3).</summary>
@@ -346,7 +346,7 @@ public sealed class RouteStore
 				FocusKm = Math.Clamp(km, 0.5, 50.0);
 			ShortLabels = root.TryGetProperty("shortLabels", out var sl) && sl.ValueKind == JsonValueKind.True;
 			TurnShown = !root.TryGetProperty("turnShown", out var ts) || ts.ValueKind != JsonValueKind.False;
-			if (root.TryGetProperty("turnX", out var tx) && tx.TryGetInt32(out var x) && root.TryGetProperty("turnY", out var ty) && ty.TryGetInt32(out var y))
+			if (root.TryGetProperty("barCentreX", out var tx) && tx.TryGetInt32(out var x) && root.TryGetProperty("barTop", out var ty) && ty.TryGetInt32(out var y))
 				TurnPosition = (x, y);
 			if (root.TryGetProperty("turnScale", out var tsc) && tsc.TryGetDouble(out var scale) && double.IsFinite(scale))
 				TurnScale = Math.Clamp(scale, 0.5, 3.0);
@@ -381,8 +381,8 @@ public sealed class RouteStore
 				w.WriteBoolean("turnShown", TurnShown);
 				if (TurnPosition is { } turnAt)
 				{
-					w.WriteNumber("turnX", turnAt.X);
-					w.WriteNumber("turnY", turnAt.Y);
+					w.WriteNumber("barCentreX", turnAt.X);
+					w.WriteNumber("barTop", turnAt.Y);
 				}
 				w.WriteNumber("turnScale", TurnScale);
 				w.WriteString("turnKey", TurnKey);
