@@ -248,12 +248,13 @@ public class MainWindow : Window
 		}
 		NavMapSettings settings = shell.Routes.NavMap;
 		GameWindowState game = shell.GameRect;
-		NavMapFrame frame = settings.Shown && game.Found ? BuildNavMapFrame(shell.Nav, settings) : null;
-		if (frame == null)
+		// Shown whenever it is switched on and the game is found; when something is missing it says so on the map.
+		if (!settings.Shown || !game.Found)
 		{
 			_navMap?.Hide();
 			return;
 		}
+		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn);
 		if (_navMap == null)
 		{
 			_navMap = new NavMapWindow();
@@ -274,19 +275,29 @@ public class MainWindow : Window
 		_navMap.Draw(frame);
 	}
 
-	/// <summary>Everything the Nav Map draws, turned heading-up around the racer; null when there is no position or heading yet.</summary>
-	internal static NavMapFrame? BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings)
+	/// <summary>
+	/// Everything the Nav Map draws, turned heading-up around the racer. With no position yet, or nothing on this body,
+	/// the frame carries a message instead; with no heading yet it is drawn north-up.
+	/// </summary>
+	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn)
 	{
-		if (nav.HereLocal is not Vec3 here || nav.MapHeadingDeg is not double heading || string.IsNullOrEmpty(nav.HereContainer))
+		double rangeNow = settings.AutoZoom ? NavMapSettings.AutoRange(nav.RouteNext?.Km) : settings.RangeKm;
+		if (!navigationOn)
 		{
-			return null;
+			return NavMapFrame.Message(rangeNow, settings.AutoZoom, "Navigation is off - choose a track on SETUP");
 		}
+		if (nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(nav.HereContainer))
+		{
+			return NavMapFrame.Message(rangeNow, settings.AutoZoom, "No position on a moon or planet yet");
+		}
+		bool northUp = nav.MapHeadingDeg is not double;
+		double heading = nav.MapHeadingDeg ?? 0.0;
 		string nextId = nav.RouteNext?.Target.Point.Id;
 		System.Collections.Generic.HashSet<string> tied = nav.RouteObstacles.Select(((RouteTarget Target, double? Km) o) => o.Target.Point.Id).ToHashSet(StringComparer.Ordinal);
 		System.Collections.Generic.List<NavMapMark> marks = new System.Collections.Generic.List<NavMapMark>();
 		foreach (NavTargetViewModel t in nav.Targets)
 		{
-			if (t.Point.Frame != NavFrame.Local || t.Point.Container != nav.HereContainer || (t.Route == null && !settings.TrackPoints))
+			if (t.Point.Frame != NavFrame.Local || !string.Equals(t.Point.Container, nav.HereContainer, StringComparison.OrdinalIgnoreCase) || (t.Route == null && !settings.TrackPoints))
 			{
 				continue;
 			}
@@ -294,13 +305,9 @@ public class MainWindow : Window
 			(double right, double ahead) = NavMapProjection.HeadingUp(east, north, heading);
 			marks.Add(new NavMapMark(t.Point.Id, t.Point.Name, t.Route?.Icon ?? "", t.Route?.Colour ?? "#7FE3FF", right, ahead, t.Opacity, t.IsNext, t.Route?.Waypoint ?? false, t.Screen?.OnScreen == true, t.Route != null, t.Route?.Order ?? 0, tied.Contains(t.Point.Id)));
 		}
-		if (marks.Count == 0)
-		{
-			return null;
-		}
 		double? nextKm = nav.RouteNext?.Km;
-		double range = settings.AutoZoom ? NavMapSettings.AutoRange(nextKm) : settings.RangeKm;
-		return new NavMapFrame(range, settings.AutoZoom, heading, marks, nextId, nextKm);
+		string message = (marks.Count == 0) ? ("No route or track points on " + nav.HereContainer) : (northUp ? "North up - drive a little to turn it heading-up" : null);
+		return new NavMapFrame(rangeNow, settings.AutoZoom, heading, marks, nextId, nextKm) { Note = message, NorthUp = northUp };
 	}
 
 	/// <summary>The route bar is showing the next route point (its Notes or Turn panel).</summary>

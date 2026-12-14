@@ -144,7 +144,8 @@ public sealed class NavMapHeading
 {
 	public const double MinTravelMetres = 8.0;
 
-	public const double HistorySeconds = 3.0;
+	/// <summary>How far back travel is looked at (long enough for slow position readings).</summary>
+	public const double HistorySeconds = 8.0;
 
 	private readonly LinkedList<(Vec3 At, DateTime Utc)> _history = new();
 
@@ -166,8 +167,17 @@ public sealed class NavMapHeading
 			_history.RemoveFirst();
 		if (_history.Last == null || utc > _history.Last.Value.Utc)
 			_history.AddLast((here, utc));
-		var oldest = _history.First!.Value.At;
-		if (Vec.Distance(oldest, here) * 1000.0 >= MinTravelMetres)
+		// The newest earlier position at least MinTravelMetres away: recent travel, even when readings are slow.
+		Vec3? from = null;
+		for (var node = _history.Last?.Previous; node != null; node = node.Previous)
+		{
+			if (Vec.Distance(node.Value.At, here) * 1000.0 >= MinTravelMetres)
+			{
+				from = node.Value.At;
+				break;
+			}
+		}
+		if (from is Vec3 oldest)
 		{
 			HeadingDeg = NavMapProjection.BearingDeg(oldest, here);
 			FromTravel = true;

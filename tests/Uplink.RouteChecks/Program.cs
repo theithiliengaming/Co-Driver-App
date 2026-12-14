@@ -507,6 +507,13 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Check(hd.Update(eq, "D", mapT0, 45) == 45 && !hd.FromTravel, "standing still: the map follows the camera");
 	var moved = new Vec3(Rd * Math.Cos(0.02 / Rd), Rd * Math.Sin(0.02 / Rd), 0);   // 20 m east
 	Check(Math.Abs(hd.Update(moved, "D", mapT0.AddSeconds(1), 300)!.Value - 90) < 0.5 && hd.FromTravel, "moving: the map follows the direction of travel");
+	// Slow readings: a position every 3 s still gives a heading from travel.
+	var slow = new NavMapHeading();
+	var north20 = new Vec3(Rd * Math.Cos(0.02 / Rd), 0, Rd * Math.Sin(0.02 / Rd));
+	slow.Update(eq, "D", mapT0, null);
+	Check(slow.HeadingDeg == null, "no movement and no camera: no heading yet (the map is drawn north-up)");
+	Check(slow.Update(north20, "D", mapT0.AddSeconds(3), null) is double sh && Math.Abs(sh) < 0.5 && slow.FromTravel, "readings 3 s apart still give the direction of travel");
+	Check(slow.Update(north20, "D", mapT0.AddSeconds(20), null) is double kept && Math.Abs(kept) < 0.5, "standing still afterwards keeps the last heading");
 	double? cam = NavMapHeading.CameraHeading(eq, east1, -90);
 	Check(cam is double c1 && Math.Abs(c1 - 180) < 1e-6, "camera heading from a point's bearing and view angle");
 

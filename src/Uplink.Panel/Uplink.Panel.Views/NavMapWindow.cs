@@ -32,7 +32,16 @@ public sealed record NavMapMark(
 	bool TiedToNext);
 
 /// <summary>What the Nav Map draws this tick.</summary>
-public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, IReadOnlyList<NavMapMark> Marks, string? NextId, double? NextKm);
+public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, IReadOnlyList<NavMapMark> Marks, string? NextId, double? NextKm)
+{
+	/// <summary>Shown in the middle of the map: why it is empty, or that it is north-up until a heading is known.</summary>
+	public string? Note { get; init; }
+
+	/// <summary>No heading yet: drawn with north up.</summary>
+	public bool NorthUp { get; init; }
+
+	public static NavMapFrame Message(double rangeKm, bool auto, string note) => new NavMapFrame(rangeKm, auto, 0.0, Array.Empty<NavMapMark>(), null, null) { Note = note, NorthUp = true };
+}
 
 /// <summary>
 /// The Nav Map: a heading-up map of the route around the racer, over the game (Settings ▸ NAV MAP). Rounded square
@@ -317,7 +326,24 @@ public sealed class NavMapWindow : Window
 		double nX = s / 2.0 + nx * nr, nY = s / 2.0 + ny * nr;
 		_canvas.Children.Add(Shape(new Ellipse { Width = 20, Height = 20, Fill = Edge, Stroke = Ring, StrokeThickness = 1.0 }, nX - 10, nY - 10));
 		_canvas.Children.Add(Text("N", nX - 4.5, nY - 8.5, new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107)), 12.0, FontWeight.ExtraBold));
-		string range = frame.RangeKm.ToString("0.#", CultureInfo.InvariantCulture) + " km" + (frame.Auto ? " · auto" : "");
+		if (!string.IsNullOrEmpty(frame.Note))
+		{
+			TextBlock note = new TextBlock
+			{
+				Text = frame.Note,
+				Foreground = Label,
+				FontSize = 12.0,
+				FontWeight = FontWeight.SemiBold,
+				TextWrapping = TextWrapping.Wrap,
+				TextAlignment = TextAlignment.Center,
+				Width = s * 0.7
+			};
+			Border box = new Border { Background = Pill, CornerRadius = new CornerRadius(6.0), Padding = new Thickness(8.0, 5.0), Child = note };
+			Canvas.SetLeft(box, s * 0.15 - 8.0);
+			Canvas.SetTop(box, frame.Marks.Count == 0 ? s * 0.40 : s * 0.80);
+			_canvas.Children.Add(box);
+		}
+		string range = frame.RangeKm.ToString("0.#", CultureInfo.InvariantCulture) + " km" + (frame.Auto ? " · auto" : "") + (frame.NorthUp ? " · N-up" : "");
 		double rx = round ? s / 2.0 - 30 : s - 16 - range.Length * 7.2;
 		double ry = round ? s - 36 : 12;
 		_canvas.Children.Add(Text(range, rx, ry, Label, 12.0, FontWeight.Bold, Mono));
