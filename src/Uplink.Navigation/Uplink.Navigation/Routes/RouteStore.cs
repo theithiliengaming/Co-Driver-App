@@ -172,6 +172,88 @@ public sealed class RouteStore
 	}
 
 	/// <summary>Writes the layer's file (adding it to the store if new). Null problem on success.</summary>
+	/// <summary>
+	/// On (the default): every edit in My Routes is written to the route file at once. Off: edits change the route on
+	/// the HUD straight away but stay unsaved until Save route (or Discard changes).
+	/// </summary>
+	public bool AutoSave { get; private set; } = true;
+
+	private readonly HashSet<Guid> _unsaved = new();
+
+	/// <summary>Raised when a route gains or loses unsaved edits.</summary>
+	public event Action? UnsavedChanged;
+
+	public bool HasUnsaved(Guid id)
+	{
+		lock (_gate)
+			return _unsaved.Contains(id);
+	}
+
+	public IReadOnlyList<RouteLayer> Unsaved
+	{
+		get
+		{
+			lock (_gate)
+				return _unsaved.Where(_layers.ContainsKey).Select(id => _layers[id]).ToList();
+		}
+	}
+
+	public void SetAutoSave(bool on)
+	{
+		lock (_gate)
+		{
+			AutoSave = on;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>An edit made in My Routes: saved at once with <see cref="AutoSave"/> on, otherwise kept as unsaved.</summary>
+	public bool Edited(RouteLayer layer, out string? problem)
+	{
+		if (AutoSave) return Save(layer, out problem);
+		lock (_gate)
+		{
+			_layers[layer.Id] = layer;
+			_unsaved.Add(layer.Id);
+			RebuildTargets();
+		}
+		problem = null;
+		UnsavedChanged?.Invoke();
+		Changed?.Invoke();
+		return true;
+	}
+
+	/// <summary>Drops a route's unsaved edits: reads it back from its file.</summary>
+	public bool Revert(Guid id, out string? problem)
+	{
+		var path = PathOf(id);
+		if (!File.Exists(path))
+		{
+			problem = "this route has never been saved, so there is nothing to go back to";
+			return false;
+		}
+		try
+		{
+			if (!RouteFile.TryRead(File.ReadAllBytes(path), out var layer, out problem) || layer == null) return false;
+			lock (_gate)
+			{
+				_layers[id] = layer;
+				_unsaved.Remove(id);
+				RebuildTargets();
+			}
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			problem = "could not read the route back: " + ex.Message;
+			return false;
+		}
+		problem = null;
+		UnsavedChanged?.Invoke();
+		Changed?.Invoke();
+		return true;
+	}
+
 	public bool Save(RouteLayer layer, out string? problem)
 	{
 		layer.Name = RouteLayer.Trimmed(layer.Name);
@@ -190,12 +272,15 @@ public sealed class RouteStore
 			problem = "could not save the route: " + ex.Message;
 			return false;
 		}
+		bool wasUnsaved;
 		lock (_gate)
 		{
 			_layers[layer.Id] = layer;
+			wasUnsaved = _unsaved.Remove(layer.Id);
 			RebuildTargets();
 		}
 		problem = null;
+		if (wasUnsaved) UnsavedChanged?.Invoke();
 		Changed?.Invoke();
 		return true;
 	}
@@ -215,6 +300,7 @@ public sealed class RouteStore
 		lock (_gate)
 		{
 			_layers.Remove(id);
+			_unsaved.Remove(id);
 			if (ActiveId == id) ActiveId = null;
 			WriteSettings();
 			RebuildTargets();
@@ -422,6 +508,7 @@ public sealed class RouteStore
 			NotesShown = !root.TryGetProperty("notesShown", out var ns) || ns.ValueKind != JsonValueKind.False;
 			BarShown = !root.TryGetProperty("barShown", out var bs) || bs.ValueKind != JsonValueKind.False;
 			PlaceShown = !root.TryGetProperty("placeShown", out var ps) || ps.ValueKind != JsonValueKind.False;
+			AutoSave = !root.TryGetProperty("autoSave", out var au) || au.ValueKind != JsonValueKind.False;
 			// (Older versions kept a dragged screen position, "barCentreX"/"barTop"; it is no longer used: the bar is placed against the game window.)
 			if (root.TryGetProperty("barAnchor", out var ba) && ba.ValueKind == JsonValueKind.String && Enum.TryParse<RouteBarAnchor>(ba.GetString(), ignoreCase: true, out var anchor))
 				BarAnchor = anchor;
@@ -488,6 +575,7 @@ public sealed class RouteStore
 				w.WriteBoolean("notesShown", NotesShown);
 				w.WriteBoolean("barShown", BarShown);
 				w.WriteBoolean("placeShown", PlaceShown);
+				w.WriteBoolean("autoSave", AutoSave);
 				w.WriteString("barAnchor", BarAnchor.ToString());
 				w.WriteNumber("barOffsetX", BarOffsetX);
 				w.WriteNumber("barPadTop", BarPadTop);

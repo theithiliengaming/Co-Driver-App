@@ -46,6 +46,11 @@ public sealed class RoutesWindow : Window
 
 	private bool _confirmDelete;
 
+	/// <summary>Text boxes typed in but not yet left: saved before a redraw, Save route or closing, so no typing is lost.</summary>
+	private readonly Dictionary<TextBox, Action<string>> _pending = new Dictionary<TextBox, Action<string>>();
+
+	private bool _closeConfirmed;
+
 	public RoutesWindow(RoutesViewModel vm)
 	{
 		_vm = vm;
@@ -74,6 +79,16 @@ public sealed class RoutesWindow : Window
 		Closed += (object? _, EventArgs _) =>
 		{
 			vm.Store.Changed -= OnStoreChanged;
+		};
+		Closing += (object? _, WindowClosingEventArgs e) =>
+		{
+			FlushPending();
+			if (_closeConfirmed || vm.Store.Unsaved.Count == 0)
+			{
+				return;
+			}
+			e.Cancel = true;
+			_ = AskBeforeClosingAsync();
 		};
 		Redraw();
 		if (vm.Store.LoadProblems.Count > 0)
@@ -191,6 +206,7 @@ public sealed class RoutesWindow : Window
 
 	private void Redraw()
 	{
+		FlushPending();
 		_building = true;
 		try
 		{
@@ -207,7 +223,7 @@ public sealed class RoutesWindow : Window
 				bool active = _vm.Store.ActiveId == layer.Id;
 				_routes.Items.Add(new TextBlock
 				{
-					Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count,
+					Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count + (_vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
 					FontWeight = (active ? FontWeight.DemiBold : FontWeight.Normal),
 					TextTrimming = TextTrimming.CharacterEllipsis
 				});
@@ -263,6 +279,7 @@ public sealed class RoutesWindow : Window
 			VerticalAlignment = VerticalAlignment.Center
 		});
 		_detail.Children.Add(top);
+		_detail.Children.Add(SaveRow(layer));
 		string warning = _vm.TrackWarning(layer);
 		if (warning.Length > 0)
 		{
@@ -283,6 +300,13 @@ public sealed class RoutesWindow : Window
 			layer.Shown = on;
 			_vm.Save(layer);
 		}));
+		CheckBox obstacles = Toggle("Obstacles are waypoints", layer.ObstaclesAreWaypoints, (bool on) =>
+		{
+			layer.ObstaclesAreWaypoints = on;
+			_vm.Save(layer);
+		});
+		ToolTip.SetTip(obstacles, "On: every point is a waypoint you drive to in order. Off: obstacles (cautions, hazards and terrain icons) are only markers - never the next point, never stepped to - and each shows with a waypoint or a series of waypoints you choose, exactly as bright as they are.");
+		switches.Children.Add(obstacles);
 		CheckBox markInto = Toggle("Mark key adds points to the overlay layer", _vm.Store.MarkIntoActive, (bool on) =>
 		{
 			_vm.Store.SetMarkIntoActive(on);
@@ -342,14 +366,17 @@ public sealed class RoutesWindow : Window
 			_detail.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
 			return;
 		}
-		_detail.Children.Add(Hint("Numbered in your order, which is how they are labelled on the overlay. While you drive, the next point is drawn bright with a ring, and its note (if it has one) shows at the top of the overlay from 1.5 km out. Changes save at once; the track's own points stay as they are."));
+		_detail.Children.Add(Hint("In driving order. On the game each point is labelled with its own name. While you drive, the next point is drawn bright with a ring, and the route bar's Notes panel shows its note from 1.5 km out. " + (_vm.Store.AutoSave ? "Changes save at once" : "Changes are kept until you press Save route") + "; the track's own points stay as they are." + (layer.ObstaclesAreWaypoints ? "" : " Obstacles are not waypoints: they are not numbered, and each shows with the waypoint(s) chosen under it.")));
+		int waypointNumber = 0;
 		for (int i = 0; i < layer.Points.Count; i++)
 		{
-			_detail.Children.Add(PointRow(layer, layer.Points[i], i));
+			RoutePoint p = layer.Points[i];
+			bool waypoint = RouteTies.IsWaypoint(layer, p);
+			_detail.Children.Add(PointRow(layer, p, i, waypoint ? ++waypointNumber : 0));
 		}
 	}
 
-	private Control PointRow(RouteLayer layer, RoutePoint point, int index)
+	private Control PointRow(RouteLayer layer, RoutePoint point, int index, int number)
 	{
 		Grid row = new Grid
 		{
@@ -359,7 +386,7 @@ public sealed class RoutesWindow : Window
 		int col = 0;
 		Place(row, new TextBlock
 		{
-			Text = (index + 1) + ".",
+			Text = (number > 0) ? (number + ".") : "–",
 			VerticalAlignment = VerticalAlignment.Center,
 			HorizontalAlignment = HorizontalAlignment.Right,
 			Margin = new Thickness(0.0, 0.0, 6.0, 0.0),
@@ -405,7 +432,7 @@ public sealed class RoutesWindow : Window
 		TextBox note = new TextBox
 		{
 			Text = point.Note,
-			Watermark = "note: shown at the top of the overlay as you come up to this point",
+			Watermark = "note: shown in the route bar's Notes panel as you come up to this point",
 			FontSize = 11.0,
 			MinHeight = 24.0
 		};
@@ -424,6 +451,10 @@ public sealed class RoutesWindow : Window
 		});
 		texts.Children.Add(name);
 		texts.Children.Add(note);
+		if (!RouteTies.IsWaypoint(layer, point))
+		{
+			texts.Children.Add(TieChoice(layer, point));
+		}
 		Place(row, texts, col++);
 		Place(row, IconChoice(layer, point), col++);
 		Place(row, ColourChoice(layer, point), col++);
@@ -782,10 +813,18 @@ public sealed class RoutesWindow : Window
 	/// <summary>Saves a text box's text when it loses focus or Enter is pressed.</summary>
 	private void Commit(TextBox box, Action<string> save)
 	{
+		box.TextChanged += (object? _, TextChangedEventArgs _) =>
+		{
+			if (!_building)
+			{
+				_pending[box] = save;
+			}
+		};
 		box.LostFocus += (object? _, RoutedEventArgs _) =>
 		{
 			if (!_building)
 			{
+				_pending.Remove(box);
 				save(box.Text ?? "");
 			}
 		};
@@ -794,8 +833,186 @@ public sealed class RoutesWindow : Window
 			if (e.Key == Key.Enter && !_building)
 			{
 				e.Handled = true;
+				_pending.Remove(box);
 				save(box.Text ?? "");
 			}
 		};
+	}
+
+	/// <summary>Saves what was typed in boxes not yet left (before a redraw, Save route, or closing).</summary>
+	private void FlushPending()
+	{
+		if (_pending.Count == 0 || _building)
+		{
+			return;
+		}
+		List<KeyValuePair<TextBox, Action<string>>> list = _pending.ToList();
+		_pending.Clear();
+		foreach (KeyValuePair<TextBox, Action<string>> item in list)
+		{
+			item.Value(item.Key.Text ?? "");
+		}
+	}
+
+	/// <summary>Save route, Discard changes, and the "Save edits automatically" switch.</summary>
+	private Control SaveRow(RouteLayer layer)
+	{
+		bool unsaved = _vm.Store.HasUnsaved(layer.Id);
+		StackPanel row = Row();
+		Button save = MakeButton("Save route", (object? _, RoutedEventArgs _) =>
+		{
+			FlushPending();
+			RouteLayer current = _vm.Store.Find(layer.Id) ?? layer;
+			_vm.SaveNow(current, out string message);
+			Say(message);
+		});
+		ToolTip.SetTip(save, "Writes this route, with every change, to its file now.");
+		if (unsaved)
+		{
+			save.Classes.Add("accent");
+		}
+		row.Children.Add(save);
+		Button discard = MakeButton("Discard changes", (object? _, RoutedEventArgs _) =>
+		{
+			_pending.Clear();
+			Say(_vm.Store.Revert(layer.Id, out string problem) ? ("changes to '" + layer.Name + "' discarded") : (problem ?? "could not discard"));
+		});
+		discard.IsEnabled = unsaved;
+		ToolTip.SetTip(discard, "Goes back to the route as it was last saved.");
+		row.Children.Add(discard);
+		CheckBox auto = Toggle("Save edits automatically", _vm.Store.AutoSave, (bool on) =>
+		{
+			_vm.Store.SetAutoSave(on);
+			if (on)
+			{
+				foreach (RouteLayer pending in _vm.Store.Unsaved)
+				{
+					_vm.Store.Save(pending, out _);
+				}
+			}
+		});
+		ToolTip.SetTip(auto, "On: every change is written to the route file at once. Off: changes show on the HUD straight away, but are only kept when you press Save route; closing My Routes asks first.");
+		row.Children.Add(auto);
+		row.Children.Add(new TextBlock
+		{
+			Text = unsaved ? "Unsaved changes" : "All changes saved",
+			Foreground = unsaved ? WarnBrush : DimBrush,
+			VerticalAlignment = VerticalAlignment.Center
+		});
+		return row;
+	}
+
+	/// <summary>For an obstacle that is not a waypoint: which waypoint, or series of waypoints, it shows with.</summary>
+	private Control TieChoice(RouteLayer layer, RoutePoint point)
+	{
+		List<RoutePoint> waypoints = RouteTies.Waypoints(layer);
+		RoutePoint auto = RouteTies.AutoFor(layer, point);
+		string Label(RoutePoint w) => (waypoints.IndexOf(w) + 1) + ". " + ((w.Name.Length > 0) ? w.Name : "(no name)");
+		ComboBox from = new ComboBox { MinWidth = 190.0, FontSize = 11.0 };
+		from.Items.Add(new ComboBoxItem { Content = (auto != null) ? ("next waypoint (" + Label(auto) + ")") : "next waypoint" });
+		foreach (RoutePoint w in waypoints)
+		{
+			from.Items.Add(new ComboBoxItem { Content = Label(w) });
+		}
+		int fromIndex = waypoints.FindIndex((RoutePoint w) => w.Id == point.TieFrom);
+		from.SelectedIndex = fromIndex + 1;
+		ComboBox to = new ComboBox { MinWidth = 150.0, FontSize = 11.0, IsEnabled = fromIndex >= 0 };
+		to.Items.Add(new ComboBoxItem { Content = "just that one" });
+		foreach (RoutePoint w in waypoints)
+		{
+			to.Items.Add(new ComboBoxItem { Content = "through " + Label(w) });
+		}
+		to.SelectedIndex = waypoints.FindIndex((RoutePoint w) => w.Id == point.TieTo) + 1;
+		from.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_building || from.SelectedIndex < 0)
+			{
+				return;
+			}
+			point.TieFrom = (from.SelectedIndex == 0) ? "" : waypoints[from.SelectedIndex - 1].Id;
+			if (point.TieFrom.Length == 0)
+			{
+				point.TieTo = "";
+			}
+			_vm.Save(layer);
+		};
+		to.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_building || to.SelectedIndex < 0)
+			{
+				return;
+			}
+			point.TieTo = (to.SelectedIndex == 0) ? "" : waypoints[to.SelectedIndex - 1].Id;
+			_vm.Save(layer);
+		};
+		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0 };
+		TextBlock lead = new TextBlock { Text = "Shows with", FontSize = 11.0, Foreground = DimBrush, VerticalAlignment = VerticalAlignment.Center };
+		ToolTip.SetTip(lead, "This obstacle is drawn exactly as bright as the brightest of these waypoints: bright while one of them is the next point or near, faint otherwise.");
+		row.Children.Add(lead);
+		row.Children.Add(from);
+		row.Children.Add(to);
+		return row;
+	}
+
+	/// <summary>Closing with unsaved routes: Save all, Discard, or keep editing.</summary>
+	private async Task AskBeforeClosingAsync()
+	{
+		IReadOnlyList<RouteLayer> unsaved = _vm.Store.Unsaved;
+		string names = string.Join(", ", unsaved.Select((RouteLayer l) => "'" + l.Name + "'"));
+		string choice = "keep";
+		Window ask = new Window
+		{
+			Title = "Unsaved route changes",
+			Width = 460.0,
+			SizeToContent = SizeToContent.Height,
+			CanResize = false,
+			WindowStartupLocation = WindowStartupLocation.CenterOwner
+		};
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, HorizontalAlignment = HorizontalAlignment.Right };
+		void Add(string text, string value, bool accent)
+		{
+			Button b = new Button { Content = text };
+			if (accent)
+			{
+				b.Classes.Add("accent");
+			}
+			b.Click += (object? _, RoutedEventArgs _) =>
+			{
+				choice = value;
+				ask.Close();
+			};
+			buttons.Children.Add(b);
+		}
+		Add("Save", "save", accent: true);
+		Add("Discard", "discard", accent: false);
+		Add("Keep editing", "keep", accent: false);
+		ask.Content = new StackPanel
+		{
+			Margin = new Thickness(16.0),
+			Spacing = 14.0,
+			Children =
+			{
+				(Control)new TextBlock { Text = "Save your changes to " + names + "?", TextWrapping = TextWrapping.Wrap },
+				(Control)buttons
+			}
+		};
+		await ask.ShowDialog(this);
+		if (choice == "keep")
+		{
+			return;
+		}
+		foreach (RouteLayer layer in unsaved)
+		{
+			if (choice == "save")
+			{
+				_vm.Store.Save(layer, out _);
+			}
+			else
+			{
+				_vm.Store.Revert(layer.Id, out _);
+			}
+		}
+		_closeConfirmed = true;
+		Close();
 	}
 }

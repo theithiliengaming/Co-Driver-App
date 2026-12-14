@@ -695,8 +695,9 @@ public sealed class NavigationViewModel : ObservableObject
 
 	private void UpdateRouteNext()
 	{
+		// Only waypoints are driven to in order; obstacles that are not waypoints are just drawn (see RouteTies).
 		List<(RouteTarget, double?)> ordered = (from t in Targets
-			where t.Route != null
+			where t.Route != null && t.Route.Waypoint
 			orderby t.Route.Order
 			select (t.Route, t.StraightKm)).ToList();
 		if (ordered.Count == 0)
@@ -720,13 +721,32 @@ public sealed class NavigationViewModel : ObservableObject
 		{
 			indexOf[ordered[i].Item1.Point.Id] = i;
 		}
+		Dictionary<string, double> waypointOpacity = new Dictionary<string, double>(StringComparer.Ordinal);
 		foreach (NavTargetViewModel target in Targets)
 		{
-			if (target.Route != null)
+			if (target.Route != null && target.Route.Waypoint)
 			{
 				target.IsNext = target.Point.Id == nextId;
 				int? stepsAhead = (nextIndex >= 0 && indexOf.TryGetValue(target.Point.Id, out int at) && at >= nextIndex) ? (at - nextIndex) : null;
 				target.Opacity = brightness.OpacityOf(focus, focusKm, stepsAhead, target.StraightKm, target.Route.Icon);
+				waypointOpacity[target.Point.Id] = target.Opacity;
+			}
+		}
+		foreach (NavTargetViewModel target in Targets)
+		{
+			if (target.Route != null && !target.Route.Waypoint)
+			{
+				// A tied obstacle is exactly as bright as the brightest waypoint it shows with.
+				target.IsNext = false;
+				double tied = -1.0;
+				foreach (string id in target.Route.ShowsWith)
+				{
+					if (waypointOpacity.TryGetValue(id, out double o) && o > tied)
+					{
+						tied = o;
+					}
+				}
+				target.Opacity = (tied >= 0.0) ? tied : brightness.OpacityOf(focus, focusKm, null, target.StraightKm, target.Route.Icon);
 			}
 		}
 		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);

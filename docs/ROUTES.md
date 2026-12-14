@@ -90,6 +90,23 @@ never changed, and timing still uses only the track's gates.
 
 A route made for another track, or on another moon, is not drawn. The window says so in amber.
 
+## Saving edits
+
+Every change in My Routes is written to the route file at once by default. Untick **Save edits automatically**
+(next to **Save route**) to keep changes until you press **Save route**. The HUD still shows them straight away.
+**Discard changes** goes back to the last saved version, and closing My Routes with unsaved routes asks
+Save / Discard / Keep editing. Text typed in a name or note box is kept even if you close the window without
+leaving the box first.
+
+## Obstacles that are not waypoints
+
+Untick **Obstacles are waypoints** on a route to make its obstacles (cautions, hazards and terrain icons) plain
+markers. They are never the next point, never stepped to by the route keys, and not numbered. Each one
+**shows with** a waypoint: by default the next waypoint after it in the list. Under the obstacle you can choose
+one waypoint, or a series ("2. Shubin" through "5. Ridge"). It is drawn exactly as bright as the brightest of
+those waypoints: bright while one of them is the next point (or near, or one of the next N), faint otherwise.
+The route file keeps this as `"obstaclesAreWaypoints": false` and `tieFrom` / `tieTo` point ids.
+
 ## Race position on the route bar
 
 During a live event the event server (Uplink Core) sends each connected racer their place in the field about once

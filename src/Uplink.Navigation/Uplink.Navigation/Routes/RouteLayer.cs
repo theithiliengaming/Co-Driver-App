@@ -24,6 +24,14 @@ public sealed class RoutePoint
 
 	public bool Shown { get; set; } = true;
 
+	/// <summary>
+	/// For an obstacle when the route's obstacles are not waypoints: the waypoint it shows with, or the first of a
+	/// series (<see cref="TieTo"/> the last). Empty: the next waypoint after it in the list. See <see cref="RouteTies"/>.
+	/// </summary>
+	public string TieFrom { get; set; } = "";
+
+	public string TieTo { get; set; } = "";
+
 	public double X { get; set; }
 
 	public double Y { get; set; }
@@ -61,6 +69,13 @@ public sealed class RouteLayer
 	/// <summary>Whether the whole layer is drawn.</summary>
 	public bool Shown { get; set; } = true;
 
+	/// <summary>
+	/// True (the default): every point is a waypoint you drive to in order. False: obstacles (cautions and terrain
+	/// icons) are only markers: never the next point, never stepped to, and drawn as bright as the waypoints they
+	/// are tied to.
+	/// </summary>
+	public bool ObstaclesAreWaypoints { get; set; } = true;
+
 	public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 
 	public List<RoutePoint> Points { get; } = new();
@@ -70,7 +85,7 @@ public sealed class RouteLayer
 		var fresh = new RouteLayer
 		{
 			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container,
-			Shown = Shown, UpdatedUtc = UpdatedUtc,
+			Shown = Shown, UpdatedUtc = UpdatedUtc, ObstaclesAreWaypoints = ObstaclesAreWaypoints,
 		};
 		fresh.Points.AddRange(Points.Select(p => p.Clone()));
 		return fresh;

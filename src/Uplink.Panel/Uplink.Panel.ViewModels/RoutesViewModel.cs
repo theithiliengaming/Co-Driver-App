@@ -137,12 +137,25 @@ public sealed class RoutesViewModel
 		return "added " + layer.Points.Count + ". " + point.Name + " to " + layer.Name;
 	}
 
+	/// <summary>An edit made in My Routes: saved at once, or kept as unsaved when "Save edits automatically" is off.</summary>
 	public void Save(RouteLayer layer)
 	{
-		if (!Store.Save(layer, out string problem))
+		if (!Store.Edited(layer, out string problem))
 		{
 			_report(problem ?? "could not save the route");
 		}
+	}
+
+	/// <summary>Save route: writes the route now, whatever the auto-save setting.</summary>
+	public bool SaveNow(RouteLayer layer, out string message)
+	{
+		if (!Store.Save(layer, out string problem))
+		{
+			message = problem ?? "could not save the route";
+			return false;
+		}
+		message = "'" + layer.Name + "' saved";
+		return true;
 	}
 
 	/// <summary>Empty when the layer goes with the track being navigated; otherwise why it is not drawn.</summary>
