@@ -432,7 +432,7 @@ public sealed class RoutesWindow : Window
 		TextBox note = new TextBox
 		{
 			Text = point.Note,
-			Watermark = "note: shown at the top of the overlay as you come up to this point",
+			Watermark = "note: shown in the route bar's Notes panel as you come up to this point",
 			FontSize = 11.0,
 			MinHeight = 24.0
 		};
