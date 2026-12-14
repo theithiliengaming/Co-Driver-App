@@ -233,7 +233,12 @@ public class MainWindow : Window
 		SyncTurn();
 	}
 
-	/// <summary>The turn arrow panel: shown while a route is followed and the panel is switched on (My Routes).</summary>
+	/// <summary>
+	/// The route bar (notes + turn card): shown while a route is followed and the turn panel is switched on
+	/// (My Routes). It then carries the notes too, so the overlay draws no banner of its own.
+	/// </summary>
+	private bool RouteBarShown { get; set; }
+
 	private void SyncTurn()
 	{
 		ShellViewModel shell = Shell;
@@ -245,6 +250,7 @@ public class MainWindow : Window
 		GameWindowState game = shell.GameRect;
 		if (!shell.Routes.TurnShown || next == null || !game.Found)
 		{
+			RouteBarShown = false;
 			_turn?.Hide();
 			return;
 		}
@@ -261,15 +267,24 @@ public class MainWindow : Window
 			};
 		}
 		_turn.SetClickThrough(shell.CurrentSettings.HudClickThrough);
-		double? km = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id)?.StraightKm;
-		_turn.Show(next, shell.Nav.RouteTurn, km);
+		NavTargetViewModel nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
+		bool showNotes = shell.Nav.RouteShortLabels || (next.Approaching && next.Target.Note.Length > 0);
+		_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", showNotes);
 		if (!_turn.IsVisible)
 		{
 			_turn.Show(this);
 			(int X, int Y)? at = shell.Routes.TurnPosition;
-			// First time: top of the game, just right of the centred notes banner (which is at most ~300 px either side of centre).
-			_turn.Position = at.HasValue ? new PixelPoint(at.Value.X, at.Value.Y) : new PixelPoint(game.X + game.Width / 2 + 320, game.Y + (int)(game.Height * 0.035));
+			// First time: centred at the top of the game, where the notes banner was.
+			if (at.HasValue)
+			{
+				_turn.PlaceAt(at.Value.X, at.Value.Y);
+			}
+			else
+			{
+				_turn.PlaceAt(game.X + game.Width / 2.0, game.Y + game.Height * 0.035);
+			}
 		}
+		RouteBarShown = true;
 	}
 
 	private void TitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -377,7 +392,8 @@ public class MainWindow : Window
 		}
 		_overlay.Opacity = shell.CurrentSettings.NavOverlayOpacity;
 		_overlay.Track(shell.GameRect);
-		_overlay.Draw(shell.Nav.Targets, shell.Nav.RouteNext, shell.Nav.RouteShortLabels);
+		// With the route bar showing, the notes are in the bar; the overlay draws the markers only.
+		_overlay.Draw(shell.Nav.Targets, RouteBarShown ? null : shell.Nav.RouteNext, shell.Nav.RouteShortLabels);
 	}
 
 	private void OnClosing(object? sender, WindowClosingEventArgs e)

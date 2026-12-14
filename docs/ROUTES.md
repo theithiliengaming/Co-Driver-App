@@ -40,18 +40,23 @@ never changed, and timing still uses only the track's gates.
      distance (`2·900m`) just above its icon, and faint points show only their number. The top
      banner then always shows the next point's name, distance, heading and climb, and adds the note
      from 1.5 km out. With short labels off, each marker has its name and details beside it.
-   * **Turn arrow panel** (My Routes ▸ *While driving* ▸ **Turn arrow panel**, or **Ctrl+Shift+F8**). This
-     is a small panel over the game, starting at the top just right of the notes banner. It shows an arrow for the rough way to the
-     next point as a rally **pace-note plate**: a tilted card (right cards lean right edge up, left cards are mirrored, the straight card is a trapezoid narrowing ahead) with a black arrow rising from a dot, bent as far
-     as the turn. That's a gentle curve for **30**, a firmer one for **60**, a square corner for **90** and
-     a hairpin (**Hp**) for **turn around**, with the number in the corner. The **colour gives the side**:
-     teal for left and orange for right, deeper as the turn gets sharper, and light grey for straight on.
-     Below the plate are the call (`60° L`), the distance and the point's name.
-     * While you move, it measures against your **direction of travel** over the last few seconds, so
-       free-look doesn't swing it. When standing still, it measures against where the camera looks.
-     * Calls change only 5° past a boundary, so they don't flicker.
-     * Drag the panel to move it, and use the **mouse wheel** over it to resize it. This works when the
-       Game HUD isn't click-through, like the Game HUD itself. Its place and size are remembered.
+   * **Route bar** (My Routes ▸ *While driving* ▸ **Turn arrow panel**, or **Ctrl+Shift+F8**). This is one
+     bar at the top of the game:
+     * **Notes on the left:** the next point's icon, number, name, distance, heading and climb. Its
+       **note** appears in large type from 1.5 km out, followed by "then …" for the point after it.
+     * **Turn card on the right**, behind a divider. This is a rally **pace-note card** for the rough way to
+       the next point, with the distance below it. A gentle curve means **30**, a firmer one **60**, a square
+       corner **90**, and a hairpin (**Hp**) means turn around, with the number in the corner. The
+       **colour gives the side**: teal for left and orange for right, deeper as the turn gets sharper.
+       Straight on is a light grey trapezoid. Right cards lean right edge up, and left cards are mirrored.
+     * **Both halves are the same height**, under one coloured edge along the top in the next point's
+       colour. With no note to show, only the turn card is shown, and the bar keeps its centre.
+     * While you move, the turn is measured against your **direction of travel** over the last few seconds,
+       so free-look doesn't swing it. When standing still, it's measured against where the camera looks.
+       Calls change only 5° past a boundary, so they don't flicker.
+     * Drag the bar to move it, and use the **mouse wheel** over it to resize it. This works when the Game
+       HUD isn't click-through. Its place and size are remembered.
+     * With the turn panel off, the notes show on their own at the top, with the same coloured top edge.
    * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km
      out, in large type, like a co-driver's call. With full labels, a point without a note shows no banner. The
      navigation card in the app always shows the next point and its distance.

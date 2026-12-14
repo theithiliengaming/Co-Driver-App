@@ -407,7 +407,7 @@ public class NavOverlayWindow : Window
 			CornerRadius = new CornerRadius(4.0),
 			Padding = new Thickness(12.0, 5.0),
 			BorderBrush = brush,
-			BorderThickness = new Thickness(0.0, 0.0, 0.0, next.Approaching ? 3.0 : 1.0),
+			BorderThickness = new Thickness(0.0, next.Approaching ? 3.0 : 1.0, 0.0, 0.0),
 			Opacity = next.Approaching ? 1.0 : 0.85,
 			Child = body
 		};

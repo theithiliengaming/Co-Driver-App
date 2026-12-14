@@ -44,41 +44,45 @@ public static class RoutesPreview
 		};
 		scene.Show();
 		RouteLayer layer = new RouteLayer { Name = "Preview", Container = "OOC_Stanton_2b_Daymar" };
-		(string Name, string Icon, string Colour)[] points = new (string, string, string)[6]
+		(string Name, string Icon, string Colour, string Note)[] points = new (string, string, string, string)[6]
 		{
-			("Eager Flats", "checkpoint", "#A97BFF"),
-			("Rock garden", "caution-2", "#FF8A3D"),
-			("Canyon drop", "canyon", "#FF4D4D"),
-			("Ridge", "mountain", "#7FE3FF"),
-			("Missed turn", "hazard", "#FFB020"),
-			("Water crossing", "water", "#4D8BFF")
+			("Rock garden", "caution-2", "#FF8A3D", "Stay left of the big boulder - soft sand on the right"),
+			("Canyon drop", "canyon", "#FF4D4D", "Brake before the lip, drop in on the left"),
+			("Water crossing", "water", "#4D8BFF", ""),
+			("Eager Flats", "checkpoint", "#A97BFF", ""),
+			("Ridge", "mountain", "#7FE3FF", ""),
+			("Missed turn", "hazard", "#FFB020", "")
 		};
-		// One more panel: waiting for a direction (no reading yet).
-		foreach ((string Name, string Icon, string Colour) p in points)
+		foreach ((string Name, string Icon, string Colour, string Note) p in points)
 		{
-			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = p.Name, Icon = p.Icon, Colour = p.Colour });
+			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = p.Name, Icon = p.Icon, Colour = p.Colour, Note = p.Note });
 		}
 		IReadOnlyList<RouteTarget> targets = RouteTargets.From(layer);
-		TurnReading?[] turns = new TurnReading?[10]
+		// Two bars with notes, then cards on their own (no note): straight, 90 right, hairpin left, waiting.
+		(int Target, TurnReading? Turn, double Km, string Fix, bool Notes, int Then)[] bars = new (int, TurnReading?, double, string, bool, int)[6]
 		{
-			new TurnReading(TurnCall.Straight, 4.0, FromTravel: true),
-			new TurnReading(TurnCall.Left30, -25.0, FromTravel: true),
-			new TurnReading(TurnCall.Right30, 28.0, FromTravel: true),
-			new TurnReading(TurnCall.Left60, -63.0, FromTravel: true),
-			new TurnReading(TurnCall.Right60, 58.0, FromTravel: true),
-			new TurnReading(TurnCall.Left90, -95.0, FromTravel: true),
-			new TurnReading(TurnCall.Right90, 92.0, FromTravel: true),
-			new TurnReading(TurnCall.TurnAround, -170.0, FromTravel: true),
-			new TurnReading(TurnCall.TurnAround, 165.0, FromTravel: true),
-			null
+			(0, new TurnReading(TurnCall.Right30, 28.0, FromTravel: true), 0.85, "850 m  ·  034°  ·  -12 m", true, 1),
+			(1, new TurnReading(TurnCall.Left60, -63.0, FromTravel: true), 1.4, "1.4 km  ·  301°  ·  -60 m", true, 2),
+			(3, new TurnReading(TurnCall.Straight, 3.0, FromTravel: true), 2.4, "", false, -1),
+			(4, new TurnReading(TurnCall.Right90, 95.0, FromTravel: true), 0.6, "", false, -1),
+			(5, new TurnReading(TurnCall.TurnAround, -170.0, FromTravel: true), 1.1, "", false, -1),
+			(2, null, 5.0, "", false, -1)
 		};
-		double[] km = new double[10] { 2.4, 0.85, 1.6, 0.32, 3.1, 5.0, 0.6, 1.1, 0.25, 4.0 };
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < bars.Length; i++)
 		{
+			var bar = bars[i];
 			TurnWindow turn = new TurnWindow();
-			turn.Show(new RouteNext(targets[i % targets.Count], km[i], i + 1, 10, null, Approaching: false), turns[i], km[i]);
+			RouteTarget then = (bar.Then >= 0) ? targets[bar.Then] : null;
+			turn.Show(new RouteNext(targets[bar.Target], bar.Km, bar.Target + 1, targets.Count, then, Approaching: true), bar.Turn, bar.Km, bar.Fix, bar.Notes);
 			turn.Show(scene);
-			turn.Position = new PixelPoint(30 + (i % 5) * 190, 30 + (i / 5) * 230);
+			if (i < 2)
+			{
+				turn.PlaceAt(510.0, 30 + i * 150);
+			}
+			else
+			{
+				turn.PlaceAt(150 + (i - 2) * 240, 330.0);
+			}
 		}
 	}
 
