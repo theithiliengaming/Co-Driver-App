@@ -47,6 +47,9 @@ public sealed class RouteStore
 	/// <summary>The turn arrow panel (which way to the next point) is shown while a route is followed.</summary>
 	public bool TurnShown { get; private set; } = true;
 
+	/// <summary>The race position section (place in the field, from the server during a live event) on the left of the route bar.</summary>
+	public bool PlaceShown { get; private set; } = true;
+
 	/// <summary>Where the route bar (notes + turn card) sits: its centre X and top Y on screen (pixels), or null for top centre of the game.</summary>
 	public (int X, int Y)? TurnPosition { get; private set; }
 
@@ -249,6 +252,16 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	public void SetPlace(bool shown)
+	{
+		lock (_gate)
+		{
+			PlaceShown = shown;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
 	public void SetTurn(bool shown)
 	{
 		lock (_gate)
@@ -346,6 +359,7 @@ public sealed class RouteStore
 				FocusKm = Math.Clamp(km, 0.5, 50.0);
 			ShortLabels = root.TryGetProperty("shortLabels", out var sl) && sl.ValueKind == JsonValueKind.True;
 			TurnShown = !root.TryGetProperty("turnShown", out var ts) || ts.ValueKind != JsonValueKind.False;
+			PlaceShown = !root.TryGetProperty("placeShown", out var ps) || ps.ValueKind != JsonValueKind.False;
 			if (root.TryGetProperty("barCentreX", out var tx) && tx.TryGetInt32(out var x) && root.TryGetProperty("barTop", out var ty) && ty.TryGetInt32(out var y))
 				TurnPosition = (x, y);
 			if (root.TryGetProperty("turnScale", out var tsc) && tsc.TryGetDouble(out var scale) && double.IsFinite(scale))
@@ -379,6 +393,7 @@ public sealed class RouteStore
 				w.WriteNumber("focusKm", FocusKm);
 				w.WriteBoolean("shortLabels", ShortLabels);
 				w.WriteBoolean("turnShown", TurnShown);
+				w.WriteBoolean("placeShown", PlaceShown);
 				if (TurnPosition is { } turnAt)
 				{
 					w.WriteNumber("barCentreX", turnAt.X);

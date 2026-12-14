@@ -97,6 +97,8 @@ public sealed class BroadcastService(CoreHub hub, CoreOptions options, ILogger<B
 		{
 			var snapshot = hub.Broadcast(id);
 			if (snapshot == null || snapshot.Status == "Draft") continue;
+			try { hub.SendPlaces(snapshot); }
+			catch (Exception ex) { log.LogWarning(ex, "sending places failed"); }
 			lock (_gate)
 			{
 				if (!_feeds.TryGetValue(id, out var feed)) _feeds[id] = feed = new Feed();

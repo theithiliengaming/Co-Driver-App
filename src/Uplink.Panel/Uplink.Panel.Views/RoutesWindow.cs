@@ -156,6 +156,17 @@ public sealed class RoutesWindow : Window
 			_vm.Store.SetTurn(turn.IsChecked == true);
 		};
 		left.Children.Add(turn);
+		CheckBox place = new CheckBox
+		{
+			Content = "Race position",
+			IsChecked = _vm.Store.PlaceShown
+		};
+		ToolTip.SetTip(place, "During a live event: your place in the field (P2 / 9), your gap and who it is to, on the left of the route bar. It comes from the event server about once a second, and shows even without a route.");
+		place.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			_vm.Store.SetPlace(place.IsChecked == true);
+		};
+		left.Children.Add(place);
 		Grid turnKeyRow = new Grid
 		{
 			ColumnDefinitions = new ColumnDefinitions("100,*")

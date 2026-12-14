@@ -24,6 +24,12 @@ public static class Topics
 		return "racer/" + uuid + "/posgap";
 	}
 
+	/// <summary>The Core to one racer, about once a second during a live event: their place in the field.</summary>
+	public static string Place(string uuid)
+	{
+		return "racer/" + uuid + "/place";
+	}
+
 	public static string Ready(string uuid)
 	{
 		return "racer/" + uuid + "/ready";
