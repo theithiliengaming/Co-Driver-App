@@ -145,6 +145,47 @@ public sealed class RoutesWindow : Window
 			_vm.Store.SetShortLabels(shortLabels.IsChecked == true);
 		};
 		left.Children.Add(shortLabels);
+		CheckBox turn = new CheckBox
+		{
+			Content = "Turn arrow panel",
+			IsChecked = _vm.Store.TurnShown
+		};
+		ToolTip.SetTip(turn, "A small panel over the game that points the rough way to the next point (straight, 30°, 60°, 90° left or right, turn around) with the distance. Drag it to move it; mouse wheel over it to resize it (when the Game HUD is not click-through).");
+		turn.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			_vm.Store.SetTurn(turn.IsChecked == true);
+		};
+		left.Children.Add(turn);
+		Grid turnKeyRow = new Grid
+		{
+			ColumnDefinitions = new ColumnDefinitions("100,*")
+		};
+		Place(turnKeyRow, new TextBlock
+		{
+			Text = "Show/hide key",
+			VerticalAlignment = VerticalAlignment.Center,
+			FontSize = 12.0
+		}, 0);
+		TextBox turnKey = new TextBox
+		{
+			Text = _vm.Store.TurnKey,
+			Watermark = "none",
+			FontSize = 12.0
+		};
+		Commit(turnKey, (string text) =>
+		{
+			if (_vm.Store.SetTurnKey(text, out string problem))
+			{
+				turnKey.Text = _vm.Store.TurnKey;
+				Say("turn arrow key: " + ((turnKey.Text.Length > 0) ? turnKey.Text : "none"));
+			}
+			else
+			{
+				Say("turn arrow key not changed: " + problem);
+			}
+		});
+		Place(turnKeyRow, turnKey, 1);
+		left.Children.Add(turnKeyRow);
 		left.Children.Add(Hint("Step the NEXT point by hand (it also moves on by itself as you pass each point):"));
 		left.Children.Add(KeyBox("Next point", _vm.Store.NextKey, next: true));
 		left.Children.Add(KeyBox("Previous point", _vm.Store.PreviousKey, next: false));

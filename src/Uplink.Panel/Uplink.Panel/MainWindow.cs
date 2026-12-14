@@ -1,4 +1,6 @@
 using System;
+using Uplink.Navigation;
+using Uplink.Capture;
 using System.CodeDom.Compiler;
 using System.Collections;
 using System.ComponentModel;
@@ -182,6 +184,8 @@ public class MainWindow : Window
 
 	private NavOverlayWindow? _overlay;
 
+	private TurnWindow? _turn;
+
 	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
 	internal Grid TitleBar;
 
@@ -226,6 +230,45 @@ public class MainWindow : Window
 	{
 		Shell?.Refresh();
 		SyncNavOverlay();
+		SyncTurn();
+	}
+
+	/// <summary>The turn arrow panel: shown while a route is followed and the panel is switched on (My Routes).</summary>
+	private void SyncTurn()
+	{
+		ShellViewModel shell = Shell;
+		if (shell == null || !IsVisible)
+		{
+			return;
+		}
+		RouteNext next = shell.Nav.RouteNext;
+		GameWindowState game = shell.GameRect;
+		if (!shell.Routes.TurnShown || next == null || !game.Found)
+		{
+			_turn?.Hide();
+			return;
+		}
+		if (_turn == null)
+		{
+			_turn = new TurnWindow();
+			_turn.SetScale(shell.Routes.TurnScale);
+			_turn.Moved += (PixelPoint at, double scale) =>
+			{
+				if (_turn != null && _turn.IsVisible)
+				{
+					shell.Routes.RememberTurnPanel((at.X, at.Y), scale);
+				}
+			};
+		}
+		_turn.SetClickThrough(shell.CurrentSettings.HudClickThrough);
+		double? km = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id)?.StraightKm;
+		_turn.Show(next, shell.Nav.RouteTurn, km);
+		if (!_turn.IsVisible)
+		{
+			_turn.Show(this);
+			(int X, int Y)? at = shell.Routes.TurnPosition;
+			_turn.Position = at.HasValue ? new PixelPoint(at.Value.X, at.Value.Y) : new PixelPoint(game.X + game.Width / 2 - 70, game.Y + game.Height / 14);
+		}
 	}
 
 	private void TitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -342,7 +385,7 @@ public class MainWindow : Window
 		if (shell != null)
 		{
 			shell.RememberWindow(RememberedWindow.Main, WindowMemory.Take(this, shell.PlacementOf(RememberedWindow.Main)));
-			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay).ToList())
+			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn).ToList())
 			{
 				item.Close();
 			}

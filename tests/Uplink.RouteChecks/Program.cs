@@ -193,6 +193,13 @@ keyAgain.SetShortLabels(true);
 var keyThird = new RouteStore(keyFolder);
 keyThird.Load();
 Check(keyThird.ShortLabels, "the short-labels choice is remembered");
+Check(keyThird.TurnShown && keyThird.TurnScale == 1.0 && keyThird.TurnPosition == null && keyThird.TurnKey == "Ctrl+Shift+F8", "turn panel defaults: shown, size 1, top centre, Ctrl+Shift+F8");
+keyThird.SetTurn(false);
+keyThird.RememberTurnPanel((1200, 80), 1.5);
+Check(!keyThird.SetTurnKey("Alt+N", out _), "the turn panel key cannot be a route step key");
+var keyFourth = new RouteStore(keyFolder);
+keyFourth.Load();
+Check(!keyFourth.TurnShown && keyFourth.TurnPosition == (1200, 80) && keyFourth.TurnScale == 1.5, "turn panel on/off, place and size are remembered");
 Directory.Delete(keyFolder, recursive: true);
 
 // Importing saved places (e.g. PathFinder's nav-points.json)
@@ -271,6 +278,29 @@ jump.Start();
 jump.Feed(Fly(0, 0));
 jump.Feed(Fly(50, 1));
 Check(jump.FlownKm == 0 && jump.Points.Count == 1, "a jump of tens of km between samples is not counted as flown");
+
+// Turn arrow
+// On top of a body of radius 300 km: up is +Z, driving towards +Y; with the camera's axes (x right, y forward, z up) +X is right.
+var top = new Vec3(0, 0, 300);
+Check(Math.Abs(TurnGuide.RightAngle(top, new Vec3(0, 1, 0), new Vec3(1, 1, 0))!.Value - 45) < 1e-6, "a point ahead and to the right is +45° (right)");
+Check(Math.Abs(TurnGuide.RightAngle(top, new Vec3(0, 1, 0), new Vec3(-1, 0, 0))!.Value + 90) < 1e-6, "a point to the left is -90°");
+Check(Math.Abs(Math.Abs(TurnGuide.RightAngle(top, new Vec3(0, 1, 0), new Vec3(0, -1, 0))!.Value) - 180) < 1e-6, "a point behind is 180°");
+Check(Math.Abs(TurnGuide.RightAngle(top, new Vec3(0, 1, 0.5), new Vec3(0, 3, -2))!.Value) < 1e-6, "climbing or descending does not count as turning");
+Check(TurnGuide.Classify(5) == TurnCall.Straight && TurnGuide.Classify(-30) == TurnCall.Left30 && TurnGuide.Classify(62) == TurnCall.Right60
+	&& TurnGuide.Classify(-100) == TurnCall.Left90 && TurnGuide.Classify(150) == TurnCall.TurnAround, "angles sort into straight, 30, 60, 90, turn around");
+var guide = new TurnGuide();
+var gt = t0;
+TurnReading? Step(double x, double y, double tx, double ty, double? view = null) { gt = gt.AddSeconds(0.5); return guide.Update(new Vec3(x, y, 300), Daymar, gt, new Vec3(tx, ty, 300), view); }
+Check(Step(0, 0, 1, 1, view: -20) is { FromTravel: false, Call: TurnCall.Left30 }, "standing still, the camera's angle is used");
+Step(0, 0.01, 1, 1);
+var moving = Step(0, 0.02, 1, 1);
+Check(moving is { FromTravel: true, Call: TurnCall.Right30 or TurnCall.Right60 }, "moving, the direction of travel is used (target ahead right)");
+var hyst = new TurnGuide();
+var ht = t0;
+TurnReading? HStep(double rightDeg) { ht = ht.AddSeconds(1); return hyst.Update(new Vec3(0, 0, 300), Daymar, ht, new Vec3(0, 1, 300), rightDeg); }
+HStep(10);
+Check(HStep(17)?.Call == TurnCall.Straight && HStep(22)?.Call == TurnCall.Right30 && HStep(12)?.Call == TurnCall.Right30 && HStep(8)?.Call == TurnCall.Straight, "a call holds until the angle is 5° past the boundary");
+Check(TurnGuide.Describe(TurnCall.Left60) == (-60, "60° L") && TurnGuide.Describe(TurnCall.TurnAround).Text == "TURN AROUND", "arrow angles and texts");
 
 // Short labels
 Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");

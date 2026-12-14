@@ -44,6 +44,18 @@ public sealed class RouteStore
 	/// </summary>
 	public bool ShortLabels { get; private set; }
 
+	/// <summary>The turn arrow panel (which way to the next point) is shown while a route is followed.</summary>
+	public bool TurnShown { get; private set; } = true;
+
+	/// <summary>Where the turn arrow panel sits on screen (pixels), or null for top centre of the game.</summary>
+	public (int X, int Y)? TurnPosition { get; private set; }
+
+	/// <summary>Size of the turn arrow panel (0.5 to 3).</summary>
+	public double TurnScale { get; private set; } = 1.0;
+
+	/// <summary>Hotkey that shows or hides the turn arrow panel. Empty: none.</summary>
+	public string TurnKey { get; private set; } = "Ctrl+Shift+F8";
+
 	/// <summary>Hotkey that moves the NEXT point on by one, e.g. "Ctrl+F11". Empty: none.</summary>
 	public string NextKey { get; private set; } = RouteHotkeys.DefaultNext;
 
@@ -237,6 +249,47 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	public void SetTurn(bool shown)
+	{
+		lock (_gate)
+		{
+			TurnShown = shown;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>Remembers where the turn panel was dragged and how big it is. No change event (it is only remembered).</summary>
+	public void RememberTurnPanel((int X, int Y)? position, double scale)
+	{
+		lock (_gate)
+		{
+			TurnPosition = position;
+			TurnScale = Math.Clamp(scale, 0.5, 3.0);
+			WriteSettings();
+		}
+	}
+
+	public bool SetTurnKey(string key, out string? problem)
+	{
+		if (!RouteHotkeys.TryNormalise(key, out var k, out problem))
+		{
+			return false;
+		}
+		if (k.Length > 0 && (k == NextKey || k == PreviousKey))
+		{
+			problem = "that key already steps the route";
+			return false;
+		}
+		lock (_gate)
+		{
+			TurnKey = k;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+		return true;
+	}
+
 	public void SetShortLabels(bool on)
 	{
 		lock (_gate)
@@ -292,6 +345,13 @@ public sealed class RouteStore
 			if (root.TryGetProperty("focusKm", out var fk) && fk.TryGetDouble(out var km) && double.IsFinite(km))
 				FocusKm = Math.Clamp(km, 0.5, 50.0);
 			ShortLabels = root.TryGetProperty("shortLabels", out var sl) && sl.ValueKind == JsonValueKind.True;
+			TurnShown = !root.TryGetProperty("turnShown", out var ts) || ts.ValueKind != JsonValueKind.False;
+			if (root.TryGetProperty("turnX", out var tx) && tx.TryGetInt32(out var x) && root.TryGetProperty("turnY", out var ty) && ty.TryGetInt32(out var y))
+				TurnPosition = (x, y);
+			if (root.TryGetProperty("turnScale", out var tsc) && tsc.TryGetDouble(out var scale) && double.IsFinite(scale))
+				TurnScale = Math.Clamp(scale, 0.5, 3.0);
+			if (root.TryGetProperty("turnKey", out var tk) && tk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(tk.GetString(), out var turnKey, out _))
+				TurnKey = turnKey;
 			if (root.TryGetProperty("nextKey", out var nk) && nk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(nk.GetString(), out var next, out _))
 				NextKey = next;
 			if (root.TryGetProperty("previousKey", out var pk) && pk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(pk.GetString(), out var previous, out _))
@@ -318,6 +378,14 @@ public sealed class RouteStore
 				w.WriteString("focus", Focus.ToString());
 				w.WriteNumber("focusKm", FocusKm);
 				w.WriteBoolean("shortLabels", ShortLabels);
+				w.WriteBoolean("turnShown", TurnShown);
+				if (TurnPosition is { } turnAt)
+				{
+					w.WriteNumber("turnX", turnAt.X);
+					w.WriteNumber("turnY", turnAt.Y);
+				}
+				w.WriteNumber("turnScale", TurnScale);
+				w.WriteString("turnKey", TurnKey);
 				w.WriteString("nextKey", NextKey);
 				w.WriteString("previousKey", PreviousKey);
 				w.WriteEndObject();
