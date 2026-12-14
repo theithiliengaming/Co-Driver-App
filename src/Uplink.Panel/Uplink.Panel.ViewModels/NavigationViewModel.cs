@@ -753,10 +753,10 @@ public sealed class NavigationViewModel : ObservableObject
 				target.Opacity = (tied >= 0.0) ? tied : brightness.OpacityOf(focus, focusKm, null, target.StraightKm, target.Route.Icon);
 			}
 		}
-		List<RouteTarget> tied = RouteTies.ObstaclesFor(from t in Targets
+		List<RouteTarget> tiedToNext = RouteTies.ObstaclesFor(from t in Targets
 			where t.Route != null
 			select t.Route, RouteNext?.Target.Point.Id);
-		RouteObstacles = tied.Select((RouteTarget o) => (o, Targets.FirstOrDefault((NavTargetViewModel t) => t.Route == o)?.StraightKm)).ToList();
+		RouteObstacles = tiedToNext.Select((RouteTarget o) => (o, Targets.FirstOrDefault((NavTargetViewModel t) => t.Route == o)?.StraightKm)).ToList();
 		RouteNextText = RouteNextLine(RouteNext, RouteFinished, Targets);
 	}
 
