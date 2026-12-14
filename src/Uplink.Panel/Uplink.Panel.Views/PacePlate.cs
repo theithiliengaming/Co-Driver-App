@@ -23,7 +23,13 @@ public static class PacePlate
 
 	public const string StraightColour = "#E6E4DE";
 
-	private const string Plate = "M7,6 L95,2 L97,93 L4,97 Z";
+	// Right plates lean with their right edge up, left plates are mirrored (the two open away from each other),
+	// and the straight plate is a trapezoid narrowing ahead like a road.
+	private const string RightPlate = "M5,9 L95,2 L96,91 L4,98 Z";
+
+	private const string LeftPlate = "M5,2 L95,9 L96,98 L4,91 Z";
+
+	private const string StraightPlate = "M18,5 L82,5 L97,96 L3,96 Z";
 
 	private static readonly IBrush Ink = new ImmutableSolidColorBrush(Color.FromRgb(5, 12, 13));
 
@@ -44,11 +50,12 @@ public static class PacePlate
 	{
 		bool left = call.HasValue && IsLeft(call.Value, angle);
 		(string Line, string Head, string Label, string Light, string Deep) shape = Shape(call, left);
+		string plate = (call is null or TurnCall.Straight) ? StraightPlate : (left ? LeftPlate : RightPlate);
 		Canvas canvas = new Canvas { Width = 100.0, Height = 100.0 };
-		canvas.Children.Add(new Path { Data = Geometry.Parse(Plate), Fill = Shadow, RenderTransform = new TranslateTransform(3.0, 4.0) });
+		canvas.Children.Add(new Path { Data = Geometry.Parse(plate), Fill = Shadow, RenderTransform = new TranslateTransform(3.0, 4.0) });
 		canvas.Children.Add(new Path
 		{
-			Data = Geometry.Parse(Plate),
+			Data = Geometry.Parse(plate),
 			Stroke = Ink,
 			StrokeThickness = 1.5,
 			Fill = new LinearGradientBrush
@@ -111,7 +118,7 @@ public static class PacePlate
 		return call switch
 		{
 			null => ("", "", "", "#8A8F91", "#5E6466"),
-			TurnCall.Straight => ("M52,84 C53,64 51,50 52,36", "M52,18 L63,38 L41,38 Z", "", "#FAF7EE", "#C7C4BA"),
+			TurnCall.Straight => ("M50,84 C50,66 50,50 50,36", "M50,18 L61,38 L39,38 Z", "", "#FAF7EE", "#C7C4BA"),
 			TurnCall.Right30 or TurnCall.Left30 => ("M48,84 C48,66 52,52 60,40", "M68,26 L68.7,45 L51.3,35 Z", "30", left ? "#A6F0F3" : "#FFC9A3", left ? "#5CE1E6" : "#FF914D"),
 			TurnCall.Right60 or TurnCall.Left60 => ("M46,84 C46,60 54,46 68,38", "M82,30 L73,46.7 L63,29.3 Z", "60", left ? "#5CE1E6" : "#FF914D", left ? "#20C3D6" : "#FF7A1A"),
 			TurnCall.Right90 or TurnCall.Left90 => ("M42,84 L42,46 Q42,36 52,36 L70,36", "M86,36 L70,47 L70,25 Z", "90", left ? "#20C3D6" : "#FF7A1A", left ? "#03A3B6" : "#E86600"),
