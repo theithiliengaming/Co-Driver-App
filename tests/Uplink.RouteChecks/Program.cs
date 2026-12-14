@@ -234,6 +234,44 @@ Check(fromPlaces.Points[0].Name == "Start gate" && fromPlaces.Points[1] is { Nam
 Check(RouteFromPlaces.AddTo(fromPlaces, placed.Where(p => p.Place.Id == "r1"), Daymar) == 1 && fromPlaces.Points.Select(p => p.Id).Distinct().Count() == 3, "adding more places to an existing route appends them");
 Check(SavedPointStore.TryRead(pfJson, out var readOnly, out _, out _) && readOnly.Count == 2, "a places file can be read without importing it");
 
+// Recording a route while flying it
+PositionSample Fly(double xKm, double secs, string container = Daymar) => new()
+{
+	TimestampUtc = t0.AddSeconds(secs), Global = new Vec3(1, 2, 3), Local = new Vec3(xKm, 0, 300), ContainerClassification = container,
+};
+var rec = new RouteRecorder { Mode = RecordEvery.Distance, EveryMetres = 500 };
+rec.Start();
+Check(rec.Feed(Fly(0, 0)) && rec.Points.Count == 1, "the first sample starts the route");
+for (var i = 1; i <= 40; i++) rec.Feed(Fly(i * 0.1, i)); // 4 km at 100 m a second
+Check(rec.Points.Count == 9 && Math.Abs(rec.FlownKm - 4.0) < 1e-6, "distance mode keeps a point every 500 m flown");
+Check(rec.Mark(Fly(4.05, 40.5), "Canyon entry") && rec.Points[^1] is { Marked: true, Name: "Canyon entry" }, "the mark key keeps a named point at once");
+rec.Pause();
+Check(!rec.Feed(Fly(9, 60)) && rec.State == RecorderState.Paused, "paused: samples are ignored");
+rec.Resume();
+rec.Feed(Fly(9.0, 61));
+rec.Feed(Fly(9.3, 64));
+Check(Math.Abs(rec.FlownKm - 4.35) < 1e-6, "the path flown while paused is not counted");
+Check(!rec.Feed(Fly(9.4, 65, "OOC_Stanton_2a_Cellin")) && rec.Problem!.Contains("Cellin"), "a sample on another moon is refused");
+Check(!rec.Feed(new PositionSample { TimestampUtc = t0.AddSeconds(66), Global = new Vec3(1, 2, 3) }) && rec.Problem!.Contains("r_DisplayInfo"), "a sample without a local position is refused");
+var before = rec.Points.Count;
+rec.Stop();
+Check(rec.State == RecorderState.Stopped && rec.Points.Count == before + 1, "stop keeps a last point where the ship is");
+var recorded = rec.ToLayer("Daymar flight", daymarId, "Daymar");
+Check(recorded.Container == Daymar && recorded.Points[0] is { Icon: "start", Name: "Start" } && recorded.Points[^1] is { Icon: "finish", Name: "Finish" }, "the recording becomes a route: Start ... Finish");
+Check(recorded.Points.Count(p => p.Icon == "checkpoint" && p.Name == "Canyon entry") == 1 && recorded.Points.Count(p => p.Icon == RouteIcons.Default) == recorded.Points.Count - 3, "marks are checkpoints, the rest numbered waypoints");
+Check(RouteFile.TryRead(RouteFile.Write(recorded), out var recBack, out _) && recBack!.Points.Count == recorded.Points.Count, "the recorded route saves as a normal route file");
+var timed = new RouteRecorder { Mode = RecordEvery.Time, EverySeconds = 10 };
+timed.Start();
+for (var i = 0; i <= 60; i++) timed.Feed(Fly(i * 0.05, i));
+Check(timed.Points.Count == 7, "time mode keeps a point every 10 s");
+for (var i = 61; i <= 120; i++) timed.Feed(Fly(3.0, i));
+Check(timed.Points.Count == 7, "time mode keeps nothing while the ship is parked");
+var jump = new RouteRecorder { EveryMetres = 500 };
+jump.Start();
+jump.Feed(Fly(0, 0));
+jump.Feed(Fly(50, 1));
+Check(jump.FlownKm == 0 && jump.Points.Count == 1, "a jump of tens of km between samples is not counted as flown");
+
 // Short labels
 Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
 Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");
