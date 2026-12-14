@@ -388,6 +388,59 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 		Check(RouteBarPlacement.BarLeft(a, RouteBarPlacement.OffsetFor(a, 1234, 0, 2560, 700), 0, 2560, 700) == 1234, $"dragging the bar keeps it lined up {a}");
 }
 
+
+// Obstacles that are not waypoints, and saving edits by hand.
+{
+	var tl = new RouteLayer { Name = "Ties", Container = "OOC_Stanton_2b_Daymar" };
+	RoutePoint P(string id, string icon) { var p = new RoutePoint { Id = id, Name = id, Icon = icon }; tl.Points.Add(p); return p; }
+	P("start", "start");
+	var rocks = P("rocks", "rocks");
+	P("w1", "waypoint");
+	var cliff = P("cliff", "cliff");
+	P("w2", "checkpoint");
+	P("w3", "waypoint");
+	var water = P("water", "water");
+	Check(RouteTies.IsWaypoint(tl, rocks), "by default obstacles are waypoints, as before");
+	Check(RouteTargets.From(tl).All(t => t.Waypoint), "by default every target is a waypoint");
+	tl.ObstaclesAreWaypoints = false;
+	Check(!RouteTies.IsWaypoint(tl, rocks) && RouteTies.Waypoints(tl).Select(p => p.Id).SequenceEqual(new[] { "start", "w1", "w2", "w3" }), "obstacles off: only the others are waypoints");
+	Check(RouteTies.ShowsWith(tl, rocks).Single().Id == "w1" && RouteTies.ShowsWith(tl, cliff).Single().Id == "w2", "an obstacle shows with the next waypoint after it by default");
+	Check(RouteTies.ShowsWith(tl, water).Single().Id == "w3", "an obstacle after the last waypoint shows with the last one");
+	cliff.TieFrom = "w3"; cliff.TieTo = "w1";
+	Check(RouteTies.ShowsWith(tl, cliff).Select(p => p.Id).SequenceEqual(new[] { "w1", "w2", "w3" }), "an obstacle can show with a series of waypoints (either way round)");
+	rocks.TieFrom = "start";
+	Check(RouteTies.ShowsWith(tl, rocks).Single().Id == "start", "or with one chosen waypoint");
+	water.TieFrom = "gone";
+	Check(RouteTies.ShowsWith(tl, water).Single().Id == "w3", "a tie to a deleted point falls back to the default");
+	var tt = RouteTargets.From(tl);
+	var cliffTarget = tt.Single(t => t.Name == "cliff");
+	Check(!cliffTarget.Waypoint && cliffTarget.ShowsWith.Count == 3 && cliffTarget.ShowsWith.All(id => tt.Any(t => t.Point.Id == id && t.Waypoint)), "targets carry which waypoints an obstacle shows with");
+	Check(RouteFile.TryRead(RouteFile.Write(tl), out var tback, out _) && tback != null && !tback.ObstaclesAreWaypoints
+		&& tback.Points.Single(p => p.Id == "cliff").TieFrom == "w3" && tback.Points.Single(p => p.Id == "cliff").TieTo == "w1", "the route file keeps the obstacle setting and ties");
+
+	var sf = Path.Combine(Path.GetTempPath(), "uplink-save-" + Guid.NewGuid().ToString("N"));
+	var ss = new RouteStore(sf);
+	ss.Load();
+	Check(ss.AutoSave, "edits save at once by default");
+	var sl = ss.Create("Saving", null, "", "OOC_Stanton_2b_Daymar");
+	ss.SetAutoSave(false);
+	sl.Name = "Renamed but not saved";
+	ss.Edited(sl, out _);
+	Check(ss.HasUnsaved(sl.Id) && ss.Unsaved.Count == 1, "with auto-save off an edit is kept as unsaved");
+	var sOther = new RouteStore(sf);
+	sOther.Load();
+	Check(sOther.All.Single().Name == "Saving" && !sOther.AutoSave, "an unsaved edit is not in the file yet; the auto-save choice is");
+	Check(ss.Revert(sl.Id, out _) && !ss.HasUnsaved(sl.Id) && ss.All.Single().Name == "Saving", "Discard changes reads the route back from its file");
+	var sAgain = ss.All.Single();
+	sAgain.Name = "Saved by hand";
+	ss.Edited(sAgain, out _);
+	Check(ss.Save(sAgain, out _) && !ss.HasUnsaved(sAgain.Id), "Save route writes it and clears unsaved");
+	var sThird = new RouteStore(sf);
+	sThird.Load();
+	Check(sThird.All.Single().Name == "Saved by hand", "the saved edit is in the file");
+	Directory.Delete(sf, true);
+}
+
 // Race position: the place each racer is sent by the server, and how the route bar words it.
 {
 	static Uplink.Protocol.PlaceRow Row(string key, string state, int? pos, int order, long[] splits, double? rem = null, long? gap = null) =>

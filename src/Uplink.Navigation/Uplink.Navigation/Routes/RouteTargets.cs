@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Uplink.Contracts;
 
 namespace Uplink.Navigation;
@@ -8,6 +9,12 @@ namespace Uplink.Navigation;
 /// <summary>A route point turned into something navigation can aim at, with how to draw it.</summary>
 public sealed record RouteTarget(NavPoint Point, string Icon, string Colour, int Order)
 {
+	/// <summary>False for an obstacle on a route whose obstacles are not waypoints: never the next point.</summary>
+	public bool Waypoint { get; init; } = true;
+
+	/// <summary>For a non-waypoint obstacle: the targets (Point.Id) of the waypoints it shows with.</summary>
+	public IReadOnlyList<string> ShowsWith { get; init; } = Array.Empty<string>();
+
 	/// <summary>The racer's note for this point, shown as they come up to it.</summary>
 	public string Note { get; init; } = "";
 
@@ -26,6 +33,7 @@ public static class RouteTargets
 	{
 		var list = new List<RouteTarget>();
 		if (!layer.Shown || layer.Container.Length == 0) return list;
+		string TargetId(RoutePoint p) => $"{Prefix}{layer.Id:N}:{p.Id}";
 		for (var i = 0; i < layer.Points.Count; i++)
 		{
 			var p = layer.Points[i];
@@ -35,7 +43,7 @@ public static class RouteTargets
 			var label = p.Name.Length > 0 ? p.Name : "Point " + order.ToString(CultureInfo.InvariantCulture);
 			list.Add(new RouteTarget(new NavPoint
 			{
-				Id = $"{Prefix}{layer.Id:N}:{p.Id}",
+				Id = TargetId(p),
 				Name = label,
 				Comment = layer.Name,
 				Kind = NavPointKind.Course,
@@ -48,7 +56,9 @@ public static class RouteTargets
 			}, p.Icon, p.Colour, order)
 			{
 				Note = p.Note,
-				Name = p.Name
+				Name = p.Name,
+				Waypoint = RouteTies.IsWaypoint(layer, p),
+				ShowsWith = RouteTies.IsWaypoint(layer, p) ? Array.Empty<string>() : RouteTies.ShowsWith(layer, p).Select(TargetId).ToList()
 			});
 		}
 		return list;

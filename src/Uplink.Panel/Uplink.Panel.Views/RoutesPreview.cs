@@ -498,6 +498,15 @@ public static class RoutesPreview
 		}
 		store.Save(layer, out string _);
 		store.SetActive(layer.Id);
+		// Obstacles not waypoints: the canyon shows with waypoints 1 through 2; then one unsaved edit, auto-save off.
+		store.SetAutoSave(true);
+		layer.ObstaclesAreWaypoints = false;
+		layer.Points[3].TieFrom = "p1";
+		layer.Points[3].TieTo = "p6";
+		store.Save(layer, out string _);
+		store.SetAutoSave(false);
+		layer.Points[5].Name = "Hard left at the ridge (edited)";
+		store.Edited(layer, out string _);
 		RoutesWindow window = new RoutesWindow(new RoutesViewModel(store, () => track, () => null, (string _) =>
 		{
 		}));

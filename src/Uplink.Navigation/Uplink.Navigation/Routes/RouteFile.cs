@@ -55,6 +55,7 @@ public static class RouteFile
 			w.WriteString("container", layer.Container);
 			w.WriteEndObject();
 			w.WriteBoolean("show", layer.Shown);
+			if (!layer.ObstaclesAreWaypoints) w.WriteBoolean("obstaclesAreWaypoints", false);
 			w.WriteString("updatedUtc", layer.UpdatedUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
 			w.WriteStartArray("points");
 			foreach (var p in layer.Points)
@@ -66,6 +67,8 @@ public static class RouteFile
 				w.WriteString("colour", p.Colour);
 				w.WriteBoolean("show", p.Shown);
 				if (p.Note.Length > 0) w.WriteString("note", p.Note);
+				if (p.TieFrom.Length > 0) w.WriteString("tieFrom", p.TieFrom);
+				if (p.TieTo.Length > 0) w.WriteString("tieTo", p.TieTo);
 				w.WriteStartArray("localKm");
 				w.WriteNumberValue(p.X);
 				w.WriteNumberValue(p.Y);
@@ -108,7 +111,7 @@ public static class RouteFile
 			var name = RouteLayer.Trimmed(Str(root, "name") ?? "");
 			if (name.Length == 0) return Fail("the route has no name", out problem);
 
-			var result = new RouteLayer { Id = id, Name = name, Shown = Bool(root, "show") ?? true };
+			var result = new RouteLayer { Id = id, Name = name, Shown = Bool(root, "show") ?? true, ObstaclesAreWaypoints = Bool(root, "obstaclesAreWaypoints") ?? true };
 			if (root.TryGetProperty("forMap", out var forMap) && forMap.ValueKind == JsonValueKind.Object)
 			{
 				if (Guid.TryParse(Str(forMap, "id"), out var mapId)) result.ForMapId = mapId;
@@ -151,6 +154,8 @@ public static class RouteFile
 						Icon = RouteIcons.IsKnown(icon) ? RouteIcons.Find(icon).Id : RouteIcons.Default,
 						Colour = RouteColours.Normalise(Str(e, "colour") ?? Str(e, "color")) ?? RouteColours.Default,
 						Shown = Bool(e, "show") ?? true,
+						TieFrom = Tie(Str(e, "tieFrom")),
+						TieTo = Tie(Str(e, "tieTo")),
 						X = xyz[0], Y = xyz[1], Z = xyz[2],
 					};
 					if (point.Note.Length > 500) point.Note = point.Note[..500];
@@ -165,6 +170,12 @@ public static class RouteFile
 			problem = null;
 			return true;
 		}
+	}
+
+	private static string Tie(string? id)
+	{
+		var t = (id ?? "").Trim();
+		return t.Length <= 40 ? t : "";
 	}
 
 	/// <summary>A file name for exporting: the route's name made safe, plus .route.json.</summary>

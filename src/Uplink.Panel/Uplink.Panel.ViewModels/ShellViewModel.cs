@@ -1372,6 +1372,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			return "every point of route '" + active.Name + "' is hidden";
 		}
+		if (!Routes.ActiveTargets.Any((RouteTarget t) => t.Waypoint))
+		{
+			return "route '" + active.Name + "' has only obstacles, which are not waypoints";
+		}
 		return "route '" + active.Name + "' is for another track or moon";
 	}
 
