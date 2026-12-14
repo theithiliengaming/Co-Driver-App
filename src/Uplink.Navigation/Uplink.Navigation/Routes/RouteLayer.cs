@@ -106,6 +106,22 @@ public sealed class RouteLayer
 		return true;
 	}
 
+	/// <summary>
+	/// Moves a point so it comes straight after <paramref name="afterId"/> ("" = to the start of the list).
+	/// False when either point is unknown or the point would move after itself.
+	/// </summary>
+	public bool MoveAfter(string pointId, string afterId)
+	{
+		int from = IndexOf(pointId);
+		if (from < 0 || pointId == afterId) return false;
+		if (afterId.Length > 0 && IndexOf(afterId) < 0) return false;
+		var point = Points[from];
+		Points.RemoveAt(from);
+		int to = afterId.Length == 0 ? 0 : IndexOf(afterId) + 1;
+		Points.Insert(to, point);
+		return true;
+	}
+
 	public bool Remove(string pointId) => Points.RemoveAll(p => p.Id == pointId) > 0;
 
 	public string NewPointId()

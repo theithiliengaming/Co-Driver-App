@@ -325,6 +325,7 @@ public sealed class RoutesWindow : Window
 		{
 			Say(_vm.MarkInto(layer, newName.Text));
 		}));
+		actions.Children.Add(InsertChoice(layer));
 		actions.Children.Add(MakeButton("Add places…", (object? _, RoutedEventArgs _) =>
 		{
 			OpenFromPlaces(layer);
@@ -451,6 +452,7 @@ public sealed class RoutesWindow : Window
 		});
 		texts.Children.Add(name);
 		texts.Children.Add(note);
+		texts.Children.Add(MoveAfterChoice(layer, point, index));
 		if (!RouteTies.IsWaypoint(layer, point))
 		{
 			texts.Children.Add(TieChoice(layer, point));
@@ -900,6 +902,89 @@ public sealed class RoutesWindow : Window
 			VerticalAlignment = VerticalAlignment.Center
 		});
 		return row;
+	}
+
+	/// <summary>Label for a point in the order menus: its place in the list and name.</summary>
+	private static string OrderLabel(RouteLayer layer, RoutePoint p) => (layer.IndexOf(p.Id) + 1) + ". " + ((p.Name.Length > 0) ? p.Name : "(no name)");
+
+	/// <summary>
+	/// "New points go": where the next marked point is put in the list (mark key and Mark here now) - at the end,
+	/// at the start, or after a chosen point. After each mark it moves on to the new point.
+	/// </summary>
+	private Control InsertChoice(RouteLayer layer)
+	{
+		string? after = _vm.Store.InsertAfter(layer.Id);
+		ComboBox box = new ComboBox { MinWidth = 210.0, VerticalAlignment = VerticalAlignment.Center };
+		List<string?> values = new List<string?> { null, "" };
+		box.Items.Add(new ComboBoxItem { Content = "New points go at the end" });
+		box.Items.Add(new ComboBoxItem { Content = "New points go at the start" });
+		foreach (RoutePoint p in layer.Points)
+		{
+			values.Add(p.Id);
+			box.Items.Add(new ComboBoxItem { Content = "New points go after " + OrderLabel(layer, p) });
+		}
+		box.SelectedIndex = Math.Max(0, values.IndexOf(after));
+		ToolTip.SetTip(box, "Where the next point you mark goes in the list (mark key or Mark here now). After each mark it moves on to the new point, so several marks in a row stay in order. Back to the end when Uplink restarts.");
+		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (!_building && box.SelectedIndex >= 0 && box.SelectedIndex < values.Count)
+			{
+				_vm.Store.SetInsertAfter(layer.Id, values[box.SelectedIndex]);
+			}
+		};
+		return box;
+	}
+
+	/// <summary>"Move to after…": puts this point straight after another one (or at the start). The list is built when opened.</summary>
+	private Control MoveAfterChoice(RouteLayer layer, RoutePoint point, int index)
+	{
+		ComboBox box = new ComboBox { MinWidth = 220.0, FontSize = 11.0, PlaceholderText = "Move to after…", HorizontalAlignment = HorizontalAlignment.Left };
+		List<string> values = new List<string>();
+		bool filling = false;
+		box.DropDownOpened += (object? _, EventArgs _) =>
+		{
+			if (values.Count > 0)
+			{
+				return;
+			}
+			filling = true;
+			try
+			{
+				if (index > 0)
+				{
+					values.Add("");
+					box.Items.Add(new ComboBoxItem { Content = "Move to the start" });
+				}
+				foreach (RoutePoint p in layer.Points)
+				{
+					int at = layer.IndexOf(p.Id);
+					// Skip itself and the point it already follows (moving there changes nothing).
+					if (p.Id == point.Id || at == index - 1)
+					{
+						continue;
+					}
+					values.Add(p.Id);
+					box.Items.Add(new ComboBoxItem { Content = "Move to after " + OrderLabel(layer, p) });
+				}
+			}
+			finally
+			{
+				filling = false;
+			}
+		};
+		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_building || filling || box.SelectedIndex < 0 || box.SelectedIndex >= values.Count)
+			{
+				return;
+			}
+			if (layer.MoveAfter(point.Id, values[box.SelectedIndex]))
+			{
+				_vm.Save(layer);
+				Say("moved " + ((point.Name.Length > 0) ? point.Name : "the point") + " to place " + (layer.IndexOf(point.Id) + 1));
+			}
+		};
+		return box;
 	}
 
 	/// <summary>For an obstacle that is not a waypoint: which waypoint, or series of waypoints, it shows with.</summary>

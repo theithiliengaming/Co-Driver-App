@@ -111,6 +111,32 @@ While a waypoint is next, the route bar's **Notes panel** lists the obstacles ti
 the waypoint's own note: each with its icon, name, distance and note. Up to three are listed, then "+N more".
 An obstacle tied to a series is listed for each waypoint in it.
 
+## Route order
+
+Besides ▲ ▼, each point has **Move to after…**: pick the point it should follow (or *Move to the start*).
+**New points go** (next to *Mark here now*) chooses where the next marked point lands in the list: at the end (the
+default), at the start, or after a chosen point. After each mark it moves on to the new point, so several marks in
+a row stay in the order you made them. It goes back to the end when Uplink restarts.
+
+## Nav Map
+
+A heading-up map of your route around your vehicle (**Settings ▸ NAV MAP**):
+
+* **Projection.** Azimuthal equidistant, centred on you: distances and directions from your vehicle are true. Mercator
+  would stretch Daymar's race areas (40-50° north) by 1.3-1.5×, unevenly, so it is not used for this map.
+* **Heading up.** The top is the way you are travelling; standing still, the way the camera faces. **N** on the rim
+  shows north.
+* **What it draws.** The route line (driven part dim, the leg to the next waypoint orange, the rest light), waypoints,
+  obstacles, the track's own points (switchable), your vehicle as an arrow, range rings, a scale bar and a faint
+  wedge for your view. The next waypoint has an orange ring, or sits on the rim with its distance when it is off the
+  map. Points in your game view glow and are named. Brightness follows Marker brightness; tied obstacles match their
+  waypoints. Icons, line and arrow keep their size at every zoom; zoomed out past 8 km obstacles shrink to dots.
+* **Settings.** Show the Nav Map (on/off); Rounded square or Round; place on the game (corners, edge middles) with
+  padding sideways and up/down; size; how far ahead it shows (0.5-50 km); **Auto zoom** (keeps the next waypoint on
+  the map); zoom in / zoom out keys (keyboard, mouse or joystick buttons); **Rebuild map from route** (also automatic
+  whenever the route changes). Drag the map to move it and use the mouse wheel over it to zoom, when the HUD is not
+  click-through. Zooming by hand switches Auto zoom off.
+
 ## Race position on the route bar
 
 During a live event the event server (Uplink Core) sends each connected racer their place in the field about once

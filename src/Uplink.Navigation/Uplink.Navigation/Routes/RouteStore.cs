@@ -67,6 +67,19 @@ public sealed class RouteStore
 
 	public const int DefaultBarPadTop = 40;
 
+	/// <summary>Settings ▸ NAV MAP: the heading-up map of the route.</summary>
+	public NavMapSettings NavMap { get; private set; } = NavMapSettings.Default;
+
+	public void SetNavMap(NavMapSettings settings)
+	{
+		lock (_gate)
+		{
+			NavMap = settings.Clamped();
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
 	/// <summary>How bright each marker is drawn while driving.</summary>
 	public MarkerBrightness Brightness { get; private set; } = MarkerBrightness.Default;
 
@@ -121,6 +134,14 @@ public sealed class RouteStore
 		}
 	}
 
+	/// <summary>Works out the overlay layer's targets again (Nav Map ▸ Rebuild map from route). Keeps unsaved edits.</summary>
+	public void RebuildActive()
+	{
+		lock (_gate)
+			RebuildTargets();
+		Changed?.Invoke();
+	}
+
 	public void Load()
 	{
 		var problems = new List<string>();
@@ -172,6 +193,45 @@ public sealed class RouteStore
 	}
 
 	/// <summary>Writes the layer's file (adding it to the store if new). Null problem on success.</summary>
+	private readonly Dictionary<Guid, string> _insertAfter = new();
+
+	/// <summary>
+	/// Where the next marked point goes in a route: null = at the end (the default), "" = at the start, otherwise
+	/// straight after that point. Kept while Uplink runs; after each mark it moves on to the new point, so marks in a
+	/// row stay in the order they were made.
+	/// </summary>
+	public string? InsertAfter(Guid layerId)
+	{
+		lock (_gate)
+			return _insertAfter.TryGetValue(layerId, out var after) ? after : null;
+	}
+
+	public void SetInsertAfter(Guid layerId, string? afterId)
+	{
+		lock (_gate)
+		{
+			if (afterId == null) _insertAfter.Remove(layerId);
+			else _insertAfter[layerId] = afterId;
+		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>Puts a just-marked point (at the end of the list) where <see cref="InsertAfter"/> says, and moves the insert position on to it.</summary>
+	public void PlaceMarked(RouteLayer layer, RoutePoint point)
+	{
+		string? after;
+		lock (_gate)
+			after = _insertAfter.TryGetValue(layer.Id, out var a) ? a : null;
+		if (after == null) return;
+		if (after.Length > 0 && layer.IndexOf(after) < 0)
+		{
+			lock (_gate) _insertAfter.Remove(layer.Id);
+			return;
+		}
+		layer.MoveAfter(point.Id, after);
+		lock (_gate) _insertAfter[layer.Id] = point.Id;
+	}
+
 	/// <summary>
 	/// On (the default): every edit in My Routes is written to the route file at once. Off: edits change the route on
 	/// the HUD straight away but stay unsaved until Save route (or Discard changes).
@@ -516,6 +576,8 @@ public sealed class RouteStore
 				BarOffsetX = Math.Clamp(offsetX, -10000, 10000);
 			if (root.TryGetProperty("barPadTop", out var bp) && bp.TryGetInt32(out var padTop))
 				BarPadTop = Math.Clamp(padTop, 0, 10000);
+			if (root.TryGetProperty("navMap", out var nm) && nm.ValueKind == JsonValueKind.Object)
+				NavMap = ReadNavMap(nm);
 			if (root.TryGetProperty("brightness", out var br) && br.ValueKind == JsonValueKind.Object)
 				Brightness = ReadBrightness(br);
 			if (root.TryGetProperty("turnScale", out var tsc) && tsc.TryGetDouble(out var scale) && double.IsFinite(scale))
@@ -531,6 +593,30 @@ public sealed class RouteStore
 		{
 			ActiveId = null;
 		}
+	}
+
+	private static NavMapSettings ReadNavMap(JsonElement e)
+	{
+		var d = NavMapSettings.Default;
+		double N(string name, double fallback) => e.TryGetProperty(name, out var v) && v.TryGetDouble(out var n) ? n : fallback;
+		bool B(string name, bool fallback) => e.TryGetProperty(name, out var v) ? v.ValueKind == JsonValueKind.True || (v.ValueKind != JsonValueKind.False && fallback) : fallback;
+		string S(string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+		T En<T>(string name, T fallback) where T : struct, Enum => Enum.TryParse<T>(S(name), ignoreCase: true, out var t) ? t : fallback;
+		string Key(string name) => RouteHotkeys.TryNormalise(S(name), out var k, out _) ? k : "";
+		return new NavMapSettings
+		{
+			Shown = B("shown", d.Shown),
+			Shape = En("shape", d.Shape),
+			Anchor = En("anchor", d.Anchor),
+			PadX = (int)N("padX", d.PadX),
+			PadY = (int)N("padY", d.PadY),
+			Size = (int)N("size", d.Size),
+			RangeKm = N("rangeKm", d.RangeKm),
+			AutoZoom = B("autoZoom", d.AutoZoom),
+			TrackPoints = B("trackPoints", d.TrackPoints),
+			ZoomInKey = Key("zoomInKey"),
+			ZoomOutKey = Key("zoomOutKey")
+		}.Clamped();
 	}
 
 	private static MarkerBrightness ReadBrightness(JsonElement e)
@@ -579,6 +665,20 @@ public sealed class RouteStore
 				w.WriteString("barAnchor", BarAnchor.ToString());
 				w.WriteNumber("barOffsetX", BarOffsetX);
 				w.WriteNumber("barPadTop", BarPadTop);
+				var m = NavMap;
+				w.WriteStartObject("navMap");
+				w.WriteBoolean("shown", m.Shown);
+				w.WriteString("shape", m.Shape.ToString());
+				w.WriteString("anchor", m.Anchor.ToString());
+				w.WriteNumber("padX", m.PadX);
+				w.WriteNumber("padY", m.PadY);
+				w.WriteNumber("size", m.Size);
+				w.WriteNumber("rangeKm", m.RangeKm);
+				w.WriteBoolean("autoZoom", m.AutoZoom);
+				w.WriteBoolean("trackPoints", m.TrackPoints);
+				w.WriteString("zoomInKey", m.ZoomInKey);
+				w.WriteString("zoomOutKey", m.ZoomOutKey);
+				w.WriteEndObject();
 				var b = Brightness;
 				w.WriteStartObject("brightness");
 				w.WriteNumber("brightNext", b.BrightNext);

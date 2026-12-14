@@ -129,12 +129,16 @@ public sealed class RoutesViewModel
 		{
 			return problem ?? "could not mark";
 		}
+		// Where it goes: at the end, unless My Routes ▸ "New points go" picked a place in the list.
+		string? after = Store.InsertAfter(layer.Id);
+		Store.PlaceMarked(layer, point);
 		if (!Store.Save(layer, out string saveProblem))
 		{
 			layer.Remove(point.Id);
 			return saveProblem ?? "could not save the route";
 		}
-		return "added " + layer.Points.Count + ". " + point.Name + " to " + layer.Name;
+		int at = layer.IndexOf(point.Id) + 1;
+		return "added " + at + ". " + point.Name + " to " + layer.Name + ((after == null) ? "" : " (in place " + at + " of " + layer.Points.Count + ")");
 	}
 
 	/// <summary>An edit made in My Routes: saved at once, or kept as unsaved when "Save edits automatically" is off.</summary>

@@ -173,6 +173,31 @@ public class SettingsView : UserControl
 		return card;
 	}
 
+	/// <summary>NAV MAP: the heading-up route map on the game.</summary>
+	private static Control NavMapCard()
+	{
+		Expander card = new Expander
+		{
+			IsExpanded = true,
+			Header = new TextBlock
+			{
+				Text = "NAV MAP",
+				Classes = { "section" }
+			}
+		};
+		card.Classes.Add("card");
+		void Fill()
+		{
+			if (card.Content == null && TopLevel.GetTopLevel(card)?.DataContext is ShellViewModel shell)
+			{
+				card.Content = RouteSettingsPanels.NavMap(shell.Routes, shell.RebuildNavMap);
+			}
+		}
+		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
+		card.LayoutUpdated += (object? _, EventArgs _) => Fill();
+		return card;
+	}
+
 	private async void BrowseCatalog(object? sender, RoutedEventArgs e)
 	{
 		object dataContext = DataContext;
@@ -277,6 +302,7 @@ public class SettingsView : UserControl
 		Controls children = stackPanel5.Children;
 		children.Add(AppearanceCard());
 		children.Add(RoutesCard());
+		children.Add(NavMapCard());
 		Expander expander2;
 		Expander expander = (expander2 = new Expander());
 		((ISupportInitialize)expander).BeginInit();
