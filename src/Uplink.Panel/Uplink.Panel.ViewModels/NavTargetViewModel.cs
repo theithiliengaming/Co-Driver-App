@@ -20,6 +20,9 @@ public sealed class NavTargetViewModel : ObservableObject
 	/// <summary>Straight-line distance in km, once there is a position.</summary>
 	public double? StraightKm { get; set; }
 
+	/// <summary>Angle from where the camera looks to this point (degrees, positive = right), when the view is known.</summary>
+	public double? ViewAngleDeg { get; set; }
+
 	/// <summary>A route point drawn faint while driving (not the next one, not near).</summary>
 	public bool Faded { get; set; }
 

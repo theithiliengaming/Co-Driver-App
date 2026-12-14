@@ -19,6 +19,64 @@ public static class RoutesPreview
 {
 	private static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
 
+	/// <summary>`--turn-preview`: the turn arrow panel for each kind of call, over a made-up scene.</summary>
+	public static void ShowTurns(Window? owner)
+	{
+		Window scene = new Window
+		{
+			Title = "Uplink · turn preview (made-up scene)",
+			Width = 1000.0,
+			Height = 420.0,
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			SystemDecorations = SystemDecorations.None,
+			Background = new LinearGradientBrush
+			{
+				StartPoint = new RelativePoint(0.0, 0.0, RelativeUnit.Relative),
+				EndPoint = new RelativePoint(0.0, 1.0, RelativeUnit.Relative),
+				GradientStops =
+				{
+					new GradientStop(Color.FromRgb(200, 212, 220), 0.0),
+					new GradientStop(Color.FromRgb(150, 128, 105), 0.6),
+					new GradientStop(Color.FromRgb(70, 58, 48), 1.0)
+				}
+			}
+		};
+		scene.Show();
+		RouteLayer layer = new RouteLayer { Name = "Preview", Container = "OOC_Stanton_2b_Daymar" };
+		(string Name, string Icon, string Colour)[] points = new (string, string, string)[6]
+		{
+			("Eager Flats", "checkpoint", "#A97BFF"),
+			("Rock garden", "caution-2", "#FF8A3D"),
+			("Canyon drop", "canyon", "#FF4D4D"),
+			("Ridge", "mountain", "#7FE3FF"),
+			("Missed turn", "hazard", "#FFB020"),
+			("Water crossing", "water", "#4D8BFF")
+		};
+		foreach ((string Name, string Icon, string Colour) p in points)
+		{
+			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = p.Name, Icon = p.Icon, Colour = p.Colour });
+		}
+		IReadOnlyList<RouteTarget> targets = RouteTargets.From(layer);
+		TurnReading?[] turns = new TurnReading?[6]
+		{
+			new TurnReading(TurnCall.Straight, 4.0, FromTravel: true),
+			new TurnReading(TurnCall.Right30, 28.0, FromTravel: true),
+			new TurnReading(TurnCall.Left60, -63.0, FromTravel: true),
+			new TurnReading(TurnCall.Right90, 95.0, FromTravel: true),
+			new TurnReading(TurnCall.TurnAround, 170.0, FromTravel: true),
+			null
+		};
+		double[] km = new double[6] { 2.4, 0.85, 1.6, 0.32, 3.1, 5.0 };
+		for (int i = 0; i < 6; i++)
+		{
+			TurnWindow turn = new TurnWindow();
+			turn.Show(new RouteNext(targets[i], km[i], i + 1, 6, null, Approaching: false), turns[i], km[i]);
+			turn.Show(scene);
+			turn.Position = new PixelPoint(30 + i * 160, 60);
+		}
+	}
+
 	/// <summary>`--recorder-preview`: the route recorder, paused part-way through a made-up flight.</summary>
 	public static void ShowRecorder(Window? owner)
 	{

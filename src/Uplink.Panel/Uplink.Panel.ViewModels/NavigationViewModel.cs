@@ -341,6 +341,7 @@ public sealed class NavigationViewModel : ObservableObject
 		{
 			positionSample = LocalFix.Apply(positionSample, readOnlyDictionary, Alignment.Best, out inferredHere);
 		}
+		_hereSample = positionSample;
 		ContainerFrame value = null;
 		string text = positionSample?.ContainerClassification;
 		if (text != null && text.Length > 0)
@@ -396,6 +397,7 @@ public sealed class NavigationViewModel : ObservableObject
 		Container = container;
 		HasFix = false;
 		RouteNext = null;
+		RouteTurn = null;
 		RouteNextText = "";
 		if (Targets.Count > 0)
 		{
@@ -567,6 +569,11 @@ public sealed class NavigationViewModel : ObservableObject
 				IL_0301:
 				navTargetViewModel.StraightKm = num2;
 				navTargetViewModel.Near = num2 * 1000.0 < 15.0;
+				if (sample.Pitch.HasValue && sample.Yaw.HasValue)
+				{
+					Vec3 camera = ScreenProjection.ToCameraAxes(Vec.Sub(valueOrDefault3, valueOrDefault2), sample.Pitch.Value, sample.Roll.GetValueOrDefault(), sample.Yaw.Value);
+					navTargetViewModel.ViewAngleDeg = Math.Atan2(camera.X, camera.Y) * 180.0 / Math.PI;
+				}
 				if (navTargetViewModel.Near || item <= 0 || item2 <= 0)
 				{
 					continue;
@@ -621,6 +628,27 @@ public sealed class NavigationViewModel : ObservableObject
 
 	private readonly RouteProgress _routeProgress = new RouteProgress();
 
+	private readonly TurnGuide _turnGuide = new TurnGuide();
+
+	private PositionSample? _hereSample;
+
+	/// <summary>Which way to turn for the next route point (the turn arrow panel), or null.</summary>
+	public TurnReading? RouteTurn { get; private set; }
+
+	private void UpdateRouteTurn()
+	{
+		RouteTurn = null;
+		RouteNext next = RouteNext;
+		PositionSample here = _hereSample;
+		if (next == null || (object)here == null || !here.Local.HasValue || here.ContainerClassification != next.Target.Point.Container)
+		{
+			return;
+		}
+		NavPoint target = next.Target.Point;
+		double? view = Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == target.Id)?.ViewAngleDeg;
+		RouteTurn = _turnGuide.Update(here.Local.Value, target.Container, here.TimestampUtc, new Vec3(target.X, target.Y, target.Z), view);
+	}
+
 	private string _routeNextText = "";
 
 	/// <summary>The next point on the racer's route and its note, for the overlay's banner. Null when no route is drawn.</summary>
@@ -670,6 +698,7 @@ public sealed class NavigationViewModel : ObservableObject
 			select (t.Route, t.StraightKm)).ToList();
 		if (ordered.Count == 0)
 		{
+			RouteTurn = null;
 			RouteNext = null;
 			RouteFinished = false;
 			RouteNextText = "";
@@ -677,6 +706,7 @@ public sealed class NavigationViewModel : ObservableObject
 		}
 		RouteNext = _routeProgress.Update(ordered);
 		RouteFinished = _routeProgress.Finished;
+		UpdateRouteTurn();
 		RouteShortLabels = RouteShortLabelsSetting();
 		(RouteFocus focus, double focusKm) = RouteFocusSetting();
 		string nextId = RouteNext?.Target.Point.Id;

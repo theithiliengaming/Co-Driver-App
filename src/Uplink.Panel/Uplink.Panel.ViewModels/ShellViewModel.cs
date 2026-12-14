@@ -1313,9 +1313,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>Registers the route's next / previous point hotkeys (My Routes; default Ctrl+F11 and Ctrl+Shift+F11).</summary>
 	private void ApplyRouteHotkeys()
 	{
-		_routeKeysApplied = Routes.NextKey + "|" + Routes.PreviousKey;
+		_routeKeysApplied = Routes.NextKey + "|" + Routes.PreviousKey + "|" + Routes.TurnKey;
 		RegisterRouteKey("route-next", Routes.NextKey, 1);
 		RegisterRouteKey("route-previous", Routes.PreviousKey, -1);
+		RegisterRouteKey("route-turn", Routes.TurnKey, 0);
 	}
 
 	private void RegisterRouteKey(string id, string hotkey, int by)
@@ -1333,14 +1334,22 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			Dispatcher.UIThread.Post(() =>
 			{
-				Hud.Acted = Nav.StepRoute(by);
+				if (by == 0)
+				{
+					Routes.SetTurn(!Routes.TurnShown);
+					Hud.Acted = Routes.TurnShown ? "turn arrow on" : "turn arrow off";
+				}
+				else
+				{
+					Hud.Acted = Nav.StepRoute(by);
+				}
 			});
 		});
 	}
 
 	private void OnRoutesChanged()
 	{
-		if (Routes.NextKey + "|" + Routes.PreviousKey != _routeKeysApplied)
+		if (Routes.NextKey + "|" + Routes.PreviousKey + "|" + Routes.TurnKey != _routeKeysApplied)
 		{
 			ApplyRouteHotkeys();
 		}
