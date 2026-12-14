@@ -183,7 +183,9 @@ public sealed class HotkeyService : IDisposable
 				HotkeyModifiers modifiers = CurrentModifiers();
 				foreach (var (_, r) in _registered)
 				{
-					if (IsPressed(r.VirtualKey) && modifiers == r.Modifiers)
+					// A mouse or joystick button with no modifier fires whatever keys are held (throttle, strafe…).
+					bool anyModifiers = r.Modifiers == HotkeyModifiers.None && IsButton(r.VirtualKey);
+					if (IsPressed(r.VirtualKey) && (anyModifiers || modifiers == r.Modifiers))
 					{
 						try
 						{
@@ -230,7 +232,141 @@ public sealed class HotkeyService : IDisposable
 
 	private static bool IsPressed(int virtualKey)
 	{
+		if (virtualKey < 0)
+		{
+			// Joystick button: -(device * 100 + button), device 1-16, button 1-32.
+			int code = -virtualKey;
+			return JoystickButtons(code / 100 - 1) is uint buttons && (buttons & (1u << (code % 100 - 1))) != 0;
+		}
 		return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+	}
+
+	/// <summary>Mouse middle / thumb buttons (VK 4-6) and joystick buttons.</summary>
+	private static bool IsButton(int virtualKey) => virtualKey < 0 || virtualKey is 4 or 5 or 6;
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct JoyInfoEx
+	{
+		public uint Size;
+		public uint Flags;
+		public uint X, Y, Z, R, U, V;
+		public uint Buttons;
+		public uint ButtonNumber;
+		public uint Pov;
+		public uint Reserved1, Reserved2;
+	}
+
+	[DllImport("winmm.dll")]
+	private static extern uint joyGetPosEx(uint id, ref JoyInfoEx info);
+
+	/// <summary>Buttons 1-32 held on joystick <paramref name="id"/> (0-15) as bits, or null if there is no such joystick.</summary>
+	private static uint? JoystickButtons(int id)
+	{
+		if (id < 0 || id > 15 || !OperatingSystem.IsWindows()) return null;
+		try
+		{
+			JoyInfoEx info = new JoyInfoEx { Size = (uint)Marshal.SizeOf<JoyInfoEx>(), Flags = 0x80 /* JOY_RETURNBUTTONS */ };
+			return joyGetPosEx((uint)id, ref info) == 0 ? info.Buttons : null;
+		}
+		catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Waits for the next key, mouse button or joystick button pressed anywhere (keys and buttons already held when it
+	/// starts are ignored) and names it the way the route settings write it: "Ctrl+Shift+F11", "Mouse4", "Joy2-B14",
+	/// "Alt+VK109". Escape cancels (""). Null when nothing is pressed in time. Left and right mouse buttons are ignored.
+	/// </summary>
+	public static async Task<string?> CaptureNextAsync(TimeSpan timeout, CancellationToken token = default)
+	{
+		HashSet<int> held = new HashSet<int>(PressedNow());
+		DateTime until = DateTime.UtcNow + timeout;
+		while (DateTime.UtcNow < until && !token.IsCancellationRequested)
+		{
+			await Task.Delay(30, token).ConfigureAwait(continueOnCapturedContext: false);
+			List<int> now = PressedNow();
+			held.IntersectWith(now);
+			foreach (int code in now)
+			{
+				if (held.Contains(code))
+				{
+					continue;
+				}
+				if (code == 27)
+				{
+					return "";
+				}
+				return NameOf(code, CurrentModifiers());
+			}
+		}
+		return null;
+	}
+
+	private static readonly int[] ModifierKeys = new int[] { 16, 17, 18, 91, 92, 160, 161, 162, 163, 164, 165 };
+
+	private static List<int> PressedNow()
+	{
+		List<int> list = new List<int>();
+		for (int vk = 3; vk <= 254; vk++)
+		{
+			if (Array.IndexOf(ModifierKeys, vk) < 0 && IsPressed(vk))
+			{
+				list.Add(vk);
+			}
+		}
+		for (int device = 0; device < 16; device++)
+		{
+			if (JoystickButtons(device) is uint buttons && buttons != 0)
+			{
+				for (int b = 0; b < 32; b++)
+				{
+					if ((buttons & (1u << b)) != 0)
+					{
+						list.Add(-((device + 1) * 100 + b + 1));
+					}
+				}
+			}
+		}
+		return list;
+	}
+
+	private static string NameOf(int code, HotkeyModifiers modifiers)
+	{
+		string key;
+		if (code < 0)
+		{
+			int c = -code;
+			return "Joy" + (c / 100).ToString(CultureInfo.InvariantCulture) + "-B" + (c % 100).ToString(CultureInfo.InvariantCulture);
+		}
+		key = code switch
+		{
+			4 => "Mouse3",
+			5 => "Mouse4",
+			6 => "Mouse5",
+			32 => "Space",
+			9 => "Tab",
+			13 => "Enter",
+			38 => "Up",
+			40 => "Down",
+			37 => "Left",
+			39 => "Right",
+			45 => "Insert",
+			46 => "Delete",
+			36 => "Home",
+			35 => "End",
+			33 => "PageUp",
+			34 => "PageDown",
+			>= 112 and <= 135 => "F" + (code - 111).ToString(CultureInfo.InvariantCulture),
+			>= 48 and <= 57 or >= 65 and <= 90 => ((char)code).ToString(),
+			_ => "VK" + code.ToString(CultureInfo.InvariantCulture)
+		};
+		StringBuilder name = new StringBuilder();
+		if (modifiers.HasFlag(HotkeyModifiers.Control)) name.Append("Ctrl+");
+		if (modifiers.HasFlag(HotkeyModifiers.Alt)) name.Append("Alt+");
+		if (modifiers.HasFlag(HotkeyModifiers.Shift)) name.Append("Shift+");
+		return name.Append(key).ToString();
 	}
 
 	public static HotkeyBinding Parse(string? key, string? modifiers)
@@ -308,7 +444,33 @@ public sealed class HotkeyService : IDisposable
 		{
 			return 120;
 		}
-		string text = key.Trim().ToUpperInvariant();
+		string text = key.Trim().ToUpperInvariant().Replace(" ", "");
+		switch (text)
+		{
+		case "MOUSE3":
+		case "MIDDLE":
+			return 4;
+		case "MOUSE4":
+		case "XBUTTON1":
+			return 5;
+		case "MOUSE5":
+		case "XBUTTON2":
+			return 6;
+		}
+		if (text.StartsWith("JOY", StringComparison.Ordinal))
+		{
+			// "JOY2-B14": joystick 2, button 14.
+			string rest = text.Substring(3).Replace("BUTTON", "B").Replace("-", "");
+			int at = rest.IndexOf('B');
+			if (at > 0 && int.TryParse(rest.AsSpan(0, at), NumberStyles.None, CultureInfo.InvariantCulture, out int device) && int.TryParse(rest.AsSpan(at + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int button) && device >= 1 && device <= 16 && button >= 1 && button <= 32)
+			{
+				return -(device * 100 + button);
+			}
+		}
+		if (text.Length > 2 && text.StartsWith("VK", StringComparison.Ordinal) && int.TryParse(text.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int vk) && vk >= 3 && vk <= 254)
+		{
+			return vk;
+		}
 		if (text.Length == 1 && (char.IsAsciiLetter(text[0]) || char.IsAsciiDigit(text[0])))
 		{
 			return text[0];

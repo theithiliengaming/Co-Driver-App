@@ -234,10 +234,7 @@ public class MainWindow : Window
 		SyncTurn();
 	}
 
-	/// <summary>
-	/// The route bar (notes + turn card): shown while a route is followed and the turn panel is switched on
-	/// (My Routes). It then carries the notes too, so the overlay draws no banner of its own.
-	/// </summary>
+	/// <summary>The route bar is showing the next route point (its Notes or Turn panel).</summary>
 	private bool RouteBarShown { get; set; }
 
 	private void SyncTurn()
@@ -249,8 +246,12 @@ public class MainWindow : Window
 		}
 		RouteNext next = shell.Nav.RouteNext;
 		GameWindowState game = shell.GameRect;
-		bool route = shell.Routes.TurnShown && next != null;
-		RacerPlace place = shell.Routes.PlaceShown ? shell.Core.LivePlace : null;
+		// Three panels, each on or off by itself (Settings ▸ ROUTES), in one bar; the show/hide key hides the whole bar.
+		RouteStore routes = shell.Routes;
+		bool notes = routes.BarShown && routes.NotesShown && next != null;
+		bool turnCard = routes.BarShown && routes.TurnShown && next != null;
+		bool route = notes || turnCard;
+		RacerPlace place = (routes.BarShown && routes.PlaceShown) ? shell.Core.LivePlace : null;
 		if ((!route && place == null) || !game.Found)
 		{
 			RouteBarShown = false;
@@ -261,39 +262,35 @@ public class MainWindow : Window
 		{
 			_turn = new TurnWindow();
 			_turn.SetScale(shell.Routes.TurnScale);
-			_turn.Moved += (PixelPoint at, double scale) =>
+			_turn.Dragged += (int offsetX, int padTop) =>
 			{
-				if (_turn != null && _turn.IsVisible)
-				{
-					shell.Routes.RememberTurnPanel((at.X, at.Y), scale);
-				}
+				shell.Routes.SetBarPlacement(shell.Routes.BarAnchor, offsetX, padTop);
+			};
+			_turn.Scaled += (double scale) =>
+			{
+				shell.Routes.SetBarScale(scale);
 			};
 		}
 		_turn.SetClickThrough(shell.CurrentSettings.HudClickThrough);
 		if (route)
 		{
 			NavTargetViewModel nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
-			bool showNotes = shell.Nav.RouteShortLabels || (next.Approaching && next.Target.Note.Length > 0);
-			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", showNotes);
+			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", notes, turnCard);
 		}
 		else
 		{
 			_turn.HideRoute();
 		}
 		_turn.ShowPlace((place != null) ? PlaceText.Describe(place) : null);
+		// Lined up with the game window every tick, so it follows the game and the ROUTES settings.
+		if (Math.Abs(_turn.PanelScale - shell.Routes.TurnScale) > 0.001)
+		{
+			_turn.SetScale(shell.Routes.TurnScale);
+		}
+		_turn.PlaceIn(game.X, game.Y, game.Width, shell.Routes.BarAnchor, shell.Routes.BarOffsetX, shell.Routes.BarPadTop);
 		if (!_turn.IsVisible)
 		{
 			_turn.Show(this);
-			(int X, int Y)? at = shell.Routes.TurnPosition;
-			// First time: centred at the top of the game, where the notes banner was.
-			if (at.HasValue)
-			{
-				_turn.PlaceAt(at.Value.X, at.Value.Y);
-			}
-			else
-			{
-				_turn.PlaceAt(game.X + game.Width / 2.0, game.Y + game.Height * 0.035);
-			}
 		}
 		// The overlay's own notes banner stays away only while the bar carries the route.
 		RouteBarShown = route;
@@ -405,7 +402,8 @@ public class MainWindow : Window
 		_overlay.Opacity = shell.CurrentSettings.NavOverlayOpacity;
 		_overlay.Track(shell.GameRect);
 		// With the route bar showing, the notes are in the bar; the overlay draws the markers only.
-		_overlay.Draw(shell.Nav.Targets, RouteBarShown ? null : shell.Nav.RouteNext, shell.Nav.RouteShortLabels);
+		// The next point's notes live in the route bar (its Notes panel), so the overlay draws no banner of its own.
+		_overlay.Draw(shell.Nav.Targets, null, shell.Nav.RouteShortLabels);
 	}
 
 	private void OnClosing(object? sender, WindowClosingEventArgs e)

@@ -1265,6 +1265,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			Route = (MapDefinition? map) => RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
 			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
 			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
+			RouteBrightnessSetting = () => Routes.Brightness,
 			RouteShortLabelsSetting = () => Routes.ShortLabels,
 			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
 		};
@@ -1336,15 +1337,42 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			{
 				if (by == 0)
 				{
-					Routes.SetTurn(!Routes.TurnShown);
-					Hud.Acted = Routes.TurnShown ? "turn arrow on" : "turn arrow off";
+					Routes.SetBarShown(!Routes.BarShown);
+					Hud.Acted = Routes.BarShown ? "route bar on" : "route bar off";
 				}
 				else
 				{
-					Hud.Acted = Nav.StepRoute(by);
+					Hud.Acted = (Nav.RouteNext == null && !Nav.RouteFinished) ? WhyNoRouteToStep() : Nav.StepRoute(by);
 				}
 			});
 		});
+	}
+
+	/// <summary>Why the route keys have nothing to step through: the HUD says so instead of doing nothing.</summary>
+	private string WhyNoRouteToStep()
+	{
+		RouteLayer active = Routes.Active;
+		if (active == null)
+		{
+			return "no route chosen - My Routes: tick 'Use as my overlay layer'";
+		}
+		if (!active.Shown)
+		{
+			return "route '" + active.Name + "' is hidden - My Routes: Show this layer";
+		}
+		if (!NavigationOn)
+		{
+			return "navigation is off - choose the track on SETUP";
+		}
+		if (active.Points.Count == 0)
+		{
+			return "route '" + active.Name + "' has no points yet";
+		}
+		if (Routes.ActiveTargets.Count == 0)
+		{
+			return "every point of route '" + active.Name + "' is hidden";
+		}
+		return "route '" + active.Name + "' is for another track or moon";
 	}
 
 	private void OnRoutesChanged()

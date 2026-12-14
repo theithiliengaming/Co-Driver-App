@@ -23,8 +23,11 @@ public sealed class NavTargetViewModel : ObservableObject
 	/// <summary>Angle from where the camera looks to this point (degrees, positive = right), when the view is known.</summary>
 	public double? ViewAngleDeg { get; set; }
 
-	/// <summary>A route point drawn faint while driving (not the next one, not near).</summary>
-	public bool Faded { get; set; }
+	/// <summary>How bright a route marker is drawn (1 = full), from My Routes ▸ Marker brightness.</summary>
+	public double Opacity { get; set; } = 1.0;
+
+	/// <summary>A route point drawn fainter than full while driving.</summary>
+	public bool Faded => Opacity < 0.999;
 
 	/// <summary>The next point on the racer's route.</summary>
 	public bool IsNext { get; set; }

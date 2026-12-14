@@ -44,14 +44,31 @@ public sealed class RouteStore
 	/// </summary>
 	public bool ShortLabels { get; private set; }
 
-	/// <summary>The turn arrow panel (which way to the next point) is shown while a route is followed.</summary>
+	/// <summary>The route bar's turn card (which way to the next point) is shown while a route is followed.</summary>
 	public bool TurnShown { get; private set; } = true;
+
+	/// <summary>The route bar's notes panel (next point's name, distance, heading, its note from close by) is shown while a route is followed.</summary>
+	public bool NotesShown { get; private set; } = true;
+
+	/// <summary>The whole route bar on or off (the show/hide key); its three panels keep their own switches.</summary>
+	public bool BarShown { get; private set; } = true;
 
 	/// <summary>The race position section (place in the field, from the server during a live event) on the left of the route bar.</summary>
 	public bool PlaceShown { get; private set; } = true;
 
-	/// <summary>Where the route bar (notes + turn card) sits: its centre X and top Y on screen (pixels), or null for top centre of the game.</summary>
-	public (int X, int Y)? TurnPosition { get; private set; }
+	/// <summary>Which side of the game window the route bar lines up with (default: centre).</summary>
+	public RouteBarAnchor BarAnchor { get; private set; } = RouteBarAnchor.Centre;
+
+	/// <summary>Sideways offset of the route bar, pixels. Centre: + right / − left. Left or Right: gap from that edge, inwards.</summary>
+	public int BarOffsetX { get; private set; }
+
+	/// <summary>Gap between the top of the game window and the route bar, pixels.</summary>
+	public int BarPadTop { get; private set; } = DefaultBarPadTop;
+
+	public const int DefaultBarPadTop = 40;
+
+	/// <summary>How bright each marker is drawn while driving.</summary>
+	public MarkerBrightness Brightness { get; private set; } = MarkerBrightness.Default;
 
 	/// <summary>Size of the turn arrow panel (0.5 to 3).</summary>
 	public double TurnScale { get; private set; } = 1.0;
@@ -246,7 +263,7 @@ public sealed class RouteStore
 		lock (_gate)
 		{
 			Focus = focus;
-			FocusKm = Math.Clamp(km, 0.5, 50.0);
+			FocusKm = Math.Clamp(Math.Round(km, 1), 0.5, 100.0);
 			WriteSettings();
 		}
 		Changed?.Invoke();
@@ -262,6 +279,26 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	public void SetNotes(bool shown)
+	{
+		lock (_gate)
+		{
+			NotesShown = shown;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	public void SetBarShown(bool shown)
+	{
+		lock (_gate)
+		{
+			BarShown = shown;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
 	public void SetTurn(bool shown)
 	{
 		lock (_gate)
@@ -272,15 +309,38 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
-	/// <summary>Remembers where the turn panel was dragged and how big it is. No change event (it is only remembered).</summary>
-	public void RememberTurnPanel((int X, int Y)? position, double scale)
+	/// <summary>Where the route bar goes over the game: lined up left, centre or right, moved sideways, and down from the top.</summary>
+	public void SetBarPlacement(RouteBarAnchor anchor, int offsetX, int padTop)
 	{
 		lock (_gate)
 		{
-			TurnPosition = position;
-			TurnScale = Math.Clamp(scale, 0.5, 3.0);
+			BarAnchor = anchor;
+			BarOffsetX = Math.Clamp(offsetX, -10000, 10000);
+			BarPadTop = Math.Clamp(padTop, 0, 10000);
 			WriteSettings();
 		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>Size of the route bar (0.5 to 3).</summary>
+	public void SetBarScale(double scale)
+	{
+		lock (_gate)
+		{
+			TurnScale = Math.Clamp(Math.Round(scale, 2), 0.5, 3.0);
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	public void SetBrightness(MarkerBrightness brightness)
+	{
+		lock (_gate)
+		{
+			Brightness = brightness.Clamped();
+			WriteSettings();
+		}
+		Changed?.Invoke();
 	}
 
 	public bool SetTurnKey(string key, out string? problem)
@@ -356,12 +416,21 @@ public sealed class RouteStore
 			if (root.TryGetProperty("focus", out var f) && f.ValueKind == JsonValueKind.String && Enum.TryParse<RouteFocus>(f.GetString(), ignoreCase: true, out var focus))
 				Focus = focus;
 			if (root.TryGetProperty("focusKm", out var fk) && fk.TryGetDouble(out var km) && double.IsFinite(km))
-				FocusKm = Math.Clamp(km, 0.5, 50.0);
+				FocusKm = Math.Clamp(Math.Round(km, 1), 0.5, 100.0);
 			ShortLabels = root.TryGetProperty("shortLabels", out var sl) && sl.ValueKind == JsonValueKind.True;
 			TurnShown = !root.TryGetProperty("turnShown", out var ts) || ts.ValueKind != JsonValueKind.False;
+			NotesShown = !root.TryGetProperty("notesShown", out var ns) || ns.ValueKind != JsonValueKind.False;
+			BarShown = !root.TryGetProperty("barShown", out var bs) || bs.ValueKind != JsonValueKind.False;
 			PlaceShown = !root.TryGetProperty("placeShown", out var ps) || ps.ValueKind != JsonValueKind.False;
-			if (root.TryGetProperty("barCentreX", out var tx) && tx.TryGetInt32(out var x) && root.TryGetProperty("barTop", out var ty) && ty.TryGetInt32(out var y))
-				TurnPosition = (x, y);
+			// (Older versions kept a dragged screen position, "barCentreX"/"barTop"; it is no longer used: the bar is placed against the game window.)
+			if (root.TryGetProperty("barAnchor", out var ba) && ba.ValueKind == JsonValueKind.String && Enum.TryParse<RouteBarAnchor>(ba.GetString(), ignoreCase: true, out var anchor))
+				BarAnchor = anchor;
+			if (root.TryGetProperty("barOffsetX", out var bx) && bx.TryGetInt32(out var offsetX))
+				BarOffsetX = Math.Clamp(offsetX, -10000, 10000);
+			if (root.TryGetProperty("barPadTop", out var bp) && bp.TryGetInt32(out var padTop))
+				BarPadTop = Math.Clamp(padTop, 0, 10000);
+			if (root.TryGetProperty("brightness", out var br) && br.ValueKind == JsonValueKind.Object)
+				Brightness = ReadBrightness(br);
 			if (root.TryGetProperty("turnScale", out var tsc) && tsc.TryGetDouble(out var scale) && double.IsFinite(scale))
 				TurnScale = Math.Clamp(scale, 0.5, 3.0);
 			if (root.TryGetProperty("turnKey", out var tk) && tk.ValueKind == JsonValueKind.String && RouteHotkeys.TryNormalise(tk.GetString(), out var turnKey, out _))
@@ -375,6 +444,29 @@ public sealed class RouteStore
 		{
 			ActiveId = null;
 		}
+	}
+
+	private static MarkerBrightness ReadBrightness(JsonElement e)
+	{
+		var d = MarkerBrightness.Default;
+		double N(string name, double fallback) => e.TryGetProperty(name, out var v) && v.TryGetDouble(out var n) ? n : fallback;
+		bool B(string name, bool fallback) => e.TryGetProperty(name, out var v) ? v.ValueKind == JsonValueKind.True || (v.ValueKind != JsonValueKind.False && fallback) : fallback;
+		return new MarkerBrightness
+		{
+			BrightNext = (int)N("brightNext", d.BrightNext),
+			OtherOpacity = N("otherOpacity", d.OtherOpacity),
+			MidOn = B("midOn", d.MidOn),
+			MidFromKm = N("midFromKm", d.MidFromKm),
+			MidToKm = N("midToKm", d.MidToKm),
+			MidOpacity = N("midOpacity", d.MidOpacity),
+			FarOn = B("farOn", d.FarOn),
+			FarKm = N("farKm", d.FarKm),
+			FarOpacity = N("farOpacity", d.FarOpacity),
+			CheckpointsOn = B("checkpointsOn", d.CheckpointsOn),
+			CheckpointOpacity = N("checkpointOpacity", d.CheckpointOpacity),
+			ObstaclesOn = B("obstaclesOn", d.ObstaclesOn),
+			ObstacleOpacity = N("obstacleOpacity", d.ObstacleOpacity)
+		}.Clamped();
 	}
 
 	private void WriteSettings()
@@ -393,12 +485,28 @@ public sealed class RouteStore
 				w.WriteNumber("focusKm", FocusKm);
 				w.WriteBoolean("shortLabels", ShortLabels);
 				w.WriteBoolean("turnShown", TurnShown);
+				w.WriteBoolean("notesShown", NotesShown);
+				w.WriteBoolean("barShown", BarShown);
 				w.WriteBoolean("placeShown", PlaceShown);
-				if (TurnPosition is { } turnAt)
-				{
-					w.WriteNumber("barCentreX", turnAt.X);
-					w.WriteNumber("barTop", turnAt.Y);
-				}
+				w.WriteString("barAnchor", BarAnchor.ToString());
+				w.WriteNumber("barOffsetX", BarOffsetX);
+				w.WriteNumber("barPadTop", BarPadTop);
+				var b = Brightness;
+				w.WriteStartObject("brightness");
+				w.WriteNumber("brightNext", b.BrightNext);
+				w.WriteNumber("otherOpacity", b.OtherOpacity);
+				w.WriteBoolean("midOn", b.MidOn);
+				w.WriteNumber("midFromKm", b.MidFromKm);
+				w.WriteNumber("midToKm", b.MidToKm);
+				w.WriteNumber("midOpacity", b.MidOpacity);
+				w.WriteBoolean("farOn", b.FarOn);
+				w.WriteNumber("farKm", b.FarKm);
+				w.WriteNumber("farOpacity", b.FarOpacity);
+				w.WriteBoolean("checkpointsOn", b.CheckpointsOn);
+				w.WriteNumber("checkpointOpacity", b.CheckpointOpacity);
+				w.WriteBoolean("obstaclesOn", b.ObstaclesOn);
+				w.WriteNumber("obstacleOpacity", b.ObstacleOpacity);
+				w.WriteEndObject();
 				w.WriteNumber("turnScale", TurnScale);
 				w.WriteString("turnKey", TurnKey);
 				w.WriteString("nextKey", NextKey);

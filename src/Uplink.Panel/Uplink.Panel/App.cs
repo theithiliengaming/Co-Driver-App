@@ -970,6 +970,13 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
+			if (array.Contains("--route-settings-preview"))
+			{
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.ShowRouteSettings(classicDesktopStyleApplicationLifetime.MainWindow);
+				}, DispatcherPriority.Background);
+			}
 			if (array.Contains("--turn-preview"))
 			{
 				Dispatcher.UIThread.Post(() =>

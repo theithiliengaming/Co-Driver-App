@@ -147,6 +147,32 @@ public class SettingsView : UserControl
 		return card;
 	}
 
+	/// <summary>ROUTES: the route keys (keyboard, mouse or joystick buttons) and where the route bar sits on the game.</summary>
+	private static Control RoutesCard()
+	{
+		Expander card = new Expander
+		{
+			IsExpanded = true,
+			Header = new TextBlock
+			{
+				Text = "ROUTES",
+				Classes = { "section" }
+			}
+		};
+		card.Classes.Add("card");
+		void Fill()
+		{
+			if (card.Content == null && TopLevel.GetTopLevel(card)?.DataContext is ShellViewModel shell)
+			{
+				card.Content = RouteSettingsPanels.KeysAndBar(shell.Routes);
+			}
+		}
+		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
+		// The window's data may arrive after the card is shown: keep trying until it is filled.
+		card.LayoutUpdated += (object? _, EventArgs _) => Fill();
+		return card;
+	}
+
 	private async void BrowseCatalog(object? sender, RoutedEventArgs e)
 	{
 		object dataContext = DataContext;
@@ -250,6 +276,7 @@ public class SettingsView : UserControl
 		stackPanel5.Spacing = 10.0;
 		Controls children = stackPanel5.Children;
 		children.Add(AppearanceCard());
+		children.Add(RoutesCard());
 		Expander expander2;
 		Expander expander = (expander2 = new Expander());
 		((ISupportInitialize)expander).BeginInit();

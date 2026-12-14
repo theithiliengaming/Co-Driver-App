@@ -1,0 +1,320 @@
+using System;
+using System.Globalization;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Uplink.Capture;
+using Uplink.Navigation;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// Route settings shared by the windows: the route keys and the route bar's place (Settings ▸ ROUTES), and which
+/// route markers are bright while driving (My Routes ▸ WHILE DRIVING).
+/// </summary>
+public static class RouteSettingsPanels
+{
+	private static readonly CultureInfo C = CultureInfo.InvariantCulture;
+
+	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
+
+	// ───────────────────────── Settings ▸ ROUTES ─────────────────────────
+
+	/// <summary>Route keys (keyboard, mouse or joystick buttons, set by pressing them) and where the route bar sits.</summary>
+	public static Control KeysAndBar(RouteStore store)
+	{
+		TextBlock status = Note("");
+		StackPanel panel = new StackPanel { Spacing = 8.0 };
+		panel.Children.Add(Sub("ROUTE KEYS"));
+		panel.Children.Add(Note("Step the NEXT point of whichever route is your overlay layer (it also moves on by itself as you pass each point). Press Set…, then the key, mouse button or joystick / HOSAS button you want. Mouse and joystick buttons need no Ctrl or Alt."));
+		panel.Children.Add(KeyRow("Next point", () => store.NextKey, (string key) => (store.SetKeys(key, store.PreviousKey, out string problem), problem), status));
+		panel.Children.Add(KeyRow("Previous point", () => store.PreviousKey, (string key) => (store.SetKeys(store.NextKey, key, out string problem), problem), status));
+		panel.Children.Add(KeyRow("Show/hide route bar", () => store.TurnKey, (string key) => (store.SetTurnKey(key, out string problem), problem), status));
+		panel.Children.Add(status);
+
+		panel.Children.Add(Sub("ROUTE BAR ON THE GAME"));
+		panel.Children.Add(Note("One bar at the top of the game, made of up to three panels, left to right: Position | Notes | Turn. Switch on any combination; they all share the placement below. The show/hide key above hides or shows the whole bar."));
+		panel.Children.Add(Toggle("Position panel", "During a live event: your place in the field (P2 / 9), your gap and who it is to. It comes from the event server about once a second, and shows even without a route.", store.PlaceShown, store.SetPlace));
+		panel.Children.Add(Toggle("Notes panel", "The next route point: its icon, name, distance, heading and climb, the point after it, and its note in large type from 1.5 km out. Stays up for every point.", store.NotesShown, store.SetNotes));
+		panel.Children.Add(Toggle("Turn panel", "A rally pace-note card for the rough way to the next point (straight, 30, 60, 90 left or right, hairpin) with the distance.", store.TurnShown, store.SetTurn));
+		panel.Children.Add(Note("Placement: it is lined up with the Star Citizen window. Dragging the bar on the HUD changes the offset and gap below."));
+		ComboBox anchor = new ComboBox { MinWidth = 160.0 };
+		anchor.Items.Add(new ComboBoxItem { Content = "Left of the game" });
+		anchor.Items.Add(new ComboBoxItem { Content = "Centre of the game" });
+		anchor.Items.Add(new ComboBoxItem { Content = "Right of the game" });
+		anchor.SelectedIndex = (int)store.BarAnchor;
+		TextBox offset = NumberBox(store.BarOffsetX.ToString(C), 70.0);
+		TextBlock offsetUnit = Unit(OffsetHint(store.BarAnchor));
+		TextBox pad = NumberBox(store.BarPadTop.ToString(C), 70.0);
+		TextBox size = NumberBox(Math.Round(store.TurnScale * 100.0).ToString(C), 70.0);
+		void SavePlace()
+		{
+			RouteBarAnchor a = (RouteBarAnchor)Math.Clamp(anchor.SelectedIndex, 0, 2);
+			int x = int.TryParse(offset.Text, NumberStyles.Integer, C, out int ox) ? ox : store.BarOffsetX;
+			int y = int.TryParse(pad.Text, NumberStyles.Integer, C, out int py) ? py : store.BarPadTop;
+			store.SetBarPlacement(a, x, y);
+			offset.Text = store.BarOffsetX.ToString(C);
+			pad.Text = store.BarPadTop.ToString(C);
+			offsetUnit.Text = OffsetHint(store.BarAnchor);
+		}
+		anchor.SelectionChanged += (object? _, SelectionChangedEventArgs _) => SavePlace();
+		OnCommit(offset, SavePlace);
+		OnCommit(pad, SavePlace);
+		OnCommit(size, () =>
+		{
+			if (double.TryParse(size.Text, NumberStyles.Float, C, out double pct))
+			{
+				store.SetBarScale(pct / 100.0);
+			}
+			size.Text = Math.Round(store.TurnScale * 100.0).ToString(C);
+		});
+		panel.Children.Add(Line("Line up with", anchor));
+		panel.Children.Add(Line("Sideways offset", offset, offsetUnit));
+		panel.Children.Add(Line("Down from top", pad, Unit("px below the top of the game")));
+		panel.Children.Add(Line("Size", size, Unit("% (50-300; mouse wheel over the bar too)")));
+		Button reset = new Button { Content = "Back to top centre" };
+		reset.Click += (object? _, RoutedEventArgs _) =>
+		{
+			store.SetBarPlacement(RouteBarAnchor.Centre, 0, RouteStore.DefaultBarPadTop);
+			store.SetBarScale(1.0);
+			anchor.SelectedIndex = 1;
+			offset.Text = "0";
+			pad.Text = RouteStore.DefaultBarPadTop.ToString(C);
+			size.Text = "100";
+			offsetUnit.Text = OffsetHint(RouteBarAnchor.Centre);
+		};
+		panel.Children.Add(reset);
+		return panel;
+	}
+
+	private static CheckBox Toggle(string text, string tip, bool on, Action<bool> set)
+	{
+		CheckBox box = new CheckBox { Content = text, IsChecked = on };
+		ToolTip.SetTip(box, tip);
+		box.IsCheckedChanged += (object? _, RoutedEventArgs _) => set(box.IsChecked == true);
+		return box;
+	}
+
+	private static string OffsetHint(RouteBarAnchor anchor) => anchor switch
+	{
+		RouteBarAnchor.Left => "px in from the game's left edge",
+		RouteBarAnchor.Right => "px in from the game's right edge",
+		_ => "px (+ right, − left of centre)"
+	};
+
+	private static Control KeyRow(string label, Func<string> current, Func<string, (bool Ok, string? Problem)> save, TextBlock status)
+	{
+		TextBlock shown = new TextBlock
+		{
+			Text = Shown(current()),
+			FontFamily = Mono,
+			FontWeight = FontWeight.Bold,
+			MinWidth = 150.0,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		Button set = new Button { Content = "Set…" };
+		Button clear = new Button { Content = "Clear" };
+		ToolTip.SetTip(set, "Then press the key (with Ctrl / Alt / Shift if you like), mouse thumb button or joystick button. Esc cancels.");
+		set.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			set.IsEnabled = false;
+			shown.Text = "press a key or button…";
+			status.Text = "Waiting 10 s for " + label.ToLowerInvariant() + " - Esc cancels.";
+			string? pressed;
+			try
+			{
+				pressed = await HotkeyService.CaptureNextAsync(TimeSpan.FromSeconds(10.0));
+			}
+			catch (Exception ex)
+			{
+				pressed = null;
+				status.Text = "Could not read keys and buttons: " + ex.Message;
+			}
+			set.IsEnabled = true;
+			if (string.IsNullOrEmpty(pressed))
+			{
+				shown.Text = Shown(current());
+				status.Text = pressed == null ? "Nothing pressed - " + label.ToLowerInvariant() + " not changed." : label + " not changed.";
+				return;
+			}
+			(bool ok, string? problem) = save(pressed);
+			shown.Text = Shown(current());
+			status.Text = ok ? label + ": " + Shown(current()) : label + " not changed (" + pressed + "): " + problem;
+		};
+		clear.Click += (object? _, RoutedEventArgs _) =>
+		{
+			(bool ok, string? problem) = save("");
+			shown.Text = Shown(current());
+			status.Text = ok ? label + ": none" : problem ?? "";
+		};
+		return Line(label, shown, set, clear);
+	}
+
+	private static string Shown(string key) => key.Length == 0 ? "none" : key;
+
+	// ───────────────────────── My Routes ▸ WHILE DRIVING ─────────────────────────
+
+	/// <summary>Which route markers are bright: the focus choice, then the brightness rules.</summary>
+	public static Control Brightness(RouteStore store)
+	{
+		StackPanel panel = new StackPanel { Spacing = 6.0 };
+
+		ComboBox focus = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+		focus.Items.Add(new ComboBoxItem { Content = "All points bright" });
+		focus.Items.Add(new ComboBoxItem { Content = "Next points only" });
+		focus.Items.Add(new ComboBoxItem { Content = "Next + points within a distance" });
+		focus.SelectedIndex = store.Focus switch { RouteFocus.All => 0, RouteFocus.NextOnly => 1, _ => 2 };
+		TextBox within = NumberBox(store.FocusKm.ToString("0.#", C), 50.0);
+		WrapPanel withinRow = Wrap(Unit("within"), within, Unit("km"));
+		withinRow.IsVisible = focus.SelectedIndex == 2;
+		void SaveFocus()
+		{
+			RouteFocus f = focus.SelectedIndex switch { 0 => RouteFocus.All, 1 => RouteFocus.NextOnly, _ => RouteFocus.NextAndNear };
+			double km = double.TryParse(within.Text, NumberStyles.Float, C, out double k) ? k : store.FocusKm;
+			store.SetFocus(f, km);
+			within.Text = store.FocusKm.ToString("0.#", C);
+			withinRow.IsVisible = f == RouteFocus.NextAndNear;
+		}
+		focus.SelectionChanged += (object? _, SelectionChangedEventArgs _) => SaveFocus();
+		OnCommit(within, SaveFocus);
+		panel.Children.Add(focus);
+		panel.Children.Add(withinRow);
+
+		MarkerBrightness b = store.Brightness;
+		void Save(Func<MarkerBrightness, MarkerBrightness> change) => store.SetBrightness(change(store.Brightness));
+
+		TextBox next = NumberBox(b.BrightNext.ToString(C), 40.0);
+		OnCommit(next, () =>
+		{
+			if (int.TryParse(next.Text, NumberStyles.Integer, C, out int n)) Save((MarkerBrightness m) => m with { BrightNext = n });
+			next.Text = store.Brightness.BrightNext.ToString(C);
+		});
+		ToolTip.SetTip(next, "How many points from the next one on are drawn full (1 = only the next point).");
+		panel.Children.Add(Wrap(Unit("Bright: the next"), next, Unit("points")));
+
+		panel.Children.Add(PercentRule(null, "Other points at", () => store.Brightness.OtherOpacity, (MarkerBrightness m, double v) => m with { OtherOpacity = v }, store, "Points no rule below covers."));
+
+		CheckBox farOn = new CheckBox { Content = "Beyond", IsChecked = b.FarOn };
+		TextBox farKm = NumberBox(b.FarKm.ToString("0.#", C), 46.0);
+		TextBox farPct = NumberBox(Pct(b.FarOpacity), 40.0);
+		farOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => Save((MarkerBrightness m) => m with { FarOn = farOn.IsChecked == true });
+		OnCommit(farKm, () => { if (double.TryParse(farKm.Text, NumberStyles.Float, C, out double v)) Save((MarkerBrightness m) => m with { FarKm = v }); farKm.Text = store.Brightness.FarKm.ToString("0.#", C); });
+		OnCommit(farPct, () => { if (TryPct(farPct.Text, out double v)) Save((MarkerBrightness m) => m with { FarOpacity = v }); farPct.Text = Pct(store.Brightness.FarOpacity); });
+		ToolTip.SetTip(farOn, "Far points drawn fainter (default: beyond 50 km at 20%).");
+		panel.Children.Add(Wrap(farOn, farKm, Unit("km at"), farPct, Unit("%")));
+
+		CheckBox midOn = new CheckBox { Content = "From", IsChecked = b.MidOn };
+		TextBox midFrom = NumberBox(b.MidFromKm.ToString("0.#", C), 40.0);
+		TextBox midTo = NumberBox(b.MidToKm.ToString("0.#", C), 40.0);
+		TextBox midPct = NumberBox(Pct(b.MidOpacity), 40.0);
+		midOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => Save((MarkerBrightness m) => m with { MidOn = midOn.IsChecked == true });
+		void SaveMid()
+		{
+			double from = double.TryParse(midFrom.Text, NumberStyles.Float, C, out double f) ? f : store.Brightness.MidFromKm;
+			double to = double.TryParse(midTo.Text, NumberStyles.Float, C, out double t) ? t : store.Brightness.MidToKm;
+			Save((MarkerBrightness m) => m with { MidFromKm = from, MidToKm = to });
+			midFrom.Text = store.Brightness.MidFromKm.ToString("0.#", C);
+			midTo.Text = store.Brightness.MidToKm.ToString("0.#", C);
+		}
+		OnCommit(midFrom, SaveMid);
+		OnCommit(midTo, SaveMid);
+		OnCommit(midPct, () => { if (TryPct(midPct.Text, out double v)) Save((MarkerBrightness m) => m with { MidOpacity = v }); midPct.Text = Pct(store.Brightness.MidOpacity); });
+		ToolTip.SetTip(midOn, "Points at middle distance (default 10 to 50 km) drawn brighter (or fainter) than other points.");
+		panel.Children.Add(Wrap(midOn, midFrom, Unit("to"), midTo, Unit("km at"), midPct, Unit("%")));
+
+		panel.Children.Add(PercentRule((MarkerBrightness m) => m.CheckpointsOn, "Checkpoints at", () => store.Brightness.CheckpointOpacity, (MarkerBrightness m, double v) => m with { CheckpointOpacity = v }, store,
+			"CP, C, N, Start and Finish points at their own brightness, whatever the distance.", (MarkerBrightness m, bool on) => m with { CheckpointsOn = on }));
+		panel.Children.Add(PercentRule((MarkerBrightness m) => m.ObstaclesOn, "Obstacles at", () => store.Brightness.ObstacleOpacity, (MarkerBrightness m, double v) => m with { ObstacleOpacity = v }, store,
+			"Cautions, hazards and terrain (rocks, steep, canyon, water…) at their own brightness, whatever the distance.", (MarkerBrightness m, bool on) => m with { ObstaclesOn = on }));
+		panel.Children.Add(Note("Order: next points, then near points, then checkpoints and obstacles, then the distance rules, then other points. The next point is always full."));
+		return panel;
+	}
+
+	private static Control PercentRule(Func<MarkerBrightness, bool>? isOn, string text, Func<double> value, Func<MarkerBrightness, double, MarkerBrightness> setValue, RouteStore store, string tip, Func<MarkerBrightness, bool, MarkerBrightness>? setOn = null)
+	{
+		TextBox pct = NumberBox(Pct(value()), 40.0);
+		OnCommit(pct, () =>
+		{
+			if (TryPct(pct.Text, out double v)) store.SetBrightness(setValue(store.Brightness, v));
+			pct.Text = Pct(value());
+		});
+		Control lead;
+		if (isOn != null && setOn != null)
+		{
+			CheckBox on = new CheckBox { Content = text, IsChecked = isOn(store.Brightness) };
+			on.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetBrightness(setOn(store.Brightness, on.IsChecked == true));
+			lead = on;
+		}
+		else
+		{
+			lead = Unit(text);
+		}
+		ToolTip.SetTip(lead, tip);
+		return Wrap(lead, pct, Unit("%"));
+	}
+
+	private static string Pct(double opacity) => Math.Round(opacity * 100.0).ToString(C);
+
+	private static bool TryPct(string? text, out double opacity)
+	{
+		opacity = 0.0;
+		if (!double.TryParse((text ?? "").Replace("%", "").Trim(), NumberStyles.Float, C, out double pct)) return false;
+		opacity = Math.Clamp(pct, 0.0, 100.0) / 100.0;
+		return true;
+	}
+
+	// ───────────────────────── small helpers ─────────────────────────
+
+	private static TextBox NumberBox(string text, double width) => new TextBox { Text = text, Width = width, FontSize = 12.0, Padding = new Thickness(4.0, 2.0), VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Right };
+
+	/// <summary>Runs <paramref name="commit"/> when the box loses focus or Enter is pressed.</summary>
+	private static void OnCommit(TextBox box, Action commit)
+	{
+		box.LostFocus += (object? _, RoutedEventArgs _) => commit();
+		box.KeyDown += (object? _, KeyEventArgs e) =>
+		{
+			if (e.Key == Key.Enter)
+			{
+				commit();
+				e.Handled = true;
+			}
+		};
+	}
+
+	private static TextBlock Unit(string text) => new TextBlock { Text = text, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center };
+
+	private static TextBlock Note(string text)
+	{
+		TextBlock t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Opacity = 0.75 };
+		return t;
+	}
+
+	private static TextBlock Sub(string text) => new TextBlock { Text = text, FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
+
+	private static WrapPanel Wrap(params Control[] items)
+	{
+		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach (Control item in items)
+		{
+			item.Margin = new Thickness(0.0, 1.0, 6.0, 1.0);
+			row.Children.Add(item);
+		}
+		return row;
+	}
+
+	private static Control Line(string label, params Control[] items)
+	{
+		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		row.Children.Add(new TextBlock { Text = label, Width = 150.0, VerticalAlignment = VerticalAlignment.Center, FontSize = 12.0 });
+		foreach (Control item in items)
+		{
+			item.VerticalAlignment = VerticalAlignment.Center;
+			row.Children.Add(item);
+		}
+		return row;
+	}
+}

@@ -233,15 +233,15 @@ public class NavOverlayWindow : Window
 		}
 		if (target.Faded)
 		{
-			// Upcoming but not next: a faint icon and name only, so the next point stands out.
-			icon.Opacity = 0.3;
+			// Not one of the bright points: icon and name at the marker's brightness, so the bright ones stand out.
+			icon.Opacity = target.Opacity;
 			Add(canvas, icon, x - 12.0, y - 12.0);
 			Add(canvas, new TextBlock
 			{
 				Text = target.Name,
 				Foreground = LabelBrush,
 				FontSize = 11.0,
-				Opacity = 0.4
+				Opacity = LabelOpacity(target.Opacity)
 			}, x + 12.0 + 4.0, y - 7.0);
 			return;
 		}
@@ -289,13 +289,16 @@ public class NavOverlayWindow : Window
 		Add(canvas, control, x + (target.IsNext ? 18.0 : 12.0) + 4.0, y - 10.0);
 	}
 
-	/// <summary>Short label: the icon, with "number · distance" just above it.</summary>
+	/// <summary>Label text a little brighter than its faded icon, so it stays readable.</summary>
+	private static double LabelOpacity(double opacity) => Math.Min(1.0, opacity + 0.1);
+
+	/// <summary>Short label: the icon, with "name · distance" just above it.</summary>
 	private void ShortRouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route, IBrush brush, Control icon)
 	{
 		double half = 12.0;
 		if (target.Faded)
 		{
-			icon.Opacity = 0.3;
+			icon.Opacity = target.Opacity;
 		}
 		else if (target.IsNext)
 		{
@@ -315,10 +318,10 @@ public class NavOverlayWindow : Window
 			Background = ShadowBrush,
 			CornerRadius = new CornerRadius(3.0),
 			Padding = new Thickness(3.0, 0.0),
-			Opacity = target.Faded ? 0.4 : 1.0,
+			Opacity = target.Faded ? LabelOpacity(target.Opacity) : 1.0,
 			Child = new TextBlock
 			{
-				Text = target.Faded ? route.Order.ToString(System.Globalization.CultureInfo.InvariantCulture) : RouteFormat.ShortLabel(route.Order, target.StraightKm),
+				Text = target.Faded ? target.Name : RouteFormat.ShortLabel(target.Name, target.StraightKm),
 				Foreground = target.Faded ? LabelBrush : brush,
 				FontSize = 11.0,
 				FontWeight = FontWeight.Bold,

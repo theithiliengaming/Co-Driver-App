@@ -15,10 +15,11 @@ public static class RouteFormat
 	}
 
 	/// <summary>The short marker label, kept tight: the point's number, then its distance ("2·900m", "3·2.1km").</summary>
-	public static string ShortLabel(int order, double? km)
+	/// <summary>The point's name with its distance, tight: "Shubin·900m". No name: just the distance.</summary>
+	public static string ShortLabel(string name, double? km)
 	{
 		var distance = ShortDistance(km).Replace(" ", "");
-		var number = order.ToString(CultureInfo.InvariantCulture);
-		return distance.Length == 0 ? number : number + "·" + distance;
+		if (name.Length == 0) return distance;
+		return distance.Length == 0 ? name : name + "·" + distance;
 	}
 }

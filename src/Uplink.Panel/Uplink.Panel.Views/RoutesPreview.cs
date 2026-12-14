@@ -27,7 +27,7 @@ public static class RoutesPreview
 		{
 			Title = "Uplink · turn preview (made-up scene)",
 			Width = 1000.0,
-			Height = 640.0,
+			Height = 740.0,
 			Position = new PixelPoint(10, 10),
 			WindowStartupLocation = WindowStartupLocation.Manual,
 			SystemDecorations = SystemDecorations.None,
@@ -59,47 +59,111 @@ public static class RoutesPreview
 			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = p.Name, Icon = p.Icon, Colour = p.Colour, Note = p.Note });
 		}
 		IReadOnlyList<RouteTarget> targets = RouteTargets.From(layer);
-		// Two bars with notes, then cards on their own (no note): straight, 90 right, hairpin left, waiting.
-		(int Target, TurnReading? Turn, double Km, string Fix, bool Notes, int Then)[] bars = new (int, TurnReading?, double, string, bool, int)[6]
+		RacerPlace staggered = new RacerPlace { Type = "Staggered", State = "Racing", Position = 2, Field = 9, Estimated = true, AtCheckpoint = 4, Checkpoints = 9, GapMs = 3800, RefName = "Nova" };
+		RacerPlace p2p = new RacerPlace { Type = "PointToPoint", State = "Racing", Position = 3, Field = 12, GapKm = 0.4, RefName = "Kade", RefPosition = 2, RemainingKm = 4.1 };
+		// Panel combinations (Settings ▸ ROUTES): Position + Notes + Turn, Position + Notes, Position + Turn,
+		// Notes + Turn for a point with no note (the notes panel stays up), then turn cards on their own,
+		// then the position on its own (no route followed).
+		(int Target, TurnReading? Turn, double Km, string Fix, bool Notes, bool TurnCard, RacerPlace? Place, int Then)[] bars = new (int, TurnReading?, double, string, bool, bool, RacerPlace?, int)[4]
 		{
-			(0, new TurnReading(TurnCall.Right30, 28.0, FromTravel: true), 0.85, "850 m  ·  034°  ·  -12 m", true, 1),
-			(1, new TurnReading(TurnCall.Left60, -63.0, FromTravel: true), 1.4, "1.4 km  ·  301°  ·  -60 m", true, 2),
-			(3, new TurnReading(TurnCall.Straight, 3.0, FromTravel: true), 2.4, "", false, -1),
-			(4, new TurnReading(TurnCall.Right90, 95.0, FromTravel: true), 0.6, "", false, -1),
-			(5, new TurnReading(TurnCall.TurnAround, -170.0, FromTravel: true), 1.1, "", false, -1),
-			(2, null, 5.0, "", false, -1)
+			(0, new TurnReading(TurnCall.Right30, 28.0, FromTravel: true), 0.85, "850 m  ·  034°  ·  -12 m", true, true, staggered, 1),
+			(1, new TurnReading(TurnCall.Left60, -63.0, FromTravel: true), 1.4, "1.4 km  ·  301°  ·  -60 m", true, false, p2p, 2),
+			(1, new TurnReading(TurnCall.Left60, -63.0, FromTravel: true), 1.4, "", false, true, p2p, -1),
+			(3, new TurnReading(TurnCall.Right90, 95.0, FromTravel: true), 6.3, "6.3 km  ·  012°  ·  +4 m", true, true, null, 4)
 		};
 		for (int i = 0; i < bars.Length; i++)
 		{
 			var bar = bars[i];
 			TurnWindow turn = new TurnWindow();
 			RouteTarget then = (bar.Then >= 0) ? targets[bar.Then] : null;
-			turn.Show(new RouteNext(targets[bar.Target], bar.Km, bar.Target + 1, targets.Count, then, Approaching: true), bar.Turn, bar.Km, bar.Fix, bar.Notes);
-			// The race position section: a staggered event (by time at the latest checkpoint), then point-to-point.
-			if (i == 0)
-			{
-				turn.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "Staggered", State = "Racing", Position = 2, Field = 9, Estimated = true, AtCheckpoint = 4, Checkpoints = 9, GapMs = 3800, RefName = "Nova" }));
-			}
-			else if (i == 1)
-			{
-				turn.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "PointToPoint", State = "Racing", Position = 3, Field = 12, GapKm = 0.4, RefName = "Kade", RefPosition = 2, RemainingKm = 4.1 }));
-			}
+			turn.Show(new RouteNext(targets[bar.Target], bar.Km, bar.Target + 1, targets.Count, then, Approaching: bar.Km < 1.5), bar.Turn, bar.Km, bar.Fix, bar.Notes, bar.TurnCard);
+			turn.ShowPlace((bar.Place != null) ? PlaceText.Describe(bar.Place) : null);
 			turn.Show(scene);
-			if (i < 2)
-			{
-				turn.PlaceAt(510.0, 30 + i * 150);
-			}
-			else
-			{
-				turn.PlaceAt(150 + (i - 2) * 240, 330.0);
-			}
+			turn.PlaceAt(510.0, 10 + i * 115);
+		}
+		(int Target, TurnReading? Turn, double Km)[] cards = new (int, TurnReading?, double)[4]
+		{
+			(3, new TurnReading(TurnCall.Straight, 3.0, FromTravel: true), 2.4),
+			(4, new TurnReading(TurnCall.Right90, 95.0, FromTravel: true), 0.6),
+			(5, new TurnReading(TurnCall.TurnAround, -170.0, FromTravel: true), 1.1),
+			(2, null, 5.0)
+		};
+		for (int i = 0; i < cards.Length; i++)
+		{
+			var card = cards[i];
+			TurnWindow turn = new TurnWindow();
+			turn.Show(new RouteNext(targets[card.Target], card.Km, card.Target + 1, targets.Count, null, Approaching: true), card.Turn, card.Km, "", false);
+			turn.Show(scene);
+			turn.PlaceAt(150 + i * 240, 475.0);
 		}
 		// No route followed: the bar is only the race position (leading, point-to-point).
 		TurnWindow only = new TurnWindow();
 		only.HideRoute();
 		only.ShowPlace(PlaceText.Describe(new RacerPlace { Type = "PointToPoint", State = "Racing", Position = 1, Field = 12, GapKm = -0.3, RefName = "Kade", RefPosition = 2, RemainingKm = 6.2 }));
 		only.Show(scene);
-		only.PlaceAt(510.0, 490.0);
+		only.PlaceAt(510.0, 600.0);
+	}
+
+	/// <summary>
+	/// `--route-settings-preview`: Settings ▸ ROUTES (keys, route bar placement) beside My Routes' marker brightness,
+	/// with made-up choices (a mouse thumb button and a HOSAS button as keys), over a fake 1600-wide game window with
+	/// the route bar placed top centre, 40 px down.
+	/// </summary>
+	public static void ShowRouteSettings(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-route-settings-preview");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		store.SetKeys("Mouse5", "Joy2-B14", out _);
+		store.SetBrightness(MarkerBrightness.Default with { BrightNext = 2, FarOn = true, MidOn = true, CheckpointsOn = true, CheckpointOpacity = 0.8 });
+		Window game = new Window
+		{
+			Title = "Uplink · fake game window",
+			Width = 1000.0,
+			Height = 170.0,
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			SystemDecorations = SystemDecorations.None,
+			Background = new SolidColorBrush(Color.FromRgb(160, 140, 115))
+		};
+		game.Show();
+		TurnWindow bar = new TurnWindow();
+		RouteLayer layer = new RouteLayer { Name = "Preview", Container = "OOC_Stanton_2b_Daymar" };
+		layer.Points.Add(new RoutePoint { Id = "a", Name = "Shubin", Icon = "start", Colour = "#5BE37D" });
+		layer.Points.Add(new RoutePoint { Id = "b", Name = "1", Icon = "caution-2", Colour = "#FF8A3D", Note = "Labels show the point's own name, not its order" });
+		IReadOnlyList<RouteTarget> targets = RouteTargets.From(layer);
+		bar.Show(new RouteNext(targets[1], 0.9, 2, 2, null, Approaching: true), new TurnReading(TurnCall.Right30, 28.0, FromTravel: true), 0.9, "900 m  ·  034°  ·  -12 m", true);
+		bar.Show(game);
+		bar.PlaceIn(10.0, 10.0, 1000.0, store.BarAnchor, store.BarOffsetX, store.BarPadTop);
+		ScrollViewer keysAndBar = new ScrollViewer { Content = RouteSettingsPanels.KeysAndBar(store) };
+		ScrollViewer brightness = new ScrollViewer { Content = RouteSettingsPanels.Brightness(store) };
+		Grid.SetColumn(brightness, 1);
+		Window window = new Window
+		{
+			Title = "Uplink · route settings preview",
+			Width = 1000.0,
+			Height = 560.0,
+			Position = new PixelPoint(10, 190),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Content = new Grid
+			{
+				ColumnDefinitions = new ColumnDefinitions("*,300"),
+				Margin = new Thickness(14.0),
+				Children = { (Control)keysAndBar, (Control)brightness }
+			}
+		};
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
 	}
 
 	/// <summary>`--recorder-preview`: the route recorder, paused part-way through a made-up flight.</summary>
@@ -272,9 +336,10 @@ public static class RoutesPreview
 			};
 			vm.Fix = places[i].Fix;
 			vm.StraightKm = new double[5] { 2.4, 0.9, 2.1, 4.8, 6.2 }[i];
-			// As while driving with "Next + points within 4 km": point 2 is next, 3 is near, the rest faint.
+			// As while driving with "Next + points within 4 km", checkpoints at 80%: point 2 is next, 3 is near,
+			// the checkpoint is 80%, the rest faint.
 			vm.IsNext = i == 1;
-			vm.Faded = i != 1 && i != 2;
+			vm.Opacity = (MarkerBrightness.Default with { CheckpointsOn = true, CheckpointOpacity = 0.8 }).OpacityOf(RouteFocus.NextAndNear, 4.0, (i >= 1) ? (i - 1) : null, vm.StraightKm, route[i].Icon);
 			vm.Screen = (places[i].X < 0.0) ? new ScreenPoint(-200.0, 400.0, 2.4, OnScreen: false) : new ScreenPoint(places[i].X, places[i].Y, 1.0, OnScreen: true);
 			targets.Add(vm);
 		}
