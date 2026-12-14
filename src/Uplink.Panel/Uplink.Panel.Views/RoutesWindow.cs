@@ -139,36 +139,14 @@ public sealed class RoutesWindow : Window
 			Content = "Short marker labels",
 			IsChecked = _vm.Store.ShortLabels
 		};
-		ToolTip.SetTip(shortLabels, "On: each marker shows only its name and distance (Shubin·900m) above the icon, and the route bar shows the next point's heading and note. Off: name and details beside each marker.");
+		ToolTip.SetTip(shortLabels, "On: each marker shows only its name and distance (Shubin·900m) above the icon, and the route bar's Notes panel shows its heading and note. Off: name and details beside each marker.");
 		shortLabels.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 		{
 			_vm.Store.SetShortLabels(shortLabels.IsChecked == true);
 		};
 		left.Children.Add(shortLabels);
-		CheckBox turn = new CheckBox
-		{
-			Content = "Turn arrow panel",
-			IsChecked = _vm.Store.TurnShown
-		};
-		ToolTip.SetTip(turn, "A small panel over the game that points the rough way to the next point (straight, 30°, 60°, 90° left or right, turn around) with the distance. Drag it to move it; mouse wheel over it to resize it (when the Game HUD is not click-through).");
-		turn.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
-		{
-			_vm.Store.SetTurn(turn.IsChecked == true);
-		};
-		left.Children.Add(turn);
-		CheckBox place = new CheckBox
-		{
-			Content = "Race position",
-			IsChecked = _vm.Store.PlaceShown
-		};
-		ToolTip.SetTip(place, "During a live event: your place in the field (P2 / 9), your gap and who it is to, on the left of the route bar. It comes from the event server about once a second, and shows even without a route.");
-		place.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
-		{
-			_vm.Store.SetPlace(place.IsChecked == true);
-		};
-		left.Children.Add(place);
-		left.Children.Add(Hint("Keys to step to the next / previous point (keyboard, mouse thumb buttons or joystick / HOSAS buttons) and where the route bar sits: Settings ▸ ROUTES."));
-		left.Children.Add(Hint("A point's note shows at the top of the overlay from 1.5 km out. With full labels, points without a note show no banner; with short labels the banner always shows the next point's details."));
+		left.Children.Add(Hint("Route bar panels (Position, Notes, Turn), keys to step to the next / previous point (keyboard, mouse thumb buttons or joystick / HOSAS buttons) and where the bar sits: Settings ▸ ROUTES."));
+		left.Children.Add(Hint("A point's note shows in large type in the route bar's Notes panel from 1.5 km out."));
 		ScrollViewer leftScroll = new ScrollViewer
 		{
 			Content = left,

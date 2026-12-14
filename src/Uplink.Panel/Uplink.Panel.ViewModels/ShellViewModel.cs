@@ -1337,8 +1337,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			{
 				if (by == 0)
 				{
-					Routes.SetTurn(!Routes.TurnShown);
-					Hud.Acted = Routes.TurnShown ? "turn arrow on" : "turn arrow off";
+					Routes.SetBarShown(!Routes.BarShown);
+					Hud.Acted = Routes.BarShown ? "route bar on" : "route bar off";
 				}
 				else
 				{

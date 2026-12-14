@@ -52,8 +52,9 @@ never changed, and timing still uses only the track's gates.
      distance (`Shubin·900m`) just above its icon, and faint points show only their name. The top
      banner then always shows the next point's name, distance, heading and climb, and adds the note
      from 1.5 km out. With short labels off, each marker has its name and details beside it.
-   * **Route bar** (My Routes ▸ *While driving* ▸ **Turn arrow panel**, or **Ctrl+Shift+F8**). This is one
-     bar at the top of the game:
+   * **Route bar** (Settings ▸ ROUTES; **Ctrl+Shift+F8** hides or shows the whole bar). This is one bar at the
+     top of the game, made of up to three panels, each switched on or off by itself in any combination:
+     **Position** (your place in a live event), **Notes** (stays up for every point while it is on) and **Turn**:
      * **Notes on the left:** the next point's icon, name, distance, heading and climb. Its
        **note** appears in large type from 1.5 km out, followed by "then …" for the point after it.
      * **Turn card on the right**, behind a divider. This is a rally **pace-note card** for the rough way to
@@ -62,7 +63,7 @@ never changed, and timing still uses only the track's gates.
        **colour gives the side**: teal for left and orange for right, deeper as the turn gets sharper.
        Straight on is a light grey trapezoid. Right cards lean right edge up, and left cards are mirrored.
      * **Both halves are the same height**, under one coloured edge along the top in the next point's
-       colour. With no note to show, only the turn card is shown, and the bar keeps its centre.
+       colour. A point with no note still shows its name, distance and heading in the Notes panel.
      * While you move, the turn is measured against your **direction of travel** over the last few seconds,
        so free-look doesn't swing it. When standing still, it's measured against where the camera looks.
        Calls change only 5° past a boundary, so they don't flicker.
@@ -70,7 +71,8 @@ never changed, and timing still uses only the track's gates.
        line it up with the game's left, centre or right, move it sideways (pixels), set how far down from the
        top it sits, and its size. It follows the game window. You can also drag the bar (that changes the
        offset and gap) and use the **mouse wheel** over it to resize it, when the Game HUD isn't click-through.
-     * With the turn panel off, the notes show on their own at the top, with the same coloured top edge.
+     * Any combination works (Notes + Turn, Position + Turn, Turn alone, Position + Notes, …). All of them
+       follow the same placement settings.
    * **Notes.** When the next point has a note, a banner at the top of the overlay shows it from 1.5 km
      out, in large type, like a co-driver's call. With full labels, a point without a note shows no banner. The
      navigation card in the app always shows the next point and its distance.

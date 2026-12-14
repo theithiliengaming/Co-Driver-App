@@ -234,10 +234,7 @@ public class MainWindow : Window
 		SyncTurn();
 	}
 
-	/// <summary>
-	/// The route bar (notes + turn card): shown while a route is followed and the turn panel is switched on
-	/// (My Routes). It then carries the notes too, so the overlay draws no banner of its own.
-	/// </summary>
+	/// <summary>The route bar is showing the next route point (its Notes or Turn panel).</summary>
 	private bool RouteBarShown { get; set; }
 
 	private void SyncTurn()
@@ -249,8 +246,12 @@ public class MainWindow : Window
 		}
 		RouteNext next = shell.Nav.RouteNext;
 		GameWindowState game = shell.GameRect;
-		bool route = shell.Routes.TurnShown && next != null;
-		RacerPlace place = shell.Routes.PlaceShown ? shell.Core.LivePlace : null;
+		// Three panels, each on or off by itself (Settings ▸ ROUTES), in one bar; the show/hide key hides the whole bar.
+		RouteStore routes = shell.Routes;
+		bool notes = routes.BarShown && routes.NotesShown && next != null;
+		bool turnCard = routes.BarShown && routes.TurnShown && next != null;
+		bool route = notes || turnCard;
+		RacerPlace place = (routes.BarShown && routes.PlaceShown) ? shell.Core.LivePlace : null;
 		if ((!route && place == null) || !game.Found)
 		{
 			RouteBarShown = false;
@@ -274,8 +275,7 @@ public class MainWindow : Window
 		if (route)
 		{
 			NavTargetViewModel nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
-			bool showNotes = shell.Nav.RouteShortLabels || (next.Approaching && next.Target.Note.Length > 0);
-			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", showNotes);
+			_turn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", notes, turnCard);
 		}
 		else
 		{
@@ -402,7 +402,8 @@ public class MainWindow : Window
 		_overlay.Opacity = shell.CurrentSettings.NavOverlayOpacity;
 		_overlay.Track(shell.GameRect);
 		// With the route bar showing, the notes are in the bar; the overlay draws the markers only.
-		_overlay.Draw(shell.Nav.Targets, RouteBarShown ? null : shell.Nav.RouteNext, shell.Nav.RouteShortLabels);
+		// The next point's notes live in the route bar (its Notes panel), so the overlay draws no banner of its own.
+		_overlay.Draw(shell.Nav.Targets, null, shell.Nav.RouteShortLabels);
 	}
 
 	private void OnClosing(object? sender, WindowClosingEventArgs e)

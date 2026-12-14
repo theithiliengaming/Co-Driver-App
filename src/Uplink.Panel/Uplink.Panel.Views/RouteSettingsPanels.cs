@@ -37,7 +37,11 @@ public static class RouteSettingsPanels
 		panel.Children.Add(status);
 
 		panel.Children.Add(Sub("ROUTE BAR ON THE GAME"));
-		panel.Children.Add(Note("The bar with your position, the next point's notes and the turn card. It is lined up with the Star Citizen window. Dragging it on the HUD changes the offset and gap below."));
+		panel.Children.Add(Note("One bar at the top of the game, made of up to three panels, left to right: Position | Notes | Turn. Switch on any combination; they all share the placement below. The show/hide key above hides or shows the whole bar."));
+		panel.Children.Add(Toggle("Position panel", "During a live event: your place in the field (P2 / 9), your gap and who it is to. It comes from the event server about once a second, and shows even without a route.", store.PlaceShown, store.SetPlace));
+		panel.Children.Add(Toggle("Notes panel", "The next route point: its icon, name, distance, heading and climb, the point after it, and its note in large type from 1.5 km out. Stays up for every point.", store.NotesShown, store.SetNotes));
+		panel.Children.Add(Toggle("Turn panel", "A rally pace-note card for the rough way to the next point (straight, 30, 60, 90 left or right, hairpin) with the distance.", store.TurnShown, store.SetTurn));
+		panel.Children.Add(Note("Placement: it is lined up with the Star Citizen window. Dragging the bar on the HUD changes the offset and gap below."));
 		ComboBox anchor = new ComboBox { MinWidth = 160.0 };
 		anchor.Items.Add(new ComboBoxItem { Content = "Left of the game" });
 		anchor.Items.Add(new ComboBoxItem { Content = "Centre of the game" });
@@ -85,6 +89,14 @@ public static class RouteSettingsPanels
 		};
 		panel.Children.Add(reset);
 		return panel;
+	}
+
+	private static CheckBox Toggle(string text, string tip, bool on, Action<bool> set)
+	{
+		CheckBox box = new CheckBox { Content = text, IsChecked = on };
+		ToolTip.SetTip(box, tip);
+		box.IsCheckedChanged += (object? _, RoutedEventArgs _) => set(box.IsChecked == true);
+		return box;
 	}
 
 	private static string OffsetHint(RouteBarAnchor anchor) => anchor switch

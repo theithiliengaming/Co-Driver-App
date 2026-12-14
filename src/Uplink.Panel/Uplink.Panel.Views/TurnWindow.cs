@@ -245,8 +245,9 @@ public sealed class TurnWindow : Window
 	/// <summary>
 	/// Shows the next point: its turn card (null turn: a grey card, still waiting for a direction) and,
 	/// when <paramref name="showNotes"/>, its notes to the left (name, distance, the note from close by, the point after).
+	/// Either can be switched off (<paramref name="showTurn"/>, <paramref name="showNotes"/>).
 	/// </summary>
-	public void Show(RouteNext next, TurnReading? turn, double? km, string fix, bool showNotes)
+	public void Show(RouteNext next, TurnReading? turn, double? km, string fix, bool showNotes, bool showTurn = true)
 	{
 		RouteTarget target = next.Target;
 		bool noteNow = showNotes && next.Approaching && target.Note.Length > 0;
@@ -281,7 +282,8 @@ public sealed class TurnWindow : Window
 		}
 		_fix.Text = fix;
 		_distance.Text = (km is double d) ? RouteFormat.ShortDistance(d) : "";
-		_turnPart.IsVisible = true;
+		_turnPart.IsVisible = showTurn;
+		_notes.BorderThickness = new Thickness(0.0, 0.0, showTurn ? 2.0 : 0.0, 0.0);
 		UpdateDivider();
 	}
 

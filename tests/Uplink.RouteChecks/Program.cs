@@ -198,14 +198,17 @@ keyAgain.SetShortLabels(true);
 var keyThird = new RouteStore(keyFolder);
 keyThird.Load();
 Check(keyThird.ShortLabels, "the short-labels choice is remembered");
-Check(keyThird.TurnShown && keyThird.TurnScale == 1.0 && keyThird.BarAnchor == RouteBarAnchor.Centre && keyThird.BarOffsetX == 0 && keyThird.BarPadTop == RouteStore.DefaultBarPadTop && keyThird.TurnKey == "Ctrl+Shift+F8", "route bar defaults: shown, size 1, top centre of the game, Ctrl+Shift+F8");
+Check(keyThird.TurnShown && keyThird.NotesShown && keyThird.PlaceShown && keyThird.BarShown && keyThird.TurnScale == 1.0 && keyThird.BarAnchor == RouteBarAnchor.Centre && keyThird.BarOffsetX == 0 && keyThird.BarPadTop == RouteStore.DefaultBarPadTop && keyThird.TurnKey == "Ctrl+Shift+F8", "route bar defaults: shown, size 1, top centre of the game, Ctrl+Shift+F8");
 keyThird.SetTurn(false);
+keyThird.SetNotes(true);
+keyThird.SetPlace(false);
+keyThird.SetBarShown(false);
 keyThird.SetBarPlacement(RouteBarAnchor.Right, 30, 120);
 keyThird.SetBarScale(1.5);
 Check(!keyThird.SetTurnKey("Alt+N", out _), "the turn panel key cannot be a route step key");
 var keyFourth = new RouteStore(keyFolder);
 keyFourth.Load();
-Check(!keyFourth.TurnShown && keyFourth.BarAnchor == RouteBarAnchor.Right && keyFourth.BarOffsetX == 30 && keyFourth.BarPadTop == 120 && keyFourth.TurnScale == 1.5, "route bar on/off, placement and size are remembered");
+Check(!keyFourth.TurnShown && keyFourth.NotesShown && !keyFourth.PlaceShown && !keyFourth.BarShown && keyFourth.BarAnchor == RouteBarAnchor.Right && keyFourth.BarOffsetX == 30 && keyFourth.BarPadTop == 120 && keyFourth.TurnScale == 1.5, "route bar on/off, placement and size are remembered");
 Directory.Delete(keyFolder, recursive: true);
 
 // Importing saved places (e.g. PathFinder's nav-points.json)

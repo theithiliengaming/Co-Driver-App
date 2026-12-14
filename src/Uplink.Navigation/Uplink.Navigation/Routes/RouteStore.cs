@@ -44,8 +44,14 @@ public sealed class RouteStore
 	/// </summary>
 	public bool ShortLabels { get; private set; }
 
-	/// <summary>The turn arrow panel (which way to the next point) is shown while a route is followed.</summary>
+	/// <summary>The route bar's turn card (which way to the next point) is shown while a route is followed.</summary>
 	public bool TurnShown { get; private set; } = true;
+
+	/// <summary>The route bar's notes panel (next point's name, distance, heading, its note from close by) is shown while a route is followed.</summary>
+	public bool NotesShown { get; private set; } = true;
+
+	/// <summary>The whole route bar on or off (the show/hide key); its three panels keep their own switches.</summary>
+	public bool BarShown { get; private set; } = true;
 
 	/// <summary>The race position section (place in the field, from the server during a live event) on the left of the route bar.</summary>
 	public bool PlaceShown { get; private set; } = true;
@@ -273,6 +279,26 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	public void SetNotes(bool shown)
+	{
+		lock (_gate)
+		{
+			NotesShown = shown;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	public void SetBarShown(bool shown)
+	{
+		lock (_gate)
+		{
+			BarShown = shown;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
 	public void SetTurn(bool shown)
 	{
 		lock (_gate)
@@ -393,6 +419,8 @@ public sealed class RouteStore
 				FocusKm = Math.Clamp(Math.Round(km, 1), 0.5, 100.0);
 			ShortLabels = root.TryGetProperty("shortLabels", out var sl) && sl.ValueKind == JsonValueKind.True;
 			TurnShown = !root.TryGetProperty("turnShown", out var ts) || ts.ValueKind != JsonValueKind.False;
+			NotesShown = !root.TryGetProperty("notesShown", out var ns) || ns.ValueKind != JsonValueKind.False;
+			BarShown = !root.TryGetProperty("barShown", out var bs) || bs.ValueKind != JsonValueKind.False;
 			PlaceShown = !root.TryGetProperty("placeShown", out var ps) || ps.ValueKind != JsonValueKind.False;
 			// (Older versions kept a dragged screen position, "barCentreX"/"barTop"; it is no longer used: the bar is placed against the game window.)
 			if (root.TryGetProperty("barAnchor", out var ba) && ba.ValueKind == JsonValueKind.String && Enum.TryParse<RouteBarAnchor>(ba.GetString(), ignoreCase: true, out var anchor))
@@ -457,6 +485,8 @@ public sealed class RouteStore
 				w.WriteNumber("focusKm", FocusKm);
 				w.WriteBoolean("shortLabels", ShortLabels);
 				w.WriteBoolean("turnShown", TurnShown);
+				w.WriteBoolean("notesShown", NotesShown);
+				w.WriteBoolean("barShown", BarShown);
 				w.WriteBoolean("placeShown", PlaceShown);
 				w.WriteString("barAnchor", BarAnchor.ToString());
 				w.WriteNumber("barOffsetX", BarOffsetX);
