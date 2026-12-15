@@ -12,8 +12,16 @@ echo "== starting a test Core on ports 5090 (web) and 18883 (MQTT)"
   Core__CertificatePath="$WORK/data/mqtt.pfx" Core__MqttTlsPort=18883 Urls=http://127.0.0.1:5090 \
   Core__SheetsWebhookUrl=http://127.0.0.1:5099/ Core__SheetsWebhookSecret=e2e-sheet-secret \
   Core__DiscordWebhookUrl=http://127.0.0.1:5099/discord \
-  dotnet "$KIT/core/Uplink.Core.dll" > "$WORK/core.log" 2>&1 ) &
+  exec dotnet "$KIT/core/Uplink.Core.dll" > "$WORK/core.log" 2>&1 ) &
 CORE=$!
+# Whatever happens, the test Core stops with this script (it must not keep ports 5090/18883 for the next run).
+trap 'kill $CORE 2>/dev/null; wait $CORE 2>/dev/null' EXIT
+if ss -ltn 2>/dev/null | grep -qE ':(5090|18883) '; then
+  echo "== ports 5090/18883 are taken - an earlier self-test's Core may still be running:"
+  ss -ltnp | grep -E ':(5090|18883) '
+  echo "   stop it with: kill <pid>   and run the self-test again"
+  exit 1
+fi
 for i in $(seq 1 30); do curl -sf http://127.0.0.1:5090/api/health >/dev/null && break; sleep 1; done
 
 dotnet "$KIT/tests/Uplink.EndToEnd.dll" http://127.0.0.1:5090/ selftest-key 127.0.0.1 18883 5099
