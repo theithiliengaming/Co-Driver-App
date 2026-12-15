@@ -113,7 +113,7 @@ public static class RouteBarLook
 				}
 				box.PropertyChanged += (object? _, AvaloniaPropertyChangedEventArgs e) =>
 				{
-					if (e.Property == ToggleButton.IsCheckedProperty || e.Property == InputElement.IsEnabledProperty || e.Property == ContentControl.ContentProperty) Paint();
+					if (e.Property == ToggleButton.IsCheckedProperty || e.Property == Avalonia.Input.InputElement.IsEnabledProperty || e.Property == ContentControl.ContentProperty) Paint();
 				};
 				Paint();
 				return new Border { Background = Brushes.Transparent, Padding = box.Padding, Child = grid };
