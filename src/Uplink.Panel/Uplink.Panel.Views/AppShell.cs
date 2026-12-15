@@ -203,7 +203,7 @@ public sealed class AppShell : UserControl
 		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 1.0, 0.0, 0.0), Background = RailBack, Child = g };
 	}
 
-	private void AddItem(Panel into, string id, string label, string icon)
+	private void AddItem(Avalonia.Controls.Panel into, string id, string label, string icon)
 	{
 		Path glyph = new Path { Data = Geometry.Parse(icon), Stroke = Muted, StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 22.0, Height = 22.0, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
 		TextBlock text = new TextBlock { Text = label, FontSize = 10.5, Foreground = Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };

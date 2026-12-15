@@ -52,7 +52,7 @@ public class SettingsView : UserControl
 	/// <summary>Shows only the cards whose titles are given (the rest are hidden, not removed).</summary>
 	public void ShowSections(params string[] titles)
 	{
-		if ((Content as ContentControl)?.Content is not Panel cards) return;
+		if ((Content as ContentControl)?.Content is not Avalonia.Controls.Panel cards) return;
 		foreach (Control card in cards.Children)
 		{
 			string? title = card is HeaderedContentControl { Header: TextBlock t } ? t.Text : null;
