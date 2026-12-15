@@ -16,6 +16,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Uplink.Contracts;
 using Uplink.Navigation;
+using Uplink.Link;
 using Uplink.Panel.ViewModels;
 using Uplink.Protocol;
 
@@ -168,7 +169,9 @@ public sealed class EventDeskView : UserControl
 			s.Append(';');
 		}
 		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(';');
-		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Online);
+		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
+		s.Append(d.IsOwner).Append(d.HasOwner);
+		foreach (DeskKey k in d.Keys) s.Append(k.Id).Append(k.Revoked).Append(k.UsedBy).Append(k.Expired);
 		return s.ToString();
 	}
 
@@ -264,6 +267,11 @@ public sealed class EventDeskView : UserControl
 				Say("That is not a coordinator key - it looks like CO-XXXX-XXXX-XXXX.", bad: true);
 				return;
 			}
+			if (_source.HasAccount && !_source.Connected)
+			{
+				Say("Connecting…", bad: false);
+				for (int i = 0; i < 20 && !_source.Connected; i++) await Task.Delay(500);
+			}
 			if (_source.Connected)
 			{
 				await Ask(new EventRequest { Action = EventRequest.Claim, Key = key.Text });
@@ -271,7 +279,7 @@ public sealed class EventDeskView : UserControl
 			}
 			if (_source.HasAccount)
 			{
-				Say("Co-Driver is not connected to the server yet - wait a moment, or check SETUP.", bad: true);
+				Say("Co-Driver can't reach the server yet - press Check Server Uplink in Race Control, or look at SETUP. (Your key is still unused.)", bad: true);
 				return;
 			}
 			if (EventNames.Clean(name.Text) == null)
@@ -843,8 +851,15 @@ public sealed class EventDeskView : UserControl
 	{
 		_staff.Children.Clear();
 		if (desk is not { IsLead: true }) return;
-		StackPanel box = Section("EVENT STAFF · COORDINATOR KEYS");
-		CheckBox lead = new CheckBox { Content = "Lead (may hand out keys too)" };
+		StackPanel box = Section(desk.IsOwner ? "EVENT STAFF · YOU ARE THE OWNER" : "EVENT STAFF · COORDINATOR KEYS");
+		if (!desk.HasOwner)
+		{
+			Button own = Act("Make me the owner…", accent: true, async () => await Confirm("Become this server's owner? The owner is the highest admin: no one else can remove them, and only the owner can remove lead coordinators or hand out lead keys. There is one owner.",
+				new EventRequest { Action = EventRequest.TakeOwnership }));
+			box.Children.Add(Row(own, Note("This server has no owner yet.")));
+		}
+		bool mayLead = desk.IsOwner || !desk.HasOwner;
+		CheckBox lead = new CheckBox { Content = "Lead (may hand out keys too)", IsVisible = mayLead };
 		Button make = new Button { Content = "Make a coordinator key" };
 		make.Click += async (object? _, RoutedEventArgs _) => await Busy(async () =>
 		{
@@ -872,16 +887,47 @@ public sealed class EventDeskView : UserControl
 			};
 			box.Children.Add(Row(new TextBlock { Text = shown, FontFamily = Mono, FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy));
 		}
+		box.Children.Add(new TextBlock { Text = "COORDINATORS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		foreach (DeskCoordinator c in desk.Coordinators)
 		{
+			bool me = c.Uuid == desk.Uuid;
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = c.Online ? Good : Dim };
-			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name, Width = 220.0, FontWeight = FontWeight.SemiBold }, Note(c.Lead ? "lead coordinator" : "coordinator") };
-			if (c.Name != desk.Name)
+			string role = c.Owner ? "owner" : c.Lead ? "lead coordinator" : "coordinator";
+			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name + (me ? "  (you, this Co-Driver)" : ""), Width = 260.0, FontWeight = FontWeight.SemiBold }, Note(role + (c.Online ? " · online" : "")) };
+			bool mayRemove = !me && !c.Owner && (!c.Lead || desk.IsOwner || !desk.HasOwner);
+			if (mayRemove)
 			{
 				string uuid = c.Uuid;
-				row.Add(Act("Remove…", accent: false, async () => await Confirm($"Remove {c.Name} as a coordinator? Their events stay; you can still run them.", new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = uuid })));
+				row.Add(Act("Remove…", accent: false, async () => await Confirm($"Remove {c.Name} ({role}) as a coordinator? They keep their Co-Driver login but lose Race Control. Their events stay; you can still run them.",
+					new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = uuid })));
 			}
 			box.Children.Add(Row(row.ToArray()));
+		}
+		if (desk.Coordinators.Count(c => c.Name == desk.Name) > 1)
+		{
+			box.Children.Add(Note("Two entries with your name? One is an older login (from unlocking without being signed in). Keep the one marked (you) and remove the other."));
+		}
+		List<DeskKey> keys = desk.Keys.Where(k => !k.Owner || desk.IsOwner).ToList();
+		if (keys.Count > 0)
+		{
+			box.Children.Add(new TextBlock { Text = "KEYS HANDED OUT", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+			foreach (DeskKey k in keys.Take(15))
+			{
+				string state = k.Revoked ? "revoked" : k.UsedBy != null ? $"used by {k.UsedBy}" : k.Expired ? "expired" : "not used yet";
+				string kind = k.Owner ? "owner key" : k.Lead ? "lead key" : "coordinator key";
+				List<Control> row = new List<Control>
+				{
+					new TextBlock { Text = "…" + k.Ends, FontFamily = Mono, Width = 70.0 },
+					new TextBlock { Text = kind, Width = 120.0, FontSize = 12.0 },
+					Note($"made {k.MadeUtc.ToLocalTime():d MMM HH:mm} by {k.MadeBy} · {state}")
+				};
+				if (!k.Revoked && k.UsedBy == null && !k.Expired && (!k.Lead || desk.IsOwner || !desk.HasOwner))
+				{
+					string id = k.Id;
+					row.Add(Act("Revoke", accent: false, async () => await Ask(new EventRequest { Action = EventRequest.RevokeKey, Key = id })));
+				}
+				box.Children.Add(Row(row.ToArray()));
+			}
 		}
 		_staff.Children.Add(box);
 	}
@@ -1051,6 +1097,10 @@ public interface IEventDeskSource
 	Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync();
 	/// <summary>An HTTPS GET on the server (a path like /api/…); null when it fails.</summary>
 	Task<byte[]?> GetAsync(string path);
+	/// <summary>This Co-Driver's login as a full pairing string, or null.</summary>
+	string? LoginKey { get; }
+	/// <summary>Signs in with a login key (a pairing string) from another Co-Driver.</summary>
+	Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing);
 }
 
 /// <summary>The real panel behind the Events window.</summary>
@@ -1066,7 +1116,29 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 
 	public EventDeskState? Desk => _shell.Core.IsConnected ? _shell.Core.EventDesk : null;
 	public bool Connected => _shell.Core.IsConnected;
-	public bool HasAccount => !string.IsNullOrWhiteSpace(_shell.Core.Pairing);
+	/// <summary>A login is kept once Co-Driver has connected with it (the pairing box is emptied then).</summary>
+	public bool HasAccount => _shell.Core.StoredPairing.Length > 0 || !string.IsNullOrWhiteSpace(_shell.Core.Pairing);
+
+	/// <summary>This Co-Driver's login as a full pairing string (account:key:certificate), to sign in as the same person elsewhere.</summary>
+	public string? LoginKey
+	{
+		get
+		{
+			string stored = _shell.Core.StoredPairing;
+			if (stored.Length == 0) return null;
+			string? fp = _shell.Core.FixedCores.Count > 0 ? _shell.Core.FixedCores[0].Fingerprint : _shell.Core.Fingerprint;
+			return string.IsNullOrWhiteSpace(fp) ? stored : stored + ":" + fp;
+		}
+	}
+
+	public async Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing)
+	{
+		if (!RacerCredential.TryParsePairingString(pairing.Trim(), out RacerCredential _, out string error)) return (false, "That isn't a login key: " + error);
+		_shell.Core.Pairing = pairing.Trim();
+		await _shell.Core.ConnectCommand.ExecuteAsync(null);
+		for (int i = 0; i < 20 && !_shell.Core.IsConnected; i++) await Task.Delay(500);
+		return _shell.Core.IsConnected ? (true, "Signed in with your login key.") : (false, "Saved, but not connected yet - press Check Server Uplink.");
+	}
 	public IReadOnlyList<RouteLayer> Routes => _shell.Routes.All;
 	public IReadOnlyList<MapDefinition> Tracks => _shell.TracksForEvents;
 	public event Action? Changed;
@@ -1118,8 +1190,7 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 		{
 			lines.Add((false, "Web (HTTPS): not reachable - " + ex.Message));
 		}
-		string pairing = _shell.Core.Pairing ?? "";
-		string? pinned = pairing.Split(':') is { Length: 3 } parts ? parts[2] : null;
+		string? pinned = LoginKey?.Split(':') is { Length: 3 } parts ? parts[2] : null;
 		if (fingerprint != null && pinned != null)
 			lines.Add((string.Equals(fingerprint, pinned, StringComparison.OrdinalIgnoreCase), string.Equals(fingerprint, pinned, StringComparison.OrdinalIgnoreCase)
 				? "Certificate: matches the one your login trusts"

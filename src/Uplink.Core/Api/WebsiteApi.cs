@@ -39,7 +39,7 @@ public static class WebsiteApi
 		return remote?.ToString() ?? "?";
 	}
 
-	public sealed record CoordinatorKeyRequest(bool Lead);
+	public sealed record CoordinatorKeyRequest(bool Lead, bool Owner = false);
 	public sealed record RulingRequest(string Driver, RacerRaceState? State, double? PenaltySeconds, string? Reason);
 	public sealed record PairingResponse(string Uuid, string RsiHandle, string DisplayName, string Pairing, string Note);
 
@@ -214,7 +214,15 @@ public static class WebsiteApi
 
 		// A coordinator key for someone (lead: they may hand out keys too). Shown once.
 		admin.MapPost("/coordinator-keys", (CoordinatorKeyRequest? body, CoordinatorKeyStore keys) =>
-			Results.Ok(new { key = keys.Make(body?.Lead ?? false, "admin"), lead = body?.Lead ?? false, note = "works once, for 30 days - enter it in Co-Driver ▸ Events" }));
+			Results.Ok(new
+			{
+				key = keys.Make(body?.Lead ?? false, "admin", body?.Owner ?? false),
+				lead = (body?.Lead ?? false) || (body?.Owner ?? false),
+				owner = body?.Owner ?? false,
+				note = body?.Owner == true
+					? "works once, for 30 days: enter it in Co-Driver ▸ Race Control ▸ Unlock to become (or move) the server's owner"
+					: "works once, for 30 days - enter it in Co-Driver ▸ Race Control ▸ Unlock"
+			}));
 
 		admin.MapGet("/online", (CoreHub hub) => Results.Ok(hub.Online));
 

@@ -44,6 +44,7 @@ public sealed class RaceControlWindow : Window
 	private readonly Ellipse _linkDot = new Ellipse { Width = 10.0, Height = 10.0 };
 	private readonly TextBlock _linkText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center };
 	private readonly StackPanel _storage = new StackPanel { Spacing = 6.0 };
+	private readonly TextBlock _login = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 	private readonly Canvas _map = new Canvas { Width = 400.0, Height = 400.0, ClipToBounds = true };
 	private readonly TextBlock _mapNote = new TextBlock { FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap };
 	private readonly StackPanel _log = new StackPanel { Spacing = 2.0 };
@@ -143,6 +144,34 @@ public sealed class RaceControlWindow : Window
 		p.Children.Add(check);
 		p.Children.Add(_uplink);
 		p.Children.Add(Note("Checks the web address, the certificate your login trusts, the live link (port 8883), the round trip and your clock."));
+		p.Children.Add(Head("YOUR LOGIN"));
+		p.Children.Add(_login);
+		p.Children.Add(Note("Your login key signs you in as the same person on another PC or after a reinstall - so you never need a new coordinator key, and no second \"you\" appears. Keep it private, like a password."));
+		Button copyLogin = new Button { Content = "Copy my login key", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+		copyLogin.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (_source.LoginKey is { } key && Clipboard != null)
+			{
+				await Clipboard.SetTextAsync(key);
+				Say("Login key copied. Keep it somewhere private (a password manager).", bad: false);
+			}
+			else Say("This Co-Driver has no login yet.", bad: true);
+		};
+		TextBox paste = new TextBox { Watermark = "paste a login key", FontFamily = Mono, FontSize = 11.0 };
+		Button use = new Button { Content = "Sign in with it", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+		use.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (string.IsNullOrWhiteSpace(paste.Text)) return;
+			if (_source.LoginKey != null && !await AreYouSure("Switch this Co-Driver to the pasted login? Copy your current login key first if you will need it again.")) return;
+			use.IsEnabled = false;
+			(bool ok, string message) = await _source.UseLoginKeyAsync(paste.Text);
+			use.IsEnabled = true;
+			if (ok) paste.Text = "";
+			Say(message, !ok);
+		};
+		p.Children.Add(copyLogin);
+		p.Children.Add(paste);
+		p.Children.Add(use);
 		p.Children.Add(Head("STORAGE"));
 		p.Children.Add(_storage);
 		p.Children.Add(Head("RACER SIDE"));
@@ -182,6 +211,10 @@ public sealed class RaceControlWindow : Window
 		_linkDot.Fill = on ? Good : _source.HasAccount ? Warn : Bad;
 		_linkText.Text = on ? "Connected to the server" : _source.HasAccount ? "Not connected - Check Server Uplink" : "No login yet - unlock with a coordinator key";
 		DrawStorage();
+		EventDeskState? me = _source.Desk;
+		_login.Text = me == null ? (_source.HasAccount ? "Signed in (connecting…)" : "No login yet")
+			: $"{me.Name} · {(me.IsOwner ? "owner" : me.IsLead ? "lead coordinator" : me.IsCoordinator ? "coordinator" : "racer")}";
+		_login.Foreground = me?.IsOwner == true ? Accent : Brushes.White;
 		DeskEvent? e = Current;
 		DrawLog(e);
 		if (e != null && _kitFor != e.Id + e.Entrants.Count + e.BroadcastDelaySeconds + _realTime)

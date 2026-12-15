@@ -132,14 +132,18 @@ public sealed partial class CoreHub
 				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
 			case EventRequest.Claim:
 			{
-				if (racer.Coordinator) return Done("You are already an event coordinator.");
+				var offered = _coordinatorKeys.Peek(r.Key);
+				if (racer.Coordinator && !(offered is { Owner: true } || offered is { Lead: true } && !racer.LeadCoordinator))
+					return Done(racer.Owner ? "You are this server's owner." : racer.LeadCoordinator ? "You are already a lead event coordinator." : "You are already an event coordinator.");
 				var used = _coordinatorKeys.Redeem(r.Key, uuid);
-				if (used == null) return Fail("that coordinator key does not work - it may be mistyped, already used, or more than 30 days old");
+				if (used == null) return Fail("that coordinator key does not work - it may be mistyped, already used, revoked, or more than 30 days old");
 				bool wasGuest = racer.Guest;
-				_racers.SetCoordinator(uuid, true, used.Lead);
+				if (used.Owner) _racers.SetOwner(uuid);
+				else _racers.SetCoordinator(uuid, true, used.Lead || racer.LeadCoordinator);
 				if (EventNames.Clean(r.Name) is { } name && wasGuest) _racers.Rename(uuid, name);
-				_log.LogInformation("{Racer} is now {Kind}", Name(uuid), used.Lead ? "a lead coordinator" : "a coordinator");
-				return Done(used.Lead ? "You are a lead event coordinator: you can make events and hand out coordinator keys." : "You are an event coordinator: you can make and run events.");
+				_log.LogInformation("{Racer} is now {Kind}", Name(uuid), used.Owner ? "the owner" : used.Lead ? "a lead coordinator" : "a coordinator");
+				return Done(used.Owner ? "You are this server's owner: the highest admin of Race Control."
+					: used.Lead ? "You are a lead event coordinator: you can make events and hand out coordinator keys." : "You are an event coordinator: you can make and run events.");
 			}
 		}
 
@@ -149,16 +153,40 @@ public sealed partial class CoreHub
 		switch (r.Action)
 		{
 			case EventRequest.MakeCoordinatorKey:
-				if (!lead) return Fail("only a lead coordinator hands out coordinator keys");
+			{
+				if (!lead) return Fail("only lead coordinators and the owner hand out coordinator keys");
+				bool owned = _racers.All.Any(x => x.Owner);
+				if (r.Lead && owned && !racer.Owner) return Fail("only the owner hands out lead keys");
 				return new EventReply { Ok = true, Key = _coordinatorKeys.Make(r.Lead, uuid), Detail = "Give this key to the person - it works once, for 30 days." };
+			}
+			case EventRequest.RevokeKey:
+			{
+				if (!lead) return Fail("only lead coordinators and the owner revoke keys");
+				var key = _coordinatorKeys.List(int.MaxValue).FirstOrDefault(k => k.Id == r.Key);
+				if (key == null) return Fail("no such key");
+				if (key.Lead && _racers.All.Any(x => x.Owner) && !racer.Owner) return Fail("only the owner revokes lead keys");
+				return _coordinatorKeys.Revoke(key.Id) ? Done($"The key ending {key.Ends} no longer works.") : Fail("that key was already used or revoked");
+			}
+			case EventRequest.TakeOwnership:
+			{
+				if (_racers.All.Any(x => x.Owner)) return Fail("this server already has an owner");
+				if (!lead) return Fail("only a lead coordinator can take ownership");
+				_racers.SetOwner(uuid);
+				_log.LogInformation("{Racer} took ownership of Race Control", Name(uuid));
+				return Done("You are this server's owner: the highest admin. No one else can remove you, and only you can remove lead coordinators or hand out lead keys.");
+			}
 			case EventRequest.RemoveCoordinator:
 			{
-				if (!lead) return Fail("only a lead coordinator removes coordinators");
+				if (!lead) return Fail("only lead coordinators and the owner remove coordinators");
 				if (r.Uuid == null || _racers.Find(r.Uuid) is not { Coordinator: true } who) return Fail("they are not a coordinator");
 				if (r.Uuid == uuid) return Fail("you can't remove yourself");
+				if (who.Owner) return Fail("the owner can't be removed");
+				if (who.LeadCoordinator && _racers.All.Any(x => x.Owner) && !racer.Owner) return Fail("only the owner removes lead coordinators");
 				_racers.SetCoordinator(who.Uuid, false, false);
+				foreach (var staffed in _events.List(includeUnpublished: true).Where(e => e.Staff.Remove(who.Uuid))) LogEvent(staffed, "staff", $"{who.DisplayName} removed as a marshal (no longer a coordinator)");
+				_events.Save();
 				_deskSent.Remove(who.Uuid);
-				return Done($"{who.DisplayName} is no longer a coordinator. Their events stay; lead coordinators can still run them.");
+				return Done($"{who.DisplayName} is no longer a coordinator. Their events stay; lead coordinators and the owner can still run them.");
 			}
 			case EventRequest.Save:
 				return SaveDeskEvent(uuid, r, outbound, out var savedId) is { } saveProblem ? Fail(saveProblem) : Done("Event saved.", savedId);
@@ -553,7 +581,16 @@ public sealed partial class CoreHub
 	{
 		var racer = _racers.Find(uuid);
 		if (racer == null) return null;
-		var state = new EventDeskState { IsCoordinator = racer.Coordinator, IsLead = racer.LeadCoordinator, Name = racer.DisplayName, ServerUtc = Now };
+		var state = new EventDeskState
+		{
+			IsCoordinator = racer.Coordinator,
+			IsLead = racer.LeadCoordinator,
+			IsOwner = racer.Owner,
+			HasOwner = _racers.All.Any(x => x.Owner),
+			Uuid = racer.Uuid,
+			Name = racer.DisplayName,
+			ServerUtc = Now
+		};
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;
@@ -587,8 +624,22 @@ public sealed partial class CoreHub
 			}
 		}
 		if (racer.Coordinator)
-			state.Coordinators = _racers.All.Where(x => x.Coordinator).OrderByDescending(x => x.LeadCoordinator).ThenBy(x => x.DisplayName)
-				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Lead = x.LeadCoordinator, Online = _online.ContainsKey(x.Uuid) }).ToList();
+			state.Coordinators = _racers.All.Where(x => x.Coordinator).OrderByDescending(x => x.Owner).ThenByDescending(x => x.LeadCoordinator).ThenBy(x => x.DisplayName)
+				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Lead = x.LeadCoordinator, Owner = x.Owner, Online = _online.ContainsKey(x.Uuid) }).ToList();
+		if (racer.LeadCoordinator)
+			state.Keys = _coordinatorKeys.List().Select(k => new DeskKey
+			{
+				Id = k.Id,
+				Ends = k.Ends,
+				Lead = k.Lead,
+				Owner = k.Owner,
+				MadeBy = k.MadeBy == "server" || k.MadeBy == "admin" ? k.MadeBy : _racers.Find(k.MadeBy)?.DisplayName ?? "?",
+				MadeUtc = k.MadeUtc,
+				UsedBy = k.UsedBy == null ? null : _racers.Find(k.UsedBy)?.DisplayName ?? "(removed account)",
+				UsedUtc = k.UsedUtc,
+				Revoked = k.RevokedUtc != null,
+				Expired = k.UsedBy == null && Now - k.MadeUtc > CoordinatorKeyStore.Lifetime
+			}).ToList();
 		if (!racer.Coordinator && state.Linked.Count == 0) return null;
 		return state;
 	}
