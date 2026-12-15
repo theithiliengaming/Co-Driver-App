@@ -320,7 +320,7 @@ var ticker = final.GetProperty("ticker").EnumerateArray().Select(t => t.GetPrope
 Check(ticker.Any(t => t.Contains("finishes P1")) && ticker.Any(t => t.Contains("is away")), $"broadcast ticker: {string.Join(" / ", ticker.Take(4))}");
 var overlay = await http.GetStringAsync("overlay/overlay.html");
 var launcher = await http.GetStringAsync("overlay/");
-Check(overlay.Contains("Uplink overlay") && launcher.Contains("STREAM OVERLAYS"), "stream overlay pages served by the Core");
+Check(overlay.Contains("Co-Driver overlay") && launcher.Contains("STREAM OVERLAYS"), "stream overlay pages served by the Core");
 
 Console.WriteLine("== events: point-to-point (everyone starts together)");
 var p2p = await MakeEvent("Daymar Rally", "PointToPoint", 60);
