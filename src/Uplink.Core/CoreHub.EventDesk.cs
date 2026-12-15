@@ -37,8 +37,52 @@ public sealed partial class CoreHub
 		return ev.Staff.Contains(racer.Uuid) ? DeskRoles.Marshal : null;
 	}
 
+	public const int MinPassphrase = 10;
+	private readonly Dictionary<string, (int Fails, DateTime Until)> _signInFails = new(StringComparer.Ordinal);
+
+	/// <summary>
+	/// Signs a new PC in as a key's holder: their name must match, and moderators and the owner give their passphrase.
+	/// Five wrong tries lock the key for 15 minutes. One answer for any wrong part, so it doesn't say which was wrong.
+	/// </summary>
+	private (string? Pairing, string? Problem) SignInAs(CoordinatorKeyRecord rec, string? name, string? passphrase)
+	{
+		if (_signInFails.TryGetValue(rec.Id, out var f) && f.Fails >= 5 && f.Until > Now)
+			return (null, $"too many wrong tries with this key - wait {Math.Ceiling((f.Until - Now).TotalMinutes):0} minutes");
+		var holder = _racers.Find(rec.UsedBy);
+		if (holder == null) return (null, "that key's account no longer exists - ask the owner for a new key");
+		bool needsPass = holder.LeadCoordinator || holder.Owner;
+		bool ok = EventNames.Same(name, holder.DisplayName) && (!needsPass || _racers.CheckPassphrase(holder.Uuid, passphrase));
+		if (!ok)
+		{
+			var fails = _signInFails.TryGetValue(rec.Id, out var g) && g.Until > Now ? g.Fails + 1 : 1;
+			_signInFails[rec.Id] = (fails, Now.AddMinutes(15));
+			_log.LogWarning("a sign-in with {Holder}'s key failed ({Fails} of 5)", holder.DisplayName, fails);
+			return (null, needsPass ? "the name, key or passphrase is wrong" : "the name or key is wrong - use the name you gave the owner");
+		}
+		_signInFails.Remove(rec.Id);
+		if (!holder.Coordinator) GrantFromKey(holder, rec);
+		_log.LogInformation("{Racer} signed in on another PC with their coordinator key", holder.DisplayName);
+		return (_racers.AddDevice(holder.Uuid, rec.Id), null);
+	}
+
 	/// <summary>The owner manages moderators; while a server has no owner, moderators manage each other.</summary>
 	private bool MayManageModerators(Racers.Racer racer) => racer.Owner || (racer.LeadCoordinator && !_racers.All.Any(x => x.Owner));
+
+	/// <summary>The server owner's reset (on the droplet): clears the passphrase of the staff with this name; returns who.</summary>
+	public List<string> ResetPassphrase(string name)
+	{
+		lock (_gate)
+		{
+			var who = _racers.All.Where(x => x.Coordinator && EventNames.Same(x.DisplayName, name)).ToList();
+			foreach (var x in who)
+			{
+				_racers.SetPassphrase(x.Uuid, null);
+				_deskSent.Remove(x.Uuid);
+			}
+			foreach (var k in _signInFails.Keys.ToList()) _signInFails.Remove(k);
+			return who.Select(x => $"{x.DisplayName} ({(x.Owner ? "owner" : x.LeadCoordinator ? "moderator" : "staff")})").ToList();
+		}
+	}
 
 	/// <summary>Gives someone the role their key carries (never lowers it).</summary>
 	private void GrantFromKey(Racers.Racer racer, CoordinatorKeyRecord rec)
@@ -153,12 +197,10 @@ public sealed partial class CoreHub
 				if (rec == null) return Fail("that coordinator key does not work - it may be mistyped or revoked, or (never used) more than 30 days old");
 				if (rec.UsedBy != null && rec.UsedBy != uuid)
 				{
-					// The key is someone's: sign this PC in as them.
-					var owner = _racers.Find(rec.UsedBy);
-					var pairing = owner == null ? null : _racers.AddDevice(owner.Uuid, rec.Id);
-					if (pairing == null) return Fail("that key's account no longer exists - ask the owner for a new key");
-					_log.LogInformation("{Racer} signed in on another PC with their coordinator key", owner!.DisplayName);
-					return new EventReply { Ok = true, Pairing = pairing, Detail = $"Signed in as {owner.DisplayName}." };
+					// The key is someone's: sign this PC in as them - with their name, and their passphrase if they are a moderator or the owner.
+					var (pairing, signInProblem) = SignInAs(rec, r.Name, r.Passphrase);
+					if (pairing == null) return Fail(signInProblem!);
+					return new EventReply { Ok = true, Pairing = pairing, Detail = $"Signed in as {_racers.Find(rec.UsedBy)!.DisplayName}." };
 				}
 				if (rec.UsedBy == null) _coordinatorKeys.Bind(rec, uuid);
 				bool wasGuest = racer.Guest;
@@ -173,11 +215,37 @@ public sealed partial class CoreHub
 
 		switch (r.Action)
 		{
+			case EventRequest.SetPassphrase:
+			{
+				if (!lead) return Fail("passphrases are for moderators and the owner");
+				if (r.Passphrase is not { Length: >= MinPassphrase and <= 200 }) return Fail($"a passphrase is at least {MinPassphrase} characters");
+				if (racer.HasPassphrase && !_racers.CheckPassphrase(uuid, r.OldPassphrase)) return Fail("your current passphrase is wrong");
+				_racers.SetPassphrase(uuid, r.Passphrase);
+				_log.LogInformation("{Racer} set a passphrase", Name(uuid));
+				return Done("Passphrase saved. On a new PC you sign in with your name, your key and this passphrase.");
+			}
+			case EventRequest.SetRole:
+			{
+				if (!racer.Owner) return Fail("only the owner changes roles");
+				if (r.Uuid == null || _racers.Find(r.Uuid) is not { Coordinator: true } who) return Fail("they are not staff");
+				if (who.Owner) return Fail("the owner's role doesn't change");
+				_racers.SetCoordinator(who.Uuid, true, r.Lead);
+				_deskSent.Remove(who.Uuid);
+				return Done(r.Lead ? $"{who.DisplayName} is now a moderator" + (who.HasPassphrase ? "." : " - they will be asked to set a passphrase.") : $"{who.DisplayName} is now staff.");
+			}
 			case EventRequest.MakeCoordinatorKey:
 			{
 				if (!lead) return Fail("only moderators and the owner hand out coordinator keys");
 				if (r.Lead && !MayManageModerators(racer)) return Fail("only the owner hands out moderator keys");
-				return new EventReply { Ok = true, Key = _coordinatorKeys.Make(r.Lead, uuid), Detail = "Give this key to the person. It becomes theirs the first time they use it (within 30 days), and signs them in on any PC until you revoke it." };
+				if (r.Uuid != null)
+				{
+					// A new key for someone who already has an account (theirs from the start; their old keys keep working until revoked).
+					if (_racers.Find(r.Uuid) is not { Coordinator: true } holder) return Fail("they are not staff");
+					if (holder.Owner && holder.Uuid != uuid) return Fail("only the owner makes the owner's keys");
+					if (holder.LeadCoordinator && !MayManageModerators(racer) && holder.Uuid != uuid) return Fail("only the owner makes moderators' keys");
+					return new EventReply { Ok = true, Key = _coordinatorKeys.Make(holder.LeadCoordinator, uuid, holder.Owner, holder.DisplayName, holder.Uuid), Detail = $"A new key for {holder.DisplayName}. It is theirs already: they sign in with it and their name." };
+				}
+				return new EventReply { Ok = true, Key = _coordinatorKeys.Make(r.Lead, uuid, label: EventNames.Clean(r.Name)), Detail = "Give this key to the person. It becomes theirs the first time they use it (within 30 days), and signs them in on any PC, with their name, until you revoke it." };
 			}
 			case EventRequest.RevokeKey:
 			{
@@ -513,7 +581,7 @@ public sealed partial class CoreHub
 	}
 
 	/// <summary>Someone with no account becomes a coordinator with a key (POST /api/coordinator/claim): an account, made for them.</summary>
-	public EventJoinAnswer ClaimCoordinator(string? keyText, string? nameText)
+	public EventJoinAnswer ClaimCoordinator(string? keyText, string? nameText, string? passphrase = null)
 	{
 		if (CoordinatorKeys.Normalise(keyText) == null) return new EventJoinAnswer { Error = "that is not a coordinator key - it looks like CO-XXXX-XXXX-XXXX" };
 		lock (_gate)
@@ -523,11 +591,8 @@ public sealed partial class CoreHub
 			if (rec.UsedBy != null)
 			{
 				// Already someone's: sign this PC in as them (their other PCs stay signed in).
-				var holder = _racers.Find(rec.UsedBy);
-				var pairing = holder == null ? null : _racers.AddDevice(holder.Uuid, rec.Id);
-				if (pairing == null) return new EventJoinAnswer { Error = "that key's account no longer exists - ask the owner for a new key" };
-				if (!holder!.Coordinator) GrantFromKey(holder, rec);
-				return new EventJoinAnswer { Ok = true, Pairing = pairing, Detail = $"Signed in as {holder.DisplayName}." };
+				var (pairing, problem) = SignInAs(rec, nameText, passphrase);
+				return pairing == null ? new EventJoinAnswer { Error = problem } : new EventJoinAnswer { Ok = true, Pairing = pairing, Detail = $"Signed in as {_racers.Find(rec.UsedBy)!.DisplayName}." };
 			}
 			var name = EventNames.Clean(nameText);
 			if (name == null) return new EventJoinAnswer { Error = "this key is new: put your name in too (2 to 32 characters)" };
@@ -627,6 +692,7 @@ public sealed partial class CoreHub
 			IsLead = racer.LeadCoordinator,
 			IsOwner = racer.Owner,
 			HasOwner = _racers.All.Any(x => x.Owner),
+			NeedsPassphrase = racer.LeadCoordinator && !racer.HasPassphrase,
 			Uuid = racer.Uuid,
 			Name = racer.DisplayName,
 			ServerUtc = Now
@@ -665,7 +731,7 @@ public sealed partial class CoreHub
 		}
 		if (racer.Coordinator)
 			state.Coordinators = _racers.All.Where(x => x.Coordinator).OrderByDescending(x => x.Owner).ThenByDescending(x => x.LeadCoordinator).ThenBy(x => x.DisplayName)
-				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Lead = x.LeadCoordinator, Owner = x.Owner, Online = _online.ContainsKey(x.Uuid) }).ToList();
+				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Lead = x.LeadCoordinator, Owner = x.Owner, Online = _online.ContainsKey(x.Uuid), LastSeenUtc = x.LastSeenUtc, HasPassphrase = x.HasPassphrase }).ToList();
 		if (racer.LeadCoordinator)
 			state.Keys = _coordinatorKeys.List().Select(k => new DeskKey
 			{
@@ -677,6 +743,7 @@ public sealed partial class CoreHub
 				MadeUtc = k.MadeUtc,
 				UsedBy = k.UsedBy == null ? null : _racers.Find(k.UsedBy)?.DisplayName ?? "(removed account)",
 				HolderUuid = k.UsedBy,
+				Label = k.Label,
 				UsedUtc = k.UsedUtc,
 				Revoked = k.RevokedUtc != null,
 				Expired = k.UsedBy == null && Now - k.MadeUtc > CoordinatorKeyStore.Lifetime

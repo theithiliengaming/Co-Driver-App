@@ -28,6 +28,10 @@ public sealed class Racer
 	public string? LastVersion { get; set; }
 	/// <summary>Extra logins for this account, one per PC that signed in with a coordinator key (so signing in elsewhere doesn't sign the others out).</summary>
 	public List<DeviceLogin> Devices { get; set; } = [];
+	/// <summary>Moderators and the owner: their passphrase, as PBKDF2-SHA256 (never the passphrase itself).</summary>
+	public string? PassphraseSalt { get; set; }
+	public string? PassphraseHash { get; set; }
+	public bool HasPassphrase => !string.IsNullOrEmpty(PassphraseHash);
 }
 
 public sealed class DeviceLogin
@@ -278,6 +282,42 @@ public sealed class RacerRegistry
 		List<DeviceLogin> devices;
 		lock (_gate) devices = racer.Devices.ToList();
 		return devices.Any(d => CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(d.Hash), Hash(d.Salt, key)));
+	}
+
+	public const int PassphraseIterations = 210_000;
+
+	/// <summary>Sets someone's passphrase (null clears it: the server owner's reset).</summary>
+	public bool SetPassphrase(string uuid, string? passphrase)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
+			if (passphrase == null)
+			{
+				racer.PassphraseSalt = null;
+				racer.PassphraseHash = null;
+			}
+			else
+			{
+				var salt = RandomNumberGenerator.GetBytes(16);
+				racer.PassphraseSalt = Convert.ToBase64String(salt);
+				racer.PassphraseHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(passphrase), salt, PassphraseIterations, HashAlgorithmName.SHA256, 32));
+			}
+			SaveLocked();
+			return true;
+		}
+	}
+
+	/// <summary>Whether this is their passphrase (true when they have none).</summary>
+	public bool CheckPassphrase(string uuid, string? passphrase)
+	{
+		Racer? racer;
+		lock (_gate) racer = _byUuid.GetValueOrDefault(uuid);
+		if (racer == null) return false;
+		if (!racer.HasPassphrase) return true;
+		if (string.IsNullOrEmpty(passphrase)) return false;
+		var got = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(passphrase), Convert.FromBase64String(racer.PassphraseSalt!), PassphraseIterations, HashAlgorithmName.SHA256, 32);
+		return CryptographicOperations.FixedTimeEquals(got, Convert.FromBase64String(racer.PassphraseHash!));
 	}
 
 	/// <summary>A new login for this account on another PC (its other logins keep working). Returns the pairing string.</summary>

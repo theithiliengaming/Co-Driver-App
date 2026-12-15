@@ -633,6 +633,27 @@ public static class RoutesPreview
 		if (rightTab >= 0) window.ShowTab(rightTab);
 	}
 
+	/// <summary>The owner dashboard with made-up staff and a few queued changes.</summary>
+	public static void ShowOwnerDashboard(Window? owner)
+	{
+		EventDeskState desk = PreviewDesk(DateTime.UtcNow);
+		desk.IsOwner = true;
+		desk.HasOwner = true;
+		desk.Uuid = "me";
+		desk.Coordinators.Clear();
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "me", Name = "Ithi1ien", Lead = true, Owner = true, Online = true, HasPassphrase = true });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Lead = true, Online = true, HasPassphrase = true, LastSeenUtc = DateTime.UtcNow });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "s", Name = "Sable", Lead = true, Online = false, HasPassphrase = false, LastSeenUtc = DateTime.UtcNow.AddDays(-2) });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "t", Name = "Tarn", Online = false, LastSeenUtc = DateTime.UtcNow.AddHours(-5) });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "u", Name = "Ithi1ien", Lead = true, Online = false, LastSeenUtc = DateTime.UtcNow.AddDays(-1) });
+		desk.Keys.Add(new DeskKey { Id = "k1", Ends = "6HRG", Lead = true, HolderUuid = "me", UsedBy = "Ithi1ien", MadeBy = "admin", MadeUtc = DateTime.UtcNow.AddHours(-3) });
+		desk.Keys.Add(new DeskKey { Id = "k2", Ends = "Q7PD", Lead = true, HolderUuid = "r", UsedBy = "Rook", MadeBy = "Ithi1ien", MadeUtc = DateTime.UtcNow.AddDays(-1) });
+		desk.Keys.Add(new DeskKey { Id = "k3", Ends = "M2KX", HolderUuid = "t", UsedBy = "Tarn", MadeBy = "Rook", MadeUtc = DateTime.UtcNow.AddDays(-1) });
+		desk.Keys.Add(new DeskKey { Id = "k4", Ends = "W9HB", Label = "Nova (new marshal)", MadeBy = "Ithi1ien", MadeUtc = DateTime.UtcNow.AddHours(-1) });
+		var window = new OwnerDashboardWindow(new PreviewEventDeskSource(desk, new List<RouteLayer>())) { WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(0, 0), Height = 740 };
+		if (owner != null) window.Show(owner); else window.Show();
+	}
+
 	/// <summary>Three race panels as the racer sees them: STANDBY, a logged checkpoint, the finish.</summary>
 	public static void ShowRaceHud()
 	{
@@ -709,7 +730,7 @@ public static class RoutesPreview
 		public event Action? Changed { add { } remove { } }
 		public Task<EventReply> AskAsync(EventRequest request) => Task.FromResult(new EventReply { Ok = true, Detail = "(preview)" });
 		public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
-		public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
+		public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name, string? passphrase = null) => Task.FromResult((true, "(preview)"));
 		public Task ConfirmReadyAsync() => Task.CompletedTask;
 		public string? ServerAddress => "https://164-92-114-108.sslip.io";
 		public Task<byte[]?> GetAsync(string path) => Task.FromResult<byte[]?>(null);
