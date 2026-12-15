@@ -1147,6 +1147,16 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	/// <summary>Raised (on the UI thread) when the event desk changes.</summary>
 	public event Action? EventDeskUpdated;
 
+	/// <summary>The racer's own run from the server (checkpoints it timed), and when it arrived (for the clock offset).</summary>
+	public RacerRun? Run { get; private set; }
+
+	public DateTime RunReceivedUtc { get; private set; }
+
+	/// <summary>When the server last said STANDBY (the driver ahead has gone).</summary>
+	public DateTime LastStandbyUtc { get; private set; }
+
+	public event Action? RunUpdated;
+
 	/// <summary>Asks the server's event desk (link to an event; coordinators make and run events).</summary>
 	public Task<EventReply> EventAsync(EventRequest request)
 	{
@@ -1419,6 +1429,15 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 				PartyUpdated?.Invoke();
 			});
 		};
+		_link.RunChanged += (RacerRun run) =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Run = run;
+				RunReceivedUtc = DateTime.UtcNow;
+				RunUpdated?.Invoke();
+			});
+		};
 		_link.EventDeskChanged += (EventDeskState desk) =>
 		{
 			Dispatcher.UIThread.Post(() =>
@@ -1494,6 +1513,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		{
 			Dispatcher.UIThread.Post(() =>
 			{
+				if (notice.Text.StartsWith("STANDBY", StringComparison.Ordinal)) LastStandbyUtc = DateTime.UtcNow;
 				OnNotice(notice);
 				if ((object)_link?.Brief != null)
 				{

@@ -2,6 +2,7 @@ using Uplink.Contracts;
 using Uplink.Core.Events;
 using Uplink.Core.Lobbies;
 using Uplink.Core.Races;
+using Uplink.Core.Standings;
 using Uplink.Protocol;
 
 namespace Uplink.Core;
@@ -84,6 +85,8 @@ public sealed partial class CoreHub
 			State = state.ToString(),
 			StartUtc = race.StartsUtc ?? race.PlannedStartUtc,
 			GateCount = race.Gates.Count,
+			Order = lobby.Slots.FirstOrDefault(sl => sl.Uuid == uuid)?.Order ?? ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.StartOrder ?? 0,
+			Of = lobby.Slots.Count > 0 ? lobby.Slots.Count : race.Field.Count,
 			PenaltyMs = ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.PenaltyMs ?? 0,
 			ServerUtc = Now
 		};

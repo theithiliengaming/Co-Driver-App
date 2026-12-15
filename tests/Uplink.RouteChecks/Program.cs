@@ -793,5 +793,38 @@ Console.WriteLine("== event desk: checking a trail against the course");
 	Check(runBack?.Passed[0].SplitMs == 61_200 && Uplink.Protocol.Topics.Run("u") == "racer/u/run", "a racer's run survives the wire, on their own topic");
 }
 
+Console.WriteLine("== race panel on the HUD");
+{
+	var rp0 = new DateTime(2957, 3, 1, 20, 0, 0, DateTimeKind.Utc);
+	Uplink.Protocol.RacerRun RRun(string phase, string state, int startIn = 0) => new() { EventName = "Flats Sprint", Phase = phase, State = state, StartUtc = rp0.AddSeconds(startIn), Order = 3, Of = 6, GateCount = 3 };
+	var far = Uplink.Panel.RacePanel.For(RRun("Armed", "Ready", 300), rp0, DateTime.MinValue)!;
+	Check(far.Top == "START #3 OF 6" && far.Big == "5:00" && far.Tone == Uplink.Panel.RaceTone.Calm, $"waiting: start number and time to the start ({far.Top} {far.Big} {far.Bottom})");
+	var stby = Uplink.Panel.RacePanel.For(RRun("Armed", "Entered", 300), rp0, rp0.AddSeconds(-3))!;
+	Check(stby.Big == "STANDBY" && stby.Bottom.Contains("not ready"), $"STANDBY when the driver ahead goes, with a ready reminder ({stby.Bottom})");
+	Check(Uplink.Panel.RacePanel.For(RRun("Armed", "Ready", 45), rp0, DateTime.MinValue)!.Big == "STANDBY", "STANDBY in the last minute too");
+	var three = Uplink.Panel.RacePanel.For(RRun("CountingDown", "Ready", 3), rp0.AddMilliseconds(400), DateTime.MinValue)!;
+	var twenty = Uplink.Panel.RacePanel.For(RRun("CountingDown", "Ready", 20), rp0, DateTime.MinValue)!;
+	Check(three.Big == "3" && three.Tone == Uplink.Panel.RaceTone.Count && twenty.Big == "0:20", $"the count: 0:20 … then 3, 2, 1 ({twenty.Big}, {three.Big})");
+	var go = Uplink.Panel.RacePanel.For(RRun("Running", "Racing", 0), rp0.AddMilliseconds(800), DateTime.MinValue)!;
+	Check(go.Big == "GO" && go.Tone == Uplink.Panel.RaceTone.Go, "GO at the start");
+	var running = RRun("Running", "Racing", 0);
+	var clockOnly = Uplink.Panel.RacePanel.For(running, rp0.AddSeconds(75.3), DateTime.MinValue)!;
+	Check(clockOnly.Big == "1:15.3" && clockOnly.Bottom == "next: CP1 of 2", $"then the running time and what is next ({clockOnly.Big} · {clockOnly.Bottom})");
+	running.Passed.Add(new() { Number = 1, Name = "Dry lake", AtUtc = rp0.AddSeconds(80), SplitMs = 80_000 });
+	var logged = Uplink.Panel.RacePanel.For(running, rp0.AddSeconds(82), DateTime.MinValue)!;
+	Check(logged.Top == "CP1/2 ✓ LOGGED · 1:20.0" && logged.Tone == Uplink.Panel.RaceTone.Confirmed && logged.Flash, $"a checkpoint the server logged is confirmed on the HUD ({logged.Top})");
+	var later = Uplink.Panel.RacePanel.For(running, rp0.AddSeconds(90), DateTime.MinValue)!;
+	Check(later.Bottom == "CP1 ✓ 1:20.0 · next: CP2 of 2", $"and stays as a line under the clock ({later.Bottom})");
+	var fin = RRun("Running", "Finished", 0);
+	fin.Passed.Add(new() { Number = 3, Name = "Eager Flats", AtUtc = rp0.AddSeconds(312.4), SplitMs = 312_400, Finish = true });
+	fin.ElapsedMs = 317_400; fin.PenaltyMs = 5000;
+	var done = Uplink.Panel.RacePanel.For(fin, rp0.AddSeconds(314), DateTime.MinValue)!;
+	Check(done.Top == "FINISH ✓ LOGGED" && done.Big == "5:17.4" && done.Bottom.Contains("+5 s penalty"), $"the finish: logged, with the time and any penalty ({done.Big} {done.Bottom})");
+	Check(Uplink.Panel.RacePanel.For(fin, rp0.AddMinutes(10), DateTime.MinValue) == null, "the panel goes away a few minutes after the finish");
+	Check(Uplink.Panel.RacePanel.For(RRun("Running", "DidNotStart", 0), rp0, DateTime.MinValue)!.Big == "DNS", "DNS says why");
+	var rc = Uplink.Panel.RacePanel.For(RRun("Preparing", "Entered"), rp0, DateTime.MinValue, "Ctrl+F6")!;
+	Check(rc.Big == "GET READY" && rc.Bottom.Contains("Ctrl+F6"), "ready check: get ready, with the ready key");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

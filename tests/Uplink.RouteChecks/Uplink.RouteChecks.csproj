@@ -14,6 +14,7 @@
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PartyLocal.cs" Link="PartyLocal.cs" />
     <Compile Include="../../src/Uplink.Core/Events/EventCourseMap.cs" Link="EventCourseMap.cs" />
     <Compile Include="../../src/Uplink.Core/Events/EventVerify.cs" Link="EventVerify.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/RacePanel.cs" Link="RacePanel.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/EventCourseFromRoute.cs" Link="EventCourseFromRoute.cs" />
   </ItemGroup>
 </Project>

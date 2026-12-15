@@ -357,6 +357,9 @@ public sealed class RacerRun
 	public string Phase { get; set; } = "";
 	public string State { get; set; } = "";
 	public DateTime? StartUtc { get; set; }
+	/// <summary>Start number and field size (staggered: the start order).</summary>
+	public int Order { get; set; }
+	public int Of { get; set; }
 	public int GateCount { get; set; }
 	public List<RunGate> Passed { get; set; } = new();
 	public long? ElapsedMs { get; set; }
