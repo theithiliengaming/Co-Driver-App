@@ -826,5 +826,17 @@ Console.WriteLine("== race panel on the HUD");
 	Check(rc.Big == "GET READY" && rc.Bottom.Contains("Ctrl+F6"), "ready check: get ready, with the ready key");
 }
 
+Console.WriteLine("== driver lists from files");
+{
+	var txt = Uplink.Panel.DriverList.Parse("Kade Ryder\r\n\r\n  Wren Vale \n# comment\nNova");
+	Check(txt.SequenceEqual(new[] { "Kade Ryder", "Wren Vale", "Nova" }), "a .txt: one name per line, blanks and # lines skipped");
+	var csv = Uplink.Panel.DriverList.Parse("Team,RSI handle,Discord\nAlpha,KadeR,kade#1\nBeta,\"Wren, V\",wren#2");
+	Check(csv.SequenceEqual(new[] { "KadeR", "Wren, V" }), $"a .csv: the RSI handle column, quotes kept together ({string.Join("|", csv)})");
+	var plain = Uplink.Panel.DriverList.Parse("Kade,1\nWren,2");
+	Check(plain.SequenceEqual(new[] { "Kade", "Wren" }), "a .csv with no header: the first column");
+	var tabs = Uplink.Panel.DriverList.Parse("Driver\tCar\nMia\tCyclone");
+	Check(tabs.SequenceEqual(new[] { "Mia" }), "tab-separated works too");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

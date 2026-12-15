@@ -183,10 +183,76 @@ public class SettingsView : UserControl
 				(Control)row,
 				(Control)note,
 				(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { (Control)bring } },
-				(Control)carried
+				(Control)carried,
+				(Control)StartScreenChoice()
 			}
 		};
 		return card;
+	}
+
+	/// <summary>RACE PANEL: the panel on the game during a race (start number, STANDBY, 3·2·1·GO, time, logged checkpoints).</summary>
+	private static Control RacePanelCard()
+	{
+		Expander card = new Expander { IsExpanded = true, Header = new TextBlock { Text = "RACE PANEL", Classes = { "section" } } };
+		card.Classes.Add("card");
+		RaceHudSettings now = RaceHudSettings.Current;
+		CheckBox shown = new CheckBox { Content = "Show the race panel on the game", IsChecked = now.Shown };
+		ComboBox anchor = new ComboBox { MinWidth = 160.0 };
+		foreach (Uplink.Navigation.ScreenAnchor a in Enum.GetValues<Uplink.Navigation.ScreenAnchor>())
+			anchor.Items.Add(new ComboBoxItem { Content = System.Text.RegularExpressions.Regex.Replace(a.ToString(), "([a-z])([A-Z])", "$1 $2"), Tag = a });
+		anchor.SelectedIndex = (int)now.Anchor;
+		NumericUpDown padX = new NumericUpDown { Minimum = -4000, Maximum = 4000, Value = now.PadX, Increment = 10, FormatString = "0", Width = 120.0 };
+		NumericUpDown padY = new NumericUpDown { Minimum = -4000, Maximum = 4000, Value = now.PadY, Increment = 10, FormatString = "0", Width = 120.0 };
+		NumericUpDown scale = new NumericUpDown { Minimum = 0.5m, Maximum = 3m, Value = (decimal)now.Scale, Increment = 0.1m, FormatString = "0.0", Width = 120.0 };
+		void Save() => RaceHudSettings.Set(RaceHudSettings.Current with
+		{
+			Shown = shown.IsChecked == true,
+			Anchor = (anchor.SelectedItem as ComboBoxItem)?.Tag is Uplink.Navigation.ScreenAnchor chosen ? chosen : Uplink.Navigation.ScreenAnchor.TopCentre,
+			PadX = (int)(padX.Value ?? 0),
+			PadY = (int)(padY.Value ?? 170),
+			Scale = (double)(scale.Value ?? 1m)
+		});
+		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Save();
+		anchor.SelectionChanged += (object? _, SelectionChangedEventArgs _) => Save();
+		padX.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => Save();
+		padY.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => Save();
+		scale.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => Save();
+		RaceHudSettings.Changed += () =>
+		{
+			if (padX.IsFocused || padY.IsFocused || scale.IsFocused) return;
+			padX.Value = RaceHudSettings.Current.PadX;
+			padY.Value = RaceHudSettings.Current.PadY;
+			scale.Value = (decimal)RaceHudSettings.Current.Scale;
+		};
+		TextBlock note = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap,
+			Text = "During an event: your start number, STANDBY when you are next, the 3·2·1 count and GO, your running time, and a green \"CP1/3 ✓ LOGGED\" each time the server times you through a checkpoint - so you know it is on the record. Drag it on the game or use the mouse wheel over it when the Game HUD is not click-through."
+		};
+		note.Classes.Add("value-dim");
+		card.Content = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				(Control)shown,
+				(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { (Control)new TextBlock { Text = "place", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)anchor,
+					(Control)new TextBlock { Text = "sideways", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)padX,
+					(Control)new TextBlock { Text = "down", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)padY } },
+				(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { (Control)new TextBlock { Text = "size", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)scale } },
+				(Control)note
+			}
+		};
+		return card;
+	}
+
+	/// <summary>Whether Co-Driver asks Racer or Race Control at start.</summary>
+	private static Control StartScreenChoice()
+	{
+		StartMode mode = StartMode.Load();
+		CheckBox ask = new CheckBox { Content = "Ask \"Racer or Race Control?\" when Co-Driver starts", IsChecked = !mode.Remember };
+		ask.IsCheckedChanged += (object? _, RoutedEventArgs _) => StartMode.Save(StartMode.Load() with { Remember = ask.IsChecked != true });
+		return ask;
 	}
 
 	/// <summary>ROUTES: the route keys (keyboard, mouse or joystick buttons) and where the route bar sits on the game.</summary>
@@ -345,6 +411,7 @@ public class SettingsView : UserControl
 		children.Add(AppearanceCard());
 		children.Add(RoutesCard());
 		children.Add(NavMapCard());
+		children.Add(RacePanelCard());
 		Expander expander2;
 		Expander expander = (expander2 = new Expander());
 		((ISupportInitialize)expander).BeginInit();

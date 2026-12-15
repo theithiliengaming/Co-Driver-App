@@ -1122,6 +1122,16 @@ public class ControlView : UserControl
 		eventsButton.Content = "Events…";
 		ToolTip.SetTip(eventsButton, "Link to an event with its key and your name - or, as an event coordinator, make and run events");
 		eventsButton.Click += (object? _, RoutedEventArgs _) => EventsWindow.Open(eventsButton);
+		Button raceControlButton = new Button();
+		children38.Add(raceControlButton);
+		raceControlButton.Classes.Add("ghost");
+		raceControlButton.HorizontalAlignment = HorizontalAlignment.Left;
+		raceControlButton.Content = "Race Control…";
+		ToolTip.SetTip(raceControlButton, "The coordinators' big window: events, live board and map, marshals, stream kit, course checks, event files");
+		raceControlButton.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (TopLevel.GetTopLevel(raceControlButton) is Window { DataContext: ShellViewModel shell } owner) RaceControlWindow.Open(owner, new ShellEventDeskSource(shell));
+		};
 		TextBlock routeNext = new TextBlock();
 		children38.Add(routeNext);
 		routeNext.FontSize = 12.0;
