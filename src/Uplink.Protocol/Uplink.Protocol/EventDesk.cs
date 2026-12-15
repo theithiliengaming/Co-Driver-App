@@ -177,6 +177,10 @@ public sealed class EventRequest
 	// lead coordinators
 	/// <summary>Remove the log and trails of every finished event from the server (results stay).</summary>
 	public const string PruneAll = "pruneall";
+	/// <summary>A lead, while the server has no owner: become its owner (the highest admin).</summary>
+	public const string TakeOwnership = "own";
+	/// <summary>Lead or owner: stop an unused coordinator key working (Key = its id).</summary>
+	public const string RevokeKey = "revokekey";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 
@@ -218,6 +222,8 @@ public sealed class EventReply
 	/// <summary>A coordinator key just made (shown once), or a download token.</summary>
 	public string? Key { get; set; }
 	public DateTime? ServerUtc { get; set; }
+	/// <summary>Claim with a key that belongs to another account: that account's login for this PC (the app switches to it).</summary>
+	public string? Pairing { get; set; }
 	/// <summary>Verify: one check per linked driver.</summary>
 	public List<DriverCheck>? Checks { get; set; }
 
@@ -288,7 +294,26 @@ public sealed class DeskCoordinator
 	public string Uuid { get; set; } = "";
 	public string Name { get; set; } = "";
 	public bool Lead { get; set; }
+	/// <summary>The server's owner: the highest admin, who can't be removed.</summary>
+	public bool Owner { get; set; }
 	public bool Online { get; set; }
+}
+
+/// <summary>A coordinator key that was handed out (the key itself is never kept, only its last four characters).</summary>
+public sealed class DeskKey
+{
+	public string Id { get; set; } = "";
+	public string Ends { get; set; } = "";
+	public bool Lead { get; set; }
+	public bool Owner { get; set; }
+	public string MadeBy { get; set; } = "";
+	public DateTime MadeUtc { get; set; }
+	public string? UsedBy { get; set; }
+	/// <summary>Whose key it is (account id), once used.</summary>
+	public string? HolderUuid { get; set; }
+	public DateTime? UsedUtc { get; set; }
+	public bool Revoked { get; set; }
+	public bool Expired { get; set; }
 }
 
 /// <summary>An event this driver is linked to.</summary>
@@ -407,6 +432,14 @@ public sealed class EventDeskState
 {
 	public bool IsCoordinator { get; set; }
 	public bool IsLead { get; set; }
+	/// <summary>This person owns the server's Race Control: the highest admin.</summary>
+	public bool IsOwner { get; set; }
+	/// <summary>Whether the server has an owner at all (a lead can take ownership while it has none).</summary>
+	public bool HasOwner { get; set; }
+	/// <summary>This person's account id (to tell "you" apart from someone with the same name).</summary>
+	public string Uuid { get; set; } = "";
+	/// <summary>Leads and the owner: coordinator keys handed out, newest first.</summary>
+	public List<DeskKey> Keys { get; set; } = new();
 	public string Name { get; set; } = "";
 	public List<DeskEvent> Events { get; set; } = new();
 	public List<DeskCoordinator> Coordinators { get; set; } = new();

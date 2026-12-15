@@ -16,6 +16,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Uplink.Contracts;
 using Uplink.Navigation;
+using Uplink.Link;
 using Uplink.Panel.ViewModels;
 using Uplink.Protocol;
 
@@ -84,6 +85,7 @@ public sealed class EventDeskView : UserControl
 			_source.Changed += OnChanged;
 			_tick.Start();
 			Redraw(force: true);
+			_ = AutoSignInAsync();
 		};
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
@@ -108,6 +110,7 @@ public sealed class EventDeskView : UserControl
 
 	private void OnChanged()
 	{
+		_ = AutoSignInAsync();
 		if (_source.Desk is { ServerUtc: var at } && at != default)
 		{
 			_serverOffset = at - DateTime.UtcNow;
@@ -168,7 +171,9 @@ public sealed class EventDeskView : UserControl
 			s.Append(';');
 		}
 		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(';');
-		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Online);
+		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
+		s.Append(d.IsOwner).Append(d.HasOwner);
+		foreach (DeskKey k in d.Keys) s.Append(k.Id).Append(k.Revoked).Append(k.UsedBy).Append(k.Expired);
 		return s.ToString();
 	}
 
@@ -264,37 +269,69 @@ public sealed class EventDeskView : UserControl
 				Say("That is not a coordinator key - it looks like CO-XXXX-XXXX-XXXX.", bad: true);
 				return;
 			}
-			if (_source.Connected)
+			if (_source.HasAccount && !_source.Connected)
 			{
-				await Ask(new EventRequest { Action = EventRequest.Claim, Key = key.Text });
-				return;
-			}
-			if (_source.HasAccount)
-			{
-				Say("Co-Driver is not connected to the server yet - wait a moment, or check SETUP.", bad: true);
-				return;
-			}
-			if (EventNames.Clean(name.Text) == null)
-			{
-				Say("Put your name in too (2 to 32 characters).", bad: true);
-				return;
+				Say("Connecting…", bad: false);
+				for (int i = 0; i < 20 && !_source.Connected; i++) await Task.Delay(500);
 			}
 			await Busy(async () =>
 			{
-				(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key.Text ?? "", name.Text ?? "");
+				(bool ok, string message) = await SignInWithKeyAsync(key.Text ?? "", name.Text);
 				Say(message, !ok);
 			});
 		};
 		box.Children.Add(Row(Label("Coordinator key"), key, name, unlock));
-		box.Children.Add(Note("Running events for Interstellar? Enter the coordinator key you were given (it works once, and stays with this login). The server's first key is in first-coordinator-key.txt in its data folder."));
+		box.Children.Add(Note("Running events for Interstellar? Enter the coordinator key you were given. It becomes yours the first time, and signs you in as you on any PC after that - Co-Driver also remembers it on this PC. New keys need your name the first time."));
 		return box;
+	}
+
+	/// <summary>
+	/// Signs in with a coordinator key: new keys become this login's; a key that is already someone's signs this PC in as
+	/// them. The key is saved on this PC, so Co-Driver signs back in with it by itself.
+	/// </summary>
+	private async Task<(bool, string)> SignInWithKeyAsync(string key, string? name)
+	{
+		if (_source.HasAccount && !_source.Connected)
+		{
+			for (int i = 0; i < 20 && !_source.Connected; i++) await Task.Delay(500);
+		}
+		if (_source.Connected)
+		{
+			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.Claim, Key = key, Name = name });
+			if (!reply.Ok) return (false, reply.Error ?? "The server said no.");
+			SavedCoordinatorKey.Set(key);
+			if (reply.Pairing != null)
+			{
+				(bool switched, string how) = await _source.UseLoginKeyAsync(reply.Pairing);
+				return (switched, switched ? (reply.Detail ?? "Signed in.") : how);
+			}
+			return (true, reply.Detail ?? "Done.");
+		}
+		if (_source.HasAccount) return (false, "Co-Driver can't reach the server - press Check Server Uplink in Race Control, or look at SETUP.");
+		(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key, name ?? "");
+		if (ok) SavedCoordinatorKey.Set(key);
+		return (ok, message);
+	}
+
+	private bool _autoTried;
+
+	/// <summary>Once a window opens with a saved key and this login isn't staff: sign in with the key.</summary>
+	private async Task AutoSignInAsync()
+	{
+		if (_autoTried || SavedCoordinatorKey.Get() is not { } saved) return;
+		EventDeskState? desk = _source.Desk;
+		if (desk is { IsCoordinator: true }) { _autoTried = true; return; }
+		if (_source.HasAccount && (!_source.Connected || desk == null)) return; // wait for the connection and the desk
+		_autoTried = true;
+		(bool ok, string message) = await SignInWithKeyAsync(saved, null);
+		Say(ok ? "Signed in with your saved key. " + message : "Your saved key didn't sign you in: " + message, !ok);
 	}
 
 	// ───────────────────────── coordinator: the list
 
 	private Control CoordinatorList(EventDeskState desk)
 	{
-		StackPanel box = Section(desk.IsLead ? "YOUR EVENTS · LEAD COORDINATOR" : "YOUR EVENTS · COORDINATOR");
+		StackPanel box = Section(desk.IsOwner ? "YOUR EVENTS · OWNER" : desk.IsLead ? "YOUR EVENTS · MODERATOR" : "YOUR EVENTS · STAFF");
 		if (desk.Events.Count == 0)
 		{
 			box.Children.Add(Note("No events yet. Make one from a route: record or build the course in My routes first (start, checkpoints, finish), then New event."));
@@ -843,8 +880,15 @@ public sealed class EventDeskView : UserControl
 	{
 		_staff.Children.Clear();
 		if (desk is not { IsLead: true }) return;
-		StackPanel box = Section("EVENT STAFF · COORDINATOR KEYS");
-		CheckBox lead = new CheckBox { Content = "Lead (may hand out keys too)" };
+		StackPanel box = Section(desk.IsOwner ? "EVENT STAFF · YOU ARE THE OWNER" : "EVENT STAFF · YOU ARE A MODERATOR");
+		if (!desk.HasOwner)
+		{
+			Button own = Act("Make me the owner…", accent: true, async () => await Confirm("Become this server's owner? The owner is the highest admin: no one can remove them or revoke their key, and only the owner can remove moderators or hand out moderator keys. There is one owner.",
+				new EventRequest { Action = EventRequest.TakeOwnership }));
+			box.Children.Add(Row(own, Note("This server has no owner yet.")));
+		}
+		bool mayLead = desk.IsOwner || !desk.HasOwner;
+		CheckBox lead = new CheckBox { Content = "Moderator (may manage staff below them)", IsVisible = mayLead };
 		Button make = new Button { Content = "Make a coordinator key" };
 		make.Click += async (object? _, RoutedEventArgs _) => await Busy(async () =>
 		{
@@ -852,7 +896,7 @@ public sealed class EventDeskView : UserControl
 			if (reply.Ok && reply.Key != null)
 			{
 				_madeKey = reply.Key;
-				Say("Key made - it is shown once. It works once, for 30 days.", bad: false);
+				Say("Key made - it is shown once. It becomes theirs when they first use it (within 30 days) and signs them in on any PC until revoked.", bad: false);
 				Redraw(force: true);
 			}
 			else Say(reply.Error ?? "The server said no.", bad: true);
@@ -872,16 +916,52 @@ public sealed class EventDeskView : UserControl
 			};
 			box.Children.Add(Row(new TextBlock { Text = shown, FontFamily = Mono, FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy));
 		}
+		box.Children.Add(new TextBlock { Text = "COORDINATORS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		foreach (DeskCoordinator c in desk.Coordinators)
 		{
+			bool me = c.Uuid == desk.Uuid;
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = c.Online ? Good : Dim };
-			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name, Width = 220.0, FontWeight = FontWeight.SemiBold }, Note(c.Lead ? "lead coordinator" : "coordinator") };
-			if (c.Name != desk.Name)
+			string role = c.Owner ? "owner" : c.Lead ? "moderator" : "staff";
+			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name + (me ? "  (you, this Co-Driver)" : ""), Width = 260.0, FontWeight = FontWeight.SemiBold }, Note(role + (c.Online ? " · online" : "")) };
+			bool mayRemove = !me && !c.Owner && (!c.Lead || desk.IsOwner || !desk.HasOwner);
+			if (mayRemove)
 			{
 				string uuid = c.Uuid;
-				row.Add(Act("Remove…", accent: false, async () => await Confirm($"Remove {c.Name} as a coordinator? Their events stay; you can still run them.", new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = uuid })));
+				row.Add(Act("Remove…", accent: false, async () => await Confirm($"Remove {c.Name} ({role})? Their key is revoked and they lose Race Control; they keep their racer login. Their events stay; you can still run them.",
+					new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = uuid })));
 			}
 			box.Children.Add(Row(row.ToArray()));
+		}
+		if (desk.Coordinators.Count(c => c.Name == desk.Name) > 1)
+		{
+			box.Children.Add(Note("Two entries with your name? One is an older login. Keep the one marked (you, this Co-Driver) and remove the other."));
+		}
+		List<DeskKey> keys = desk.Keys.Where(k => !k.Revoked && !k.Expired && (!k.Owner || desk.IsOwner)).ToList();
+		if (keys.Count > 0)
+		{
+			box.Children.Add(new TextBlock { Text = "KEYS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+			foreach (DeskKey k in keys.Take(15))
+			{
+				string state = k.Revoked ? "revoked" : k.UsedBy != null ? $"{k.UsedBy}'s key" + (k.HolderUuid == desk.Uuid ? " (yours)" : "") : k.Expired ? "never used, lapsed" : "not used yet";
+				string kind = k.Owner ? "owner key" : k.Lead ? "moderator key" : "staff key";
+				List<Control> row = new List<Control>
+				{
+					new TextBlock { Text = "…" + k.Ends, FontFamily = Mono, Width = 70.0 },
+					new TextBlock { Text = kind, Width = 110.0, FontSize = 12.0 },
+					Note($"{state} · made {k.MadeUtc.ToLocalTime():d MMM} by {k.MadeBy}")
+				};
+				bool holderIsOwner = desk.Coordinators.Any(c => c.Owner && c.Uuid == k.HolderUuid);
+				bool holderIsModerator = desk.Coordinators.Any(c => c.Lead && c.Uuid == k.HolderUuid);
+				bool mayRevoke = !k.Revoked && !k.Expired && !k.Owner && !holderIsOwner && k.HolderUuid != desk.Uuid
+					&& (!(k.Lead || holderIsModerator) || desk.IsOwner || !desk.HasOwner);
+				if (mayRevoke)
+				{
+					string id = k.Id;
+					string who = k.UsedBy ?? "nobody yet";
+					row.Add(Act("Revoke…", accent: false, async () => await Confirm($"Revoke the key ending {k.Ends} ({who})? It stops working everywhere" + (k.UsedBy != null ? $", and {k.UsedBy} is no longer staff." : "."), new EventRequest { Action = EventRequest.RevokeKey, Key = id })));
+				}
+				box.Children.Add(Row(row.ToArray()));
+			}
 		}
 		_staff.Children.Add(box);
 	}
@@ -1051,6 +1131,10 @@ public interface IEventDeskSource
 	Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync();
 	/// <summary>An HTTPS GET on the server (a path like /api/…); null when it fails.</summary>
 	Task<byte[]?> GetAsync(string path);
+	/// <summary>This Co-Driver's login as a full pairing string, or null.</summary>
+	string? LoginKey { get; }
+	/// <summary>Signs in with a login key (a pairing string) from another Co-Driver.</summary>
+	Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing);
 }
 
 /// <summary>The real panel behind the Events window.</summary>
@@ -1066,7 +1150,29 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 
 	public EventDeskState? Desk => _shell.Core.IsConnected ? _shell.Core.EventDesk : null;
 	public bool Connected => _shell.Core.IsConnected;
-	public bool HasAccount => !string.IsNullOrWhiteSpace(_shell.Core.Pairing);
+	/// <summary>A login is kept once Co-Driver has connected with it (the pairing box is emptied then).</summary>
+	public bool HasAccount => _shell.Core.StoredPairing.Length > 0 || !string.IsNullOrWhiteSpace(_shell.Core.Pairing);
+
+	/// <summary>This Co-Driver's login as a full pairing string (account:key:certificate), to sign in as the same person elsewhere.</summary>
+	public string? LoginKey
+	{
+		get
+		{
+			string stored = _shell.Core.StoredPairing;
+			if (stored.Length == 0) return null;
+			string? fp = _shell.Core.FixedCores.Count > 0 ? _shell.Core.FixedCores[0].Fingerprint : _shell.Core.Fingerprint;
+			return string.IsNullOrWhiteSpace(fp) ? stored : stored + ":" + fp;
+		}
+	}
+
+	public async Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing)
+	{
+		if (!RacerCredential.TryParsePairingString(pairing.Trim(), out RacerCredential _, out string error)) return (false, "That isn't a login key: " + error);
+		_shell.Core.Pairing = pairing.Trim();
+		await _shell.Core.ConnectCommand.ExecuteAsync(null);
+		for (int i = 0; i < 20 && !_shell.Core.IsConnected; i++) await Task.Delay(500);
+		return _shell.Core.IsConnected ? (true, "Signed in with your login key.") : (false, "Saved, but not connected yet - press Check Server Uplink.");
+	}
 	public IReadOnlyList<RouteLayer> Routes => _shell.Routes.All;
 	public IReadOnlyList<MapDefinition> Tracks => _shell.TracksForEvents;
 	public event Action? Changed;
@@ -1118,8 +1224,7 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 		{
 			lines.Add((false, "Web (HTTPS): not reachable - " + ex.Message));
 		}
-		string pairing = _shell.Core.Pairing ?? "";
-		string? pinned = pairing.Split(':') is { Length: 3 } parts ? parts[2] : null;
+		string? pinned = LoginKey?.Split(':') is { Length: 3 } parts ? parts[2] : null;
 		if (fingerprint != null && pinned != null)
 			lines.Add((string.Equals(fingerprint, pinned, StringComparison.OrdinalIgnoreCase), string.Equals(fingerprint, pinned, StringComparison.OrdinalIgnoreCase)
 				? "Certificate: matches the one your login trusts"

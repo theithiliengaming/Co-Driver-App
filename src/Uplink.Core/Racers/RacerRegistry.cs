@@ -23,7 +23,20 @@ public sealed class Racer
 	public bool Coordinator { get; set; }
 	/// <summary>A coordinator who may also hand out coordinator keys and remove coordinators.</summary>
 	public bool LeadCoordinator { get; set; }
+	/// <summary>The owner of this server's Race Control: the highest admin. One at most; can't be removed by anyone else.</summary>
+	public bool Owner { get; set; }
 	public string? LastVersion { get; set; }
+	/// <summary>Extra logins for this account, one per PC that signed in with a coordinator key (so signing in elsewhere doesn't sign the others out).</summary>
+	public List<DeviceLogin> Devices { get; set; } = [];
+}
+
+public sealed class DeviceLogin
+{
+	public string Salt { get; set; } = "";
+	public string Hash { get; set; } = "";
+	public DateTime CreatedUtc { get; set; }
+	/// <summary>The coordinator key it was signed in with.</summary>
+	public string? ViaKey { get; set; }
 }
 
 public sealed class RacerFile
@@ -163,6 +176,23 @@ public sealed class RacerRegistry
 		}
 	}
 
+	/// <summary>Makes someone the server's owner (a lead coordinator above the rest); whoever held it before stays a lead.</summary>
+	public bool SetOwner(string uuid)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
+			foreach (var other in _byUuid.Values.Where(r => r.Owner && r.Uuid != uuid)) other.Owner = false;
+			racer.Owner = true;
+			racer.Coordinator = true;
+			racer.LeadCoordinator = true;
+			racer.Guest = false;
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return true;
+		}
+	}
+
 	/// <summary>Makes someone a coordinator (or a lead coordinator), or takes it away. A guest becomes a full account.</summary>
 	public bool SetCoordinator(string uuid, bool coordinator, bool lead)
 	{
@@ -170,7 +200,8 @@ public sealed class RacerRegistry
 		{
 			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
 			racer.Coordinator = coordinator;
-			racer.LeadCoordinator = coordinator && lead;
+			racer.LeadCoordinator = coordinator && (lead || racer.Owner);
+			if (!coordinator) racer.Owner = false;
 			if (coordinator) racer.Guest = false;
 			SaveLocked();
 			Changed?.Invoke(racer);
@@ -243,7 +274,25 @@ public sealed class RacerRegistry
 		lock (_gate) racer = _byUuid.GetValueOrDefault(uuid);
 		if (racer == null || !racer.Enabled) return false;
 		var expected = Convert.FromBase64String(racer.KeyHash);
-		return CryptographicOperations.FixedTimeEquals(expected, Hash(racer.KeySalt, key));
+		if (CryptographicOperations.FixedTimeEquals(expected, Hash(racer.KeySalt, key))) return true;
+		List<DeviceLogin> devices;
+		lock (_gate) devices = racer.Devices.ToList();
+		return devices.Any(d => CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(d.Hash), Hash(d.Salt, key)));
+	}
+
+	/// <summary>A new login for this account on another PC (its other logins keep working). Returns the pairing string.</summary>
+	public string? AddDevice(string uuid, string? viaKey)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return null;
+			var key = Base64Url(RandomNumberGenerator.GetBytes(32));
+			var salt = Base64Url(RandomNumberGenerator.GetBytes(16));
+			racer.Devices.Add(new DeviceLogin { Salt = salt, Hash = Convert.ToBase64String(Hash(salt, key)), CreatedUtc = DateTime.UtcNow, ViaKey = viaKey });
+			if (racer.Devices.Count > 20) racer.Devices.RemoveAt(0);
+			SaveLocked();
+			return PairingFor(racer, key);
+		}
 	}
 
 	public void Seen(string uuid, string? version)

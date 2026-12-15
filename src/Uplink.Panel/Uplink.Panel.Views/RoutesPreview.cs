@@ -713,6 +713,8 @@ public static class RoutesPreview
 		public Task ConfirmReadyAsync() => Task.CompletedTask;
 		public string? ServerAddress => "https://164-92-114-108.sslip.io";
 		public Task<byte[]?> GetAsync(string path) => Task.FromResult<byte[]?>(null);
+		public string? LoginKey => "5b1c0e2a-1f4d-4c7e-9a1b-7d2e3f4a5b6c:preview-key:D8F7414B3239";
+		public Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing) => Task.FromResult((true, "(preview)"));
 		public Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync() => Task.FromResult<IReadOnlyList<(bool Ok, string Text)>>(new List<(bool, string)>
 		{
 			(true, "Server: https://164-92-114-108.sslip.io"), (true, "Web (HTTPS): answering in 84 ms"), (true, "Certificate: matches the one your login trusts"),
