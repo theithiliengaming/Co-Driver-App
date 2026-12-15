@@ -452,6 +452,105 @@ Console.WriteLine("== Co-Driver party");
 	await Eventually(() => lead.Party is { InParty: false } ? "yes" : null, "the host is out of the party");
 }
 
+Console.WriteLine("== event desk: an event made and run in Co-Driver");
+{
+	var deskKeyJson = await Admin(HttpMethod.Post, "coordinator-keys", new { lead = true });
+	var deskKey = deskKeyJson.GetProperty("key").GetString()!;
+	Check(deskKey.StartsWith("CO-") && deskKey.Length == 17, $"the admin makes a coordinator key ({deskKey[..3]}…)");
+	var deskNotYet = await guest.EventAsync(new EventRequest { Action = EventRequest.Save, Name = "Sneaky", Names = ["A1"] });
+	Check(!deskNotYet.Ok, $"someone who is not a coordinator cannot make events ({deskNotYet.Error})");
+	var deskClaim = await lead.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskKey.ToLowerInvariant() });
+	Check(deskClaim.Ok, $"the key makes the racer a coordinator ({deskClaim.Detail ?? deskClaim.Error})");
+	await Eventually(() => lead.EventDesk is { IsCoordinator: true, IsLead: true } ? "y" : null, "the coordinator's desk");
+	var deskAgain = await guest.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskKey });
+	Check(!deskAgain.Ok, $"a coordinator key works once ({deskAgain.Error})");
+
+	// The course: lined up 500 m before Daymar's Eager Flats gate, a checkpoint at the gate, the finish 500 m past it.
+	CoursePoint DeskAt(double km, string role, string name) { var v = Vec(gate.CentreKm, gate.Normal, km); return new CoursePoint { Name = name, Role = role, X = v.X, Y = v.Y, Z = v.Z }; }
+	var deskCourse = new EventCourse
+	{
+		Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", RangeKm = 320, GateWidthM = 150, GateHeightM = 200, RouteName = "e2e",
+		Points = [DeskAt(-0.5, CoursePointRoles.Start, "Line"), DeskAt(0, CoursePointRoles.Checkpoint, "Flats"), DeskAt(0.5, CoursePointRoles.Finish, "Beyond")]
+	};
+	var deskSaved = await lead.EventAsync(new EventRequest
+	{
+		Action = EventRequest.Save, Name = "Flats Sprint " + suffix, Format = EventFormats.Staggered, GapSeconds = 5, CountdownSeconds = 5,
+		Names = [$"Guest_{suffix}", "Wren Vale"], Course = deskCourse
+	});
+	Check(deskSaved.Ok && deskSaved.EventId != null, $"the coordinator makes an event from a course and two names ({deskSaved.Error ?? "ok"})");
+	var deskEvent = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskSaved.EventId), "the event on the desk");
+	Check(deskEvent.Key.StartsWith("EV-") && deskEvent.Phase == EventPhases.Setup && deskEvent.Entrants.Count == 2 && deskEvent.Entrants.All(e => !e.Linked) && deskEvent.TrackName == "Flats Sprint " + suffix,
+		$"the desk shows the key {deskEvent.Key}, the setup phase, two unlinked drivers and the course's track");
+	await Eventually(() => lead.Membership?.Maps.FirstOrDefault(m => m.Name == "Flats Sprint " + suffix), "the course's track offered to racers");
+
+	var deskWrongName = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key, Name = "Somebody Else" });
+	Check(!deskWrongName.Ok, $"a name not on the list does not link ({deskWrongName.Error})");
+	var deskLinked = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key.ToLowerInvariant(), Name = $"guest_{suffix}" });
+	Check(deskLinked.Ok, $"a driver links with the key and their name ({deskLinked.Detail ?? deskLinked.Error})");
+	await Eventually(() => guest.EventDesk?.Linked.FirstOrDefault(l => l.EventId == deskEvent.Id), "the driver sees the event they are linked to");
+	var deskTaken = await lead.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key, Name = $"Guest_{suffix}" });
+	Check(!deskTaken.Ok, $"a name already linked cannot be taken by someone else ({deskTaken.Error})");
+
+	var deskJoinResponse = await http.PostAsJsonAsync("api/event/join", new EventJoinRequest { Key = deskEvent.Key, Name = "wren vale" });
+	var deskJoin = await deskJoinResponse.Content.ReadFromJsonAsync<EventJoinAnswer>(PartyJson.Options);
+	Check(deskJoin is { Ok: true, Pairing: not null }, $"a driver with no account links with the key and their name ({deskJoin?.Error ?? deskJoin?.Detail})");
+	Check(RacerCredential.TryParsePairingString(deskJoin!.Pairing, out var deskWrenCred, out _), "their pairing string parses");
+	await using var deskWren = Connect(deskWrenCred, "WrenVale");
+	deskWren.Start();
+	await Eventually(() => deskWren.EventDesk?.Linked.FirstOrDefault(l => l.Name == "Wren Vale"), "the no-account driver sees their event");
+	await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { } e && e.LinkedCount == 2 && e.Entrants.All(x => x.Online) ? e : null, "both drivers linked and online on the board");
+	Check(true, "the coordinator's board shows both drivers linked and online");
+
+	var deskReady = await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = deskEvent.Id });
+	Check(deskReady.Ok, $"the coordinator sends the ready check ({deskReady.Detail ?? deskReady.Error})");
+	await Eventually(() => guest.Membership?.EventMatch == deskEvent.Name && deskWren.Membership?.EventMatch == deskEvent.Name && guest.Race?.Phase == RacePhase.Preparing && deskWren.Race?.Phase == RacePhase.Preparing ? "y" : null, "drivers' apps switch to the event");
+	Check(true, "both drivers' apps switch to the event and ask them to confirm ready");
+	await guest.ConfirmReadyAsync(true);
+	await deskWren.ConfirmReadyAsync(true);
+	await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { ReadyCount: 2, Phase: EventPhases.ReadyCheck } e ? e : null, "the board shows both ready");
+	Check(true, "the coordinator's board shows both drivers ready");
+
+	var deskStart = await lead.EventAsync(new EventRequest { Action = EventRequest.Start, EventId = deskEvent.Id });
+	Check(deskStart.Ok, $"Start race ({deskStart.Detail ?? deskStart.Error})");
+	var deskNext = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Phase: EventPhases.Started } e && e.Entrants.Any(x => x.Next) ? e : null, "the board shows who starts next");
+	Check(deskNext.Entrants[0].StartUtc != null && deskNext.Entrants[1].StartUtc is { } second && Math.Abs((second - deskNext.Entrants[0].StartUtc!.Value).TotalSeconds - 5) < 0.01,
+		"staggered: each driver's start time on the board, one gap apart");
+	await Eventually(() => guest.Race is { Phase: RacePhase.Running } ? "y" : null, "the first driver starts", 15);
+
+	async Task DeskFly(RacerLink racer)
+	{
+		for (var i = 0; i <= 50; i++)
+		{
+			var v = Vec(gate.CentreKm, gate.Normal, -0.2 + 1.0 * i / 50);
+			racer.Offer(new PositionUpdate { Uuid = racer.Uuid, TUtcMicros = ProtocolTime.ToMicros(DateTime.UtcNow), Set = CoordinateSet.Local, X = v.X, Y = v.Y, Z = v.Z, Container = "Stanton2b Daymar", Clock = ClockQuality.Synchronised });
+			await Task.Delay(40);
+		}
+	}
+	guest.LiveHz = 20;
+	deskWren.LiveHz = 20;
+	await DeskFly(guest);
+	await Eventually(() => deskWren.Race is { Phase: RacePhase.Running } ? "y" : null, "the second driver starts one gap later", 15);
+	await DeskFly(deskWren);
+	var deskDone = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Phase: EventPhases.Finished } e ? e : null, "the event finishes when both are through", 20);
+	Check(deskDone.Entrants.All(e => e.State == "Finished" && e.Gates == 2 && e.Position != null), $"both drivers passed the checkpoint and the finish and are placed ({string.Join(", ", deskDone.Entrants.Select(e => $"{e.Name} {e.State} {e.Gates} gates P{e.Position}"))})");
+	var deskResult = await http.GetAsync($"api/events/{deskEvent.Id}/results");
+	Check(deskResult.IsSuccessStatusCode, "the result is published like a website event's");
+
+	var deskTheirs = await guest.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });
+	Check(!deskTheirs.Ok, $"a driver cannot delete the event ({deskTheirs.Error})");
+	var deskStaffKey = await lead.EventAsync(new EventRequest { Action = EventRequest.MakeCoordinatorKey });
+	Check(deskStaffKey.Ok && deskStaffKey.Key?.StartsWith("CO-") == true, "a lead coordinator makes a key for event staff in the app");
+	var deskStaff = await deskWren.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskStaffKey.Key });
+	Check(deskStaff.Ok, $"event staff become coordinators with it ({deskStaff.Detail ?? deskStaff.Error})");
+	await Eventually(() => deskWren.EventDesk is { IsCoordinator: true, IsLead: false } d && d.Events.All(e => e.Id != deskEvent.Id) ? "y" : null, "staff see only their own events");
+	Check(true, "a (non-lead) coordinator sees only their own events");
+	var deskRemoved = await lead.EventAsync(new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = deskWren.Uuid });
+	Check(deskRemoved.Ok, $"a lead coordinator removes a coordinator ({deskRemoved.Detail ?? deskRemoved.Error})");
+	var deskDeleted = await lead.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });
+	Check(deskDeleted.Ok, $"the coordinator deletes the finished event ({deskDeleted.Detail ?? deskDeleted.Error})");
+	await Eventually(() => lead.EventDesk?.Events.All(e => e.Id != deskEvent.Id) == true ? "y" : null, "the event leaves the desk");
+}
+
 Console.WriteLine("== permissions");
 var spy = new MqttClientFactory().CreateMqttClient();
 await spy.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer(host, port).WithClientId(spyCred.Uuid).WithCredentials(spyCred.Uuid, spyCred.Key)

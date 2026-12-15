@@ -55,8 +55,11 @@ public sealed partial class CoreHub
 	private readonly Dictionary<string, (DateTime At, string Key)> _lastNotice = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _noticesSent = new(StringComparer.Ordinal);
 
-	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, ILogger<CoreHub> log, TimeProvider? time = null)
+	private readonly CoordinatorKeyStore _coordinatorKeys;
+
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
+		_coordinatorKeys = coordinatorKeys;
 		_racers = racers;
 		_lobbies = lobbies;
 		_maps = maps;
@@ -66,6 +69,8 @@ public sealed partial class CoreHub
 		_time = time ?? TimeProvider.System;
 		_maps.CoreMapsChanged += () => Send(RefreshEveryoneOnline());
 		_racers.Changed += racer => Send(RefreshMembership(Everyone(racer.Uuid)));
+		if (_coordinatorKeys.EnsureFirst(_racers.All.Any(r => r.LeadCoordinator)) != null)
+			_log.LogWarning("No event coordinator yet: the first coordinator key is in {Path} - enter it in Co-Driver ▸ Events", _coordinatorKeys.FirstKeyPath);
 	}
 
 	/// <summary>Set by the broker: delivers messages to racers.</summary>
@@ -103,6 +108,7 @@ public sealed partial class CoreHub
 			_online[uuid] = new Presence(uuid, racer?.DisplayName ?? uuid, null, RacerActivity.Idle, null, Now, Now);
 			outbound = RefreshMembership([uuid], force: true);
 			PartyPresence(uuid, outbound);
+			DeskPresence(uuid, outbound);
 			foreach (var lobby in _lobbies.Of(uuid)) outbound.Add(RaceStateMessage(lobby, RaceOf(lobby.GroupFor(uuid), lobby.Id)));
 		}
 		_log.LogInformation("{Racer} connected", Name(uuid));
@@ -117,6 +123,8 @@ public sealed partial class CoreHub
 			_online.Remove(uuid);
 			foreach (var latest in _latest.Values) latest.Remove(uuid);
 			if (PartyOf(uuid) is { } party) PartyChanged(party, outbound);
+			_deskSent.Remove(uuid);
+			DeskChanged(outbound);
 		}
 		_log.LogInformation("{Racer} disconnected", Name(uuid));
 		Send(outbound);
@@ -140,6 +148,7 @@ public sealed partial class CoreHub
 				case "map/req": MapRequest(uuid, Read(payload, ProtocolJsonContext.Default.MapPackageRequest)); break;
 				case "map/up": MapUpload(uuid, Read(payload, ProtocolJsonContext.Default.MapUpload)); break;
 				case "party/req": PartyRequestIn(uuid, payload); break;
+				case "event/req": EventRequestIn(uuid, payload); break;
 				default: _log.LogDebug("{Racer} sent {Kind}, which this Core does not handle yet", Name(uuid), kind); break;
 			}
 		}
@@ -608,9 +617,16 @@ public sealed partial class CoreHub
 	/// <summary>Links every entrant's app to the event: the race is prepared and racers can confirm ready (Ctrl+F6).</summary>
 	public AdminOutcome PrepareEvent(string eventId) => EventAction(eventId, (ev, outbound) =>
 	{
-		if (ev.Status is EventStatus.Live or EventStatus.Finished) return AdminOutcome.Fail($"{ev.Name} is already {ev.Status.ToString().ToLowerInvariant()}");
+		if (ev.Status == EventStatus.Finished) return AdminOutcome.Fail($"{ev.Name} is already finished");
+		if (ev.FirstStartUtc != null) return AdminOutcome.Fail($"{ev.Name} has already started");
 		if (ev.Track is not { } trackId || _maps.Find(trackId) is not { } map) return AdminOutcome.Fail("choose a Core track for the event first");
 		if (map.Gates().Count == 0) return AdminOutcome.Fail($"{map.Map.Name} has no gates - timing needs at least a finish gate");
+		if (ev.EventKey != null)
+		{
+			// Made in Co-Driver: the start order is the coordinator's list.
+			var n = 1;
+			foreach (var e in ev.Entries.Where(x => !x.Withdrawn)) e.StartOrder = n++;
+		}
 		var startList = ev.StartList();
 		if (startList.Count == 0) return AdminOutcome.Fail("nobody is entered");
 
@@ -620,7 +636,14 @@ public sealed partial class CoreHub
 			lobby.Members.Add(new LobbyMemberRecord { Uuid = e.Uuid, MayPublish = true, JoinedUtc = Now });
 		lobby.LiveView = ev.RacersSeeEachOther ? LobbyLiveView.Everyone : LobbyLiveView.Nobody;
 		lobby.PublishConsent = true;
-		foreach (var group in lobby.Groups()) _races.Remove(group);
+		// Prepared again (someone linked late, or the list changed): whoever had confirmed ready stays ready.
+		var wasReady = new HashSet<string>(StringComparer.Ordinal);
+		foreach (var group in lobby.Groups().ToList())
+		{
+			if (_races.TryGetValue(group, out var before))
+				foreach (var (who, state) in before.States) if (state == RacerRaceState.Ready) wasReady.Add(who);
+			_races.Remove(group);
+		}
 		lobby.Slots.Clear();
 
 		var raceId = $"{ev.Id}-{Now:yyyyMMdd}";
@@ -638,6 +661,11 @@ public sealed partial class CoreHub
 		{
 			for (var i = 0; i < startList.Count; i++) startList[i].StartOrder = i + 1;
 			RaceOf(lobby.Id, lobby.Id).Prepare(startList.Select(e => e.Uuid), ev.Name, map, Now, readyAnyTime: true, raceId: raceId);
+		}
+		foreach (var who in wasReady.Where(u => startList.Any(e => e.Uuid == u)))
+		{
+			var race = RaceOf(lobby.GroupFor(who), lobby.Id);
+			race.Ready(who, race.Generation, true);
 		}
 		ev.Status = EventStatus.Live;
 		ev.FirstStartUtc = null;
@@ -859,6 +887,7 @@ public sealed partial class CoreHub
 				frames.Add((lobby.Id, frame));
 			}
 			PartyFrames(now, outbound);
+			DeskTick(now, outbound);
 		}
 		Send(outbound);
 		foreach (var (lobby, frame) in frames) FrameReady?.Invoke(lobby, frame);

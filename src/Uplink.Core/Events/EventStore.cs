@@ -27,7 +27,10 @@ public enum EventStatus
 
 public sealed class EventEntry
 {
+	/// <summary>The driver's account; empty until they link (events made in Co-Driver list names first).</summary>
 	public string Uuid { get; set; } = "";
+	/// <summary>Events made in Co-Driver: the name the coordinator wrote, which the driver types to link.</summary>
+	public string? GivenName { get; set; }
 	public string RsiHandle { get; set; } = "";
 	public string DiscordHandle { get; set; } = "";
 	public string DisplayName { get; set; } = "";
@@ -83,13 +86,20 @@ public sealed class RaceEvent
 	public DateTime? FirstStartUtc { get; set; }
 	public string? ResultRaceId { get; set; }
 	public DateTime CreatedUtc { get; set; }
+	/// <summary>Events made in Co-Driver: the coordinator who runs it.</summary>
+	public string? CoordinatorUuid { get; set; }
+	/// <summary>Events made in Co-Driver: the key handed to drivers (bare, see EventKeys).</summary>
+	public string? EventKey { get; set; }
+	/// <summary>Events made in Co-Driver: the course the track was made from.</summary>
+	public Uplink.Protocol.EventCourse? Course { get; set; }
 
 	/// <summary>Kept for compatibility with the website code that reads "published".</summary>
 	public bool Published => Status != EventStatus.Draft;
 
 	public Guid? Track => TrackId ?? (MapIds.Count > 0 ? MapIds[0] : null);
 
-	public IEnumerable<EventEntry> Field => Entries.Where(e => !e.Withdrawn);
+	/// <summary>Entrants who will race: not withdrawn, and linked to an account.</summary>
+	public IEnumerable<EventEntry> Field => Entries.Where(e => !e.Withdrawn && e.Uuid.Length > 0);
 
 	/// <summary>The start list: explicit order first, then registration order.</summary>
 	public List<EventEntry> StartList() => Field

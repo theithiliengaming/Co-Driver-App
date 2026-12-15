@@ -39,6 +39,7 @@ public static class WebsiteApi
 		return remote?.ToString() ?? "?";
 	}
 
+	public sealed record CoordinatorKeyRequest(bool Lead);
 	public sealed record RulingRequest(string Driver, RacerRaceState? State, double? PenaltySeconds, string? Reason);
 	public sealed record PairingResponse(string Uuid, string RsiHandle, string DisplayName, string Pairing, string Note);
 
@@ -57,6 +58,24 @@ public static class WebsiteApi
 			if (!PartyJoinLimiter.Allow(ClientAddress(http), DateTime.UtcNow))
 				return Results.Json(new PartyJoinAnswer { Error = "too many tries - wait a few minutes" }, statusCode: 429);
 			var answer = hub.GuestJoin(body.Key, body.Name);
+			return answer.Ok ? Results.Ok(answer) : Results.Json(answer, statusCode: 400);
+		});
+
+		// Events made in Co-Driver: a driver with no account links with the event key and the name they gave the coordinator.
+		api.MapPost("/event/join", (EventJoinRequest body, CoreHub hub, HttpContext http) =>
+		{
+			if (!PartyJoinLimiter.Allow(ClientAddress(http), DateTime.UtcNow))
+				return Results.Json(new EventJoinAnswer { Error = "too many tries - wait a few minutes" }, statusCode: 429);
+			var answer = hub.GuestLink(body.Key, body.Name);
+			return answer.Ok ? Results.Ok(answer) : Results.Json(answer, statusCode: 400);
+		});
+
+		// Someone with no account becomes an event coordinator with a coordinator key.
+		api.MapPost("/coordinator/claim", (EventJoinRequest body, CoreHub hub, HttpContext http) =>
+		{
+			if (!PartyJoinLimiter.Allow(ClientAddress(http), DateTime.UtcNow))
+				return Results.Json(new EventJoinAnswer { Error = "too many tries - wait a few minutes" }, statusCode: 429);
+			var answer = hub.ClaimCoordinator(body.Key, body.Name);
 			return answer.Ok ? Results.Ok(answer) : Results.Json(answer, statusCode: 400);
 		});
 
@@ -180,6 +199,10 @@ public static class WebsiteApi
 
 		admin.MapPost("/racers/{uuid}/disable", (string uuid, RacerRegistry racers) =>
 			racers.SetEnabled(uuid, false) ? Results.Ok() : Results.NotFound());
+
+		// A coordinator key for someone (lead: they may hand out keys too). Shown once.
+		admin.MapPost("/coordinator-keys", (CoordinatorKeyRequest? body, CoordinatorKeyStore keys) =>
+			Results.Ok(new { key = keys.Make(body?.Lead ?? false, "admin"), lead = body?.Lead ?? false, note = "works once, for 30 days - enter it in Co-Driver ▸ Events" }));
 
 		admin.MapGet("/online", (CoreHub hub) => Results.Ok(hub.Online));
 

@@ -12,5 +12,6 @@
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/UplinkCarryOver.cs" Link="UplinkCarryOver.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PartyMembers.cs" Link="PartyMembers.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PartyLocal.cs" Link="PartyLocal.cs" />
+    <Compile Include="../../src/Uplink.Core/Events/EventCourseMap.cs" Link="EventCourseMap.cs" />
   </ItemGroup>
 </Project>

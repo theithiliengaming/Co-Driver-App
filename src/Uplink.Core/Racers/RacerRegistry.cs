@@ -19,6 +19,10 @@ public sealed class Racer
 	public DateTime? LastSeenUtc { get; set; }
 	/// <summary>Joined a party with its key, without signing up: may only be in that party. Removed when they leave it.</summary>
 	public bool Guest { get; set; }
+	/// <summary>May make and run events from Co-Driver (set by a coordinator key).</summary>
+	public bool Coordinator { get; set; }
+	/// <summary>A coordinator who may also hand out coordinator keys and remove coordinators.</summary>
+	public bool LeadCoordinator { get; set; }
 	public string? LastVersion { get; set; }
 }
 
@@ -130,6 +134,50 @@ public sealed class RacerRegistry
 	}
 
 	/// <summary>Removes a guest account (they left their party). Racers with a real account are never removed here.</summary>
+	/// <summary>
+	/// An account for someone who has none yet and is not a website member (a coordinator, from their key): a handle made
+	/// from their name, kept unique.
+	/// </summary>
+	public Registration RegisterNamed(string displayName)
+	{
+		lock (_gate)
+		{
+			var stem = new string(displayName.Trim().Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_').ToArray()).Trim('_');
+			if (stem.Length < 3) stem = "coordinator";
+			if (stem.Length > 50) stem = stem[..50];
+			var handle = stem;
+			while (_byUuid.Values.Any(r => string.Equals(r.RsiHandle, handle, StringComparison.OrdinalIgnoreCase)))
+				handle = stem + "-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(2)).ToLowerInvariant();
+			var racer = new Racer
+			{
+				Uuid = Guid.NewGuid().ToString("D"),
+				RsiHandle = handle,
+				DisplayName = displayName.Trim(),
+				CreatedUtc = DateTime.UtcNow
+			};
+			var key = NewKey(racer);
+			_byUuid[racer.Uuid] = racer;
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return new Registration(racer, key, PairingFor(racer, key));
+		}
+	}
+
+	/// <summary>Makes someone a coordinator (or a lead coordinator), or takes it away. A guest becomes a full account.</summary>
+	public bool SetCoordinator(string uuid, bool coordinator, bool lead)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
+			racer.Coordinator = coordinator;
+			racer.LeadCoordinator = coordinator && lead;
+			if (coordinator) racer.Guest = false;
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return true;
+		}
+	}
+
 	public bool RemoveGuest(string uuid)
 	{
 		lock (_gate)

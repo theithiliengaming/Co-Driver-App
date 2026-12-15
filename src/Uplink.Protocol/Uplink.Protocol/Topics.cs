@@ -54,6 +54,15 @@ public static class Topics
 		return "racer/" + uuid + "/party/pos";
 	}
 
+	/// <summary>App to Core: an event desk request (link to an event; coordinators make and run events).</summary>
+	public static string EventRequest(string uuid) => "racer/" + uuid + "/event/req";
+
+	/// <summary>Core to app: the answer to an event desk request.</summary>
+	public static string EventAck(string uuid) => "racer/" + uuid + "/event/ack";
+
+	/// <summary>Core to app, retained: the event desk (events this person runs, with live boards, and events they are linked to).</summary>
+	public static string EventDesk(string uuid) => "racer/" + uuid + "/events";
+
 	public static string Ready(string uuid)
 	{
 		return "racer/" + uuid + "/ready";
