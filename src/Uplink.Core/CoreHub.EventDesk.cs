@@ -591,7 +591,7 @@ public sealed partial class CoreHub
 	{
 		string? label = RacerStatuses.Label(status);
 		if (label == null) return ("unknown status", null);
-		var ev = _events.All.Where(e => e.EventKey != null && e.Status == EventStatus.Live && e.FirstStartUtc != null && (eventId == null || e.Id == eventId))
+		var ev = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Status == EventStatus.Live && e.FirstStartUtc != null && (eventId == null || e.Id == eventId))
 			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
 		if (ev == null) return ("you are not in a race that has started", null);
 		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
