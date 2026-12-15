@@ -149,9 +149,10 @@ public sealed partial class CoreHub
 		return key;
 	}
 
-	private static string PhaseOf(RaceEvent ev) => ev.Status switch
+	private string PhaseOf(RaceEvent ev) => ev.Status switch
 	{
 		EventStatus.Finished => EventPhases.Finished,
+		EventStatus.Live when ev.FirstStartUtc != null && (ev.Stopped || AllDone(ev)) => EventPhases.Stopped,
 		EventStatus.Live when ev.FirstStartUtc != null => EventPhases.Started,
 		EventStatus.Live => EventPhases.ReadyCheck,
 		_ => EventPhases.Setup
@@ -309,7 +310,8 @@ public sealed partial class CoreHub
 		var role = DeskRole(ev, racer);
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
-		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download))
+		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm))
 			return Fail("marshals can set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
@@ -333,6 +335,27 @@ public sealed partial class CoreHub
 			}
 			case EventRequest.Verify:
 				return new EventReply { Ok = true, EventId = ev.Id, Checks = VerifyEvent(ev), Detail = "Checked against the course." };
+			case EventRequest.VerifyDriver:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
+				var checks = VerifyEvent(ev).Where(c => EventNames.Same(c.Name, one.GivenName ?? one.RsiHandle)).ToList();
+				return new EventReply { Ok = true, EventId = ev.Id, Checks = checks, Detail = checks.Count == 0 ? "No run to check yet." : $"{one.GivenName}: {checks[0].Verdict}." };
+			}
+			case EventRequest.Confirm:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
+				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
+				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.PenaltyCount:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null) return Fail("no such driver");
+				var problem = SetPenaltyCount(ev, one, r.Index ?? -1, r.Count ?? 0, racer?.DisplayName ?? "?");
+				return problem == null ? Done($"{one.GivenName}: penalties updated.", ev.Id) : Fail(problem);
+			}
 			case EventRequest.Download:
 				LogEvent(ev, "download", "event files downloaded");
 				return new EventReply { Ok = true, EventId = ev.Id, Key = NewDownload(ev), Detail = "Download ready." };
@@ -384,8 +407,24 @@ public sealed partial class CoreHub
 				var outcome = StartEvent(ev.Id, null);
 				return outcome.Ok ? Done(outcome.Message, ev.Id) : Fail(outcome.Message);
 			}
+			case EventRequest.Pause:
+			{
+				var problem = PauseEvent(ev, r.Mode ?? PauseModes.Hold, racer?.DisplayName ?? "?", outbound);
+				return problem == null ? Done(ev.Paused == PauseModes.Freeze ? "RED FLAG: every clock is frozen and the starts are held. Drivers must stop where they are." : "On hold: no more starts until you Continue. Drivers racing carry on.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.Resume:
+			{
+				var problem = ResumeEvent(ev, racer?.DisplayName ?? "?", outbound);
+				return problem == null ? Done("Continuing: 10 s countdown, then clocks run and the starts carry on.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.Stop:
+			{
+				var problem = StopEvent(ev, racer?.DisplayName ?? "?", outbound);
+				return problem == null ? Done("Event stopped: nothing more is timed. Check the results, then End Event saves them.", ev.Id) : Fail(problem);
+			}
 			case EventRequest.Finish:
 			{
+				if (ev.Status == EventStatus.Live && ev.FirstStartUtc != null && !ev.Stopped && !AllDone(ev)) return Fail("Stop the event first (or wait for the last driver) - End Event saves the results");
 				var outcome = FinishEvent(ev.Id);
 				return outcome.Ok ? Done(outcome.Message, ev.Id) : Fail(outcome.Message);
 			}
@@ -477,6 +516,13 @@ public sealed partial class CoreHub
 		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
 		if (r.PartyMarkers is { } party) ev.PartyMarkers = party;
 		if (r.BroadcastDelaySeconds is { } delay) ev.BroadcastDelaySeconds = Math.Clamp(delay, 0, 600);
+		if (r.PenaltyTypes is { } types)
+		{
+			var cleanTypes = types.Where(t => t != null && t.Seconds > 0).Take(6)
+				.Select((t, i) => new PenaltyType { Name = EventNames.Clean(t.Name, 1, 16) ?? $"Pen.{i + 1}", Seconds = Math.Clamp(t.Seconds, 1, 3600) }).ToList();
+			ev.PenaltyTypes = cleanTypes.Count > 0 ? cleanTypes : PenaltyType.Defaults();
+		}
+		else if (ev.PenaltyTypes.Count == 0) ev.PenaltyTypes = PenaltyType.Defaults();
 
 		if (r.Course != null)
 		{
@@ -780,8 +826,13 @@ public sealed partial class CoreHub
 			Log = _files.Recent(ev.Id),
 			FilesBytes = _files.Bytes(ev.Id),
 			Staff = ev.Staff.Select(u => _racers.Find(u)).OfType<Racers.Racer>()
-				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Online = _online.ContainsKey(x.Uuid) }).ToList()
+				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Online = _online.ContainsKey(x.Uuid) }).ToList(),
+			PenaltyTypes = ev.PenaltyTypesOrDefault,
+			Paused = ev.Paused,
+			PausedUtc = ev.PausedUtc,
+			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null
 		};
+		int typeCount = desk.PenaltyTypes.Count;
 		// The coordinator's order (the list as they wrote it); the start list is the linked drivers in this order.
 		var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
 		for (int i = 0; i < list.Count; i++)
@@ -795,7 +846,10 @@ public sealed partial class CoreHub
 				Online = e.Uuid.Length > 0 && _online.ContainsKey(e.Uuid),
 				State = e.Uuid.Length > 0 ? "Entered" : "Unlinked",
 				PenaltyMs = e.PenaltyMs,
-				StreamId = e.StreamId
+				StreamId = e.StreamId,
+				PenaltyCounts = Enumerable.Range(0, typeCount).Select(k => k < e.PenaltyCounts.Count ? e.PenaltyCounts[k] : 0).ToList(),
+				Verified = e.Verified,
+				VerifiedBy = e.VerifiedBy
 			};
 			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == e.Uuid && e.Uuid.Length > 0);
 			if (lobby != null && row.Linked && lobby.Has(e.Uuid) && _races.TryGetValue(lobby.GroupFor(e.Uuid), out var race) && race.States.TryGetValue(e.Uuid, out var st))
@@ -807,8 +861,14 @@ public sealed partial class CoreHub
 				row.Gates = splits?.Count ?? 0;
 				row.GateCount = race.Gates.Count;
 				var start = race.StartsUtc;
-				row.ElapsedMs = start is { } s0 && Now > s0 && race.Phase == RacePhase.Running && st == RacerRaceState.Racing ? (long)(Now - s0).TotalMilliseconds
+				var clock = race.ClockUtc(Now);
+				row.ElapsedMs = start is { } s0 && clock > s0 && race.Phase == RacePhase.Running && st == RacerRaceState.Racing ? (long)(clock - s0).TotalMilliseconds
 					: splits is { Count: > 0 } && start is { } s1 && st == RacerRaceState.Finished ? (long)(splits[^1] - s1).TotalMilliseconds : null;
+				if (race.FrozenUtc != null && st == RacerRaceState.Racing)
+				{
+					row.Moving = race.MovingUnderFreeze(e.Uuid, Now);
+					row.MovedM = race.MovedUnderFreeze.TryGetValue(e.Uuid, out var km) ? Math.Round(km * 1000) : null;
+				}
 			}
 			else if (stored != null)
 			{

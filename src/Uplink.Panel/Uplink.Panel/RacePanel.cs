@@ -60,6 +60,21 @@ public static class RacePanel
 			case "DidNotStart":
 				return new RacePanelView(name, "DNS", "did not start - not ready at the start", RaceTone.Out);
 		}
+		// Race control paused the event.
+		if (run.Pause == PauseModes.Freeze && run.State == "Racing")
+		{
+			if (run.MovingUtc is { } moving && now - moving < TimeSpan.FromSeconds(4))
+				return new RacePanelView("RED FLAG", "STOP!", "you are moving - stop where you are (race control can see it)", RaceTone.Out, true);
+			long frozenMs = run.StartUtc is { } st && run.FrozenUtc is { } fz ? (long)Math.Round((fz - st).TotalMilliseconds) : 0;
+			if (run.ResumeUtc is { } resume && resume > now)
+			{
+				double left = (resume - now).TotalSeconds;
+				return new RacePanelView("RED FLAG LIFTED · CLOCK RESUMES IN", Math.Ceiling(left).ToString(CultureInfo.InvariantCulture), $"your clock: {Clock(frozenMs)} - get ready to go", left <= 5 ? RaceTone.Count : RaceTone.Standby);
+			}
+			return new RacePanelView("RED FLAG · CLOCK STOPPED", Clock(frozenMs), "stop where you are and wait for race control", RaceTone.Out, now.Second % 2 == 0);
+		}
+		if (run.Pause == PauseModes.Hold && run.Phase == "Armed" && run.State is "Ready" or "Entered")
+			return new RacePanelView(name, "HOLD", "race control has held the starts - stay at the start line", RaceTone.Standby);
 		switch (run.Phase)
 		{
 			case "Preparing":

@@ -88,7 +88,11 @@ public sealed partial class CoreHub
 			Order = lobby.Slots.FirstOrDefault(sl => sl.Uuid == uuid)?.Order ?? ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.StartOrder ?? 0,
 			Of = lobby.Slots.Count > 0 ? lobby.Slots.Count : race.Field.Count,
 			PenaltyMs = ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.PenaltyMs ?? 0,
-			ServerUtc = Now
+			ServerUtc = Now,
+			FrozenUtc = race.FrozenUtc,
+			ResumeUtc = race.ResumeUtc ?? (ev?.ResumeUtc is { } resumeAt && resumeAt > Now ? resumeAt : null),
+			MovingUtc = race.MovingSeenUtc(uuid),
+			Pause = race.FrozenUtc != null ? PauseModes.Freeze : race.Held ? PauseModes.Hold : null
 		};
 		var splits = race.Splits.GetValueOrDefault(uuid) ?? [];
 		for (int i = 0; i < splits.Count && i < race.Gates.Count; i++)

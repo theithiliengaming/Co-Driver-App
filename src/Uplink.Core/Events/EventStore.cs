@@ -43,6 +43,12 @@ public sealed class EventEntry
 	/// <summary>Time added by officials.</summary>
 	public long PenaltyMs { get; set; }
 	public string? PenaltyReason { get; set; }
+	/// <summary>Events made in Co-Driver: how many of each of the event's penalty types (their total is part of <see cref="PenaltyMs"/>).</summary>
+	public List<int> PenaltyCounts { get; set; } = [];
+	/// <summary>A coordinator checked this driver's run against the course and confirmed it.</summary>
+	public bool Verified { get; set; }
+	public string? VerifiedBy { get; set; }
+	public DateTime? VerifiedUtc { get; set; }
 }
 
 /// <summary>An Interstellar eSports event: one timed stage on one track.</summary>
@@ -99,6 +105,18 @@ public sealed class RaceEvent
 	/// <summary>The stream kit: real-time overlays for this event, and the password of its driver cameras.</summary>
 	public string? StreamKey { get; set; }
 	public string? VdoPassword { get; set; }
+	/// <summary>Events made in Co-Driver: the penalty types (name and seconds); empty means the defaults (5, 30, 60 s).</summary>
+	public List<Uplink.Protocol.PenaltyType> PenaltyTypes { get; set; } = [];
+	/// <summary>Paused by race control: "hold" or "freeze" (null: running normally).</summary>
+	public string? Paused { get; set; }
+	public DateTime? PausedUtc { get; set; }
+	/// <summary>Continue was pressed: clocks run and starts carry on from here.</summary>
+	public DateTime? ResumeUtc { get; set; }
+	/// <summary>Stop Event was pressed (or everyone was done): nothing more is timed; End Event saves results.</summary>
+	public bool Stopped { get; set; }
+
+	/// <summary>The penalty types in force.</summary>
+	public List<Uplink.Protocol.PenaltyType> PenaltyTypesOrDefault => PenaltyTypes.Count > 0 ? PenaltyTypes : Uplink.Protocol.PenaltyType.Defaults();
 
 	/// <summary>Kept for compatibility with the website code that reads "published".</summary>
 	public bool Published => Status != EventStatus.Draft;

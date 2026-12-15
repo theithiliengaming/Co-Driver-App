@@ -44,6 +44,73 @@ public sealed class Race(string groupId, string lobbyId)
 	private readonly Dictionary<string, Vec3> _startKm = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, double?> _speed = new(StringComparer.Ordinal);
 
+	private readonly Dictionary<string, Vec3> _frozenAt = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, double> _movedKm = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, DateTime> _movingUtc = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, DateTime> _movingToldUtc = new(StringComparer.Ordinal);
+
+	/// <summary>The last Tick that returned true did so because a frozen group's clock ran again.</summary>
+	public bool Resumed { get; private set; }
+
+	/// <summary>When this racer was last seen moving under the freeze.</summary>
+	public DateTime? MovingSeenUtc(string uuid) => FrozenUtc != null && _movingUtc.TryGetValue(uuid, out var t) ? t : null;
+
+	/// <summary>Under a freeze: is this racer still moving (seen moving in the last few seconds)?</summary>
+	public bool MovingUnderFreeze(string uuid, DateTime nowUtc) =>
+		FrozenUtc != null && _movingUtc.TryGetValue(uuid, out var seen) && nowUtc - seen < TimeSpan.FromSeconds(4);
+
+	/// <summary>Held: this group's start is on hold (no planned start) until race control continues.</summary>
+	public bool Held { get; private set; }
+
+	/// <summary>Frozen (red flag): the clock is stopped for everyone racing in this group since this time.</summary>
+	public DateTime? FrozenUtc { get; private set; }
+
+	/// <summary>When a frozen group's clock runs again (after the 10 s countdown).</summary>
+	public DateTime? ResumeUtc { get; private set; }
+
+	/// <summary>How far each racer has moved since the freeze (km); more than <see cref="FreezeSlackKm"/> earns a warning.</summary>
+	public IReadOnlyDictionary<string, double> MovedUnderFreeze => _movedKm;
+
+	/// <summary>Drift allowed under a freeze before the racer is warned (ground vehicles settle, ships drift).</summary>
+	public const double FreezeSlackKm = 0.05;
+
+	/// <summary>The race clock: stopped at the freeze while frozen.</summary>
+	public DateTime ClockUtc(DateTime nowUtc) => FrozenUtc is { } f && f < nowUtc ? f : nowUtc;
+
+	/// <summary>
+	/// Puts a start that hasn't happened on hold: armed or counting down goes back to armed with no start time. Racers who
+	/// confirmed ready stay ready. Nothing changes for a group already running.
+	/// </summary>
+	public bool Hold()
+	{
+		if (Phase is not (RacePhase.Armed or RacePhase.CountingDown)) return false;
+		Phase = RacePhase.Armed;
+		PlannedStartUtc = null;
+		StartsUtc = null;
+		Held = true;
+		return true;
+	}
+
+	/// <summary>Stops the clock of a running group (red flag). Gates aren't timed while frozen; movement is watched.</summary>
+	public bool Freeze(DateTime nowUtc)
+	{
+		if (Phase != RacePhase.Running || FrozenUtc != null) return false;
+		FrozenUtc = nowUtc;
+		ResumeUtc = null;
+		_frozenAt.Clear();
+		_movedKm.Clear();
+		foreach (var (uuid, last) in _last) if (_states.GetValueOrDefault(uuid) == RacerRaceState.Racing) _frozenAt[uuid] = last.Km;
+		return true;
+	}
+
+	/// <summary>Sets when a frozen group runs again; the clock picks up exactly where it stopped.</summary>
+	public bool ResumeAt(DateTime resumeUtc)
+	{
+		if (FrozenUtc == null) return false;
+		ResumeUtc = resumeUtc;
+		return true;
+	}
+
 	public IReadOnlyDictionary<string, RacerRaceState> States => _states;
 	public IReadOnlyList<string> Field => _field;
 	public IReadOnlyDictionary<string, List<DateTime>> Splits => _splits;
@@ -119,6 +186,7 @@ public sealed class Race(string groupId, string lobbyId)
 	{
 		if (Phase != RacePhase.Preparing && Phase != RacePhase.Armed) return "prepare the race first";
 		if (startUtc < nowUtc) return "the start is in the past";
+		Held = false;
 		PlannedStartUtc = startUtc;
 		CountdownLead = countdownLead;
 		Phase = RacePhase.Armed;
@@ -131,6 +199,23 @@ public sealed class Race(string groupId, string lobbyId)
 	/// <summary>Moves the clock on. True when something changed that racers should hear about.</summary>
 	public bool Tick(DateTime nowUtc)
 	{
+		Resumed = false;
+		if (FrozenUtc is { } frozen && ResumeUtc is { } resume && nowUtc >= resume)
+		{
+			// The clock picks up where it stopped: the start and every split move on by the time stood still.
+			var stood = resume - frozen;
+			if (StartsUtc is { } s) StartsUtc = s + stood;
+			foreach (var list in _splits.Values) for (int i = 0; i < list.Count; i++) list[i] += stood;
+			_last.Clear(); // a crossing is never worked out across the freeze
+			FrozenUtc = null;
+			ResumeUtc = null;
+			_frozenAt.Clear();
+			_movedKm.Clear();
+			_movingUtc.Clear();
+			_movingToldUtc.Clear();
+			Resumed = true;
+			return true;
+		}
 		if (Phase == RacePhase.Armed && PlannedStartUtc is { } planned && nowUtc >= planned - CountdownLead)
 		{
 			Phase = RacePhase.CountingDown;
@@ -164,6 +249,22 @@ public sealed class Race(string groupId, string lobbyId)
 		var here = new Vec3(update.X, update.Y, update.Z);
 		var at = ProtocolTime.FromMicros(update.TUtcMicros);
 		if (at > receivedUtc.AddSeconds(5)) at = receivedUtc; // a clock far ahead is not trusted
+		if (FrozenUtc != null)
+		{
+			// Red flag: no gates; note how far they have moved since the freeze.
+			if (!_frozenAt.TryGetValue(update.Uuid, out var held)) _frozenAt[update.Uuid] = held = here;
+			var moved = Km(held, here);
+			bool movingNow = (update.SpeedMps ?? 0) > 2.0
+				|| (_last.TryGetValue(update.Uuid, out var before) && at > before.Utc && Km(before.Km, here) / (at - before.Utc).TotalSeconds > 0.002);
+			if (movingNow) _movingUtc[update.Uuid] = receivedUtc;
+			// Tell the racer (and race control) at once, then every 2 s while they keep moving.
+			bool tell = movingNow && (!_movingToldUtc.TryGetValue(update.Uuid, out var told) || receivedUtc - told > TimeSpan.FromSeconds(2));
+			if (tell) _movingToldUtc[update.Uuid] = receivedUtc;
+			bool wasOver = _movedKm.GetValueOrDefault(update.Uuid) > FreezeSlackKm;
+			_movedKm[update.Uuid] = Math.Max(_movedKm.GetValueOrDefault(update.Uuid), moved);
+			_last[update.Uuid] = (here, at);
+			return (!wasOver && moved > FreezeSlackKm) || tell;
+		}
 		var had = _last.TryGetValue(update.Uuid, out var previous);
 		_last[update.Uuid] = (here, at);
 		_speed[update.Uuid] = update.SpeedMps;
@@ -257,6 +358,13 @@ public sealed class Race(string groupId, string lobbyId)
 		_splits.Clear();
 		_startKm.Clear();
 		_speed.Clear();
+		_frozenAt.Clear();
+		_movedKm.Clear();
+		_movingUtc.Clear();
+		_movingToldUtc.Clear();
+		Held = false;
+		FrozenUtc = null;
+		ResumeUtc = null;
 		StartsUtc = null;
 		PlannedStartUtc = null;
 		EndedUtc = null;

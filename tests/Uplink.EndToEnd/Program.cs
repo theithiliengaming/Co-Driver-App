@@ -536,10 +536,50 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	}
 	guest.LiveHz = 20;
 	deskWren.LiveHz = 20;
+	// Race control: hold the starts, then a red flag, then continue.
+	var deskHold = await lead.EventAsync(new EventRequest { Action = EventRequest.Pause, EventId = deskEvent.Id, Mode = PauseModes.Hold });
+	Check(deskHold.Ok, $"Pause ▸ hold: no more starts ({deskHold.Detail ?? deskHold.Error})");
+	await Eventually(() => deskWren.Run is { Pause: PauseModes.Hold } && guest.Race is { Phase: RacePhase.Running } ? "y" : null, "the waiting driver is held, the first keeps racing");
+	Check(true, "on hold: the driver still to start is told HOLD; the driver racing carries on");
+	var deskFreeze = await lead.EventAsync(new EventRequest { Action = EventRequest.Pause, EventId = deskEvent.Id, Mode = PauseModes.Freeze });
+	Check(deskFreeze.Ok, $"Pause ▸ freeze: a red flag stops the running clock ({deskFreeze.Detail ?? deskFreeze.Error})");
+	await Eventually(() => guest.Run is { Pause: PauseModes.Freeze, FrozenUtc: not null } ? "y" : null, "the racing driver is told RED FLAG");
+	var deskEndEarly = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = deskEvent.Id });
+	Check(!deskEndEarly.Ok, $"End Event is locked until the event is stopped ({deskEndEarly.Error})");
+	await DeskFly(guest); // driving on under the red flag
+	var frozenBoard = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Paused: PauseModes.Freeze } e
+		&& e.Entrants.First(x => x.Name == $"Guest_{suffix}") is { Gates: 0, MovedM: > 50 } ? e : null, "no gates under the red flag; the board shows how far they moved");
+	Check(guest.Run?.MovingUtc != null && frozenBoard.Log.Any(l => l.Kind == "moving"), "a driver moving under the red flag is warned, and it is logged");
+	var frozenMs = frozenBoard.Entrants.First(x => x.Name == $"Guest_{suffix}").ElapsedMs;
+	await Task.Delay(1500);
+	var stillFrozen = lead.EventDesk!.Events.First(e => e.Id == deskEvent.Id).Entrants.First(x => x.Name == $"Guest_{suffix}").ElapsedMs;
+	Check(frozenMs != null && stillFrozen == frozenMs, $"the frozen clock does not move ({frozenMs} ms, then {stillFrozen} ms)");
+	var deskResume = await lead.EventAsync(new EventRequest { Action = EventRequest.Resume, EventId = deskEvent.Id });
+	Check(deskResume.Ok, $"Continue: 10 s countdown, then clocks run and starts carry on ({deskResume.Detail ?? deskResume.Error})");
+	await Eventually(() => guest.Run is { ResumeUtc: not null } ? "y" : null, "the driver gets the resume countdown");
+	await Eventually(() => guest.Run is { Pause: null, FrozenUtc: null } ? "y" : null, "the red flag lifts", 20);
+	Check(true, "after the countdown the red flag lifts on the driver's panel");
 	await DeskFly(guest);
-	await Eventually(() => deskWren.Race is { Phase: RacePhase.Running } ? "y" : null, "the second driver starts one gap later", 15);
+	await Eventually(() => deskWren.Race is { Phase: RacePhase.Running } ? "y" : null, "the held driver starts after the hold", 25);
 	await DeskFly(deskWren);
-	var deskDone = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Phase: EventPhases.Finished } e ? e : null, "the event finishes when both are through", 20);
+	var deskStopped = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Phase: EventPhases.Stopped } e ? e : null, "the event stops by itself after the last driver", 20);
+	var guestRow = deskStopped.Entrants.First(x => x.Name == $"Guest_{suffix}");
+	Check(guestRow.State == "Finished" && guestRow.ElapsedMs is { } gms && gms < 60_000, $"the frozen time is not counted in the driver's time ({guestRow.ElapsedMs} ms)");
+	Check(deskStopped.PenaltyTypes.Select(t => t.Seconds).SequenceEqual(new[] { 5, 30, 60 }), "the event has its penalty types (5, 30, 60 s by default)");
+	var deskPen = await lead.EventAsync(new EventRequest { Action = EventRequest.PenaltyCount, EventId = deskEvent.Id, Name = $"Guest_{suffix}", Index = 1, Count = 2 });
+	Check(deskPen.Ok, $"two of the 30 s penalty ({deskPen.Detail ?? deskPen.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == deskEvent.Id).Entrants.First(x => x.Name == $"Guest_{suffix}") is { PenaltyMs: 60_000 } x && x.PenaltyCounts.SequenceEqual(new[] { 0, 2, 0 }) ? "y" : null, "penalty counts on the board");
+	Check(true, "the board shows the counts per type and the penalty time (60 s)");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.PenaltyCount, EventId = deskEvent.Id, Name = $"Guest_{suffix}", Index = 1, Count = 0 });
+	var checkOne = await lead.EventAsync(new EventRequest { Action = EventRequest.VerifyDriver, EventId = deskEvent.Id, Name = "wren vale" });
+	Check(checkOne.Ok && checkOne.Checks is { Count: 1 } one && one[0].Name == "Wren Vale", $"Verify: one driver's run checked against the course ({checkOne.Detail ?? checkOne.Error})");
+	var confirmOne = await lead.EventAsync(new EventRequest { Action = EventRequest.Confirm, EventId = deskEvent.Id, Name = "wren vale", On = true });
+	Check(confirmOne.Ok, $"then confirmed by the coordinator ({confirmOne.Detail ?? confirmOne.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == deskEvent.Id).Entrants.First(x => x.Name == "Wren Vale") is { Verified: true, VerifiedBy: not null } ? "y" : null, "verified on the board");
+	Check(true, "the board shows VERIFIED with who confirmed it");
+	var deskEnd = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = deskEvent.Id });
+	Check(deskEnd.Ok, $"End Event saves the results ({deskEnd.Detail ?? deskEnd.Error})");
+	var deskDone = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Phase: EventPhases.Finished } e ? e : null, "the event is finished", 20);
 	Check(deskDone.Entrants.All(e => e.State == "Finished" && e.Gates == 2 && e.Position != null), $"both drivers passed the checkpoint and the finish and are placed ({string.Join(", ", deskDone.Entrants.Select(e => $"{e.Name} {e.State} {e.Gates} gates P{e.Position}"))})");
 	var deskResult = await http.GetAsync($"api/events/{deskEvent.Id}/results");
 	Check(deskResult.IsSuccessStatusCode, "the result is published like a website event's");
@@ -551,7 +591,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	lock (guestNotices) Check(guestNotices.Any(n => n.StartsWith("CP1/1 ✓ logged")) && guestNotices.Any(n => n.StartsWith("FINISH ✓ logged")), "the HUD gets \"CP1/1 ✓ logged\" and \"FINISH ✓ logged\"");
 	var deskLogged = lead.EventDesk!.Events.First(e => e.Id == deskEvent.Id);
 	var kinds = deskLogged.Log.Select(l => l.Kind).ToHashSet();
-	Check(new[] { "saved", "linked", "ready-check", "ready", "start", "go", "checkpoint", "finish", "result" }.All(kinds.Contains),
+	Check(new[] { "saved", "linked", "ready-check", "ready", "start", "go", "pause", "continue", "resumed", "stop", "verified", "checkpoint", "finish", "result" }.All(kinds.Contains),
 		$"the event log has every step ({string.Join(" ", deskLogged.Log.Select(l => l.Kind))})");
 	Check(deskLogged.Log.First(l => l.Kind == "start").By == lead.EventDesk.Name && deskLogged.FilesBytes > 0, "the log says who pressed Start race; files are kept on the server");
 	Check(deskLogged.StreamKey is { Length: > 10 } && deskLogged.VdoPassword is { Length: > 5 } && deskLogged.Entrants.All(e => e.StreamId != null), "the event has a stream kit: a stream key and a camera id per driver");

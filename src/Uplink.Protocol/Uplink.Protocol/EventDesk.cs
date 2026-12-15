@@ -75,6 +75,8 @@ public static class EventPhases
 	public const string ReadyCheck = "ready-check";
 	/// <summary>Start Race was pressed: countdowns and starts are under way.</summary>
 	public const string Started = "started";
+	/// <summary>Stop Event was pressed, or everyone is done: nothing more is timed; End Event saves the results.</summary>
+	public const string Stopped = "stopped";
 	public const string Finished = "finished";
 }
 
@@ -187,6 +189,18 @@ public sealed class EventRequest
 	public const string SetRole = "role";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
+	/// <summary>Pause the event: <see cref="Mode"/> "hold" (no more starts) or "freeze" (also stops the clocks: red flag).</summary>
+	public const string Pause = "pause";
+	/// <summary>Continue after a pause: a 10 s countdown, then clocks run and starts carry on.</summary>
+	public const string Resume = "resume";
+	/// <summary>Stop the event: nothing more is timed (anyone still racing is DNF, anyone not started DNS). End Event then saves the results.</summary>
+	public const string Stop = "stop";
+	/// <summary>Set how many of penalty type <see cref="Index"/> driver <see cref="Name"/> has (<see cref="Count"/>).</summary>
+	public const string PenaltyCount = "pencount";
+	/// <summary>Check one driver's run against the course (<see cref="Name"/>); the reply carries the check.</summary>
+	public const string VerifyDriver = "verifydriver";
+	/// <summary>Mark one driver's result as verified (<see cref="On"/> false takes it back).</summary>
+	public const string Confirm = "confirm";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
@@ -214,6 +228,14 @@ public sealed class EventRequest
 	public string? OldPassphrase { get; set; }
 	/// <summary>Save: the public feed's delay for stream-sniper protection, in seconds.</summary>
 	public int? BroadcastDelaySeconds { get; set; }
+	/// <summary>Pause: "hold" or "freeze".</summary>
+	public string? Mode { get; set; }
+	/// <summary>Penalty count: which penalty type (0-based).</summary>
+	public int? Index { get; set; }
+	/// <summary>Penalty count: how many.</summary>
+	public int? Count { get; set; }
+	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
+	public List<PenaltyType>? PenaltyTypes { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventRequest? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventRequest>(bytes);
@@ -239,6 +261,29 @@ public sealed class EventReply
 }
 
 /// <summary>One driver on the coordinator's board.</summary>
+/// <summary>One kind of time penalty an event hands out, e.g. "Pen.1" = 5 s.</summary>
+public sealed class PenaltyType
+{
+	public string Name { get; set; } = "";
+	public int Seconds { get; set; }
+
+	/// <summary>The three an event starts with: 5 s, 30 s and 60 s.</summary>
+	public static List<PenaltyType> Defaults() => new()
+	{
+		new PenaltyType { Name = "Pen.1", Seconds = 5 },
+		new PenaltyType { Name = "Pen.2", Seconds = 30 },
+		new PenaltyType { Name = "Pen.3", Seconds = 60 }
+	};
+}
+
+public static class PauseModes
+{
+	/// <summary>No more starts; drivers already racing carry on.</summary>
+	public const string Hold = "hold";
+	/// <summary>Red flag: no more starts, and every running clock stops; drivers must stop where they are.</summary>
+	public const string Freeze = "freeze";
+}
+
 public sealed class DeskEntrant
 {
 	public string Name { get; set; } = "";
@@ -259,6 +304,15 @@ public sealed class DeskEntrant
 	public int? Position { get; set; }
 	/// <summary>Their VDO.Ninja stream id (coordinators and marshals only).</summary>
 	public string? StreamId { get; set; }
+	/// <summary>How many of each of the event's penalty types they have (same order as <see cref="DeskEvent.PenaltyTypes"/>).</summary>
+	public List<int> PenaltyCounts { get; set; } = new();
+	/// <summary>A coordinator checked their run and confirmed it.</summary>
+	public bool Verified { get; set; }
+	public string? VerifiedBy { get; set; }
+	/// <summary>Under a red flag: still moving (seen in the last few seconds).</summary>
+	public bool Moving { get; set; }
+	/// <summary>Under a red flag: how far they have moved since the freeze, in metres.</summary>
+	public double? MovedM { get; set; }
 }
 
 public sealed class DeskEvent
@@ -291,6 +345,13 @@ public sealed class DeskEvent
 	/// <summary>Bytes of log and trails kept on the server for this event.</summary>
 	public long FilesBytes { get; set; }
 	public List<DeskEntrant> Entrants { get; set; } = new();
+	/// <summary>The event's penalty types; each is a column on the board.</summary>
+	public List<PenaltyType> PenaltyTypes { get; set; } = new();
+	/// <summary>Paused: "hold" or "freeze"; null when running normally.</summary>
+	public string? Paused { get; set; }
+	public DateTime? PausedUtc { get; set; }
+	/// <summary>After Continue: when clocks run again and starts carry on.</summary>
+	public DateTime? ResumeUtc { get; set; }
 
 	public int LinkedCount => Entrants.Count(e => e.Linked);
 	public int ReadyCount => Entrants.Count(e => e.State is "Ready" or "Racing" or "Finished");
@@ -402,6 +463,14 @@ public sealed class RacerRun
 	public long? ElapsedMs { get; set; }
 	public long PenaltyMs { get; set; }
 	public DateTime ServerUtc { get; set; }
+	/// <summary>Race control paused the event: "hold" (your start waits) or "freeze" (red flag: stop where you are).</summary>
+	public string? Pause { get; set; }
+	/// <summary>Red flag: when your clock stopped.</summary>
+	public DateTime? FrozenUtc { get; set; }
+	/// <summary>Red flag lifted: when your clock runs again.</summary>
+	public DateTime? ResumeUtc { get; set; }
+	/// <summary>Red flag: when you were last seen moving (the race panel flashes a warning).</summary>
+	public DateTime? MovingUtc { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static RacerRun? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<RacerRun>(bytes);

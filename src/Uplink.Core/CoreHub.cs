@@ -202,7 +202,15 @@ public sealed partial class CoreHub
 				if (ev is { Status: EventStatus.Live } && race.Phase is RacePhase.CountingDown or RacePhase.Running
 					&& race.States.TryGetValue(uuid, out var standing) && standing is RacerRaceState.Racing or RacerRaceState.Ready)
 					_files.Trail(ev.Id, uuid, EntryName(ev, uuid), ProtocolTime.FromMicros(update.TUtcMicros), update.X, update.Y, update.Z, update.SpeedMps, update.Container);
-				if (race.Observe(update, Now))
+				if (!race.Observe(update, Now)) { }
+				else if (race.FrozenUtc != null)
+				{
+					// Red flag: moving when they should be stopped.
+					if (ev != null)
+						LogEvent(ev, "moving", $"moving under the red flag ({race.MovedUnderFreeze.GetValueOrDefault(uuid) * 1000:0} m from where they stopped)", uuid);
+					if (RunMessage(lobby, race, uuid) is { } warn) outbound.Add(warn);
+				}
+				else
 				{
 					_log.LogInformation("{Racer} passed a gate in {Lobby}: {State}", Name(uuid), lobby.Name, race.States[uuid]);
 					CheckpointPassed(lobby, race, uuid, ev, outbound);
@@ -468,7 +476,20 @@ public sealed partial class CoreHub
 		{
 			var ev = _events.Find(lobby.EventId);
 			if (ev != null && ev.Status == EventStatus.Live && lobby.Groups().All(g => RaceOf(g, lobby.Id).Phase == RacePhase.Ended))
-				StoreEventResult(ev, lobby);
+			{
+				if (IsDeskEvent(ev))
+				{
+					// Made in Co-Driver: the event stops by itself after the last driver; race control checks the
+					// results and End Event saves them.
+					if (!ev.Stopped)
+					{
+						ev.Stopped = true;
+						_events.Save();
+						LogEvent(ev, "stop", "everyone is done: timing stopped by itself - End Event saves the results");
+					}
+				}
+				else StoreEventResult(ev, lobby);
+			}
 			return outbound;
 		}
 
@@ -679,6 +700,10 @@ public sealed partial class CoreHub
 		}
 		ev.Status = EventStatus.Live;
 		ev.FirstStartUtc = null;
+		ev.Stopped = false;
+		ev.Paused = null;
+		ev.PausedUtc = null;
+		ev.ResumeUtc = null;
 		_lobbies.Save();
 		outbound.AddRange(RefreshMembership(lobby.Everyone()));
 		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
@@ -785,7 +810,7 @@ public sealed partial class CoreHub
 				var state = race != null && race.States.TryGetValue(e.Uuid, out var st) ? st.ToString() : "Entered";
 				var splits = race?.Splits.GetValueOrDefault(e.Uuid);
 				var start = race?.StartsUtc;
-				long? elapsed = start is { } s0 && Now > s0 && race!.Phase == RacePhase.Running && state == "Racing" ? (long)(Now - s0).TotalMilliseconds
+				long? elapsed = start is { } s0 && race!.ClockUtc(Now) > s0 && race.Phase == RacePhase.Running && state == "Racing" ? (long)(race.ClockUtc(Now) - s0).TotalMilliseconds
 					: splits is { Count: > 0 } && start is { } s1 && state == "Finished" ? (long)(splits[^1] - s1).TotalMilliseconds : null;
 				var online = _online.TryGetValue(e.Uuid, out var p);
 				return new LiveEntry(e.StartOrder ?? i + 1, e.Uuid, e.RsiHandle, e.DiscordHandle, group, start, state,
@@ -888,6 +913,14 @@ public sealed partial class CoreHub
 				if (!race.Tick(now)) continue;
 				var lobby = _lobbies.Find(race.LobbyId);
 				if (lobby == null) continue;
+				if (race.Resumed)
+				{
+					// A red flag lifted: clocks run again from where they stopped.
+					if (EventOfLobby(lobby) is { } resumed) LogEvent(resumed, "resumed", $"clocks running again (group {race.GroupId})");
+					foreach (var who in race.Field) if (RunMessage(lobby, race, who) is { } again) outbound.Add(again);
+					outbound.Add(RaceStateMessage(lobby, race));
+					continue;
+				}
 				_log.LogInformation("race {Group} in {Lobby} started", race.GroupId, lobby.Name);
 				if (race.Phase == RacePhase.Running)
 				{
