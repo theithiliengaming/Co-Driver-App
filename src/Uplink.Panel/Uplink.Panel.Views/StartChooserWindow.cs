@@ -113,7 +113,7 @@ public sealed class StartChooserWindow : Window
 		p.Children.Add(join);
 		p.Children.Add(plain);
 		p.Children.Add(Note("You can also log in later: Events… in the main window."));
-		return Card(p);
+		return Card(p, new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77)));
 	}
 
 	private Border ControlCard()
@@ -182,13 +182,10 @@ public sealed class StartChooserWindow : Window
 
 	private static TextBlock Note(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Foreground = Dim };
 
-	private static Border Card(Control child) => new Border
+	private static Border Card(Control child, IBrush? edge = null)
 	{
-		Background = new ImmutableSolidColorBrush(Color.FromArgb(22, 255, 255, 255)),
-		BorderBrush = new ImmutableSolidColorBrush(Color.FromArgb(50, 255, 255, 255)),
-		BorderThickness = new Thickness(1.0),
-		CornerRadius = new CornerRadius(8.0),
-		Padding = new Thickness(18.0),
-		Child = child
-	};
+		Border card = RouteBarLook.Panel(edge, 18.0);
+		card.Child = child;
+		return card;
+	}
 }

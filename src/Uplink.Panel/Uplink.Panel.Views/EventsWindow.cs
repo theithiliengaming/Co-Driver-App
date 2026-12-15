@@ -1042,14 +1042,7 @@ public sealed class EventDeskView : UserControl
 		return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss\.f", CultureInfo.InvariantCulture) : t.ToString(@"m\:ss\.f", CultureInfo.InvariantCulture);
 	}
 
-	private static Border Card() => new Border
-	{
-		Background = new ImmutableSolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
-		BorderBrush = Line,
-		BorderThickness = new Thickness(1.0),
-		CornerRadius = new CornerRadius(6.0),
-		Padding = new Thickness(12.0)
-	};
+	private static Border Card() => RouteBarLook.Panel();
 
 	private static StackPanel Section(string title)
 	{

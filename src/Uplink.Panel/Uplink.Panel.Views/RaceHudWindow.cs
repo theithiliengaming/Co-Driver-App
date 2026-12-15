@@ -20,10 +20,10 @@ public sealed class RaceHudWindow : Window
 	public const double BaseWidth = 460;
 	public const double BaseHeight = 150;
 	private readonly Border _frame;
-	private readonly Border _edge = new Border { Height = 4, VerticalAlignment = VerticalAlignment.Top };
+	private readonly Border _edge = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Top };
 	private readonly TextBlock _top = new TextBlock { FontSize = 15, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
 	private readonly TextBlock _big = new TextBlock { FontSize = 62, FontWeight = FontWeight.Black, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace") };
-	private readonly TextBlock _bottom = new TextBlock { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new ImmutableSolidColorBrush(Color.FromArgb(210, 235, 232, 225)) };
+	private readonly TextBlock _bottom = new TextBlock { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(207, 233, 245)) };
 	private readonly Viewbox _box;
 	private bool _clickThrough = true;
 	private bool _dragging;
@@ -58,9 +58,10 @@ public sealed class RaceHudWindow : Window
 		{
 			Width = BaseWidth,
 			Height = BaseHeight,
-			CornerRadius = new CornerRadius(12),
+			// The route bar's look: 80 % dark teal-black, 6 px corners, a 3 px coloured edge along the top.
+			CornerRadius = new CornerRadius(6),
 			ClipToBounds = true,
-			Background = new ImmutableSolidColorBrush(Color.FromArgb(200, 12, 14, 18)),
+			Background = new ImmutableSolidColorBrush(Color.FromArgb(204, 5, 12, 13)),
 			Child = grid
 		};
 		_box = new Viewbox { Child = _frame, Stretch = Stretch.Uniform };

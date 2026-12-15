@@ -1439,7 +1439,7 @@ public class App : Application
 		style18.Add(setter36);
 		Setter setter37 = new Setter();
 		setter37.Property = Border.CornerRadiusProperty;
-		setter37.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter37.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style18.Add(setter37);
 		Setter setter38 = new Setter();
 		setter38.Property = Decorator.PaddingProperty;
@@ -1467,7 +1467,7 @@ public class App : Application
 		style19.Add(setter42);
 		Setter setter43 = new Setter();
 		setter43.Property = TemplatedControl.CornerRadiusProperty;
-		setter43.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter43.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style19.Add(setter43);
 		Setter setter44 = new Setter();
 		setter44.Property = TemplatedControl.PaddingProperty;
@@ -1539,7 +1539,7 @@ public class App : Application
 		style23.Add(setter55);
 		Setter setter56 = new Setter();
 		setter56.Property = TemplatedControl.CornerRadiusProperty;
-		setter56.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter56.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style23.Add(setter56);
 		Setter setter57 = new Setter();
 		setter57.Property = TemplatedControl.PaddingProperty;
@@ -1585,7 +1585,7 @@ public class App : Application
 		style25.Add(setter64);
 		Setter setter65 = new Setter();
 		setter65.Property = TemplatedControl.CornerRadiusProperty;
-		setter65.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter65.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style25.Add(setter65);
 		Setter setter66 = new Setter();
 		setter66.Property = TemplatedControl.PaddingProperty;
@@ -1660,7 +1660,7 @@ public class App : Application
 		style29.Add(setter77);
 		Setter setter78 = new Setter();
 		setter78.Property = TemplatedControl.CornerRadiusProperty;
-		setter78.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter78.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style29.Add(setter78);
 		Setter setter79 = new Setter();
 		setter79.Property = TemplatedControl.PaddingProperty;
@@ -1977,7 +1977,7 @@ public class App : Application
 		style46.Add(setter132);
 		Setter setter133 = new Setter();
 		setter133.Property = Border.CornerRadiusProperty;
-		setter133.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter133.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style46.Add(setter133);
 		Setter setter134 = new Setter();
 		setter134.Property = Decorator.PaddingProperty;
@@ -2001,7 +2001,7 @@ public class App : Application
 		style47.Add(setter137);
 		Setter setter138 = new Setter();
 		setter138.Property = Border.CornerRadiusProperty;
-		setter138.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter138.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style47.Add(setter138);
 		Setter setter139 = new Setter();
 		setter139.Property = Decorator.PaddingProperty;
@@ -2161,7 +2161,7 @@ public class App : Application
 		style54.Add(setter169);
 		Setter setter170 = new Setter();
 		setter170.Property = TemplatedControl.CornerRadiusProperty;
-		setter170.Value = new CornerRadius(5.0, 5.0, 5.0, 5.0);
+		setter170.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style54.Add(setter170);
 		Setter setter171 = new Setter();
 		setter171.Property = ContentControl.HorizontalContentAlignmentProperty;
@@ -2238,7 +2238,7 @@ public class App : Application
 		style58.Add(setter182);
 		Setter setter183 = new Setter();
 		setter183.Property = TemplatedControl.CornerRadiusProperty;
-		setter183.Value = new CornerRadius(4.0, 4.0, 4.0, 4.0);
+		setter183.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style58.Add(setter183);
 		Setter setter184 = new Setter();
 		setter184.Property = TemplatedControl.FontWeightProperty;
@@ -2404,7 +2404,7 @@ public class App : Application
 		style69.Add(setter210);
 		Setter setter211 = new Setter();
 		setter211.Property = Border.CornerRadiusProperty;
-		setter211.Value = new CornerRadius(5.0, 5.0, 5.0, 5.0);
+		setter211.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style69.Add(setter211);
 		Setter setter212 = new Setter();
 		setter212.Property = Visual.ClipToBoundsProperty;
@@ -2482,7 +2482,7 @@ public class App : Application
 		style73.Add(setter225);
 		Setter setter226 = new Setter();
 		setter226.Property = Border.CornerRadiusProperty;
-		setter226.Value = new CornerRadius(5.0, 5.0, 5.0, 5.0);
+		setter226.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style73.Add(setter226);
 		Setter setter227 = new Setter();
 		setter227.Property = Decorator.PaddingProperty;
@@ -2611,7 +2611,7 @@ public class App : Application
 		style84.Add(setter244);
 		Setter setter245 = new Setter();
 		setter245.Property = Border.CornerRadiusProperty;
-		setter245.Value = new CornerRadius(3.0, 3.0, 3.0, 3.0);
+		setter245.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style84.Add(setter245);
 		Setter setter246 = new Setter();
 		setter246.Property = Decorator.PaddingProperty;
@@ -2683,7 +2683,7 @@ public class App : Application
 		style90.Add(setter256);
 		Setter setter257 = new Setter();
 		setter257.Property = Border.CornerRadiusProperty;
-		setter257.Value = new CornerRadius(3.0, 3.0, 3.0, 3.0);
+		setter257.Value = new CornerRadius(6.0, 6.0, 6.0, 6.0);
 		style90.Add(setter257);
 		Setter setter258 = new Setter();
 		setter258.Property = Decorator.PaddingProperty;
@@ -2753,6 +2753,7 @@ public class App : Application
 		setter269.Value = UiTheme.Brush(4294932224u);
 		style94.Add(setter269);
 		styles94.Add(style94);
+		RouteBarLook.AddTo(app2.Styles);
 		context.PopParent();
 		if ((object)app is StyledElement styled)
 		{
