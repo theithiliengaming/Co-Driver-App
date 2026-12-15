@@ -412,6 +412,7 @@ public class SettingsView : UserControl
 		children.Add(RoutesCard());
 		children.Add(NavMapCard());
 		children.Add(RacePanelCard());
+		children.Add(UpdatePanel.Card());
 		Expander expander2;
 		Expander expander = (expander2 = new Expander());
 		((ISupportInitialize)expander).BeginInit();

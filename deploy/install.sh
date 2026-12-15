@@ -80,6 +80,18 @@ if [ -n "$APPSRC" ] && [ -n "$FP" ]; then
   mkdir -p /opt/uplink-core/wwwroot/download
   rm -f /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
   (cd "$TMPAPP" && zip -qr /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip Co-Driver)
+  # What Co-Driver's Settings ▸ UPDATES checks: the version on offer, and the zip's SHA-256 so the app can check its download.
+  ZIP=/opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip
+  SHA="$(sha256sum "$ZIP" | cut -d' ' -f1)"
+  SIZE="$(stat -c %s "$ZIP")"
+  if [ -f "$APPSRC/version.json" ]; then
+    VER="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$APPSRC/version.json" | head -1)"
+    BUILD="$(sed -n 's/.*"build": *\([0-9]*\).*/\1/p' "$APPSRC/version.json" | head -1)"
+    COMMIT="$(sed -n 's/.*"commit": *"\([^"]*\)".*/\1/p' "$APPSRC/version.json" | head -1)"
+  fi
+  printf '{"version":"%s","build":%s,"commit":"%s","url":"/download/Co-Driver-win-x64.zip","sha256":"%s","size":%s}\n' \
+    "${VER:-dev}" "${BUILD:-0}" "${COMMIT:-}" "$SHA" "$SIZE" > /opt/uplink-core/wwwroot/download/version.json
+  echo "   Co-Driver ${VER:-dev} (build ${BUILD:-0}) offered to racers' Settings ▸ UPDATES"
   # Old links to the Uplink download keep working.
   ln -f /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
   chown -R uplink:uplink /opt/uplink-core/wwwroot

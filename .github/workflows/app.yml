@@ -52,6 +52,16 @@ jobs:
           Copy-Item -Recurse assets release/Co-Driver/Assets
           Copy-Item -Recurse maps release/Co-Driver/maps
 
+      - name: Stamp the version (Settings ▸ UPDATES compares it with the server's)
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.release.tag_name }}"
+          if (-not $tag -and "${{ github.ref_type }}" -eq "tag") { $tag = "${{ github.ref_name }}" }
+          $version = if ($tag) { $tag.TrimStart('v') } else { "dev" }
+          $info = [ordered]@{ version = $version; build = [int]"${{ github.run_number }}"; commit = "${{ github.sha }}".Substring(0, 7); builtUtc = (Get-Date).ToUniversalTime().ToString("o") }
+          $info | ConvertTo-Json | Set-Content -Encoding utf8 release/Co-Driver/version.json
+          Get-Content release/Co-Driver/version.json
+
       - name: List the release
         shell: pwsh
         run: Get-ChildItem release/Co-Driver -Recurse | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200

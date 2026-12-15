@@ -838,5 +838,20 @@ Console.WriteLine("== driver lists from files");
 	Check(tabs.SequenceEqual(new[] { "Mia" }), "tab-separated works too");
 }
 
+Console.WriteLine("== updating Co-Driver from the server");
+{
+	var offered = Uplink.Panel.AppVersionInfo.Parse("\uFEFF{\"version\":\"0.5.2\",\"build\":214,\"commit\":\"abc1234\",\"url\":\"/download/Co-Driver-win-x64.zip\",\"sha256\":\"AB12\",\"size\":5}");
+	var myBuild = Uplink.Panel.AppVersionInfo.Parse("{\n  \"version\": \"0.5.1\",\n  \"build\": 209,\n  \"commit\": \"5b5a6a7\",\n  \"builtUtc\": \"2026-12-15T05:10:00Z\"\n}");
+	Check(offered?.Build == 214 && offered.Sha256 == "AB12" && myBuild?.Version == "0.5.1", "the server's offer and the app's own version.json both read (even with a BOM or spaces)");
+	Check(offered!.IsNewerThan(myBuild!) && !myBuild.IsNewerThan(offered) && !offered.IsNewerThan(offered), "the higher build number is newer");
+	Check(offered.IsNewerThan(new Uplink.Panel.AppVersionInfo()), "a development build (no version.json) is offered any release");
+	Check(offered.Label == "v0.5.2 (build 214)" && new Uplink.Panel.AppVersionInfo().Label == "development build", "versions read nicely");
+	var script = Uplink.Panel.AppUpdate.Script(4242, @"D:\Star Citizen\Co-Driver\.update\new\Co-Driver", @"D:\Star Citizen\Co-Driver", @"D:\Star Citizen\Co-Driver\Co-Driver.exe", @"D:\Star Citizen\Co-Driver\.update");
+	Check(script.Contains("PID eq 4242") && script.Contains(@"robocopy ""D:\Star Citizen\Co-Driver\.update\new\Co-Driver"" ""D:\Star Citizen\Co-Driver"" /E"), "the script waits for Co-Driver to close, then copies the new files in (paths with spaces quoted)");
+	Check(new[] { "panel-settings.json", "nav-points.json", "party-local.json", "start-mode.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"/XD ""D:\Star Citizen\Co-Driver\routes"" ""D:\Star Citizen\Co-Driver\runs"""),
+		"the racer's own settings, places, routes and runs are never overwritten");
+	Check(script.Contains(@"start """" ""D:\Star Citizen\Co-Driver\Co-Driver.exe""") && !script.Contains("timeout "), "then starts Co-Driver again (no 'timeout', which fails without a console)");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;
