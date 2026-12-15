@@ -1,0 +1,76 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Styling;
+
+namespace Uplink.Panel;
+
+/// <summary>
+/// The app's windows in the same look as the in-game route bar: 6 px rounded corners, panels with a 3 px
+/// coloured edge along the top instead of a box outline, pale-blue labels, and the accent colour for small
+/// section titles (like the bar's "NEXT"). Added after the app's own styles, so these win.
+/// Colours are the dark-theme values; <see cref="UiTheme"/> turns them into the light look when chosen.
+/// </summary>
+public static class RouteBarLook
+{
+	public const double Radius = 6.0;
+
+	/// <summary>The route bar's coloured top edge.</summary>
+	public const double Edge = 3.0;
+
+	/// <summary>Panels: a little lighter than the page, so they stand apart without an outline.</summary>
+	public const uint PanelArgb = 0xFF0A1618;
+
+	public const uint AccentArgb = 0xFF03B4C9;
+
+	/// <summary>The route bar's label colour (#CFE9F5) at three quarters.</summary>
+	public const uint LabelArgb = 0xBFCFE9F5;
+
+	public static void AddTo(Styles styles)
+	{
+		var radius = new CornerRadius(Radius);
+		var topEdge = new Thickness(0, Edge, 0, 0);
+
+		Add(styles, Sel.OfType(typeof(Border)).Class("card"),
+			(Border.BackgroundProperty, UiTheme.Brush(PanelArgb)),
+			(Border.BorderBrushProperty, UiTheme.Brush(AccentArgb)),
+			(Border.BorderThicknessProperty, topEdge),
+			(Border.CornerRadiusProperty, radius));
+		Add(styles, Sel.OfType(typeof(Expander)).Class("card"),
+			(TemplatedControl.BackgroundProperty, UiTheme.Brush(PanelArgb)),
+			(TemplatedControl.BorderBrushProperty, UiTheme.Brush(AccentArgb)),
+			(TemplatedControl.BorderThicknessProperty, topEdge),
+			(TemplatedControl.CornerRadiusProperty, radius));
+
+		foreach (var type in new[] { typeof(Button), typeof(ToggleButton), typeof(TextBox), typeof(ComboBox), typeof(NumericUpDown), typeof(AutoCompleteBox), typeof(CalendarDatePicker), typeof(TimePicker) })
+		{
+			Add(styles, Sel.OfType(type), (TemplatedControl.CornerRadiusProperty, radius));
+		}
+
+		Add(styles, Sel.OfType(typeof(TextBlock)).Class("label"), (TextBlock.ForegroundProperty, UiTheme.Brush(LabelArgb)));
+		Add(styles, Sel.OfType(typeof(TextBlock)).Class("section"), (TextBlock.ForegroundProperty, UiTheme.Brush(AccentArgb)));
+	}
+
+	/// <summary>A panel in the route bar's look, with its top edge in <paramref name="edge"/> (default: the accent).</summary>
+	public static Border Panel(IBrush? edge = null, double padding = 12.0) => new Border
+	{
+		Background = UiTheme.Brush(PanelArgb),
+		BorderBrush = edge ?? UiTheme.Brush(AccentArgb),
+		BorderThickness = new Thickness(0, Edge, 0, 0),
+		CornerRadius = new CornerRadius(Radius),
+		Padding = new Thickness(padding)
+	};
+
+	private static Selector Sel => null!;
+
+	private static void Add(Styles styles, Selector selector, params (AvaloniaProperty Property, object Value)[] setters)
+	{
+		var style = new Style { Selector = selector };
+		foreach (var (property, value) in setters)
+		{
+			style.Add(new Setter(property, value));
+		}
+		styles.Add(style);
+	}
+}

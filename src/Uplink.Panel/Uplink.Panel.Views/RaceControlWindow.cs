@@ -191,7 +191,7 @@ public sealed class RaceControlWindow : Window
 	{
 		TabControl tabs = _tabs = new TabControl { Margin = new Thickness(6.0) };
 		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
-		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(8.0), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
+		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);
 		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Live map", Content = new ScrollViewer { Content = mapTab } });
 		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Log", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } } });
@@ -429,7 +429,9 @@ public sealed class RaceControlWindow : Window
 		}
 		p.Children.Add(Note($"{c.Samples} positions over {RacePanel.Clock((long)(c.CoveredSeconds * 1000), tenths: false)} · longest gap {c.MaxGapSeconds:0.#} s · top speed {c.MaxSpeedKph:0} km/h · up to {c.MaxOffCourseKm:0.0} km off the course line"));
 		foreach (string n in c.Notes) p.Children.Add(new TextBlock { Text = "• " + n, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Warn });
-		return new Border { Background = Panel, CornerRadius = new CornerRadius(6.0), Padding = new Thickness(10.0), Child = p };
+		Border box = RouteBarLook.Panel(tone, 10.0);
+		box.Child = p;
+		return box;
 	}
 
 	private async Task DownloadAsync()
