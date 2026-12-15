@@ -48,7 +48,7 @@ public static class AppUpdate
 	public static readonly string[] KeepFiles =
 	{
 		"panel-settings.json", "appearance.json", "nav-points.json", "nav-corrections.json", "pending-arrivals.json",
-		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json"
+		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key"
 	};
 	public static readonly string[] KeepFolders = { "routes", "runs" };
 

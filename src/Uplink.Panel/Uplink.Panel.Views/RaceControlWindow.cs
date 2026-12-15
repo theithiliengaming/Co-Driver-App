@@ -45,6 +45,7 @@ public sealed class RaceControlWindow : Window
 	private readonly TextBlock _linkText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center };
 	private readonly StackPanel _storage = new StackPanel { Spacing = 6.0 };
 	private readonly TextBlock _login = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+	private readonly TextBlock _myKey = new TextBlock { FontSize = 12.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace") };
 	private readonly Canvas _map = new Canvas { Width = 400.0, Height = 400.0, ClipToBounds = true };
 	private readonly TextBlock _mapNote = new TextBlock { FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap };
 	private readonly StackPanel _log = new StackPanel { Spacing = 2.0 };
@@ -144,34 +145,21 @@ public sealed class RaceControlWindow : Window
 		p.Children.Add(check);
 		p.Children.Add(_uplink);
 		p.Children.Add(Note("Checks the web address, the certificate your login trusts, the live link (port 8883), the round trip and your clock."));
-		p.Children.Add(Head("YOUR LOGIN"));
+		p.Children.Add(Head("YOU"));
 		p.Children.Add(_login);
-		p.Children.Add(Note("Your login key signs you in as the same person on another PC or after a reinstall - so you never need a new coordinator key, and no second \"you\" appears. Keep it private, like a password."));
-		Button copyLogin = new Button { Content = "Copy my login key", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
-		copyLogin.Click += async (object? _, RoutedEventArgs _) =>
+		p.Children.Add(_myKey);
+		Button copyKey = new Button { Content = "Copy my key", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+		copyKey.Click += async (object? _, RoutedEventArgs _) =>
 		{
-			if (_source.LoginKey is { } key && Clipboard != null)
+			if (SavedCoordinatorKey.Get() is { } key && Clipboard != null)
 			{
 				await Clipboard.SetTextAsync(key);
-				Say("Login key copied. Keep it somewhere private (a password manager).", bad: false);
+				Say("Your key is copied. Keep it private, like a password.", bad: false);
 			}
-			else Say("This Co-Driver has no login yet.", bad: true);
+			else Say("No key saved on this PC yet - unlock with your coordinator key.", bad: true);
 		};
-		TextBox paste = new TextBox { Watermark = "paste a login key", FontFamily = Mono, FontSize = 11.0 };
-		Button use = new Button { Content = "Sign in with it", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
-		use.Click += async (object? _, RoutedEventArgs _) =>
-		{
-			if (string.IsNullOrWhiteSpace(paste.Text)) return;
-			if (_source.LoginKey != null && !await AreYouSure("Switch this Co-Driver to the pasted login? Copy your current login key first if you will need it again.")) return;
-			use.IsEnabled = false;
-			(bool ok, string message) = await _source.UseLoginKeyAsync(paste.Text);
-			use.IsEnabled = true;
-			if (ok) paste.Text = "";
-			Say(message, !ok);
-		};
-		p.Children.Add(copyLogin);
-		p.Children.Add(paste);
-		p.Children.Add(use);
+		p.Children.Add(copyKey);
+		p.Children.Add(Note("Your coordinator key is your sign-in: enter it on any PC (or after a reinstall) and you are signed in as you. This Co-Driver remembers it. Use one PC at a time. Only the owner can revoke it."));
 		p.Children.Add(Head("STORAGE"));
 		p.Children.Add(_storage);
 		p.Children.Add(Head("RACER SIDE"));
@@ -213,7 +201,8 @@ public sealed class RaceControlWindow : Window
 		DrawStorage();
 		EventDeskState? me = _source.Desk;
 		_login.Text = me == null ? (_source.HasAccount ? "Signed in (connecting…)" : "No login yet")
-			: $"{me.Name} · {(me.IsOwner ? "owner" : me.IsLead ? "lead coordinator" : me.IsCoordinator ? "coordinator" : "racer")}";
+			: $"{me.Name} · {(me.IsOwner ? "owner" : me.IsLead ? "moderator" : me.IsCoordinator ? "staff" : "racer")}";
+		_myKey.Text = SavedCoordinatorKey.Get() is { } saved ? "Key: CO-••••-••••-" + saved[^4..] : "No key saved on this PC";
 		_login.Foreground = me?.IsOwner == true ? Accent : Brushes.White;
 		DeskEvent? e = Current;
 		DrawLog(e);

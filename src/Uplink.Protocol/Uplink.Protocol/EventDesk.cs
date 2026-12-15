@@ -222,6 +222,8 @@ public sealed class EventReply
 	/// <summary>A coordinator key just made (shown once), or a download token.</summary>
 	public string? Key { get; set; }
 	public DateTime? ServerUtc { get; set; }
+	/// <summary>Claim with a key that belongs to another account: that account's login for this PC (the app switches to it).</summary>
+	public string? Pairing { get; set; }
 	/// <summary>Verify: one check per linked driver.</summary>
 	public List<DriverCheck>? Checks { get; set; }
 
@@ -307,6 +309,8 @@ public sealed class DeskKey
 	public string MadeBy { get; set; } = "";
 	public DateTime MadeUtc { get; set; }
 	public string? UsedBy { get; set; }
+	/// <summary>Whose key it is (account id), once used.</summary>
+	public string? HolderUuid { get; set; }
 	public DateTime? UsedUtc { get; set; }
 	public bool Revoked { get; set; }
 	public bool Expired { get; set; }

@@ -463,7 +463,13 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(deskClaim.Ok, $"the key makes the racer a coordinator ({deskClaim.Detail ?? deskClaim.Error})");
 	await Eventually(() => lead.EventDesk is { IsCoordinator: true, IsLead: true } ? "y" : null, "the coordinator's desk");
 	var deskAgain = await guest.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskKey });
-	Check(!deskAgain.Ok, $"a coordinator key works once ({deskAgain.Error})");
+	Check(deskAgain.Ok && deskAgain.Pairing?.StartsWith(lead.Uuid + ":") == true && guest.EventDesk?.IsCoordinator != true,
+		$"a key that is already someone's signs the other PC in as them - it doesn't make a second coordinator ({deskAgain.Detail ?? deskAgain.Error})");
+	Check(RacerCredential.TryParsePairingString(deskAgain.Pairing!, out var secondPc, out _), "that PC gets its own login for the same account");
+	Check(secondPc.Uuid == lead.Uuid && secondPc.Key.Length > 20, "the other PC's login is for the same account (one PC online at a time)");
+	var deskByHttp = await http.PostAsJsonAsync("api/coordinator/claim", new EventJoinRequest { Key = deskKey });
+	var deskByHttpAnswer = await deskByHttp.Content.ReadFromJsonAsync<EventJoinAnswer>(PartyJson.Options);
+	Check(deskByHttpAnswer is { Ok: true } && deskByHttpAnswer.Pairing!.StartsWith(lead.Uuid + ":"), "a fresh install with no login signs in as the same person with their key (no duplicate)");
 
 	// The course: lined up 500 m before Daymar's Eager Flats gate, a checkpoint at the gate, the finish 500 m past it.
 	CoursePoint DeskAt(double km, string role, string name) { var v = Vec(gate.CentreKm, gate.Normal, km); return new CoursePoint { Name = name, Role = role, X = v.X, Y = v.Y, Z = v.Z }; }
@@ -604,6 +610,11 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var deskPrune = await lead.EventAsync(new EventRequest { Action = EventRequest.Prune, EventId = deskEvent.Id });
 	Check(deskPrune.Ok, $"the coordinator removes the event's files from the server after downloading ({deskPrune.Detail ?? deskPrune.Error})");
 	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == deskEvent.Id).FilesBytes == 0 ? "y" : null, "files removed");
+	var ownerKeyId = lead.EventDesk!.Keys.First(k => k.HolderUuid == lead.Uuid).Id;
+	var deskStaffRevokesOwner = await deskWren.EventAsync(new EventRequest { Action = EventRequest.RevokeKey, Key = ownerKeyId });
+	Check(!deskStaffRevokesOwner.Ok, $"staff can't revoke the owner's key ({deskStaffRevokesOwner.Error})");
+	var deskOwnerRevokesSelf = await lead.EventAsync(new EventRequest { Action = EventRequest.RevokeKey, Key = ownerKeyId });
+	Check(!deskOwnerRevokesSelf.Ok, $"the owner's key can't be revoked ({deskOwnerRevokesSelf.Error})");
 	var deskStaffRemovesOwner = await deskWren.EventAsync(new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = lead.Uuid });
 	Check(!deskStaffRemovesOwner.Ok, $"staff can't remove the owner ({deskStaffRemovesOwner.Error})");
 	var deskStaffLeadKey = await deskWren.EventAsync(new EventRequest { Action = EventRequest.MakeCoordinatorKey, Lead = true });

@@ -5,7 +5,11 @@ using Uplink.Protocol;
 
 namespace Uplink.Core.Events;
 
-/// <summary>A coordinator key: used once, by whoever enters it first, to become a coordinator. Only its hash is kept.</summary>
+/// <summary>
+/// A coordinator key: the first person to enter it becomes a coordinator (staff), a moderator (lead) or the owner, and
+/// the key stays theirs - entering it again, on any PC, signs them back in as the same person. It works until the
+/// owner (or, for staff, a moderator) revokes it. An unused key lapses after 30 days. Only its hash is kept.
+/// </summary>
 public sealed class CoordinatorKeyRecord
 {
 	public string Hash { get; set; } = "";
@@ -62,40 +66,37 @@ public sealed class CoordinatorKeyStore
 		return CoordinatorKeys.Format(key);
 	}
 
-	/// <summary>The unused key that was typed, without using it (null when it would not work).</summary>
-	public CoordinatorKeyRecord? Peek(string? typed)
-	{
-		var key = CoordinatorKeys.Normalise(typed);
-		if (key == null) return null;
-		var hash = HashOf(key);
-		lock (_gate) return _keys.FirstOrDefault(k => k.Hash == hash && k.UsedBy == null && k.RevokedUtc == null && DateTime.UtcNow - k.MadeUtc <= Lifetime);
-	}
-
-	/// <summary>Whether a key would work (without using it).</summary>
-	public bool Usable(string? typed)
-	{
-		var key = CoordinatorKeys.Normalise(typed);
-		if (key == null) return false;
-		var hash = HashOf(key);
-		lock (_gate) return _keys.Any(k => k.Hash == hash && k.UsedBy == null && k.RevokedUtc == null && DateTime.UtcNow - k.MadeUtc <= Lifetime);
-	}
-
-	/// <summary>Uses a key up for someone; null when it is not a key, already used, or too old.</summary>
-	public CoordinatorKeyRecord? Redeem(string? typed, string uuid)
+	/// <summary>The key that was typed, if it works: unused (and under 30 days old) or already someone's, and not revoked.</summary>
+	public CoordinatorKeyRecord? Find(string? typed)
 	{
 		var key = CoordinatorKeys.Normalise(typed);
 		if (key == null) return null;
 		var hash = HashOf(key);
 		lock (_gate)
+			return _keys.FirstOrDefault(k => k.Hash == hash && k.RevokedUtc == null && (k.UsedBy != null || DateTime.UtcNow - k.MadeUtc <= Lifetime));
+	}
+
+	/// <summary>Whether a key would work.</summary>
+	public bool Usable(string? typed) => Find(typed) != null;
+
+	/// <summary>Makes an unused key someone's.</summary>
+	public bool Bind(CoordinatorKeyRecord record, string uuid)
+	{
+		lock (_gate)
 		{
-			var record = _keys.FirstOrDefault(k => CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(k.Hash), Encoding.ASCII.GetBytes(hash)));
-			if (record == null || record.UsedBy != null || record.RevokedUtc != null || DateTime.UtcNow - record.MadeUtc > Lifetime) return null;
+			if (record.UsedBy != null || record.RevokedUtc != null) return false;
 			record.UsedBy = uuid;
 			record.UsedUtc = DateTime.UtcNow;
 			Save();
 			if (record.Lead && File.Exists(FirstKeyPath)) File.Delete(FirstKeyPath);
-			return record;
+			return true;
 		}
+	}
+
+	/// <summary>The keys that belong to someone.</summary>
+	public List<CoordinatorKeyRecord> Of(string uuid)
+	{
+		lock (_gate) return _keys.Where(k => k.UsedBy == uuid && k.RevokedUtc == null).ToList();
 	}
 
 	/// <summary>With no lead coordinator yet and no unused lead key, makes the first lead key and writes it to <see cref="FirstKeyFile"/>.</summary>
@@ -118,12 +119,12 @@ public sealed class CoordinatorKeyStore
 		lock (_gate) return _keys.OrderByDescending(k => k.MadeUtc).Take(max).ToList();
 	}
 
-	/// <summary>Stops an unused key working. False when there is no such unused key.</summary>
+	/// <summary>Stops a key working (used or not). False when there is no such active key.</summary>
 	public bool Revoke(string id)
 	{
 		lock (_gate)
 		{
-			var record = _keys.FirstOrDefault(k => k.Id == id && k.UsedBy == null && k.RevokedUtc == null);
+			var record = _keys.FirstOrDefault(k => k.Id == id && k.RevokedUtc == null);
 			if (record == null) return false;
 			record.RevokedUtc = DateTime.UtcNow;
 			Save();
