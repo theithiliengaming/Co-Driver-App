@@ -28,6 +28,15 @@ public sealed class RaceControlPage : UserControl
 	private Control? _staffView;
 	private Control? _restricted;
 	private bool? _shownAsStaff;
+	private PageTabs? _tabs;
+	private string? _wantTab;
+
+	/// <summary>Opens one of the staff tabs (events, map, log, checks, overlays) - now, or once signed in.</summary>
+	public void SelectTab(string tab)
+	{
+		_wantTab = tab;
+		_tabs?.Select(tab);
+	}
 
 	public RaceControlPage(Window window, IEventDeskSource desk)
 	{
@@ -46,6 +55,7 @@ public sealed class RaceControlPage : UserControl
 		if (staff == _shownAsStaff) return;
 		_shownAsStaff = staff;
 		_host.Content = staff ? (_staffView ??= StaffView()) : (_restricted ??= Restricted());
+		if (staff && _wantTab != null) _tabs?.Select(_wantTab);
 	}
 
 	private Control StaffView()
@@ -53,7 +63,7 @@ public sealed class RaceControlPage : UserControl
 		_control = new RaceControlView(_desk, kitInRightColumn: false);
 		_control.StartUpdates();
 		_control.RacerSideRequested += () => AppNavigator.Go("race");
-		PageTabs tabs = new PageTabs();
+		PageTabs tabs = _tabs = new PageTabs();
 		tabs.Add("events", "Events", () => _control!);
 		tabs.Add("map", "Live map", () => Titled(_control!.MapPanel));
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));

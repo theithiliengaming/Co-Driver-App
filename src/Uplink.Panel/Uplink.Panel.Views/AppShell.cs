@@ -238,6 +238,7 @@ public sealed class AppShell : UserControl
 		_page = id;
 		_host.Content = page;
 		if (tab != null && _tabs.TryGetValue(id, out PageTabs? strip)) strip.Select(tab);
+		if (tab != null && page is RaceControlPage rc) rc.SelectTab(tab);
 		foreach ((string key, Border item) in _items)
 		{
 			bool on = key == id;
