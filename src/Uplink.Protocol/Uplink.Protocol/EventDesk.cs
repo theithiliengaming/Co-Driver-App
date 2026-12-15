@@ -181,6 +181,10 @@ public sealed class EventRequest
 	public const string TakeOwnership = "own";
 	/// <summary>Lead or owner: stop an unused coordinator key working (Key = its id).</summary>
 	public const string RevokeKey = "revokekey";
+	/// <summary>Set (or change) your passphrase: Passphrase = the new one, OldPassphrase = the current one if set.</summary>
+	public const string SetPassphrase = "passphrase";
+	/// <summary>Owner: make someone a moderator (Lead = true) or staff (Lead = false).</summary>
+	public const string SetRole = "role";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 
@@ -205,6 +209,9 @@ public sealed class EventRequest
 	public bool Lead { get; set; }
 	/// <summary>Staff: add (true) or remove (false).</summary>
 	public bool? On { get; set; }
+	/// <summary>Sign-in (moderators and the owner) or the new passphrase.</summary>
+	public string? Passphrase { get; set; }
+	public string? OldPassphrase { get; set; }
 	/// <summary>Save: the public feed's delay for stream-sniper protection, in seconds.</summary>
 	public int? BroadcastDelaySeconds { get; set; }
 
@@ -297,6 +304,9 @@ public sealed class DeskCoordinator
 	/// <summary>The server's owner: the highest admin, who can't be removed.</summary>
 	public bool Owner { get; set; }
 	public bool Online { get; set; }
+	public DateTime? LastSeenUtc { get; set; }
+	/// <summary>Moderators and the owner: whether they have set their passphrase.</summary>
+	public bool HasPassphrase { get; set; }
 }
 
 /// <summary>A coordinator key that was handed out (the key itself is never kept, only its last four characters).</summary>
@@ -314,6 +324,8 @@ public sealed class DeskKey
 	public DateTime? UsedUtc { get; set; }
 	public bool Revoked { get; set; }
 	public bool Expired { get; set; }
+	/// <summary>Who an unused key was made for (a note from whoever made it).</summary>
+	public string? Label { get; set; }
 }
 
 /// <summary>An event this driver is linked to.</summary>
@@ -436,6 +448,8 @@ public sealed class EventDeskState
 	public bool IsOwner { get; set; }
 	/// <summary>Whether the server has an owner at all (a lead can take ownership while it has none).</summary>
 	public bool HasOwner { get; set; }
+	/// <summary>A moderator or the owner without a passphrase yet: Co-Driver asks them to set one.</summary>
+	public bool NeedsPassphrase { get; set; }
 	/// <summary>This person's account id (to tell "you" apart from someone with the same name).</summary>
 	public string Uuid { get; set; } = "";
 	/// <summary>Leads and the owner: coordinator keys handed out, newest first.</summary>
@@ -455,6 +469,8 @@ public sealed class EventJoinRequest
 {
 	public string Key { get; set; } = "";
 	public string Name { get; set; } = "";
+	/// <summary>Coordinator sign-in on a new PC: moderators' and the owner's passphrase.</summary>
+	public string? Passphrase { get; set; }
 }
 
 public sealed class EventJoinAnswer

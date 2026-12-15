@@ -19,6 +19,8 @@ public sealed class CoordinatorKeyRecord
 	/// <summary>Makes whoever uses it the server's owner (only the admin API makes these).</summary>
 	public bool Owner { get; set; }
 	public DateTime? RevokedUtc { get; set; }
+	/// <summary>Who it was made for (a note), until it is used.</summary>
+	public string? Label { get; set; }
 	public string Id => Hash.Length >= 10 ? new string(Hash.Where(char.IsLetterOrDigit).Take(10).ToArray()) : Hash;
 	public string MadeBy { get; set; } = "";
 	public DateTime MadeUtc { get; set; }
@@ -55,12 +57,17 @@ public sealed class CoordinatorKeyStore
 	public string FirstKeyPath => _options.PathIn(FirstKeyFile);
 
 	/// <summary>Makes a key; returns it formatted (CO-XXXX-XXXX-XXXX). It is not kept, only its hash.</summary>
-	public string Make(bool lead, string madeBy, bool owner = false)
+	/// <param name="forUuid">A new key for someone who already has an account: it is theirs from the start.</param>
+	public string Make(bool lead, string madeBy, bool owner = false, string? label = null, string? forUuid = null)
 	{
 		var key = CoordinatorKeys.New();
 		lock (_gate)
 		{
-			_keys.Add(new CoordinatorKeyRecord { Hash = HashOf(key), Ends = key[^4..], Lead = lead || owner, Owner = owner, MadeBy = madeBy, MadeUtc = DateTime.UtcNow });
+			_keys.Add(new CoordinatorKeyRecord
+			{
+				Hash = HashOf(key), Ends = key[^4..], Lead = lead || owner, Owner = owner, MadeBy = madeBy, MadeUtc = DateTime.UtcNow, Label = label,
+				UsedBy = forUuid, UsedUtc = forUuid == null ? null : DateTime.UtcNow
+			});
 			Save();
 		}
 		return CoordinatorKeys.Format(key);

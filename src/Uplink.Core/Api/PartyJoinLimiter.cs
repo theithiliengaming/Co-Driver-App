@@ -11,14 +11,17 @@ public static class PartyJoinLimiter
 
 	private static readonly object Gate = new();
 
-	public static bool Allow(string address, DateTime now)
+	public static bool Allow(string address, DateTime now) => Allow(address, now, Tries);
+
+	/// <summary>The same with its own limit (coordinator sign-ins: each key also locks after five wrong tries).</summary>
+	public static bool Allow(string address, DateTime now, int tries)
 	{
 		lock (Gate)
 		{
 			if (Seen.Count > 10000)
 				foreach (var old in Seen.Where(kv => now - kv.Value.Start > Window).Select(kv => kv.Key).ToList()) Seen.Remove(old);
 			if (!Seen.TryGetValue(address, out var s) || now - s.Start > Window) s = (now, 0);
-			if (s.Count >= Tries) { Seen[address] = s; return false; }
+			if (s.Count >= tries) { Seen[address] = s; return false; }
 			Seen[address] = (s.Start, s.Count + 1);
 			return true;
 		}

@@ -40,6 +40,7 @@ public static class WebsiteApi
 	}
 
 	public sealed record CoordinatorKeyRequest(bool Lead, bool Owner = false);
+	public sealed record PassphraseResetRequest(string? Name);
 	public sealed record RulingRequest(string Driver, RacerRaceState? State, double? PenaltySeconds, string? Reason);
 	public sealed record PairingResponse(string Uuid, string RsiHandle, string DisplayName, string Pairing, string Note);
 
@@ -73,9 +74,9 @@ public static class WebsiteApi
 		// Someone with no account becomes an event coordinator with a coordinator key.
 		api.MapPost("/coordinator/claim", (EventJoinRequest body, CoreHub hub, HttpContext http) =>
 		{
-			if (!PartyJoinLimiter.Allow(ClientAddress(http), DateTime.UtcNow))
+			if (!PartyJoinLimiter.Allow("coordinator:" + ClientAddress(http), DateTime.UtcNow, 30))
 				return Results.Json(new EventJoinAnswer { Error = "too many tries - wait a few minutes" }, statusCode: 429);
-			var answer = hub.ClaimCoordinator(body.Key, body.Name);
+			var answer = hub.ClaimCoordinator(body.Key, body.Name, body.Passphrase);
 			return answer.Ok ? Results.Ok(answer) : Results.Json(answer, statusCode: 400);
 		});
 
@@ -223,6 +224,13 @@ public static class WebsiteApi
 					? "works once, for 30 days: enter it in Co-Driver ▸ Race Control ▸ Unlock to become (or move) the server's owner"
 					: "works once, for 30 days - enter it in Co-Driver ▸ Race Control ▸ Unlock"
 			}));
+
+		// Forgotten passphrase: clears it for the staff with this name; they set a new one in Co-Driver.
+		admin.MapPost("/reset-passphrase", (PassphraseResetRequest body, CoreHub hub) =>
+		{
+			var who = hub.ResetPassphrase(body.Name ?? "");
+			return who.Count == 0 ? Results.NotFound(new { error = "no staff with that name" }) : Results.Ok(new { reset = who, note = "they sign in with their name and key, then set a new passphrase" });
+		});
 
 		admin.MapGet("/online", (CoreHub hub) => Results.Ok(hub.Online));
 
