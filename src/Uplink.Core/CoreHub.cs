@@ -56,9 +56,11 @@ public sealed partial class CoreHub
 	private readonly HashSet<string> _noticesSent = new(StringComparer.Ordinal);
 
 	private readonly CoordinatorKeyStore _coordinatorKeys;
+	private readonly EventFiles _files;
 
-	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, ILogger<CoreHub> log, TimeProvider? time = null)
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
+		_files = files;
 		_coordinatorKeys = coordinatorKeys;
 		_racers = racers;
 		_lobbies = lobbies;
@@ -110,6 +112,7 @@ public sealed partial class CoreHub
 			PartyPresence(uuid, outbound);
 			DeskPresence(uuid, outbound);
 			foreach (var lobby in _lobbies.Of(uuid)) outbound.Add(RaceStateMessage(lobby, RaceOf(lobby.GroupFor(uuid), lobby.Id)));
+			if (RunFor(uuid) is { } run) outbound.Add(run);
 		}
 		_log.LogInformation("{Racer} connected", Name(uuid));
 		Send(outbound);
@@ -195,9 +198,14 @@ public sealed partial class CoreHub
 				latest[uuid] = update;
 				if (lobby.Party) continue; // a party only shares positions (see CoreHub.Party), it has no race
 				var race = RaceOf(lobby.GroupFor(uuid), lobby.Id);
+				var ev = EventOfLobby(lobby);
+				if (ev is { Status: EventStatus.Live } && race.Phase is RacePhase.CountingDown or RacePhase.Running
+					&& race.States.TryGetValue(uuid, out var standing) && standing is RacerRaceState.Racing or RacerRaceState.Ready)
+					_files.Trail(ev.Id, uuid, EntryName(ev, uuid), ProtocolTime.FromMicros(update.TUtcMicros), update.X, update.Y, update.Z, update.SpeedMps, update.Container);
 				if (race.Observe(update, Now))
 				{
 					_log.LogInformation("{Racer} passed a gate in {Lobby}: {State}", Name(uuid), lobby.Name, race.States[uuid]);
+					CheckpointPassed(lobby, race, uuid, ev, outbound);
 					outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
 				}
 			}
@@ -216,6 +224,8 @@ public sealed partial class CoreHub
 				if (race.Generation != ready.Generation) continue;
 				var problem = race.Ready(uuid, ready.Generation, ready.Ready);
 				if (problem == null) outbound.Add(RaceStateMessage(lobby, race));
+				if (problem == null && EventOfLobby(lobby) is { } readyEvent)
+					LogEvent(readyEvent, ready.Ready ? "ready" : "not-ready", ready.Ready ? "marked ready" : "took back ready", uuid);
 				else _log.LogDebug("ready from {Racer} ignored: {Problem}", Name(uuid), problem);
 			}
 		}
@@ -673,6 +683,8 @@ public sealed partial class CoreHub
 		outbound.AddRange(RefreshMembership(lobby.Everyone()));
 		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
 		_log.LogInformation("event {Event} prepared: {Count} drivers, {Type}", ev.Name, startList.Count, ev.Type);
+		outbound.AddRange(RunsOf(lobby));
+		LogEvent(ev, "ready-check", $"ready check sent to {startList.Count} driver(s): " + string.Join(", ", startList.Select(e => e.GivenName ?? e.RsiHandle)));
 		return new AdminOutcome(true, $"{ev.Name} prepared on {map.Map.Name} for {startList.Count} drivers. They confirm ready with Ctrl+F6 until their start.");
 	});
 
@@ -704,6 +716,9 @@ public sealed partial class CoreHub
 		}
 		ev.FirstStartUtc = first;
 		EventStarted?.Invoke(ev);
+		LogEvent(ev, "start", ev.Type == EventType.Staggered
+			? $"Start race: first start {first:HH:mm:ss} UTC, one every {gap.TotalSeconds:0} s"
+			: $"Start race: everyone starts {first:HH:mm:ss} UTC", data: new { firstStartUtc = first, slots = lobby.Slots.Select(sl => new { sl.Order, sl.StartUtc, driver = EntryName(ev, sl.Uuid) }) });
 		_lobbies.Save();
 		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
 		outbound.AddRange(Control(lobby.Everyone(), RacerCommand.StartPublishing, null));
@@ -724,6 +739,7 @@ public sealed partial class CoreHub
 			if (race.Phase != RacePhase.Ended) race.Finish(Now);
 			outbound.Add(RaceStateMessage(lobby, race));
 		}
+		LogEvent(ev, "finish-event", "Finish event pressed: anyone still racing is DNF, anyone not started DNS");
 		var result = StoreEventResult(ev, lobby);
 		return new AdminOutcome(true, $"{ev.Name} finished: {result.Entries.Count(e => e.Outcome == "Finished")} of {result.Entries.Count} finished.", result);
 	});
@@ -747,6 +763,9 @@ public sealed partial class CoreHub
 			outbound.Add(RaceStateMessage(lobby, race));
 			if (race.EveryoneDone) outbound.AddRange(EndRace(lobby, race));
 		}
+		LogEvent(ev, "ruling", (penaltySeconds is { } pen ? $"penalty {pen:0.###} s" + (string.IsNullOrWhiteSpace(reason) ? "" : $" ({reason.Trim()})") : "")
+			+ (state is { } ruled ? (penaltySeconds != null ? ", " : "") + ruled : ""), entry.Uuid);
+		if (ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } ruledLobby) outbound.AddRange(RunsOf(ruledLobby));
 		if (ev.Status == EventStatus.Finished && ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } done) StoreEventResult(ev, done);
 		return new AdminOutcome(true, $"{entry.RsiHandle}: {(state?.ToString() ?? "standing unchanged")}{(penaltySeconds is { } q ? $", penalty {q:0.###} s" : "")}.");
 	});
@@ -849,6 +868,7 @@ public sealed partial class CoreHub
 		ev.Status = EventStatus.Finished;
 		_events.Save();
 		_log.LogInformation("event {Event} finished: {Finished} of {Field} finished", ev.Name, entries.Count(x => x.Outcome == "Finished"), entries.Count);
+		LogEvent(ev, "result", "result stored: " + string.Join(", ", entries.Select(x => $"{(x.Position is { } p ? "P" + p : x.Outcome)} {ev.Entries.FirstOrDefault(e => e.Uuid == x.Uuid)?.GivenName ?? x.RsiHandle}")));
 		RaceFinished?.Invoke(result);
 		return result;
 	}
@@ -869,6 +889,18 @@ public sealed partial class CoreHub
 				var lobby = _lobbies.Find(race.LobbyId);
 				if (lobby == null) continue;
 				_log.LogInformation("race {Group} in {Lobby} started", race.GroupId, lobby.Name);
+				if (race.Phase == RacePhase.Running)
+				{
+					var started = EventOfLobby(lobby);
+					foreach (var who in race.Field)
+					{
+						if (started != null && race.States.GetValueOrDefault(who) == RacerRaceState.Racing)
+							LogEvent(started, "go", $"started at {race.StartsUtc:HH:mm:ss.fff} UTC", who, data: new { startUtc = race.StartsUtc });
+						else if (started != null && race.States.GetValueOrDefault(who) == RacerRaceState.DidNotStart)
+							LogEvent(started, "dns", "did not start (not ready at the start)", who);
+						if (RunMessage(lobby, race, who) is { } run) outbound.Add(run);
+					}
+				}
 				outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
 			}
 			outbound.AddRange(EventNotices(now));

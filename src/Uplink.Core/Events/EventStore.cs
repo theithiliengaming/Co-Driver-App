@@ -31,6 +31,8 @@ public sealed class EventEntry
 	public string Uuid { get; set; } = "";
 	/// <summary>Events made in Co-Driver: the name the coordinator wrote, which the driver types to link.</summary>
 	public string? GivenName { get; set; }
+	/// <summary>Events made in Co-Driver: this driver's VDO.Ninja stream id (their game feed).</summary>
+	public string? StreamId { get; set; }
 	public string RsiHandle { get; set; } = "";
 	public string DiscordHandle { get; set; } = "";
 	public string DisplayName { get; set; } = "";
@@ -92,6 +94,11 @@ public sealed class RaceEvent
 	public string? EventKey { get; set; }
 	/// <summary>Events made in Co-Driver: the course the track was made from.</summary>
 	public Uplink.Protocol.EventCourse? Course { get; set; }
+	/// <summary>Coordinators added as marshals: they see the board and can set penalties, DNFs and check courses.</summary>
+	public List<string> Staff { get; set; } = [];
+	/// <summary>The stream kit: real-time overlays for this event, and the password of its driver cameras.</summary>
+	public string? StreamKey { get; set; }
+	public string? VdoPassword { get; set; }
 
 	/// <summary>Kept for compatibility with the website code that reads "published".</summary>
 	public bool Published => Status != EventStatus.Draft;

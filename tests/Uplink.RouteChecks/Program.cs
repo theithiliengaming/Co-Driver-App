@@ -751,5 +751,47 @@ Console.WriteLine("== event desk: a course from a route");
 	Check(Uplink.Panel.EventCourseFromRoute.Build(courseRoute, oneRole, track, 120, 200).Course == null, "a course must end at a finish");
 }
 
+Console.WriteLine("== event desk: checking a trail against the course");
+{
+	// A straight 4 km course east from a point on Daymar: start, CP at 2 km, finish at 4 km.
+	var vUp = new Uplink.Contracts.Vec3(126.025172, -149.581469, 221.253344);
+	double vr = Math.Sqrt(vUp.X * vUp.X + vUp.Y * vUp.Y + vUp.Z * vUp.Z);
+	var vE = new Uplink.Contracts.Vec3(vUp.Y / vr * -1, vUp.X / vr, 0);
+	double vl = Math.Sqrt(vE.X * vE.X + vE.Y * vE.Y);
+	vE = new Uplink.Contracts.Vec3(vE.X / vl, vE.Y / vl, 0);
+	Uplink.Contracts.Vec3 VAt(double km, double side = 0) => new(vUp.X + vE.X * km, vUp.Y + vE.Y * km + side, vUp.Z + vE.Z * km);
+	Uplink.Protocol.CoursePoint VPoint(double km, string role) { var v = VAt(km); return new() { Name = role, Role = role, X = v.X, Y = v.Y, Z = v.Z }; }
+	var vCourse = new Uplink.Protocol.EventCourse { Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "PU", Points = { VPoint(0, "start"), VPoint(2, "checkpoint"), VPoint(4, "finish") } };
+	var (vJson, _) = Uplink.Core.Events.EventCourseMap.Build(vCourse, Guid.NewGuid(), "Verify");
+	Uplink.Contracts.MapFile.TryParse(vJson!, "", out var vMap, out _);
+	var vGates = vMap!.Points.Select(Uplink.Contracts.GateGeometry.From).OfType<Uplink.Contracts.GateGeometry>().ToList();
+	var vLine = vMap.Points.Select(p => new Uplink.Contracts.Vec3(p.LocalKm[0], p.LocalKm[1], p.LocalKm[2])).ToList();
+	var vT0 = new DateTime(2957, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+	List<Uplink.Core.Events.TrailSample> Drive(Func<int, double> km, int seconds, Func<int, double>? side = null) =>
+		Enumerable.Range(0, seconds + 1).Select(i => new Uplink.Core.Events.TrailSample(vT0.AddSeconds(i), VAt(km(i), side?.Invoke(i) ?? 0), 25)).ToList();
+	var clean = Drive(i => i * 0.025, 170);                       // 90 km/h, 4.25 km in 170 s
+	List<DateTime> splits = [vT0.AddSeconds(80), vT0.AddSeconds(160)];
+	var good = Uplink.Core.Events.EventVerify.Check("Kade", "Finished", vGates, vLine, splits, vT0, clean);
+	Check(good.Verdict == "clean" && good.Checkpoints.All(c => c.Logged && c.ClosestM < 30) && good.Gaps == 0 && good.Jumps == 0 && good.MaxSpeedKph is > 85 and < 95,
+		$"a clean run: both gates timed, trail passes within metres, 90 km/h, no gaps or jumps ({good.Verdict}, {good.MaxSpeedKph} km/h)");
+	Check(good.Checkpoints[0].SplitMs == 80_000, "the split comes from the server's timing");
+	var jumpy = Drive(i => i < 40 ? i * 0.025 : 4.0 + (i - 40) * 0.001, 60);   // 1 km then a 3 km leap
+	var jumped = Uplink.Core.Events.EventVerify.Check("Ash", "Finished", vGates, vLine, [vT0.AddSeconds(41), vT0.AddSeconds(41)], vT0, jumpy);
+	Check(jumped.Verdict == "check" && jumped.Jumps == 1 && jumped.Notes.Any(n => n.Contains("teleport")), $"a 3 km leap in a second is flagged ({string.Join(" | ", jumped.Notes)})");
+	var holey = clean.Where(x => x.Utc < vT0.AddSeconds(50) || x.Utc > vT0.AddSeconds(75)).ToList();
+	var gappy = Uplink.Core.Events.EventVerify.Check("Mia", "Finished", vGates, vLine, splits, vT0, holey);
+	Check(gappy.Verdict == "check" && gappy.Gaps == 1 && gappy.MaxGapSeconds >= 25, "25 s with no positions is flagged as a gap");
+	var wide = Drive(i => i * 0.025, 170, i => i is > 20 and < 60 ? 0.6 : 0);     // 600 m to the side for a while
+	var missed = Uplink.Core.Events.EventVerify.Check("Jax", "Racing", vGates, vLine, null, vT0, wide);
+	Check(missed.Verdict == "check" && missed.Checkpoints.All(c => !c.Logged) && missed.Notes.Any(n => n.Contains("not timed")), "checkpoints not timed are listed, with the closest approach");
+	var noTrail = Uplink.Core.Events.EventVerify.Check("Rook", "DidNotStart", vGates, vLine, null, null, []);
+	Check(noTrail.Verdict == "no data" && noTrail.Checkpoints.All(c => c.ClosestM == null), "no trail: no data, said plainly");
+	Check(Math.Abs(Uplink.Core.Events.EventVerify.ToCourse(new Uplink.Contracts.Vec3(3, 0.5, 0), [new(0, 0, 0), new(10, 0, 0)]) - 0.5) < 1e-9 && Math.Abs(Uplink.Core.Events.EventVerify.ToCourse(new Uplink.Contracts.Vec3(12, 0, 0), [new(0, 0, 0), new(10, 0, 0)]) - 2) < 1e-9, "distance to the course is to the line between course points");
+	Check(Uplink.Protocol.StreamLinks.Push("cdabc", "pw1", "Kade Ryder") == "https://vdo.ninja/?push=cdabc&screenshare&label=Kade%20Ryder#p=pw1"
+		&& Uplink.Protocol.StreamLinks.View("cdabc", "pw1") == "https://vdo.ninja/?view=cdabc&cleanoutput#p=pw1", "VDO.Ninja links: push with screenshare and label, view clean; password after #");
+	var runBack = Uplink.Protocol.RacerRun.FromBytes(new Uplink.Protocol.RacerRun { EventName = "E", GateCount = 3, Passed = { new() { Number = 1, Name = "CP1", SplitMs = 61_200 } } }.ToBytes());
+	Check(runBack?.Passed[0].SplitMs == 61_200 && Uplink.Protocol.Topics.Run("u") == "racer/u/run", "a racer's run survives the wire, on their own topic");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

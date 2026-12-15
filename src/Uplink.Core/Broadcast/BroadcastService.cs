@@ -28,6 +28,9 @@ public sealed class BroadcastService(CoreHub hub, CoreOptions options, ILogger<B
 	/// <summary>True when the caller may skip the delay.</summary>
 	public bool IsRealTime(string? key) => !string.IsNullOrEmpty(options.OverlayKey) && key == options.OverlayKey;
 
+	/// <summary>The Core's overlay key, or this event's stream key (from the coordinator's stream kit).</summary>
+	public bool IsRealTime(string? key, string? eventId) => IsRealTime(key) || hub.StreamKeyMatches(eventId, key);
+
 	/// <summary>The event an overlay set to "current" shows: the live event that started last, else the one finished last.</summary>
 	public string? Current()
 	{

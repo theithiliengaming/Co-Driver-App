@@ -164,7 +164,19 @@ public sealed class EventRequest
 	public const string Finish = "finish";
 	public const string Dnf = "dnf";
 	public const string Penalty = "penalty";
+	/// <summary>Owner or lead: add (On = true) or remove a coordinator as a marshal on this event.</summary>
+	public const string Staff = "staff";
+	/// <summary>Check each driver's recorded trail against the course (Reply.Checks).</summary>
+	public const string Verify = "verify";
+	/// <summary>A one-time download link for the event's files (Reply.Key = the token for GET /api/event-files/{token}).</summary>
+	public const string Download = "download";
+	/// <summary>Owner or lead, finished events: remove the event's log and trails from the server (results stay).</summary>
+	public const string Prune = "prune";
+	/// <summary>Anyone: the server's clock, to measure the round trip.</summary>
+	public const string Ping = "ping";
 	// lead coordinators
+	/// <summary>Remove the log and trails of every finished event from the server (results stay).</summary>
+	public const string PruneAll = "pruneall";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 
@@ -187,6 +199,10 @@ public sealed class EventRequest
 	public string? Uuid { get; set; }
 	/// <summary>Make a coordinator key that may itself make keys.</summary>
 	public bool Lead { get; set; }
+	/// <summary>Staff: add (true) or remove (false).</summary>
+	public bool? On { get; set; }
+	/// <summary>Save: the public feed's delay for stream-sniper protection, in seconds.</summary>
+	public int? BroadcastDelaySeconds { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventRequest? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventRequest>(bytes);
@@ -199,8 +215,11 @@ public sealed class EventReply
 	public string? Error { get; set; }
 	public string? Detail { get; set; }
 	public string? EventId { get; set; }
-	/// <summary>A coordinator key just made (shown once).</summary>
+	/// <summary>A coordinator key just made (shown once), or a download token.</summary>
 	public string? Key { get; set; }
+	public DateTime? ServerUtc { get; set; }
+	/// <summary>Verify: one check per linked driver.</summary>
+	public List<DriverCheck>? Checks { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventReply? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventReply>(bytes);
@@ -225,6 +244,8 @@ public sealed class DeskEntrant
 	public long? ElapsedMs { get; set; }
 	public long PenaltyMs { get; set; }
 	public int? Position { get; set; }
+	/// <summary>Their VDO.Ninja stream id (coordinators and marshals only).</summary>
+	public string? StreamId { get; set; }
 }
 
 public sealed class DeskEvent
@@ -244,6 +265,18 @@ public sealed class DeskEvent
 	public string? TrackName { get; set; }
 	public DateTime? FirstStartUtc { get; set; }
 	public DateTime? LastStartUtc { get; set; }
+	/// <summary>What this person may do here: owner, lead or marshal.</summary>
+	public string Role { get; set; } = "owner";
+	/// <summary>Marshals on this event.</summary>
+	public List<DeskCoordinator> Staff { get; set; } = new();
+	/// <summary>For the stream kit: real-time overlays and the driver cameras.</summary>
+	public string? StreamKey { get; set; }
+	public string? VdoPassword { get; set; }
+	public int BroadcastDelaySeconds { get; set; }
+	/// <summary>The newest lines of the event log, newest last.</summary>
+	public List<EventLogLine> Log { get; set; } = new();
+	/// <summary>Bytes of log and trails kept on the server for this event.</summary>
+	public long FilesBytes { get; set; }
 	public List<DeskEntrant> Entrants { get; set; } = new();
 
 	public int LinkedCount => Entrants.Count(e => e.Linked);
@@ -270,6 +303,100 @@ public sealed class LinkedEvent
 	public int Of { get; set; }
 	public string Coordinator { get; set; } = "";
 	public DateTime? StartUtc { get; set; }
+	/// <summary>"Send my game feed": this driver's VDO.Ninja publish link, if the event has a stream kit.</summary>
+	public string? PushUrl { get; set; }
+}
+
+/// <summary>One line of an event's log: who did what, when.</summary>
+public sealed class EventLogLine
+{
+	public DateTime Utc { get; set; }
+	public string Kind { get; set; } = "";
+	public string Text { get; set; } = "";
+	public string? Driver { get; set; }
+	public string? By { get; set; }
+}
+
+/// <summary>One checkpoint in a driver's check.</summary>
+public sealed class CheckpointCheck
+{
+	public string Name { get; set; } = "";
+	/// <summary>The server timed them through it (the gate was crossed, in order).</summary>
+	public bool Logged { get; set; }
+	public long? SplitMs { get; set; }
+	/// <summary>The closest their recorded trail came to the checkpoint's centre, in metres (null: no trail).</summary>
+	public double? ClosestM { get; set; }
+}
+
+/// <summary>A driver's recorded trail checked against the course.</summary>
+public sealed class DriverCheck
+{
+	public string Name { get; set; } = "";
+	/// <summary>"clean", "check" (something to look at) or "no data".</summary>
+	public string Verdict { get; set; } = "no data";
+	public string State { get; set; } = "";
+	public List<CheckpointCheck> Checkpoints { get; set; } = new();
+	public int Samples { get; set; }
+	public double CoveredSeconds { get; set; }
+	public double MaxGapSeconds { get; set; }
+	/// <summary>Stretches of more than 10 s with no position.</summary>
+	public int Gaps { get; set; }
+	public double MaxSpeedKph { get; set; }
+	/// <summary>Moves faster than the event allows between two positions (a teleport or a quantum jump).</summary>
+	public int Jumps { get; set; }
+	/// <summary>Farthest from the straight lines between course points, in km (roads curve: a guide, not a rule).</summary>
+	public double MaxOffCourseKm { get; set; }
+	public List<string> Notes { get; set; } = new();
+}
+
+/// <summary>A driver's own run, from the server: every checkpoint it has timed them through. Retained on racer/&lt;uuid&gt;/run.</summary>
+public sealed class RacerRun
+{
+	public string EventName { get; set; } = "";
+	public string GroupId { get; set; } = "";
+	public string Phase { get; set; } = "";
+	public string State { get; set; } = "";
+	public DateTime? StartUtc { get; set; }
+	public int GateCount { get; set; }
+	public List<RunGate> Passed { get; set; } = new();
+	public long? ElapsedMs { get; set; }
+	public long PenaltyMs { get; set; }
+	public DateTime ServerUtc { get; set; }
+
+	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
+	public static RacerRun? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<RacerRun>(bytes);
+}
+
+public sealed class RunGate
+{
+	/// <summary>1-based.</summary>
+	public int Number { get; set; }
+	public string Name { get; set; } = "";
+	public DateTime AtUtc { get; set; }
+	public long SplitMs { get; set; }
+	public bool Finish { get; set; }
+}
+
+/// <summary>VDO.Ninja links for an event's driver cameras.</summary>
+public static class StreamLinks
+{
+	public const string Host = "https://vdo.ninja/";
+
+	/// <summary>The driver's link to send their game screen (the password rides after #, so it never reaches a server log).</summary>
+	public static string Push(string streamId, string password, string label) =>
+		$"{Host}?push={Uri.EscapeDataString(streamId)}&screenshare&label={Uri.EscapeDataString(label)}#p={Uri.EscapeDataString(password)}";
+
+	/// <summary>The link OBS (or the cam overlay) shows the driver's screen with.</summary>
+	public static string View(string streamId, string password) =>
+		$"{Host}?view={Uri.EscapeDataString(streamId)}&cleanoutput#p={Uri.EscapeDataString(password)}";
+}
+
+/// <summary>What a person may do on an event.</summary>
+public static class DeskRoles
+{
+	public const string Owner = "owner";
+	public const string Lead = "lead";
+	public const string Marshal = "marshal";
 }
 
 /// <summary>What the event desk shows this person: their events to run (coordinators) and the events they are linked to.</summary>

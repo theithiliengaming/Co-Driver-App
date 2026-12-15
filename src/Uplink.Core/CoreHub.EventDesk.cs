@@ -21,12 +21,62 @@ namespace Uplink.Core;
 /// </summary>
 public sealed partial class CoreHub
 {
-	public const int MaxDeskEntrants = 64;
+	public const int MaxDeskEntrants = 150;
 	public const int MaxEventsPerCoordinator = 20;
 	private readonly Dictionary<string, string> _deskSent = new(StringComparer.Ordinal);
 	private DateTime _lastDesk;
 
 	private bool IsDeskEvent(RaceEvent ev) => ev.EventKey != null;
+
+	/// <summary>What this coordinator may do on the event: owner, lead, marshal, or nothing.</summary>
+	private static string? DeskRole(RaceEvent ev, Racers.Racer racer)
+	{
+		if (!racer.Coordinator) return null;
+		if (ev.CoordinatorUuid == racer.Uuid) return DeskRoles.Owner;
+		if (racer.LeadCoordinator) return DeskRoles.Lead;
+		return ev.Staff.Contains(racer.Uuid) ? DeskRoles.Marshal : null;
+	}
+
+	private static string Secret(int bytes) => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(bytes)).ToLowerInvariant();
+
+	/// <summary>The event's stream kit secrets, and each driver's camera id (made on first need).</summary>
+	private bool EnsureStreamKit(RaceEvent ev)
+	{
+		bool changed = false;
+		if (ev.StreamKey == null) { ev.StreamKey = Secret(12); changed = true; }
+		if (ev.VdoPassword == null) { ev.VdoPassword = Secret(5); changed = true; }
+		foreach (var e in ev.Entries.Where(e => e.StreamId == null)) { e.StreamId = "cd" + Secret(6); changed = true; }
+		return changed;
+	}
+
+	/// <summary>The stream key of a published event, for real-time overlays and the driver cameras.</summary>
+	public bool StreamKeyMatches(string? eventId, string? key)
+	{
+		if (string.IsNullOrEmpty(key) || eventId == null) return false;
+		var ev = _events.Find(eventId);
+		return ev?.StreamKey is { } k && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(k), System.Text.Encoding.UTF8.GetBytes(key));
+	}
+
+	/// <summary>GET /api/broadcast/{event}/cams: each driver's camera link (needs the event's stream key).</summary>
+	public object? Cams(string eventId)
+	{
+		lock (_gate)
+		{
+			var ev = _events.Find(eventId);
+			if (ev?.VdoPassword == null) return null;
+			return new
+			{
+				ev.Id,
+				ev.Name,
+				drivers = ev.Entries.Where(e => !e.Withdrawn && e.StreamId != null).Select(e => new
+				{
+					name = e.GivenName ?? e.RsiHandle,
+					rsiHandle = e.RsiHandle,
+					view = StreamLinks.View(e.StreamId!, ev.VdoPassword)
+				})
+			};
+		}
+	}
 
 	private RaceEvent? DeskEventWithKey(string key) => _events.List(includeUnpublished: true).FirstOrDefault(e => e.EventKey == key && e.Status != EventStatus.Finished);
 
@@ -56,7 +106,9 @@ public sealed partial class CoreHub
 		EventReply reply;
 		lock (_gate)
 		{
-			reply = ExecuteDesk(uuid, request, outbound);
+			_deskActor = _racers.Find(uuid)?.DisplayName ?? Name(uuid);
+			try { reply = ExecuteDesk(uuid, request, outbound); }
+			finally { _deskActor = null; }
 			DeskChanged(outbound);
 		}
 		reply.RequestId = request.RequestId;
@@ -76,6 +128,8 @@ public sealed partial class CoreHub
 		{
 			case EventRequest.Link:
 				return LinkDriver(uuid, r.Key, r.Name, outbound) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
+			case EventRequest.Ping:
+				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
 			case EventRequest.Claim:
 			{
 				if (racer.Coordinator) return Done("You are already an event coordinator.");
@@ -108,12 +162,59 @@ public sealed partial class CoreHub
 			}
 			case EventRequest.Save:
 				return SaveDeskEvent(uuid, r, outbound, out var savedId) is { } saveProblem ? Fail(saveProblem) : Done("Event saved.", savedId);
+			case EventRequest.PruneAll:
+			{
+				if (!lead) return Fail("only a lead coordinator cleans up every event");
+				long freed = 0;
+				int count = 0;
+				foreach (var done in _events.List(includeUnpublished: true).Where(e => e.Status == EventStatus.Finished))
+				{
+					var n = _files.Remove(done.Id);
+					if (n > 0) { freed += n; count++; }
+				}
+				return Done($"Removed the logs and trails of {count} finished event(s) from the server ({freed / 1024.0 / 1024.0:0.0} MB). Results stay.");
+			}
 		}
 
 		var ev = _events.Find(r.EventId);
 		if (ev == null || !IsDeskEvent(ev)) return Fail("no such event");
-		if (ev.CoordinatorUuid != uuid && !lead) return Fail("that event is run by another coordinator");
+		var role = DeskRole(ev, racer);
+		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
+		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download))
+			return Fail("marshals can set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
+
+		switch (r.Action)
+		{
+			case EventRequest.Staff:
+			{
+				if (r.Uuid == null || _racers.Find(r.Uuid) is not { Coordinator: true } who) return Fail("pick a coordinator - staff need a coordinator key first");
+				if (r.On != false)
+				{
+					if (who.Uuid == ev.CoordinatorUuid) return Fail($"{who.DisplayName} runs this event already");
+					if (!ev.Staff.Contains(who.Uuid)) ev.Staff.Add(who.Uuid);
+					LogEvent(ev, "staff", $"{who.DisplayName} added as a marshal");
+				}
+				else
+				{
+					ev.Staff.Remove(who.Uuid);
+					LogEvent(ev, "staff", $"{who.DisplayName} removed as a marshal");
+				}
+				_events.Save();
+				return Done(r.On != false ? $"{who.DisplayName} is a marshal on {ev.Name}." : $"{who.DisplayName} is no longer a marshal on {ev.Name}.", ev.Id);
+			}
+			case EventRequest.Verify:
+				return new EventReply { Ok = true, EventId = ev.Id, Checks = VerifyEvent(ev), Detail = "Checked against the course." };
+			case EventRequest.Download:
+				LogEvent(ev, "download", "event files downloaded");
+				return new EventReply { Ok = true, EventId = ev.Id, Key = NewDownload(ev), Detail = "Download ready." };
+			case EventRequest.Prune:
+			{
+				if (ev.Status != EventStatus.Finished) return Fail("remove files once the event is finished (download them first)");
+				var freed = _files.Remove(ev.Id);
+				return Done($"Removed {freed / 1024.0:0} KB of log and trails from the server. The results stay.", ev.Id);
+			}
+		}
 
 		switch (r.Action)
 		{
@@ -128,6 +229,7 @@ public sealed partial class CoreHub
 				var entry = EntryNamed(ev, r.Name);
 				if (entry == null) return Fail("no such driver in the event");
 				if (entry.Uuid.Length == 0) return Fail($"{entry.GivenName} is not linked");
+				LogEvent(ev, "unlinked", "unlinked", entry.Uuid);
 				UnlinkEntry(ev, entry, outbound);
 				return Done($"{entry.GivenName} unlinked - they can link again with the key.", ev.Id);
 			}
@@ -246,6 +348,7 @@ public sealed partial class CoreHub
 		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
 		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
 		if (r.PartyMarkers is { } party) ev.PartyMarkers = party;
+		if (r.BroadcastDelaySeconds is { } delay) ev.BroadcastDelaySeconds = Math.Clamp(delay, 0, 600);
 
 		if (r.Course != null)
 		{
@@ -286,7 +389,9 @@ public sealed partial class CoreHub
 			ev.Entries.Clear();
 			ev.Entries.AddRange(keep);
 		}
+		EnsureStreamKit(ev);
 		_events.Save();
+		LogEvent(ev, "saved", string.IsNullOrEmpty(r.EventId) ? $"event made with {ev.Entries.Count} driver(s)" : $"event saved: {ev.Entries.Count} driver(s)" + (r.Course != null ? ", course updated" : ""));
 		// In a ready check, the start list follows the change (ready drivers stay ready).
 		if (readyCheck) PrepareEvent(ev.Id);
 		return null;
@@ -313,6 +418,7 @@ public sealed partial class CoreHub
 		outbound.AddRange(RefreshMembership([uuid]));
 		if (ev.Status == EventStatus.Live) PrepareEvent(ev.Id); // joins the ready check under way
 		_log.LogInformation("{Racer} linked to {Event} as {Name}", Name(uuid), ev.Name, entry.GivenName);
+		LogEvent(ev, "linked", "linked with the event key", uuid, by: entry.GivenName);
 		return null;
 	}
 
@@ -452,8 +558,13 @@ public sealed partial class CoreHub
 		{
 			if (!IsDeskEvent(ev)) continue;
 			bool mine = ev.CoordinatorUuid == uuid;
-			bool recent = ev.Status != EventStatus.Finished || Now - (ev.FirstStartUtc ?? ev.CreatedUtc) < TimeSpan.FromDays(14);
-			if (racer.Coordinator && (mine || racer.LeadCoordinator) && recent) state.Events.Add(DeskEventOf(ev, mine));
+			bool recent = ev.Status != EventStatus.Finished || Now - (ev.FirstStartUtc ?? ev.CreatedUtc) < TimeSpan.FromDays(30);
+			if (DeskRole(ev, racer) is { } role && recent)
+			{
+				var desk = DeskEventOf(ev, mine);
+				desk.Role = role;
+				state.Events.Add(desk);
+			}
 			var entry = ev.Entries.FirstOrDefault(e => e.Uuid == uuid && !e.Withdrawn);
 			if (entry != null && recent)
 			{
@@ -470,11 +581,12 @@ public sealed partial class CoreHub
 					Order = slot?.Order ?? list.IndexOf(entry) + 1,
 					Of = slot != null ? lobby!.Slots.Count : list.Count,
 					Coordinator = _racers.Find(ev.CoordinatorUuid)?.DisplayName ?? "",
-					StartUtc = slot?.StartUtc ?? (ev.Type == EventType.PointToPoint ? ev.FirstStartUtc : null)
+					StartUtc = slot?.StartUtc ?? (ev.Type == EventType.PointToPoint ? ev.FirstStartUtc : null),
+					PushUrl = entry.StreamId != null && ev.VdoPassword != null ? StreamLinks.Push(entry.StreamId, ev.VdoPassword, entry.GivenName ?? entry.RsiHandle) : null
 				});
 			}
 		}
-		if (racer.LeadCoordinator)
+		if (racer.Coordinator)
 			state.Coordinators = _racers.All.Where(x => x.Coordinator).OrderByDescending(x => x.LeadCoordinator).ThenBy(x => x.DisplayName)
 				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Lead = x.LeadCoordinator, Online = _online.ContainsKey(x.Uuid) }).ToList();
 		if (!racer.Coordinator && state.Linked.Count == 0) return null;
@@ -502,7 +614,14 @@ public sealed partial class CoreHub
 			Course = ev.Course,
 			TrackName = ev.Track is { } t ? _maps.Find(t)?.Map.Name : null,
 			FirstStartUtc = ev.FirstStartUtc,
-			LastStartUtc = lobby?.Slots.Max(s => s.StartUtc) ?? ev.FirstStartUtc
+			LastStartUtc = lobby?.Slots.Max(s => s.StartUtc) ?? ev.FirstStartUtc,
+			StreamKey = ev.StreamKey,
+			VdoPassword = ev.VdoPassword,
+			BroadcastDelaySeconds = ev.BroadcastDelaySeconds,
+			Log = _files.Recent(ev.Id),
+			FilesBytes = _files.Bytes(ev.Id),
+			Staff = ev.Staff.Select(u => _racers.Find(u)).OfType<Racers.Racer>()
+				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Online = _online.ContainsKey(x.Uuid) }).ToList()
 		};
 		// The coordinator's order (the list as they wrote it); the start list is the linked drivers in this order.
 		var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
@@ -516,7 +635,8 @@ public sealed partial class CoreHub
 				Linked = e.Uuid.Length > 0,
 				Online = e.Uuid.Length > 0 && _online.ContainsKey(e.Uuid),
 				State = e.Uuid.Length > 0 ? "Entered" : "Unlinked",
-				PenaltyMs = e.PenaltyMs
+				PenaltyMs = e.PenaltyMs,
+				StreamId = e.StreamId
 			};
 			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == e.Uuid && e.Uuid.Length > 0);
 			if (lobby != null && row.Linked && lobby.Has(e.Uuid) && _races.TryGetValue(lobby.GroupFor(e.Uuid), out var race) && race.States.TryGetValue(e.Uuid, out var st))
