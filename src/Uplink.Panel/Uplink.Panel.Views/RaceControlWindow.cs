@@ -155,9 +155,17 @@ public sealed class RaceControlWindow : Window
 
 	// ───────────────────────── right: map, log, kit, checks
 
+	private TabControl? _tabs;
+
+	/// <summary>Shows one of the right-hand tabs (0 map, 1 log, 2 stream kit, 3 checks and files).</summary>
+	public void ShowTab(int index)
+	{
+		if (_tabs != null) _tabs.SelectedIndex = index;
+	}
+
 	private Control RightColumn()
 	{
-		TabControl tabs = new TabControl { Margin = new Thickness(6.0) };
+		TabControl tabs = _tabs = new TabControl { Margin = new Thickness(6.0) };
 		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
 		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(8.0), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);

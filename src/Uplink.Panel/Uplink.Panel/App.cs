@@ -976,14 +976,16 @@ public class App : Application
 				Window main = classicDesktopStyleApplicationLifetime.MainWindow;
 				main.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => StartChooserWindow.AtStart(main, shell), DispatcherPriority.Background);
 			}
-			if (array.Contains("--chooser-preview") || array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview"))
+			if (array.Contains("--chooser-preview") || array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview") || array.Contains("--racecontrol-kit-preview"))
 			{
 				bool chooser = array.Contains("--chooser-preview");
 				bool control = array.Contains("--racecontrol-preview");
+				bool kit = array.Contains("--racecontrol-kit-preview");
 				Dispatcher.UIThread.Post(() =>
 				{
 					if (chooser) RoutesPreview.ShowChooser(classicDesktopStyleApplicationLifetime.MainWindow);
 					else if (control) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow);
+					else if (kit) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow, 2);
 					else RoutesPreview.ShowRaceHud();
 				}, DispatcherPriority.Background);
 			}

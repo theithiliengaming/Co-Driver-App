@@ -619,17 +619,18 @@ public static class RoutesPreview
 	}
 
 	/// <summary>Race Control with the made-up live event, its log and stream kit.</summary>
-	public static void ShowRaceControl(Window? owner)
+	public static void ShowRaceControl(Window? owner, int rightTab = -1)
 	{
 		EventDeskState desk = PreviewDesk(DateTime.UtcNow);
 		var window = new RaceControlWindow(new PreviewEventDeskSource(desk, new List<RouteLayer>()), "e1")
 		{
 			WindowStartupLocation = WindowStartupLocation.Manual,
-			Position = new PixelPoint(0, 0),
+			Position = new PixelPoint(rightTab >= 0 ? -560 : 0, 0),
 			Width = 1500,
 			Height = 740
 		};
 		if (owner != null) window.Show(owner); else window.Show();
+		if (rightTab >= 0) window.ShowTab(rightTab);
 	}
 
 	/// <summary>Three race panels as the racer sees them: STANDBY, a logged checkpoint, the finish.</summary>
