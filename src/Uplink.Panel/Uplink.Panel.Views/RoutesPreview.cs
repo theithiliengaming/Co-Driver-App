@@ -549,7 +549,7 @@ public static class RoutesPreview
 	}
 
 	/// <summary>The Events window with made-up data: a lead coordinator's live board (or, with driver, a driver's view in a ready check).</summary>
-	public static void ShowEvents(Window? owner, bool driver)
+	public static void ShowEvents(Window? owner, bool driver, bool editor = false)
 	{
 		DateTime now = DateTime.UtcNow;
 		EventCourse course = new EventCourse { Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", GateWidthM = 150, RouteName = "Flats loop" };
@@ -584,7 +584,13 @@ public static class RoutesPreview
 			desk.Coordinators.Add(new DeskCoordinator { Uuid = "me", Name = "Ithilien", Lead = true, Online = true });
 			desk.Coordinators.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Online = false });
 		}
-		EventsWindow window = new EventsWindow(new PreviewEventDeskSource(desk), driver ? null : "e1")
+		List<RouteLayer> routes = new List<RouteLayer>();
+		RouteLayer flats = new RouteLayer { Name = "Flats loop", ForMapName = "Daymar", Container = "Stanton2b Daymar" };
+		string[] names = { "Shubin SCD-1", "Dry lake", "Boulder field", "Canyon mouth", "Eager Flats" };
+		string[] icons = { "flag", "pin", "rocks", "pin", "flag" };
+		for (int i = 0; i < names.Length; i++) flats.Points.Add(new RoutePoint { Id = "p" + i, Name = names[i], Icon = icons[i], X = 126 + i, Y = -149, Z = 221 });
+		routes.Add(flats);
+		EventsWindow window = new EventsWindow(new PreviewEventDeskSource(desk, routes), driver ? null : "e1")
 		{
 			Position = new PixelPoint(10, 10),
 			WindowStartupLocation = WindowStartupLocation.Manual,
@@ -598,19 +604,24 @@ public static class RoutesPreview
 		{
 			window.Show();
 		}
+		if (editor)
+		{
+			window.ShowNewEvent();
+		}
 	}
 
 	private sealed class PreviewEventDeskSource : IEventDeskSource
 	{
-		public PreviewEventDeskSource(EventDeskState desk)
+		public PreviewEventDeskSource(EventDeskState desk, IReadOnlyList<RouteLayer> routes)
 		{
 			Desk = desk;
+			Routes = routes;
 		}
 
 		public EventDeskState? Desk { get; }
 		public bool Connected => true;
 		public bool HasAccount => true;
-		public IReadOnlyList<RouteLayer> Routes => Array.Empty<RouteLayer>();
+		public IReadOnlyList<RouteLayer> Routes { get; }
 		public IReadOnlyList<MapDefinition> Tracks => Array.Empty<MapDefinition>();
 		public event Action? Changed { add { } remove { } }
 		public Task<EventReply> AskAsync(EventRequest request) => Task.FromResult(new EventReply { Ok = true, Detail = "(preview)" });

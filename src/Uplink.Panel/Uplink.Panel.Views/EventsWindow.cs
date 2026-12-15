@@ -47,6 +47,7 @@ public sealed class EventsWindow : Window
 	private readonly StackPanel _eventArea = new StackPanel { Spacing = 8.0 };
 	private readonly StackPanel _table = new StackPanel { Spacing = 0.0 };
 	private readonly StackPanel _staff = new StackPanel { Spacing = 6.0 };
+	private readonly StackPanel _lower = new StackPanel { Spacing = 10.0 };
 	private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
 	private readonly DispatcherTimer _tick;
 	private string _drawnShape = "";
@@ -84,6 +85,7 @@ public sealed class EventsWindow : Window
 		StackPanel body = new StackPanel { Spacing = 10.0, Margin = new Thickness(16.0) };
 		body.Children.Add(_top);
 		body.Children.Add(_eventArea);
+		body.Children.Add(_lower);
 		body.Children.Add(_staff);
 		body.Children.Add(_status);
 		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
@@ -128,10 +130,11 @@ public sealed class EventsWindow : Window
 			{
 				_top.Children.Add(CoordinatorList(desk));
 			}
-			_top.Children.Add(DriverSection(desk));
+			_lower.Children.Clear();
+			_lower.Children.Add(DriverSection(desk));
 			if (desk is not { IsCoordinator: true })
 			{
-				_top.Children.Add(UnlockSection());
+				_lower.Children.Add(UnlockSection());
 			}
 			if (!_editing)
 			{
@@ -521,6 +524,9 @@ public sealed class EventsWindow : Window
 	}
 
 	// ───────────────────────── coordinator: make or change an event
+
+	/// <summary>Opens the New event form (the preview uses it).</summary>
+	public void ShowNewEvent() => OpenEditor(null);
 
 	private void OpenEditor(DeskEvent? e)
 	{
