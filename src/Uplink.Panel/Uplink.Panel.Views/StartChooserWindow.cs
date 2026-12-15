@@ -64,6 +64,7 @@ public sealed class StartChooserWindow : Window
 		if (mode.Remember)
 		{
 			if (mode.Mode == StartMode.Control) RaceControlWindow.Open(main, new ShellEventDeskSource(shell));
+			UpdatePanel.OfferQuietly(main, shell.Core.ServerWebAddress);
 			return;
 		}
 		new StartChooserWindow(new ShellEventDeskSource(shell), main).Show(main);
@@ -80,6 +81,7 @@ public sealed class StartChooserWindow : Window
 		WindowStartupLocation = WindowStartupLocation.CenterOwner;
 		StackPanel body = new StackPanel { Margin = new Thickness(24.0), Spacing = 16.0 };
 		body.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 22.0, FontWeight = FontWeight.Black, Foreground = Accent });
+		body.Children.Add(UpdatePanel.StartLine(source.ServerAddress));
 		body.Children.Add(new TextBlock { Text = "How are you joining today?", FontSize = 15.0 });
 		Grid cards = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*") };
 		Border racer = RacerCard();
