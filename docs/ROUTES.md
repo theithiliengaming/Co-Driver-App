@@ -131,6 +131,10 @@ A heading-up map of your route around your vehicle (**Settings ▸ NAV MAP**):
   wedge for your view. The next waypoint has an orange ring, or sits on the rim with its distance when it is off the
   map. Points in your game view glow and are named. Brightness follows Marker brightness; tied obstacles match their
   waypoints. Icons, line and arrow keep their size at every zoom; zoomed out past 8 km obstacles shrink to dots.
+* **When it shows.** Once you are on the moon or planet of the track you navigate by (SETUP) - for a Daymar track,
+  when you reach Daymar. Until then it shows a short note: "Fly to Daymar to use the map - 'Daymar Dash' is there",
+  "You are on Cellin - … Fly to Daymar", or "Navigation is off - choose a track on SETUP". Before it knows your
+  heading it is drawn north-up ("N-up" by the range).
 * **Settings.** Show the Nav Map (on/off); Rounded square or Round; place on the game (corners, edge middles) with
   padding sideways and up/down; size; how far ahead it shows (0.5-50 km); **Auto zoom** (keeps the next waypoint on
   the map); zoom in / zoom out keys (keyboard, mouse or joystick buttons); **Rebuild map from route** (also automatic

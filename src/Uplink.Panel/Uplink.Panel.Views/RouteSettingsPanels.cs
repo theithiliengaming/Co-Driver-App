@@ -106,6 +106,7 @@ public static class RouteSettingsPanels
 		TextBlock status = Note("");
 		StackPanel panel = new StackPanel { Spacing = 8.0 };
 		panel.Children.Add(Note("A heading-up map of your route around your vehicle: the top is the way you are going (the camera's way when you stand still). The route line, its points and your vehicle keep their size at every zoom. Points in your game view glow; the next one has an orange ring."));
+		panel.Children.Add(Note("When it shows: once you are on the moon or planet of the track you navigate by (chosen on SETUP) - for a Daymar track, when you reach Daymar. Until then the map shows a short note saying where to go (\"Fly to Daymar to use the map\"), or that navigation is off."));
 		void Save(Func<NavMapSettings, NavMapSettings> change) => store.SetNavMap(change(store.NavMap));
 		NavMapSettings m = store.NavMap;
 		panel.Children.Add(Toggle("Show the Nav Map", "The whole map on or off.", m.Shown, (bool on) => Save((NavMapSettings x) => x with { Shown = on })));

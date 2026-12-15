@@ -187,6 +187,12 @@ public static class RoutesPreview
 		round.Show();
 		round.Position = new PixelPoint(380, 20);
 		round.Draw(Frame(15.0, true));
+		// Not on the track's moon yet: the map says where to go.
+		NavMapWindow waiting = new NavMapWindow();
+		waiting.SetLook(260, NavMapShape.RoundedSquare);
+		waiting.Show();
+		waiting.Position = new PixelPoint(20, 380);
+		waiting.Draw(NavMapFrame.Message(5.0, false, NavMapNotes.Note(true, "Daymar Dash", "OOC_Stanton_2b_Daymar", false, null, 0, true) ?? ""));
 		string folder = Path.Combine(Path.GetTempPath(), "uplink-navmap-preview");
 		if (Directory.Exists(folder))
 		{

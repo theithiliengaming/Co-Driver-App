@@ -533,6 +533,13 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 		var (pl, pt) = ScreenPlacement.Place(anc, 25, 35, 10, 20, 1920, 1080, 340, 340);
 		Check(ScreenPlacement.PadFor(anc, pl, pt, 10, 20, 1920, 1080, 340, 340) == (25, 35), $"dragging the map keeps it anchored {anc}");
 	}
+	Check(NavMapNotes.BodyName("OOC_Stanton_2b_Daymar") == "Daymar" && NavMapNotes.BodyName("OOC_Stanton_1_Hurston") == "Hurston" && NavMapNotes.BodyName("Daymar") == "Daymar", "body names from containers");
+	const string D = "OOC_Stanton_2b_Daymar";
+	Check(NavMapNotes.Note(false, "Daymar Dash", D, false, null, 0, true) == "Navigation is off - choose a track on SETUP", "note: navigation off");
+	Check(NavMapNotes.Note(true, "Daymar Dash", D, false, null, 0, true) == "Fly to Daymar to use the map - 'Daymar Dash' is there", "note: not on a body yet, names the track's moon");
+	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, "OOC_Stanton_2a_Cellin", 0, true) == "You are on Cellin - 'Daymar Dash' is on Daymar. Fly to Daymar to use the map", "note: on another moon");
+	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, D, 0, true) == "No route or track points on Daymar", "note: on the right moon, nothing to draw");
+	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, D, 5, true)!.StartsWith("North up") && NavMapNotes.Note(true, "Daymar Dash", D, true, D, 5, false) == null, "note: north-up until a heading, then none");
 	var mf = Path.Combine(Path.GetTempPath(), "uplink-navmap-" + Guid.NewGuid().ToString("N"));
 	var ms = new RouteStore(mf);
 	ms.Load();

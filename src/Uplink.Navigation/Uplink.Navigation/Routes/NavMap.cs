@@ -236,3 +236,39 @@ public static class ScreenPlacement
 		return ((int)Math.Round(padX), (int)Math.Round(padY));
 	}
 }
+
+/// <summary>What the Nav Map says when it cannot draw the route (yet), naming the track and its moon or planet.</summary>
+public static class NavMapNotes
+{
+	/// <summary>"OOC_Stanton_2b_Daymar" → "Daymar", "OOC_Stanton_1_Hurston" → "Hurston"; anything else as it is.</summary>
+	public static string BodyName(string? container)
+	{
+		if (string.IsNullOrWhiteSpace(container)) return "";
+		string[] parts = container.Split('_', StringSplitOptions.RemoveEmptyEntries);
+		if (parts.Length >= 4 && parts[0].Equals("OOC", StringComparison.OrdinalIgnoreCase))
+			return string.Join(" ", parts.Skip(3));
+		return container;
+	}
+
+	/// <param name="trackName">The track navigation uses (SETUP), e.g. "Daymar Dash".</param>
+	/// <param name="trackContainer">The body the track is on, e.g. "OOC_Stanton_2b_Daymar".</param>
+	/// <param name="hereContainer">The body the racer is on now, or null when not on one.</param>
+	public static string? Note(bool navigationOn, string? trackName, string? trackContainer, bool hasPosition, string? hereContainer, int marks, bool northUp)
+	{
+		string track = string.IsNullOrWhiteSpace(trackName) ? "the track" : "'" + trackName + "'";
+		string trackBody = BodyName(trackContainer);
+		if (!navigationOn)
+			return "Navigation is off - choose a track on SETUP";
+		if (!hasPosition || string.IsNullOrEmpty(hereContainer))
+			return trackBody.Length > 0
+				? "Fly to " + trackBody + " to use the map - " + track + " is there"
+				: "No position yet - fly to the moon or planet of " + track;
+		if (marks == 0)
+		{
+			if (trackBody.Length > 0 && !string.Equals(hereContainer, trackContainer, StringComparison.OrdinalIgnoreCase))
+				return "You are on " + BodyName(hereContainer) + " - " + track + " is on " + trackBody + ". Fly to " + trackBody + " to use the map";
+			return "No route or track points on " + BodyName(hereContainer);
+		}
+		return northUp ? "North up - drive a little to turn it heading-up" : null;
+	}
+}
