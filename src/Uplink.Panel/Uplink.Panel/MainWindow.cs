@@ -212,6 +212,10 @@ public class MainWindow : Window
 		Closing += OnClosing;
 	}
 
+	private AppShell? _appShell;
+
+	private bool _closeConfirmed;
+
 	private void OnDataContextChanged(object? sender, EventArgs e)
 	{
 		ShellViewModel shell = Shell;
@@ -219,6 +223,16 @@ public class MainWindow : Window
 		{
 			shell.HudChanged += SyncHud;
 			WindowMemory.Restore(this, shell.PlacementOf(RememberedWindow.Main));
+			// v1.x: the menu down the left needs a wider window than the old single column.
+			MinWidth = 960.0;
+			MinHeight = 640.0;
+			if (Width < 1100.0) Width = 1280.0;
+			if (Height < 720.0) Height = 820.0;
+			if (_appShell == null)
+			{
+				_appShell = new AppShell(this, shell, AppShell.PreviewDesk ?? new ShellEventDeskSource(shell));
+				Content = _appShell;
+			}
 		}
 	}
 
@@ -519,6 +533,21 @@ public class MainWindow : Window
 
 	private void OnClosing(object? sender, WindowClosingEventArgs e)
 	{
+		_appShell?.RoutesView?.FlushPending();
+		if (!_closeConfirmed && _appShell?.RoutesView is { HasUnsaved: true } routes)
+		{
+			e.Cancel = true;
+			_appShell.Show("routes");
+			Dispatcher.UIThread.Post(async () =>
+			{
+				if (await routes.AskSaveOrDiscardAsync())
+				{
+					_closeConfirmed = true;
+					Close();
+				}
+			});
+			return;
+		}
 		ShellViewModel shell = Shell;
 		if (shell != null)
 		{

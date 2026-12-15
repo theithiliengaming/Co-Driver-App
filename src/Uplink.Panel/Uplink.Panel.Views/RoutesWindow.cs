@@ -22,6 +22,44 @@ namespace Uplink.Panel.Views;
 /// </summary>
 public sealed class RoutesWindow : Window
 {
+	private readonly RoutesView _view;
+
+	private bool _closeConfirmed;
+
+	public RoutesWindow(RoutesViewModel vm)
+	{
+		Title = "Co-Driver · My Routes";
+		Width = 1080.0;
+		Height = 660.0;
+		MinWidth = 760.0;
+		MinHeight = 420.0;
+		WindowStartupLocation = WindowStartupLocation.CenterOwner;
+		Content = _view = new RoutesView(vm);
+		Closing += (object? _, WindowClosingEventArgs e) =>
+		{
+			_view.FlushPending();
+			if (_closeConfirmed || !_view.HasUnsaved)
+			{
+				return;
+			}
+			e.Cancel = true;
+			_ = AskAsync();
+		};
+	}
+
+	private async Task AskAsync()
+	{
+		if (await _view.AskSaveOrDiscardAsync())
+		{
+			_closeConfirmed = true;
+			Close();
+		}
+	}
+}
+
+/// <summary>My Routes' content: the Routes page of the main window, or the My Routes window.</summary>
+public sealed class RoutesView : UserControl
+{
 	private static readonly IBrush DimBrush = UiTheme.Brush(0xFF908C80u);
 
 	private static readonly IBrush WarnBrush = UiTheme.Brush(0xFFFF7700u);
@@ -49,17 +87,16 @@ public sealed class RoutesWindow : Window
 	/// <summary>Text boxes typed in but not yet left: saved before a redraw, Save route or closing, so no typing is lost.</summary>
 	private readonly Dictionary<TextBox, Action<string>> _pending = new Dictionary<TextBox, Action<string>>();
 
-	private bool _closeConfirmed;
+	private Window? Host => TopLevel.GetTopLevel(this) as Window;
 
-	public RoutesWindow(RoutesViewModel vm)
+	private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this)!.StorageProvider;
+
+	/// <summary>Routes with changes not yet saved.</summary>
+	public bool HasUnsaved => _vm.Store.Unsaved.Count > 0;
+
+	public RoutesView(RoutesViewModel vm)
 	{
 		_vm = vm;
-		Title = "Co-Driver · My Routes";
-		Width = 1080.0;
-		Height = 660.0;
-		MinWidth = 760.0;
-		MinHeight = 420.0;
-		WindowStartupLocation = WindowStartupLocation.CenterOwner;
 		_selected = vm.Store.ActiveId ?? vm.Store.All.FirstOrDefault()?.Id;
 		Content = Layout();
 		_routes.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
@@ -71,24 +108,16 @@ public sealed class RoutesWindow : Window
 				Redraw();
 			}
 		};
-		Opened += (object? _, EventArgs _) =>
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
+			vm.Store.Changed -= OnStoreChanged;
 			vm.Store.Changed += OnStoreChanged;
 			Redraw();
 		};
-		Closed += (object? _, EventArgs _) =>
-		{
-			vm.Store.Changed -= OnStoreChanged;
-		};
-		Closing += (object? _, WindowClosingEventArgs e) =>
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
 			FlushPending();
-			if (_closeConfirmed || vm.Store.Unsaved.Count == 0)
-			{
-				return;
-			}
-			e.Cancel = true;
-			_ = AskBeforeClosingAsync();
+			vm.Store.Changed -= OnStoreChanged;
 		};
 		Redraw();
 		if (vm.Store.LoadProblems.Count > 0)
@@ -140,7 +169,7 @@ public sealed class RoutesWindow : Window
 				_selected = made.Id;
 				Say("'" + made.Name + "' recorded - " + made.Points.Count + " points. Set icons, colours and notes below.");
 				Redraw();
-			}).Show(this);
+			}).Show(Host!);
 		});
 		record.HorizontalAlignment = HorizontalAlignment.Stretch;
 		ToolTip.SetTip(record, "Fly the route and let Co-Driver keep a point every N metres or seconds, plus wherever you press the mark key.");
@@ -187,7 +216,7 @@ public sealed class RoutesWindow : Window
 			Say(((into == null) ? "'" + made.Name + "' made from places - " : "places added - ") + made.Points.Count + " points. Set icons, colours and notes below.");
 			Redraw();
 		});
-		window.ShowDialog(this);
+		if (Host is { } host) window.ShowDialog(host);
 	}
 
 	private void OnStoreChanged()
@@ -842,7 +871,7 @@ public sealed class RoutesWindow : Window
 	}
 
 	/// <summary>Saves what was typed in boxes not yet left (before a redraw, Save route, or closing).</summary>
-	private void FlushPending()
+	public void FlushPending()
 	{
 		if (_pending.Count == 0 || _building)
 		{
@@ -1039,8 +1068,8 @@ public sealed class RoutesWindow : Window
 		return row;
 	}
 
-	/// <summary>Closing with unsaved routes: Save all, Discard, or keep editing.</summary>
-	private async Task AskBeforeClosingAsync()
+	/// <summary>Unsaved routes: Save all, Discard, or keep editing. True when the routes were saved or discarded.</summary>
+	public async Task<bool> AskSaveOrDiscardAsync()
 	{
 		IReadOnlyList<RouteLayer> unsaved = _vm.Store.Unsaved;
 		string names = string.Join(", ", unsaved.Select((RouteLayer l) => "'" + l.Name + "'"));
@@ -1081,10 +1110,11 @@ public sealed class RoutesWindow : Window
 				(Control)buttons
 			}
 		};
-		await ask.ShowDialog(this);
+		if (Host is not { } host) return false;
+		await ask.ShowDialog(host);
 		if (choice == "keep")
 		{
-			return;
+			return false;
 		}
 		foreach (RouteLayer layer in unsaved)
 		{
@@ -1097,7 +1127,6 @@ public sealed class RoutesWindow : Window
 				_vm.Store.Revert(layer.Id, out _);
 			}
 		}
-		_closeConfirmed = true;
-		Close();
+		return true;
 	}
 }

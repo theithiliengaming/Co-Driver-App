@@ -932,10 +932,20 @@ public class App : Application
 			{
 				Console.Error.WriteLine("the application log could not be opened: " + error);
 			}
+			// --page <name> [tab]: open the main window on a page (previews; also handy for testing). --page-demo: a made-up event desk.
+			int pageAt = Array.IndexOf(array, "--page");
+			if (pageAt >= 0 && pageAt + 1 < array.Length)
+			{
+				AppShell.StartPage = array[pageAt + 1];
+				if (pageAt + 2 < array.Length && !array[pageAt + 2].StartsWith("--", StringComparison.Ordinal)) AppShell.StartTab = array[pageAt + 2];
+			}
+			if (array.Contains("--page-demo")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: true);
+			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
 			classicDesktopStyleApplicationLifetime.MainWindow = new MainWindow
 			{
 				DataContext = shell
 			};
+			if (pageAt >= 0) classicDesktopStyleApplicationLifetime.MainWindow.WindowState = WindowState.Maximized;
 			whenFound = (HudFound found) =>
 			{
 				Dispatcher.UIThread.Post(() =>
@@ -971,24 +981,17 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
-			if (!array.Any((string a) => a.EndsWith("-preview", StringComparison.Ordinal)))
-			{
-				Window main = classicDesktopStyleApplicationLifetime.MainWindow;
-				main.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => StartChooserWindow.AtStart(main, shell), DispatcherPriority.Background);
-			}
 			if (array.Contains("--owner-preview"))
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowOwnerDashboard(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);
 			}
-			if (array.Contains("--chooser-preview") || array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview") || array.Contains("--racecontrol-kit-preview"))
+			if (array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview") || array.Contains("--racecontrol-kit-preview"))
 			{
-				bool chooser = array.Contains("--chooser-preview");
 				bool control = array.Contains("--racecontrol-preview");
 				bool kit = array.Contains("--racecontrol-kit-preview");
 				Dispatcher.UIThread.Post(() =>
 				{
-					if (chooser) RoutesPreview.ShowChooser(classicDesktopStyleApplicationLifetime.MainWindow);
-					else if (control) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow);
+					if (control) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow);
 					else if (kit) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow, 2);
 					else RoutesPreview.ShowRaceHud();
 				}, DispatcherPriority.Background);
