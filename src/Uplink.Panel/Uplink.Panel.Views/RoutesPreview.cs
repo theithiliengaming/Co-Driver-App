@@ -704,6 +704,11 @@ public static class RoutesPreview
 		live.Entrants.Add(new DeskEntrant { Order = 5, Name = names[4], Linked = true, Online = false, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(145), GateCount = 4 });
 		live.Entrants.Add(new DeskEntrant { Order = 6, Name = names[5], Linked = true, Online = true, State = "DidNotStart", Phase = "Ended" });
 		for (int i = 0; i < live.Entrants.Count; i++) live.Entrants[i].StreamId = "cd" + (1000 + i);
+		live.PenaltyTypes = PenaltyType.Defaults();
+		foreach (DeskEntrant x in live.Entrants) x.PenaltyCounts = new List<int> { 0, 0, 0 };
+		live.Entrants[1].PenaltyCounts[0] = 1;
+		live.Entrants[0].Verified = true;
+		live.Entrants[0].VerifiedBy = "Ithilien";
 		live.Staff.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Online = true });
 		live.Log.AddRange(new[]
 		{

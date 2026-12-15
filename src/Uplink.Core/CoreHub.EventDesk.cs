@@ -557,6 +557,12 @@ public sealed partial class CoreHub
 				entry.RsiHandle = clean[i];
 				entry.DisplayName = clean[i];
 				entry.StartOrder = i + 1;
+				if (r.StreamIds is { } ids && i < ids.Count && ids[i] is { } sid && !string.IsNullOrWhiteSpace(sid))
+				{
+					var streamId = sid.Trim();
+					if (streamId.Length is < 3 or > 48 || !streamId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) return $"{clean[i]}'s VDO.Ninja id: 3 to 48 letters, digits, _ or -";
+					entry.StreamId = streamId;
+				}
 				keep.Add(entry);
 			}
 			foreach (var gone in ev.Entries.Where(e => !keep.Contains(e) && e.Uuid.Length > 0).ToList()) UnlinkEntry(ev, gone, outbound);

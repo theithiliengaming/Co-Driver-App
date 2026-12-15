@@ -234,6 +234,8 @@ public sealed class EventRequest
 	public int? Index { get; set; }
 	/// <summary>Penalty count: how many.</summary>
 	public int? Count { get; set; }
+	/// <summary>Save: each driver's VDO.Ninja stream id, in the same order as <see cref="Names"/> (empty: keep or make one).</summary>
+	public List<string?>? StreamIds { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
 

@@ -69,6 +69,7 @@ public sealed class RaceControlPage : UserControl
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
 		tabs.Add("checks", "Checks & files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
+		tabs.Add("server", "Server & you", () => _control!.ServerPanel);
 		Button pop = new Button { Content = "Pop out ⧉" };
 		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
 		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);

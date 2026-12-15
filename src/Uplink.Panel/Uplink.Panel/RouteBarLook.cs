@@ -1,6 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Templates;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 
@@ -49,6 +53,11 @@ public static class RouteBarLook
 		}
 
 		Add(styles, Sel.OfType(typeof(TextBlock)).Class("label"), (TextBlock.ForegroundProperty, UiTheme.Brush(LabelArgb)));
+
+		// Every on/off checkbox is a pill switch: its words on the left, the switch on the right.
+		Add(styles, Sel.OfType(typeof(CheckBox)),
+			(StyledElement.ThemeProperty, SwitchTheme()),
+			(Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch));
 		Add(styles, Sel.OfType(typeof(TextBlock)).Class("section"), (TextBlock.ForegroundProperty, UiTheme.Brush(AccentArgb)));
 	}
 
@@ -60,6 +69,56 @@ public static class RouteBarLook
 		BorderThickness = new Thickness(0, Edge, 0, 0),
 		CornerRadius = new CornerRadius(Radius),
 		Padding = new Thickness(padding)
+	};
+
+	public const uint SwitchOnArgb = 0xFF03B4C9;
+	public const uint SwitchOffArgb = 0xFF263538;
+
+	private static ControlTheme? _switch;
+
+	/// <summary>The pill switch every CheckBox wears.</summary>
+	public static ControlTheme SwitchTheme() => _switch ??= new ControlTheme(typeof(CheckBox))
+	{
+		Setters =
+		{
+			new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
+			new Setter(TemplatedControl.PaddingProperty, new Thickness(0.0, 3.0)),
+			new Setter(InputElement.CursorProperty, new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand)),
+			new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<CheckBox>((box, scope) =>
+			{
+				Border track = new Border { Width = 38.0, Height = 20.0, CornerRadius = new CornerRadius(10.0), VerticalAlignment = VerticalAlignment.Center };
+				Ellipse knob = new Ellipse { Width = 14.0, Height = 14.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3.0, 0.0) };
+				track.Child = knob;
+				ContentPresenter content = new ContentPresenter
+				{
+					Name = "PART_ContentPresenter",
+					VerticalAlignment = VerticalAlignment.Center,
+					Margin = new Thickness(0.0, 0.0, 12.0, 0.0),
+					[!ContentPresenter.ContentProperty] = box[!ContentControl.ContentProperty],
+					[!ContentPresenter.ContentTemplateProperty] = box[!ContentControl.ContentTemplateProperty]
+				};
+				content.RegisterInNameScope(scope);
+				Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent };
+				grid.Children.Add(content);
+				Grid.SetColumn(track, 1);
+				grid.Children.Add(track);
+				void Paint()
+				{
+					bool on = box.IsChecked == true;
+					track.Background = UiTheme.Brush(on ? SwitchOnArgb : SwitchOffArgb);
+					knob.Fill = on ? Brushes.White : UiTheme.Brush(0xFFCFE9F5);
+					knob.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+					grid.Opacity = box.IsEnabled ? 1.0 : 0.45;
+					content.IsVisible = box.Content != null;
+				}
+				box.PropertyChanged += (object? _, AvaloniaPropertyChangedEventArgs e) =>
+				{
+					if (e.Property == ToggleButton.IsCheckedProperty || e.Property == InputElement.IsEnabledProperty || e.Property == ContentControl.ContentProperty) Paint();
+				};
+				Paint();
+				return new Border { Background = Brushes.Transparent, Padding = box.Padding, Child = grid };
+			}))
+		}
 	};
 
 	private static Selector Sel => null!;

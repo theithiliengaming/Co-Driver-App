@@ -123,6 +123,9 @@ public sealed class RaceControlView : UserControl
 
 	private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this)!.StorageProvider;
 
+	/// <summary>Check Server Uplink, you, storage: the page's Server &amp; you tab (embedded mode).</summary>
+	public Control ServerPanel { get; private set; } = new Border();
+
 	/// <summary>The live map, for the page's Live map tab (embedded mode).</summary>
 	public Control MapPanel { get; }
 
@@ -160,18 +163,25 @@ public sealed class RaceControlView : UserControl
 			SelectedChanged?.Invoke(e);
 		};
 
-		Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions(kitInRightColumn ? "300,*,440" : "280,*") };
-		Border left = Column(LeftColumn());
-		Grid.SetColumn(_desk, 1);
-		grid.Children.Add(left);
-		grid.Children.Add(_desk);
 		if (kitInRightColumn)
 		{
+			Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("300,*,440") };
+			Border left = Column(LeftColumn());
+			Grid.SetColumn(_desk, 1);
+			grid.Children.Add(left);
+			grid.Children.Add(_desk);
 			Border right = Column(RightColumn());
 			Grid.SetColumn(right, 2);
 			grid.Children.Add(right);
+			Content = grid;
+			ServerPanel = new Border();
 		}
-		Content = grid;
+		else
+		{
+			// The main window's page: the board takes the whole width; the server check and "you" have their own tab.
+			Content = _desk;
+			ServerPanel = new ScrollViewer { Content = new Border { MaxWidth = 520.0, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(6.0), Child = LeftColumn() } };
+		}
 		_checks.Children.Add(ChecksHead());
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, async (object? _, EventArgs _) =>
 		{

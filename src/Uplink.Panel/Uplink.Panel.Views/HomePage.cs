@@ -94,7 +94,7 @@ public sealed class HomePage : UserControl
 
 	private static Control Switch(string name, string note, string path)
 	{
-		ToggleSwitch toggle = new ToggleSwitch { OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
+		CheckBox toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10.0, 0.0, 0.0, 0.0) };
 		toggle[!ToggleButton.IsCheckedProperty] = new Binding(path) { Mode = BindingMode.TwoWay };
 		return new Grid
 		{
