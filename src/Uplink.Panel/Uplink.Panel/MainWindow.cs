@@ -254,7 +254,7 @@ public class MainWindow : Window
 			_navMap?.Hide();
 			return;
 		}
-		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn);
+		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn, shell.NavigationMap);
 		if (_navMap == null)
 		{
 			_navMap = new NavMapWindow();
@@ -279,16 +279,14 @@ public class MainWindow : Window
 	/// Everything the Nav Map draws, turned heading-up around the racer. With no position yet, or nothing on this body,
 	/// the frame carries a message instead; with no heading yet it is drawn north-up.
 	/// </summary>
-	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn)
+	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn, MapDefinition? track)
 	{
 		double rangeNow = settings.AutoZoom ? NavMapSettings.AutoRange(nav.RouteNext?.Km) : settings.RangeKm;
-		if (!navigationOn)
+		string? trackName = track?.Name;
+		string? trackBody = track?.Frame?.Container;
+		if (!navigationOn || nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(nav.HereContainer))
 		{
-			return NavMapFrame.Message(rangeNow, settings.AutoZoom, "Navigation is off - choose a track on SETUP");
-		}
-		if (nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(nav.HereContainer))
-		{
-			return NavMapFrame.Message(rangeNow, settings.AutoZoom, "No position on a moon or planet yet");
+			return NavMapFrame.Message(rangeNow, settings.AutoZoom, NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: false, nav.HereContainer, 0, northUp: true) ?? "");
 		}
 		bool northUp = nav.MapHeadingDeg is not double;
 		double heading = nav.MapHeadingDeg ?? 0.0;
@@ -306,7 +304,7 @@ public class MainWindow : Window
 			marks.Add(new NavMapMark(t.Point.Id, t.Point.Name, t.Route?.Icon ?? "", t.Route?.Colour ?? "#7FE3FF", right, ahead, t.Opacity, t.IsNext, t.Route?.Waypoint ?? false, t.Screen?.OnScreen == true, t.Route != null, t.Route?.Order ?? 0, tied.Contains(t.Point.Id)));
 		}
 		double? nextKm = nav.RouteNext?.Km;
-		string message = (marks.Count == 0) ? ("No route or track points on " + nav.HereContainer) : (northUp ? "North up - drive a little to turn it heading-up" : null);
+		string message = NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: true, nav.HereContainer, marks.Count, northUp);
 		return new NavMapFrame(rangeNow, settings.AutoZoom, heading, marks, nextId, nextKm) { Note = message, NorthUp = northUp };
 	}
 

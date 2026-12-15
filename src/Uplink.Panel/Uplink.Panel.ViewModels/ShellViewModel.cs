@@ -288,6 +288,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public bool NavigationOn => (object)NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map != null;
 
+	/// <summary>The track navigation uses (chosen on SETUP, or the race's), for the Nav Map's notes.</summary>
+	public MapDefinition? NavigationMap => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map;
+
 	public bool NavOverlayWanted => NavigationOverlay.Wanted(NavigationOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
 
 	public GameWindowState GameRect => _game;
