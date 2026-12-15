@@ -11,12 +11,13 @@ Two formats, both decided on **fastest overall time**:
 
 ## Events made in Co-Driver (no website needed)
 
-Coordinators make and run events from the app: **Co-Driver ▸ Events…** (beside *Party…*).
+Coordinators make and run events from the app: **Co-Driver ▸ Race Control** in the menu on the left. Drivers link
+to an event under **Race ▸ Event**.
 
 **Becoming a coordinator.** A coordinator key (`CO-XXXX-XXXX-XXXX`) works once and stays with the Co-Driver login that
 used it. The server makes the first one - a *lead* key - when it starts with no coordinators: it is printed at the end
 of `install.sh`, and kept in `/opt/uplink-core/data/first-coordinator-key.txt` until it is used
-(`sudo cat` it). Enter it under *Event coordinator ▸ Unlock*. A lead coordinator hands out keys to event staff in the
+(`sudo cat` it). Enter it under *Race Control* (it shows **Restricted area** with the sign-in until you are event staff). A lead coordinator hands out keys to event staff in the
 same window (*Event staff ▸ Make a coordinator key*; tick *Lead* to let them hand out keys too) and can remove
 coordinators. Coordinators see and run their own events; lead coordinators see everyone's. (The admin API can also make
 keys: `POST /api/admin/coordinator-keys {"lead":true}`.)
@@ -34,7 +35,7 @@ keys: `POST /api/admin/coordinator-keys {"lead":true}`.)
 
 The event gets a key, `EV-XXXX-XXXX`. Send it to your drivers.
 
-**Linking.** Each driver opens *Events…*, enters the event key and the name they gave you, and presses *Link*. The
+**Linking.** Each driver opens *Race ▸ Event*, enters the event key and the name they gave you, and presses *Link*. The
 server checks the pair matches; your board shows them linked (green dot: Co-Driver online). No login needed: a driver
 without one gets one made. A wrong person on a name? *Unlink* frees it.
 
@@ -51,9 +52,11 @@ without one gets one made. A wrong person on a name? *Unlink* frees it.
 
 ### Race Control
 
-When Co-Driver starts it asks **Racer** or **Race Control** (*Remember my choice* skips it; Settings ▸ APPEARANCE
-brings it back). The Racer side has **Log in to an event** right there (event key + your name). Race Control is a
-big window (also *Race Control…* in the main window):
+Race Control is a page in the main window's menu (**Race Control**), with a **Pop out** button that opens it in its
+own big window (handy on a second monitor). Anyone who is not event staff sees **Restricted area** and the sign-in:
+name + coordinator key, and the passphrase for moderators and the owner. On the page, *Events* holds the left and
+middle columns below; *Live map*, *Log*, *Checks & files* and *Overlays* (the stream kit) are tabs of their own.
+In the pop-out window they sit in the right-hand column:
 
 * **Left:** **Check Server Uplink** (web address, the certificate your login trusts, the live link on 8883, round
   trip, clock, who you are signed in as); storage used by event files; *Clean up all finished events* (lead).

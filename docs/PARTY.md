@@ -1,7 +1,7 @@
 # Co-Driver parties
 
 See your friends on your overlay and Nav Map, and they see you, wherever you are on a moon or planet. Open it with
-**Party…**: on the simple panel next to *Game Overlay*, or in Advanced beside *My routes…*.
+**Party**: in the menu on the left, *Race ▸ Party*.
 
 ## Hosting
 
