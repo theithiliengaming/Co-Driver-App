@@ -116,7 +116,7 @@ An obstacle tied to a series is listed for each waypoint in it.
 Besides ▲ ▼, each point has **Move to after…**: pick the point it should follow (or *Move to the start*).
 **New points go** (next to *Mark here now*) chooses where the next marked point lands in the list: at the end (the
 default), at the start, or after a chosen point. After each mark it moves on to the new point, so several marks in
-a row stay in the order you made them. It goes back to the end when Uplink restarts.
+a row stay in the order you made them. It goes back to the end when Co-Driver restarts.
 
 ## Nav Map
 
@@ -169,7 +169,7 @@ line plus known hazards) and lets racers share their lines.
 
 ## The file
 
-Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a track's `map.json`:
+Each route is `routes/<id>.route.json` next to `Co-Driver.exe`, shaped like a track's `map.json`:
 
 ```json
 {
@@ -205,7 +205,7 @@ Each route is `routes/<id>.route.json` next to `Uplink.Panel.exe`, shaped like a
 * Window: `src/Uplink.Panel/Uplink.Panel.Views/RoutesWindow.cs`, built in code with no XAML. Overlay drawing:
   `NavOverlayWindow.RouteMarker`.
 * Checks: `dotnet run --project tests/Uplink.RouteChecks` (also in build-and-test).
-* `Uplink.Panel.exe --routes-preview` opens the window on a made-up Daymar route in a temp folder;
+* `Co-Driver.exe --routes-preview` opens the window on a made-up Daymar route in a temp folder;
   `--icons-preview` shows every icon on dark and bright ground; `--overlay-preview` draws the overlay with
   route markers and the NEXT banner over a made-up scene. CI screenshots all three.
 * Following the route: `RouteProgress` (Uplink.Navigation); the banner is `NavOverlayWindow.RouteBanner`.
@@ -219,7 +219,7 @@ My Routes ▸ **Record a route…**:
 
 1. Choose the spacing: a point **every N metres** flown along the path (500 m to start with), or
    **every N seconds** (nothing is kept while the ship stands still).
-2. **● Record**, then fly the route. Uplink reads your position from the debug text (r_DisplayInfo 3)
+2. **● Record**, then fly the route. Co-Driver reads your position from the debug text (r_DisplayInfo 3)
    like it does for everything else. No video is recorded.
 3. For a spot that must be kept, press the **mark key** (Ctrl+F8 unless changed) or **Mark here now**.
    The point is kept whatever the spacing and becomes a checkpoint. A name typed in the navigation card

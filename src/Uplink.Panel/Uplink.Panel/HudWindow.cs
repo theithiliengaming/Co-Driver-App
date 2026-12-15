@@ -239,7 +239,7 @@ public class HudWindow : Window
 		};
 		((ISupportInitialize)P_1).BeginInit();
 		context.PushParent(P_1);
-		P_1.Title = "Uplink HUD";
+		P_1.Title = "Co-Driver HUD";
 		P_1.SizeToContent = SizeToContent.WidthAndHeight;
 		P_1.WindowStartupLocation = WindowStartupLocation.Manual;
 		P_1.Topmost = true;

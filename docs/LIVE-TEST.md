@@ -61,10 +61,10 @@ It should end with `ALL CHECKS PASSED`.
 Claude checks the server from outside, puts the address into the website code (`tools/set-core-url.sh`),
 pushes it, and confirms the racers' page and download work.
 
-Check yourself: open `https://<ip-with-dashes>.sslip.io/` — the racers' page with the **Download Uplink**
+Check yourself: open `https://<ip-with-dashes>.sslip.io/` — the racers' page with the **Download Co-Driver**
 button. The download is already set up for this server.
 
-## 5. Wix: the Uplink page
+## 5. Wix: the Co-Driver page
 
 Nothing existing on the site changes; you add one page and one backend file.
 
@@ -73,7 +73,7 @@ Nothing existing on the site changes; you add one page and one backend file.
 2. Open the **Editor**. Turn on **Dev Mode** (top bar) if it isn't on.
 3. **Backend file**: in the code panel ▸ **Backend** ▸ **+** ▸ *New .web.js file* named `uplink.web.js`.
    Paste `website/backend/uplink.web.js`.
-4. **The Uplink page**: **Pages ▸ + Add Page ▸ Blank**, name it `Uplink`. Add the elements listed at the top of
+4. **The Co-Driver page**: **Pages ▸ + Add Page ▸ Blank**, name it `Uplink`. Add the elements listed at the top of
    `website/pages/uplink.js` (two *Embed a site* boxes, two buttons, the events repeater, the registration
    box, the start list and the standings repeater) and give each the ID shown (select it ▸ Properties panel ▸ ID).
    Paste `website/pages/uplink.js` into the page's code. Set `SERIES` at the top to your season's id.
@@ -102,7 +102,7 @@ Webhook ▸ Copy Webhook URL**. On the droplet, in `/etc/uplink-core.env`:
 ```
 Core__DiscordWebhookUrl=<the webhook URL>
 Core__DiscordMention=<@&1437830651234484284>      # optional: ping the rally role when an event goes live
-Core__WebsiteUrl=<your Uplink page URL>
+Core__WebsiteUrl=<your Co-Driver page URL>
 ```
 
 then `sudo systemctl restart uplink-core`. The Core posts when an event goes live, the results, and the
@@ -117,11 +117,11 @@ Open `https://<ip-with-dashes>.sslip.io/overlay/`, copy the overlays you want an
 
 1. **Event Control**: New event ▸ name `Test Stage`, type **Staggered**, track **Daymar**, start gap `60`,
    countdown `30`, series `test-2957`, status **Registration** ▸ Save.
-2. Each racer: Uplink page ▸ **Register** with RSI and Discord handles ▸ copy the pairing string ▸
-   download Uplink ▸ **SETUP** ▸ paste ▸ **Connect**. In Star Citizen: console `r_DisplayInfo 3`.
+2. Each racer: Co-Driver page ▸ **Register** with RSI and Discord handles ▸ copy the pairing string ▸
+   download Co-Driver ▸ **SETUP** ▸ paste ▸ **Connect**. In Star Citizen: console `r_DisplayInfo 3`.
 3. Event Control: status **Closed**, arrange the start list ▸ **Prepare**. Racers' apps switch to the event.
 4. Racers at the start press **Ctrl+F6**; watch the ready board fill up.
-5. **Start Race**. Watch the HUDs (start position, STANDBY, 30/10/3·2·1/GO), the live tower on the Uplink page,
+5. **Start Race**. Watch the HUDs (start position, STANDBY, 30/10/3·2·1/GO), the live tower on the Co-Driver page,
    the OBS overlays, and afterwards the results in Discord and in the Google Sheet.
 
 If something misbehaves: `sudo journalctl -u uplink-core -n 200 --no-pager` on the droplet shows the Core's log.

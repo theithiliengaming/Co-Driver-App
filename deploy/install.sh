@@ -67,15 +67,21 @@ for i in $(seq 1 30); do curl -sf http://127.0.0.1:5080/api/health >/dev/null &&
 
 FP="$(curl -s http://127.0.0.1:5080/api/core | sed -n 's/.*"fingerprint":"\([0-9a-fA-F]*\)".*/\1/p')"
 
-if [ -d "$KIT/app/Uplink" ] && [ -n "$FP" ]; then
-  echo "== Windows app download, set up for this server"
+# The racers' app is Co-Driver (kits before the rename carry it as app/Uplink).
+APPSRC=""
+[ -d "$KIT/app/Uplink" ] && APPSRC="$KIT/app/Uplink"
+[ -d "$KIT/app/Co-Driver" ] && APPSRC="$KIT/app/Co-Driver"
+if [ -n "$APPSRC" ] && [ -n "$FP" ]; then
+  echo "== Windows app download (Co-Driver), set up for this server"
   command -v zip >/dev/null || apt-get install -y -q zip
   TMPAPP="$(mktemp -d)"
-  cp -r "$KIT/app/Uplink" "$TMPAPP/Uplink"
-  printf '[{"host":"%s","port":8883,"fingerprint":"%s","label":"Interstellar"}]\n' "$HOST" "$FP" > "$TMPAPP/Uplink/Uplink.Cores.json"
+  cp -r "$APPSRC" "$TMPAPP/Co-Driver"
+  printf '[{"host":"%s","port":8883,"fingerprint":"%s","label":"Interstellar"}]\n' "$HOST" "$FP" > "$TMPAPP/Co-Driver/Uplink.Cores.json"
   mkdir -p /opt/uplink-core/wwwroot/download
-  rm -f /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
-  (cd "$TMPAPP" && zip -qr /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip Uplink)
+  rm -f /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
+  (cd "$TMPAPP" && zip -qr /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip Co-Driver)
+  # Old links to the Uplink download keep working.
+  ln -f /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
   chown -R uplink:uplink /opt/uplink-core/wwwroot
   rm -rf "$TMPAPP"
 fi
@@ -87,7 +93,7 @@ echo " Address (app, website, overlays):  https://$HOST"
 echo " MQTT port:                         8883"
 echo " Certificate fingerprint:           $FP"
 echo
-echo " Racers' page (download + how to connect):  https://$HOST/"
+echo " Racers' page (Co-Driver download + how to connect):  https://$HOST/"
 echo " Overlay launcher:  https://$HOST/overlay/"
 echo " Health check:      https://$HOST/api/health   (HTTPS can take a minute the first time)"
 echo

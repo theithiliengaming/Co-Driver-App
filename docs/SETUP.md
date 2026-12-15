@@ -65,7 +65,7 @@ well, so racers are protected even before this file is updated.)
 1. **Secrets**: Dashboard ▸ Developer Tools ▸ Secrets Manager ▸ add `UPLINK_ADMIN_KEY` = the admin key.
 2. **Dev Mode** on. Create `backend/uplink.web.js` from `website/backend/uplink.web.js`; set `CORE` to
    `https://core.yourdomain.com`.
-3. **Connect to Uplink page** (members only): add a text input `#rsiHandleInput`, a button
+3. **Connect to Co-Driver page** (members only): add a text input `#rsiHandleInput`, a button
    `#getPairingButton`, texts `#pairingText` and `#statusText`, a button `#copyButton`; paste
    `website/pages/uplink-profile.js` as the page code. This is your equivalent of atmo.gg's
    "Connect to PathFinder".

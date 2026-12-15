@@ -68,7 +68,7 @@ public sealed class RouteRecorderWindow : Window
 		_vm = vm;
 		_rec = vm.Recorder;
 		_saved = saved;
-		Title = "Uplink · Record a route";
+		Title = "Co-Driver · Record a route";
 		Width = 640.0;
 		Height = 560.0;
 		MinWidth = 520.0;
@@ -164,7 +164,7 @@ public sealed class RouteRecorderWindow : Window
 		MapDefinition track = _vm.Track;
 		root.Children.Add(new TextBlock
 		{
-			Text = "Fly the route and Uplink keeps a point every so often from the position it reads (r_DisplayInfo 3 must be on). Keep this window open while recording; it can sit behind the game." + ((track == null) ? "" : ("  Track: " + track.Name + ".")),
+			Text = "Fly the route and Co-Driver keeps a point every so often from the position it reads (r_DisplayInfo 3 must be on). Keep this window open while recording; it can sit behind the game." + ((track == null) ? "" : ("  Track: " + track.Name + ".")),
 			TextWrapping = TextWrapping.Wrap,
 			Foreground = DimBrush
 		});

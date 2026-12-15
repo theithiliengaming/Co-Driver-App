@@ -9,5 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Uplink.Navigation/Uplink.Navigation.csproj" />
     <ProjectReference Include="../../src/Uplink.Protocol/Uplink.Protocol.csproj" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/UplinkCarryOver.cs" Link="UplinkCarryOver.cs" />
   </ItemGroup>
 </Project>

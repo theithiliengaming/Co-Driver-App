@@ -25,7 +25,7 @@ public static class RoutesPreview
 	{
 		Window scene = new Window
 		{
-			Title = "Uplink · turn preview (made-up scene)",
+			Title = "Co-Driver · turn preview (made-up scene)",
 			Width = 1000.0,
 			Height = 740.0,
 			Position = new PixelPoint(10, 10),
@@ -203,7 +203,7 @@ public static class RoutesPreview
 		store.SetNavMap(NavMapSettings.Default with { AutoZoom = true, ZoomInKey = "Joy2-B5", ZoomOutKey = "Joy2-B6" });
 		Window settings = new Window
 		{
-			Title = "Uplink · NAV MAP settings preview",
+			Title = "Co-Driver · NAV MAP settings preview",
 			Width = 560.0,
 			Height = 720.0,
 			Position = new PixelPoint(740, 10),
@@ -238,7 +238,7 @@ public static class RoutesPreview
 		store.SetBrightness(MarkerBrightness.Default with { BrightNext = 2, FarOn = true, MidOn = true, CheckpointsOn = true, CheckpointOpacity = 0.8 });
 		Window game = new Window
 		{
-			Title = "Uplink · fake game window",
+			Title = "Co-Driver · fake game window",
 			Width = 1000.0,
 			Height = 170.0,
 			Position = new PixelPoint(10, 10),
@@ -260,7 +260,7 @@ public static class RoutesPreview
 		Grid.SetColumn(brightness, 1);
 		Window window = new Window
 		{
-			Title = "Uplink · route settings preview",
+			Title = "Co-Driver · route settings preview",
 			Width = 1000.0,
 			Height = 560.0,
 			Position = new PixelPoint(10, 190),
@@ -389,7 +389,7 @@ public static class RoutesPreview
 	{
 		Window scene = new Window
 		{
-			Title = "Uplink · overlay preview (made-up scene)",
+			Title = "Co-Driver · overlay preview (made-up scene)",
 			Width = 1000.0,
 			Height = 640.0,
 			Position = new PixelPoint(10, 10),
@@ -545,7 +545,7 @@ public static class RoutesPreview
 		}
 		Window window = new Window
 		{
-			Title = "Uplink · route icons",
+			Title = "Co-Driver · route icons",
 			Width = 1000.0,
 			Height = 720.0,
 			WindowStartupLocation = WindowStartupLocation.CenterScreen,

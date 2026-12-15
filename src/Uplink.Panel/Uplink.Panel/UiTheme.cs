@@ -13,7 +13,7 @@ namespace Uplink.Panel;
 /// become light (the darkest page the lightest), light text becomes dark, and accents are deepened so they
 /// read on white. The in-game HUD, overlay and capture-area windows never go through this: they stay dark
 /// so they read over the game.
-/// The choice is kept in appearance.json beside the app and applies when Uplink starts.
+/// The choice is kept in appearance.json beside the app and applies when Co-Driver starts.
 /// `--light` / `--dark` on the command line override it for that run.
 /// </summary>
 public static class UiTheme
