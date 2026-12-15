@@ -83,7 +83,7 @@ public static class RouteBarLook
 		{
 			new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
 			new Setter(TemplatedControl.PaddingProperty, new Thickness(0.0, 3.0)),
-			new Setter(InputElement.CursorProperty, new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand)),
+			new Setter(Avalonia.Input.InputElement.CursorProperty, new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand)),
 			new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<CheckBox>((box, scope) =>
 			{
 				Border track = new Border { Width = 38.0, Height = 20.0, CornerRadius = new CornerRadius(10.0), VerticalAlignment = VerticalAlignment.Center };
