@@ -152,7 +152,7 @@ public sealed class PartyWindow : Window
 				await Ask(new PartyRequest { Action = PartyRequest.Colour, ColourHex = hex });
 			}
 		};
-		box.Children.Add(Row(Label("My colour"), colour, Note("what your party sees you in (each of them can change it on their own screen)")));
+		box.Children.Add(Row(Label("My colour"), colour, Note("how your party sees you, unless they change it")));
 		CheckBox shown = new CheckBox { Content = "Party markers on", IsChecked = _source.Local.Shown };
 		ToolTip.SetTip(shown, "On: your position goes to your party and theirs show on your overlay, Nav Map and HUD - in every mode, Nav included. Off: neither. In a live event the event decides.");
 		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => _source.Local.SetShown(shown.IsChecked == true);
