@@ -1,0 +1,106 @@
+using System;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Uplink.Protocol;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// The Race Control page. Event staff (signed in with their coordinator key) get two tabs: Events (the whole Race
+/// Control: server check, the event desk, live map, log, checks and files) and Overlays (the stream tools for the
+/// selected event), plus a button to pop Race Control out into its own big window. Anyone else sees "Restricted
+/// area" with the coordinator sign-in (name + key, and the passphrase for moderators and the owner).
+/// </summary>
+public sealed class RaceControlPage : UserControl
+{
+	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
+	private static readonly IBrush Orange = UiTheme.Brush(0xFFFF914Du);
+
+	private readonly Window _window;
+	private readonly IEventDeskSource _desk;
+	private readonly ContentControl _host = new ContentControl();
+	private readonly DispatcherTimer _tick;
+	private RaceControlView? _control;
+	private Control? _staffView;
+	private Control? _restricted;
+	private bool? _shownAsStaff;
+
+	public RaceControlPage(Window window, IEventDeskSource desk)
+	{
+		_window = window;
+		_desk = desk;
+		Content = _host;
+		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(500.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
+		Refresh();
+	}
+
+	private void Refresh()
+	{
+		bool staff = _desk.Desk is { IsCoordinator: true };
+		if (staff == _shownAsStaff) return;
+		_shownAsStaff = staff;
+		_host.Content = staff ? (_staffView ??= StaffView()) : (_restricted ??= Restricted());
+	}
+
+	private Control StaffView()
+	{
+		_control = new RaceControlView(_desk, kitInRightColumn: false);
+		_control.RacerSideRequested += () => AppNavigator.Go("race");
+		PageTabs tabs = new PageTabs();
+		tabs.Add("events", "Events", () => _control!);
+		tabs.Add("overlays", "Overlays", OverlaysTab);
+		Button pop = new Button { Content = "Pop out ⧉" };
+		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
+		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);
+		return AppShell.Page("Race Control", "Run events: drivers, the start, rulings, marshals, event files, and the stream tools.", tabs, scroll: false, headerRight: pop);
+	}
+
+	/// <summary>Stream tools for the event picked under Events: the OBS overlays and the drivers' VDO.Ninja links.</summary>
+	private Control OverlaysTab()
+	{
+		TextBlock which = new TextBlock { FontSize = 14.0, FontWeight = FontWeight.SemiBold };
+		void Name(DeskEvent? e) => which.Text = e == null ? "Pick an event under Events first." : "For: " + e.Name;
+		Name(_control?.SelectedEvent);
+		if (_control != null) _control.SelectedChanged += e => Dispatcher.UIThread.Post(() => Name(e));
+		StackPanel top = new StackPanel { Spacing = 6.0, Margin = new Thickness(14.0, 6.0, 14.0, 6.0) };
+		top.Children.Add(which);
+		if (_desk.ServerAddress is { } web)
+		{
+			top.Children.Add(new SelectableTextBlock { Text = "All overlays, with live previews: " + web + "/overlay/", FontSize = 12.0, Foreground = Muted });
+		}
+		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+		g.Children.Add(top);
+		Control kit = _control!.KitPanel;
+		kit.Margin = new Thickness(8.0, 0.0);
+		Grid.SetRow(kit, 1);
+		g.Children.Add(kit);
+		return g;
+	}
+
+	private Control Restricted()
+	{
+		Border banner = RouteBarLook.Panel(Orange, 18.0);
+		banner.Child = new StackPanel
+		{
+			Spacing = 6.0,
+			Children =
+			{
+				new TextBlock { Text = "RESTRICTED AREA", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.5 },
+				new TextBlock { Text = "Race Control is for event staff: the owner, moderators, staff and marshals. Sign in below with the name you were given and your coordinator key (CO-XXXX-XXXX-XXXX). Moderators and the owner add their passphrase. Keys are handed out by the owner (any role) and by moderators (staff).", TextWrapping = TextWrapping.Wrap, Foreground = Muted }
+			}
+		};
+		EventDeskView signIn = new EventDeskView(_desk, raceControl: true);
+		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), MaxWidth = 900.0, HorizontalAlignment = HorizontalAlignment.Left };
+		banner.Margin = new Thickness(16.0, 0.0, 16.0, 0.0);
+		g.Children.Add(banner);
+		Grid.SetRow(signIn, 1);
+		g.Children.Add(signIn);
+		return AppShell.Page("Race Control", "Events and stream tools for event staff.", g, scroll: false);
+	}
+}

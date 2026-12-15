@@ -67,9 +67,13 @@ public sealed class EventDeskView : UserControl
 
 	public IEventDeskSource Source => _source;
 
-	public EventDeskView(IEventDeskSource source, string? select = null, bool raceControl = false)
+	private readonly bool _racerOnly;
+
+	/// <param name="racerOnly">The Race page's Event tab: only the racer's side (log in to an event, linked events, ready); coordinators use Race Control.</param>
+	public EventDeskView(IEventDeskSource source, string? select = null, bool raceControl = false, bool racerOnly = false)
 	{
 		_source = source;
+		_racerOnly = racerOnly;
 		_selectedId = select;
 		_raceControl = raceControl;
 		StackPanel body = new StackPanel { Spacing = 10.0, Margin = new Thickness(16.0) };
@@ -132,6 +136,21 @@ public sealed class EventDeskView : UserControl
 		{
 			_announced = _selectedId;
 			SelectedChanged?.Invoke(Selected);
+		}
+		if (_racerOnly)
+		{
+			string racerShape = Shape(desk);
+			bool busy = FocusManager?.GetFocusedElement() is TextBox;
+			if (force || (racerShape != _drawnShape && !busy))
+			{
+				_drawnShape = racerShape;
+				_top.Children.Clear();
+				_lower.Children.Clear();
+				_eventArea.Children.Clear();
+				_staff.Children.Clear();
+				_lower.Children.Add(DriverSection(desk));
+			}
+			return;
 		}
 		string shape = Shape(desk);
 		bool typing = FocusManager?.GetFocusedElement() is TextBox or NumericUpDown or ComboBox;

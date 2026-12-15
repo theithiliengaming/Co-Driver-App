@@ -11,7 +11,9 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Input.Platform;
 using Avalonia.Media.Immutable;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Uplink.Protocol;
 
@@ -29,6 +31,45 @@ namespace Uplink.Panel.Views;
 public sealed class RaceControlWindow : Window
 {
 	private static RaceControlWindow? _open;
+
+	public RaceControlView View { get; }
+
+	/// <summary>Opens (or brings forward) the pop-out Race Control window.</summary>
+	public static void Open(Window owner, IEventDeskSource source)
+	{
+		if (_open != null && _open.IsVisible)
+		{
+			_open.Activate();
+			return;
+		}
+		_open = new RaceControlWindow(source);
+		_open.Closed += (object? _, EventArgs _) => _open = null;
+		_open.Show(owner);
+	}
+
+	public RaceControlWindow(IEventDeskSource source, string? select = null)
+	{
+		Title = "Co-Driver · Race Control";
+		Width = 1560.0;
+		Height = 960.0;
+		MinWidth = 1200.0;
+		MinHeight = 720.0;
+		WindowStartupLocation = WindowStartupLocation.CenterScreen;
+		View = new RaceControlView(source, select, kitInRightColumn: true);
+		View.RacerSideRequested += () => Owner?.Activate();
+		Content = View;
+	}
+
+	/// <summary>Shows one of the right-hand tabs (0 map, 1 log, 2 stream kit, 3 checks and files).</summary>
+	public void ShowTab(int index) => View.ShowTab(index);
+}
+
+/// <summary>
+/// Race Control's content: in the main window's Race Control page, or in the pop-out window. In the main window the
+/// stream kit lives on its own tab (Overlays), so <c>kitInRightColumn</c> is false there and <see cref="KitPanel"/> is placed by the page.
+/// </summary>
+public sealed class RaceControlView : UserControl
+{
 	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(170, 230, 228, 222));
 	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
 	private static readonly IBrush Bad = new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107));
@@ -62,27 +103,31 @@ public sealed class RaceControlWindow : Window
 	private bool _realTime;
 	private bool _mapBusy;
 
-	public static void Open(Window owner, IEventDeskSource source)
-	{
-		if (_open != null && _open.IsVisible)
-		{
-			_open.Activate();
-			return;
-		}
-		_open = new RaceControlWindow(source);
-		_open.Closed += (object? _, EventArgs _) => _open = null;
-		_open.Show(owner);
-	}
+	private readonly bool _kitInRight;
 
-	public RaceControlWindow(IEventDeskSource source, string? select = null)
+	/// <summary>"Show the racer panel" was pressed.</summary>
+	public event Action? RacerSideRequested;
+
+	/// <summary>The selected event changed.</summary>
+	public event Action<DeskEvent?>? SelectedChanged;
+
+	/// <summary>The stream kit (overlay and VDO.Ninja links) for the selected event; placed by the host when not in the right column.</summary>
+	public Control KitPanel { get; }
+
+	/// <summary>The selected event, for the Overlays tab's heading.</summary>
+	public DeskEvent? SelectedEvent => Current;
+
+	private Window? Host => TopLevel.GetTopLevel(this) as Window;
+
+	private IClipboard? Clipboard => TopLevel.GetTopLevel(this)?.Clipboard;
+
+	private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this)!.StorageProvider;
+
+	public RaceControlView(IEventDeskSource source, string? select = null, bool kitInRightColumn = true)
 	{
 		_source = source;
-		Title = "Co-Driver · Race Control";
-		Width = 1560.0;
-		Height = 960.0;
-		MinWidth = 1200.0;
-		MinHeight = 720.0;
-		WindowStartupLocation = WindowStartupLocation.CenterScreen;
+		_kitInRight = kitInRightColumn;
+		KitPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } };
 		_desk = new EventDeskView(source, select, raceControl: true);
 		_desk.SelectedChanged += e =>
 		{
@@ -92,6 +137,7 @@ public sealed class RaceControlWindow : Window
 			_checks.Children.Clear();
 			_checks.Children.Add(ChecksHead());
 			Refresh();
+			SelectedChanged?.Invoke(e);
 		};
 
 		Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("300,*,440") };
@@ -104,14 +150,19 @@ public sealed class RaceControlWindow : Window
 		grid.Children.Add(right);
 		Content = grid;
 		_checks.Children.Add(ChecksHead());
-		_source.Changed += Refresh;
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, async (object? _, EventArgs _) =>
 		{
 			Refresh();
 			await DrawMapAsync();
 		});
-		_tick.Start();
-		Closed += (object? _, EventArgs _) =>
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			_source.Changed -= Refresh;
+			_source.Changed += Refresh;
+			_tick.Start();
+			Refresh();
+		};
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
 			_tick.Stop();
 			_source.Changed -= Refresh;
@@ -165,13 +216,13 @@ public sealed class RaceControlWindow : Window
 		p.Children.Add(Note("Your name and coordinator key sign you in on any PC (moderators and the owner add their passphrase). This Co-Driver remembers your key and name, never the passphrase. Use one PC at a time."));
 		p.Children.Add(_passBox);
 		_ownerButton.Classes.Add("accent");
-		_ownerButton.Click += (object? _, RoutedEventArgs _) => OwnerDashboardWindow.Open(this, _source);
+		_ownerButton.Click += (object? _, RoutedEventArgs _) => { if (Host is { } w) OwnerDashboardWindow.Open(w, _source); };
 		p.Children.Add(_ownerButton);
 		p.Children.Add(Head("STORAGE"));
 		p.Children.Add(_storage);
 		p.Children.Add(Head("RACER SIDE"));
 		Button racer = new Button { Content = "Show the racer panel", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
-		racer.Click += (object? _, RoutedEventArgs _) => Owner?.Activate();
+		racer.Click += (object? _, RoutedEventArgs _) => RacerSideRequested?.Invoke();
 		p.Children.Add(racer);
 		p.Children.Add(_status);
 		return new ScrollViewer { Content = p };
@@ -195,7 +246,7 @@ public sealed class RaceControlWindow : Window
 		mapTab.Children.Add(_mapNote);
 		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Live map", Content = new ScrollViewer { Content = mapTab } });
 		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Log", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } } });
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Stream kit", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } } });
+		if (_kitInRight) tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Stream kit", Content = KitPanel });
 		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Checks & files", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _checks } } });
 		return tabs;
 	}
@@ -563,7 +614,8 @@ public sealed class RaceControlWindow : Window
 		yes.Click += (object? _, RoutedEventArgs _) => { answer = true; dialog.Close(); };
 		no.Click += (object? _, RoutedEventArgs _) => dialog.Close();
 		dialog.Content = new StackPanel { Margin = new Thickness(16.0), Spacing = 12.0, Children = { new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap }, Row(yes, no) } };
-		await dialog.ShowDialog(this);
+		if (Host is not { } host) return false;
+		await dialog.ShowDialog(host);
 		return answer;
 	}
 

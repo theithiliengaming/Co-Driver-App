@@ -611,11 +611,19 @@ public static class RoutesPreview
 		}
 	}
 
-	/// <summary>The start screen: Racer (log in to an event) or Race Control.</summary>
-	public static void ShowChooser(Window? owner)
+	/// <summary>A made-up desk for previews of the main window's pages: an owner with events and a linked event.</summary>
+	public static IEventDeskSource DemoDeskSource(bool staff)
 	{
-		var window = new StartChooserWindow(new PreviewEventDeskSource(new EventDeskState(), new List<RouteLayer>()), owner) { WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(40, 40) };
-		if (owner != null) window.Show(owner); else window.Show();
+		EventDeskState desk = PreviewDesk(DateTime.UtcNow);
+		desk.Name = "Ithi1ien";
+		if (desk.Linked.Count == 0)
+			desk.Linked.Add(new LinkedEvent { EventId = "e9", EventName = "Enduro Rally · Stage 2", Name = "Ithi1ien", Phase = EventPhases.Setup, Order = 7, Of = 24, Coordinator = "Rook", StartUtc = DateTime.UtcNow.Date.AddDays(3).AddHours(20) });
+		if (!staff)
+		{
+			desk.IsCoordinator = desk.IsLead = desk.IsOwner = false;
+			desk.Events.Clear();
+		}
+		return new PreviewEventDeskSource(desk, new List<RouteLayer>());
 	}
 
 	/// <summary>Race Control with the made-up live event, its log and stream kit.</summary>

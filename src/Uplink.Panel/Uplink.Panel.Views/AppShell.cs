@@ -1,0 +1,589 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Threading;
+using Uplink.Panel.ViewModels;
+using Uplink.Protocol;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>Lets any view move the main window to a page ("routes", "racecontrol", ...).</summary>
+public static class AppNavigator
+{
+	internal static Action<string, string?>? Handler;
+
+	/// <summary>Goes to a page (and optionally one of its tabs). False when there is no main window shell yet.</summary>
+	public static bool Go(string page, string? tab = null)
+	{
+		if (Handler == null) return false;
+		Handler(page, tab);
+		return true;
+	}
+}
+
+/// <summary>
+/// The main window's content: a title bar, the menu down the left edge (Home, Race, Panels / HUD, Routes, Maps,
+/// Activity, Race Control, Account, Settings) and the page on the right, with a status line along the bottom.
+/// Pages are built the first time they are opened and kept. Pages for later phases (Devices, Performance,
+/// Plugins) are not listed until they exist.
+/// </summary>
+public sealed class AppShell : UserControl
+{
+	private static readonly IBrush RailBack = UiTheme.Brush(0xFF060D0Eu);
+	private static readonly IBrush PageBack = UiTheme.Brush(0xFF050C0Du);
+	private static readonly IBrush Line = UiTheme.Brush(0x1FCFE9F5u);
+	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
+	private static readonly IBrush Faint = UiTheme.Brush(0xFF908C80u);
+	private static readonly IBrush Selected = UiTheme.Brush(0x2EFF914Du);
+	private static readonly IBrush SelectedEdge = UiTheme.Brush(0xFFFF914Du);
+	private static readonly IBrush Hover = UiTheme.Brush(0x14CFE9F5u);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF5F6Du);
+	private static readonly IBrush Orange = UiTheme.Brush(0xFFFF914Du);
+
+	private readonly Window _window;
+	private readonly ShellViewModel _shell;
+	private readonly IEventDeskSource _desk;
+	private readonly StackPanel _rail = new StackPanel { Spacing = 2.0 };
+	private readonly StackPanel _railBottom = new StackPanel { Spacing = 2.0 };
+	private readonly ContentControl _host = new ContentControl();
+	private readonly Dictionary<string, Control> _pages = new Dictionary<string, Control>();
+	private readonly Dictionary<string, Border> _items = new Dictionary<string, Border>();
+	private readonly Dictionary<string, PageTabs> _tabs = new Dictionary<string, PageTabs>();
+	private readonly TextBlock _serverText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, Foreground = Muted };
+	private readonly Ellipse _serverDot = new Ellipse { Width = 8.0, Height = 8.0, VerticalAlignment = VerticalAlignment.Center };
+	private readonly TextBlock _gameText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, Foreground = Muted };
+	private readonly Ellipse _gameDot = new Ellipse { Width = 8.0, Height = 8.0, VerticalAlignment = VerticalAlignment.Center };
+	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+	private readonly Button _dismiss = new Button { Content = "✕", FontSize = 10.0, Padding = new Thickness(6.0, 1.0), IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+	private readonly StackPanel _keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, VerticalAlignment = VerticalAlignment.Center };
+	private readonly Border _sheet = new Border { IsVisible = false, Background = UiTheme.Brush(0xB3000000u) };
+	private readonly DispatcherTimer _tick;
+	private string _page = "";
+	private string _keysShape = "";
+	private string _sheetShape = "";
+
+	public string CurrentPage => _page;
+
+	/// <summary>The Routes page's view, once it has been opened (closing the window asks about its unsaved routes).</summary>
+	public RoutesView? RoutesView { get; private set; }
+
+	/// <summary>Previews: a made-up event desk in place of the real server.</summary>
+	public static IEventDeskSource? PreviewDesk { get; set; }
+
+	/// <summary>Previews and --page: the page to open first.</summary>
+	public static string StartPage { get; set; } = "home";
+
+	/// <summary>Previews and --page: the tab to open on the first page.</summary>
+	public static string? StartTab { get; set; }
+
+	public AppShell(Window window, ShellViewModel shell, IEventDeskSource desk)
+	{
+		_window = window;
+		_shell = shell;
+		_desk = desk;
+		Background = PageBack;
+
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("40,*,30"), ColumnDefinitions = new ColumnDefinitions("96,*") };
+		Control title = TitleBar();
+		Grid.SetColumnSpan(title, 2);
+		root.Children.Add(title);
+
+		Grid railGrid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(8.0, 6.0) };
+		railGrid.Children.Add(new ScrollViewer { Content = _rail, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden });
+		Grid.SetRow(_railBottom, 1);
+		railGrid.Children.Add(_railBottom);
+		Border rail = new Border { Background = RailBack, BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 1.0, 0.0), Child = railGrid };
+		Grid.SetRow(rail, 1);
+		Grid.SetRowSpan(rail, 2);
+		root.Children.Add(rail);
+
+		Grid.SetRow(_host, 1);
+		Grid.SetColumn(_host, 1);
+		root.Children.Add(_host);
+
+		Control status = StatusBar();
+		Grid.SetRow(status, 2);
+		Grid.SetColumn(status, 1);
+		root.Children.Add(status);
+
+		Grid.SetRowSpan(_sheet, 3);
+		Grid.SetColumnSpan(_sheet, 2);
+		root.Children.Add(_sheet);
+		Content = root;
+
+		AddItem(_rail, "home", "Home", Icons.Home);
+		AddItem(_rail, "race", "Race", Icons.Race);
+		AddItem(_rail, "hud", "Panels / HUD", Icons.Hud);
+		AddItem(_rail, "routes", "Routes", Icons.Routes);
+		AddItem(_rail, "maps", "Maps", Icons.Maps);
+		AddItem(_rail, "activity", "Activity", Icons.Activity);
+		AddItem(_rail, "racecontrol", "Race Control", Icons.Shield);
+		AddItem(_railBottom, "account", "Account", Icons.Account);
+		AddItem(_railBottom, "settings", "Settings", Icons.Settings);
+
+		AppNavigator.Handler = (page, tab) => Show(page, tab);
+		Dispatcher.UIThread.Post(() => Show(StartPage, StartTab), DispatcherPriority.Background);
+		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Start();
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
+		Show("home");
+		Refresh();
+	}
+
+	// ───────────────────────── frame
+
+	private Control TitleBar()
+	{
+		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
+		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Margin = new Thickness(16.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
+		brand.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 14.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.5 });
+		brand.Children.Add(new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Center });
+		bar.Children.Add(brand);
+
+		StackPanel chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 0.0) };
+		chips.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _gameDot, _gameText } });
+		chips.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, _serverText } });
+		Grid.SetColumn(chips, 2);
+		bar.Children.Add(chips);
+
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 6.0, 0.0) };
+		buttons.Children.Add(Chrome("?", "Help - which version this is", OpenHelp));
+		buttons.Children.Add(Chrome("–", "Minimise", () => _window.WindowState = WindowState.Minimized));
+		buttons.Children.Add(Chrome("□", "Maximise", () => _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized));
+		buttons.Children.Add(Chrome("✕", "Close", () => _window.Close()));
+		Grid.SetColumn(buttons, 3);
+		bar.Children.Add(buttons);
+
+		bar.PointerPressed += (object? _, PointerPressedEventArgs e) =>
+		{
+			if (e.Source is Button || !e.GetCurrentPoint(_window).Properties.IsLeftButtonPressed) return;
+			if (e.ClickCount == 2) _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+			else _window.BeginMoveDrag(e);
+		};
+		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Child = bar };
+	}
+
+	private static Button Chrome(string text, string tip, Action click)
+	{
+		Button b = new Button { Content = text, Width = 34.0, Height = 28.0, Padding = new Thickness(0.0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
+		ToolTip.SetTip(b, tip);
+		b.Click += (object? _, RoutedEventArgs _) => click();
+		return b;
+	}
+
+	private void OpenHelp()
+	{
+		HelpWindow help = new HelpWindow { DataContext = new HelpViewModel(() => _shell.Core.CoreVersion, () => _shell.Core.IsConnected) };
+		WindowMemory.Track(help, _shell, RememberedWindow.Help);
+		help.Show(_window);
+	}
+
+	private Control StatusBar()
+	{
+		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(16.0, 0.0) };
+		g.Children.Add(_status);
+		_dismiss.Click += (object? _, RoutedEventArgs _) => _shell.Control.DismissAlertsCommand.Execute(null);
+		Grid.SetColumn(_dismiss, 1);
+		g.Children.Add(_dismiss);
+		Grid.SetColumn(_keys, 2);
+		_keys.Margin = new Thickness(14.0, 0.0, 0.0, 0.0);
+		g.Children.Add(_keys);
+		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 1.0, 0.0, 0.0), Background = RailBack, Child = g };
+	}
+
+	private void AddItem(Panel into, string id, string label, string icon)
+	{
+		Path glyph = new Path { Data = Geometry.Parse(icon), Stroke = Muted, StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 22.0, Height = 22.0, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
+		TextBlock text = new TextBlock { Text = label, FontSize = 10.5, Foreground = Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
+		Border item = new Border
+		{
+			CornerRadius = new CornerRadius(RouteBarLook.Radius),
+			Padding = new Thickness(4.0, 8.0, 4.0, 7.0),
+			Background = Brushes.Transparent,
+			BorderThickness = new Thickness(3.0, 0.0, 0.0, 0.0),
+			BorderBrush = Brushes.Transparent,
+			Cursor = new Cursor(StandardCursorType.Hand),
+			Child = new StackPanel { Spacing = 4.0, Children = { glyph, text } },
+			Tag = (glyph, text)
+		};
+		ToolTip.SetTip(item, label);
+		item.PointerEntered += (object? _, PointerEventArgs _) => { if (_page != id) item.Background = Hover; };
+		item.PointerExited += (object? _, PointerEventArgs _) => { if (_page != id) item.Background = Brushes.Transparent; };
+		item.PointerPressed += (object? _, PointerPressedEventArgs e) => { if (e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) Show(id); };
+		_items[id] = item;
+		into.Children.Add(item);
+	}
+
+	/// <summary>Opens a page, and one of its tabs when given.</summary>
+	public void Show(string id, string? tab = null)
+	{
+		if (!_items.ContainsKey(id)) id = "home";
+		if (!_pages.TryGetValue(id, out Control? page))
+		{
+			page = Build(id);
+			_pages[id] = page;
+		}
+		_page = id;
+		_host.Content = page;
+		if (tab != null && _tabs.TryGetValue(id, out PageTabs? strip)) strip.Select(tab);
+		foreach ((string key, Border item) in _items)
+		{
+			bool on = key == id;
+			item.Background = on ? Selected : Brushes.Transparent;
+			item.BorderBrush = on ? SelectedEdge : Brushes.Transparent;
+			(Path glyph, TextBlock text) = ((Path, TextBlock))item.Tag!;
+			glyph.Stroke = on ? Orange : Muted;
+			text.Foreground = on ? Brushes.White : Muted;
+			text.FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
+		}
+	}
+
+	private void Refresh()
+	{
+		CoreLinkViewModel core = _shell.Core;
+		bool connected = core.IsConnected;
+		_serverDot.Fill = connected ? Good : core.IsRejected ? Bad : Warn;
+		_serverText.Text = connected ? (core.SignedInAs is { Length: > 0 } who ? "Server · " + who : "Server · connected") : "Server · " + core.Status;
+		_serverDot.IsVisible = _serverText.IsVisible = _shell.CoreVisible;
+		_gameText.Text = "Game · " + _shell.Control.GameStatus;
+		_gameDot.Fill = _shell.Control.GameStatusBrush;
+		_status.Text = _shell.Control.StatusLine;
+		ToolTip.SetTip(_status, _shell.Control.StatusFull);
+		_status.Foreground = _shell.Control.StatusBrush;
+		_dismiss.IsVisible = _shell.Control.HasAlert;
+		DrawKeys();
+		DrawSheet();
+	}
+
+	private void DrawKeys()
+	{
+		IReadOnlyList<KeyHint> hints = _shell.KeyStrip;
+		string shape = string.Join("|", hints.Select(h => h.Key + h.Label));
+		if (shape == _keysShape) return;
+		_keysShape = shape;
+		_keys.Children.Clear();
+		foreach (KeyHint h in hints)
+		{
+			_keys.Children.Add(new StackPanel
+			{
+				Orientation = Orientation.Horizontal,
+				Spacing = 5.0,
+				Children =
+				{
+					new Border { Background = Hover, CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), Child = new TextBlock { Text = h.Key, FontSize = 11.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace") } },
+					new TextBlock { Text = h.Label, FontSize = 11.0, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center }
+				}
+			});
+		}
+	}
+
+	/// <summary>The confirmation sheet (switching something off mid-session, and the like), over everything.</summary>
+	private void DrawSheet()
+	{
+		bool open = _shell.IsSheetOpen;
+		string shape = open ? _shell.SheetTitle + string.Join("|", _shell.SheetPoints) + _shell.SheetConfirm + _shell.IsDisableSheet : "";
+		_sheet.IsVisible = open;
+		if (shape == _sheetShape) return;
+		_sheetShape = shape;
+		if (!open) { _sheet.Child = null; return; }
+		StackPanel body = new StackPanel { Spacing = 10.0 };
+		body.Children.Add(new TextBlock { Text = _shell.SheetTitle, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = _shell.IsDisableSheet ? Orange : Brushes.White, TextWrapping = TextWrapping.Wrap });
+		foreach (string point in _shell.SheetPoints)
+			body.Children.Add(new TextBlock { Text = "• " + point, TextWrapping = TextWrapping.Wrap, Foreground = Muted });
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
+		if (_shell.IsDisableSheet)
+		{
+			Button keep = new Button { Content = "Keep it on" };
+			keep.Classes.Add("primary");
+			keep.Click += (object? _, RoutedEventArgs _) => _shell.CloseSheetCommand.Execute(null);
+			Button off = new Button { Content = _shell.SheetConfirm };
+			off.Classes.Add("ghost");
+			off.Classes.Add("stop");
+			off.Click += (object? _, RoutedEventArgs _) => _shell.ConfirmSheetCommand.Execute(null);
+			buttons.Children.Add(keep);
+			buttons.Children.Add(off);
+		}
+		else
+		{
+			Button cancel = new Button { Content = "Cancel" };
+			cancel.Classes.Add("ghost");
+			cancel.Click += (object? _, RoutedEventArgs _) => _shell.CloseSheetCommand.Execute(null);
+			Button ok = new Button { Content = _shell.SheetConfirm };
+			ok.Classes.Add("primary");
+			ok.Click += (object? _, RoutedEventArgs _) => _shell.ConfirmSheetCommand.Execute(null);
+			buttons.Children.Add(cancel);
+			buttons.Children.Add(ok);
+		}
+		body.Children.Add(buttons);
+		Border card = RouteBarLook.Panel(_shell.IsDisableSheet ? Orange : null, 20.0);
+		card.Width = 480.0;
+		card.HorizontalAlignment = HorizontalAlignment.Center;
+		card.VerticalAlignment = VerticalAlignment.Center;
+		card.Child = body;
+		_sheet.Child = card;
+	}
+
+	// ───────────────────────── pages
+
+	private Control Build(string id) => id switch
+	{
+		"home" => new HomePage(_shell, _desk),
+		"race" => RacePage(),
+		"hud" => HudPage(),
+		"routes" => Page("Routes", "Your own routes on top of a track: waypoints, cautions, notes and the turn calls the route bar shows.", RoutesView = new RoutesView(_shell.CreateRoutesViewModel()), scroll: false),
+		"maps" => Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies.", new MapsView { DataContext = _shell.MapsPage }, scroll: false),
+		"activity" => ActivityPage(),
+		"racecontrol" => new RaceControlPage(_window, _desk),
+		"account" => AccountPage(),
+		"settings" => SettingsPage(),
+		_ => new TextBlock { Text = id }
+	};
+
+	/// <summary>A page: big title, a one-line description, then the content.</summary>
+	internal static Control Page(string title, string description, Control content, bool scroll = true, Control? headerRight = null)
+	{
+		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(24.0, 18.0, 24.0, 10.0) };
+		head.Children.Add(new StackPanel
+		{
+			Spacing = 3.0,
+			Children =
+			{
+				new TextBlock { Text = title, FontSize = 24.0, FontWeight = FontWeight.Bold, Foreground = Brushes.White },
+				new TextBlock { Text = description, FontSize = 12.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+			}
+		});
+		if (headerRight != null)
+		{
+			headerRight.VerticalAlignment = VerticalAlignment.Center;
+			Grid.SetColumn(headerRight, 1);
+			head.Children.Add(headerRight);
+		}
+		g.Children.Add(head);
+		Control body = scroll ? new ScrollViewer { Content = new Border { Padding = new Thickness(24.0, 0.0, 24.0, 24.0), Child = content }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }
+			: new Border { Padding = new Thickness(12.0, 0.0, 12.0, 6.0), Child = content };
+		Grid.SetRow(body, 1);
+		g.Children.Add(body);
+		return g;
+	}
+
+	private Control RacePage()
+	{
+		PageTabs strip = new PageTabs();
+		strip.Add("event", "Event", () => new EventDeskView(_desk, racerOnly: true));
+		strip.Add("timing", "Timing", () => new ControlView { DataContext = _shell.Control });
+		strip.Add("rally", "Rally", () => new RallyView { DataContext = _shell.Rally }, () => _shell.RallyVisible);
+		strip.Add("lobby", "Lobby", () => new LobbyControlView { DataContext = _shell.LobbyControl }, () => _shell.LobbyVisible);
+		strip.Add("party", "Party", () => PartyCard());
+		_tabs["race"] = strip;
+		return Page("Race", "Link into an event, practise, and time your runs.", strip, scroll: false);
+	}
+
+	private Control PartyCard()
+	{
+		Border card = RouteBarLook.Panel();
+		card.Margin = new Thickness(12.0);
+		card.VerticalAlignment = VerticalAlignment.Top;
+		Button open = new Button { Content = "Open Party…" };
+		open.Classes.Add("accent");
+		open.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(open);
+		card.Child = new StackPanel
+		{
+			Spacing = 10.0,
+			Children =
+			{
+				new TextBlock { Text = "PARTY", Classes = { "section" } },
+				new TextBlock { Text = "See your friends on your overlay and Nav Map, and they see you: names, roles and colours, on any moon or planet. Host a party and share its key, or join one with a key.", TextWrapping = TextWrapping.Wrap, Foreground = Muted },
+				open
+			}
+		};
+		return card;
+	}
+
+	private Control HudPage()
+	{
+		SettingsView view = new SettingsView { DataContext = _shell.Settings };
+		view.ShowSections(SettingsView.HudSections);
+		Border lockNote = RouteBarLook.Panel(Orange, 12.0);
+		lockNote.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
+		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+		g.Children.Add(lockNote);
+		Grid.SetRow(view, 1);
+		g.Children.Add(view);
+		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, the overlay markers, the route bar, the Nav Map and the race panel.", g, scroll: false);
+	}
+
+	private Control ActivityPage()
+	{
+		PageTabs strip = new PageTabs();
+		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell });
+		strip.Add("replays", "Replays", () => new LobbyView { DataContext = _shell.Lobby }, () => _shell.ViewVisible);
+		_tabs["activity"] = strip;
+		return Page("Activity", "Your recorded runs, and races to watch back.", strip, scroll: false);
+	}
+
+	private Control AccountPage()
+	{
+		StackPanel body = new StackPanel { Spacing = 12.0 };
+		body.Children.Add(new SetupView { DataContext = _shell.Settings });
+		SettingsView privacy = new SettingsView { DataContext = _shell.Settings };
+		privacy.ShowSections(SettingsView.AccountSections);
+		privacy.Margin = new Thickness(-14.0, 0.0);
+		body.Children.Add(privacy);
+		body.Children.Add(StaffCard());
+		return Page("Account", "Your server login, what you share, and your event staff identity.", body);
+	}
+
+	private Control StaffCard()
+	{
+		Border card = RouteBarLook.Panel();
+		TextBlock who = new TextBlock { TextWrapping = TextWrapping.Wrap };
+		Button go = new Button { Content = "Open Race Control" };
+		go.Click += (object? _, RoutedEventArgs _) => Show("racecontrol");
+		void Fill()
+		{
+			EventDeskState? me = _desk.Desk;
+			who.Text = me is { IsCoordinator: true }
+				? $"Signed in as {me.Name} · {(me.IsOwner ? "owner" : me.IsLead ? "moderator" : "event staff")}. Key on this PC: {(SavedCoordinatorKey.Get() is { } k ? "CO-••••-••••-" + k[^4..] : "none")}."
+				: "Not event staff on this PC. Moderators and event staff sign in under Race Control with their name and coordinator key.";
+		}
+		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
+		_desk.Changed += () => Dispatcher.UIThread.Post(Fill);
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "EVENT STAFF", Classes = { "section" } }, who, go } };
+		return card;
+	}
+
+	private Control SettingsPage()
+	{
+		SettingsView view = new SettingsView { DataContext = _shell.Settings };
+		(string Name, string[] Sections)[] groups = SettingsView.SettingsGroups;
+		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
+		List<Border> rows = new List<Border>();
+		void Pick(int i)
+		{
+			view.ShowSections(groups[i].Sections);
+			for (int k = 0; k < rows.Count; k++)
+			{
+				rows[k].Background = k == i ? Selected : Brushes.Transparent;
+				((TextBlock)rows[k].Child!).Foreground = k == i ? Brushes.White : Muted;
+			}
+		}
+		for (int i = 0; i < groups.Length; i++)
+		{
+			int index = i;
+			Border row = new Border { CornerRadius = new CornerRadius(RouteBarLook.Radius), Padding = new Thickness(12.0, 7.0), Cursor = new Cursor(StandardCursorType.Hand), Child = new TextBlock { Text = groups[i].Name, FontSize = 13.0 } };
+			row.PointerPressed += (object? _, PointerPressedEventArgs _) => Pick(index);
+			rows.Add(row);
+			list.Children.Add(row);
+		}
+		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("190,*") };
+		g.Children.Add(new Border { Padding = new Thickness(12.0, 4.0, 0.0, 0.0), Child = list });
+		Grid.SetColumn(view, 1);
+		g.Children.Add(view);
+		Pick(0);
+		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
+	}
+
+	/// <summary>Line icons for the menu, drawn in a 24 x 24 box.</summary>
+	private static class Icons
+	{
+		public const string Home = "M3,11 L12,3.5 L21,11 M5.5,9.5 L5.5,20.5 L18.5,20.5 L18.5,9.5 M10,20.5 L10,14.5 L14,14.5 L14,20.5";
+		public const string Race = "M5,21 L5,3.5 M5,4 L18,4 L15.5,8 L18,12 L5,12";
+		public const string Hud = "M3.5,16.5 A8.5,8.5 0 1,1 20.5,16.5 M12,16 L16,10 M3.5,19.5 L20.5,19.5";
+		public const string Routes = "M6,17 C6,12 18,13 18,7 M6,21 A2,2 0 1,0 6,17 A2,2 0 1,0 6,21 M18,7 A2,2 0 1,0 18,3 A2,2 0 1,0 18,7";
+		public const string Maps = "M3,6 L9,4 L15,6 L21,4 L21,18 L15,20 L9,18 L3,20 Z M9,4 L9,18 M15,6 L15,20";
+		public const string Activity = "M3,12 L7,12 L10,5 L14,19 L17,12 L21,12";
+		public const string Shield = "M12,3 L20,6 L20,12 C20,16.5 16.6,20 12,21 C7.4,20 4,16.5 4,12 L4,6 Z M9,12 L11,14 L15,10";
+		public const string Account = "M12,12 A4,4 0 1,0 12,4 A4,4 0 1,0 12,12 M4.5,21 C4.5,16.5 8,15 12,15 C16,15 19.5,16.5 19.5,21";
+		public const string Settings = "M4,6 L20,6 M4,12 L20,12 M4,18 L20,18 M9,4 L9,8 M15,10 L15,14 M7,16 L7,20";
+	}
+}
+
+/// <summary>A row of tabs over one content area (the Race and Activity pages); tabs can come and go with the panel's mode.</summary>
+public sealed class PageTabs : UserControl
+{
+	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
+	private static readonly IBrush Edge = UiTheme.Brush(0xFFFF914Du);
+	private readonly StackPanel _row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Margin = new Thickness(12.0, 0.0, 12.0, 6.0) };
+	private readonly ContentControl _host = new ContentControl();
+	private readonly List<(string Id, string Label, Func<Control> Make, Func<bool>? Shown, Border Tab)> _tabs = new();
+	private readonly Dictionary<string, Control> _made = new Dictionary<string, Control>();
+	private readonly DispatcherTimer _tick;
+	private string _current = "";
+
+	public PageTabs()
+	{
+		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+		g.Children.Add(new Border { BorderBrush = UiTheme.Brush(0x1FCFE9F5u), BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Margin = new Thickness(12.0, 0.0), Child = _row });
+		Grid.SetRow(_host, 1);
+		g.Children.Add(_host);
+		Content = g;
+		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Visibility());
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Visibility(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
+	}
+
+	public void Add(string id, string label, Func<Control> make, Func<bool>? shown = null)
+	{
+		TextBlock text = new TextBlock { Text = label, FontSize = 13.0 };
+		Border tab = new Border { Padding = new Thickness(12.0, 6.0), BorderThickness = new Thickness(0.0, 0.0, 0.0, 2.0), BorderBrush = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = text };
+		tab.PointerPressed += (object? _, PointerPressedEventArgs _) => Select(id);
+		_tabs.Add((id, label, make, shown, tab));
+		_row.Children.Add(tab);
+		if (_current == "") Select(id);
+		Visibility();
+	}
+
+	public void Select(string id)
+	{
+		var found = _tabs.FirstOrDefault(t => t.Id == id);
+		if (found.Tab == null) return;
+		_current = id;
+		if (!_made.TryGetValue(id, out Control? c))
+		{
+			c = found.Make();
+			_made[id] = c;
+		}
+		_host.Content = c;
+		foreach (var t in _tabs)
+		{
+			bool on = t.Id == id;
+			t.Tab.BorderBrush = on ? Edge : Brushes.Transparent;
+			((TextBlock)t.Tab.Child!).Foreground = on ? Brushes.White : Muted;
+			((TextBlock)t.Tab.Child!).FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
+		}
+	}
+
+	private void Visibility()
+	{
+		foreach (var t in _tabs)
+		{
+			bool shown = t.Shown?.Invoke() ?? true;
+			t.Tab.IsVisible = shown;
+			if (!shown && t.Id == _current)
+			{
+				foreach (var other in _tabs)
+				{
+					if (other.Shown?.Invoke() ?? true)
+					{
+						Select(other.Id);
+						break;
+					}
+				}
+			}
+		}
+	}
+}

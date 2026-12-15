@@ -33,6 +33,33 @@ public class SettingsView : UserControl
 		InitializeComponent();
 	}
 
+	/// <summary>The cards the Panels / HUD page shows: what is drawn on the game.</summary>
+	public static readonly string[] HudSections = { "GAME HUD", "GAME OVERLAY", "ROUTES", "NAV MAP", "RACE PANEL" };
+
+	/// <summary>The cards the Account page shows (beside the server login).</summary>
+	public static readonly string[] AccountSections = { "CORE & PRIVACY" };
+
+	/// <summary>The Settings page's categories, each a set of cards.</summary>
+	public static readonly (string Name, string[] Sections)[] SettingsGroups =
+	{
+		("General", new[] { "APPEARANCE", "UPDATES" }),
+		("Reading the game", new[] { "OCR GAME INFO", "DEBUG TEXT CAPTURE" }),
+		("Race & recording", new[] { "RACE", "MAP & RACE", "RECORDING" }),
+		("Hotkeys", new[] { "HOTKEYS" }),
+		("Data & storage", new[] { "STORAGE", "GAME DATA DATABASE" })
+	};
+
+	/// <summary>Shows only the cards whose titles are given (the rest are hidden, not removed).</summary>
+	public void ShowSections(params string[] titles)
+	{
+		if ((Content as ContentControl)?.Content is not Panel cards) return;
+		foreach (Control card in cards.Children)
+		{
+			string? title = card is HeaderedContentControl { Header: TextBlock t } ? t.Text : null;
+			card.IsVisible = title != null && Array.IndexOf(titles, title) >= 0;
+		}
+	}
+
 	/// <summary>Starts a new Uplink and closes this one, so a new look (UiTheme) takes effect.</summary>
 	private static void RestartUplink(TextBlock note)
 	{
@@ -183,8 +210,7 @@ public class SettingsView : UserControl
 				(Control)row,
 				(Control)note,
 				(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { (Control)bring } },
-				(Control)carried,
-				(Control)StartScreenChoice()
+				(Control)carried
 			}
 		};
 		return card;
@@ -244,15 +270,6 @@ public class SettingsView : UserControl
 			}
 		};
 		return card;
-	}
-
-	/// <summary>Whether Co-Driver asks Racer or Race Control at start.</summary>
-	private static Control StartScreenChoice()
-	{
-		StartMode mode = StartMode.Load();
-		CheckBox ask = new CheckBox { Content = "Ask \"Racer or Race Control?\" when Co-Driver starts", IsChecked = !mode.Remember };
-		ask.IsCheckedChanged += (object? _, RoutedEventArgs _) => StartMode.Save(StartMode.Load() with { Remember = ask.IsChecked != true });
-		return ask;
 	}
 
 	/// <summary>ROUTES: the route keys (keyboard, mouse or joystick buttons) and where the route bar sits on the game.</summary>

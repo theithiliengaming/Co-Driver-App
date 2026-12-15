@@ -1107,7 +1107,7 @@ public class ControlView : UserControl
 		routesButton.HorizontalAlignment = HorizontalAlignment.Left;
 		routesButton.Content = "My routes…";
 		ToolTip.SetTip(routesButton, "Your own points on top of the track: mark, name, colour, reorder, hide, export");
-		routesButton.Click += context.RootObject.OpenRoutes;
+		routesButton.Click += (object? sender, RoutedEventArgs e) => { if (!AppNavigator.Go("routes")) context.RootObject.OpenRoutes(sender, e); };
 		Button partyButton = new Button();
 		children38.Add(partyButton);
 		partyButton.Classes.Add("ghost");
@@ -1115,6 +1115,7 @@ public class ControlView : UserControl
 		partyButton.Content = "Party…";
 		ToolTip.SetTip(partyButton, "Host or join a party: see your friends on your overlay and Nav Map, with names, roles and colours");
 		partyButton.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(partyButton);
+		partyButton.IsVisible = false; // Race ▸ Party in the menu
 		Button eventsButton = new Button();
 		children38.Add(eventsButton);
 		eventsButton.Classes.Add("ghost");
@@ -1122,6 +1123,7 @@ public class ControlView : UserControl
 		eventsButton.Content = "Events…";
 		ToolTip.SetTip(eventsButton, "Link to an event with its key and your name - or, as an event coordinator, make and run events");
 		eventsButton.Click += (object? _, RoutedEventArgs _) => EventsWindow.Open(eventsButton);
+		eventsButton.IsVisible = false; // Race ▸ Event in the menu
 		Button raceControlButton = new Button();
 		children38.Add(raceControlButton);
 		raceControlButton.Classes.Add("ghost");
@@ -1132,6 +1134,7 @@ public class ControlView : UserControl
 		{
 			if (TopLevel.GetTopLevel(raceControlButton) is Window { DataContext: ShellViewModel shell } owner) RaceControlWindow.Open(owner, new ShellEventDeskSource(shell));
 		};
+		raceControlButton.IsVisible = false; // Race Control in the menu
 		TextBlock routeNext = new TextBlock();
 		children38.Add(routeNext);
 		routeNext.FontSize = 12.0;
