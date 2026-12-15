@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Uplink.Navigation;
+using Uplink.Panel.Interop;
 
 namespace Uplink.Panel.Views;
 
