@@ -1,0 +1,553 @@
+using Uplink.Contracts;
+using Uplink.Core.Events;
+using Uplink.Core.Lobbies;
+using Uplink.Core.Races;
+using Uplink.Protocol;
+
+namespace Uplink.Core;
+
+/// <summary>
+/// The event desk: events made and run from Co-Driver itself.
+/// <list type="bullet">
+/// <item>A coordinator key (one use) makes someone a coordinator. The server's first one is a lead key, written to
+/// first-coordinator-key.txt; lead coordinators make more keys in the app.</item>
+/// <item>A coordinator makes an event from one of their routes (a start, locked checkpoints, a finish), writes their drivers'
+/// names, and hands out the event key. Each driver links with the key and the name they gave.</item>
+/// <item>Request ready links every driver's app to the event (they confirm ready); Start Race starts it - staggered
+/// (STANDBY, then each driver's own countdown) or everyone together. Timing, results and the season are the same as
+/// for website events.</item>
+/// </list>
+/// Each person is sent their desk on racer/&lt;uuid&gt;/events, about once a second while one of their events is live.
+/// </summary>
+public sealed partial class CoreHub
+{
+	public const int MaxDeskEntrants = 64;
+	public const int MaxEventsPerCoordinator = 20;
+	private readonly Dictionary<string, string> _deskSent = new(StringComparer.Ordinal);
+	private DateTime _lastDesk;
+
+	private bool IsDeskEvent(RaceEvent ev) => ev.EventKey != null;
+
+	private RaceEvent? DeskEventWithKey(string key) => _events.List(includeUnpublished: true).FirstOrDefault(e => e.EventKey == key && e.Status != EventStatus.Finished);
+
+	private string NewEventKey()
+	{
+		string key;
+		do key = EventKeys.New();
+		while (_events.List(includeUnpublished: true).Any(e => e.EventKey == key));
+		return key;
+	}
+
+	private static string PhaseOf(RaceEvent ev) => ev.Status switch
+	{
+		EventStatus.Finished => EventPhases.Finished,
+		EventStatus.Live when ev.FirstStartUtc != null => EventPhases.Started,
+		EventStatus.Live => EventPhases.ReadyCheck,
+		_ => EventPhases.Setup
+	};
+
+	// ================================================================ requests from the app
+
+	private void EventRequestIn(string uuid, ReadOnlySpan<byte> payload)
+	{
+		var request = EventRequest.FromBytes(payload);
+		if (request == null) return;
+		var outbound = new List<Outbound>();
+		EventReply reply;
+		lock (_gate)
+		{
+			reply = ExecuteDesk(uuid, request, outbound);
+			DeskChanged(outbound);
+		}
+		reply.RequestId = request.RequestId;
+		outbound.Insert(0, new Outbound(Topics.EventAck(uuid), reply.ToBytes(), Retain: false, Reliable: true));
+		if (!reply.Ok) _log.LogInformation("{Racer}: event {Action} refused - {Error}", Name(uuid), request.Action, reply.Error);
+		Send(outbound);
+	}
+
+	private EventReply ExecuteDesk(string uuid, EventRequest r, List<Outbound> outbound)
+	{
+		static EventReply Fail(string error) => new() { Ok = false, Error = error };
+		static EventReply Done(string detail, string? eventId = null) => new() { Ok = true, Detail = detail, EventId = eventId };
+		var racer = _racers.Find(uuid);
+		if (racer == null) return Fail("no account");
+
+		switch (r.Action)
+		{
+			case EventRequest.Link:
+				return LinkDriver(uuid, r.Key, r.Name, outbound) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
+			case EventRequest.Claim:
+			{
+				if (racer.Coordinator) return Done("You are already an event coordinator.");
+				var used = _coordinatorKeys.Redeem(r.Key, uuid);
+				if (used == null) return Fail("that coordinator key does not work - it may be mistyped, already used, or more than 30 days old");
+				bool wasGuest = racer.Guest;
+				_racers.SetCoordinator(uuid, true, used.Lead);
+				if (EventNames.Clean(r.Name) is { } name && wasGuest) _racers.Rename(uuid, name);
+				_log.LogInformation("{Racer} is now {Kind}", Name(uuid), used.Lead ? "a lead coordinator" : "a coordinator");
+				return Done(used.Lead ? "You are a lead event coordinator: you can make events and hand out coordinator keys." : "You are an event coordinator: you can make and run events.");
+			}
+		}
+
+		if (!racer.Coordinator) return Fail("that needs an event coordinator - enter a coordinator key first");
+		bool lead = racer.LeadCoordinator;
+
+		switch (r.Action)
+		{
+			case EventRequest.MakeCoordinatorKey:
+				if (!lead) return Fail("only a lead coordinator hands out coordinator keys");
+				return new EventReply { Ok = true, Key = _coordinatorKeys.Make(r.Lead, uuid), Detail = "Give this key to the person - it works once, for 30 days." };
+			case EventRequest.RemoveCoordinator:
+			{
+				if (!lead) return Fail("only a lead coordinator removes coordinators");
+				if (r.Uuid == null || _racers.Find(r.Uuid) is not { Coordinator: true } who) return Fail("they are not a coordinator");
+				if (r.Uuid == uuid) return Fail("you can't remove yourself");
+				_racers.SetCoordinator(who.Uuid, false, false);
+				_deskSent.Remove(who.Uuid);
+				return Done($"{who.DisplayName} is no longer a coordinator. Their events stay; lead coordinators can still run them.");
+			}
+			case EventRequest.Save:
+				return SaveDeskEvent(uuid, r, outbound, out var savedId) is { } saveProblem ? Fail(saveProblem) : Done("Event saved.", savedId);
+		}
+
+		var ev = _events.Find(r.EventId);
+		if (ev == null || !IsDeskEvent(ev)) return Fail("no such event");
+		if (ev.CoordinatorUuid != uuid && !lead) return Fail("that event is run by another coordinator");
+		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
+
+		switch (r.Action)
+		{
+			case EventRequest.NewEventKey:
+				if (ev.Status == EventStatus.Finished) return Fail("the event is over");
+				ev.EventKey = NewEventKey();
+				_events.Save();
+				return Done($"New key {EventKeys.Format(ev.EventKey)} - the old one no longer works. Drivers already linked stay linked.", ev.Id);
+			case EventRequest.Unlink:
+			{
+				if (started) return Fail("the race has started - mark them DNF instead");
+				var entry = EntryNamed(ev, r.Name);
+				if (entry == null) return Fail("no such driver in the event");
+				if (entry.Uuid.Length == 0) return Fail($"{entry.GivenName} is not linked");
+				UnlinkEntry(ev, entry, outbound);
+				return Done($"{entry.GivenName} unlinked - they can link again with the key.", ev.Id);
+			}
+			case EventRequest.RequestReady:
+			{
+				if (started) return Fail("the race has already started");
+				if (ev.Track == null) return Fail("give the event a course first");
+				if (!ev.Field.Any()) return Fail("no driver has linked yet");
+				var outcome = PrepareEvent(ev.Id);
+				if (!outcome.Ok) return Fail(outcome.Message);
+				int waiting = ev.Entries.Count(e => !e.Withdrawn && e.Uuid.Length == 0);
+				return Done($"Ready check sent to {ev.Field.Count()} driver(s). They mark themselves ready in Co-Driver (Ctrl+F6 or the Ready button)."
+					+ (waiting > 0 ? $" {waiting} not linked yet - they join the ready check when they link." : ""), ev.Id);
+			}
+			case EventRequest.BackToSetup:
+			{
+				if (ev.Status != EventStatus.Live || ev.FirstStartUtc != null) return Fail("only a ready check can go back to setup");
+				EndReadyCheck(ev, outbound);
+				return Done("Back to setup: drivers' apps are no longer in the ready check.", ev.Id);
+			}
+			case EventRequest.Start:
+			{
+				if (ev.Status != EventStatus.Live) return Fail("send the ready check first");
+				var outcome = StartEvent(ev.Id, null);
+				return outcome.Ok ? Done(outcome.Message, ev.Id) : Fail(outcome.Message);
+			}
+			case EventRequest.Finish:
+			{
+				var outcome = FinishEvent(ev.Id);
+				return outcome.Ok ? Done(outcome.Message, ev.Id) : Fail(outcome.Message);
+			}
+			case EventRequest.Dnf:
+			case EventRequest.Penalty:
+			{
+				var entry = EntryNamed(ev, r.Name);
+				if (entry == null || entry.Uuid.Length == 0) return Fail("no such linked driver");
+				var outcome = r.Action == EventRequest.Dnf
+					? RuleOnDriver(ev.Id, entry.Uuid, RacerRaceState.Withdrawn, null, null)
+					: RuleOnDriver(ev.Id, entry.Uuid, null, Math.Clamp(r.Seconds ?? 0, 0, 36000), "coordinator");
+				return outcome.Ok ? Done(outcome.Message, ev.Id) : Fail(outcome.Message);
+			}
+			case EventRequest.Delete:
+			{
+				if (ev.Status == EventStatus.Live && ev.FirstStartUtc != null) return Fail("the race is running - Finish it first");
+				if (ev.Status == EventStatus.Live) EndReadyCheck(ev, outbound);
+				var drivers = ev.Field.Select(e => e.Uuid).ToList();
+				if (ev.LobbyId != null)
+				{
+					foreach (var group in _lobbies.Find(ev.LobbyId)?.Groups() ?? []) _races.Remove(group);
+					_lobbies.Remove(ev.LobbyId);
+					_latest.Remove(ev.LobbyId);
+				}
+				if (!_events.Delete(ev.Id)) return Fail("could not delete it");
+				// The track goes with the event, unless a stored result still names it.
+				if (ev.TrackId is { } track && ev.ResultRaceId == null && MapPackage.TryRemove(track, _maps.CoreRoot, out _)) _maps.ReloadCore();
+				outbound.AddRange(RefreshMembership(drivers));
+				return Done($"{ev.Name} deleted.");
+			}
+		}
+		return Fail("Co-Driver sent an event request this server does not know: " + r.Action);
+	}
+
+	private string LinkedText(string uuid, string? key)
+	{
+		var ev = EventKeys.Normalise(key) is { } k ? _events.List(includeUnpublished: true).FirstOrDefault(e => e.EventKey == k) : null;
+		var entry = ev?.Entries.FirstOrDefault(e => e.Uuid == uuid);
+		return ev == null || entry == null ? "Linked." : $"You are linked to {ev.Name} as {entry.GivenName}.";
+	}
+
+	private static EventEntry? EntryNamed(RaceEvent ev, string? name) =>
+		ev.Entries.FirstOrDefault(e => !e.Withdrawn && EventNames.Same(e.GivenName ?? e.RsiHandle, name));
+
+	/// <summary>Makes or changes a coordinator's event: settings, course (made into its track) and drivers' names.</summary>
+	private string? SaveDeskEvent(string uuid, EventRequest r, List<Outbound> outbound, out string? id)
+	{
+		id = r.EventId;
+		var name = EventNames.Clean(r.Name, 2, 60);
+		if (name == null) return "an event's name is 2 to 60 characters";
+		var names = (r.Names ?? []).Select(n => EventNames.Clean(n)).ToList();
+		if (names.Any(n => n == null)) return "each driver's name is 2 to 32 characters";
+		var clean = names.Cast<string>().ToList();
+		if (clean.Count > MaxDeskEntrants) return $"an event has at most {MaxDeskEntrants} drivers";
+		var twice = clean.GroupBy(n => n.TrimStart('@').Replace(" ", "").ToUpperInvariant()).FirstOrDefault(g => g.Count() > 1);
+		if (twice != null) return $"\"{twice.First()}\" is on the list twice - each driver links with their own name";
+		var racer = _racers.Find(uuid)!;
+
+		RaceEvent ev;
+		if (string.IsNullOrEmpty(r.EventId))
+		{
+			if (r.Course == null) return "a new event needs its course - pick a route";
+			if (_events.List(includeUnpublished: true).Count(e => e.CoordinatorUuid == uuid && e.Status != EventStatus.Finished) >= MaxEventsPerCoordinator)
+				return $"you have {MaxEventsPerCoordinator} events that are not finished - delete some first";
+			ev = _events.Upsert(new RaceEvent
+			{
+				Name = name,
+				Status = EventStatus.Draft, // not on the website until its ready check
+				StartsUtc = Now,
+				CoordinatorUuid = uuid,
+				EventKey = NewEventKey(),
+				Description = "Made in Co-Driver by " + racer.DisplayName
+			});
+		}
+		else
+		{
+			var found = _events.Find(r.EventId);
+			if (found == null || !IsDeskEvent(found)) return "no such event";
+			if (found.CoordinatorUuid != uuid && !racer.LeadCoordinator) return "that event is run by another coordinator";
+			if (found.FirstStartUtc != null || found.Status == EventStatus.Finished) return "the race has started - its settings are fixed";
+			ev = found;
+		}
+		id = ev.Id;
+		bool readyCheck = ev.Status == EventStatus.Live;
+		ev.Name = name;
+		if (r.Format != null) ev.Type = EventFormats.Normalise(r.Format) == EventFormats.Together ? EventType.PointToPoint : EventType.Staggered;
+		if (r.GapSeconds is { } gap) ev.StartGapSeconds = Math.Clamp(gap, 5, 3600);
+		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
+		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
+		if (r.PartyMarkers is { } party) ev.PartyMarkers = party;
+
+		if (r.Course != null)
+		{
+			var trackId = ev.TrackId ?? Guid.NewGuid();
+			var (json, problem) = EventCourseMap.Build(r.Course, trackId, name);
+			if (json == null) return problem;
+			if (ev.TrackId == null && _maps.Find(trackId) != null) return "that track already exists";
+			if (!MapPackage.TryUnpack(MapPackage.Pack(json, new Dictionary<string, byte[]>()), out var content, out problem) || content == null) return problem ?? "the course could not be packed";
+			if (!MapPackage.TryInstall(content, _maps.CoreRoot, out _, out problem)) return problem ?? "the course could not be stored";
+			ev.TrackId = trackId;
+			ev.Course = r.Course;
+			ev.System ??= r.Course.Location;
+			_maps.ReloadCore();
+		}
+		else if (ev.Name != name && ev.Course != null && ev.TrackId is { } renamedTrack)
+		{
+			// Keep the track's name in step with the event's.
+			var (json, _) = EventCourseMap.Build(ev.Course, renamedTrack, name);
+			if (json != null && MapPackage.TryUnpack(MapPackage.Pack(json, new Dictionary<string, byte[]>()), out var content, out _) && content != null
+				&& MapPackage.TryInstall(content, _maps.CoreRoot, out _, out _)) _maps.ReloadCore();
+		}
+
+		if (r.Names != null)
+		{
+			var keep = new List<EventEntry>();
+			var t0 = ev.CreatedUtc == default ? Now : ev.CreatedUtc;
+			for (int i = 0; i < clean.Count; i++)
+			{
+				var entry = ev.Entries.FirstOrDefault(e => !e.Withdrawn && EventNames.Same(e.GivenName ?? e.RsiHandle, clean[i]))
+					?? new EventEntry { RegisteredUtc = t0.AddMilliseconds(i) };
+				entry.GivenName = clean[i];
+				entry.RsiHandle = clean[i];
+				entry.DisplayName = clean[i];
+				entry.StartOrder = i + 1;
+				keep.Add(entry);
+			}
+			foreach (var gone in ev.Entries.Where(e => !keep.Contains(e) && e.Uuid.Length > 0).ToList()) UnlinkEntry(ev, gone, outbound);
+			ev.Entries.Clear();
+			ev.Entries.AddRange(keep);
+		}
+		_events.Save();
+		// In a ready check, the start list follows the change (ready drivers stay ready).
+		if (readyCheck) PrepareEvent(ev.Id);
+		return null;
+	}
+
+	/// <summary>A driver links to an event with its key and the name they gave the coordinator.</summary>
+	private string? LinkDriver(string uuid, string? keyText, string? nameText, List<Outbound> outbound)
+	{
+		var key = EventKeys.Normalise(keyText);
+		if (key == null) return "that is not an event key - it looks like EV-XXXX-XXXX";
+		var ev = DeskEventWithKey(key);
+		if (ev == null) return "no event has that key (the coordinator may have made a new one)";
+		var entry = EntryNamed(ev, nameText);
+		if (entry == null) return $"\"{nameText?.Trim()}\" is not on the list for {ev.Name} - use the name you gave the coordinator";
+		if (entry.Uuid == uuid) return null;
+		if (entry.Uuid.Length > 0) return $"{entry.GivenName} is already linked to someone else - ask the coordinator to unlink it";
+		if (ev.Entries.FirstOrDefault(e => e.Uuid == uuid && !e.Withdrawn) is { } other) return $"you are already linked to {ev.Name} as {other.GivenName}";
+		if (ev.FirstStartUtc != null) return $"{ev.Name} has already started";
+		entry.Uuid = uuid;
+		var lobby = EventLobby(ev);
+		if (!lobby.Has(uuid)) lobby.Members.Add(new LobbyMemberRecord { Uuid = uuid, MayPublish = true, JoinedUtc = Now });
+		_lobbies.Save();
+		_events.Save();
+		outbound.AddRange(RefreshMembership([uuid]));
+		if (ev.Status == EventStatus.Live) PrepareEvent(ev.Id); // joins the ready check under way
+		_log.LogInformation("{Racer} linked to {Event} as {Name}", Name(uuid), ev.Name, entry.GivenName);
+		return null;
+	}
+
+	/// <summary>Someone with no account links with the key (POST /api/event/join): a guest account, already linked.</summary>
+	public EventJoinAnswer GuestLink(string? keyText, string? nameText)
+	{
+		var key = EventKeys.Normalise(keyText);
+		if (key == null) return new EventJoinAnswer { Error = "that is not an event key - it looks like EV-XXXX-XXXX" };
+		var outbound = new List<Outbound>();
+		EventJoinAnswer answer;
+		lock (_gate)
+		{
+			var ev = DeskEventWithKey(key);
+			if (ev == null) return new EventJoinAnswer { Error = "no event has that key (the coordinator may have made a new one)" };
+			var entry = EntryNamed(ev, nameText);
+			if (entry == null) return new EventJoinAnswer { Error = $"\"{nameText?.Trim()}\" is not on the list for {ev.Name} - use the name you gave the coordinator" };
+			if (entry.Uuid.Length > 0) return new EventJoinAnswer { Error = $"{entry.GivenName} is already linked - ask the coordinator to unlink it" };
+			if (ev.FirstStartUtc != null) return new EventJoinAnswer { Error = $"{ev.Name} has already started" };
+			if (_racers.All.Count(x => x.Guest) >= MaxGuests) return new EventJoinAnswer { Error = "this server has too many guests right now - try again later" };
+			var guest = _racers.RegisterGuest(entry.GivenName ?? entry.RsiHandle);
+			var problem = LinkDriver(guest.Racer.Uuid, key, entry.GivenName, outbound);
+			if (problem != null)
+			{
+				_racers.RemoveGuest(guest.Racer.Uuid);
+				return new EventJoinAnswer { Error = problem };
+			}
+			DeskChanged(outbound);
+			answer = new EventJoinAnswer { Ok = true, Pairing = guest.Pairing, Detail = $"You are linked to {ev.Name} as {entry.GivenName}." };
+		}
+		Send(outbound);
+		return answer;
+	}
+
+	/// <summary>Someone with no account becomes a coordinator with a key (POST /api/coordinator/claim): an account, made for them.</summary>
+	public EventJoinAnswer ClaimCoordinator(string? keyText, string? nameText)
+	{
+		var name = EventNames.Clean(nameText);
+		if (name == null) return new EventJoinAnswer { Error = "your name is 2 to 32 characters" };
+		if (CoordinatorKeys.Normalise(keyText) == null) return new EventJoinAnswer { Error = "that is not a coordinator key - it looks like CO-XXXX-XXXX-XXXX" };
+		lock (_gate)
+		{
+			if (!_coordinatorKeys.Usable(keyText))
+				return new EventJoinAnswer { Error = "that coordinator key does not work - it may be mistyped, already used, or more than 30 days old" };
+			var made = _racers.RegisterNamed(name);
+			var used = _coordinatorKeys.Redeem(keyText, made.Racer.Uuid)!;
+			_racers.SetCoordinator(made.Racer.Uuid, true, used.Lead);
+			_log.LogInformation("{Name} became {Kind} with a key", name, used.Lead ? "a lead coordinator" : "a coordinator");
+			return new EventJoinAnswer { Ok = true, Pairing = made.Pairing, Detail = used.Lead ? "You are a lead event coordinator." : "You are an event coordinator." };
+		}
+	}
+
+	private void UnlinkEntry(RaceEvent ev, EventEntry entry, List<Outbound> outbound)
+	{
+		var who = entry.Uuid;
+		entry.Uuid = "";
+		if (ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } lobby)
+		{
+			lobby.Members.RemoveAll(m => m.Uuid == who);
+			lobby.Slots.RemoveAll(s => s.Uuid == who);
+			_lobbies.Save();
+		}
+		_events.Save();
+		outbound.AddRange(RefreshMembership([who]));
+		_deskSent.Remove(who);
+		if (ev.Status == EventStatus.Live && ev.FirstStartUtc == null) PrepareEvent(ev.Id);
+	}
+
+	/// <summary>Ends a ready check: the race groups go, the event is back in setup, drivers stay linked.</summary>
+	private void EndReadyCheck(RaceEvent ev, List<Outbound> outbound)
+	{
+		if (ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } lobby)
+		{
+			foreach (var group in lobby.Groups().ToList())
+			{
+				if (_races.TryGetValue(group, out var race))
+				{
+					race.Reset();
+					outbound.Add(RaceStateMessage(lobby, race));
+				}
+				_races.Remove(group);
+			}
+			lobby.Slots.Clear();
+			_lobbies.Save();
+			outbound.AddRange(RefreshMembership(lobby.Everyone()));
+		}
+		ev.Status = EventStatus.Draft;
+		_events.Save();
+	}
+
+	// ================================================================ what each person is shown
+
+	/// <summary>The desk changed: everyone online is sent theirs again (only if it differs from what they have).</summary>
+	private void DeskChanged(List<Outbound> outbound) => DeskFrames(outbound, force: false);
+
+	private void DeskTick(DateTime now, List<Outbound> outbound)
+	{
+		if (now - _lastDesk < TimeSpan.FromSeconds(1)) return;
+		_lastDesk = now;
+		DeskFrames(outbound, force: false);
+	}
+
+	private void DeskFrames(List<Outbound> outbound, bool force)
+	{
+		foreach (var uuid in _online.Keys.ToList())
+		{
+			var state = DeskFor(uuid);
+			if (state == null)
+			{
+				if (_deskSent.Remove(uuid)) outbound.Add(new Outbound(Topics.EventDesk(uuid), new EventDeskState { ServerUtc = Now }.ToBytes(), Retain: true, Reliable: true));
+				continue;
+			}
+			// Compare without the clock, so an unchanged desk is not sent again.
+			var serverUtc = state.ServerUtc;
+			state.ServerUtc = default;
+			var shape = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(state.ToBytes()));
+			if (!force && _deskSent.TryGetValue(uuid, out var was) && was == shape) continue;
+			_deskSent[uuid] = shape;
+			state.ServerUtc = serverUtc;
+			outbound.Add(new Outbound(Topics.EventDesk(uuid), state.ToBytes(), Retain: true, Reliable: true));
+		}
+	}
+
+	private void DeskPresence(string uuid, List<Outbound> outbound)
+	{
+		_deskSent.Remove(uuid);
+		if (DeskFor(uuid) is { } state) outbound.Add(new Outbound(Topics.EventDesk(uuid), state.ToBytes(), Retain: true, Reliable: true));
+		else outbound.Add(new Outbound(Topics.EventDesk(uuid), new EventDeskState { ServerUtc = Now }.ToBytes(), Retain: true, Reliable: true));
+	}
+
+	/// <summary>This person's desk, or null when they neither run nor are linked to a desk event.</summary>
+	private EventDeskState? DeskFor(string uuid)
+	{
+		var racer = _racers.Find(uuid);
+		if (racer == null) return null;
+		var state = new EventDeskState { IsCoordinator = racer.Coordinator, IsLead = racer.LeadCoordinator, Name = racer.DisplayName, ServerUtc = Now };
+		foreach (var ev in _events.List(includeUnpublished: true))
+		{
+			if (!IsDeskEvent(ev)) continue;
+			bool mine = ev.CoordinatorUuid == uuid;
+			bool recent = ev.Status != EventStatus.Finished || Now - (ev.FirstStartUtc ?? ev.CreatedUtc) < TimeSpan.FromDays(14);
+			if (racer.Coordinator && (mine || racer.LeadCoordinator) && recent) state.Events.Add(DeskEventOf(ev, mine));
+			var entry = ev.Entries.FirstOrDefault(e => e.Uuid == uuid && !e.Withdrawn);
+			if (entry != null && recent)
+			{
+				var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
+				var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+				var slot = lobby?.Slots.FirstOrDefault(s => s.Uuid == uuid);
+				state.Linked.Add(new LinkedEvent
+				{
+					EventId = ev.Id,
+					EventName = ev.Name,
+					Name = entry.GivenName ?? entry.RsiHandle,
+					Format = ev.Type == EventType.PointToPoint ? EventFormats.Together : EventFormats.Staggered,
+					Phase = PhaseOf(ev),
+					Order = slot?.Order ?? list.IndexOf(entry) + 1,
+					Of = slot != null ? lobby!.Slots.Count : list.Count,
+					Coordinator = _racers.Find(ev.CoordinatorUuid)?.DisplayName ?? "",
+					StartUtc = slot?.StartUtc ?? (ev.Type == EventType.PointToPoint ? ev.FirstStartUtc : null)
+				});
+			}
+		}
+		if (racer.LeadCoordinator)
+			state.Coordinators = _racers.All.Where(x => x.Coordinator).OrderByDescending(x => x.LeadCoordinator).ThenBy(x => x.DisplayName)
+				.Select(x => new DeskCoordinator { Uuid = x.Uuid, Name = x.DisplayName, Lead = x.LeadCoordinator, Online = _online.ContainsKey(x.Uuid) }).ToList();
+		if (!racer.Coordinator && state.Linked.Count == 0) return null;
+		return state;
+	}
+
+	private DeskEvent DeskEventOf(RaceEvent ev, bool mine)
+	{
+		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+		var phase = PhaseOf(ev);
+		var result = ev.ResultRaceId == null ? null : _results.Find(ev.ResultRaceId);
+		var desk = new DeskEvent
+		{
+			Id = ev.Id,
+			Name = ev.Name,
+			Key = ev.EventKey == null ? "" : EventKeys.Format(ev.EventKey),
+			Format = ev.Type == EventType.PointToPoint ? EventFormats.Together : EventFormats.Staggered,
+			GapSeconds = ev.StartGapSeconds,
+			CountdownSeconds = ev.CountdownSeconds,
+			SeeEachOther = ev.RacersSeeEachOther,
+			PartyMarkers = ev.PartyMarkers,
+			Phase = phase,
+			Coordinator = _racers.Find(ev.CoordinatorUuid)?.DisplayName ?? "",
+			Mine = mine,
+			Course = ev.Course,
+			TrackName = ev.Track is { } t ? _maps.Find(t)?.Map.Name : null,
+			FirstStartUtc = ev.FirstStartUtc,
+			LastStartUtc = lobby?.Slots.Max(s => s.StartUtc) ?? ev.FirstStartUtc
+		};
+		// The coordinator's order (the list as they wrote it); the start list is the linked drivers in this order.
+		var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
+		for (int i = 0; i < list.Count; i++)
+		{
+			var e = list[i];
+			var row = new DeskEntrant
+			{
+				Name = e.GivenName ?? e.RsiHandle,
+				Order = i + 1,
+				Linked = e.Uuid.Length > 0,
+				Online = e.Uuid.Length > 0 && _online.ContainsKey(e.Uuid),
+				State = e.Uuid.Length > 0 ? "Entered" : "Unlinked",
+				PenaltyMs = e.PenaltyMs
+			};
+			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == e.Uuid && e.Uuid.Length > 0);
+			if (lobby != null && row.Linked && lobby.Has(e.Uuid) && _races.TryGetValue(lobby.GroupFor(e.Uuid), out var race) && race.States.TryGetValue(e.Uuid, out var st))
+			{
+				row.State = st.ToString();
+				row.Phase = race.Phase.ToString();
+				row.StartUtc = lobby.Slots.FirstOrDefault(s => s.Uuid == e.Uuid)?.StartUtc ?? race.StartsUtc ?? race.PlannedStartUtc;
+				var splits = race.Splits.GetValueOrDefault(e.Uuid);
+				row.Gates = splits?.Count ?? 0;
+				row.GateCount = race.Gates.Count;
+				var start = race.StartsUtc;
+				row.ElapsedMs = start is { } s0 && Now > s0 && race.Phase == RacePhase.Running && st == RacerRaceState.Racing ? (long)(Now - s0).TotalMilliseconds
+					: splits is { Count: > 0 } && start is { } s1 && st == RacerRaceState.Finished ? (long)(splits[^1] - s1).TotalMilliseconds : null;
+			}
+			else if (stored != null)
+			{
+				row.State = stored.Outcome.Length > 0 ? stored.Outcome : row.State;
+				row.StartUtc = stored.StartUtc;
+				row.Gates = stored.SplitsMs.Count;
+				row.ElapsedMs = stored.ElapsedMs is { } ms ? ms - stored.PenaltyMs : null;
+			}
+			desk.Entrants.Add(row);
+		}
+		int place = 1;
+		foreach (var row in desk.Entrants.Where(x => x.State == "Finished" && x.ElapsedMs != null).OrderBy(x => x.ElapsedMs + x.PenaltyMs))
+			row.Position = place++;
+		if (phase == EventPhases.Started && ev.Type == EventType.Staggered)
+		{
+			var next = desk.Entrants.Where(x => x.StartUtc > Now && x.State is "Ready" or "Entered").OrderBy(x => x.StartUtc).FirstOrDefault();
+			if (next != null) next.Next = true;
+		}
+		return desk;
+	}
+}

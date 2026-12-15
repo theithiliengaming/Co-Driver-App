@@ -180,7 +180,8 @@ public sealed partial class CoreHub
 		if (_latest.TryGetValue(party.Id, out var latest)) latest.Remove(uuid);
 		outbound.Add(NoPartyMessage(uuid));
 		PartyChanged(party, outbound);
-		if (_racers.Find(uuid)?.Guest == true) _racers.RemoveGuest(uuid);
+		// A guest linked to an event (or in another lobby) keeps their login.
+		if (_racers.Find(uuid)?.Guest == true && !_lobbies.Of(uuid).Any()) _racers.RemoveGuest(uuid);
 	}
 
 	private void EndParty(Lobby party, List<string> everyone, List<Outbound> outbound)
@@ -190,7 +191,7 @@ public sealed partial class CoreHub
 		foreach (var u in everyone)
 		{
 			outbound.Add(NoPartyMessage(u));
-			if (_racers.Find(u)?.Guest == true) _racers.RemoveGuest(u);
+			if (_racers.Find(u)?.Guest == true && !_lobbies.Of(u).Any()) _racers.RemoveGuest(u);
 		}
 	}
 

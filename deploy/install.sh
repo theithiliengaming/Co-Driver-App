@@ -97,6 +97,14 @@ echo " Racers' page (Co-Driver download + how to connect):  https://$HOST/"
 echo " Overlay launcher:  https://$HOST/overlay/"
 echo " Health check:      https://$HOST/api/health   (HTTPS can take a minute the first time)"
 echo
+FIRSTKEY=/opt/uplink-core/data/first-coordinator-key.txt
+for i in $(seq 1 10); do [ -f "$FIRSTKEY" ] && break; sleep 1; done
+if [ -f "$FIRSTKEY" ]; then
+  echo " Your event coordinator key (Co-Driver ▸ Events ▸ Event coordinator ▸ Unlock - works once):"
+  echo "    $(cat "$FIRSTKEY")"
+  echo "    (to see it again later:  sudo cat $FIRSTKEY )"
+  echo
+fi
 echo " Keep these private:"
 echo "  Admin API key  (Wix Secrets Manager ▸ UPLINK_ADMIN_KEY):"
 echo "    $(grep '^Core__AdminApiKey=' /etc/uplink-core.env | cut -d= -f2)"

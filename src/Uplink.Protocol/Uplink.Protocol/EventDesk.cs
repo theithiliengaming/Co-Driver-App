@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Uplink.Protocol;
+
+/// <summary>Short keys read out or pasted between people: no 0, 1, O, I or L, grouped in fours behind a prefix.</summary>
+public static class ShortKeys
+{
+	public static string New(int length)
+	{
+		var chars = new char[length];
+		for (int i = 0; i < length; i++) chars[i] = PartyKeys.Alphabet[RandomNumberGenerator.GetInt32(PartyKeys.Alphabet.Length)];
+		return new string(chars);
+	}
+
+	/// <summary>The bare key from what someone typed (any case, spaces or dashes, with or without the prefix), or null.</summary>
+	public static string? Normalise(string? text, string prefix, int length)
+	{
+		if (string.IsNullOrWhiteSpace(text)) return null;
+		var s = new StringBuilder();
+		foreach (char c in text.Trim().ToUpperInvariant())
+			if (char.IsAsciiLetterOrDigit(c)) s.Append(c);
+		var key = s.ToString();
+		if (key.StartsWith(prefix, StringComparison.Ordinal) && key.Length == length + prefix.Length) key = key[prefix.Length..];
+		return key.Length == length && key.All(c => PartyKeys.Alphabet.Contains(c)) ? key : null;
+	}
+
+	public static string Format(string key, string prefix)
+	{
+		var groups = Enumerable.Range(0, (key.Length + 3) / 4).Select(i => key.Substring(i * 4, Math.Min(4, key.Length - i * 4)));
+		return prefix + "-" + string.Join("-", groups);
+	}
+}
+
+/// <summary>An event's key, handed to its drivers: EV-XXXX-XXXX.</summary>
+public static class EventKeys
+{
+	public const string Prefix = "EV";
+	public const int Length = 8;
+	public static string New() => ShortKeys.New(Length);
+	public static string? Normalise(string? text) => ShortKeys.Normalise(text, Prefix, Length);
+	public static string Format(string key) => ShortKeys.Format(key, Prefix);
+}
+
+/// <summary>A one-time key that makes someone an event coordinator: CO-XXXX-XXXX-XXXX.</summary>
+public static class CoordinatorKeys
+{
+	public const string Prefix = "CO";
+	public const int Length = 12;
+	public static string New() => ShortKeys.New(Length);
+	public static string? Normalise(string? text) => ShortKeys.Normalise(text, Prefix, Length);
+	public static string Format(string key) => ShortKeys.Format(key, Prefix);
+}
+
+public static class EventFormats
+{
+	/// <summary>One driver at a time, a gap apart, each timed from their own start (STANDBY for the next).</summary>
+	public const string Staggered = "staggered";
+	/// <summary>Everyone starts together on one countdown.</summary>
+	public const string Together = "together";
+
+	public static string Normalise(string? text) => string.Equals(text, Together, StringComparison.OrdinalIgnoreCase) ? Together : Staggered;
+}
+
+/// <summary>Where an event stands, as the coordinator sees it.</summary>
+public static class EventPhases
+{
+	/// <summary>Being set up: course, names, key. Drivers can link.</summary>
+	public const string Setup = "setup";
+	/// <summary>Drivers have been asked to mark themselves ready.</summary>
+	public const string ReadyCheck = "ready-check";
+	/// <summary>Start Race was pressed: countdowns and starts are under way.</summary>
+	public const string Started = "started";
+	public const string Finished = "finished";
+}
+
+public static class CoursePointRoles
+{
+	/// <summary>Where drivers line up. Not timed: the clock starts at the start signal.</summary>
+	public const string Start = "start";
+	/// <summary>A locked checkpoint: drivers must pass through it, in order.</summary>
+	public const string Checkpoint = "checkpoint";
+	/// <summary>Shown to drivers as a guide, not required.</summary>
+	public const string Pass = "pass";
+	/// <summary>The finish line: the clock stops here.</summary>
+	public const string Finish = "finish";
+
+	public static readonly IReadOnlyList<string> All = new[] { Start, Checkpoint, Pass, Finish };
+
+	public static string Normalise(string? role) =>
+		All.FirstOrDefault(r => string.Equals(r, role?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Pass;
+}
+
+public sealed class CoursePoint
+{
+	public string Name { get; set; } = "";
+	public string Role { get; set; } = CoursePointRoles.Pass;
+	/// <summary>Position local to the moon or planet, in km (as a map point).</summary>
+	public double X { get; set; }
+	public double Y { get; set; }
+	public double Z { get; set; }
+}
+
+/// <summary>An event's course: a start, locked checkpoints and a finish on one moon or planet. The server makes it into a track.</summary>
+public sealed class EventCourse
+{
+	public const int MaxPoints = 200;
+	public const double MinGateM = 10;
+	public const double MaxGateM = 5000;
+
+	/// <summary>The body's frame and place, copied from the track the route was made on.</summary>
+	public string Container { get; set; } = "";
+	public int ContainerId { get; set; }
+	public string Location { get; set; } = "";
+	public double RangeKm { get; set; } = 320;
+	/// <summary>How wide and tall each checkpoint and the finish are: a driver must pass within this.</summary>
+	public double GateWidthM { get; set; } = 150;
+	public double GateHeightM { get; set; } = 200;
+	/// <summary>The route it came from, for the coordinator's own reference.</summary>
+	public string RouteName { get; set; } = "";
+	public List<CoursePoint> Points { get; set; } = new();
+
+	public int Checkpoints => Points.Count(p => p.Role == CoursePointRoles.Checkpoint);
+
+	/// <summary>What is wrong with the course, or null.</summary>
+	public string? Problem()
+	{
+		if (string.IsNullOrWhiteSpace(Container) || string.IsNullOrWhiteSpace(Location)) return "the course has no moon or planet - make it from a route on a track";
+		if (Points.Count < 2) return "a course needs at least a start and a finish";
+		if (Points.Count > MaxPoints) return $"a course has at most {MaxPoints} points";
+		if (Points.Any(p => !double.IsFinite(p.X) || !double.IsFinite(p.Y) || !double.IsFinite(p.Z) || Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z) < 1)) return "a course point has no position";
+		if (Points[^1].Role != CoursePointRoles.Finish) return "the last point is the finish";
+		if (Points.Count(p => p.Role == CoursePointRoles.Finish) != 1) return "a course has one finish";
+		if (Points.Count(p => p.Role == CoursePointRoles.Start) > 1) return "a course has one start";
+		if (Points.Any(p => p.Role == CoursePointRoles.Start) && Points[0].Role != CoursePointRoles.Start) return "the start is the first point";
+		if (!double.IsFinite(GateWidthM) || !double.IsFinite(GateHeightM) || GateWidthM < MinGateM || GateWidthM > MaxGateM || GateHeightM < MinGateM || GateHeightM > MaxGateM)
+			return $"checkpoints are {MinGateM:0} to {MaxGateM:0} m wide and tall";
+		return null;
+	}
+}
+
+/// <summary>Something asked of the server's event desk: by coordinators (make and run events) or by a driver (link to one).</summary>
+public sealed class EventRequest
+{
+	// anyone
+	/// <summary>Link to an event with its key and the name you gave the coordinator.</summary>
+	public const string Link = "link";
+	/// <summary>Become a coordinator with a coordinator key.</summary>
+	public const string Claim = "claim";
+	// coordinators
+	public const string Save = "save";
+	public const string Delete = "delete";
+	public const string NewEventKey = "eventkey";
+	public const string Unlink = "unlink";
+	/// <summary>Ask every linked driver to mark themselves ready (their apps switch to the event).</summary>
+	public const string RequestReady = "ready";
+	/// <summary>Back to setup from the ready check.</summary>
+	public const string BackToSetup = "setup";
+	public const string Start = "start";
+	public const string Finish = "finish";
+	public const string Dnf = "dnf";
+	public const string Penalty = "penalty";
+	// lead coordinators
+	public const string MakeCoordinatorKey = "coordkey";
+	public const string RemoveCoordinator = "uncoord";
+
+	public string RequestId { get; set; } = "";
+	public string Action { get; set; } = "";
+	public string? EventId { get; set; }
+	public string? Key { get; set; }
+	/// <summary>A name: the event's (save), yours (link, claim), or an entrant's (unlink, dnf, penalty).</summary>
+	public string? Name { get; set; }
+	/// <summary>Save: the drivers' names, in start order.</summary>
+	public List<string>? Names { get; set; }
+	public string? Format { get; set; }
+	public int? GapSeconds { get; set; }
+	public int? CountdownSeconds { get; set; }
+	public bool? SeeEachOther { get; set; }
+	public bool? PartyMarkers { get; set; }
+	/// <summary>Save: the course (null keeps the one the event has).</summary>
+	public EventCourse? Course { get; set; }
+	public double? Seconds { get; set; }
+	public string? Uuid { get; set; }
+	/// <summary>Make a coordinator key that may itself make keys.</summary>
+	public bool Lead { get; set; }
+
+	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
+	public static EventRequest? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventRequest>(bytes);
+}
+
+public sealed class EventReply
+{
+	public string RequestId { get; set; } = "";
+	public bool Ok { get; set; }
+	public string? Error { get; set; }
+	public string? Detail { get; set; }
+	public string? EventId { get; set; }
+	/// <summary>A coordinator key just made (shown once).</summary>
+	public string? Key { get; set; }
+
+	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
+	public static EventReply? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventReply>(bytes);
+}
+
+/// <summary>One driver on the coordinator's board.</summary>
+public sealed class DeskEntrant
+{
+	public string Name { get; set; } = "";
+	public int Order { get; set; }
+	public bool Linked { get; set; }
+	public bool Online { get; set; }
+	/// <summary>Entered, Ready, Racing, Finished, Withdrawn (DNF), DidNotStart...; "Unlinked" before they link.</summary>
+	public string State { get; set; } = "Unlinked";
+	/// <summary>Their start group's phase: Preparing, Armed, CountingDown, Running, Ended.</summary>
+	public string? Phase { get; set; }
+	public DateTime? StartUtc { get; set; }
+	/// <summary>Staggered: the next driver to start.</summary>
+	public bool Next { get; set; }
+	public int Gates { get; set; }
+	public int GateCount { get; set; }
+	public long? ElapsedMs { get; set; }
+	public long PenaltyMs { get; set; }
+	public int? Position { get; set; }
+}
+
+public sealed class DeskEvent
+{
+	public string Id { get; set; } = "";
+	public string Name { get; set; } = "";
+	public string Key { get; set; } = "";
+	public string Format { get; set; } = EventFormats.Staggered;
+	public int GapSeconds { get; set; }
+	public int CountdownSeconds { get; set; }
+	public bool SeeEachOther { get; set; }
+	public bool PartyMarkers { get; set; }
+	public string Phase { get; set; } = EventPhases.Setup;
+	public string Coordinator { get; set; } = "";
+	public bool Mine { get; set; }
+	public EventCourse? Course { get; set; }
+	public string? TrackName { get; set; }
+	public DateTime? FirstStartUtc { get; set; }
+	public DateTime? LastStartUtc { get; set; }
+	public List<DeskEntrant> Entrants { get; set; } = new();
+
+	public int LinkedCount => Entrants.Count(e => e.Linked);
+	public int ReadyCount => Entrants.Count(e => e.State is "Ready" or "Racing" or "Finished");
+}
+
+public sealed class DeskCoordinator
+{
+	public string Uuid { get; set; } = "";
+	public string Name { get; set; } = "";
+	public bool Lead { get; set; }
+	public bool Online { get; set; }
+}
+
+/// <summary>An event this driver is linked to.</summary>
+public sealed class LinkedEvent
+{
+	public string EventId { get; set; } = "";
+	public string EventName { get; set; } = "";
+	public string Name { get; set; } = "";
+	public string Format { get; set; } = EventFormats.Staggered;
+	public string Phase { get; set; } = EventPhases.Setup;
+	public int Order { get; set; }
+	public int Of { get; set; }
+	public string Coordinator { get; set; } = "";
+	public DateTime? StartUtc { get; set; }
+}
+
+/// <summary>What the event desk shows this person: their events to run (coordinators) and the events they are linked to.</summary>
+public sealed class EventDeskState
+{
+	public bool IsCoordinator { get; set; }
+	public bool IsLead { get; set; }
+	public string Name { get; set; } = "";
+	public List<DeskEvent> Events { get; set; } = new();
+	public List<DeskCoordinator> Coordinators { get; set; } = new();
+	public List<LinkedEvent> Linked { get; set; } = new();
+	public DateTime ServerUtc { get; set; }
+
+	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
+	public static EventDeskState? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventDeskState>(bytes);
+}
+
+/// <summary>Link to an event (or become a coordinator) without an account yet: POST /api/event/join or /api/coordinator/claim.</summary>
+public sealed class EventJoinRequest
+{
+	public string Key { get; set; } = "";
+	public string Name { get; set; } = "";
+}
+
+public sealed class EventJoinAnswer
+{
+	public bool Ok { get; set; }
+	public string? Error { get; set; }
+	public string? Pairing { get; set; }
+	public string? Detail { get; set; }
+}
+
+public static class EventNames
+{
+	/// <summary>A driver's or event's name: no control characters, trimmed, inner spaces single; null if outside the length.</summary>
+	public static string? Clean(string? text, int min = 2, int max = 32)
+	{
+		var t = string.Join(" ", new string((text ?? "").Where(c => !char.IsControl(c)).ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+		return t.Length >= min && t.Length <= max ? t : null;
+	}
+
+	/// <summary>Whether a name typed by a driver is the one the coordinator wrote (case, spaces and a leading @ do not matter).</summary>
+	public static bool Same(string? a, string? b)
+	{
+		static string K(string? s) => (Clean(s, 1, 200) ?? "").TrimStart('@').Replace(" ", "").ToUpperInvariant();
+		var ka = K(a);
+		return ka.Length > 0 && ka == K(b);
+	}
+}

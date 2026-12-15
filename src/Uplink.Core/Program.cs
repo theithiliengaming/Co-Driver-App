@@ -28,6 +28,7 @@ builder.Services.AddSingleton<LobbyStore>();
 builder.Services.AddSingleton<MapLibrary>();
 builder.Services.AddSingleton<ResultStore>();
 builder.Services.AddSingleton<EventStore>();
+builder.Services.AddSingleton<CoordinatorKeyStore>();
 builder.Services.AddSingleton<CoreHub>();
 builder.Services.AddSingleton<LiveFeed>();
 builder.Services.AddSingleton<BrokerHost>();

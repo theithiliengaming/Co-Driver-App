@@ -977,6 +977,15 @@ public class App : Application
 					RoutesPreview.ShowParty(classicDesktopStyleApplicationLifetime.MainWindow);
 				}, DispatcherPriority.Background);
 			}
+			if (array.Contains("--events-preview") || array.Contains("--events-driver-preview") || array.Contains("--events-editor-preview"))
+			{
+				bool driverView = array.Contains("--events-driver-preview");
+				bool editorView = array.Contains("--events-editor-preview");
+				Dispatcher.UIThread.Post(() =>
+				{
+					RoutesPreview.ShowEvents(classicDesktopStyleApplicationLifetime.MainWindow, driverView, editorView);
+				}, DispatcherPriority.Background);
+			}
 			if (array.Contains("--navmap-preview"))
 			{
 				Dispatcher.UIThread.Post(() =>

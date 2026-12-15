@@ -675,5 +675,81 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Check(Uplink.Protocol.Topics.Place("abc") == "racer/abc/place", "the place topic is the racer's own");
 }
 
+Console.WriteLine("== event desk: keys, names, courses");
+{
+	var ek = Uplink.Protocol.EventKeys.New();
+	Check(ek.Length == 8 && Uplink.Protocol.EventKeys.Format("7KQ4M2XF") == "EV-7KQ4-M2XF", "event keys are EV-XXXX-XXXX");
+	Check(Uplink.Protocol.EventKeys.Normalise("ev 7kq4-m2xf") == "7KQ4M2XF" && Uplink.Protocol.EventKeys.Normalise("CD-7KQ4-M2XF") == null, "event keys typed loosely; a party key is not an event key");
+	Check(Uplink.Protocol.CoordinatorKeys.Format("ABCDEFGHJKMN") == "CO-ABCD-EFGH-JKMN" && Uplink.Protocol.CoordinatorKeys.Normalise("co-abcd efgh-jkmn") == "ABCDEFGHJKMN", "coordinator keys are CO-XXXX-XXXX-XXXX, typed loosely");
+	Check(Uplink.Protocol.CoordinatorKeys.Normalise("CO-ABCD-EFGH") == null, "a short coordinator key is refused");
+	Check(Uplink.Protocol.EventNames.Same("Kade Ryder", " kade  RYDER ") && Uplink.Protocol.EventNames.Same("@KadeR", "kader") && !Uplink.Protocol.EventNames.Same("Kade", "Kad"), "driver names match whatever the case or spacing");
+	Check(Uplink.Protocol.EventNames.Clean("  Nova   Prime ") == "Nova Prime" && Uplink.Protocol.EventNames.Clean("x") == null, "names are tidied and need 2 characters");
+
+	// A course on Daymar: start, a checkpoint 2 km on, a guide point, the finish 4 km from the start.
+	var up = new Uplink.Contracts.Vec3(126.025172, -149.581469, 221.253344);
+	double r = Math.Sqrt(up.X * up.X + up.Y * up.Y + up.Z * up.Z);
+	var ux = new Uplink.Contracts.Vec3(up.X / r, up.Y / r, up.Z / r);
+	var east = new Uplink.Contracts.Vec3(-ux.Y, ux.X, 0);
+	double el = Math.Sqrt(east.X * east.X + east.Y * east.Y);
+	east = new Uplink.Contracts.Vec3(east.X / el, east.Y / el, 0);
+	Uplink.Protocol.CoursePoint CourseAt(double km, string role, string name) => new() { Name = name, Role = role, X = up.X + east.X * km, Y = up.Y + east.Y * km, Z = up.Z + east.Z * km };
+	var course = new Uplink.Protocol.EventCourse
+	{
+		Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", RangeKm = 320, GateWidthM = 150, GateHeightM = 200, RouteName = "Flats loop",
+		Points = { CourseAt(0, "start", "Shubin"), CourseAt(2, "checkpoint", "Dry lake"), CourseAt(3, "pass", "Rocks"), CourseAt(4, "finish", "Eager Flats") }
+	};
+	Check(course.Problem() == null && course.Checkpoints == 1, "a start, a checkpoint, a guide point and a finish make a course");
+	var trackId = Guid.NewGuid();
+	var (json, why) = Uplink.Core.Events.EventCourseMap.Build(course, trackId, "Flats Sprint");
+	Check(json != null, $"the course becomes a track ({why ?? "ok"})");
+	if (json != null && Uplink.Contracts.MapFile.TryParse(json, "", out var deskMap, out _) && deskMap != null)
+	{
+		var gates = deskMap.Points.Select(Uplink.Contracts.GateGeometry.From).OfType<Uplink.Contracts.GateGeometry>().ToList();
+		Check(deskMap.Id == trackId && deskMap.Name == "Flats Sprint" && deskMap.Points.Length == 4 && gates.Count == 2, "the track: four points, two gates (checkpoint and finish)");
+		Check(deskMap.Points[0].Name.StartsWith("START") && deskMap.Points[1].Name == "CP1 · Dry lake" && deskMap.Points[3].Name.StartsWith("FINISH"), "points are named START, CP1, FINISH for drivers");
+		// Drive the course: every gate is crossed, going the right way.
+		var t = DateTime.UtcNow;
+		Uplink.Contracts.Vec3 Pos(double km) => new(up.X + east.X * km, up.Y + east.Y * km, up.Z + east.Z * km);
+		bool cp = gates[0].Crossed(Pos(1.9), t, Pos(2.1), t.AddSeconds(1)) != null;
+		bool fin = gates[1].Crossed(Pos(3.9), t, Pos(4.1), t.AddSeconds(1)) != null;
+		bool backwards = gates[0].Crossed(Pos(2.1), t, Pos(1.9), t.AddSeconds(1)) != null;
+		bool wide = gates[0].Crossed(Pos(1.9), t, Pos(2.1), t.AddSeconds(1)) is { } c && Math.Abs(c.AcrossM) <= 75;
+		Check(cp && fin && !backwards && wide, $"driving the course crosses the checkpoint and the finish the right way, and not backwards (cp {cp}, finish {fin}, backwards {backwards})");
+	}
+	var noFinish = new Uplink.Protocol.EventCourse { Container = "c", ContainerId = 2, Location = "PU", Points = { CourseAt(0, "start", "a"), CourseAt(1, "checkpoint", "b") } };
+	Check(noFinish.Problem() != null, "a course must end at its finish");
+	var startLate = new Uplink.Protocol.EventCourse { Container = "c", ContainerId = 2, Location = "PU", Points = { CourseAt(0, "checkpoint", "a"), CourseAt(1, "start", "b"), CourseAt(2, "finish", "c") } };
+	Check(startLate.Problem() != null, "the start, if there is one, comes first");
+	var narrow = new Uplink.Protocol.EventCourse { Container = "c", ContainerId = 2, Location = "PU", GateWidthM = 2, Points = { CourseAt(0, "start", "a"), CourseAt(1, "finish", "b") } };
+	Check(narrow.Problem() != null, "checkpoints at least 10 m wide");
+	var req = new Uplink.Protocol.EventRequest { Action = Uplink.Protocol.EventRequest.Save, Name = "Flats Sprint", Names = ["Kade", "Wren"], Course = course };
+	var reqBack = Uplink.Protocol.EventRequest.FromBytes(req.ToBytes());
+	Check(reqBack?.Course?.Points.Count == 4 && reqBack.Names!.Count == 2 && reqBack.Course.Points[1].Role == "checkpoint", "an event request survives the trip over the wire");
+	Check(Uplink.Protocol.Topics.EventRequest("u") == "racer/u/event/req" && Uplink.Protocol.Topics.EventDesk("u") == "racer/u/events", "event desk topics are the person's own");
+}
+
+Console.WriteLine("== event desk: a course from a route");
+{
+	Check(Uplink.Contracts.MapFile.TryRead("maps/daymar/map.json", out var daymarTrack, out var daymarWhy) && daymarTrack != null, $"the Daymar track reads ({daymarWhy ?? "ok"})");
+	var courseRoute = new Uplink.Navigation.RouteLayer { Name = "Flats loop", ForMapId = daymarTrack!.Id, ForMapName = "Daymar", Container = "Stanton2b Daymar" };
+	string[] icons = ["flag", "pin", "rocks", "pin", "flag"];
+	for (int i = 0; i < 5; i++)
+		courseRoute.Points.Add(new Uplink.Navigation.RoutePoint { Id = "p" + i, Name = "Mark " + (i + 1), Icon = icons[i], X = 126.0 + i * 0.5, Y = -149.5, Z = 221.2 });
+	var roles = Uplink.Panel.EventCourseFromRoute.DefaultRoles(courseRoute);
+	Check(roles[0] == "start" && roles[^1] == "finish" && roles[1] == "checkpoint", $"by default: first is the start, last the finish, waypoints between are checkpoints ({string.Join(",", roles)})");
+	Check(Uplink.Navigation.MarkerBrightness.IsObstacle("rocks") ? roles[2] == "pass" : roles[2] == "checkpoint", "obstacles are guide points, not checkpoints");
+	var track = Uplink.Panel.EventCourseFromRoute.TrackFor(courseRoute, [daymarTrack]);
+	Check(track?.Id == daymarTrack.Id, "the course is on the track the route was made on");
+	var (fromRoute, routeWhy) = Uplink.Panel.EventCourseFromRoute.Build(courseRoute, roles, track, 120, 200);
+	Check(fromRoute != null && fromRoute.Container == daymarTrack.Frame.Container && fromRoute.ContainerId == daymarTrack.Frame.ContainerId && fromRoute.Points.Count == 5 && fromRoute.GateWidthM == 120,
+		$"the course carries the body's frame, every point and the gate size ({routeWhy ?? "ok"})");
+	Check(Uplink.Panel.EventCourseFromRoute.Describe(fromRoute).StartsWith("Start · "), $"described: {Uplink.Panel.EventCourseFromRoute.Describe(fromRoute)}");
+	var (noTrack, noTrackWhy) = Uplink.Panel.EventCourseFromRoute.Build(courseRoute, roles, null, 120, 200);
+	Check(noTrack == null && noTrackWhy!.Contains("track"), "without the route's track there is no course, and the coordinator is told why");
+	var oneRole = new List<string>(roles) { };
+	oneRole[^1] = "checkpoint";
+	Check(Uplink.Panel.EventCourseFromRoute.Build(courseRoute, oneRole, track, 120, 200).Course == null, "a course must end at a finish");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

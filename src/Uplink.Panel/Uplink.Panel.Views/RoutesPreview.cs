@@ -548,6 +548,88 @@ public static class RoutesPreview
 		}
 	}
 
+	/// <summary>The Events window with made-up data: a lead coordinator's live board (or, with driver, a driver's view in a ready check).</summary>
+	public static void ShowEvents(Window? owner, bool driver, bool editor = false)
+	{
+		DateTime now = DateTime.UtcNow;
+		EventCourse course = new EventCourse { Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", GateWidthM = 150, RouteName = "Flats loop" };
+		course.Points.Add(new CoursePoint { Name = "Shubin", Role = CoursePointRoles.Start });
+		for (int i = 1; i <= 3; i++) course.Points.Add(new CoursePoint { Name = "CP" + i, Role = CoursePointRoles.Checkpoint });
+		course.Points.Add(new CoursePoint { Name = "Eager Flats", Role = CoursePointRoles.Finish });
+		EventDeskState desk = new EventDeskState { Name = "Ithilien", ServerUtc = now };
+		if (driver)
+		{
+			desk.Linked.Add(new LinkedEvent { EventId = "e1", EventName = "Daymar Flats Sprint", Name = "Nova Prime", Format = EventFormats.Staggered, Phase = EventPhases.ReadyCheck, Order = 3, Of = 6, Coordinator = "Ithilien" });
+		}
+		else
+		{
+			desk.IsCoordinator = true;
+			desk.IsLead = true;
+			DeskEvent live = new DeskEvent
+			{
+				Id = "e1", Name = "Daymar Flats Sprint", Key = "EV-7KQ4-M2XF", Format = EventFormats.Staggered, GapSeconds = 60, CountdownSeconds = 30,
+				Phase = EventPhases.Started, Coordinator = "Ithilien", Mine = true, Course = course, TrackName = "Daymar Flats Sprint", FirstStartUtc = now.AddSeconds(-335)
+			};
+			live.Entrants.Add(new DeskEntrant { Order = 1, Name = "Kade Ryder", Linked = true, Online = true, State = "Finished", Phase = "Ended", StartUtc = now.AddSeconds(-335), Gates = 4, GateCount = 4, ElapsedMs = 312_400, Position = 1 });
+			live.Entrants.Add(new DeskEntrant { Order = 2, Name = "Wren Vale", Linked = true, Online = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000 });
+			live.Entrants.Add(new DeskEntrant { Order = 3, Name = "Nova Prime", Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(25), GateCount = 4, Next = true });
+			live.Entrants.Add(new DeskEntrant { Order = 4, Name = "Mia Thorne", Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
+			live.Entrants.Add(new DeskEntrant { Order = 5, Name = "Ash Calder", Linked = true, Online = false, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(145), GateCount = 4 });
+			live.Entrants.Add(new DeskEntrant { Order = 6, Name = "Jax", Linked = true, Online = true, State = "DidNotStart", Phase = "Ended" });
+			desk.Events.Add(live);
+			DeskEvent setup = new DeskEvent { Id = "e2", Name = "Yela Night Run", Key = "EV-Q9RT-4HXC", Phase = EventPhases.Setup, Coordinator = "Ithilien", Mine = true, Course = course, GapSeconds = 90, CountdownSeconds = 30 };
+			foreach (string n in new[] { "Kade Ryder", "Wren Vale", "Nova Prime", "Mia Thorne", "Rook" }) setup.Entrants.Add(new DeskEntrant { Name = n, Linked = n.Length < 6, State = n.Length < 6 ? "Entered" : "Unlinked" });
+			desk.Events.Add(setup);
+			desk.Events.Add(new DeskEvent { Id = "e3", Name = "Cellin Enduro", Key = "EV-HH2K-PW7N", Phase = EventPhases.ReadyCheck, Coordinator = "Rook", Mine = false, Course = course });
+			desk.Coordinators.Add(new DeskCoordinator { Uuid = "me", Name = "Ithilien", Lead = true, Online = true });
+			desk.Coordinators.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Online = false });
+		}
+		List<RouteLayer> routes = new List<RouteLayer>();
+		RouteLayer flats = new RouteLayer { Name = "Flats loop", ForMapName = "Daymar", Container = "Stanton2b Daymar" };
+		string[] names = { "Shubin SCD-1", "Dry lake", "Boulder field", "Canyon mouth", "Eager Flats" };
+		string[] icons = { "flag", "pin", "rocks", "pin", "flag" };
+		for (int i = 0; i < names.Length; i++) flats.Points.Add(new RoutePoint { Id = "p" + i, Name = names[i], Icon = icons[i], X = 126 + i, Y = -149, Z = 221 });
+		routes.Add(flats);
+		EventsWindow window = new EventsWindow(new PreviewEventDeskSource(desk, routes), driver ? null : "e1")
+		{
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Height = 740.0
+		};
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+		if (editor)
+		{
+			window.ShowNewEvent();
+		}
+	}
+
+	private sealed class PreviewEventDeskSource : IEventDeskSource
+	{
+		public PreviewEventDeskSource(EventDeskState desk, IReadOnlyList<RouteLayer> routes)
+		{
+			Desk = desk;
+			Routes = routes;
+		}
+
+		public EventDeskState? Desk { get; }
+		public bool Connected => true;
+		public bool HasAccount => true;
+		public IReadOnlyList<RouteLayer> Routes { get; }
+		public IReadOnlyList<MapDefinition> Tracks => Array.Empty<MapDefinition>();
+		public event Action? Changed { add { } remove { } }
+		public Task<EventReply> AskAsync(EventRequest request) => Task.FromResult(new EventReply { Ok = true, Detail = "(preview)" });
+		public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
+		public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
+		public Task ConfirmReadyAsync() => Task.CompletedTask;
+	}
+
 	private sealed class PreviewPartySource : IPartySource
 	{
 		private readonly Dictionary<string, double> _km;

@@ -22,13 +22,13 @@ public sealed class BrokerHost : IHostedService
 	private static readonly HashSet<string> RacerPublishes = new(StringComparer.Ordinal)
 	{
 		"hello", "status", "pos", "posgap", "ready", "snapshot/res", "file/res", "runs", "cmd", "ack",
-		"replays/req", "track/req", "arrival", "crew", "radar/req", "map/req", "map/up", "party/req"
+		"replays/req", "track/req", "arrival", "crew", "radar/req", "map/req", "map/up", "party/req", "event/req"
 	};
 
 	/// <summary>Topics the Core handles itself; these are consumed, not forwarded to subscribers.</summary>
 	private static readonly HashSet<string> CoreConsumes = new(StringComparer.Ordinal)
 	{
-		"pos", "posgap", "ready", "cmd", "map/req", "map/up", "replays/req", "track/req", "radar/req", "arrival", "crew", "ack", "party/req"
+		"pos", "posgap", "ready", "cmd", "map/req", "map/up", "replays/req", "track/req", "radar/req", "arrival", "crew", "ack", "party/req", "event/req"
 	};
 
 	private readonly CoreOptions _options;

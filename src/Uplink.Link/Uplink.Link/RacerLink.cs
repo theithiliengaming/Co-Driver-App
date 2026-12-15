@@ -307,6 +307,48 @@ public sealed class RacerLink : IAsyncDisposable
 		}
 	}
 
+	/// <summary>The event desk, as the Core last said: events this person runs (coordinators) and events they are linked to.</summary>
+	public EventDeskState? EventDesk { get; private set; }
+
+	public event Action<EventDeskState>? EventDeskChanged;
+
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<EventReply>> _eventWaiting = new System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<EventReply>>(StringComparer.Ordinal);
+
+	/// <summary>Asks the Core's event desk (link to an event; coordinators make and run events), and waits for its answer.</summary>
+	public async Task<EventReply> EventAsync(EventRequest request, CancellationToken token = default(CancellationToken))
+	{
+		if (!_client.IsConnected)
+		{
+			return new EventReply { Ok = false, Error = "not connected to the server" };
+		}
+		string id = Guid.NewGuid().ToString("N").Substring(0, 12);
+		request.RequestId = id;
+		TaskCompletionSource<EventReply> waiter = new TaskCompletionSource<EventReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_eventWaiting[id] = waiter;
+		try
+		{
+			await _client.PublishBinaryAsync(Topics.EventRequest(Uuid), request.ToBytes(), MqttQualityOfServiceLevel.AtLeastOnce).ConfigureAwait(continueOnCapturedContext: false);
+			using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+			timeout.CancelAfter(LeadReplyTimeout);
+			try
+			{
+				return await waiter.Task.WaitAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			catch (OperationCanceledException)
+			{
+				return new EventReply { Ok = false, Error = $"the server did not answer within {LeadReplyTimeout.TotalSeconds:0} s" };
+			}
+		}
+		catch (Exception ex)
+		{
+			return new EventReply { Ok = false, Error = "could not ask the server: " + ex.Message };
+		}
+		finally
+		{
+			_eventWaiting.TryRemove(id, out TaskCompletionSource<EventReply> _);
+		}
+	}
+
 	public event Action<RacerControl>? ControlReceived;
 
 	public event Action<string, long>? RunServed;
@@ -861,8 +903,10 @@ public sealed class RacerLink : IAsyncDisposable
 
 	private async Task SubscribeAsync()
 	{
-		string[] array = new string[22]
+		string[] array = new string[24]
 		{
+			Topics.EventDesk(Uuid),
+			Topics.EventAck(Uuid),
 			Topics.Control(Uuid),
 			Topics.Place(Uuid),
 			Topics.PartyState(Uuid),
@@ -961,6 +1005,25 @@ public sealed class RacerLink : IAsyncDisposable
 				if (partyReply != null && _partyWaiting.TryRemove(partyReply.RequestId, out TaskCompletionSource<PartyReply> waiting))
 				{
 					waiting.TrySetResult(partyReply);
+				}
+				return;
+			}
+			if (topic == Topics.EventDesk(Uuid))
+			{
+				EventDeskState deskState = EventDeskState.FromBytes(BuffersExtensions.ToArray(in sequence));
+				if (deskState != null)
+				{
+					EventDesk = deskState;
+					EventDeskChanged?.Invoke(deskState);
+				}
+				return;
+			}
+			if (topic == Topics.EventAck(Uuid))
+			{
+				EventReply eventReply = EventReply.FromBytes(BuffersExtensions.ToArray(in sequence));
+				if (eventReply != null && _eventWaiting.TryRemove(eventReply.RequestId, out TaskCompletionSource<EventReply> eventWaiter))
+				{
+					eventWaiter.TrySetResult(eventReply);
 				}
 				return;
 			}

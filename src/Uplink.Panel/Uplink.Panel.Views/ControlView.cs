@@ -1115,6 +1115,13 @@ public class ControlView : UserControl
 		partyButton.Content = "Party…";
 		ToolTip.SetTip(partyButton, "Host or join a party: see your friends on your overlay and Nav Map, with names, roles and colours");
 		partyButton.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(partyButton);
+		Button eventsButton = new Button();
+		children38.Add(eventsButton);
+		eventsButton.Classes.Add("ghost");
+		eventsButton.HorizontalAlignment = HorizontalAlignment.Left;
+		eventsButton.Content = "Events…";
+		ToolTip.SetTip(eventsButton, "Link to an event with its key and your name - or, as an event coordinator, make and run events");
+		eventsButton.Click += (object? _, RoutedEventArgs _) => EventsWindow.Open(eventsButton);
 		TextBlock routeNext = new TextBlock();
 		children38.Add(routeNext);
 		routeNext.FontSize = 12.0;

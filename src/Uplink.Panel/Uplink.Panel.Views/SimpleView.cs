@@ -1256,6 +1256,19 @@ public class SimpleView : UserControl
 		partyButton.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(partyButton);
 		partyRow.Children.Add(partyButton);
 		stackPanel17.Children.Add(partyRow);
+		// Events: link with an event key, or run events as a coordinator.
+		Grid eventsRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0.0, 4.0, 0.0, 0.0) };
+		StackPanel eventsText = new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center };
+		eventsText.Children.Add(new TextBlock { Text = "Events", FontSize = 12.5, FontWeight = FontWeight.DemiBold, Foreground = UiTheme.Brush(4293321950u) });
+		TextBlock eventsLabel = new TextBlock { Text = "link with an event key and your name; coordinators run events here" };
+		eventsLabel.Classes.Add("label");
+		eventsText.Children.Add(eventsLabel);
+		eventsRow.Children.Add(eventsText);
+		Button eventsButton = new Button { Content = "Events…" };
+		Grid.SetColumn(eventsButton, 1);
+		eventsButton.Click += (object? _, RoutedEventArgs _) => EventsWindow.Open(eventsButton);
+		eventsRow.Children.Add(eventsButton);
+		stackPanel17.Children.Add(eventsRow);
 		Controls children60 = stackPanel17.Children;
 		Grid grid39;
 		Grid grid38 = (grid39 = new Grid());

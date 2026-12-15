@@ -1507,6 +1507,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		return RouteTargets.AppliesTo(active, map) ? ("route " + active.Name) : ("route " + active.Name + " is for another track");
 	}
 
+	/// <summary>The tracks this Co-Driver has (for making an event's course from a route).</summary>
+	public IReadOnlyList<MapDefinition> TracksForEvents => _library.MapsFor(Core.RaceGroup);
+
 	public RoutesViewModel CreateRoutesViewModel()
 	{
 		return new RoutesViewModel(Routes, () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map, () => (!_session.TryGetLatest(out PositionSample sample)) ? null : Nav.WithLocal(sample, out bool _), (string what) =>
