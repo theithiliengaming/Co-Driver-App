@@ -141,7 +141,7 @@ public static class WebsiteApi
 		api.MapGet("/broadcast/{eventId}", (string eventId, string? key, BroadcastService feed) =>
 		{
 			var id = eventId == "current" ? feed.Current() : eventId;
-			return id != null && feed.Snapshot(id, feed.IsRealTime(key)) is { } json
+			return id != null && feed.Snapshot(id, feed.IsRealTime(key, id)) is { } json
 				? Results.Content(json, "application/json")
 				: Results.NotFound(new { error = "no such event, or nothing live" });
 		});
@@ -154,8 +154,20 @@ public static class WebsiteApi
 				http.Response.StatusCode = 404;
 				return;
 			}
-			await feed.StreamAsync(id, feed.IsRealTime(key), http.Response, http.RequestAborted);
+			await feed.StreamAsync(id, feed.IsRealTime(key, id), http.Response, http.RequestAborted);
 		});
+
+		// The stream kit: each driver's VDO.Ninja view link, for the cam overlay. Needs the event's stream key (or the overlay key).
+		api.MapGet("/broadcast/{eventId}/cams", (string eventId, string? key, CoreHub hub, BroadcastService feed) =>
+		{
+			var id = eventId == "current" ? feed.Current() : eventId;
+			if (id == null || !feed.IsRealTime(key, id)) return Results.NotFound(new { error = "no such event, or the key does not match" });
+			return hub.Cams(id) is { } cams ? Results.Ok(cams) : Results.NotFound(new { error = "this event has no stream kit" });
+		});
+
+		// A coordinator's download of an event's files (log, trails, verification, results); the token comes from the app.
+		api.MapGet("/event-files/{token}", (string token, CoreHub hub) =>
+			hub.EventFilesZip(token) is { } zip ? Results.File(zip.Zip, "application/zip", zip.FileName) : Results.NotFound(new { error = "that download link has expired - ask for a new one in Co-Driver" }));
 
 		api.MapGet("/live", (CoreHub hub) => Results.Ok(hub.Lobbies
 			.Where(x => hub.PublicLive(x.Lobby.Id, out _))

@@ -1265,9 +1265,13 @@ public class SimpleView : UserControl
 		eventsText.Children.Add(eventsLabel);
 		eventsRow.Children.Add(eventsText);
 		Button eventsButton = new Button { Content = "Events…" };
-		Grid.SetColumn(eventsButton, 1);
 		eventsButton.Click += (object? _, RoutedEventArgs _) => EventsWindow.Open(eventsButton);
-		eventsRow.Children.Add(eventsButton);
+		Button raceControlButton = new Button { Content = "Race Control…", Margin = new Thickness(6.0, 0.0, 0.0, 0.0) };
+		raceControlButton.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (TopLevel.GetTopLevel(raceControlButton) is Window { DataContext: ShellViewModel shell } owner) RaceControlWindow.Open(owner, new ShellEventDeskSource(shell));
+		};
+		eventsRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, [Grid.ColumnProperty] = 1, Children = { eventsButton, raceControlButton } });
 		stackPanel17.Children.Add(eventsRow);
 		Controls children60 = stackPanel17.Children;
 		Grid grid39;

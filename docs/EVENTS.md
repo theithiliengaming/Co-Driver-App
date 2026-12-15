@@ -49,6 +49,36 @@ without one gets one made. A wrong person on a name? *Unlink* frees it.
 3. During the race: *Rulings* sets a time penalty or a DNF. The event ends by itself when everyone is through, or
    *Finish event*. Results are stored and published like a website event's (`/api/events/<id>/results`).
 
+### Race Control
+
+When Co-Driver starts it asks **Racer** or **Race Control** (*Remember my choice* skips it; Settings ▸ APPEARANCE
+brings it back). The Racer side has **Log in to an event** right there (event key + your name). Race Control is a
+big window (also *Race Control…* in the main window):
+
+* **Left:** **Check Server Uplink** (web address, the certificate your login trusts, the live link on 8883, round
+  trip, clock, who you are signed in as); storage used by event files; *Clean up all finished events* (lead).
+* **Middle:** the event desk: events, *+ New event* / *Edit* with the **driver list** (add names, ▲▼ order, ✕,
+  *Load from file…* .txt or .csv, *Shuffle*, *Clear list*; up to 150 drivers; *Save* updates the server), the live
+  board, rulings, and **Marshals** (add other coordinators to an event: they see its board and can set penalties
+  and DNFs, unlink, check courses and download files).
+* **Right**, for the selected event:
+  * **Live map** - the course and every driver, real time.
+  * **Log** - every action (who pressed what) and every checkpoint the server timed, with the crossing point.
+  * **Stream kit** - OBS links for all nine overlays fixed to this event (optionally real time with the event's
+    stream key), the **driver cam scene** (`/overlay/cam.html`: the current driver's VDO.Ninja game feed, full screen,
+    with the lower third), and each driver's VDO.Ninja links. Drivers also see their own *Send my game feed* link.
+  * **Checks & files** - *Check every driver*: each trail against the course (checkpoints timed and closest
+    approach, gaps over 10 s, moves faster than 1000 km/h, distance off the course line) → clean / check;
+    *Download event files…* (one zip: event, full log, trails as CSV, the checks, results); *Remove files from
+    server* once kept (results stay).
+
+**On the racer's game:** the **race panel** (Settings ▸ RACE PANEL) shows the start number, STANDBY, the 3·2·1
+count, GO, the running time, a green **CP1/3 ✓ LOGGED** each time the server times them through a checkpoint, and
+**FINISH ✓ LOGGED** with the time. These come from the server's record (`racer/<uuid>/run`), so what the driver
+sees is what is logged.
+
+**Files on the server:** `data/event-files/<event id>/log.jsonl` and `trails/<driver uuid>.csv`.
+
 *Back to setup* cancels a ready check. An event can be edited until it starts; deleted before it starts or once it
 is finished (its results stay).
 

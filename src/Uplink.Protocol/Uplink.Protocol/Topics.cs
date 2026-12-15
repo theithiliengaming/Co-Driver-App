@@ -63,6 +63,9 @@ public static class Topics
 	/// <summary>Core to app, retained: the event desk (events this person runs, with live boards, and events they are linked to).</summary>
 	public static string EventDesk(string uuid) => "racer/" + uuid + "/events";
 
+	/// <summary>Core to app, retained: the racer's own run - every checkpoint the server has timed them through.</summary>
+	public static string Run(string uuid) => "racer/" + uuid + "/run";
+
 	public static string Ready(string uuid)
 	{
 		return "racer/" + uuid + "/ready";

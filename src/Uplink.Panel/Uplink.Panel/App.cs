@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Avalonia;
@@ -969,6 +970,24 @@ public class App : Application
 			catch (Exception value3)
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
+			}
+			if (!array.Any((string a) => a.EndsWith("-preview", StringComparison.Ordinal)))
+			{
+				Window main = classicDesktopStyleApplicationLifetime.MainWindow;
+				main.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => StartChooserWindow.AtStart(main, shell), DispatcherPriority.Background);
+			}
+			if (array.Contains("--chooser-preview") || array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview") || array.Contains("--racecontrol-kit-preview"))
+			{
+				bool chooser = array.Contains("--chooser-preview");
+				bool control = array.Contains("--racecontrol-preview");
+				bool kit = array.Contains("--racecontrol-kit-preview");
+				Dispatcher.UIThread.Post(() =>
+				{
+					if (chooser) RoutesPreview.ShowChooser(classicDesktopStyleApplicationLifetime.MainWindow);
+					else if (control) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow);
+					else if (kit) RoutesPreview.ShowRaceControl(classicDesktopStyleApplicationLifetime.MainWindow, 2);
+					else RoutesPreview.ShowRaceHud();
+				}, DispatcherPriority.Background);
 			}
 			if (array.Contains("--party-preview"))
 			{

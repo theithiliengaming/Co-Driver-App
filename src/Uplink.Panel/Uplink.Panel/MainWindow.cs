@@ -234,6 +234,43 @@ public class MainWindow : Window
 		SyncNavOverlay();
 		SyncTurn();
 		SyncNavMap();
+		SyncRaceHud();
+	}
+
+	private RaceHudWindow? _raceHud;
+
+	/// <summary>The race panel (Settings ▸ RACE PANEL): start number, STANDBY, 3·2·1·GO, the running time, logged checkpoints.</summary>
+	private void SyncRaceHud()
+	{
+		ShellViewModel shell = Shell;
+		if (shell == null || !IsVisible)
+		{
+			return;
+		}
+		RaceHudSettings settings = RaceHudSettings.Current;
+		GameWindowState game = shell.GameRect;
+		RacerRun? run = shell.Core.IsConnected ? shell.Core.Run : null;
+		DateTime now = DateTime.UtcNow + (run != null && run.ServerUtc != default ? run.ServerUtc - shell.Core.RunReceivedUtc : TimeSpan.Zero);
+		RacePanelView? view = RacePanel.For(run, now, shell.Core.LastStandbyUtc, "Ctrl+" + shell.CurrentSettings.ReadyHotkey);
+		if (!settings.Shown || !game.Found || view == null)
+		{
+			_raceHud?.Hide();
+			return;
+		}
+		if (_raceHud == null)
+		{
+			_raceHud = new RaceHudWindow();
+			_raceHud.Dragged += (int padX, int padY) => RaceHudSettings.Set(RaceHudSettings.Current with { PadX = padX, PadY = padY });
+			_raceHud.Resized += (int by) => RaceHudSettings.Set(RaceHudSettings.Current with { Scale = Math.Round(RaceHudSettings.Current.Scale + by * 0.1, 2) });
+		}
+		_raceHud.SetClickThrough(shell.CurrentSettings.HudClickThrough);
+		_raceHud.SetScale(settings.Scale);
+		_raceHud.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, game.X, game.Y, game.Width, game.Height);
+		if (!_raceHud.IsVisible)
+		{
+			_raceHud.Show(this);
+		}
+		_raceHud.Show(view, now);
 	}
 
 	private NavMapWindow? _navMap;
@@ -486,13 +523,14 @@ public class MainWindow : Window
 		if (shell != null)
 		{
 			shell.RememberWindow(RememberedWindow.Main, WindowMemory.Take(this, shell.PlacementOf(RememberedWindow.Main)));
-			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn && w != _navMap).ToList())
+			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn && w != _navMap && w != _raceHud).ToList())
 			{
 				item.Close();
 			}
 		}
 		_timer.Stop();
 		_navMap?.Close();
+		_raceHud?.Close();
 		_overlay?.Close();
 		_hud?.Close();
 		Shell?.Dispose();

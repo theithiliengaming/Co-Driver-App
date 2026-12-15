@@ -32,6 +32,8 @@ public sealed class Race(string groupId, string lobbyId)
 	public string? MatchName { get; private set; }
 	public HeldMap? Map { get; private set; }
 	public IReadOnlyList<GateGeometry> Gates { get; private set; } = [];
+	/// <summary>The last gate a racer was timed through: who, which (0-based), the crossing, and the two positions it fell between.</summary>
+	public (string Uuid, int Gate, GateCrossing Crossing, Vec3 FromKm, Vec3 ToKm)? LastPass { get; private set; }
 
 	private readonly Dictionary<string, RacerRaceState> _states = new(StringComparer.Ordinal);
 	private readonly HashSet<string> _awaiting = new(StringComparer.Ordinal);
@@ -174,6 +176,7 @@ public sealed class Race(string groupId, string lobbyId)
 
 		_splits[update.Uuid].Add(crossing.Utc);
 		_nextGate[update.Uuid] = index + 1;
+		LastPass = (update.Uuid, index, crossing, previous.Km, here);
 		if (index + 1 >= Gates.Count) _states[update.Uuid] = RacerRaceState.Finished;
 		return true;
 	}

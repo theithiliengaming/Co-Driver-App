@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -30,9 +31,8 @@ namespace Uplink.Panel.Views;
 /// <item>Lead coordinators: hand out coordinator keys to event staff, and remove coordinators.</item>
 /// </list>
 /// </summary>
-public sealed class EventsWindow : Window
+public sealed class EventDeskView : UserControl
 {
-	private static EventsWindow? _open;
 
 	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(170, 230, 228, 222));
 	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
@@ -57,31 +57,20 @@ public sealed class EventsWindow : Window
 	private TimeSpan _serverOffset;
 	private string? _madeKey;
 
-	/// <summary>Opens the Events window (or brings it forward) for the panel's window.</summary>
-	public static void Open(Control from)
-	{
-		if (TopLevel.GetTopLevel(from) is not Window { DataContext: ShellViewModel shell } owner)
-		{
-			return;
-		}
-		if (_open != null && _open.IsVisible)
-		{
-			_open.Activate();
-			return;
-		}
-		_open = new EventsWindow(new ShellEventDeskSource(shell));
-		_open.Closed += (object? _, EventArgs _) => _open = null;
-		_open.Show(owner);
-	}
+	private readonly bool _raceControl;
 
-	public EventsWindow(IEventDeskSource source, string? select = null)
+	/// <summary>The selected event changed (Race Control follows it).</summary>
+	public event Action<DeskEvent?>? SelectedChanged;
+
+	public DeskEvent? SelectedEvent => Selected;
+
+	public IEventDeskSource Source => _source;
+
+	public EventDeskView(IEventDeskSource source, string? select = null, bool raceControl = false)
 	{
 		_source = source;
 		_selectedId = select;
-		Title = "Co-Driver · Events";
-		Width = 860.0;
-		Height = 760.0;
-		MinWidth = 700.0;
+		_raceControl = raceControl;
 		StackPanel body = new StackPanel { Spacing = 10.0, Margin = new Thickness(16.0) };
 		body.Children.Add(_top);
 		body.Children.Add(_eventArea);
@@ -89,16 +78,31 @@ public sealed class EventsWindow : Window
 		body.Children.Add(_staff);
 		body.Children.Add(_status);
 		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-		_source.Changed += OnChanged;
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Redraw(force: false));
-		_tick.Start();
-		Closed += (object? _, EventArgs _) =>
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			_source.Changed += OnChanged;
+			_tick.Start();
+			Redraw(force: true);
+		};
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
 			_tick.Stop();
 			_source.Changed -= OnChanged;
 		};
+	}
+
+	/// <summary>Selects an event (Race Control's list).</summary>
+	public void Select(string? id)
+	{
+		_selectedId = id;
+		_editing = false;
 		Redraw(force: true);
 	}
+
+	private IClipboard? Clipboard => TopLevel.GetTopLevel(this)?.Clipboard;
+
+	private IFocusManager? FocusManager => TopLevel.GetTopLevel(this)?.FocusManager;
 
 	private DateTime Now => DateTime.UtcNow + _serverOffset;
 
@@ -114,11 +118,18 @@ public sealed class EventsWindow : Window
 
 	private DeskEvent? Selected => _source.Desk?.Events.FirstOrDefault(e => e.Id == _selectedId);
 
+	private string? _announced = "";
+
 	/// <summary>Rebuilds what changed. The board's rows refresh every second; the rest only when the desk changes, and not while typing.</summary>
 	private void Redraw(bool force)
 	{
 		EventDeskState? desk = _source.Desk;
 		if (_selectedId == null && desk?.Events.FirstOrDefault(e => e.Phase != EventPhases.Finished) is { } first) _selectedId = first.Id;
+		if (_selectedId != _announced)
+		{
+			_announced = _selectedId;
+			SelectedChanged?.Invoke(Selected);
+		}
 		string shape = Shape(desk);
 		bool typing = FocusManager?.GetFocusedElement() is TextBox or NumericUpDown or ComboBox;
 		if (force || (shape != _drawnShape && !typing))
@@ -131,7 +142,7 @@ public sealed class EventsWindow : Window
 				_top.Children.Add(CoordinatorList(desk));
 			}
 			_lower.Children.Clear();
-			_lower.Children.Add(DriverSection(desk));
+			if (!_raceControl) _lower.Children.Add(DriverSection(desk));
 			if (desk is not { IsCoordinator: true })
 			{
 				_lower.Children.Add(UnlockSection());
@@ -152,7 +163,7 @@ public sealed class EventsWindow : Window
 		s.Append(d.IsCoordinator).Append(d.IsLead).Append('|');
 		foreach (DeskEvent e in d.Events)
 		{
-			s.Append(e.Id).Append(e.Name).Append(e.Key).Append(e.Phase).Append(e.Format).Append(e.GapSeconds).Append(e.CountdownSeconds).Append(e.TrackName).Append(e.Entrants.Count).Append(e.LinkedCount);
+			s.Append(e.Id).Append(e.Role).Append(string.Join(",", e.Staff.Select(m => m.Uuid + m.Online))).Append(e.Name).Append(e.Key).Append(e.Phase).Append(e.Format).Append(e.GapSeconds).Append(e.CountdownSeconds).Append(e.TrackName).Append(e.Entrants.Count).Append(e.LinkedCount);
 			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
 			s.Append(';');
 		}
@@ -354,8 +365,15 @@ public sealed class EventsWindow : Window
 
 		StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
 		TextBlock banner = new TextBlock { FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-		switch (e.Phase)
+		bool marshal = e.Role == DeskRoles.Marshal;
+		newKey.IsVisible = !marshal;
+		switch (marshal ? "marshal" : e.Phase)
 		{
+			case "marshal":
+				banner.Text = $"MARSHAL · {PhaseText(e)} · run by {e.Coordinator}";
+				banner.Foreground = Warn;
+				actions.Children.Add(Note("You can set penalties and DNFs, unlink drivers, check courses and download the files. The coordinator runs the ready check and the start."));
+				break;
 			case EventPhases.Setup:
 			{
 				banner.Text = $"SETUP · {e.LinkedCount} of {e.Entrants.Count} linked";
@@ -412,6 +430,10 @@ public sealed class EventsWindow : Window
 		if (e.Phase == EventPhases.Started || e.Phase == EventPhases.Finished)
 		{
 			box.Children.Add(RulingTools(e));
+		}
+		if (!marshal)
+		{
+			box.Children.Add(MarshalsSection(e));
 		}
 		card.Child = box;
 		_eventArea.Children.Add(card);
@@ -497,6 +519,38 @@ public sealed class EventsWindow : Window
 		if (x.Next) return ("STANDBY · next" + (ready ? "" : " · not ready"), Warn);
 		if (x.StartUtc is { } later && later > now) return (ready ? "Waiting · ready" : "Waiting · not ready", ready ? Dim : Warn);
 		return (ready ? "Ready" : "Entered", Dim);
+	}
+
+	/// <summary>Event staff: coordinators added to this event as marshals.</summary>
+	private Control MarshalsSection(DeskEvent e)
+	{
+		StackPanel box = Section("MARSHALS");
+		foreach (DeskCoordinator m in e.Staff)
+		{
+			string uuid = m.Uuid;
+			box.Children.Add(Row(new Ellipse { Width = 8.0, Height = 8.0, Fill = m.Online ? Good : Dim }, new TextBlock { Text = m.Name, Width = 200.0, FontWeight = FontWeight.SemiBold },
+				Act("Remove", accent: false, async () => await Ask(new EventRequest { Action = EventRequest.Staff, EventId = e.Id, Uuid = uuid, On = false }))));
+		}
+		List<DeskCoordinator> candidates = (_source.Desk?.Coordinators ?? new List<DeskCoordinator>())
+			.Where(c => e.Staff.All(m => m.Uuid != c.Uuid) && c.Name != e.Coordinator).ToList();
+		if (candidates.Count == 0)
+		{
+			box.Children.Add(Note(e.Staff.Count == 0
+				? "No other coordinators yet. Give event staff a coordinator key (EVENT STAFF below, lead coordinators), then add them here."
+				: "Every coordinator is on this event."));
+			return box;
+		}
+		ComboBox pick = new ComboBox { MinWidth = 200.0 };
+		foreach (DeskCoordinator c in candidates) pick.Items.Add(new ComboBoxItem { Content = c.Name + (c.Online ? "" : "  (offline)"), Tag = c.Uuid });
+		pick.SelectedIndex = 0;
+		Button add = new Button { Content = "Add as marshal" };
+		ToolTip.SetTip(add, "Marshals see this event's live board and can set penalties and DNFs, unlink drivers, check courses and download the files.");
+		add.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if ((pick.SelectedItem as ComboBoxItem)?.Tag is string uuid) await Ask(new EventRequest { Action = EventRequest.Staff, EventId = e.Id, Uuid = uuid, On = true });
+		};
+		box.Children.Add(Row(pick, add));
+		return box;
 	}
 
 	private Control RulingTools(DeskEvent e)
@@ -598,18 +652,117 @@ public sealed class EventsWindow : Window
 		box.Children.Add(Row(Label("Gates"), width, Note("m wide - how close to each checkpoint and the finish a driver must pass (200 m tall)")));
 
 		box.Children.Add(new TextBlock { Text = "DRIVERS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
-		TextBox names = new TextBox
+		List<string> roster = e?.Entrants.Select(x => x.Name).ToList() ?? new List<string>();
+		Dictionary<string, bool> linkedNow = e?.Entrants.ToDictionary(x => x.Name, x => x.Linked, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+		StackPanel rosterRows = new StackPanel { Spacing = 2.0 };
+		TextBlock rosterCount = new TextBlock { Foreground = Dim, FontSize = 12.0 };
+		TextBox addName = new TextBox { Width = 260.0, Watermark = "a driver's name, as they gave it to you" };
+		void DrawRoster()
 		{
-			Text = string.Join(Environment.NewLine, e?.Entrants.Select(x => x.Name) ?? Array.Empty<string>()),
-			AcceptsReturn = true,
-			TextWrapping = TextWrapping.NoWrap,
-			Height = 150.0,
-			Width = 420.0,
-			HorizontalAlignment = HorizontalAlignment.Left,
-			Watermark = "One name per line, in start order - the name each driver gave you"
+			rosterRows.Children.Clear();
+			rosterCount.Text = roster.Count == 0 ? "No drivers yet." : $"{roster.Count} driver{(roster.Count == 1 ? "" : "s")} (up to 150) - the order here is the start order.";
+			for (int i = 0; i < roster.Count; i++)
+			{
+				int at = i;
+				TextBox nameBox = new TextBox { Text = roster[i], Width = 260.0, FontSize = 12.0 };
+				nameBox.LostFocus += (object? _, RoutedEventArgs _) =>
+				{
+					string? clean = EventNames.Clean(nameBox.Text);
+					if (clean != null) roster[at] = clean;
+					else nameBox.Text = roster[at];
+				};
+				Button up = new Button { Content = "▲", Padding = new Thickness(6.0, 1.0), IsEnabled = i > 0 };
+				Button down = new Button { Content = "▼", Padding = new Thickness(6.0, 1.0), IsEnabled = i < roster.Count - 1 };
+				Button remove = new Button { Content = "✕", Padding = new Thickness(6.0, 1.0) };
+				ToolTip.SetTip(remove, "Take this driver off the list (if they had linked, they are unlinked when you save).");
+				up.Click += (object? _, RoutedEventArgs _) => { (roster[at - 1], roster[at]) = (roster[at], roster[at - 1]); DrawRoster(); };
+				down.Click += (object? _, RoutedEventArgs _) => { (roster[at + 1], roster[at]) = (roster[at], roster[at + 1]); DrawRoster(); };
+				remove.Click += (object? _, RoutedEventArgs _) => { roster.RemoveAt(at); DrawRoster(); };
+				bool isLinked = linkedNow.TryGetValue(roster[i], out bool l) && l;
+				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, up, down, remove,
+					new TextBlock { Text = isLinked ? "linked" : "", Foreground = Good, FontSize = 11.0 }));
+			}
+		}
+		void AddNames(IEnumerable<string> names, out int added, out int skipped)
+		{
+			added = 0;
+			skipped = 0;
+			foreach (string raw in names)
+			{
+				string? clean = EventNames.Clean(raw);
+				if (clean == null || roster.Any(r => EventNames.Same(r, clean)) || roster.Count >= 150)
+				{
+					if (!string.IsNullOrWhiteSpace(raw)) skipped++;
+					continue;
+				}
+				roster.Add(clean);
+				added++;
+			}
+			DrawRoster();
+		}
+		Button addOne = new Button { Content = "Add" };
+		void AddTyped()
+		{
+			AddNames(new[] { addName.Text ?? "" }, out int added, out _);
+			if (added > 0) addName.Text = "";
+			else Say("That name is empty, too long (32 characters), or already on the list.", bad: true);
+		}
+		addOne.Click += (object? _, RoutedEventArgs _) => AddTyped();
+		addName.KeyDown += (object? _, KeyEventArgs k) =>
+		{
+			if (k.Key == Key.Enter)
+			{
+				AddTyped();
+				k.Handled = true;
+			}
 		};
-		box.Children.Add(names);
-		box.Children.Add(Note("Each driver links with the event key and exactly this name (case and spaces don't matter). The order here is the start order."));
+		Button fromFile = new Button { Content = "Load from file…" };
+		ToolTip.SetTip(fromFile, "A .txt with one name per line, or a .csv (the first column, or a column headed Name, Driver or RSI handle). Names already on the list are skipped.");
+		fromFile.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			TopLevel? top = TopLevel.GetTopLevel(this);
+			if (top == null) return;
+			var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+			{
+				Title = "A list of drivers",
+				AllowMultiple = false,
+				FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Lists") { Patterns = new[] { "*.txt", "*.csv" } } }
+			});
+			if (picked.Count == 0) return;
+			string text;
+			await using (var stream = await picked[0].OpenReadAsync())
+			using (var reader = new System.IO.StreamReader(stream))
+			{
+				text = await reader.ReadToEndAsync();
+			}
+			List<string> names = DriverList.Parse(text);
+			AddNames(names, out int added, out int skipped);
+			Say($"Loaded {added} name(s) from {picked[0].Name}" + (skipped > 0 ? $"; {skipped} skipped (already listed, too long, or over 150)." : "."), bad: false);
+		};
+		Button shuffle = new Button { Content = "Shuffle" };
+		ToolTip.SetTip(shuffle, "A random start order.");
+		shuffle.Click += (object? _, RoutedEventArgs _) =>
+		{
+			List<string> mixed = roster.OrderBy(_ => Random.Shared.Next()).ToList();
+			roster.Clear();
+			roster.AddRange(mixed);
+			DrawRoster();
+		};
+		Button clear = new Button { Content = "Clear list…" };
+		clear.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (roster.Count > 0 && await AreYouSure($"Clear all {roster.Count} drivers from the list? Nothing changes on the server until you press Save; then anyone linked is unlinked."))
+			{
+				roster.Clear();
+				DrawRoster();
+			}
+		};
+		DrawRoster();
+		box.Children.Add(rosterCount);
+		box.Children.Add(rosterRows);
+		box.Children.Add(Row(addName, addOne));
+		box.Children.Add(Row(fromFile, shuffle, clear));
+		box.Children.Add(Note("Each driver links with the event key and exactly their name here (case and spaces don't matter). Press Save to update the event on the server."));
 
 		CheckBox see = new CheckBox { Content = "Drivers see each other on their overlay", IsChecked = e?.SeeEachOther ?? false, IsEnabled = !listOnly };
 		CheckBox party = new CheckBox { Content = "Party markers stay on during the event", IsChecked = e?.PartyMarkers ?? false, IsEnabled = !listOnly };
@@ -617,6 +770,9 @@ public sealed class EventsWindow : Window
 		ToolTip.SetTip(party, "Off (fair racing): friends in a Co-Driver party don't see each other while they race this event.");
 		box.Children.Add(see);
 		box.Children.Add(party);
+		NumericUpDown delay = new NumericUpDown { Minimum = 0, Maximum = 600, Value = e?.BroadcastDelaySeconds ?? 0, Increment = 15, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
+		ToolTip.SetTip(delay, "Stream-sniper protection: public overlays run this far behind. Stream-kit links with the stream key are real time - use them only when OBS delays the stream at least as much.");
+		box.Children.Add(Row(Label("Stream delay"), delay, Note("s behind real time for public overlays")));
 
 		Button save = new Button { Content = fresh ? "Make event" : "Save" };
 		save.Classes.Add("accent");
@@ -639,7 +795,7 @@ public sealed class EventsWindow : Window
 				Say("Pick the route the course comes from.", bad: true);
 				return;
 			}
-			List<string> list = (names.Text ?? "").Split('\n').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+			List<string> list = roster.ToList();
 			EventRequest request = new EventRequest
 			{
 				Action = EventRequest.Save,
@@ -651,6 +807,7 @@ public sealed class EventsWindow : Window
 				CountdownSeconds = (int)(countdown.Value ?? 30),
 				SeeEachOther = see.IsChecked == true,
 				PartyMarkers = party.IsChecked == true,
+				BroadcastDelaySeconds = (int)(delay.Value ?? 0),
 				Course = course
 			};
 			await Busy(async () =>
@@ -758,7 +915,8 @@ public sealed class EventsWindow : Window
 		p.Children.Add(new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap });
 		p.Children.Add(Row(yes, no));
 		dialog.Content = p;
-		await dialog.ShowDialog(this);
+		if (TopLevel.GetTopLevel(this) is Window owner) await dialog.ShowDialog(owner);
+		else return false;
 		return answer;
 	}
 
@@ -837,6 +995,42 @@ public sealed class EventsWindow : Window
 	}
 }
 
+/// <summary>The Events window: the event desk on its own (drivers link; coordinators make and run events).</summary>
+public sealed class EventsWindow : Window
+{
+	private static EventsWindow? _open;
+	private readonly EventDeskView _view;
+
+	/// <summary>Opens the Events window (or brings it forward) for the panel's window.</summary>
+	public static void Open(Control from)
+	{
+		if (TopLevel.GetTopLevel(from) is not Window { DataContext: ShellViewModel shell } owner)
+		{
+			return;
+		}
+		if (_open != null && _open.IsVisible)
+		{
+			_open.Activate();
+			return;
+		}
+		_open = new EventsWindow(new ShellEventDeskSource(shell));
+		_open.Closed += (object? _, EventArgs _) => _open = null;
+		_open.Show(owner);
+	}
+
+	public EventsWindow(IEventDeskSource source, string? select = null)
+	{
+		Title = "Co-Driver · Events";
+		Width = 860.0;
+		Height = 760.0;
+		MinWidth = 700.0;
+		Content = _view = new EventDeskView(source, select);
+	}
+
+	/// <summary>Opens the New event form (the preview uses it).</summary>
+	public void ShowNewEvent() => _view.ShowNewEvent();
+}
+
 /// <summary>What the Events window needs (the real panel, or made-up data for the preview).</summary>
 public interface IEventDeskSource
 {
@@ -851,6 +1045,12 @@ public interface IEventDeskSource
 	Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name);
 	Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name);
 	Task ConfirmReadyAsync();
+	/// <summary>The server's web address (https://…), or null.</summary>
+	string? ServerAddress { get; }
+	/// <summary>Check Server Uplink: each step, passed or not.</summary>
+	Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync();
+	/// <summary>An HTTPS GET on the server (a path like /api/…); null when it fails.</summary>
+	Task<byte[]?> GetAsync(string path);
 }
 
 /// <summary>The real panel behind the Events window.</summary>
@@ -874,4 +1074,77 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 	public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => _shell.Core.LinkEventWithoutAccountAsync(key, name);
 	public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name) => _shell.Core.ClaimCoordinatorWithoutAccountAsync(key, name);
 	public Task ConfirmReadyAsync() => _shell.ConfirmReadyAsync();
+	public string? ServerAddress => _shell.Core.ServerWebAddress;
+
+	private static readonly System.Net.Http.HttpClient Http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+
+	public async Task<byte[]?> GetAsync(string path)
+	{
+		if (ServerAddress is not { } web) return null;
+		try
+		{
+			using var response = await Http.GetAsync(web + path);
+			return response.IsSuccessStatusCode ? await response.Content.ReadAsByteArrayAsync() : null;
+		}
+		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+		{
+			return null;
+		}
+	}
+
+	public async Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync()
+	{
+		var lines = new List<(bool, string)>();
+		string? web = ServerAddress;
+		if (web == null)
+		{
+			lines.Add((false, "No server set up in this Co-Driver - download it from your server's page, or set it on SETUP."));
+			return lines;
+		}
+		lines.Add((true, "Server: " + web));
+		var watch = System.Diagnostics.Stopwatch.StartNew();
+		string? fingerprint = null;
+		try
+		{
+			using var health = await Http.GetAsync(web + "/api/health");
+			long ms = watch.ElapsedMilliseconds;
+			string body = await health.Content.ReadAsStringAsync();
+			lines.Add((health.IsSuccessStatusCode, health.IsSuccessStatusCode ? $"Web (HTTPS): answering in {ms} ms" : $"Web (HTTPS): the server answered {(int)health.StatusCode}"));
+			using var core = await Http.GetAsync(web + "/api/core");
+			using var doc = System.Text.Json.JsonDocument.Parse(await core.Content.ReadAsStringAsync());
+			fingerprint = doc.RootElement.TryGetProperty("fingerprint", out var f) ? f.GetString() : null;
+		}
+		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+		{
+			lines.Add((false, "Web (HTTPS): not reachable - " + ex.Message));
+		}
+		string pairing = _shell.Core.Pairing ?? "";
+		string? pinned = pairing.Split(':') is { Length: 3 } parts ? parts[2] : null;
+		if (fingerprint != null && pinned != null)
+			lines.Add((string.Equals(fingerprint, pinned, StringComparison.OrdinalIgnoreCase), string.Equals(fingerprint, pinned, StringComparison.OrdinalIgnoreCase)
+				? "Certificate: matches the one your login trusts"
+				: "Certificate: DIFFERENT from the one your login trusts - is this the right server?"));
+		if (!HasAccount)
+		{
+			lines.Add((false, "Login: none yet - unlock with a coordinator key, or link to an event"));
+			return lines;
+		}
+		lines.Add((Connected, Connected ? "Live link (MQTT, port 8883): connected" : "Live link (MQTT, port 8883): not connected - check port 8883 isn't blocked"));
+		if (Connected)
+		{
+			watch.Restart();
+			var pong = await AskAsync(new EventRequest { Action = EventRequest.Ping });
+			long rtt = watch.ElapsedMilliseconds;
+			if (pong.Ok && pong.ServerUtc is { } at)
+			{
+				double offset = (at - DateTime.UtcNow.AddMilliseconds(-rtt / 2.0)).TotalSeconds;
+				lines.Add((rtt < 1500, $"Round trip: {rtt} ms"));
+				lines.Add((Math.Abs(offset) < 2, $"Clock: {(Math.Abs(offset) < 0.5 ? "in step with the server" : $"{offset:+0.0;-0.0} s from the server")}"));
+			}
+			else lines.Add((false, "Round trip: no answer - " + (pong.Error ?? "?")));
+			var desk = Desk;
+			lines.Add((desk?.IsCoordinator == true, desk?.IsCoordinator == true ? $"Signed in as {desk.Name} - {(desk.IsLead ? "lead coordinator" : "coordinator")}" : "Signed in, not a coordinator yet - unlock with a coordinator key"));
+		}
+		return lines;
+	}
 }

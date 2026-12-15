@@ -536,6 +536,40 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var deskResult = await http.GetAsync($"api/events/{deskEvent.Id}/results");
 	Check(deskResult.IsSuccessStatusCode, "the result is published like a website event's");
 
+	// Race Control: checkpoint confirmations, the event log, verification, downloads, cameras.
+	var guestRun = await Eventually(() => guest.Run is { Passed.Count: 2 } r ? r : null, "the driver's run with both gates");
+	Check(guestRun.Passed[0].Name.StartsWith("CP1") && guestRun.Passed[1].Finish && guestRun.ElapsedMs > 0 && guestRun.State == "Finished",
+		$"the driver is told each checkpoint the server timed ({string.Join(", ", guestRun.Passed.Select(g => $"{g.Name} {g.SplitMs} ms"))})");
+	lock (guestNotices) Check(guestNotices.Any(n => n.StartsWith("CP1/1 ✓ logged")) && guestNotices.Any(n => n.StartsWith("FINISH ✓ logged")), "the HUD gets \"CP1/1 ✓ logged\" and \"FINISH ✓ logged\"");
+	var deskLogged = lead.EventDesk!.Events.First(e => e.Id == deskEvent.Id);
+	var kinds = deskLogged.Log.Select(l => l.Kind).ToHashSet();
+	Check(new[] { "saved", "linked", "ready-check", "ready", "start", "go", "checkpoint", "finish", "result" }.All(kinds.Contains),
+		$"the event log has every step ({string.Join(" ", deskLogged.Log.Select(l => l.Kind))})");
+	Check(deskLogged.Log.First(l => l.Kind == "start").By == lead.EventDesk.Name && deskLogged.FilesBytes > 0, "the log says who pressed Start race; files are kept on the server");
+	Check(deskLogged.StreamKey is { Length: > 10 } && deskLogged.VdoPassword is { Length: > 5 } && deskLogged.Entrants.All(e => e.StreamId != null), "the event has a stream kit: a stream key and a camera id per driver");
+	Check(guest.EventDesk?.Linked.First(l => l.EventId == deskEvent.Id).PushUrl?.StartsWith("https://vdo.ninja/?push=") == true, "each driver gets their own 'send my game feed' link");
+	var cams = await http.GetAsync($"api/broadcast/{deskEvent.Id}/cams?key={deskLogged.StreamKey}");
+	var camsBody = cams.IsSuccessStatusCode ? await cams.Content.ReadFromJsonAsync<JsonElement>() : default;
+	Check(cams.IsSuccessStatusCode && camsBody.GetProperty("drivers").GetArrayLength() == 2 && camsBody.GetProperty("drivers")[0].GetProperty("view").GetString()!.StartsWith("https://vdo.ninja/?view="),
+		"the cam overlay gets each driver's camera link with the stream key");
+	Check((await http.GetAsync($"api/broadcast/{deskEvent.Id}/cams?key=wrong")).StatusCode == System.Net.HttpStatusCode.NotFound, "without the stream key, no camera links");
+	var deskVerify = await lead.EventAsync(new EventRequest { Action = EventRequest.Verify, EventId = deskEvent.Id });
+	Check(deskVerify.Ok && deskVerify.Checks is { Count: 2 } vc && vc.All(c => c.Checkpoints.All(cp => cp.Logged && cp.ClosestM < 50) && c.Samples > 10),
+		$"each driver's trail is checked against the course ({string.Join("; ", deskVerify.Checks?.Select(c => $"{c.Name} {c.Verdict} {c.Samples} samples {string.Join(" ", c.Notes)}") ?? [])})");
+	var deskPing = await lead.EventAsync(new EventRequest { Action = EventRequest.Ping });
+	Check(deskPing.Ok && deskPing.ServerUtc is { } pingAt && Math.Abs((pingAt - DateTime.UtcNow).TotalSeconds) < 5, "ping: the server answers with its clock");
+	var deskDownload = await lead.EventAsync(new EventRequest { Action = EventRequest.Download, EventId = deskEvent.Id });
+	var zipResponse = await http.GetAsync($"api/event-files/{deskDownload.Key}");
+	var zipNames = new List<string>();
+	if (zipResponse.IsSuccessStatusCode)
+	{
+		using var zip = new System.IO.Compression.ZipArchive(await zipResponse.Content.ReadAsStreamAsync());
+		zipNames = zip.Entries.Select(e => e.FullName).ToList();
+	}
+	Check(new[] { "event.json", "verification.json", "drivers.csv", "results.json", "log.jsonl" }.All(zipNames.Contains) && zipNames.Count(n => n.StartsWith("trails/")) == 2,
+		$"the event's files download as one zip ({string.Join(", ", zipNames)})");
+	Check((await http.GetAsync($"api/event-files/{deskDownload.Key}")).StatusCode == System.Net.HttpStatusCode.NotFound, "a download link works once");
+
 	var deskTheirs = await guest.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });
 	Check(!deskTheirs.Ok, $"a driver cannot delete the event ({deskTheirs.Error})");
 	var deskStaffKey = await lead.EventAsync(new EventRequest { Action = EventRequest.MakeCoordinatorKey });
@@ -544,6 +578,18 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(deskStaff.Ok, $"event staff become coordinators with it ({deskStaff.Detail ?? deskStaff.Error})");
 	await Eventually(() => deskWren.EventDesk is { IsCoordinator: true, IsLead: false } d && d.Events.All(e => e.Id != deskEvent.Id) ? "y" : null, "staff see only their own events");
 	Check(true, "a (non-lead) coordinator sees only their own events");
+	var deskMarshal = await lead.EventAsync(new EventRequest { Action = EventRequest.Staff, EventId = deskEvent.Id, Uuid = deskWren.Uuid, On = true });
+	Check(deskMarshal.Ok, $"the coordinator adds staff to the event as a marshal ({deskMarshal.Detail ?? deskMarshal.Error})");
+	await Eventually(() => deskWren.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { Role: DeskRoles.Marshal } ? "y" : null, "the marshal sees the event");
+	var marshalPenalty = await deskWren.EventAsync(new EventRequest { Action = EventRequest.Penalty, EventId = deskEvent.Id, Name = $"Guest_{suffix}", Seconds = 5 });
+	Check(marshalPenalty.Ok, $"a marshal sets a penalty ({marshalPenalty.Detail ?? marshalPenalty.Error})");
+	var marshalDelete = await deskWren.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });
+	Check(!marshalDelete.Ok, $"a marshal cannot delete the event ({marshalDelete.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == deskEvent.Id).Log.Any(l => l.Kind == "ruling" && l.By == "Wren Vale") == true ? "y" : null, "the log says which marshal ruled");
+	Check(true, "the log records the marshal's penalty under their name");
+	var deskPrune = await lead.EventAsync(new EventRequest { Action = EventRequest.Prune, EventId = deskEvent.Id });
+	Check(deskPrune.Ok, $"the coordinator removes the event's files from the server after downloading ({deskPrune.Detail ?? deskPrune.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == deskEvent.Id).FilesBytes == 0 ? "y" : null, "files removed");
 	var deskRemoved = await lead.EventAsync(new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = deskWren.Uuid });
 	Check(deskRemoved.Ok, $"a lead coordinator removes a coordinator ({deskRemoved.Detail ?? deskRemoved.Error})");
 	var deskDeleted = await lead.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });

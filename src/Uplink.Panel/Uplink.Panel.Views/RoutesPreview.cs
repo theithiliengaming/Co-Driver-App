@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -610,6 +611,88 @@ public static class RoutesPreview
 		}
 	}
 
+	/// <summary>The start screen: Racer (log in to an event) or Race Control.</summary>
+	public static void ShowChooser(Window? owner)
+	{
+		var window = new StartChooserWindow(new PreviewEventDeskSource(new EventDeskState(), new List<RouteLayer>()), owner) { WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(40, 40) };
+		if (owner != null) window.Show(owner); else window.Show();
+	}
+
+	/// <summary>Race Control with the made-up live event, its log and stream kit.</summary>
+	public static void ShowRaceControl(Window? owner, int rightTab = -1)
+	{
+		EventDeskState desk = PreviewDesk(DateTime.UtcNow);
+		var window = new RaceControlWindow(new PreviewEventDeskSource(desk, new List<RouteLayer>()), "e1")
+		{
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Position = new PixelPoint(rightTab >= 0 ? -560 : 0, 0),
+			Width = 1500,
+			Height = 740
+		};
+		if (owner != null) window.Show(owner); else window.Show();
+		if (rightTab >= 0) window.ShowTab(rightTab);
+	}
+
+	/// <summary>Three race panels as the racer sees them: STANDBY, a logged checkpoint, the finish.</summary>
+	public static void ShowRaceHud()
+	{
+		DateTime now = DateTime.UtcNow;
+		RacerRun standby = new RacerRun { EventName = "Daymar Flats Sprint", Phase = "Armed", State = "Ready", StartUtc = now.AddSeconds(42), Order = 3, Of = 6, GateCount = 4 };
+		RacerRun cp = new RacerRun { EventName = "Daymar Flats Sprint", Phase = "Running", State = "Racing", StartUtc = now.AddSeconds(-81.6), Order = 3, Of = 6, GateCount = 4 };
+		cp.Passed.Add(new RunGate { Number = 1, Name = "CP1 · Dry lake", AtUtc = now.AddSeconds(-1), SplitMs = 80_600 });
+		RacerRun fin = new RacerRun { EventName = "Daymar Flats Sprint", Phase = "Running", State = "Finished", StartUtc = now.AddSeconds(-320), GateCount = 4, ElapsedMs = 317_400, PenaltyMs = 5000 };
+		fin.Passed.Add(new RunGate { Number = 4, Name = "FINISH · Eager Flats", AtUtc = now.AddSeconds(-2), SplitMs = 312_400, Finish = true });
+		int y = 40;
+		foreach (RacerRun run in new[] { standby, cp, fin })
+		{
+			RacePanelView? view = RacePanel.For(run, now, DateTime.MinValue);
+			if (view == null) continue;
+			var hud = new RaceHudWindow { Position = new PixelPoint(40, y), WindowStartupLocation = WindowStartupLocation.Manual };
+			hud.Show();
+			hud.Show(view, now.Date.AddMilliseconds(700));
+			y += 175;
+		}
+	}
+
+	private static EventDeskState PreviewDesk(DateTime now)
+	{
+		EventCourse course = new EventCourse { Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", GateWidthM = 150, RouteName = "Flats loop" };
+		course.Points.Add(new CoursePoint { Name = "Shubin", Role = CoursePointRoles.Start });
+		for (int i = 1; i <= 3; i++) course.Points.Add(new CoursePoint { Name = "CP" + i, Role = CoursePointRoles.Checkpoint });
+		course.Points.Add(new CoursePoint { Name = "Eager Flats", Role = CoursePointRoles.Finish });
+		EventDeskState desk = new EventDeskState { Name = "Ithilien", ServerUtc = now, IsCoordinator = true, IsLead = true };
+		DeskEvent live = new DeskEvent
+		{
+			Id = "e1", Name = "Daymar Flats Sprint", Key = "EV-7KQ4-M2XF", Format = EventFormats.Staggered, GapSeconds = 60, CountdownSeconds = 30,
+			Phase = EventPhases.Started, Coordinator = "Ithilien", Mine = true, Course = course, TrackName = "Daymar Flats Sprint", FirstStartUtc = now.AddSeconds(-335),
+			StreamKey = "a1b2c3d4e5f6a7b8c9d0e1f2", VdoPassword = "9f8e7d6c5b", BroadcastDelaySeconds = 60, FilesBytes = 412_000
+		};
+		string[] names = { "Kade Ryder", "Wren Vale", "Nova Prime", "Mia Thorne", "Ash Calder", "Jax" };
+		live.Entrants.Add(new DeskEntrant { Order = 1, Name = names[0], Linked = true, Online = true, State = "Finished", Phase = "Ended", StartUtc = now.AddSeconds(-335), Gates = 4, GateCount = 4, ElapsedMs = 312_400, Position = 1 });
+		live.Entrants.Add(new DeskEntrant { Order = 2, Name = names[1], Linked = true, Online = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000 });
+		live.Entrants.Add(new DeskEntrant { Order = 3, Name = names[2], Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(25), GateCount = 4, Next = true });
+		live.Entrants.Add(new DeskEntrant { Order = 4, Name = names[3], Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
+		live.Entrants.Add(new DeskEntrant { Order = 5, Name = names[4], Linked = true, Online = false, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(145), GateCount = 4 });
+		live.Entrants.Add(new DeskEntrant { Order = 6, Name = names[5], Linked = true, Online = true, State = "DidNotStart", Phase = "Ended" });
+		for (int i = 0; i < live.Entrants.Count; i++) live.Entrants[i].StreamId = "cd" + (1000 + i);
+		live.Staff.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Online = true });
+		live.Log.AddRange(new[]
+		{
+			new EventLogLine { Utc = now.AddSeconds(-400), Kind = "ready-check", Text = "ready check sent to 6 driver(s)", By = "Ithilien" },
+			new EventLogLine { Utc = now.AddSeconds(-360), Kind = "start", Text = "Start race: first start, one every 60 s", By = "Ithilien" },
+			new EventLogLine { Utc = now.AddSeconds(-335), Kind = "go", Text = "started", Driver = names[0], By = "server" },
+			new EventLogLine { Utc = now.AddSeconds(-255), Kind = "checkpoint", Text = "CP1/3 CP1 · Dry lake at 1:20.6", Driver = names[0], By = "server" },
+			new EventLogLine { Utc = now.AddSeconds(-30), Kind = "ruling", Text = "penalty 5 s (cut the canyon)", Driver = names[1], By = "Rook" },
+			new EventLogLine { Utc = now.AddSeconds(-23), Kind = "finish", Text = "FINISH Eager Flats at 5:12.4", Driver = names[0], By = "server" }
+		});
+		desk.Events.Add(live);
+		desk.Events.Add(new DeskEvent { Id = "e2", Name = "Yela Night Run", Key = "EV-Q9RT-4HXC", Phase = EventPhases.Setup, Coordinator = "Ithilien", Mine = true, Course = course });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "me", Name = "Ithilien", Lead = true, Online = true });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Online = true });
+		desk.Coordinators.Add(new DeskCoordinator { Uuid = "s", Name = "Sable", Online = false });
+		return desk;
+	}
+
 	private sealed class PreviewEventDeskSource : IEventDeskSource
 	{
 		public PreviewEventDeskSource(EventDeskState desk, IReadOnlyList<RouteLayer> routes)
@@ -628,6 +711,13 @@ public static class RoutesPreview
 		public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
 		public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
 		public Task ConfirmReadyAsync() => Task.CompletedTask;
+		public string? ServerAddress => "https://164-92-114-108.sslip.io";
+		public Task<byte[]?> GetAsync(string path) => Task.FromResult<byte[]?>(null);
+		public Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync() => Task.FromResult<IReadOnlyList<(bool Ok, string Text)>>(new List<(bool, string)>
+		{
+			(true, "Server: https://164-92-114-108.sslip.io"), (true, "Web (HTTPS): answering in 84 ms"), (true, "Certificate: matches the one your login trusts"),
+			(true, "Live link (MQTT, port 8883): connected"), (true, "Round trip: 61 ms"), (true, "Clock: in step with the server"), (true, "Signed in as Ithilien - lead coordinator")
+		});
 	}
 
 	private sealed class PreviewPartySource : IPartySource

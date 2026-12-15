@@ -312,6 +312,11 @@ public sealed class RacerLink : IAsyncDisposable
 
 	public event Action<EventDeskState>? EventDeskChanged;
 
+	/// <summary>This racer's own run, as the server last said: every checkpoint it has timed them through.</summary>
+	public RacerRun? Run { get; private set; }
+
+	public event Action<RacerRun>? RunChanged;
+
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<EventReply>> _eventWaiting = new System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<EventReply>>(StringComparer.Ordinal);
 
 	/// <summary>Asks the Core's event desk (link to an event; coordinators make and run events), and waits for its answer.</summary>
@@ -903,8 +908,9 @@ public sealed class RacerLink : IAsyncDisposable
 
 	private async Task SubscribeAsync()
 	{
-		string[] array = new string[24]
+		string[] array = new string[25]
 		{
+			Topics.Run(Uuid),
 			Topics.EventDesk(Uuid),
 			Topics.EventAck(Uuid),
 			Topics.Control(Uuid),
@@ -1005,6 +1011,16 @@ public sealed class RacerLink : IAsyncDisposable
 				if (partyReply != null && _partyWaiting.TryRemove(partyReply.RequestId, out TaskCompletionSource<PartyReply> waiting))
 				{
 					waiting.TrySetResult(partyReply);
+				}
+				return;
+			}
+			if (topic == Topics.Run(Uuid))
+			{
+				RacerRun racerRun = RacerRun.FromBytes(BuffersExtensions.ToArray(in sequence));
+				if (racerRun != null)
+				{
+					Run = racerRun;
+					RunChanged?.Invoke(racerRun);
 				}
 				return;
 			}
