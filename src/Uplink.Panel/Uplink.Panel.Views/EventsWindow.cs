@@ -189,7 +189,7 @@ public sealed partial class EventDeskView : UserControl
 			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
 			s.Append(';');
 		}
-		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(';');
+		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(';');
 		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
 		s.Append(d.IsOwner).Append(d.HasOwner);
 		foreach (DeskKey k in d.Keys) s.Append(k.Id).Append(k.Revoked).Append(k.UsedBy).Append(k.Expired);
@@ -271,6 +271,7 @@ public sealed partial class EventDeskView : UserControl
 			});
 			inner.Children.Add(Row(ready, Note("Be at the start (or on your way) - the coordinator sees you ready.")));
 		}
+		if (l.Phase == EventPhases.Started) inner.Children.Add(ReportBox(l));
 		card.Child = inner;
 		return card;
 	}
