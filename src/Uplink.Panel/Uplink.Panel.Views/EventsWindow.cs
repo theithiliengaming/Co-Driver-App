@@ -1,0 +1,871 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Threading;
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Panel.ViewModels;
+using Uplink.Protocol;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// The Events window.
+/// <list type="bullet">
+/// <item>Drivers: link to an event with its key and the name they gave the coordinator; see their start; mark ready.</item>
+/// <item>Coordinators (unlocked with a coordinator key): make an event from one of their routes - start, locked checkpoints,
+/// finish - with the drivers' names; hand out the event key; watch who has linked; send the ready check; Start race; follow
+/// the live board (STANDBY, countdowns, times); DNF, penalties, Finish.</item>
+/// <item>Lead coordinators: hand out coordinator keys to event staff, and remove coordinators.</item>
+/// </list>
+/// </summary>
+public sealed class EventsWindow : Window
+{
+	private static EventsWindow? _open;
+
+	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(170, 230, 228, 222));
+	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
+	private static readonly IBrush Bad = new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107));
+	private static readonly IBrush Warn = new ImmutableSolidColorBrush(Color.FromRgb(255, 214, 102));
+	private static readonly IBrush Accent = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
+	private static readonly IBrush Line = new ImmutableSolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
+
+	private readonly IEventDeskSource _source;
+	private readonly StackPanel _top = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _eventArea = new StackPanel { Spacing = 8.0 };
+	private readonly StackPanel _table = new StackPanel { Spacing = 0.0 };
+	private readonly StackPanel _staff = new StackPanel { Spacing = 6.0 };
+	private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
+	private readonly DispatcherTimer _tick;
+	private string _drawnShape = "";
+	private string? _selectedId;
+	private bool _editing;
+	private bool _busy;
+	private TimeSpan _serverOffset;
+	private string? _madeKey;
+
+	/// <summary>Opens the Events window (or brings it forward) for the panel's window.</summary>
+	public static void Open(Control from)
+	{
+		if (TopLevel.GetTopLevel(from) is not Window { DataContext: ShellViewModel shell } owner)
+		{
+			return;
+		}
+		if (_open != null && _open.IsVisible)
+		{
+			_open.Activate();
+			return;
+		}
+		_open = new EventsWindow(new ShellEventDeskSource(shell));
+		_open.Closed += (object? _, EventArgs _) => _open = null;
+		_open.Show(owner);
+	}
+
+	public EventsWindow(IEventDeskSource source, string? select = null)
+	{
+		_source = source;
+		_selectedId = select;
+		Title = "Co-Driver · Events";
+		Width = 860.0;
+		Height = 760.0;
+		MinWidth = 700.0;
+		StackPanel body = new StackPanel { Spacing = 10.0, Margin = new Thickness(16.0) };
+		body.Children.Add(_top);
+		body.Children.Add(_eventArea);
+		body.Children.Add(_staff);
+		body.Children.Add(_status);
+		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		_source.Changed += OnChanged;
+		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Redraw(force: false));
+		_tick.Start();
+		Closed += (object? _, EventArgs _) =>
+		{
+			_tick.Stop();
+			_source.Changed -= OnChanged;
+		};
+		Redraw(force: true);
+	}
+
+	private DateTime Now => DateTime.UtcNow + _serverOffset;
+
+	private void OnChanged()
+	{
+		if (_source.Desk is { ServerUtc: var at } && at != default)
+		{
+			_serverOffset = at - DateTime.UtcNow;
+			if (Math.Abs(_serverOffset.TotalSeconds) < 0.5) _serverOffset = TimeSpan.Zero;
+		}
+		Redraw(force: false);
+	}
+
+	private DeskEvent? Selected => _source.Desk?.Events.FirstOrDefault(e => e.Id == _selectedId);
+
+	/// <summary>Rebuilds what changed. The board's rows refresh every second; the rest only when the desk changes, and not while typing.</summary>
+	private void Redraw(bool force)
+	{
+		EventDeskState? desk = _source.Desk;
+		if (_selectedId == null && desk?.Events.FirstOrDefault(e => e.Phase != EventPhases.Finished) is { } first) _selectedId = first.Id;
+		string shape = Shape(desk);
+		bool typing = FocusManager?.GetFocusedElement() is TextBox or NumericUpDown or ComboBox;
+		if (force || (shape != _drawnShape && !typing))
+		{
+			_drawnShape = shape;
+			_top.Children.Clear();
+			_top.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 13.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+			if (desk is { IsCoordinator: true })
+			{
+				_top.Children.Add(CoordinatorList(desk));
+			}
+			_top.Children.Add(DriverSection(desk));
+			if (desk is not { IsCoordinator: true })
+			{
+				_top.Children.Add(UnlockSection());
+			}
+			if (!_editing)
+			{
+				DrawEventArea();
+			}
+			DrawStaff(desk);
+		}
+		DrawTable();
+	}
+
+	private static string Shape(EventDeskState? d)
+	{
+		if (d == null) return "none";
+		StringBuilder s = new StringBuilder();
+		s.Append(d.IsCoordinator).Append(d.IsLead).Append('|');
+		foreach (DeskEvent e in d.Events)
+		{
+			s.Append(e.Id).Append(e.Name).Append(e.Key).Append(e.Phase).Append(e.Format).Append(e.GapSeconds).Append(e.CountdownSeconds).Append(e.TrackName).Append(e.Entrants.Count).Append(e.LinkedCount);
+			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
+			s.Append(';');
+		}
+		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(';');
+		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Online);
+		return s.ToString();
+	}
+
+	// ───────────────────────── drivers
+
+	private Control DriverSection(EventDeskState? desk)
+	{
+		StackPanel box = Section(desk is { IsCoordinator: true } ? "AS A DRIVER" : "JOIN AN EVENT");
+		foreach (LinkedEvent l in desk?.Linked ?? new List<LinkedEvent>())
+		{
+			box.Children.Add(LinkedCard(l));
+		}
+		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-XXXX-XXXX", FontFamily = Mono };
+		TextBox name = new TextBox { Width = 200.0, Watermark = "the name you gave the host" };
+		Button link = new Button { Content = "Link" };
+		link.Classes.Add("accent");
+		link.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (EventKeys.Normalise(key.Text) == null)
+			{
+				Say("That is not an event key - it looks like EV-XXXX-XXXX.", bad: true);
+				return;
+			}
+			if (EventNames.Clean(name.Text) == null)
+			{
+				Say("Type the name you gave the event's coordinator when you signed up.", bad: true);
+				return;
+			}
+			if (_source.Connected)
+			{
+				await Ask(new EventRequest { Action = EventRequest.Link, Key = key.Text, Name = name.Text });
+				return;
+			}
+			if (_source.HasAccount)
+			{
+				Say("Co-Driver is not connected to the server yet - wait a moment, or check SETUP.", bad: true);
+				return;
+			}
+			await Busy(async () =>
+			{
+				(bool ok, string message) = await _source.LinkWithoutAccountAsync(key.Text ?? "", name.Text ?? "");
+				Say(message, !ok);
+			});
+		};
+		box.Children.Add(Row(Label("Event key"), key, Note("Your name"), name, link));
+		box.Children.Add(Note("Signed up for an event? The coordinator sends you its key. Enter it with the name you gave them - the server checks they match, and the coordinator sees you linked."
+			+ (_source.HasAccount ? "" : " No Co-Driver login needed: one is made for you.")));
+		return box;
+	}
+
+	private Control LinkedCard(LinkedEvent l)
+	{
+		Border card = Card();
+		StackPanel inner = new StackPanel { Spacing = 4.0 };
+		inner.Children.Add(new TextBlock { Text = l.EventName, FontWeight = FontWeight.Bold, FontSize = 14.0 });
+		string format = l.Format == EventFormats.Together ? "everyone starts together" : "staggered start";
+		inner.Children.Add(Note($"You are \"{l.Name}\" · {format} · run by {l.Coordinator}"));
+		string where = l.Phase switch
+		{
+			EventPhases.Setup => $"Linked. On the list: #{l.Order} of {l.Of}. Wait for the coordinator's ready check.",
+			EventPhases.ReadyCheck => l.Format == EventFormats.Together ? "READY CHECK - mark yourself ready." : $"READY CHECK - you start #{l.Order} of {l.Of}. Mark yourself ready.",
+			EventPhases.Started => l.StartUtc is { } s ? $"Started. Your start: {s.ToLocalTime():HH:mm:ss} (#{l.Order} of {l.Of}) - watch the HUD for STANDBY and your countdown." : "Started - watch the HUD.",
+			_ => "Finished - results are on the server's site."
+		};
+		TextBlock state = new TextBlock { Text = where, TextWrapping = TextWrapping.Wrap, Foreground = l.Phase == EventPhases.ReadyCheck ? Warn : Dim };
+		inner.Children.Add(state);
+		if (l.Phase == EventPhases.ReadyCheck)
+		{
+			Button ready = new Button { Content = "I'm ready" };
+			ready.Classes.Add("accent");
+			ToolTip.SetTip(ready, "Same as your Ready key (Ctrl+F6 by default) - press it once you are at the start.");
+			ready.Click += async (object? _, RoutedEventArgs _) => await Busy(async () =>
+			{
+				await _source.ConfirmReadyAsync();
+				Say("Ready sent.", bad: false);
+			});
+			inner.Children.Add(Row(ready, Note("Be at the start (or on your way) - the coordinator sees you ready.")));
+		}
+		card.Child = inner;
+		return card;
+	}
+
+	private Control UnlockSection()
+	{
+		StackPanel box = Section("EVENT COORDINATOR");
+		TextBox key = new TextBox { Width = 210.0, Watermark = "CO-XXXX-XXXX-XXXX", FontFamily = Mono };
+		TextBox name = new TextBox { Width = 180.0, Watermark = "your name", IsVisible = !_source.HasAccount };
+		Button unlock = new Button { Content = "Unlock" };
+		unlock.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (CoordinatorKeys.Normalise(key.Text) == null)
+			{
+				Say("That is not a coordinator key - it looks like CO-XXXX-XXXX-XXXX.", bad: true);
+				return;
+			}
+			if (_source.Connected)
+			{
+				await Ask(new EventRequest { Action = EventRequest.Claim, Key = key.Text });
+				return;
+			}
+			if (_source.HasAccount)
+			{
+				Say("Co-Driver is not connected to the server yet - wait a moment, or check SETUP.", bad: true);
+				return;
+			}
+			if (EventNames.Clean(name.Text) == null)
+			{
+				Say("Put your name in too (2 to 32 characters).", bad: true);
+				return;
+			}
+			await Busy(async () =>
+			{
+				(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key.Text ?? "", name.Text ?? "");
+				Say(message, !ok);
+			});
+		};
+		box.Children.Add(Row(Label("Coordinator key"), key, name, unlock));
+		box.Children.Add(Note("Running events for Interstellar? Enter the coordinator key you were given (it works once, and stays with this login). The server's first key is in first-coordinator-key.txt in its data folder."));
+		return box;
+	}
+
+	// ───────────────────────── coordinator: the list
+
+	private Control CoordinatorList(EventDeskState desk)
+	{
+		StackPanel box = Section(desk.IsLead ? "YOUR EVENTS · LEAD COORDINATOR" : "YOUR EVENTS · COORDINATOR");
+		if (desk.Events.Count == 0)
+		{
+			box.Children.Add(Note("No events yet. Make one from a route: record or build the course in My routes first (start, checkpoints, finish), then New event."));
+		}
+		WrapPanel list = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach (DeskEvent e in desk.Events)
+		{
+			bool selected = e.Id == _selectedId && !_editing;
+			Button b = new Button { Margin = new Thickness(0.0, 0.0, 8.0, 8.0), Padding = new Thickness(10.0, 6.0) };
+			StackPanel t = new StackPanel { Spacing = 1.0 };
+			t.Children.Add(new TextBlock { Text = e.Name + (e.Mine ? "" : "  · " + e.Coordinator), FontWeight = FontWeight.SemiBold, Foreground = selected ? Accent : Brushes.White });
+			t.Children.Add(new TextBlock { Text = PhaseText(e) + $" · {e.LinkedCount}/{e.Entrants.Count} linked", FontSize = 11.0, Foreground = Dim });
+			b.Content = t;
+			b.Click += (object? _, RoutedEventArgs _) =>
+			{
+				_selectedId = e.Id;
+				_editing = false;
+				Redraw(force: true);
+			};
+			list.Children.Add(b);
+		}
+		Button add = new Button { Content = "+ New event", Margin = new Thickness(0.0, 0.0, 8.0, 8.0) };
+		add.Classes.Add("accent");
+		add.Click += (object? _, RoutedEventArgs _) => OpenEditor(null);
+		list.Children.Add(add);
+		box.Children.Add(list);
+		return box;
+	}
+
+	private static string PhaseText(DeskEvent e) => e.Phase switch
+	{
+		EventPhases.Setup => "setting up",
+		EventPhases.ReadyCheck => $"ready check · {e.ReadyCount} ready",
+		EventPhases.Started => "racing",
+		_ => "finished"
+	};
+
+	// ───────────────────────── coordinator: one event
+
+	private void DrawEventArea()
+	{
+		_eventArea.Children.Clear();
+		DeskEvent? e = Selected;
+		if (e == null || _source.Desk is not { IsCoordinator: true })
+		{
+			return;
+		}
+		Border card = Card();
+		StackPanel box = new StackPanel { Spacing = 8.0 };
+		box.Children.Add(new TextBlock { Text = e.Name.ToUpperInvariant(), FontSize = 15.0, FontWeight = FontWeight.Bold });
+		string format = e.Format == EventFormats.Together ? $"Everyone together · {e.CountdownSeconds} s countdown" : $"Staggered · one every {e.GapSeconds} s · {e.CountdownSeconds} s countdown";
+		box.Children.Add(Note($"{format} · {EventCourseFromRoute.Describe(e.Course)}" + (e.Mine ? "" : $" · run by {e.Coordinator}")));
+
+		TextBlock keyText = new TextBlock { Text = e.Key, FontFamily = Mono, FontSize = 22.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center };
+		Button copy = new Button { Content = "Copy" };
+		copy.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (Clipboard != null)
+			{
+				await Clipboard.SetTextAsync(e.Key);
+				Say("Event key copied - send it to your registered drivers with the name each gave you.", bad: false);
+			}
+		};
+		Button newKey = new Button { Content = "New key", IsEnabled = e.Phase != EventPhases.Finished };
+		ToolTip.SetTip(newKey, "Makes a new key; the old one stops working. Drivers already linked stay linked.");
+		newKey.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.NewEventKey, EventId = e.Id });
+		box.Children.Add(Row(Label("Event key"), keyText, copy, newKey));
+
+		StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		TextBlock banner = new TextBlock { FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+		switch (e.Phase)
+		{
+			case EventPhases.Setup:
+			{
+				banner.Text = $"SETUP · {e.LinkedCount} of {e.Entrants.Count} linked";
+				banner.Foreground = Dim;
+				Button ready = Act("Request ready", accent: true, async () => await Ask(new EventRequest { Action = EventRequest.RequestReady, EventId = e.Id }));
+				ToolTip.SetTip(ready, "Every linked driver's Co-Driver switches to this event and asks them to mark themselves ready.");
+				ready.IsEnabled = e.LinkedCount > 0;
+				actions.Children.Add(ready);
+				actions.Children.Add(Act("Edit", accent: false, () => { OpenEditor(e); return Task.CompletedTask; }));
+				actions.Children.Add(Act("Delete…", accent: false, async () => await Confirm($"Delete {e.Name}? Drivers are unlinked and the course's track is removed.", new EventRequest { Action = EventRequest.Delete, EventId = e.Id })));
+				break;
+			}
+			case EventPhases.ReadyCheck:
+			{
+				bool all = e.ReadyCount == e.LinkedCount && e.LinkedCount > 0;
+				banner.Text = $"READY CHECK · {e.ReadyCount} of {e.LinkedCount} ready" + (e.LinkedCount < e.Entrants.Count ? $" · {e.Entrants.Count - e.LinkedCount} not linked" : "");
+				banner.Foreground = all ? Good : Warn;
+				string startText = e.Format == EventFormats.Together ? "Start race" : "Start race (first driver)";
+				Button start = Act(startText, accent: true, async () =>
+				{
+					if (!all && !await AreYouSure($"{e.LinkedCount - e.ReadyCount} driver(s) are not ready. Start anyway?"
+						+ (e.Format == EventFormats.Together ? " Anyone not ready at the start does not start (DNS)." : " Each can still mark ready until their own start.")))
+					{
+						return;
+					}
+					await Ask(new EventRequest { Action = EventRequest.Start, EventId = e.Id });
+				});
+				ToolTip.SetTip(start, e.Format == EventFormats.Together
+					? $"Everyone gets the {e.CountdownSeconds} s countdown now."
+					: $"Driver #1 gets the {e.CountdownSeconds} s countdown now; each next one starts {e.GapSeconds} s later, with STANDBY before their turn.");
+				actions.Children.Add(start);
+				actions.Children.Add(Act("Edit list", accent: false, () => { OpenEditor(e); return Task.CompletedTask; }));
+				actions.Children.Add(Act("Back to setup", accent: false, async () => await Ask(new EventRequest { Action = EventRequest.BackToSetup, EventId = e.Id })));
+				break;
+			}
+			case EventPhases.Started:
+			{
+				banner.Text = "RACING";
+				banner.Foreground = Accent;
+				actions.Children.Add(Act("Finish event…", accent: false, async () => await Confirm("Finish now? Anyone still on the course becomes DNF; anyone who has not started, DNS. The results are stored.", new EventRequest { Action = EventRequest.Finish, EventId = e.Id })));
+				break;
+			}
+			default:
+				banner.Text = "FINISHED · results stored";
+				banner.Foreground = Good;
+				actions.Children.Add(Act("Delete…", accent: false, async () => await Confirm($"Delete {e.Name} from your list? Its results stay on the server.", new EventRequest { Action = EventRequest.Delete, EventId = e.Id })));
+				break;
+		}
+		box.Children.Add(Row(banner));
+		box.Children.Add(actions);
+		box.Children.Add(TableHeader());
+		if (_table.Parent is Panel previous) previous.Children.Remove(_table);
+		box.Children.Add(_table);
+		if (e.Phase == EventPhases.Started || e.Phase == EventPhases.Finished)
+		{
+			box.Children.Add(RulingTools(e));
+		}
+		card.Child = box;
+		_eventArea.Children.Add(card);
+	}
+
+	private static readonly string Columns = "34,*,130,150,70,100,Auto";
+
+	private static Control TableHeader()
+	{
+		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new Thickness(0.0, 6.0, 0.0, 2.0) };
+		string[] heads = { "#", "DRIVER", "STATUS", "START", "GATES", "TIME", "" };
+		for (int i = 0; i < heads.Length; i++)
+		{
+			Place(g, new TextBlock { Text = heads[i], FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Dim }, i);
+		}
+		return g;
+	}
+
+	/// <summary>The board's rows: rebuilt every second (times and countdowns move).</summary>
+	private void DrawTable()
+	{
+		_table.Children.Clear();
+		DeskEvent? e = Selected;
+		if (e == null || _editing) return;
+		DateTime now = Now;
+		foreach (DeskEntrant x in e.Entrants)
+		{
+			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new Thickness(0.0, 1.0), MinHeight = 28.0 };
+			Border rule = new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0) };
+			Grid.SetColumnSpan(rule, 7);
+			g.Children.Add(rule);
+			Place(g, new TextBlock { Text = x.Order.ToString(CultureInfo.InvariantCulture), Foreground = Dim, VerticalAlignment = VerticalAlignment.Center }, 0);
+			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, VerticalAlignment = VerticalAlignment.Center };
+			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
+			ToolTip.SetTip(dot, x.Online ? "linked, online" : x.Linked ? "linked, Co-Driver not connected" : "not linked yet");
+			who.Children.Add(dot);
+			who.Children.Add(new TextBlock { Text = x.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+			Place(g, who, 1);
+			(string status, IBrush colour) = StatusOf(e, x, now);
+			Place(g, new TextBlock { Text = status, Foreground = colour, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, 2);
+			string start = "";
+			if (x.StartUtc is { } s)
+			{
+				TimeSpan until = s - now;
+				start = s.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) + (until.TotalSeconds > 0 ? "  in " + Clock(until) : "");
+			}
+			Place(g, new TextBlock { Text = start, FontFamily = Mono, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center }, 3);
+			Place(g, new TextBlock { Text = x.GateCount > 0 ? $"{x.Gates}/{x.GateCount}" : "", FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center }, 4);
+			string time = x.ElapsedMs is { } ms ? Elapsed(ms) : "";
+			if (x.PenaltyMs > 0) time += $" +{x.PenaltyMs / 1000.0:0.#}s";
+			Place(g, new TextBlock { Text = time, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center }, 5);
+			if (x.Linked && e.Phase is EventPhases.Setup or EventPhases.ReadyCheck)
+			{
+				Button unlink = new Button { Content = "Unlink", FontSize = 11.0, Padding = new Thickness(6.0, 2.0) };
+				ToolTip.SetTip(unlink, "Frees the name, so the right person can link with it.");
+				unlink.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.Unlink, EventId = e.Id, Name = x.Name });
+				Place(g, unlink, 6);
+			}
+			_table.Children.Add(g);
+		}
+		if (e.Entrants.Count == 0)
+		{
+			_table.Children.Add(Note("No drivers on the list - Edit to add their names."));
+		}
+	}
+
+	private static (string, IBrush) StatusOf(DeskEvent e, DeskEntrant x, DateTime now)
+	{
+		if (!x.Linked) return ("Not linked", Dim);
+		switch (x.State)
+		{
+			case "Finished": return (x.Position is { } p ? $"Finished · P{p}" : "Finished", Good);
+			case "Racing": return ("Racing", Accent);
+			case "Withdrawn": return ("DNF", Bad);
+			case "Dead": return ("Crashed · DNF", Bad);
+			case "Stranded": return ("Stranded", Bad);
+			case "DidNotStart": return ("DNS", Bad);
+		}
+		bool ready = x.State == "Ready";
+		if (e.Phase == EventPhases.Setup) return ("Linked", Good);
+		if (e.Phase == EventPhases.ReadyCheck) return ready ? ("READY", Good) : ("Not ready", Warn);
+		if (x.Phase == "CountingDown" && x.StartUtc is { } s) return ($"Counting down {Math.Max(0, (int)Math.Ceiling((s - now).TotalSeconds))}", Accent);
+		if (x.Next) return ("STANDBY · next" + (ready ? "" : " · not ready"), Warn);
+		if (x.StartUtc is { } later && later > now) return (ready ? "Waiting · ready" : "Waiting · not ready", ready ? Dim : Warn);
+		return (ready ? "Ready" : "Entered", Dim);
+	}
+
+	private Control RulingTools(DeskEvent e)
+	{
+		List<DeskEntrant> linked = e.Entrants.Where(x => x.Linked).ToList();
+		ComboBox who = new ComboBox { MinWidth = 180.0 };
+		foreach (DeskEntrant x in linked) who.Items.Add(new ComboBoxItem { Content = x.Name, Tag = x.Name });
+		if (linked.Count > 0) who.SelectedIndex = 0;
+		NumericUpDown seconds = new NumericUpDown { Minimum = 0, Maximum = 36000, Value = 5, Increment = 1, FormatString = "0.#", Width = 120.0 };
+		string? Chosen() => (who.SelectedItem as ComboBoxItem)?.Tag as string;
+		Button penalty = new Button { Content = "Set penalty" };
+		ToolTip.SetTip(penalty, "Seconds added to their time (replaces any earlier penalty; 0 clears it).");
+		penalty.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (Chosen() is { } n) await Ask(new EventRequest { Action = EventRequest.Penalty, EventId = e.Id, Name = n, Seconds = (double)(seconds.Value ?? 0) });
+		};
+		Button dnf = new Button { Content = "DNF…" };
+		dnf.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (Chosen() is { } n) await Confirm($"Mark {n} as did not finish?", new EventRequest { Action = EventRequest.Dnf, EventId = e.Id, Name = n });
+		};
+		StackPanel box = Section("RULINGS");
+		box.Children.Add(Row(Label("Driver"), who, Note("seconds"), seconds, penalty, dnf));
+		return box;
+	}
+
+	// ───────────────────────── coordinator: make or change an event
+
+	private void OpenEditor(DeskEvent? e)
+	{
+		_editing = true;
+		_eventArea.Children.Clear();
+		_eventArea.Children.Add(Editor(e));
+		Redraw(force: true);
+	}
+
+	private Control Editor(DeskEvent? e)
+	{
+		bool fresh = e == null;
+		bool listOnly = e?.Phase == EventPhases.ReadyCheck;
+		Border card = Card();
+		StackPanel box = new StackPanel { Spacing = 8.0 };
+		box.Children.Add(new TextBlock { Text = fresh ? "NEW EVENT" : "EDIT · " + e!.Name.ToUpperInvariant(), FontSize = 14.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		if (listOnly)
+		{
+			box.Children.Add(Note("The ready check is on: you can change the drivers' list (new names join the ready check when they link; drivers already ready stay ready). For the course and timing, go Back to setup first."));
+		}
+		TextBox name = new TextBox { Text = e?.Name ?? "", Width = 320.0, Watermark = "e.g. Daymar Flats Sprint", IsEnabled = !listOnly };
+		box.Children.Add(Row(Label("Name"), name));
+
+		ComboBox format = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
+		format.Items.Add(new ComboBoxItem { Content = "Staggered - one at a time (STANDBY, then each own countdown)", Tag = EventFormats.Staggered });
+		format.Items.Add(new ComboBoxItem { Content = "Everyone together - one countdown", Tag = EventFormats.Together });
+		format.SelectedIndex = e?.Format == EventFormats.Together ? 1 : 0;
+		box.Children.Add(Row(Label("Start"), format));
+		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
+		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
+		box.Children.Add(Row(Label("Gap"), gap, Note("s between starts (staggered)"), countdown, Note("s countdown")));
+
+		// The course: from one of the coordinator's routes.
+		box.Children.Add(new TextBlock { Text = "COURSE", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
+		ComboBox route = new ComboBox { Width = 420.0, IsEnabled = !listOnly };
+		if (!fresh) route.Items.Add(new ComboBoxItem { Content = "Keep the current course (" + EventCourseFromRoute.Describe(e!.Course) + ")", Tag = null });
+		foreach (RouteLayer r in _source.Routes)
+		{
+			route.Items.Add(new ComboBoxItem { Content = $"{r.Name} · {r.Points.Count} points · {r.ForMapName}", Tag = r });
+		}
+		route.SelectedIndex = route.Items.Count > 0 ? 0 : -1;
+		NumericUpDown width = new NumericUpDown { Minimum = 10, Maximum = 5000, Value = (decimal)(e?.Course?.GateWidthM ?? 150), Increment = 10, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
+		StackPanel points = new StackPanel { Spacing = 2.0 };
+		List<ComboBox> roleBoxes = new List<ComboBox>();
+		void ShowPoints()
+		{
+			points.Children.Clear();
+			roleBoxes.Clear();
+			if ((route.SelectedItem as ComboBoxItem)?.Tag is not RouteLayer r) return;
+			List<string> defaults = EventCourseFromRoute.DefaultRoles(r);
+			for (int i = 0; i < r.Points.Count; i++)
+			{
+				ComboBox role = new ComboBox { Width = 170.0, FontSize = 12.0 };
+				foreach ((string tag, string text) in new[] { (CoursePointRoles.Start, "Start (line up here)"), (CoursePointRoles.Checkpoint, "Checkpoint (locked)"), (CoursePointRoles.Pass, "Guide point"), (CoursePointRoles.Finish, "Finish") })
+					role.Items.Add(new ComboBoxItem { Content = text, Tag = tag });
+				role.SelectedIndex = Array.IndexOf(new[] { CoursePointRoles.Start, CoursePointRoles.Checkpoint, CoursePointRoles.Pass, CoursePointRoles.Finish }, defaults[i]);
+				roleBoxes.Add(role);
+				points.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 24.0, Foreground = Dim }, new TextBlock { Text = r.Points[i].Name, Width = 220.0 }, role));
+			}
+		}
+		route.SelectionChanged += (object? _, SelectionChangedEventArgs _) => ShowPoints();
+		ShowPoints();
+		box.Children.Add(Row(Label("From route"), route));
+		if (_source.Routes.Count == 0)
+		{
+			box.Children.Add(Note("You have no routes yet. Open My routes and record the course: mark the start, each checkpoint and the finish as waypoints."));
+		}
+		box.Children.Add(points);
+		box.Children.Add(Row(Label("Gates"), width, Note("m wide - how close to each checkpoint and the finish a driver must pass (200 m tall)")));
+
+		box.Children.Add(new TextBlock { Text = "DRIVERS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
+		TextBox names = new TextBox
+		{
+			Text = string.Join(Environment.NewLine, e?.Entrants.Select(x => x.Name) ?? Array.Empty<string>()),
+			AcceptsReturn = true,
+			TextWrapping = TextWrapping.NoWrap,
+			Height = 150.0,
+			Width = 420.0,
+			HorizontalAlignment = HorizontalAlignment.Left,
+			Watermark = "One name per line, in start order - the name each driver gave you"
+		};
+		box.Children.Add(names);
+		box.Children.Add(Note("Each driver links with the event key and exactly this name (case and spaces don't matter). The order here is the start order."));
+
+		CheckBox see = new CheckBox { Content = "Drivers see each other on their overlay", IsChecked = e?.SeeEachOther ?? false, IsEnabled = !listOnly };
+		CheckBox party = new CheckBox { Content = "Party markers stay on during the event", IsChecked = e?.PartyMarkers ?? false, IsEnabled = !listOnly };
+		ToolTip.SetTip(see, "Off protects against stream sniping. You always see everyone on your board.");
+		ToolTip.SetTip(party, "Off (fair racing): friends in a Co-Driver party don't see each other while they race this event.");
+		box.Children.Add(see);
+		box.Children.Add(party);
+
+		Button save = new Button { Content = fresh ? "Make event" : "Save" };
+		save.Classes.Add("accent");
+		save.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			EventCourse? course = null;
+			if (!listOnly && (route.SelectedItem as ComboBoxItem)?.Tag is RouteLayer r)
+			{
+				List<string> roles = roleBoxes.Select(b => (b.SelectedItem as ComboBoxItem)?.Tag as string ?? CoursePointRoles.Pass).ToList();
+				(EventCourse? made, string? problem) = EventCourseFromRoute.Build(r, roles, EventCourseFromRoute.TrackFor(r, _source.Tracks), (double)(width.Value ?? 150), 200);
+				if (made == null)
+				{
+					Say("The course: " + problem, bad: true);
+					return;
+				}
+				course = made;
+			}
+			if (fresh && course == null)
+			{
+				Say("Pick the route the course comes from.", bad: true);
+				return;
+			}
+			List<string> list = (names.Text ?? "").Split('\n').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+			EventRequest request = new EventRequest
+			{
+				Action = EventRequest.Save,
+				EventId = e?.Id,
+				Name = name.Text,
+				Names = list,
+				Format = (format.SelectedItem as ComboBoxItem)?.Tag as string,
+				GapSeconds = (int)(gap.Value ?? 60),
+				CountdownSeconds = (int)(countdown.Value ?? 30),
+				SeeEachOther = see.IsChecked == true,
+				PartyMarkers = party.IsChecked == true,
+				Course = course
+			};
+			await Busy(async () =>
+			{
+				EventReply reply = await _source.AskAsync(request);
+				if (reply.Ok)
+				{
+					_selectedId = reply.EventId ?? _selectedId;
+					_editing = false;
+					Say(fresh ? "Event made. Copy its key and send it to your drivers." : "Saved.", bad: false);
+					Redraw(force: true);
+				}
+				else
+				{
+					Say(reply.Error ?? "The server said no.", bad: true);
+				}
+			});
+		};
+		Button cancel = new Button { Content = "Cancel" };
+		cancel.Click += (object? _, RoutedEventArgs _) =>
+		{
+			_editing = false;
+			Redraw(force: true);
+		};
+		box.Children.Add(Row(save, cancel));
+		card.Child = box;
+		return card;
+	}
+
+	// ───────────────────────── lead: event staff
+
+	private void DrawStaff(EventDeskState? desk)
+	{
+		_staff.Children.Clear();
+		if (desk is not { IsLead: true }) return;
+		StackPanel box = Section("EVENT STAFF · COORDINATOR KEYS");
+		CheckBox lead = new CheckBox { Content = "Lead (may hand out keys too)" };
+		Button make = new Button { Content = "Make a coordinator key" };
+		make.Click += async (object? _, RoutedEventArgs _) => await Busy(async () =>
+		{
+			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.MakeCoordinatorKey, Lead = lead.IsChecked == true });
+			if (reply.Ok && reply.Key != null)
+			{
+				_madeKey = reply.Key;
+				Say("Key made - it is shown once. It works once, for 30 days.", bad: false);
+				Redraw(force: true);
+			}
+			else Say(reply.Error ?? "The server said no.", bad: true);
+		});
+		box.Children.Add(Row(make, lead));
+		if (_madeKey != null)
+		{
+			string shown = _madeKey;
+			Button copy = new Button { Content = "Copy" };
+			copy.Click += async (object? _, RoutedEventArgs _) =>
+			{
+				if (Clipboard != null)
+				{
+					await Clipboard.SetTextAsync(shown);
+					Say("Coordinator key copied - send it privately.", bad: false);
+				}
+			};
+			box.Children.Add(Row(new TextBlock { Text = shown, FontFamily = Mono, FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy));
+		}
+		foreach (DeskCoordinator c in desk.Coordinators)
+		{
+			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = c.Online ? Good : Dim };
+			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name, Width = 220.0, FontWeight = FontWeight.SemiBold }, Note(c.Lead ? "lead coordinator" : "coordinator") };
+			if (c.Name != desk.Name)
+			{
+				string uuid = c.Uuid;
+				row.Add(Act("Remove…", accent: false, async () => await Confirm($"Remove {c.Name} as a coordinator? Their events stay; you can still run them.", new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = uuid })));
+			}
+			box.Children.Add(Row(row.ToArray()));
+		}
+		_staff.Children.Add(box);
+	}
+
+	// ───────────────────────── helpers
+
+	private async Task Ask(EventRequest request)
+	{
+		await Busy(async () =>
+		{
+			EventReply reply = await _source.AskAsync(request);
+			Say(reply.Ok ? (reply.Detail ?? "Done.") : (reply.Error ?? "The server said no."), !reply.Ok);
+		});
+	}
+
+	private async Task Confirm(string question, EventRequest request)
+	{
+		if (await AreYouSure(question)) await Ask(request);
+	}
+
+	private async Task<bool> AreYouSure(string question)
+	{
+		Window dialog = new Window { Title = "Co-Driver", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		bool answer = false;
+		Button yes = new Button { Content = "Yes" };
+		yes.Classes.Add("accent");
+		Button no = new Button { Content = "No" };
+		yes.Click += (object? _, RoutedEventArgs _) => { answer = true; dialog.Close(); };
+		no.Click += (object? _, RoutedEventArgs _) => dialog.Close();
+		StackPanel p = new StackPanel { Margin = new Thickness(16.0), Spacing = 12.0 };
+		p.Children.Add(new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(Row(yes, no));
+		dialog.Content = p;
+		await dialog.ShowDialog(this);
+		return answer;
+	}
+
+	private async Task Busy(Func<Task> work)
+	{
+		if (_busy) return;
+		_busy = true;
+		try
+		{
+			Say("…", bad: false);
+			await work();
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	private void Say(string text, bool bad)
+	{
+		_status.Text = text;
+		_status.Foreground = bad ? Bad : Dim;
+	}
+
+	private Button Act(string text, bool accent, Func<Task> work)
+	{
+		Button b = new Button { Content = text };
+		if (accent) b.Classes.Add("accent");
+		b.Click += async (object? _, RoutedEventArgs _) => await work();
+		return b;
+	}
+
+	private static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : t.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+
+	private static string Elapsed(long ms)
+	{
+		TimeSpan t = TimeSpan.FromMilliseconds(ms);
+		return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss\.f", CultureInfo.InvariantCulture) : t.ToString(@"m\:ss\.f", CultureInfo.InvariantCulture);
+	}
+
+	private static Border Card() => new Border
+	{
+		Background = new ImmutableSolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
+		BorderBrush = Line,
+		BorderThickness = new Thickness(1.0),
+		CornerRadius = new CornerRadius(6.0),
+		Padding = new Thickness(12.0)
+	};
+
+	private static StackPanel Section(string title)
+	{
+		StackPanel box = new StackPanel { Spacing = 6.0, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
+		box.Children.Add(new TextBlock { Text = title, FontSize = 12.0, FontWeight = FontWeight.Bold, Opacity = 0.9 });
+		return box;
+	}
+
+	private static TextBlock Label(string text) => new TextBlock { Text = text, Width = 110.0, VerticalAlignment = VerticalAlignment.Center };
+
+	private static TextBlock Note(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
+
+	private static StackPanel Row(params Control[] items)
+	{
+		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		foreach (Control c in items)
+		{
+			c.VerticalAlignment = VerticalAlignment.Center;
+			row.Children.Add(c);
+		}
+		return row;
+	}
+
+	private static void Place(Grid grid, Control control, int column)
+	{
+		Grid.SetColumn(control, column);
+		grid.Children.Add(control);
+	}
+}
+
+/// <summary>What the Events window needs (the real panel, or made-up data for the preview).</summary>
+public interface IEventDeskSource
+{
+	EventDeskState? Desk { get; }
+	bool Connected { get; }
+	/// <summary>Whether this Co-Driver has a login (pairing) for the server.</summary>
+	bool HasAccount { get; }
+	IReadOnlyList<RouteLayer> Routes { get; }
+	IReadOnlyList<MapDefinition> Tracks { get; }
+	event Action? Changed;
+	Task<EventReply> AskAsync(EventRequest request);
+	Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name);
+	Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name);
+	Task ConfirmReadyAsync();
+}
+
+/// <summary>The real panel behind the Events window.</summary>
+public sealed class ShellEventDeskSource : IEventDeskSource
+{
+	private readonly ShellViewModel _shell;
+
+	public ShellEventDeskSource(ShellViewModel shell)
+	{
+		_shell = shell;
+		_shell.Core.EventDeskUpdated += () => Changed?.Invoke();
+	}
+
+	public EventDeskState? Desk => _shell.Core.IsConnected ? _shell.Core.EventDesk : null;
+	public bool Connected => _shell.Core.IsConnected;
+	public bool HasAccount => !string.IsNullOrWhiteSpace(_shell.Core.Pairing);
+	public IReadOnlyList<RouteLayer> Routes => _shell.Routes.All;
+	public IReadOnlyList<MapDefinition> Tracks => _shell.TracksForEvents;
+	public event Action? Changed;
+	public Task<EventReply> AskAsync(EventRequest request) => _shell.Core.EventAsync(request);
+	public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => _shell.Core.LinkEventWithoutAccountAsync(key, name);
+	public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name) => _shell.Core.ClaimCoordinatorWithoutAccountAsync(key, name);
+	public Task ConfirmReadyAsync() => _shell.ConfirmReadyAsync();
+}

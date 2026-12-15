@@ -728,5 +728,28 @@ Console.WriteLine("== event desk: keys, names, courses");
 	Check(Uplink.Protocol.Topics.EventRequest("u") == "racer/u/event/req" && Uplink.Protocol.Topics.EventDesk("u") == "racer/u/events", "event desk topics are the person's own");
 }
 
+Console.WriteLine("== event desk: a course from a route");
+{
+	Check(Uplink.Contracts.MapFile.TryRead("maps/daymar/map.json", out var daymarTrack, out var daymarWhy) && daymarTrack != null, $"the Daymar track reads ({daymarWhy ?? "ok"})");
+	var courseRoute = new Uplink.Navigation.RouteLayer { Name = "Flats loop", ForMapId = daymarTrack!.Id, ForMapName = "Daymar", Container = "Stanton2b Daymar" };
+	string[] icons = ["flag", "pin", "rocks", "pin", "flag"];
+	for (int i = 0; i < 5; i++)
+		courseRoute.Points.Add(new Uplink.Navigation.RoutePoint { Id = "p" + i, Name = "Mark " + (i + 1), Icon = icons[i], X = 126.0 + i * 0.5, Y = -149.5, Z = 221.2 });
+	var roles = Uplink.Panel.EventCourseFromRoute.DefaultRoles(courseRoute);
+	Check(roles[0] == "start" && roles[^1] == "finish" && roles[1] == "checkpoint", $"by default: first is the start, last the finish, waypoints between are checkpoints ({string.Join(",", roles)})");
+	Check(Uplink.Navigation.MarkerBrightness.IsObstacle("rocks") ? roles[2] == "pass" : roles[2] == "checkpoint", "obstacles are guide points, not checkpoints");
+	var track = Uplink.Panel.EventCourseFromRoute.TrackFor(courseRoute, [daymarTrack]);
+	Check(track?.Id == daymarTrack.Id, "the course is on the track the route was made on");
+	var (fromRoute, routeWhy) = Uplink.Panel.EventCourseFromRoute.Build(courseRoute, roles, track, 120, 200);
+	Check(fromRoute != null && fromRoute.Container == daymarTrack.Frame.Container && fromRoute.ContainerId == daymarTrack.Frame.ContainerId && fromRoute.Points.Count == 5 && fromRoute.GateWidthM == 120,
+		$"the course carries the body's frame, every point and the gate size ({routeWhy ?? "ok"})");
+	Check(Uplink.Panel.EventCourseFromRoute.Describe(fromRoute).StartsWith("Start · "), $"described: {Uplink.Panel.EventCourseFromRoute.Describe(fromRoute)}");
+	var (noTrack, noTrackWhy) = Uplink.Panel.EventCourseFromRoute.Build(courseRoute, roles, null, 120, 200);
+	Check(noTrack == null && noTrackWhy!.Contains("track"), "without the route's track there is no course, and the coordinator is told why");
+	var oneRole = new List<string>(roles) { };
+	oneRole[^1] = "checkpoint";
+	Check(Uplink.Panel.EventCourseFromRoute.Build(courseRoute, oneRole, track, 120, 200).Course == null, "a course must end at a finish");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

@@ -1141,6 +1141,59 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		return (true, "You joined " + answer.Party + (answer.Host != null ? (" (host: " + answer.Host + ")") : "") + ".");
 	}
 
+	/// <summary>The event desk: events this person runs (coordinators, with live boards) and events they are linked to.</summary>
+	public EventDeskState? EventDesk { get; private set; }
+
+	/// <summary>Raised (on the UI thread) when the event desk changes.</summary>
+	public event Action? EventDeskUpdated;
+
+	/// <summary>Asks the server's event desk (link to an event; coordinators make and run events).</summary>
+	public Task<EventReply> EventAsync(EventRequest request)
+	{
+		if (_link == null)
+		{
+			return Task.FromResult(new EventReply { Ok = false, Error = "not connected to the server - Co-Driver connects when it has a key (SETUP)" });
+		}
+		return _link.EventAsync(request);
+	}
+
+	/// <summary>Links to an event with its key and the name given to the coordinator, without an account: the server makes a login.</summary>
+	public Task<(bool Ok, string Message)> LinkEventWithoutAccountAsync(string key, string name) => PostForLoginAsync("/api/event/join", key, name);
+
+	/// <summary>Becomes an event coordinator with a coordinator key, without an account: the server makes one.</summary>
+	public Task<(bool Ok, string Message)> ClaimCoordinatorWithoutAccountAsync(string key, string name) => PostForLoginAsync("/api/coordinator/claim", key, name);
+
+	private async Task<(bool Ok, string Message)> PostForLoginAsync(string path, string key, string name)
+	{
+		string? web = ServerWebAddress;
+		if (web == null)
+		{
+			return (false, "This Co-Driver has no server set up - download it from your server's page, or set the server under SETUP.");
+		}
+		EventJoinAnswer? answer;
+		try
+		{
+			using System.Net.Http.HttpClient http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+			using System.Net.Http.HttpResponseMessage response = await http.PostAsync(web + path,
+				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name }, PartyJson.Options))
+				{
+					Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") }
+				}).ConfigureAwait(continueOnCapturedContext: true);
+			answer = PartyJson.Read<EventJoinAnswer>(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(continueOnCapturedContext: true));
+		}
+		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+		{
+			return (false, "Could not reach the server: " + ex.Message);
+		}
+		if (answer == null || !answer.Ok || answer.Pairing == null)
+		{
+			return (false, answer?.Error ?? "The server did not answer.");
+		}
+		Pairing = answer.Pairing;
+		await Connect().ConfigureAwait(continueOnCapturedContext: true);
+		return (true, answer.Detail ?? "Done.");
+	}
+
 	public void Offer(PositionUpdate update)
 	{
 		_link?.Offer(update);
@@ -1364,6 +1417,14 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 			{
 				Party = state;
 				PartyUpdated?.Invoke();
+			});
+		};
+		_link.EventDeskChanged += (EventDeskState desk) =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				EventDesk = desk;
+				EventDeskUpdated?.Invoke();
 			});
 		};
 		_link.PartyPositions += (PositionFrame frame) =>
