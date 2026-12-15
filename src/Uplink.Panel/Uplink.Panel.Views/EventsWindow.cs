@@ -551,8 +551,8 @@ public sealed class EventsWindow : Window
 		box.Children.Add(Row(Label("Name"), name));
 
 		ComboBox format = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
-		format.Items.Add(new ComboBoxItem { Content = "Staggered - one at a time (STANDBY, then each own countdown)", Tag = EventFormats.Staggered });
-		format.Items.Add(new ComboBoxItem { Content = "Everyone together - one countdown", Tag = EventFormats.Together });
+		format.Items.Add(new ComboBoxItem { Content = "Staggered - one at a time", Tag = EventFormats.Staggered });
+		format.Items.Add(new ComboBoxItem { Content = "Everyone together", Tag = EventFormats.Together });
 		format.SelectedIndex = e?.Format == EventFormats.Together ? 1 : 0;
 		box.Children.Add(Row(Label("Start"), format));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
