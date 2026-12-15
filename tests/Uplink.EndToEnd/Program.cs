@@ -391,7 +391,7 @@ Console.WriteLine("== Co-Driver party");
 	Check(pWrong.StatusCode == System.Net.HttpStatusCode.BadRequest, "a wrong party key is refused");
 	var pJoinResponse = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = pHostView.Key!.ToLowerInvariant().Replace("-", " "), Name = "Wren" });
 	var pJoin = await pJoinResponse.Content.ReadFromJsonAsync<PartyJoinAnswer>(PartyJson.Options);
-	Check(pJoin is { Ok: true, Pairing: not null } && pJoin.Party == "Daymar crew", $"someone with no account joins with the key, typed loosely ({join?.Error ?? "ok"})");
+	Check(pJoin is { Ok: true, Pairing: not null } && pJoin.Party == "Daymar crew", $"someone with no account joins with the key, typed loosely ({pJoin?.Error ?? "ok"})");
 	Check(RacerCredential.TryParsePairingString(pJoin!.Pairing, out var pWrenCred, out _), "the guest's pairing string parses in the app");
 	await using var pWren = Connect(pWrenCred, "Wren");
 	pWren.Start();
