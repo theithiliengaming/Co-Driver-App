@@ -169,10 +169,10 @@ public sealed class RaceControlWindow : Window
 		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
 		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(8.0), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);
-		tabs.Items.Add(new TabItem { Header = "Live map", Content = new ScrollViewer { Content = mapTab } });
-		tabs.Items.Add(new TabItem { Header = "Log", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } } });
-		tabs.Items.Add(new TabItem { Header = "Stream kit", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } } });
-		tabs.Items.Add(new TabItem { Header = "Checks & files", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _checks } } });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Live map", Content = new ScrollViewer { Content = mapTab } });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Log", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } } });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Stream kit", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } } });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Checks & files", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _checks } } });
 		return tabs;
 	}
 
