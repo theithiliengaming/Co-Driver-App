@@ -404,7 +404,7 @@ public sealed class EventsWindow : Window
 		box.Children.Add(Row(banner));
 		box.Children.Add(actions);
 		box.Children.Add(TableHeader());
-		if (_table.Parent is Panel previous) previous.Children.Remove(_table);
+		if (_table.Parent is Avalonia.Controls.Panel previous) previous.Children.Remove(_table);
 		box.Children.Add(_table);
 		if (e.Phase == EventPhases.Started || e.Phase == EventPhases.Finished)
 		{

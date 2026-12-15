@@ -9,7 +9,50 @@ Two formats, both decided on **fastest overall time**:
 | HUD before the start | Start position, start time, how many ahead; **STANDBY** when next | Countdown |
 | Typical use | Enduro Rally stages | Daymar Rally style mass start |
 
-## Website pages
+## Events made in Co-Driver (no website needed)
+
+Coordinators make and run events from the app: **Co-Driver ▸ Events…** (beside *Party…*).
+
+**Becoming a coordinator.** A coordinator key (`CO-XXXX-XXXX-XXXX`) works once and stays with the Co-Driver login that
+used it. The server makes the first one - a *lead* key - when it starts with no coordinators: it is printed at the end
+of `install.sh`, and kept in `/opt/uplink-core/data/first-coordinator-key.txt` until it is used
+(`sudo cat` it). Enter it under *Event coordinator ▸ Unlock*. A lead coordinator hands out keys to event staff in the
+same window (*Event staff ▸ Make a coordinator key*; tick *Lead* to let them hand out keys too) and can remove
+coordinators. Coordinators see and run their own events; lead coordinators see everyone's. (The admin API can also make
+keys: `POST /api/admin/coordinator-keys {"lead":true}`.)
+
+**Making an event.** First record the course in *My routes*: mark the start, each checkpoint and the finish as waypoints
+(on the track for that moon or planet). Then *Events ▸ + New event*:
+
+* name; **Staggered** (one at a time, a gap apart, STANDBY then each driver's own countdown) or **Everyone together**;
+  gap and countdown;
+* **From route**: the first point is the **start** (where drivers line up - the clock starts at the start signal), the
+  last is the **finish**, and every waypoint between is a **locked checkpoint** (drivers must pass through each, in
+  order). Any point can be changed to a guide point. *Gates* sets how close (m) a driver must pass. The server makes the
+  course into a track (it appears in every racer's map list);
+* **Drivers**: one name per line, in start order - the name each driver gave you when they signed up.
+
+The event gets a key, `EV-XXXX-XXXX`. Send it to your drivers.
+
+**Linking.** Each driver opens *Events…*, enters the event key and the name they gave you, and presses *Link*. The
+server checks the pair matches; your board shows them linked (green dot: Co-Driver online). No login needed: a driver
+without one gets one made. A wrong person on a name? *Unlink* frees it.
+
+**Race day.**
+
+1. **Request ready.** Every linked driver's Co-Driver switches to the event and asks them to mark themselves ready
+   (*I'm ready* in Events, or the Ready key, Ctrl+F6). Your board shows *READY* / *Not ready*. Drivers who link late join
+   the ready check; drivers already ready stay ready if the list changes.
+2. **Start race** - when everyone is ready, or whenever you choose. Staggered: driver #1 gets the countdown, each next
+   one starts a gap later; the board shows each start time, *STANDBY · next*, *Counting down*, *Racing*, gates passed
+   and times, live. Everyone together: one countdown.
+3. During the race: *Rulings* sets a time penalty or a DNF. The event ends by itself when everyone is through, or
+   *Finish event*. Results are stored and published like a website event's (`/api/events/<id>/results`).
+
+*Back to setup* cancels a ready check. An event can be edited until it starts; deleted before it starts or once it
+is finished (its results stay).
+
+## Website pages## Website pages
 
 | Page | Code | Who |
 |---|---|---|
