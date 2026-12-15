@@ -5,6 +5,7 @@
 //   Settings:    #nameInput, #typeDropdown (Dropdown: Staggered / PointToPoint), #trackDropdown (Dropdown),
 //                #startsInput ("2957-02-20 19:00", UTC), #gapInput (seconds), #countdownInput (seconds),
 //                #vehicleInput, #maxInput, #seriesInput, #delayInput (broadcast delay, seconds), #seeEachOtherSwitch (Switch),
+//                #partyMarkersSwitch (Switch, optional: Co-Driver party markers stay on while this event is live),
 //                #statusDropdown (Dropdown: Draft / Registration / Closed), #saveButton (Button)
 //   Start list:  #entriesRepeater with #entryOrder, #entryHandle, #entryDiscord (Texts), #upButton, #downButton;
 //                #shuffleButton, #saveOrderButton (Buttons)
@@ -51,7 +52,7 @@ async function reload() {
 }
 
 function show() {
-	const e = current || { type: 'Staggered', status: 'Draft', startGapSeconds: 60, countdownSeconds: 30, racersSeeEachOther: false, entries: [] };
+	const e = current || { type: 'Staggered', status: 'Draft', startGapSeconds: 60, countdownSeconds: 30, racersSeeEachOther: false, partyMarkers: false, entries: [] };
 	$w('#nameInput').value = e.name || '';
 	$w('#typeDropdown').value = e.type;
 	$w('#trackDropdown').value = e.trackId || '';
@@ -63,6 +64,8 @@ function show() {
 	$w('#seriesInput').value = e.seriesId || '';
 	$w('#delayInput').value = String(e.broadcastDelaySeconds || 0);
 	$w('#seeEachOtherSwitch').checked = !!e.racersSeeEachOther;
+	// Co-Driver parties: whether party markers stay on for racers while this event is live (element is optional).
+	if ($w('#partyMarkersSwitch').type) $w('#partyMarkersSwitch').checked = !!e.partyMarkers;
 	$w('#statusDropdown').value = ['Draft', 'Registration', 'Closed'].includes(e.status) ? e.status : 'Closed';
 	order = (e.entries || []).map((x) => x.rsiHandle);
 	showOrder();
@@ -143,6 +146,7 @@ $w.onReady(async () => {
 				seriesId: $w('#seriesInput').value || null,
 				broadcastDelaySeconds: Number($w('#delayInput').value) || 0,
 				racersSeeEachOther: $w('#seeEachOtherSwitch').checked,
+				partyMarkers: $w('#partyMarkersSwitch').type ? $w('#partyMarkersSwitch').checked : false,
 				status: $w('#statusDropdown').value
 			});
 			current = saved;

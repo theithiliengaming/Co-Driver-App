@@ -17,6 +17,8 @@ public sealed class Racer
 	public bool Enabled { get; set; } = true;
 	public DateTime CreatedUtc { get; set; }
 	public DateTime? LastSeenUtc { get; set; }
+	/// <summary>Joined a party with its key, without signing up: may only be in that party. Removed when they leave it.</summary>
+	public bool Guest { get; set; }
 	public string? LastVersion { get; set; }
 }
 
@@ -98,6 +100,44 @@ public sealed class RacerRegistry
 			SaveLocked();
 			Changed?.Invoke(racer);
 			return (new Registration(racer, key, PairingFor(racer, key)), null);
+		}
+	}
+
+	/// <summary>
+	/// A guest account for someone joining a party with its key: a made-up handle, their chosen name, and a key.
+	/// </summary>
+	public Registration RegisterGuest(string displayName)
+	{
+		lock (_gate)
+		{
+			string handle;
+			do handle = "guest-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant();
+			while (_byUuid.Values.Any(r => string.Equals(r.RsiHandle, handle, StringComparison.OrdinalIgnoreCase)));
+			var racer = new Racer
+			{
+				Uuid = Guid.NewGuid().ToString("D"),
+				RsiHandle = handle,
+				DisplayName = displayName.Trim(),
+				Guest = true,
+				CreatedUtc = DateTime.UtcNow
+			};
+			var key = NewKey(racer);
+			_byUuid[racer.Uuid] = racer;
+			SaveLocked();
+			Changed?.Invoke(racer);
+			return new Registration(racer, key, PairingFor(racer, key));
+		}
+	}
+
+	/// <summary>Removes a guest account (they left their party). Racers with a real account are never removed here.</summary>
+	public bool RemoveGuest(string uuid)
+	{
+		lock (_gate)
+		{
+			if (!_byUuid.TryGetValue(uuid, out var racer) || !racer.Guest) return false;
+			_byUuid.Remove(uuid);
+			SaveLocked();
+			return true;
 		}
 	}
 

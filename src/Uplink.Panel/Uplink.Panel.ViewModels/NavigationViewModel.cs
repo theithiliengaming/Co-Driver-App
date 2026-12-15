@@ -70,6 +70,9 @@ public sealed class NavigationViewModel : ObservableObject
 
 	public Func<IReadOnlyList<NavPoint>> Others { get; init; } = () => Array.Empty<NavPoint>();
 
+	/// <summary>For a party member's target ("party:&lt;uuid&gt;"): their colour, name and role on this screen.</summary>
+	public Func<string, PartyLook?> PartyLookFor { get; init; } = (string _) => null;
+
 	/// <summary>The racer's own route layer for the track being navigated (My Routes), already filtered to the track.</summary>
 	public Func<MapDefinition?, IReadOnlyList<RouteTarget>> Route { get; init; } = (MapDefinition? _) => Array.Empty<RouteTarget>();
 
@@ -517,7 +520,8 @@ public sealed class NavigationViewModel : ObservableObject
 				navTargetViewModel = new NavTargetViewModel
 				{
 					Point = current,
-					Route = routeStyles.GetValueOrDefault(current.Id)
+					Route = routeStyles.GetValueOrDefault(current.Id),
+					Party = PartyLookFor(current.Id)
 				};
 				num = 1.7976931348623157E+308;
 				double num2 = 1.7976931348623157E+308;

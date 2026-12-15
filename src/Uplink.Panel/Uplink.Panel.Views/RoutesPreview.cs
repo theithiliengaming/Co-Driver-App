@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -471,6 +472,22 @@ public static class RoutesPreview
 		trackPoint.Fix = "14.0 km  ·  300°";
 		trackPoint.Screen = new ScreenPoint(200.0, 280.0, 14.0, OnScreen: true);
 		targets.Add(trackPoint);
+		// Party members: one in view, one off to the right, one behind on the left.
+		NavTargetViewModel Member(string uuid, string name, string role, string colour, ScreenPoint at, double km, double? viewAngle)
+		{
+			NavTargetViewModel m = new NavTargetViewModel
+			{
+				Point = new NavPoint { Id = PartyMembers.Prefix + uuid, Name = name, Comment = role },
+				Party = new PartyLook(uuid, name, colour, role, IsHost: false),
+				ViewAngleDeg = viewAngle
+			};
+			m.StraightKm = km;
+			m.Screen = at;
+			return m;
+		}
+		targets.Add(Member("w", "Wren", PartyRoles.CoDriver, "#33CCFF", new ScreenPoint(640.0, 330.0, 0.6, OnScreen: true), 0.62, 4.0));
+		targets.Add(Member("k", "Kade", PartyRoles.Support, "#5BE37D", new ScreenPoint(1400.0, 260.0, 3.1, OnScreen: false), 3.1, 58.0));
+		targets.Add(Member("m", "Mia", PartyRoles.Media, "#FF5FA2", new ScreenPoint(double.NaN, double.NaN, -1.2, OnScreen: false), 1.2, -150.0));
 		NavOverlayWindow overlay = new NavOverlayWindow
 		{
 			Position = new PixelPoint(10, 10),
@@ -484,6 +501,85 @@ public static class RoutesPreview
 		{
 			overlay.Draw(targets, next, shortLabels: true);
 		}, TimeSpan.FromSeconds(1.0));
+	}
+
+	/// <summary>`--party-preview`: the Party window as a host sees it, with made-up members (one a guest, one hidden by an event).</summary>
+	public static void ShowParty(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-party-preview");
+		if (Directory.Exists(folder))
+		{
+			Directory.Delete(folder, recursive: true);
+		}
+		Directory.CreateDirectory(folder);
+		PartyLocal local = new PartyLocal(folder);
+		local.SetMe("Ithilien", "#FF8A3D");
+		local.SetColour("k", "#5BE37D");
+		PartyState state = new PartyState
+		{
+			PartyId = "p",
+			Name = "Daymar crew",
+			HostUuid = "me",
+			Key = "CD-7KQ4-M2XF",
+			MaxSize = 6,
+			Revision = 1,
+			Members =
+			{
+				new PartyMemberInfo { Uuid = "me", Name = "Ithilien", Role = PartyRoles.Driver, Colour = "#FF8A3D", IsHost = true, Online = true },
+				new PartyMemberInfo { Uuid = "w", Name = "Wren", Role = PartyRoles.CoDriver, Colour = "#33CCFF", Online = true, Guest = true },
+				new PartyMemberInfo { Uuid = "k", Name = "Kade", Role = PartyRoles.Support, Online = true },
+				new PartyMemberInfo { Uuid = "m", Name = "Mia", Role = PartyRoles.Media, Colour = "#FF5FA2", Online = false, Hidden = true }
+			}
+		};
+		Dictionary<string, double> km = new Dictionary<string, double> { ["w"] = 0.62, ["k"] = 3.1, ["m"] = 1.2 };
+		PartyWindow window = new PartyWindow(new PreviewPartySource(state, local, km))
+		{
+			Position = new PixelPoint(10, 10),
+			WindowStartupLocation = WindowStartupLocation.Manual,
+			Height = 740.0
+		};
+		if (owner != null)
+		{
+			window.Show(owner);
+		}
+		else
+		{
+			window.Show();
+		}
+	}
+
+	private sealed class PreviewPartySource : IPartySource
+	{
+		private readonly Dictionary<string, double> _km;
+
+		public PreviewPartySource(PartyState state, PartyLocal local, Dictionary<string, double> km)
+		{
+			Party = state;
+			Local = local;
+			_km = km;
+		}
+
+		public PartyState? Party { get; }
+
+		public bool Connected => true;
+
+		public bool IsGuest => false;
+
+		public string SelfUuid => "me";
+
+		public PartyLocal Local { get; }
+
+		public event Action? Changed;
+
+		public Task<PartyReply> AskAsync(PartyRequest request)
+		{
+			Changed?.Invoke();
+			return Task.FromResult(new PartyReply { Ok = true, Detail = "(preview)" });
+		}
+
+		public Task<(bool Ok, string Message)> JoinAsGuestAsync(string key, string name) => Task.FromResult((true, "(preview)"));
+
+		public double? DistanceKm(string uuid) => _km.TryGetValue(uuid, out double k) ? k : null;
 	}
 
 	/// <summary>`--icons-preview`: every route icon, on dark ground and on bright (snow) ground, for checking how they read.</summary>

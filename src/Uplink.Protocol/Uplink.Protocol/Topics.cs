@@ -30,6 +30,30 @@ public static class Topics
 		return "racer/" + uuid + "/place";
 	}
 
+	/// <summary>App to Core: a party request (make, join, leave, roles…).</summary>
+	public static string PartyRequest(string uuid)
+	{
+		return "racer/" + uuid + "/party/req";
+	}
+
+	/// <summary>Core to app: the answer to a party request.</summary>
+	public static string PartyAck(string uuid)
+	{
+		return "racer/" + uuid + "/party/ack";
+	}
+
+	/// <summary>Core to app, retained: the party this racer is in (members, names, roles, colours).</summary>
+	public static string PartyState(string uuid)
+	{
+		return "racer/" + uuid + "/party";
+	}
+
+	/// <summary>Core to app, about once a second: where the rest of the party is (a PositionFrame).</summary>
+	public static string PartyPositions(string uuid)
+	{
+		return "racer/" + uuid + "/party/pos";
+	}
+
 	public static string Ready(string uuid)
 	{
 		return "racer/" + uuid + "/ready";

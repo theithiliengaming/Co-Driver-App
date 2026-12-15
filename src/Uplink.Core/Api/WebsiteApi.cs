@@ -27,6 +27,18 @@ public static class WebsiteApi
 	public sealed record EventRegistration(string MemberId, string RsiHandle, string DiscordHandle, string? DisplayName);
 	public sealed record StartOrderRequest(List<string>? Order, bool Shuffle);
 	public sealed record StartRequest(DateTime? FirstStartUtc);
+	/// <summary>The caller's address: Caddy's X-Forwarded-For when the request came through it, else the connection's.</summary>
+	private static string ClientAddress(HttpContext http)
+	{
+		var remote = http.Connection.RemoteIpAddress;
+		if (remote != null && System.Net.IPAddress.IsLoopback(remote) && http.Request.Headers.TryGetValue("X-Forwarded-For", out var forwarded))
+		{
+			var first = forwarded.ToString().Split(',')[0].Trim();
+			if (first.Length > 0) return first;
+		}
+		return remote?.ToString() ?? "?";
+	}
+
 	public sealed record RulingRequest(string Driver, RacerRaceState? State, double? PenaltySeconds, string? Reason);
 	public sealed record PairingResponse(string Uuid, string RsiHandle, string DisplayName, string Pairing, string Note);
 
@@ -37,6 +49,16 @@ public static class WebsiteApi
 
 		// ------------------------------------------------------------ public
 		api.MapGet("/health", () => Results.Ok(new { ok = true, version = CoreHub.Version }));
+
+		// Co-Driver parties: someone without an account joins with the party key and gets a guest pairing.
+		// Few tries per address, so keys cannot be guessed.
+		api.MapPost("/party/join", (PartyJoinRequest body, CoreHub hub, HttpContext http) =>
+		{
+			if (!PartyJoinLimiter.Allow(ClientAddress(http), DateTime.UtcNow))
+				return Results.Json(new PartyJoinAnswer { Error = "too many tries - wait a few minutes" }, statusCode: 429);
+			var answer = hub.GuestJoin(body.Key, body.Name);
+			return answer.Ok ? Results.Ok(answer) : Results.Json(answer, statusCode: 400);
+		});
 
 		api.MapGet("/core", (CertificateStore cert, CoreHub hub) => Results.Ok(new
 		{
@@ -225,7 +247,7 @@ public static class WebsiteApi
 	private static PairingResponse Pairing(Registration r) => new(r.Racer.Uuid, r.Racer.RsiHandle, r.Racer.DisplayName, r.Pairing,
 		"Shown once. Paste it into Uplink under SETUP. Treat it like a password; a new one replaces it.");
 
-	private static object RacerJson(Racer r) => new { r.Uuid, r.RsiHandle, r.DisplayName, r.DiscordHandle, r.WebsiteMemberId, r.Enabled, r.CreatedUtc, r.LastSeenUtc, r.LastVersion };
+	private static object RacerJson(Racer r) => new { r.Uuid, r.RsiHandle, r.DisplayName, r.DiscordHandle, r.WebsiteMemberId, r.Enabled, r.Guest, r.CreatedUtc, r.LastSeenUtc, r.LastVersion };
 
 	private static object EventJson(RaceEvent e, MapLibrary maps, bool admin = false)
 	{
@@ -240,7 +262,7 @@ public static class WebsiteApi
 			trackName = track?.Map.Name,
 			trackLocation = track?.Map.Location,
 			checkpoints = track?.Gates().Count,
-			e.StartGapSeconds, e.CountdownSeconds, e.BroadcastDelaySeconds, e.Vehicle, e.MaxEntrants, e.RacersSeeEachOther, e.SeriesId,
+			e.StartGapSeconds, e.CountdownSeconds, e.BroadcastDelaySeconds, e.Vehicle, e.MaxEntrants, e.RacersSeeEachOther, e.PartyMarkers, e.SeriesId,
 			e.SignupUrl, e.StreamUrl, e.FirstStartUtc,
 			entrants = e.Field.Count(),
 			registrationOpen = e.Status == EventStatus.Registration,

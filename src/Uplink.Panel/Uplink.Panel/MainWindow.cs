@@ -295,13 +295,13 @@ public class MainWindow : Window
 		System.Collections.Generic.List<NavMapMark> marks = new System.Collections.Generic.List<NavMapMark>();
 		foreach (NavTargetViewModel t in nav.Targets)
 		{
-			if (t.Point.Frame != NavFrame.Local || !string.Equals(t.Point.Container, nav.HereContainer, StringComparison.OrdinalIgnoreCase) || (t.Route == null && !settings.TrackPoints))
+			if (t.Point.Frame != NavFrame.Local || !string.Equals(t.Point.Container, nav.HereContainer, StringComparison.OrdinalIgnoreCase) || (t.Route == null && t.Party == null && !settings.TrackPoints))
 			{
 				continue;
 			}
 			(double east, double north) = NavMapProjection.Project(here, new Vec3(t.Point.X, t.Point.Y, t.Point.Z));
 			(double right, double ahead) = NavMapProjection.HeadingUp(east, north, heading);
-			marks.Add(new NavMapMark(t.Point.Id, t.Point.Name, t.Route?.Icon ?? "", t.Route?.Colour ?? "#7FE3FF", right, ahead, t.Opacity, t.IsNext, t.Route?.Waypoint ?? false, t.Screen?.OnScreen == true, t.Route != null, t.Route?.Order ?? 0, tied.Contains(t.Point.Id)));
+			marks.Add(new NavMapMark(t.Point.Id, t.Party?.Name ?? t.Point.Name, t.Route?.Icon ?? "", t.Party?.Colour ?? t.Route?.Colour ?? "#7FE3FF", right, ahead, t.Opacity, t.IsNext, t.Route?.Waypoint ?? false, t.Screen?.OnScreen == true, t.Route != null, t.Route?.Order ?? 0, tied.Contains(t.Point.Id), t.Party != null));
 		}
 		double? nextKm = nav.RouteNext?.Km;
 		string message = NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: true, nav.HereContainer, marks.Count, northUp);

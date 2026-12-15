@@ -10,5 +10,7 @@
     <ProjectReference Include="../../src/Uplink.Navigation/Uplink.Navigation.csproj" />
     <ProjectReference Include="../../src/Uplink.Protocol/Uplink.Protocol.csproj" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/UplinkCarryOver.cs" Link="UplinkCarryOver.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PartyMembers.cs" Link="PartyMembers.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PartyLocal.cs" Link="PartyLocal.cs" />
   </ItemGroup>
 </Project>
