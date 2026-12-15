@@ -45,6 +45,9 @@ public sealed class RaceControlWindow : Window
 	private readonly TextBlock _linkText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center };
 	private readonly StackPanel _storage = new StackPanel { Spacing = 6.0 };
 	private readonly TextBlock _login = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+	private readonly StackPanel _passBox = new StackPanel { Spacing = 4.0 };
+	private readonly Button _ownerButton = new Button { Content = "Owner dashboard…", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, IsVisible = false };
+	private string _passShape = "";
 	private readonly TextBlock _myKey = new TextBlock { FontSize = 12.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace") };
 	private readonly Canvas _map = new Canvas { Width = 400.0, Height = 400.0, ClipToBounds = true };
 	private readonly TextBlock _mapNote = new TextBlock { FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap };
@@ -159,7 +162,11 @@ public sealed class RaceControlWindow : Window
 			else Say("No key saved on this PC yet - unlock with your coordinator key.", bad: true);
 		};
 		p.Children.Add(copyKey);
-		p.Children.Add(Note("Your coordinator key is your sign-in: enter it on any PC (or after a reinstall) and you are signed in as you. This Co-Driver remembers it. Use one PC at a time. Only the owner can revoke it."));
+		p.Children.Add(Note("Your name and coordinator key sign you in on any PC (moderators and the owner add their passphrase). This Co-Driver remembers your key and name, never the passphrase. Use one PC at a time."));
+		p.Children.Add(_passBox);
+		_ownerButton.Classes.Add("accent");
+		_ownerButton.Click += (object? _, RoutedEventArgs _) => OwnerDashboardWindow.Open(this, _source);
+		p.Children.Add(_ownerButton);
 		p.Children.Add(Head("STORAGE"));
 		p.Children.Add(_storage);
 		p.Children.Add(Head("RACER SIDE"));
@@ -203,6 +210,8 @@ public sealed class RaceControlWindow : Window
 		_login.Text = me == null ? (_source.HasAccount ? "Signed in (connecting…)" : "No login yet")
 			: $"{me.Name} · {(me.IsOwner ? "owner" : me.IsLead ? "moderator" : me.IsCoordinator ? "staff" : "racer")}";
 		_myKey.Text = SavedCoordinatorKey.Get() is { } saved ? "Key: CO-••••-••••-" + saved[^4..] : "No key saved on this PC";
+		_ownerButton.IsVisible = me?.IsOwner == true;
+		DrawPassphrase(me);
 		_login.Foreground = me?.IsOwner == true ? Accent : Brushes.White;
 		DeskEvent? e = Current;
 		DrawLog(e);
@@ -217,6 +226,34 @@ public sealed class RaceControlWindow : Window
 			_kit.Children.Add(Note("Pick an event."));
 			_kitFor = "";
 		}
+	}
+
+	/// <summary>Moderators and the owner: set (or change) the passphrase that, with name and key, signs them in on a new PC.</summary>
+	private void DrawPassphrase(EventDeskState? me)
+	{
+		string shape = me == null || !me.IsLead ? "" : me.NeedsPassphrase ? "need" : "have";
+		if (shape == _passShape) return;
+		_passShape = shape;
+		_passBox.Children.Clear();
+		if (shape == "") return;
+		bool need = shape == "need";
+		TextBox old = new TextBox { Watermark = "current passphrase", PasswordChar = '•', IsVisible = !need };
+		TextBox fresh = new TextBox { Watermark = "new passphrase (10+ characters)", PasswordChar = '•' };
+		TextBox again = new TextBox { Watermark = "the same again", PasswordChar = '•' };
+		Button save = new Button { Content = need ? "Set my passphrase" : "Change passphrase", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+		if (need) save.Classes.Add("accent");
+		save.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if ((fresh.Text ?? "").Length < 10) { Say("A passphrase is at least 10 characters - a few words is easiest.", bad: true); return; }
+			if (fresh.Text != again.Text) { Say("The two passphrases don't match.", bad: true); return; }
+			EventReply r = await _source.AskAsync(new EventRequest { Action = EventRequest.SetPassphrase, Passphrase = fresh.Text, OldPassphrase = old.Text });
+			old.Text = fresh.Text = again.Text = "";
+			Say(r.Ok ? r.Detail ?? "Saved." : r.Error ?? "The server said no.", !r.Ok);
+		};
+		if (need) _passBox.Children.Add(new TextBlock { Text = "Set your passphrase: you will need it, with your name and key, to sign in on a new PC.", Foreground = Warn, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 });
+		Control holder = need ? new StackPanel { Spacing = 4.0, Children = { fresh, again, save } }
+			: new Expander { Header = "Change my passphrase", Content = new StackPanel { Spacing = 4.0, Children = { old, fresh, again, save } } };
+		_passBox.Children.Add(holder);
 	}
 
 	private string _storageShape = "";

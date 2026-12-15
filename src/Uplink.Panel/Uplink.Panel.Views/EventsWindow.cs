@@ -258,10 +258,12 @@ public sealed class EventDeskView : UserControl
 
 	private Control UnlockSection()
 	{
-		StackPanel box = Section("EVENT COORDINATOR");
-		TextBox key = new TextBox { Width = 210.0, Watermark = "CO-XXXX-XXXX-XXXX", FontFamily = Mono };
-		TextBox name = new TextBox { Width = 180.0, Watermark = "your name", IsVisible = !_source.HasAccount };
-		Button unlock = new Button { Content = "Unlock" };
+		StackPanel box = Section("EVENT COORDINATOR · SIGN IN");
+		TextBox key = new TextBox { Width = 210.0, Watermark = "CO-XXXX-XXXX-XXXX", FontFamily = Mono, Text = SavedCoordinatorKey.Get() ?? "" };
+		TextBox name = new TextBox { Width = 180.0, Watermark = "your name", Text = SavedCoordinatorKey.Name() ?? "" };
+		TextBox pass = new TextBox { Width = 200.0, Watermark = "passphrase (moderators, owner)", PasswordChar = '•' };
+		Button unlock = new Button { Content = "Sign in" };
+		unlock.Classes.Add("accent");
 		unlock.Click += async (object? _, RoutedEventArgs _) =>
 		{
 			if (CoordinatorKeys.Normalise(key.Text) == null)
@@ -269,19 +271,22 @@ public sealed class EventDeskView : UserControl
 				Say("That is not a coordinator key - it looks like CO-XXXX-XXXX-XXXX.", bad: true);
 				return;
 			}
-			if (_source.HasAccount && !_source.Connected)
+			if (EventNames.Clean(name.Text) == null)
 			{
-				Say("Connecting…", bad: false);
-				for (int i = 0; i < 20 && !_source.Connected; i++) await Task.Delay(500);
+				Say("Put your name in too - the name the owner knows you by (2 to 32 characters).", bad: true);
+				return;
 			}
 			await Busy(async () =>
 			{
-				(bool ok, string message) = await SignInWithKeyAsync(key.Text ?? "", name.Text);
+				(bool ok, string message) = await SignInWithKeyAsync(key.Text ?? "", name.Text, string.IsNullOrEmpty(pass.Text) ? null : pass.Text);
+				pass.Text = "";
 				Say(message, !ok);
 			});
 		};
-		box.Children.Add(Row(Label("Coordinator key"), key, name, unlock));
-		box.Children.Add(Note("Running events for Interstellar? Enter the coordinator key you were given. It becomes yours the first time, and signs you in as you on any PC after that - Co-Driver also remembers it on this PC. New keys need your name the first time."));
+		box.Children.Add(Row(Label("Coordinator key"), key));
+		box.Children.Add(Row(Label("Your name"), name));
+		box.Children.Add(Row(Label("Passphrase"), pass, unlock));
+		box.Children.Add(Note("Event staff sign in with their name and key; moderators and the owner add their passphrase. A new key becomes yours the first time you use it. After that it signs you in as you on any PC, and Co-Driver remembers your key and name on this one (never your passphrase)."));
 		return box;
 	}
 
@@ -289,7 +294,7 @@ public sealed class EventDeskView : UserControl
 	/// Signs in with a coordinator key: new keys become this login's; a key that is already someone's signs this PC in as
 	/// them. The key is saved on this PC, so Co-Driver signs back in with it by itself.
 	/// </summary>
-	private async Task<(bool, string)> SignInWithKeyAsync(string key, string? name)
+	private async Task<(bool, string)> SignInWithKeyAsync(string key, string? name, string? passphrase = null)
 	{
 		if (_source.HasAccount && !_source.Connected)
 		{
@@ -297,9 +302,9 @@ public sealed class EventDeskView : UserControl
 		}
 		if (_source.Connected)
 		{
-			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.Claim, Key = key, Name = name });
+			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.Claim, Key = key, Name = name, Passphrase = passphrase });
 			if (!reply.Ok) return (false, reply.Error ?? "The server said no.");
-			SavedCoordinatorKey.Set(key);
+			SavedCoordinatorKey.Set(key, name);
 			if (reply.Pairing != null)
 			{
 				(bool switched, string how) = await _source.UseLoginKeyAsync(reply.Pairing);
@@ -308,8 +313,8 @@ public sealed class EventDeskView : UserControl
 			return (true, reply.Detail ?? "Done.");
 		}
 		if (_source.HasAccount) return (false, "Co-Driver can't reach the server - press Check Server Uplink in Race Control, or look at SETUP.");
-		(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key, name ?? "");
-		if (ok) SavedCoordinatorKey.Set(key);
+		(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key, name ?? "", passphrase);
+		if (ok) SavedCoordinatorKey.Set(key, name);
 		return (ok, message);
 	}
 
@@ -323,7 +328,7 @@ public sealed class EventDeskView : UserControl
 		if (desk is { IsCoordinator: true }) { _autoTried = true; return; }
 		if (_source.HasAccount && (!_source.Connected || desk == null)) return; // wait for the connection and the desk
 		_autoTried = true;
-		(bool ok, string message) = await SignInWithKeyAsync(saved, null);
+		(bool ok, string message) = await SignInWithKeyAsync(saved, SavedCoordinatorKey.Name());
 		Say(ok ? "Signed in with your saved key. " + message : "Your saved key didn't sign you in: " + message, !ok);
 	}
 
@@ -1123,7 +1128,7 @@ public interface IEventDeskSource
 	event Action? Changed;
 	Task<EventReply> AskAsync(EventRequest request);
 	Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name);
-	Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name);
+	Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name, string? passphrase = null);
 	Task ConfirmReadyAsync();
 	/// <summary>The server's web address (https://…), or null.</summary>
 	string? ServerAddress { get; }
@@ -1178,7 +1183,7 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 	public event Action? Changed;
 	public Task<EventReply> AskAsync(EventRequest request) => _shell.Core.EventAsync(request);
 	public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => _shell.Core.LinkEventWithoutAccountAsync(key, name);
-	public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name) => _shell.Core.ClaimCoordinatorWithoutAccountAsync(key, name);
+	public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name, string? passphrase = null) => _shell.Core.ClaimCoordinatorWithoutAccountAsync(key, name, passphrase);
 	public Task ConfirmReadyAsync() => _shell.ConfirmReadyAsync();
 	public string? ServerAddress => _shell.Core.ServerWebAddress;
 

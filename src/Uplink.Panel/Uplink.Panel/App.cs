@@ -976,6 +976,10 @@ public class App : Application
 				Window main = classicDesktopStyleApplicationLifetime.MainWindow;
 				main.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => StartChooserWindow.AtStart(main, shell), DispatcherPriority.Background);
 			}
+			if (array.Contains("--owner-preview"))
+			{
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowOwnerDashboard(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);
+			}
 			if (array.Contains("--chooser-preview") || array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview") || array.Contains("--racecontrol-kit-preview"))
 			{
 				bool chooser = array.Contains("--chooser-preview");

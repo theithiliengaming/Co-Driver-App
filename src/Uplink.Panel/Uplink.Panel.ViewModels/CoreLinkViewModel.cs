@@ -1171,9 +1171,9 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	public Task<(bool Ok, string Message)> LinkEventWithoutAccountAsync(string key, string name) => PostForLoginAsync("/api/event/join", key, name);
 
 	/// <summary>Becomes an event coordinator with a coordinator key, without an account: the server makes one.</summary>
-	public Task<(bool Ok, string Message)> ClaimCoordinatorWithoutAccountAsync(string key, string name) => PostForLoginAsync("/api/coordinator/claim", key, name);
+	public Task<(bool Ok, string Message)> ClaimCoordinatorWithoutAccountAsync(string key, string name, string? passphrase = null) => PostForLoginAsync("/api/coordinator/claim", key, name, passphrase);
 
-	private async Task<(bool Ok, string Message)> PostForLoginAsync(string path, string key, string name)
+	private async Task<(bool Ok, string Message)> PostForLoginAsync(string path, string key, string name, string? passphrase = null)
 	{
 		string? web = ServerWebAddress;
 		if (web == null)
@@ -1185,7 +1185,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		{
 			using System.Net.Http.HttpClient http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 			using System.Net.Http.HttpResponseMessage response = await http.PostAsync(web + path,
-				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name }, PartyJson.Options))
+				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name, Passphrase = passphrase }, PartyJson.Options))
 				{
 					Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") }
 				}).ConfigureAwait(continueOnCapturedContext: true);
