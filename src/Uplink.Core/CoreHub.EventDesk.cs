@@ -198,8 +198,8 @@ public sealed partial class CoreHub
 				if (rec.UsedBy != null && rec.UsedBy != uuid)
 				{
 					// The key is someone's: sign this PC in as them - with their name, and their passphrase if they are a moderator or the owner.
-					var (pairing, problem) = SignInAs(rec, r.Name, r.Passphrase);
-					if (pairing == null) return Fail(problem!);
+					var (pairing, signInProblem) = SignInAs(rec, r.Name, r.Passphrase);
+					if (pairing == null) return Fail(signInProblem!);
 					return new EventReply { Ok = true, Pairing = pairing, Detail = $"Signed in as {_racers.Find(rec.UsedBy)!.DisplayName}." };
 				}
 				if (rec.UsedBy == null) _coordinatorKeys.Bind(rec, uuid);
