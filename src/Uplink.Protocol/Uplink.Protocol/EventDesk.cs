@@ -201,6 +201,8 @@ public sealed class EventRequest
 	public const string VerifyDriver = "verifydriver";
 	/// <summary>Mark one driver's result as verified (<see cref="On"/> false takes it back).</summary>
 	public const string Confirm = "confirm";
+	/// <summary>A driver reports their status during the race (stuck, repairing...): logged with the time and place, see <see cref="RacerStatuses"/>.</summary>
+	public const string Report = "report";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
@@ -236,6 +238,10 @@ public sealed class EventRequest
 	public int? Count { get; set; }
 	/// <summary>Save: each driver's VDO.Ninja stream id, in the same order as <see cref="Names"/> (empty: keep or make one).</summary>
 	public List<string?>? StreamIds { get; set; }
+
+	/// <summary>Report: which status (<see cref="RacerStatuses"/>) and an optional short note.</summary>
+	public string? Status { get; set; }
+	public string? Note { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
 
@@ -315,6 +321,9 @@ public sealed class DeskEntrant
 	public bool Moving { get; set; }
 	/// <summary>Under a red flag: how far they have moved since the freeze, in metres.</summary>
 	public double? MovedM { get; set; }
+	/// <summary>The driver's last status report (a <see cref="RacerStatuses"/> id) and when it was sent.</summary>
+	public string? Report { get; set; }
+	public DateTime? ReportUtc { get; set; }
 }
 
 public sealed class DeskEvent
@@ -405,6 +414,35 @@ public sealed class LinkedEvent
 	public DateTime? StartUtc { get; set; }
 	/// <summary>"Send my game feed": this driver's VDO.Ninja publish link, if the event has a stream kit.</summary>
 	public string? PushUrl { get; set; }
+	/// <summary>This driver's last status report, as the server logged it.</summary>
+	public string? Report { get; set; }
+	public DateTime? ReportUtc { get; set; }
+}
+
+/// <summary>What a driver can report during a race. Logged only: race control makes any ruling. The clock keeps running.</summary>
+public static class RacerStatuses
+{
+	public const string Stuck = "stuck";
+	public const string Destroyed = "destroyed";
+	public const string Repair = "repair";
+	public const string SwapVehicle = "swapvehicle";
+	public const string SwapDriver = "swapdriver";
+	public const string Racing = "racing";
+	public const string Retiring = "retiring";
+
+	public static readonly (string Id, string Label, string Board)[] All =
+	{
+		(Stuck, "Stuck / need help", "STUCK"),
+		(Destroyed, "Vehicle destroyed", "DESTROYED"),
+		(Repair, "Mechanical / repairing", "REPAIRING"),
+		(SwapVehicle, "Swapping vehicle", "SWAPPING VEHICLE"),
+		(SwapDriver, "Swapping driver", "SWAPPING DRIVER"),
+		(Racing, "Back racing", "BACK RACING"),
+		(Retiring, "Retiring", "RETIRING")
+	};
+
+	public static string? Label(string? id) => All.FirstOrDefault(x => x.Id == id).Label;
+	public static string? Board(string? id) => All.FirstOrDefault(x => x.Id == id).Board;
 }
 
 /// <summary>One line of an event's log: who did what, when.</summary>

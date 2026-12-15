@@ -49,6 +49,9 @@ public sealed class EventEntry
 	public bool Verified { get; set; }
 	public string? VerifiedBy { get; set; }
 	public DateTime? VerifiedUtc { get; set; }
+	/// <summary>The driver's last status report (RacerStatuses id) and when; every report is also in the event log.</summary>
+	public string? Report { get; set; }
+	public DateTime? ReportUtc { get; set; }
 }
 
 /// <summary>An Interstellar eSports event: one timed stage on one track.</summary>

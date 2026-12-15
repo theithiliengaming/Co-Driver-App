@@ -192,6 +192,11 @@ public sealed partial class CoreHub
 				return LinkDriver(uuid, r.Key, r.Name, outbound) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
 			case EventRequest.Ping:
 				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
+			case EventRequest.Report:
+			{
+				var (error, logged) = ReportStatus(uuid, r.EventId, r.Status, r.Note);
+				return error != null ? Fail(error) : Done(logged ?? "logged");
+			}
 			case EventRequest.Claim:
 			{
 				var rec = _coordinatorKeys.Find(r.Key);
@@ -578,6 +583,45 @@ public sealed partial class CoreHub
 	}
 
 	/// <summary>A driver links to an event with its key and the name they gave the coordinator.</summary>
+	/// <summary>
+	/// A driver's status report during a race: logged with the race clock, the time and their last known place.
+	/// Logged only (race control makes any ruling); the clock keeps running.
+	/// </summary>
+	private (string? Error, string? Logged) ReportStatus(string uuid, string? eventId, string? status, string? note)
+	{
+		string? label = RacerStatuses.Label(status);
+		if (label == null) return ("unknown status", null);
+		var ev = _events.All.Where(e => e.EventKey != null && e.Status == EventStatus.Live && e.FirstStartUtc != null && (eventId == null || e.Id == eventId))
+			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
+		if (ev == null) return ("you are not in a race that has started", null);
+		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
+		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+		string clock = "-";
+		if (lobby != null && _races.TryGetValue(lobby.GroupFor(uuid), out var race) && race.StartsUtc is { } s)
+		{
+			var t = race.ClockUtc(Now) - s;
+			if (t > TimeSpan.Zero) clock = Elapsed((long)t.TotalMilliseconds);
+		}
+		PositionUpdate? at = null;
+		if (lobby != null && _latest.TryGetValue(lobby.Id, out var latest)) latest.TryGetValue(uuid, out at);
+		string where = at == null ? "no position yet" : $"{at.Container ?? "?"} ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}) km";
+		string cleanNote = (note ?? "").Trim();
+		if (cleanNote.Length > 120) cleanNote = cleanNote[..120];
+		entry.Report = status;
+		entry.ReportUtc = Now;
+		_events.Save();
+		LogEvent(ev, "report", $"{label} at {clock} · {where}" + (cleanNote.Length > 0 ? $" · \"{cleanNote}\"" : ""), uuid, by: EntryName(ev, uuid), data: new
+		{
+			status,
+			clock,
+			container = at?.Container,
+			km = at == null ? null : new[] { at.X, at.Y, at.Z },
+			positionUtc = at == null ? (DateTime?)null : ProtocolTime.FromMicros(at.TUtcMicros),
+			note = cleanNote.Length > 0 ? cleanNote : null
+		});
+		return (null, $"{label} logged at {clock}");
+	}
+
 	private string? LinkDriver(string uuid, string? keyText, string? nameText, List<Outbound> outbound)
 	{
 		var key = EventKeys.Normalise(keyText);
@@ -777,6 +821,8 @@ public sealed partial class CoreHub
 					Of = slot != null ? lobby!.Slots.Count : list.Count,
 					Coordinator = _racers.Find(ev.CoordinatorUuid)?.DisplayName ?? "",
 					StartUtc = slot?.StartUtc ?? (ev.Type == EventType.PointToPoint ? ev.FirstStartUtc : null),
+					Report = entry.Report,
+					ReportUtc = entry.ReportUtc,
 					PushUrl = entry.StreamId != null && ev.VdoPassword != null ? StreamLinks.Push(entry.StreamId, ev.VdoPassword, entry.GivenName ?? entry.RsiHandle) : null
 				});
 			}
@@ -855,6 +901,8 @@ public sealed partial class CoreHub
 				StreamId = e.StreamId,
 				PenaltyCounts = Enumerable.Range(0, typeCount).Select(k => k < e.PenaltyCounts.Count ? e.PenaltyCounts[k] : 0).ToList(),
 				Verified = e.Verified,
+				Report = e.Report,
+				ReportUtc = e.ReportUtc,
 				VerifiedBy = e.VerifiedBy
 			};
 			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == e.Uuid && e.Uuid.Length > 0);

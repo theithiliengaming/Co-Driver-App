@@ -37,6 +37,36 @@ public sealed partial class EventDeskView
 		("finished", "Only finished")
 	};
 
+	// ───────────────────────── a driver's status report (racer side)
+
+	/// <summary>REPORT STATUS: stuck, destroyed, repairing... logged with the race time and where they are. Race control rules on it.</summary>
+	private Control ReportBox(LinkedEvent l)
+	{
+		StackPanel box = new StackPanel { Spacing = 6.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
+		box.Children.Add(new TextBlock { Text = "REPORT STATUS", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		WrapPanel buttons = new WrapPanel { Orientation = Orientation.Horizontal };
+		TextBox note = new TextBox { Watermark = "Note for race control (optional)", MaxLength = 120, Width = 330.0 };
+		foreach ((string id, string label, string _) in RacerStatuses.All)
+		{
+			string status = id;
+			Button b = new Button { Content = label, Margin = new Thickness(0.0, 0.0, 6.0, 6.0) };
+			if (id is RacerStatuses.Destroyed or RacerStatuses.Retiring) b.Classes.Add("stop");
+			if (id == RacerStatuses.Racing) b.Classes.Add("accent");
+			b.Click += async (object? _, RoutedEventArgs _) =>
+			{
+				if (status == RacerStatuses.Retiring && !await AreYouSure("Tell race control you are retiring from this race?")) return;
+				await Ask(new EventRequest { Action = EventRequest.Report, EventId = l.EventId, Status = status, Note = string.IsNullOrWhiteSpace(note.Text) ? null : note.Text });
+				note.Text = "";
+			};
+			buttons.Children.Add(b);
+		}
+		box.Children.Add(buttons);
+		box.Children.Add(note);
+		string last = l.Report != null && l.ReportUtc is { } at ? $"Last report: {RacerStatuses.Label(l.Report)} at {at.ToLocalTime():HH:mm:ss}. " : "";
+		box.Children.Add(Note(last + "Each report logs the race time and where you are. Your clock keeps running; race control makes any ruling."));
+		return box;
+	}
+
 	// ───────────────────────── the event picker
 
 	private Control CoordinatorList(EventDeskState desk)
@@ -381,7 +411,16 @@ public sealed partial class EventDeskView
 			Place(g, who, 1);
 
 			(string status, IBrush colour, bool filled) = Pill(e, x, now);
-			Place(g, PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0), 2);
+			Control pill = PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0);
+			// The driver's own report: shown until they report "back racing" (which itself shows for 2 minutes).
+			if (timed && x.Report != null && x.ReportUtc is { } reported && (x.Report != RacerStatuses.Racing || now - reported < TimeSpan.FromMinutes(2)))
+			{
+				TimeSpan ago = now - reported;
+				TextBlock line = new TextBlock { Text = $"{RacerStatuses.Board(x.Report)} · {Clock(ago < TimeSpan.Zero ? TimeSpan.Zero : ago)} ago", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = x.Report == RacerStatuses.Racing ? Teal : Warn, Margin = new Thickness(2.0, 2.0, 0.0, 3.0) };
+				ToolTip.SetTip(line, "The driver's own status report (see the Log tab for the time and place).");
+				pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, line } };
+			}
+			Place(g, pill, 2);
 			Place(g, Cell(x.Position is { } p ? $"P{p}" : "-", x.Position == 1 ? Good : White, bold: true), 3);
 			Place(g, Cell(x.GateCount > 0 ? $"{x.Gates}/{Math.Max(0, x.GateCount)}" : "-", out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White, bold: true, mono: true), 4);
 			string start = "";

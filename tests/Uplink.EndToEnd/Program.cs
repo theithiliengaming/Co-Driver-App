@@ -537,6 +537,15 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	guest.LiveHz = 20;
 	deskWren.LiveHz = 20;
 	// Race control: hold the starts, then a red flag, then continue.
+	// A driver's own status report: logged with the race time and place, shown on the board (no ruling).
+	await Eventually(() => guest.Race is { Phase: RacePhase.Running } ? "y" : null, "the first driver is racing");
+	var report = await guest.EventAsync(new EventRequest { Action = EventRequest.Report, EventId = deskEvent.Id, Status = RacerStatuses.Repair, Note = "front wheel" });
+	Check(report.Ok, $"Report status: a racing driver reports repairing ({report.Detail ?? report.Error})");
+	var reportBoard = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == deskEvent.Id) is { } e
+		&& e.Entrants.First(x => x.Name == $"Guest_{suffix}") is { Report: RacerStatuses.Repair, ReportUtc: not null, State: "Racing" } ? e : null, "the report shows on the board");
+	Check(reportBoard.Log.Any(l => l.Kind == "report" && l.Text.Contains("Mechanical") && l.Text.Contains("front wheel")), "the report is in the event log with the note; the driver is still racing");
+	var badReport = await deskWren.EventAsync(new EventRequest { Action = EventRequest.Report, EventId = deskEvent.Id, Status = "teleported" });
+	Check(!badReport.Ok, $"an unknown status is refused ({badReport.Error})");
 	var deskHold = await lead.EventAsync(new EventRequest { Action = EventRequest.Pause, EventId = deskEvent.Id, Mode = PauseModes.Hold });
 	Check(deskHold.Ok, $"Pause ▸ hold: no more starts ({deskHold.Detail ?? deskHold.Error})");
 	await Eventually(() => deskWren.Run is { Pause: PauseModes.Hold } && guest.Race is { Phase: RacePhase.Running } ? "y" : null, "the waiting driver is held, the first keeps racing");
@@ -591,7 +600,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	lock (guestNotices) Check(guestNotices.Any(n => n.StartsWith("CP1/1 ✓ logged")) && guestNotices.Any(n => n.StartsWith("FINISH ✓ logged")), "the HUD gets \"CP1/1 ✓ logged\" and \"FINISH ✓ logged\"");
 	var deskLogged = lead.EventDesk!.Events.First(e => e.Id == deskEvent.Id);
 	var kinds = deskLogged.Log.Select(l => l.Kind).ToHashSet();
-	Check(new[] { "saved", "linked", "ready-check", "ready", "start", "go", "pause", "continue", "resumed", "stop", "verified", "checkpoint", "finish", "result" }.All(kinds.Contains),
+	Check(new[] { "saved", "linked", "ready-check", "ready", "start", "go", "pause", "continue", "resumed", "stop", "verified", "report", "checkpoint", "finish", "result" }.All(kinds.Contains),
 		$"the event log has every step ({string.Join(" ", deskLogged.Log.Select(l => l.Kind))})");
 	Check(deskLogged.Log.First(l => l.Kind == "start").By == lead.EventDesk.Name && deskLogged.FilesBytes > 0, "the log says who pressed Start race; files are kept on the server");
 	Check(deskLogged.StreamKey is { Length: > 10 } && deskLogged.VdoPassword is { Length: > 5 } && deskLogged.Entrants.All(e => e.StreamId != null), "the event has a stream kit: a stream key and a camera id per driver");
