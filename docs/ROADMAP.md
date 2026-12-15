@@ -2,7 +2,7 @@
 
 ## Done
 
-* PathFinder 1.3.0 recovered to C# source, renamed to Uplink, Interstellar Reference palette applied.
+* PathFinder 1.3.0 recovered to C# source, renamed to Co-Driver, Interstellar Reference palette applied.
 * All 14 projects build. The Windows app builds in CI against the real Avalonia packages, starts, and
   shows its main window (CI takes a screenshot of it on every build).
 * **Uplink Core**: broker, sign-in, permissions, lobbies, races with gate timing, tracks and map sharing,
@@ -21,7 +21,7 @@
   export/import as `.route.json`), drawn on the overlay with the track. See `docs/ROUTES.md`.
 * **Live-test kit**: one `Uplink-kit.zip` per release (Core, installer, self-test, tracks, website code, Windows
   app); installer works without a domain (sslip.io), serves a racers' page with an app download already set up
-  for that server; Discord posts (event live, results, season standings); one-page Wix "Uplink" page code.
+  for that server; Discord posts (event live, results, season standings); one-page Wix "Co-Driver" page code.
 
 ## Next, in order
 
@@ -34,16 +34,16 @@
 
 ### 2. Website (you, or Claude through the Wix connection)
 1. Secrets Manager: `UPLINK_ADMIN_KEY`. Backend module `backend/uplink.web.js`.
-2. Pages: Connect to Uplink (members), Results, Leaderboards, Events (with registration), Event
+2. Pages: Connect to Co-Driver (members), Results, Leaderboards, Events (with registration), Event
    Control (officials), Season standings, Live radar embed.
 
 ### 3. Branding assets (you supply, Claude wires in)
-Uplink app icon (`.ico`), and website/GitHub images — see `docs/BRAND-ASSETS.md`.
+Co-Driver app icon (`.ico`), and website/GitHub images — see `docs/BRAND-ASSETS.md`.
 
 ### 4. First release
 1. Tag `v0.1.0`; CI attaches the Windows zip to a GitHub Release.
 2. Two-person lobby race on Daymar end to end in the real game; check timing against a stopwatch.
-3. Uplink racer's guide (in the style of PathFinder's).
+3. Co-Driver racer's guide (in the style of PathFinder's).
 
 ### 5. Nyx for 5.0
 1. When 5.0 is live: measure Nyx I's radius, rotation speed and rotation offset; replace the placeholder

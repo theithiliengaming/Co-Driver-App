@@ -552,6 +552,31 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Directory.Delete(mf, true);
 }
 
+
+// Uplink is now Co-Driver: a fresh Co-Driver folder beside an old Uplink one takes its data.
+{
+	var carryTop = Path.Combine(Path.GetTempPath(), "uplink-carry-" + Guid.NewGuid().ToString("N"));
+	var oldDir = Path.Combine(carryTop, "Uplink");
+	var newDir = Path.Combine(carryTop, "Co-Driver");
+	Directory.CreateDirectory(Path.Combine(oldDir, "routes"));
+	Directory.CreateDirectory(Path.Combine(oldDir, "maps", "my-track"));
+	Directory.CreateDirectory(Path.Combine(newDir, "maps", "daymar"));
+	File.WriteAllText(Path.Combine(oldDir, "panel-settings.json"), "{\"old\":true}");
+	File.WriteAllText(Path.Combine(oldDir, "nav-points.json"), "[]");
+	File.WriteAllText(Path.Combine(oldDir, "routes", "a.route.json"), "{}");
+	File.WriteAllText(Path.Combine(oldDir, "maps", "my-track", "map.json"), "{}");
+	File.WriteAllText(Path.Combine(newDir, "maps", "daymar", "map.json"), "NEW");
+	Directory.CreateDirectory(Path.Combine(oldDir, "maps", "daymar"));
+	File.WriteAllText(Path.Combine(oldDir, "maps", "daymar", "map.json"), "OLD");
+	Check(Uplink.Panel.UplinkCarryOver.IsFresh(newDir) && Uplink.Panel.UplinkCarryOver.FindBeside(newDir) == oldDir, "a fresh Co-Driver folder finds the Uplink folder beside it");
+	var carryNote = Uplink.Panel.UplinkCarryOver.OnStart(newDir);
+	Check(carryNote != null && File.ReadAllText(Path.Combine(newDir, "panel-settings.json")) == "{\"old\":true}" && File.Exists(Path.Combine(newDir, "routes", "a.route.json")) && File.Exists(Path.Combine(newDir, "nav-points.json")), "settings, routes and saved places are brought over");
+	Check(File.Exists(Path.Combine(newDir, "maps", "my-track", "map.json")) && File.ReadAllText(Path.Combine(newDir, "maps", "daymar", "map.json")) == "NEW", "own maps come over; the new download's maps are not overwritten");
+	Check(File.Exists(Path.Combine(oldDir, "panel-settings.json")), "the old folder is left as it is");
+	Check(Uplink.Panel.UplinkCarryOver.OnStart(newDir) == null, "only on the first start (once there are settings, nothing more)");
+	Directory.Delete(carryTop, true);
+}
+
 // Race position: the place each racer is sent by the server, and how the route bar words it.
 {
 	static Uplink.Protocol.PlaceRow Row(string key, string state, int? pos, int order, long[] splits, double? rem = null, long? gap = null) =>

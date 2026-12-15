@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Uplink · Interstellar eSports</title>
+<title>Co-Driver · Interstellar eSports</title>
 <style>
 	:root { --teal: #03b4c9; --teal-light: #5ce1e6; --orange: #ff7700; --orange-light: #ff914d; --text: #e6e4de; --bright: #faf7ee; --dim: #908c80; --line: #1b525c; --panel: #071012; --page: #050c0d; }
 	* { box-sizing: border-box; }
@@ -27,14 +27,14 @@
 <body>
 <main>
 	<div class="brand">INTERSTELLAR ESPORTS</div>
-	<h1>UPLINK</h1>
+	<h1>CO-DRIVER</h1>
 	<p class="lead">Race timing, live radar and event control for Star Citizen racing.</p>
 
 	<div class="panel">
 		<h2>1 · Get the app</h2>
-		<p><a id="download" class="button" href="/download/Uplink-win-x64.zip" aria-disabled="true">Download Uplink for Windows</a></p>
+		<p><a id="download" class="button" href="/download/Co-Driver-win-x64.zip" aria-disabled="true">Download Co-Driver for Windows</a></p>
 		<p class="status" id="downloadNote">Checking…</p>
-		<p>Unzip it anywhere (for example <code>Documents\Uplink</code>) and run <code>Uplink.Panel.exe</code>. It is already set up for this server.</p>
+		<p>Unzip it anywhere (for example <code>Documents\Co-Driver</code>) and run <code>Co-Driver.exe</code>. It is already set up for this server. Coming from Uplink? Unzip it next to your Uplink folder and Co-Driver brings over your settings, routes and saved places the first time it starts.</p>
 	</div>
 
 	<div class="panel">
@@ -42,15 +42,15 @@
 		<ol>
 			<li>Register for an event on the Interstellar eSports website with your RSI and Discord handles.</li>
 			<li>Your first registration shows a <b>pairing string</b> once. Copy it.</li>
-			<li>In Uplink: <b>SETUP</b> ▸ paste the pairing string ▸ <b>Connect</b>.</li>
-			<li>In Star Citizen, open the console and type <code>r_DisplayInfo 3</code> so Uplink can read your position.</li>
+			<li>In Co-Driver: <b>SETUP</b> ▸ paste the pairing string ▸ <b>Connect</b>.</li>
+			<li>In Star Citizen, open the console and type <code>r_DisplayInfo 3</code> so Co-Driver can read your position.</li>
 		</ol>
 	</div>
 
 	<div class="panel">
 		<h2>3 · Race day</h2>
 		<ol>
-			<li>When officials prepare the event, Uplink switches to it and shows your start position.</li>
+			<li>When officials prepare the event, Co-Driver switches to it and shows your start position.</li>
 			<li>Fly to the start and press <kbd>Ctrl</kbd>+<kbd>F6</kbd> to confirm you are ready.</li>
 			<li>Watch your HUD: <b>STANDBY</b> when you are next, then 30 s, 10 s, 3·2·1, <b>GO</b>.</li>
 		</ol>
@@ -68,7 +68,7 @@
 	fetch('/api/health').then((r) => r.json()).then((h) => {
 		document.getElementById('health').innerHTML = `Server: <span class="ok">online</span> · ${h.version}`;
 	}).catch(() => { document.getElementById('health').textContent = 'Server: not answering'; });
-	fetch('/download/Uplink-win-x64.zip', { method: 'HEAD' }).then((r) => {
+	fetch('/download/Co-Driver-win-x64.zip', { method: 'HEAD' }).then((r) => {
 		const ok = r.ok;
 		document.getElementById('download').setAttribute('aria-disabled', ok ? 'false' : 'true');
 		const size = Number(r.headers.get('content-length')) || 0;

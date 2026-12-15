@@ -521,7 +521,7 @@ public class MainWindow : Window
 		};
 		((ISupportInitialize)P_1).BeginInit();
 		context.PushParent(P_1);
-		P_1.Title = "Uplink";
+		P_1.Title = "Co-Driver";
 		P_1.Icon = (WindowIcon)new IconTypeConverter().ConvertFrom(context, CultureInfo.InvariantCulture, "/Assets/uplink.ico");
 		P_1.Width = 620.0;
 		P_1.MinWidth = 520.0;
@@ -586,7 +586,7 @@ public class MainWindow : Window
 		((ISupportInitialize)textBlock).BeginInit();
 		children3.Add(textBlock);
 		textBlock2.Classes.Add("heading");
-		textBlock2.Text = "UPLINK";
+		textBlock2.Text = "CO-DRIVER";
 		textBlock2.Margin = new Thickness(14.0, 0.0, 12.0, 0.0);
 		textBlock2.VerticalAlignment = VerticalAlignment.Center;
 		textBlock2.FontSize = 12.0;

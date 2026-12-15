@@ -1,4 +1,4 @@
-# Running an event with Uplink
+# Running an event with Co-Driver
 
 Two formats, both decided on **fastest overall time**:
 
@@ -29,14 +29,14 @@ Each file lists the element IDs to add in the Wix editor at the top.
    (`docs/STREAMING-AND-DATA.md`). Status **Draft**, Save.
 2. Set status to **Registration** and Save. The event appears on the Events page with a Register button.
 3. Racers register with their **RSI handle** and **Discord handle**. A racer's first registration makes
-   their Uplink account and shows their pairing string once; they paste it into Uplink ▸ SETUP.
+   their Co-Driver account and shows their pairing string once; they paste it into Co-Driver ▸ SETUP.
 4. Close registration (status **Closed**). Arrange the start list with ▲/▼ and **Save order**, or
    **Shuffle** for a random draw. Racers without a set position start after those with one, in
    registration order.
 
 ## Race day
 
-1. **Prepare.** Every entrant's Uplink switches to the event (its name shows in place of the lobby), and
+1. **Prepare.** Every entrant's Co-Driver switches to the event (its name shows in place of the lobby), and
    staggered drivers see *"Start #n of N · HH:mm:ss UTC · k ahead of you"* on their HUD.
 2. Drivers fly to the start gate and press **Ctrl+F6** to confirm ready.
 3. Watch the **ready board** (refreshes every 2 s): *"9 of 12 ready · 11 online"*, with names of
@@ -56,4 +56,4 @@ Each file lists the element IDs to add in the Wix editor at the top.
 ## Notes
 
 * Race state lives in the Core's memory: avoid restarting the Core during an event.
-* For practice, racers use Uplink's **Race the clock** mode on any track (no event needed).
+* For practice, racers use Co-Driver's **Race the clock** mode on any track (no event needed).

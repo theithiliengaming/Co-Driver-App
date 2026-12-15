@@ -2619,7 +2619,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_appLog = log;
 		string[] array = new string[5]
 		{
-			"Uplink " + BuildInfo.Describe + ", started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + (_locked ? ", locked build" : "") + (CaptureToolsVisible ? ", capture tools on" : ""),
+			"Co-Driver " + BuildInfo.Describe + ", started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + (_locked ? ", locked build" : "") + (CaptureToolsVisible ? ", capture tools on" : ""),
 			"cores: " + ((_fixedCores.Count > 0) ? ("fixed, " + CoreList.Describe(_fixedCores) + " from " + DefaultCore.Source) : ("from settings, " + _settings.CoreHost + ":" + _settings.CorePort.ToString(CultureInfo.InvariantCulture))) + ((_fixedCores.Count == 0 && DefaultCore.IsConfigured) ? (" (default " + CoreList.Describe(DefaultCore.List) + ")") : ""),
 			"settings: " + _store.FilePath,
 			"runs: " + PanelSettingsStore.ResolveRunsRoot(_settings),

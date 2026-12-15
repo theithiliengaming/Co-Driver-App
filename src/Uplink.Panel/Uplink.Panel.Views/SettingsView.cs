@@ -41,7 +41,7 @@ public class SettingsView : UserControl
 			string exe = Environment.ProcessPath;
 			if (string.IsNullOrEmpty(exe))
 			{
-				note.Text = "Could not find Uplink's program file - close it and open it again.";
+				note.Text = "Could not find Co-Driver's program file - close it and open it again.";
 				return;
 			}
 			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
@@ -56,7 +56,7 @@ public class SettingsView : UserControl
 		}
 		catch (Exception ex)
 		{
-			note.Text = "Could not restart (" + ex.Message + ") - close Uplink and open it again.";
+			note.Text = "Could not restart (" + ex.Message + ") - close Co-Driver and open it again.";
 		}
 	}
 
@@ -86,7 +86,7 @@ public class SettingsView : UserControl
 		TextBlock note = new TextBlock
 		{
 			TextWrapping = TextWrapping.Wrap,
-			Text = "The look of the panel and its windows. Applies the next time Uplink starts. The Game HUD and Game Overlay stay dark either way, so they read over the game."
+			Text = "The look of the panel and its windows. Applies the next time Co-Driver starts. The Game HUD and Game Overlay stay dark either way, so they read over the game."
 		};
 		note.Classes.Add("value-dim");
 		choice.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
@@ -98,11 +98,11 @@ public class SettingsView : UserControl
 			}
 			else if (light != UiTheme.Light)
 			{
-				note.Text = (light ? "Light" : "Dark") + " from the next start - close Uplink and open it again.";
+				note.Text = (light ? "Light" : "Dark") + " from the next start - close Co-Driver and open it again.";
 			}
 			else
 			{
-				note.Text = "The look of the panel and its windows. Applies the next time Uplink starts. The Game HUD and Game Overlay stay dark either way, so they read over the game.";
+				note.Text = "The look of the panel and its windows. Applies the next time Co-Driver starts. The Game HUD and Game Overlay stay dark either way, so they read over the game.";
 			}
 		};
 		StackPanel row = new StackPanel
@@ -122,10 +122,10 @@ public class SettingsView : UserControl
 		};
 		Button restart = new Button
 		{
-			Content = "Restart Uplink now",
+			Content = "Restart Co-Driver now",
 			IsVisible = UiTheme.SavedLight != UiTheme.Light
 		};
-		ToolTip.SetTip(restart, "Closes Uplink and opens it again with the chosen look. Don't use it during a race.");
+		ToolTip.SetTip(restart, "Closes Co-Driver and opens it again with the chosen look. Don't use it during a race.");
 		restart.Click += (object? _, RoutedEventArgs _) =>
 		{
 			RestartUplink(note);
@@ -135,13 +135,55 @@ public class SettingsView : UserControl
 			restart.IsVisible = (choice.SelectedIndex == 1) != UiTheme.Light;
 		};
 		row.Children.Add(restart);
+		// Uplink is now Co-Driver: bring settings, routes and places over from an old Uplink folder.
+		TextBlock carried = new TextBlock
+		{
+			Text = Program.CarryOverNote ?? "",
+			IsVisible = Program.CarryOverNote != null,
+			TextWrapping = TextWrapping.Wrap,
+			Opacity = 0.8
+		};
+		Button bring = new Button { Content = "Bring over from Uplink…" };
+		ToolTip.SetTip(bring, "Pick your old Uplink folder: its settings (with your server login), routes, saved places, recordings and maps are copied here. Nothing here is overwritten; the old folder is left as it is. Then restart Co-Driver.");
+		bring.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			TopLevel? top = TopLevel.GetTopLevel(bring);
+			if (top == null)
+			{
+				return;
+			}
+			var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Your old Uplink folder", AllowMultiple = false });
+			string? folder = (picked.Count > 0) ? picked[0].TryGetLocalPath() : null;
+			if (folder == null)
+			{
+				return;
+			}
+			carried.IsVisible = true;
+			if (!UplinkCarryOver.LooksLikeUplink(folder))
+			{
+				carried.Text = "That folder has no Uplink settings (panel-settings.json) - pick the folder with Uplink.Panel.exe in it.";
+				return;
+			}
+			try
+			{
+				var done = UplinkCarryOver.Copy(folder, AppContext.BaseDirectory);
+				carried.Text = (done.Count == 0) ? "Nothing new to bring over - this folder already has it all." : ("Brought over: " + string.Join(", ", done) + ". Restart Co-Driver to use them.");
+				restart.IsVisible = done.Count > 0;
+			}
+			catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+			{
+				carried.Text = "Could not copy: " + ex.Message;
+			}
+		};
 		card.Content = new StackPanel
 		{
 			Spacing = 8.0,
 			Children =
 			{
 				(Control)row,
-				(Control)note
+				(Control)note,
+				(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { (Control)bring } },
+				(Control)carried
 			}
 		};
 		return card;

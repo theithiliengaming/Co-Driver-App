@@ -1,4 +1,4 @@
-# Uplink performance: keeping the game's CPU for the game
+# Co-Driver performance: keeping the game's CPU for the game
 
 Testers measured the original app at 7–10% of an AMD 9800X3D (16 threads), which is about 1–1.5 cores.
 Almost all of that is the text reader (OCR): it reads three lines of Star Citizen's `r_DisplayInfo` text
@@ -8,7 +8,7 @@ Almost all of that is the text reader (OCR): it reads three lines of Star Citize
 
 | Change | Effect |
 |---|---|
-| **Sub-pixel lock.** Each line used to be decoded at 5 sub-pixel offsets on every frame and the best kept. The HUD text never moves, so Uplink now remembers the best offset and decodes once; the 5-way search runs again once a second, whenever the read gets worse, and when the layout changes. | ~3–4× less OCR work |
+| **Sub-pixel lock.** Each line used to be decoded at 5 sub-pixel offsets on every frame and the best kept. The HUD text never moves, so Co-Driver now remembers the best offset and decodes once; the 5-way search runs again once a second, whenever the read gets worse, and when the layout changes. | ~3–4× less OCR work |
 | **Vectorised glyph matching.** The inner loop that compares each glyph against the screen now runs 8 (AVX2) or 16 (AVX-512, on Zen 4/5 such as the 9800X3D) values per instruction. | ~1.5× more on top |
 | **Unchanged frames skipped.** If the HUD pixels are identical to the last frame (parked at the start line, waiting in a lobby, menus), the last reading is reused with the new time. | Near zero OCR while standing still |
 | **Camera line less often.** Camera direction / FOV are read every 3rd frame (10 times a second) instead of every frame; position lines still every frame. | One line in three skipped |
@@ -40,7 +40,7 @@ on this machine. On a 9800X3D expect well under 2% of total CPU while driving an
 
 * Ask Windows to deliver captured frames only at the sample rate (`GraphicsCaptureSession.MinUpdateInterval`,
   Windows 11 24H2 and later). Today Windows copies every game frame into the capture buffer, which costs
-  GPU/compositor time rather than Uplink CPU time.
+  GPU/compositor time rather than Co-Driver CPU time.
 * Lower the sample rate automatically between races (for example 10 per second in the lobby, 30 from the
   ready check to the finish).
-* An in-app "CPU used by Uplink" readout in SETTINGS, so testers can report numbers per version.
+* An in-app "CPU used by Co-Driver" readout in SETTINGS, so testers can report numbers per version.

@@ -115,7 +115,7 @@ public static class RouteHotkeys
 		var isChar = key.Length == 1 && char.IsAsciiLetterOrDigit(key[0]);
 		if (!isFKey && !isChar && !Named.Contains(key))
 		{
-			problem = $"'{parts[^1]}' is not a key or button Uplink can watch (A-Z, 0-9, F1-F24, arrows, Home, End, Mouse4, Mouse5, Joy1-B7…)";
+			problem = $"'{parts[^1]}' is not a key or button Co-Driver can watch (A-Z, 0-9, F1-F24, arrows, Home, End, Mouse4, Mouse5, Joy1-B7…)";
 			return false;
 		}
 		if (!isFKey && !mods.Contains("Ctrl") && !mods.Contains("Alt"))

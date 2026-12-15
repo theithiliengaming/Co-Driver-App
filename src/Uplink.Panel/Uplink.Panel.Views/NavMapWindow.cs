@@ -98,7 +98,7 @@ public sealed class NavMapWindow : Window
 
 	public NavMapWindow()
 	{
-		Title = "Uplink · nav map";
+		Title = "Co-Driver · nav map";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		TransparencyLevelHint = new WindowTransparencyLevel[1] { WindowTransparencyLevel.Transparent };

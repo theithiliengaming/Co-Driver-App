@@ -54,7 +54,7 @@ public sealed class RoutesWindow : Window
 	public RoutesWindow(RoutesViewModel vm)
 	{
 		_vm = vm;
-		Title = "Uplink · My Routes";
+		Title = "Co-Driver · My Routes";
 		Width = 1080.0;
 		Height = 660.0;
 		MinWidth = 760.0;
@@ -143,7 +143,7 @@ public sealed class RoutesWindow : Window
 			}).Show(this);
 		});
 		record.HorizontalAlignment = HorizontalAlignment.Stretch;
-		ToolTip.SetTip(record, "Fly the route and let Uplink keep a point every N metres or seconds, plus wherever you press the mark key.");
+		ToolTip.SetTip(record, "Fly the route and let Co-Driver keep a point every N metres or seconds, plus wherever you press the mark key.");
 		left.Children.Add(record);
 		left.Children.Add(_status);
 		left.Children.Add(Heading("WHILE DRIVING"));
@@ -641,7 +641,7 @@ public sealed class RoutesWindow : Window
 				AllowMultiple = false,
 				FileTypeFilter = new FilePickerFileType[1]
 				{
-					new FilePickerFileType("Uplink route")
+					new FilePickerFileType("Co-Driver route")
 					{
 						Patterns = new string[2] { "*.route.json", "*.json" }
 					}
@@ -924,7 +924,7 @@ public sealed class RoutesWindow : Window
 			box.Items.Add(new ComboBoxItem { Content = "New points go after " + OrderLabel(layer, p) });
 		}
 		box.SelectedIndex = Math.Max(0, values.IndexOf(after));
-		ToolTip.SetTip(box, "Where the next point you mark goes in the list (mark key or Mark here now). After each mark it moves on to the new point, so several marks in a row stay in order. Back to the end when Uplink restarts.");
+		ToolTip.SetTip(box, "Where the next point you mark goes in the list (mark key or Mark here now). After each mark it moves on to the new point, so several marks in a row stay in order. Back to the end when Co-Driver restarts.");
 		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if (!_building && box.SelectedIndex >= 0 && box.SelectedIndex < values.Count)

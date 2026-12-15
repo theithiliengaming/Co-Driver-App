@@ -1,10 +1,15 @@
-# Uplink — Interstellar eSports
+# Co-Driver — Interstellar eSports
 
-Uplink is Interstellar eSports' race telemetry tool for Star Citizen, with its own race server (the
+Co-Driver is Interstellar eSports' race telemetry tool for Star Citizen, with its own race server (the
 **Uplink Core**) and a website integration. It is based on **PathFinder 1.3.0 by Dext3r09**, used and
 modified with his permission.
 
-Uplink reads your ship's position from the game's debug text (`r_DisplayInfo 3`) 20–30 times a second,
+*Co-Driver was called Uplink until v0.4. The program is now `Co-Driver.exe` in a `Co-Driver` folder; unzip it beside
+your old `Uplink` folder and it brings over your settings, server login, routes and saved places the first time it
+starts (or use Settings ▸ APPEARANCE ▸ Bring over from Uplink…). The server keeps its name, Uplink Core, and its
+folders (`/opt/uplink-core`), so upgrading the droplet works as before.*
+
+Co-Driver reads your ship's position from the game's debug text (`r_DisplayInfo 3`) 20–30 times a second,
 and uses it to navigate, race the clock, and race other people in lobbies and events run on the Core.
 
 ## What is in this kit
@@ -23,13 +28,13 @@ and uses it to navigate, race the clock, and race other people in lobbies and ev
 ## How the pieces fit
 
 ```
- Star Citizen ──(screen text)──▶ Uplink app ──MQTT over TLS :8883──▶ Uplink Core ◀──HTTPS /api──  Wix website
+ Star Citizen ──(screen text)──▶ Co-Driver app ──MQTT over TLS :8883──▶ Uplink Core ◀──HTTPS /api──  Wix website
                                   (Windows)     pinned certificate     (your VPS)                  (sign-up, results,
                                                                                                     leaderboards, live)
 ```
 
 * A racer signs in on the website and gets a **pairing string** (`uuid:key:fingerprint`), pastes it into
-  Uplink once, and is connected to the Interstellar Core.
+  Co-Driver once, and is connected to the Interstellar Core.
 * Lobby hosts invite racers by RSI handle, pick a track, prepare, and start one countdown for everyone.
 * The Core times each racer through the track's gates in order, ends the race when everyone is through,
   and publishes the results and per-track leaderboards to the website.
@@ -44,8 +49,8 @@ Run the end-to-end test against a Core: `dotnet run --project tests/Uplink.EndTo
 ## Appearance
 
 The panel comes in **Dark** (as designed) and **Light**: Settings ▸ **APPEARANCE**. The choice is kept in
-`appearance.json` beside the app and applies the next time Uplink starts (`--light` / `--dark` override it
-for one run). **Restart Uplink now** next to the choice applies it straight away. The Game HUD and Game Overlay stay dark either way, so they read over the game. In code,
+`appearance.json` beside the app and applies the next time Co-Driver starts (`--light` / `--dark` override it
+for one run). **Restart Co-Driver now** next to the choice applies it straight away. The Game HUD and Game Overlay stay dark either way, so they read over the game. In code,
 every fixed colour in the panel's windows goes through `UiTheme` (`src/Uplink.Panel/Uplink.Panel/UiTheme.cs`),
 which maps each dark-theme colour to its light counterpart by role.
 

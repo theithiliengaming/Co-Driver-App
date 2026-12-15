@@ -67,7 +67,7 @@ public class HelpWindow : Window
 		};
 		((ISupportInitialize)P_1).BeginInit();
 		context.PushParent(P_1);
-		P_1.Title = "Uplink - help";
+		P_1.Title = "Co-Driver - help";
 		P_1.Width = 460.0;
 		P_1.SizeToContent = SizeToContent.Height;
 		P_1.CanResize = false;
@@ -88,7 +88,7 @@ public class HelpWindow : Window
 		((ISupportInitialize)textBlock).BeginInit();
 		children.Add(textBlock);
 		textBlock2.Classes.Add("heading");
-		textBlock2.Text = "UPLINK";
+		textBlock2.Text = "CO-DRIVER";
 		textBlock2.FontSize = 13.0;
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children2 = stackPanel4.Children;

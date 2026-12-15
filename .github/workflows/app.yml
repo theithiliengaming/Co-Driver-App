@@ -42,28 +42,30 @@ jobs:
         run: dotnet build src/Uplink.Panel/Uplink.Panel.csproj -c Release -clp:ErrorsOnly -clp:Summary
 
       - name: Publish (win-x64, self-contained)
-        run: dotnet publish src/Uplink.Panel/Uplink.Panel.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o release/Uplink
+        run: dotnet publish src/Uplink.Panel/Uplink.Panel.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o release/Co-Driver
 
-      - name: Add assets and maps
+      - name: Name the program Co-Driver, add assets and maps
         shell: pwsh
         run: |
-          Copy-Item -Recurse assets release/Uplink/Assets
-          Copy-Item -Recurse maps release/Uplink/maps
+          # The assembly keeps its internal name (its resources are found by it); the program file players see is Co-Driver.exe.
+          Rename-Item release/Co-Driver/Uplink.Panel.exe Co-Driver.exe
+          Copy-Item -Recurse assets release/Co-Driver/Assets
+          Copy-Item -Recurse maps release/Co-Driver/maps
 
       - name: List the release
         shell: pwsh
-        run: Get-ChildItem release/Uplink -Recurse | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
+        run: Get-ChildItem release/Co-Driver -Recurse | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
 
       - name: Smoke test - start the app and check it stays up
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
           if ($p.HasExited) {
-            Write-Host "Uplink exited early with code $($p.ExitCode)"
-            Get-ChildItem release/Uplink -Filter *.log -Recurse | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 80 }
+            Write-Host "Co-Driver exited early with code $($p.ExitCode)"
+            Get-ChildItem release/Co-Driver -Filter *.log -Recurse | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 80 }
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Message }
             exit 1
           }
@@ -83,11 +85,11 @@ jobs:
       - name: Smoke test - My Routes window (made-up route, temp folder)
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--routes-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -101,11 +103,11 @@ jobs:
       - name: Smoke test - route icons (dark and bright ground)
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--icons-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -119,11 +121,11 @@ jobs:
       - name: Smoke test - overlay with route markers and NEXT banner
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--overlay-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -137,11 +139,11 @@ jobs:
       - name: Smoke test - light theme (panel)
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--light' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -155,11 +157,11 @@ jobs:
       - name: Smoke test - light theme (My Routes)
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--light','--routes-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -173,11 +175,11 @@ jobs:
       - name: Smoke test - route from places
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--from-places-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -191,11 +193,11 @@ jobs:
       - name: Smoke test - route recorder
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--recorder-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -209,11 +211,11 @@ jobs:
       - name: Smoke test - turn arrow panel
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--turn-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -227,11 +229,11 @@ jobs:
       - name: Smoke test - route settings
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--route-settings-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -245,11 +247,11 @@ jobs:
       - name: Smoke test - nav map
         shell: pwsh
         run: |
-          $exe = Resolve-Path release/Uplink/Uplink.Panel.exe
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           $p = Start-Process -FilePath $exe -ArgumentList '--navmap-preview' -WorkingDirectory (Split-Path $exe) -PassThru
           Start-Sleep -Seconds 20
           $p.Refresh()
-          if ($p.HasExited) { Write-Host "Uplink exited early with code $($p.ExitCode)"; exit 1 }
+          if ($p.HasExited) { Write-Host "Co-Driver exited early with code $($p.ExitCode)"; exit 1 }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -262,8 +264,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Uplink-win-x64
-          path: release/Uplink
+          name: Co-Driver-win-x64
+          path: release/Co-Driver
 
   # Every build: one Uplink-kit.zip with the Core, the self-test, the installer, the tracks, the website code and
   # the Windows app, downloadable from the run's Artifacts; on a version tag or a published release it is also
@@ -280,10 +282,10 @@ jobs:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@v4
         with:
-          name: Uplink-win-x64
-          path: app-build/Uplink
+          name: Co-Driver-win-x64
+          path: app-build/Co-Driver
       - name: Build the kit
-        run: APP_DIR=app-build/Uplink bash tools/make-kit.sh
+        run: APP_DIR=app-build/Co-Driver bash tools/make-kit.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Uplink-kit
@@ -294,6 +296,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Uplink $GITHUB_REF_NAME" --prerelease \
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Co-Driver $GITHUB_REF_NAME" --prerelease \
             --notes "Uplink-kit.zip: copy it to the server, unzip, and run sudo bash Uplink-kit/deploy/install.sh (see docs/DIGITALOCEAN.md)." || true
           gh release upload "$GITHUB_REF_NAME" out/Uplink-kit.zip --clobber

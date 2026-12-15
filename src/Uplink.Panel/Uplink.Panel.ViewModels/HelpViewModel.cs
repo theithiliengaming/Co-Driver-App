@@ -141,7 +141,7 @@ public sealed class HelpViewModel : ObservableObject
 		Comparison = BuildInfo.CompareWithCore(text, Version, flag);
 		ReleasesDiffer = Comparison.StartsWith("different releases", StringComparison.Ordinal);
 		string[] buffer = new string[5];
-		buffer[0] = "Uplink panel " + Version;
+		buffer[0] = "Co-Driver panel " + Version;
 		buffer[1] = "Core             " + CoreVersion;
 		buffer[2] = "companion        " + "1.2.0";
 		buffer[3] = "decoder          " + Decoder;

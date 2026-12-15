@@ -3,7 +3,7 @@
 ## Where the data lives
 
 ```
-Uplink app (each racer) ──MQTT──▶ Uplink Core (source of truth: data/*.json on the droplet)
+Co-Driver app (each racer) ──MQTT──▶ Uplink Core (source of truth: data/*.json on the droplet)
                                       │
            ┌──────────────────────────┼───────────────────────────────┐
            ▼                          ▼                               ▼
@@ -22,12 +22,12 @@ Uplink app (each racer) ──MQTT──▶ Uplink Core (source of truth: data/*
   hour). Use it for embeds, Discord, and your own analysis tabs. Don't edit the six synced tabs by hand.
 * **Live** data (positions, distances, who is on the stage) comes only from the Core's broadcast feed;
   the sheet gets results once they are final.
-* Private columns (Discord handle, Uplink id, website member) are in the sheet, which only you can open,
+* Private columns (Discord handle, Co-Driver id, website member) are in the sheet, which only you can open,
   but never served by the sheet's web app or the Core's public API.
 
 ## Google Sheet setup (once)
 
-The sheet is **Uplink Results · Interstellar eSports** in your Google Drive (tabs and headers already
+The sheet is **Co-Driver Results · Interstellar eSports** in your Google Drive (tabs and headers already
 made).
 
 1. Open it ▸ **Extensions ▸ Apps Script**. Delete what is there and paste `website/google-sheets/Code.gs`.
@@ -96,7 +96,7 @@ Delay) by at least as much, so viewers never see more than the delay allows. The
 ### Distances
 
 Distances are straight lines between checkpoints, so "to finish" is shorter than the road. They come from
-the positions each driver's Uplink publishes, and the overlays refresh once a second.
+the positions each driver's Co-Driver publishes, and the overlays refresh once a second.
 
 ## API for other overlays
 
