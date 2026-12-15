@@ -17,7 +17,7 @@ No firewall setup is needed: the installer turns on the server's own firewall (p
 
 ## 2. Get the kit
 
-On GitHub: **theithiliengaming/uplink ▸ Actions ▸ app-windows ▸ the newest green run ▸ Artifacts ▸ Uplink-kit**
+On GitHub: **theithiliengaming/Co-Driver-App ▸ Actions ▸ app-windows ▸ the newest green run ▸ Artifacts ▸ Uplink-kit**
 (download it to your PC and unzip once: inside is `Uplink-kit.zip`). It holds the server, the installer, the
 self-test, the tracks, the website code and the Windows app.
 
