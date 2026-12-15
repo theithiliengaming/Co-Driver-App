@@ -2,7 +2,7 @@
 
 Co-Driver is Interstellar eSports' race telemetry tool for Star Citizen, with its own race server (the
 **Uplink Core**) and a website integration. It is based on **PathFinder 1.3.0 by Dext3r09**, used and
-modified with his permission. See [NOTICE.md](NOTICE.md) for credits.
+modified with their permission. See [NOTICE.md](NOTICE.md) for credits.
 
 *Co-Driver was called Uplink until v0.4. The program is now `Co-Driver.exe` in a `Co-Driver` folder; unzip it beside
 your old `Uplink` folder and it brings over your settings, server login, routes and saved places the first time it
