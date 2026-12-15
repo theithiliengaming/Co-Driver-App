@@ -17,7 +17,7 @@ public static class UplinkCarryOver
 	public static readonly string[] Files =
 	{
 		"panel-settings.json", "appearance.json", "nav-points.json", "nav-corrections.json",
-		"pending-arrivals.json", "pending-crew.json", "offered-to-races.txt"
+		"pending-arrivals.json", "pending-crew.json", "offered-to-races.txt", "party-local.json"
 	};
 
 	/// <summary>Folders merged in: anything inside them this folder does not have yet.</summary>

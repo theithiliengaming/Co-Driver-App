@@ -66,6 +66,9 @@ public sealed class RaceEvent
 	public int? MaxEntrants { get; set; }
 	/// <summary>Whether racers see each other on their overlay. Off protects against stream sniping; officials always see everyone.</summary>
 	public bool RacersSeeEachOther { get; set; }
+	/// <summary>Whether Co-Driver party markers stay on for racers while this event is live (off by default, for fairness).
+	/// When off, the Core stops sending a racer's position to their party, and the party's to them, while they race it.</summary>
+	public bool PartyMarkers { get; set; }
 	/// <summary>Groups events into a season for the standings, e.g. "enduro-2957".</summary>
 	public string? SeriesId { get; set; }
 	/// <summary>How far behind real time the public broadcast feed runs (stream-sniper protection). 0 = live.

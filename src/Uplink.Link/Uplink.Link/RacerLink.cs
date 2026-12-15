@@ -262,6 +262,51 @@ public sealed class RacerLink : IAsyncDisposable
 	/// <summary>The racer's place in a live event, about once a second.</summary>
 	public event Action<RacerPlace>? PlaceChanged;
 
+	/// <summary>The Co-Driver party this racer is in (empty PartyId: none), as the Core last said.</summary>
+	public PartyState? Party { get; private set; }
+
+	public event Action<PartyState>? PartyChanged;
+
+	/// <summary>Where the rest of the party is, about twice a second.</summary>
+	public event Action<PositionFrame>? PartyPositions;
+
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<PartyReply>> _partyWaiting = new System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<PartyReply>>(StringComparer.Ordinal);
+
+	/// <summary>Asks the Core to make, join or change a party, and waits for its answer.</summary>
+	public async Task<PartyReply> PartyAsync(PartyRequest request, CancellationToken token = default(CancellationToken))
+	{
+		if (!_client.IsConnected)
+		{
+			return new PartyReply { Ok = false, Error = "not connected to the server" };
+		}
+		string id = Guid.NewGuid().ToString("N").Substring(0, 12);
+		request.RequestId = id;
+		TaskCompletionSource<PartyReply> waiter = new TaskCompletionSource<PartyReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_partyWaiting[id] = waiter;
+		try
+		{
+			await _client.PublishBinaryAsync(Topics.PartyRequest(Uuid), request.ToBytes(), MqttQualityOfServiceLevel.AtLeastOnce).ConfigureAwait(continueOnCapturedContext: false);
+			using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+			timeout.CancelAfter(LeadReplyTimeout);
+			try
+			{
+				return await waiter.Task.WaitAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			catch (OperationCanceledException)
+			{
+				return new PartyReply { Ok = false, Error = $"the server did not answer within {LeadReplyTimeout.TotalSeconds:0} s" };
+			}
+		}
+		catch (Exception ex)
+		{
+			return new PartyReply { Ok = false, Error = "could not ask the server: " + ex.Message };
+		}
+		finally
+		{
+			_partyWaiting.TryRemove(id, out TaskCompletionSource<PartyReply> _);
+		}
+	}
+
 	public event Action<RacerControl>? ControlReceived;
 
 	public event Action<string, long>? RunServed;
@@ -816,10 +861,13 @@ public sealed class RacerLink : IAsyncDisposable
 
 	private async Task SubscribeAsync()
 	{
-		string[] array = new string[19]
+		string[] array = new string[22]
 		{
 			Topics.Control(Uuid),
 			Topics.Place(Uuid),
+			Topics.PartyState(Uuid),
+			Topics.PartyAck(Uuid),
+			Topics.PartyPositions(Uuid),
 			Topics.SnapshotRequest(Uuid),
 			Topics.FileRequest(Uuid),
 			Topics.Membership(Uuid),
@@ -878,6 +926,42 @@ public sealed class RacerLink : IAsyncDisposable
 			if (topic == "race/reporting")
 			{
 				OnReporting(sequence);
+				return;
+			}
+			if (topic == Topics.PartyPositions(Uuid))
+			{
+				PositionFrame partyFrame;
+				try
+				{
+					partyFrame = JsonSerializer.Deserialize(BuffersExtensions.ToArray(in sequence), ProtocolJsonContext.Default.PositionFrame);
+				}
+				catch (JsonException)
+				{
+					partyFrame = null;
+				}
+				if (partyFrame != null)
+				{
+					PartyPositions?.Invoke(partyFrame);
+				}
+				return;
+			}
+			if (topic == Topics.PartyState(Uuid))
+			{
+				PartyState partyState = Uplink.Protocol.PartyState.FromBytes(BuffersExtensions.ToArray(in sequence));
+				if (partyState != null)
+				{
+					Party = partyState;
+					PartyChanged?.Invoke(partyState);
+				}
+				return;
+			}
+			if (topic == Topics.PartyAck(Uuid))
+			{
+				PartyReply partyReply = PartyReply.FromBytes(BuffersExtensions.ToArray(in sequence));
+				if (partyReply != null && _partyWaiting.TryRemove(partyReply.RequestId, out TaskCompletionSource<PartyReply> waiting))
+				{
+					waiting.TrySetResult(partyReply);
+				}
 				return;
 			}
 			if (topic == Topics.Place(Uuid))

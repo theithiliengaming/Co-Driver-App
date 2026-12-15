@@ -1071,6 +1071,76 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	/// <summary>The place, while it is fresh (a few seconds old at most) and the link is up.</summary>
 	public RacerPlace? LivePlace => Place != null && DateTime.UtcNow - PlaceReceivedUtc < TimeSpan.FromSeconds(5) ? Place : null;
 
+	/// <summary>The Co-Driver party this racer is in (null or empty PartyId: none).</summary>
+	public PartyState? Party { get; private set; }
+
+	public bool InParty => Party is { InParty: true } && IsConnected;
+
+	/// <summary>Raised (on the UI thread) when the party changes: members, names, roles, colours, the key.</summary>
+	public event Action? PartyUpdated;
+
+	/// <summary>Raised (on the link's thread) with the rest of the party's positions.</summary>
+	public event Action<PositionFrame>? PartyFrame;
+
+	/// <summary>Asks the server to make, join or change a party.</summary>
+	public Task<PartyReply> PartyAsync(PartyRequest request)
+	{
+		if (_link == null)
+		{
+			return Task.FromResult(new PartyReply { Ok = false, Error = "not connected to the server - Co-Driver connects when it has a key (SETUP)" });
+		}
+		return _link.PartyAsync(request);
+	}
+
+	/// <summary>The server's web address (for joining a party without an account).</summary>
+	public string? ServerWebAddress
+	{
+		get
+		{
+			string host = (FixedCores.Count > 0) ? FixedCores[0].Host : Host.Trim();
+			if (host.Length == 0 || host == "127.0.0.1" || host == "localhost")
+			{
+				return null;
+			}
+			return "https://" + host;
+		}
+	}
+
+	/// <summary>
+	/// Joins a party with its key without an account: the server makes a guest login for it, and Co-Driver connects
+	/// with that login. Returns what to tell the racer.
+	/// </summary>
+	public async Task<(bool Ok, string Message)> JoinPartyAsGuestAsync(string key, string name)
+	{
+		string? web = ServerWebAddress;
+		if (web == null)
+		{
+			return (false, "This Co-Driver has no server set up - download it from your server's page, or set the server under SETUP.");
+		}
+		PartyJoinAnswer? answer;
+		try
+		{
+			using System.Net.Http.HttpClient http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+			using System.Net.Http.HttpResponseMessage response = await http.PostAsync(web + "/api/party/join",
+				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new PartyJoinRequest { Key = key, Name = name }, PartyJson.Options))
+				{
+					Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") }
+				}).ConfigureAwait(continueOnCapturedContext: true);
+			answer = PartyJson.Read<PartyJoinAnswer>(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(continueOnCapturedContext: true));
+		}
+		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+		{
+			return (false, "Could not reach the server: " + ex.Message);
+		}
+		if (answer == null || !answer.Ok || answer.Pairing == null)
+		{
+			return (false, answer?.Error ?? "The server did not answer the join.");
+		}
+		Pairing = answer.Pairing;
+		await Connect().ConfigureAwait(continueOnCapturedContext: true);
+		return (true, "You joined " + answer.Party + (answer.Host != null ? (" (host: " + answer.Host + ")") : "") + ".");
+	}
+
 	public void Offer(PositionUpdate update)
 	{
 		_link?.Offer(update);
@@ -1287,6 +1357,18 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 			{
 				ShowLiveRate();
 			});
+		};
+		_link.PartyChanged += (PartyState state) =>
+		{
+			Dispatcher.UIThread.Post(() =>
+			{
+				Party = state;
+				PartyUpdated?.Invoke();
+			});
+		};
+		_link.PartyPositions += (PositionFrame frame) =>
+		{
+			PartyFrame?.Invoke(frame);
 		};
 		_link.PlaceChanged += (RacerPlace place) =>
 		{

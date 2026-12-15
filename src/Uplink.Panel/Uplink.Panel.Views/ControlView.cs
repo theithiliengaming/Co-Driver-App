@@ -1108,6 +1108,13 @@ public class ControlView : UserControl
 		routesButton.Content = "My routes…";
 		ToolTip.SetTip(routesButton, "Your own points on top of the track: mark, name, colour, reorder, hide, export");
 		routesButton.Click += context.RootObject.OpenRoutes;
+		Button partyButton = new Button();
+		children38.Add(partyButton);
+		partyButton.Classes.Add("ghost");
+		partyButton.HorizontalAlignment = HorizontalAlignment.Left;
+		partyButton.Content = "Party…";
+		ToolTip.SetTip(partyButton, "Host or join a party: see your friends on your overlay and Nav Map, with names, roles and colours");
+		partyButton.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(partyButton);
 		TextBlock routeNext = new TextBlock();
 		children38.Add(routeNext);
 		routeNext.FontSize = 12.0;

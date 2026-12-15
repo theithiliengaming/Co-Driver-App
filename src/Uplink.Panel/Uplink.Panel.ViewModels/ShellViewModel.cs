@@ -207,6 +207,35 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private readonly LobbyRacers _lobbyRacers = new LobbyRacers();
 
+	private readonly PartyMembers _partyMembers = new PartyMembers();
+
+	/// <summary>Party choices kept on this computer: markers on/off, your colours for others, your name and colour.</summary>
+	public PartyLocal PartyLocal { get; } = new PartyLocal();
+
+	/// <summary>Raised when the party or the local party choices change (the Party window redraws).</summary>
+	public event Action? PartyChanged;
+
+	public PartyMembers PartyPositions => _partyMembers;
+
+	/// <summary>Your position goes to the party: in a party, party markers on, and not hidden by a live event.</summary>
+	public bool SharesWithParty => Core.InParty && PartyLocal.Shown && Core.Party?.Hidden != true;
+
+	/// <summary>How a party member is drawn here: your colour for them, else theirs; their name and role.</summary>
+	public PartyLook? PartyLookFor(string targetId)
+	{
+		if (!targetId.StartsWith(PartyMembers.Prefix, StringComparison.Ordinal))
+		{
+			return null;
+		}
+		string uuid = targetId.Substring(PartyMembers.Prefix.Length);
+		PartyMemberInfo? m = Core.Party?.Members.FirstOrDefault((PartyMemberInfo x) => string.Equals(x.Uuid, uuid, StringComparison.OrdinalIgnoreCase));
+		if (m == null)
+		{
+			return null;
+		}
+		return new PartyLook(m.Uuid, m.Name, PartyLocal.ColourFor(m.Uuid, m.Colour), m.Role, m.IsHost);
+	}
+
 	private readonly StartSignal _signal;
 
 	private DateTime? _coreStartArmed;
@@ -1194,6 +1223,24 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Lobby = new LobbyViewModel(_lobbySurface, SaveViewSettings);
 		Lobby.Load(_settings.ToViewSettings());
 		Lobby.LiveAllowed = PanelModes.WatchesLive(Mode);
+		Core.PartyFrame += (PositionFrame frame) =>
+		{
+			_partyMembers.Observe(frame);
+		};
+		Core.PartyUpdated += () =>
+		{
+			if (!Core.InParty)
+			{
+				_partyMembers.Clear();
+			}
+			Reconcile();
+			PartyChanged?.Invoke();
+		};
+		PartyLocal.Changed += () =>
+		{
+			Reconcile();
+			PartyChanged?.Invoke();
+		};
 		Core.FrameReceived += (string partition, PositionFrame frame) =>
 		{
 			Lobby.Apply(partition, frame);
@@ -1270,7 +1317,21 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
 			RouteBrightnessSetting = () => Routes.Brightness,
 			RouteShortLabelsSetting = () => Routes.ShortLabels,
-			Others = () => (Mode != PanelMode.Lobby) ? Array.Empty<NavPoint>() : _lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf)
+			Others = () =>
+			{
+				List<NavPoint> others = new List<NavPoint>();
+				if (Mode == PanelMode.Lobby)
+				{
+					others.AddRange(_lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf));
+				}
+				// The Co-Driver party, in every mode, while party markers are on.
+				if (PartyLocal.Shown && Core.InParty)
+				{
+					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf));
+				}
+				return others;
+			},
+			PartyLookFor = PartyLookFor
 		};
 		Core.LobbyControl.IsOffered = PanelModes.OffersLobbyControl(Mode);
 		_modeApplied = Mode;
@@ -2120,7 +2181,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		bool flag = PanelModes.WantsBoxes(CaptureOn, CaptureToolsVisible, _session.CapturePlay != null);
 		bool forTheCore = PanelModes.FollowsTheCore(mode) && wish.Record;
 		bool flag2 = PanelModes.WantsEngine(mode, _engineWanted, want, Core.EngineWish || Core.RaceWantsEngine);
-		_live.Enabled = want.Wire;
+		// Positions go to the server in Remote and Lobby mode, and in any mode while in a party (to the party only).
+		_live.Enabled = want.Wire || SharesWithParty;
 		SessionState state = _session.State;
 		if (state == SessionState.Failed && !_engineStarting)
 		{

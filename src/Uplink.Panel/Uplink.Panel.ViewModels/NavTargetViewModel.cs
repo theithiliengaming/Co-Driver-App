@@ -47,6 +47,10 @@ public sealed class NavTargetViewModel : ObservableObject
 			{
 				return "route · " + Point.Comment;
 			}
+			if (PartyMembers.IsParty(Point))
+			{
+				return "party · " + Point.Comment;
+			}
 			if (!LobbyRacers.IsRacer(Point))
 			{
 				return frame switch
@@ -59,6 +63,9 @@ public sealed class NavTargetViewModel : ObservableObject
 			return "racer · " + Point.Comment;
 		}
 	}
+
+	/// <summary>A Co-Driver party member: how they are drawn (colour, name, role). Null for everything else.</summary>
+	public PartyLook? Party { get; set; }
 
 	public ScreenPoint? Screen { get; set; }
 

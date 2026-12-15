@@ -380,6 +380,78 @@ if (sheetPort > 0)
 	Check(texts.Any(t => t.Contains("Season standings")), $"Discord: season standings posted ({texts.Count} posts)");
 }
 
+Console.WriteLine("== Co-Driver party");
+{
+	var made = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Create, Text = "Daymar crew", MaxSize = 3 });
+	Check(made.Ok, $"the host makes a party ({made.Detail ?? made.Error})");
+	var hostView = await Eventually(() => lead.Party is { InParty: true, Key: not null } p ? p : null, "the host's party state");
+	Check(hostView.Key!.StartsWith("CD-") && hostView.MaxSize == 3 && hostView.Members.Count == 1, $"the host is told the key {hostView.Key} and the size");
+
+	var wrong = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = "CD-AAAA-AAAA", Name = "Nobody" });
+	Check(wrong.StatusCode == System.Net.HttpStatusCode.BadRequest, "a wrong party key is refused");
+	var joinResponse = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = hostView.Key!.ToLowerInvariant().Replace("-", " "), Name = "Wren" });
+	var join = await joinResponse.Content.ReadFromJsonAsync<PartyJoinAnswer>(PartyJson.Options);
+	Check(join is { Ok: true, Pairing: not null } && join.Party == "Daymar crew", $"someone with no account joins with the key, typed loosely ({join?.Error ?? "ok"})");
+	Check(RacerCredential.TryParsePairingString(join!.Pairing, out var wrenCred, out _), "the guest's pairing string parses in the app");
+	await using var wren = Connect(wrenCred, "Wren");
+	wren.Start();
+	var wrenView = await Eventually(() => wren.Party is { InParty: true } p && p.Members.Count == 2 ? p : null, "the guest's party state");
+	Check(wrenView.Key == null && wrenView.Members.Any(m => m.IsHost && m.Name == $"Lead_{suffix}") && wrenView.Members.Any(m => m.Name == "Wren" && m.Guest),
+		"the guest sees the host by name, themselves as a guest, and not the key");
+	await Eventually(() => lead.Party is { } p && p.Members.Count == 2 ? p : null, "the host sees the guest");
+
+	var role = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Role, Uuid = wren.Uuid, RoleName = "co-driver" });
+	Check(role.Ok, $"the host gives the guest a role ({role.Detail ?? role.Error})");
+	await Eventually(() => wren.Party?.Members.FirstOrDefault(m => m.Uuid == wren.Uuid)?.Role == PartyRoles.CoDriver ? "yes" : null, "the guest sees their role");
+	var colour = await wren.PartyAsync(new PartyRequest { Action = PartyRequest.Colour, ColourHex = "#33ccff" });
+	Check(colour.Ok, "a member picks their own colour");
+	await Eventually(() => lead.Party?.Members.FirstOrDefault(m => m.Uuid == wren.Uuid)?.Colour == "#33CCFF" ? "yes" : null, "the host sees the guest's colour");
+	var renamed = await wren.PartyAsync(new PartyRequest { Action = PartyRequest.Name, Text = "Wren the Navigator" });
+	Check(renamed.Ok, "a member changes their name");
+	await Eventually(() => lead.Party?.Members.Any(m => m.Name == "Wren the Navigator") == true ? "yes" : null, "the host sees the new name");
+	var notHost = await wren.PartyAsync(new PartyRequest { Action = PartyRequest.Role, Uuid = lead.Uuid, RoleName = "Spectator" });
+	Check(!notHost.Ok, $"only the host sets roles ({notHost.Error})");
+	var guestLobby = await wren.AskAsync(new OperatorCommand { Action = OperatorAction.CreatePartition, Name = "Sneaky" });
+	Check(!guestLobby.Ok, $"a guest cannot make racing lobbies ({guestLobby.Error})");
+
+	// Both drive a little: each is sent the other's position, on their own topic.
+	var leadSaw = 0;
+	var wrenSaw = 0;
+	lead.PartyPositions += f => { if (f.Racers.Any(r => r.Uuid == wren.Uuid)) Interlocked.Increment(ref leadSaw); };
+	wren.PartyPositions += f => { if (f.Racers.Any(r => r.Uuid == lead.Uuid)) Interlocked.Increment(ref wrenSaw); };
+	wren.LiveHz = 20;
+	lead.LiveHz = 20;
+	for (var i = 0; i < 20; i++)
+	{
+		foreach (var who in new[] { lead, wren })
+			who.Offer(new PositionUpdate { Uuid = who.Uuid, TUtcMicros = ProtocolTime.ToMicros(DateTime.UtcNow), Set = CoordinateSet.Local, X = 120 + i * 0.01, Y = -150, Z = 221, Container = "Stanton2b Daymar", Clock = ClockQuality.Synchronised });
+		await Task.Delay(150);
+	}
+	await Task.Delay(800);
+	Check(leadSaw > 1 && wrenSaw > 1, $"party members see each other move (host got {leadSaw} frames with the guest, guest got {wrenSaw} with the host)");
+
+	var smaller = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Size, MaxSize = 2 });
+	Check(smaller.Ok, "the host sets the party size");
+	var full = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = hostView.Key, Name = "Late" });
+	var fullAnswer = await full.Content.ReadFromJsonAsync<PartyJoinAnswer>(PartyJson.Options);
+	Check(!full.IsSuccessStatusCode && fullAnswer!.Error!.Contains("full"), $"a full party takes no one else ({fullAnswer?.Error})");
+	var rekey = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.NewKey });
+	var newKey = (await Eventually(() => lead.Party?.Key is { } k && k != hostView.Key ? k : null, "a new key"));
+	Check(rekey.Ok && newKey != hostView.Key, "the host makes a new key");
+	await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Size, MaxSize = 4 });
+	var oldKey = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = hostView.Key, Name = "Late" });
+	Check(oldKey.StatusCode == System.Net.HttpStatusCode.BadRequest, "the old key no longer works");
+
+	var kicked = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Kick, Uuid = wren.Uuid });
+	Check(kicked.Ok, "the host removes the guest");
+	await Eventually(() => wren.Party is { InParty: false } ? "yes" : null, "the removed guest is told");
+	var racers = await Admin(HttpMethod.Get, "racers");
+	Check(!racers.EnumerateArray().Any(r => r.GetProperty("uuid").GetString() == wren.Uuid), "a removed guest's account is gone");
+	var left = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Leave });
+	Check(left.Ok, "the host leaves, and the empty party ends");
+	await Eventually(() => lead.Party is { InParty: false } ? "yes" : null, "the host is out of the party");
+}
+
 Console.WriteLine("== permissions");
 var spy = new MqttClientFactory().CreateMqttClient();
 await spy.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer(host, port).WithClientId(spyCred.Uuid).WithCredentials(spyCred.Uuid, spyCred.Key)

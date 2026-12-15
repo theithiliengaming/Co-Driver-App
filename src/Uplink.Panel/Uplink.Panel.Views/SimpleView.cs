@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -1242,6 +1243,19 @@ public class SimpleView : UserControl
 		((ISupportInitialize)border24).EndInit();
 		context.PopParent();
 		((ISupportInitialize)grid28).EndInit();
+		// Co-Driver party: friends on your overlay.
+		Grid partyRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0.0, 4.0, 0.0, 0.0) };
+		StackPanel partyText = new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center };
+		partyText.Children.Add(new TextBlock { Text = "Party", FontSize = 12.5, FontWeight = FontWeight.DemiBold, Foreground = UiTheme.Brush(4293321950u) });
+		TextBlock partyLabel = new TextBlock { Text = "your friends on your overlay - host or join with a key" };
+		partyLabel.Classes.Add("label");
+		partyText.Children.Add(partyLabel);
+		partyRow.Children.Add(partyText);
+		Button partyButton = new Button { Content = "Party…" };
+		Grid.SetColumn(partyButton, 1);
+		partyButton.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(partyButton);
+		partyRow.Children.Add(partyButton);
+		stackPanel17.Children.Add(partyRow);
 		Controls children60 = stackPanel17.Children;
 		Grid grid39;
 		Grid grid38 = (grid39 = new Grid());

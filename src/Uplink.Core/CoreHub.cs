@@ -87,7 +87,7 @@ public sealed partial class CoreHub
 	{
 		get
 		{
-			lock (_gate) return _lobbies.All.Select(l => (l, RaceOf(l.Id, l.Id).ToWire(l.CollectRuns, Now))).ToList();
+			lock (_gate) return _lobbies.All.Where(l => !l.Party).Select(l => (l, RaceOf(l.Id, l.Id).ToWire(l.CollectRuns, Now))).ToList();
 		}
 	}
 
@@ -102,6 +102,7 @@ public sealed partial class CoreHub
 			var racer = _racers.Find(uuid);
 			_online[uuid] = new Presence(uuid, racer?.DisplayName ?? uuid, null, RacerActivity.Idle, null, Now, Now);
 			outbound = RefreshMembership([uuid], force: true);
+			PartyPresence(uuid, outbound);
 			foreach (var lobby in _lobbies.Of(uuid)) outbound.Add(RaceStateMessage(lobby, RaceOf(lobby.GroupFor(uuid), lobby.Id)));
 		}
 		_log.LogInformation("{Racer} connected", Name(uuid));
@@ -110,12 +111,15 @@ public sealed partial class CoreHub
 
 	public void Disconnected(string uuid)
 	{
+		var outbound = new List<Outbound>();
 		lock (_gate)
 		{
 			_online.Remove(uuid);
 			foreach (var latest in _latest.Values) latest.Remove(uuid);
+			if (PartyOf(uuid) is { } party) PartyChanged(party, outbound);
 		}
 		_log.LogInformation("{Racer} disconnected", Name(uuid));
+		Send(outbound);
 	}
 
 	// ================================================================ inbound
@@ -135,6 +139,7 @@ public sealed partial class CoreHub
 				case "cmd": Command(uuid, Read(payload, ProtocolJsonContext.Default.OperatorCommand)); break;
 				case "map/req": MapRequest(uuid, Read(payload, ProtocolJsonContext.Default.MapPackageRequest)); break;
 				case "map/up": MapUpload(uuid, Read(payload, ProtocolJsonContext.Default.MapUpload)); break;
+				case "party/req": PartyRequestIn(uuid, payload); break;
 				default: _log.LogDebug("{Racer} sent {Kind}, which this Core does not handle yet", Name(uuid), kind); break;
 			}
 		}
@@ -179,6 +184,7 @@ public sealed partial class CoreHub
 				if (!MayPublish(lobby, uuid)) continue;
 				if (!_latest.TryGetValue(lobby.Id, out var latest)) _latest[lobby.Id] = latest = new(StringComparer.Ordinal);
 				latest[uuid] = update;
+				if (lobby.Party) continue; // a party only shares positions (see CoreHub.Party), it has no race
 				var race = RaceOf(lobby.GroupFor(uuid), lobby.Id);
 				if (race.Observe(update, Now))
 				{
@@ -256,7 +262,9 @@ public sealed partial class CoreHub
 		OperatorResult result;
 		lock (_gate)
 		{
-			result = Execute(uuid, command, outbound);
+			result = _racers.Find(uuid)?.Guest == true
+				? new OperatorResult { Ok = false, Error = "a guest can only be in their party - sign up to race" }
+				: Execute(uuid, command, outbound);
 		}
 		result = new OperatorResult { Ok = result.Ok, RequestId = command.RequestId, Error = result.Error, Detail = result.Detail, PartitionId = result.PartitionId };
 		outbound.Insert(0, Message(Topics.LeadResult(uuid), result, ProtocolJsonContext.Default.OperatorResult));
@@ -273,7 +281,7 @@ public sealed partial class CoreHub
 		{
 			var name = (c.Name ?? "").Trim();
 			if (name.Length is < 1 or > 40) return Fail("a lobby name is 1 to 40 characters");
-			if (_lobbies.All.Count(l => l.LeadUuid == uuid) >= LobbyStore.MaxLobbiesPerLead) return Fail($"you already host {LobbyStore.MaxLobbiesPerLead} lobbies");
+			if (_lobbies.All.Count(l => l.LeadUuid == uuid && !l.Party) >= LobbyStore.MaxLobbiesPerLead) return Fail($"you already host {LobbyStore.MaxLobbiesPerLead} lobbies");
 			var made = _lobbies.Create(uuid, name);
 			outbound.AddRange(RefreshMembership([uuid]));
 			_log.LogInformation("{Racer} made lobby {Lobby}", Name(uuid), name);
@@ -282,6 +290,7 @@ public sealed partial class CoreHub
 
 		var lobby = _lobbies.Find(c.PartitionId);
 		if (lobby == null || !lobby.Has(uuid)) return Fail("you are not in that lobby");
+		if (lobby.Party) return Fail("that is a party - use the Party window");
 		if (lobby.EventId != null)
 		{
 			if (c.Action == OperatorAction.SetLobbyLook && (c.Uuid ?? uuid) == uuid) { /* own look is allowed */ }
@@ -334,7 +343,7 @@ public sealed partial class CoreHub
 			case OperatorAction.Invite:
 			{
 				var racer = _racers.FindByHandle(c.RsiHandle);
-				if (racer == null) return Fail($"{c.RsiHandle} has no Uplink account on this Core - they sign up on the website first");
+				if (racer == null || racer.Guest) return Fail($"{c.RsiHandle} has no account on this Core - they sign up on the website first");
 				if (lobby.Has(racer.Uuid)) return Fail($"{racer.RsiHandle} is already in {lobby.Name}");
 				if (lobby.Members.Count >= LobbyStore.MaxMembers) return Fail("the lobby is full");
 				lobby.Members.Add(new LobbyMemberRecord { Uuid = racer.Uuid, MayPublish = c.Granted ?? true, JoinedUtc = Now });
@@ -837,6 +846,7 @@ public sealed partial class CoreHub
 			outbound.AddRange(EventNotices(now));
 			foreach (var lobby in _lobbies.All)
 			{
+				if (lobby.Party) continue; // parties: per member, below
 				if (!_latest.TryGetValue(lobby.Id, out var latest) || latest.Count == 0) continue;
 				var cutoff = ProtocolTime.ToMicros(now.AddSeconds(-5));
 				var fresh = latest.Values.Where(u => u.TUtcMicros >= cutoff).ToList();
@@ -848,6 +858,7 @@ public sealed partial class CoreHub
 					outbound.Add(new Outbound(Topics.PartitionPositions(lobby.Id), JsonSerializer.SerializeToUtf8Bytes(frame, ProtocolJsonContext.Default.PositionFrame), Retain: false, Reliable: false));
 				frames.Add((lobby.Id, frame));
 			}
+			PartyFrames(now, outbound);
 		}
 		Send(outbound);
 		foreach (var (lobby, frame) in frames) FrameReady?.Invoke(lobby, frame);
@@ -961,7 +972,8 @@ public sealed partial class CoreHub
 	private PartitionAssignment AssignmentFor(string uuid)
 	{
 		var racer = _racers.Find(uuid);
-		var mine = _lobbies.Of(uuid).OrderBy(l => l.CreatedUtc).ToList();
+		// Parties are not racing lobbies: they travel on their own topics (CoreHub.Party).
+		var mine = _lobbies.Of(uuid).Where(l => !l.Party).OrderBy(l => l.CreatedUtc).ToList();
 		var liveEvent = mine.Select(l => (Lobby: l, Event: l.EventId == null ? null : _events.Find(l.EventId)))
 			.FirstOrDefault(x => x.Event is { Status: EventStatus.Live });
 		var raceLobby = liveEvent.Lobby

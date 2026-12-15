@@ -114,6 +114,19 @@ public class NavOverlayWindow : Window
 		foreach (NavTargetViewModel target in targets)
 		{
 			ScreenPoint? screen = target.Screen;
+			if (target.Party != null)
+			{
+				// Party members: a marker in their colour when in view, else an arrow at the screen edge (also behind you).
+				if (screen is { InFront: true, OnScreen: true } seen)
+				{
+					PartyMarker(canvas, seen.X, seen.Y, target, target.Party);
+				}
+				else
+				{
+					PartyEdge(canvas, num, num2, target, target.Party);
+				}
+				continue;
+			}
 			if (!screen.HasValue)
 			{
 				continue;
@@ -428,6 +441,119 @@ public class NavOverlayWindow : Window
 	{
 		(byte r, byte g, byte b) = RouteColours.Rgb(colour);
 		return new SolidColorBrush(Color.FromArgb(200, r, g, b));
+	}
+
+	/// <summary>A party member in view: a dot in their colour, their name, role and distance under it.</summary>
+	private void PartyMarker(Canvas canvas, double x, double y, NavTargetViewModel target, PartyLook look)
+	{
+		IBrush colour = BrushOf(look.Colour);
+		Add(canvas, new Ellipse
+		{
+			Width = 22.0,
+			Height = 22.0,
+			Stroke = colour,
+			StrokeThickness = 2.5,
+			Fill = Brushes.Transparent
+		}, x - 11.0, y - 11.0);
+		Add(canvas, new Ellipse
+		{
+			Width = 10.0,
+			Height = 10.0,
+			Fill = colour,
+			Stroke = IconEdgeBrush,
+			StrokeThickness = 1.0
+		}, x - 5.0, y - 5.0);
+		Border label = PartyLabel(target, look, colour);
+		label.Measure(Size.Infinity);
+		Add(canvas, label, x - label.DesiredSize.Width * _scale / 2.0, y + 14.0);
+	}
+
+	private static Border PartyLabel(NavTargetViewModel target, PartyLook look, IBrush colour)
+	{
+		StackPanel lines = new StackPanel { Spacing = 0.0 };
+		lines.Children.Add(new TextBlock
+		{
+			Text = look.Name + ((target.StraightKm is double km) ? ("  " + RouteFormat.ShortDistance(km)) : ""),
+			Foreground = colour,
+			FontSize = 12.0,
+			FontWeight = FontWeight.Bold,
+			HorizontalAlignment = HorizontalAlignment.Center
+		});
+		if (!string.IsNullOrEmpty(look.Role))
+		{
+			lines.Children.Add(new TextBlock
+			{
+				Text = look.Role,
+				Foreground = LabelBrush,
+				FontSize = 10.5,
+				Opacity = 0.85,
+				HorizontalAlignment = HorizontalAlignment.Center
+			});
+		}
+		return new Border
+		{
+			Background = ShadowBrush,
+			CornerRadius = new CornerRadius(4.0),
+			Padding = new Thickness(6.0, 2.0),
+			Child = lines
+		};
+	}
+
+	/// <summary>
+	/// A party member out of view: an arrow at the edge of the screen pointing their way (behind you: along the bottom
+	/// edge, left or right), with their name and distance beside it.
+	/// </summary>
+	private void PartyEdge(Canvas canvas, double w, double h, NavTargetViewModel target, PartyLook look)
+	{
+		double dx;
+		double dy;
+		if (target.Screen is { InFront: true } ahead)
+		{
+			dx = ahead.X - w / 2.0;
+			dy = ahead.Y - h / 2.0;
+		}
+		else if (target.ViewAngleDeg is double angle)
+		{
+			double a = angle * Math.PI / 180.0;
+			dx = Math.Sin(a);
+			dy = -Math.Cos(a);
+			if (Math.Abs(angle) > 90.0)
+			{
+				// Behind: keep it low on the screen, on the side they are.
+				dy = Math.Max(dy, 0.35);
+			}
+		}
+		else
+		{
+			return;
+		}
+		if (Math.Abs(dx) < 1E-06 && Math.Abs(dy) < 1E-06)
+		{
+			return;
+		}
+		double halfW = Math.Max(1.0, w / 2.0 - 34.0);
+		double halfH = Math.Max(1.0, h / 2.0 - 34.0);
+		double t = Math.Min((Math.Abs(dx) > 1E-06) ? (halfW / Math.Abs(dx)) : double.MaxValue, (Math.Abs(dy) > 1E-06) ? (halfH / Math.Abs(dy)) : double.MaxValue);
+		double x = w / 2.0 + dx * t;
+		double y = h / 2.0 + dy * t;
+		double rotate = Math.Atan2(dy, dx) * 180.0 / Math.PI;
+		IBrush colour = BrushOf(look.Colour);
+		Add(canvas, new Path
+		{
+			Data = Geometry.Parse("M 0,0 L 22,11 L 0,22 L 5,11 Z"),
+			Fill = colour,
+			Stroke = IconEdgeBrush,
+			StrokeThickness = 1.5,
+			RenderTransform = new RotateTransform(rotate)
+		}, x - 11.0, y - 11.0);
+		Border label = PartyLabel(target, look, colour);
+		label.Measure(Size.Infinity);
+		double lw = label.DesiredSize.Width * _scale;
+		double lh = label.DesiredSize.Height * _scale;
+		// The label sits inside the screen from the arrow.
+		double lx = Math.Clamp(x - dx / Math.Max(Math.Abs(dx), Math.Abs(dy)) * 30.0 - lw / 2.0, 4.0, w - lw - 4.0);
+		double ly = Math.Clamp(y - dy / Math.Max(Math.Abs(dx), Math.Abs(dy)) * 30.0 - lh / 2.0, 4.0, h - lh - 4.0);
+		Add(canvas, label, lx, ly);
 	}
 
 	private void EdgeIndicator(Canvas canvas, double x, double y, double w, double h, IBrush fill)

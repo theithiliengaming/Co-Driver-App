@@ -29,7 +29,8 @@ public sealed record NavMapMark(
 	bool OnScreen,
 	bool IsRoute,
 	int Order,
-	bool TiedToNext);
+	bool TiedToNext,
+	bool IsParty = false);
 
 /// <summary>What the Nav Map draws this tick.</summary>
 public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, IReadOnlyList<NavMapMark> Marks, string? NextId, double? NextKm)
@@ -283,12 +284,16 @@ public sealed class NavMapWindow : Window
 				double g = size / 2.0 + 5.0;
 				_canvas.Children.Add(Shape(new Ellipse { Width = 2 * g, Height = 2 * g, Stroke = Orange, StrokeThickness = 2.5 }, x - g, y - g));
 			}
-			Control icon = m.IsRoute ? IconFor(m, size) : TrackDot(size);
-			icon.Opacity = Math.Clamp(m.IsRoute ? m.Opacity : 0.85, 0.15, 1.0);
+			Control icon = m.IsParty ? PartyDot(m.Colour) : m.IsRoute ? IconFor(m, size) : TrackDot(size);
+			if (m.IsParty)
+			{
+				size = 16.0;
+			}
+			icon.Opacity = Math.Clamp(m.IsRoute || m.IsParty ? (m.IsParty ? 1.0 : m.Opacity) : 0.85, 0.15, 1.0);
 			Canvas.SetLeft(icon, x - size / 2.0);
 			Canvas.SetTop(icon, y - size / 2.0);
 			_canvas.Children.Add(icon);
-			bool label = m.IsNext || (!far && (m.OnScreen || (obstacle && m.TiedToNext))) || (!m.IsRoute && !far);
+			bool label = m.IsNext || m.IsParty || (!far && (m.OnScreen || (obstacle && m.TiedToNext))) || (!m.IsRoute && !far);
 			if (label && m.Name.Length > 0)
 			{
 				AddLabel(m.Name, x + size / 2.0 + 4.0, y - 9.0, m.IsNext ? Orange : Label, icon.Opacity);
@@ -381,6 +386,9 @@ public sealed class NavMapWindow : Window
 		_icons[m.Id] = (key, icon);
 		return icon;
 	}
+
+	/// <summary>A party member: a dot in their colour, ringed, the same size at every zoom.</summary>
+	private static Control PartyDot(string colour) => new Ellipse { Width = 16, Height = 16, Fill = Brush(colour, 255), Stroke = Brushes.White, StrokeThickness = 2.0 };
 
 	private static Control TrackDot(double size) => new Ellipse { Width = size, Height = size, Fill = Edge, Stroke = Track, StrokeThickness = 2.0 };
 

@@ -7,6 +7,10 @@ public sealed class LobbyMemberRecord
 {
 	public string Uuid { get; set; } = "";
 	public bool MayPublish { get; set; } = true;
+	/// <summary>Party: the role the host gave them (Driver, Co-Driver, Support, Security, Media, Spectator).</summary>
+	public string? Role { get; set; }
+	/// <summary>Party: the name they go by in the party (their account name when empty).</summary>
+	public string? Nickname { get; set; }
 	public string? Colour { get; set; }
 	public MarkerShape? Shape { get; set; }
 	public DateTime JoinedUtc { get; set; }
@@ -35,6 +39,12 @@ public sealed class Lobby
 	/// <summary>Staggered events only: one race group per driver.</summary>
 	public List<StartSlot> Slots { get; set; } = [];
 	public DateTime CreatedUtc { get; set; }
+	/// <summary>A party (made from the app, joined with its key) rather than a racing lobby.</summary>
+	public bool Party { get; set; }
+	/// <summary>Party: the join key (8 characters, see PartyKeys).</summary>
+	public string? PartyKey { get; set; }
+	/// <summary>Party: how many people it may hold, host included.</summary>
+	public int MaxSize { get; set; } = 8;
 
 	/// <summary>The race group this racer follows in this lobby.</summary>
 	public string GroupFor(string uuid) => Slots.FirstOrDefault(s => s.Uuid == uuid)?.GroupId ?? Id;

@@ -577,6 +577,58 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Directory.Delete(carryTop, true);
 }
 
+
+// Co-Driver parties: keys, roles, names, colours and the messages.
+{
+	var k = Uplink.Protocol.PartyKeys.New();
+	Check(k.Length == 8 && k.All(c => Uplink.Protocol.PartyKeys.Alphabet.Contains(c)), "party keys are 8 easy-to-read characters");
+	Check(Uplink.Protocol.PartyKeys.Format("7KQ4M2XF") == "CD-7KQ4-M2XF", "keys are shown as CD-XXXX-XXXX");
+	Check(Uplink.Protocol.PartyKeys.Normalise("cd-7kq4 m2xf") == "7KQ4M2XF" && Uplink.Protocol.PartyKeys.Normalise("7KQ4-M2XF") == "7KQ4M2XF", "keys can be typed loosely");
+	Check(Uplink.Protocol.PartyKeys.Normalise("CD-7KQ4-M2X") == null && Uplink.Protocol.PartyKeys.Normalise("CD-7KQ0-M2XF") == null && Uplink.Protocol.PartyKeys.Normalise("") == null, "not-a-key is refused (wrong length, 0/O/1/I/L never used)");
+	Check(Uplink.Protocol.PartyRoles.Normalise("co-driver") == "Co-Driver" && Uplink.Protocol.PartyRoles.Normalise("Pilot") == null && Uplink.Protocol.PartyRoles.All.Count == 6, "roles: Driver, Co-Driver, Support, Security, Media, Spectator");
+	Check(Uplink.Protocol.PartyJson.Name(" Wren ") == "Wren" && Uplink.Protocol.PartyJson.Name("W") == null && Uplink.Protocol.PartyJson.Name(new string('x', 25)) == null, "names are 2-24 characters");
+	Check(Uplink.Protocol.PartyJson.Colour("#33ccff") == "#33CCFF" && Uplink.Protocol.PartyJson.Colour("blue") == null, "colours are #RRGGBB");
+	var ps = new Uplink.Protocol.PartyState { PartyId = "p1", Name = "Crew", HostUuid = "h", Key = "CD-7KQ4-M2XF", MaxSize = 4,
+		Members = { new Uplink.Protocol.PartyMemberInfo { Uuid = "h", Name = "Host", IsHost = true, Role = "Driver", Colour = "#FF8A3D", Online = true } } };
+	var psBack = Uplink.Protocol.PartyState.FromBytes(ps.ToBytes());
+	Check(psBack is { InParty: true, Key: "CD-7KQ4-M2XF", MaxSize: 4 } && psBack.Members[0].Role == "Driver" && psBack.Members[0].IsHost, "the party state survives the trip over the wire");
+	Check(Uplink.Protocol.PartyState.FromBytes(new Uplink.Protocol.PartyState().ToBytes()) is { InParty: false }, "no party: an empty state");
+	var rq = Uplink.Protocol.PartyRequest.FromBytes(new Uplink.Protocol.PartyRequest { RequestId = "r", Action = Uplink.Protocol.PartyRequest.Role, Uuid = "u", RoleName = "Media" }.ToBytes());
+	Check(rq is { Action: "role", Uuid: "u", RoleName: "Media" } && Uplink.Protocol.PartyReply.FromBytes("x"u8) == null, "party requests survive; broken messages are ignored");
+	Check(Uplink.Protocol.Topics.PartyRequest("u") == "racer/u/party/req" && Uplink.Protocol.Topics.PartyPositions("u") == "racer/u/party/pos", "party topics are the racer's own");
+}
+
+
+// The app's side of a party: members' positions as targets, and the choices kept on this computer.
+{
+	var pm = new Uplink.Panel.PartyMembers();
+	var nowP = new DateTime(2026, 12, 14, 21, 0, 0, DateTimeKind.Utc);
+	Uplink.Protocol.PositionUpdate PartyAt(string uuid, double secondsAgo) => new() { Uuid = uuid, TUtcMicros = Uplink.Protocol.ProtocolTime.ToMicros(nowP.AddSeconds(-secondsAgo)), Set = Uplink.Protocol.CoordinateSet.Local, X = 1, Y = 2, Z = 3, Container = "Stanton2b Daymar", Clock = Uplink.Protocol.ClockQuality.Synchronised };
+	pm.Observe(new Uplink.Protocol.PositionFrame { TUtcMicros = 1, Set = Uplink.Protocol.CoordinateSet.Local, Racers = new[] { PartyAt("w", 1), PartyAt("me", 1), PartyAt("old", 30), PartyAt("gone", 1) } });
+	var party = new Uplink.Protocol.PartyState { PartyId = "p", Members = {
+		new Uplink.Protocol.PartyMemberInfo { Uuid = "me", Name = "Me" }, new Uplink.Protocol.PartyMemberInfo { Uuid = "w", Name = "Wren", Role = "Co-Driver" },
+		new Uplink.Protocol.PartyMemberInfo { Uuid = "old", Name = "Old" } } };
+	var pt = pm.Targets(nowP, "me", party, c => c == "Stanton2b Daymar" ? "OOC_Stanton_2b_Daymar" : c);
+	Check(pt.Count == 1 && pt[0].Id == "party:w" && pt[0].Name == "Wren" && pt[0].Comment == "Co-Driver" && pt[0].Container == "OOC_Stanton_2b_Daymar", "party targets: fresh members only, never yourself or someone who left, named, with their role");
+	Check(pm.Targets(nowP, "me", new Uplink.Protocol.PartyState { PartyId = "p", Hidden = true, Members = party.Members }, c => c).Count == 0, "hidden by a live event: no party targets");
+	Check(Uplink.Panel.PartyMembers.IsParty(pt[0]) && Uplink.Panel.PartyMembers.UuidOf(pt[0]) == "w", "party targets are recognised");
+
+	var lf = Path.Combine(Path.GetTempPath(), "uplink-partylocal-" + Guid.NewGuid().ToString("N"));
+	Directory.CreateDirectory(lf);
+	var pl = new Uplink.Panel.PartyLocal(lf);
+	Check(pl.Shown && pl.ColourFor("w", "#33ccff") == "#33CCFF", "by default you see a member in their own colour");
+	var auto1 = pl.ColourFor("k", null);
+	Check(auto1 == pl.ColourFor("k", null) && Uplink.Panel.PartyLocal.Palette.Contains(auto1), "no colour of their own: one from the palette, the same every time");
+	pl.SetColour("w", "#5be37d");
+	pl.SetShown(false);
+	pl.SetMe("Ithilien", "#FF8A3D");
+	var pl2 = new Uplink.Panel.PartyLocal(lf);
+	Check(pl2.ColourFor("w", "#33CCFF") == "#5BE37D" && pl2.HasOverride("w") && !pl2.Shown && pl2.MyName == "Ithilien" && pl2.MyColour == "#FF8A3D", "your colour for a member, markers on/off, your name and colour are remembered");
+	pl2.SetColour("w", null);
+	Check(pl2.ColourFor("w", "#33CCFF") == "#33CCFF", "back to their colour");
+	Directory.Delete(lf, true);
+}
+
 // Race position: the place each racer is sent by the server, and how the route bar words it.
 {
 	static Uplink.Protocol.PlaceRow Row(string key, string state, int? pos, int order, long[] splits, double? rem = null, long? gap = null) =>
