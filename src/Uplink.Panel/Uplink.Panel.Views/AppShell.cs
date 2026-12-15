@@ -95,7 +95,7 @@ public sealed class AppShell : UserControl
 		_desk = desk;
 		Background = PageBack;
 
-		Grid root = new Grid { RowDefinitions = new RowDefinitions("40,*,30"), ColumnDefinitions = new ColumnDefinitions("96,*") };
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("58,*,30"), ColumnDefinitions = new ColumnDefinitions("96,*") };
 		Control title = TitleBar();
 		Grid.SetColumnSpan(title, 2);
 		root.Children.Add(title);
@@ -147,9 +147,15 @@ public sealed class AppShell : UserControl
 	private Control TitleBar()
 	{
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
-		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Margin = new Thickness(16.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		brand.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 14.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.5 });
-		brand.Children.Add(new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Center });
+		// The Interstellar badge, CO-DRIVER and "Interstellar eSports" under it.
+		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Margin = new Thickness(14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
+		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 34.0, Height = 34.0, VerticalAlignment = VerticalAlignment.Center });
+		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
+		words.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 22.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.2 });
+		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Brushes.White });
+		brand.Children.Add(words);
+		TextBlock version = new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6.0, 0.0, 0.0, 9.0) };
+		brand.Children.Add(version);
 		bar.Children.Add(brand);
 
 		StackPanel chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 0.0) };
@@ -173,6 +179,21 @@ public sealed class AppShell : UserControl
 			else _window.BeginMoveDrag(e);
 		};
 		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Child = bar };
+	}
+
+	private static Avalonia.Media.Imaging.Bitmap? _logo;
+
+	/// <summary>The Interstellar eSports badge (embedded in the app).</summary>
+	public static Avalonia.Media.Imaging.Bitmap? Logo()
+	{
+		if (_logo != null) return _logo;
+		try
+		{
+			using var stream = typeof(AppShell).Assembly.GetManifestResourceStream("interstellar-logo.png");
+			if (stream != null) _logo = new Avalonia.Media.Imaging.Bitmap(stream);
+		}
+		catch (Exception) { }
+		return _logo;
 	}
 
 	private static Button Chrome(string text, string tip, Action click)

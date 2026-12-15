@@ -824,6 +824,18 @@ Console.WriteLine("== race panel on the HUD");
 	Check(Uplink.Panel.RacePanel.For(RRun("Running", "DidNotStart", 0), rp0, DateTime.MinValue)!.Big == "DNS", "DNS says why");
 	var rc = Uplink.Panel.RacePanel.For(RRun("Preparing", "Entered"), rp0, DateTime.MinValue, "Ctrl+F6")!;
 	Check(rc.Big == "GET READY" && rc.Bottom.Contains("Ctrl+F6"), "ready check: get ready, with the ready key");
+	var red = RRun("Running", "Racing", 0);
+	red.Pause = "freeze"; red.FrozenUtc = rp0.AddSeconds(100);
+	var frozen = Uplink.Panel.RacePanel.For(red, rp0.AddSeconds(130), DateTime.MinValue)!;
+	Check(frozen.Big == "1:40.0" && frozen.Top.Contains("RED FLAG"), $"red flag: the clock stops where it was ({frozen.Top} {frozen.Big})");
+	red.MovingUtc = rp0.AddSeconds(129);
+	var stillMoving = Uplink.Panel.RacePanel.For(red, rp0.AddSeconds(130), DateTime.MinValue)!;
+	Check(stillMoving.Big == "STOP!" && stillMoving.Flash && stillMoving.Tone == Uplink.Panel.RaceTone.Out, "red flag: a driver still moving gets a flashing STOP!");
+	red.MovingUtc = null; red.ResumeUtc = rp0.AddSeconds(137);
+	var resuming = Uplink.Panel.RacePanel.For(red, rp0.AddSeconds(130.5), DateTime.MinValue)!;
+	Check(resuming.Big == "7" && resuming.Bottom.Contains("1:40.0"), $"Continue: a countdown to the clock running again ({resuming.Big} {resuming.Bottom})");
+	var held = RRun("Armed", "Ready", 0); held.StartUtc = null; held.Pause = "hold";
+	Check(Uplink.Panel.RacePanel.For(held, rp0, DateTime.MinValue)!.Big == "HOLD", "hold: a driver waiting to start sees HOLD");
 }
 
 Console.WriteLine("== driver lists from files");
