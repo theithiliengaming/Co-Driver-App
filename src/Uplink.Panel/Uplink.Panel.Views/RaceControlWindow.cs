@@ -123,11 +123,31 @@ public sealed class RaceControlView : UserControl
 
 	private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this)!.StorageProvider;
 
+	/// <summary>The live map, for the page's Live map tab (embedded mode).</summary>
+	public Control MapPanel { get; }
+
+	/// <summary>The event log, for the page's Log tab (embedded mode).</summary>
+	public Control LogPanel { get; }
+
+	/// <summary>Course checks and event files, for the page's Checks &amp; files tab (embedded mode).</summary>
+	public Control ChecksPanel { get; }
+
+	/// <summary>
+	/// <paramref name="kitInRightColumn"/> true: the pop-out window's three columns (server and you | event desk | map, log, stream kit,
+	/// checks). False: the main window's page, which shows server and you beside the desk and puts the map, log, checks and
+	/// stream kit on its own tabs; the page then starts and stops the updates (<see cref="StartUpdates"/>).
+	/// </summary>
 	public RaceControlView(IEventDeskSource source, string? select = null, bool kitInRightColumn = true)
 	{
 		_source = source;
 		_kitInRight = kitInRightColumn;
 		KitPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } };
+		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
+		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
+		mapTab.Children.Add(_mapNote);
+		MapPanel = new ScrollViewer { Content = mapTab };
+		LogPanel = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } };
+		ChecksPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _checks } };
 		_desk = new EventDeskView(source, select, raceControl: true);
 		_desk.SelectedChanged += e =>
 		{
@@ -140,14 +160,17 @@ public sealed class RaceControlView : UserControl
 			SelectedChanged?.Invoke(e);
 		};
 
-		Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("300,*,440") };
+		Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions(kitInRightColumn ? "300,*,440" : "280,*") };
 		Border left = Column(LeftColumn());
-		Border right = Column(RightColumn());
 		Grid.SetColumn(_desk, 1);
-		Grid.SetColumn(right, 2);
 		grid.Children.Add(left);
 		grid.Children.Add(_desk);
-		grid.Children.Add(right);
+		if (kitInRightColumn)
+		{
+			Border right = Column(RightColumn());
+			Grid.SetColumn(right, 2);
+			grid.Children.Add(right);
+		}
 		Content = grid;
 		_checks.Children.Add(ChecksHead());
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, async (object? _, EventArgs _) =>
@@ -155,19 +178,27 @@ public sealed class RaceControlView : UserControl
 			Refresh();
 			await DrawMapAsync();
 		});
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		if (kitInRightColumn)
 		{
-			_source.Changed -= Refresh;
-			_source.Changed += Refresh;
-			_tick.Start();
-			Refresh();
-		};
-		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
-		{
-			_tick.Stop();
-			_source.Changed -= Refresh;
-		};
+			AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => StartUpdates();
+			DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => StopUpdates();
+		}
 		Refresh();
+	}
+
+	/// <summary>Refreshes every second (and on every desk change) until <see cref="StopUpdates"/>.</summary>
+	public void StartUpdates()
+	{
+		_source.Changed -= Refresh;
+		_source.Changed += Refresh;
+		_tick.Start();
+		Refresh();
+	}
+
+	public void StopUpdates()
+	{
+		_tick.Stop();
+		_source.Changed -= Refresh;
 	}
 
 	private DeskEvent? Current => _event == null ? null : _source.Desk?.Events.FirstOrDefault(e => e.Id == _event.Id) ?? _event;
@@ -177,7 +208,7 @@ public sealed class RaceControlView : UserControl
 	private Control LeftColumn()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0) };
-		p.Children.Add(new TextBlock { Text = "RACE CONTROL", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Accent });
+		if (_kitInRight) p.Children.Add(new TextBlock { Text = "RACE CONTROL", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Accent });
 		p.Children.Add(Row(_linkDot, _linkText));
 		p.Children.Add(Head("SERVER UPLINK"));
 		Button check = new Button { Content = "Check Server Uplink", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -241,13 +272,10 @@ public sealed class RaceControlView : UserControl
 	private Control RightColumn()
 	{
 		TabControl tabs = _tabs = new TabControl { Margin = new Thickness(6.0) };
-		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
-		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
-		mapTab.Children.Add(_mapNote);
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Live map", Content = new ScrollViewer { Content = mapTab } });
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Log", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } } });
-		if (_kitInRight) tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Stream kit", Content = KitPanel });
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Checks & files", Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _checks } } });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Live map", Content = MapPanel });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Log", Content = LogPanel });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Stream kit", Content = KitPanel });
+		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Checks & files", Content = ChecksPanel });
 		return tabs;
 	}
 

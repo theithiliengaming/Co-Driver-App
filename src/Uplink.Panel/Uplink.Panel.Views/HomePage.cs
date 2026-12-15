@@ -73,7 +73,7 @@ public sealed class HomePage : UserControl
 
 	private static (TextBlock, TextBlock, Border) Tile(string label)
 	{
-		TextBlock value = new TextBlock { FontSize = 15.0, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+		TextBlock value = new TextBlock { FontSize = 15.0, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
 		TextBlock detail = new TextBlock { FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxHeight = 48.0 };
 		Border card = RouteBarLook.Panel(null, 12.0);
 		card.Child = new StackPanel { Spacing = 4.0, Children = { new TextBlock { Text = label, Classes = { "section" } }, value, detail } };
@@ -163,10 +163,18 @@ public sealed class HomePage : UserControl
 		_reader.Value.Foreground = c.EngineBrush;
 		_reader.Detail.Text = c.EngineDetail;
 		CoreLinkViewModel core = _shell.Core;
-		_server.Card.IsVisible = _shell.CoreVisible;
+		if (!_shell.CoreVisible)
+		{
+			_server.Value.Text = "Not used";
+			_server.Value.Foreground = Faint;
+			_server.Detail.Text = "This mode runs on your PC alone. Lobbies, events and parties use the server.";
+		}
+		else
+		{
 		_server.Value.Text = core.IsConnected ? "Connected" : core.Status;
 		_server.Value.Foreground = core.IsConnected ? Good : core.IsRejected ? UiTheme.Brush(0xFFFF5F6Du) : UiTheme.Brush(0xFFFFD666u);
 		_server.Detail.Text = core.SignedInAs is { Length: > 0 } who ? "Signed in as " + who : core.LinkText;
+		}
 		_mode.Value.Text = _shell.DeckMode;
 		_mode.Value.Foreground = _shell.DeckModeBrush;
 		_mode.Detail.Text = _shell.DeckModeDescription;

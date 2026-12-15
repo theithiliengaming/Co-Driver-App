@@ -35,8 +35,8 @@ public sealed class RaceControlPage : UserControl
 		_desk = desk;
 		Content = _host;
 		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(500.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
-		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); _control?.StartUpdates(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Stop(); _control?.StopUpdates(); };
 		Refresh();
 	}
 
@@ -51,14 +51,33 @@ public sealed class RaceControlPage : UserControl
 	private Control StaffView()
 	{
 		_control = new RaceControlView(_desk, kitInRightColumn: false);
+		_control.StartUpdates();
 		_control.RacerSideRequested += () => AppNavigator.Go("race");
 		PageTabs tabs = new PageTabs();
 		tabs.Add("events", "Events", () => _control!);
+		tabs.Add("map", "Live map", () => Titled(_control!.MapPanel));
+		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
+		tabs.Add("checks", "Checks & files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
 		Button pop = new Button { Content = "Pop out ⧉" };
 		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
 		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);
 		return AppShell.Page("Race Control", "Run events: drivers, the start, rulings, marshals, event files, and the stream tools.", tabs, scroll: false, headerRight: pop);
+	}
+
+	/// <summary>A tab's panel under a line naming the event it is for.</summary>
+	private Control Titled(Control panel)
+	{
+		TextBlock which = new TextBlock { FontSize = 14.0, FontWeight = FontWeight.SemiBold, Margin = new Thickness(14.0, 6.0, 14.0, 6.0) };
+		void Name(DeskEvent? e) => which.Text = e == null ? "Pick an event under Events first." : "For: " + e.Name;
+		Name(_control?.SelectedEvent);
+		if (_control != null) _control.SelectedChanged += e => Dispatcher.UIThread.Post(() => Name(e));
+		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+		g.Children.Add(which);
+		panel.Margin = new Thickness(8.0, 0.0);
+		Grid.SetRow(panel, 1);
+		g.Children.Add(panel);
+		return g;
 	}
 
 	/// <summary>Stream tools for the event picked under Events: the OBS overlays and the drivers' VDO.Ninja links.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.CodeDom.Compiler;
 using System.Collections;
 using System.Collections.Generic;
@@ -53,10 +54,19 @@ public class SettingsView : UserControl
 	public void ShowSections(params string[] titles)
 	{
 		if ((Content as ContentControl)?.Content is not Avalonia.Controls.Panel cards) return;
+		static string? TitleOf(Control card) => card is HeaderedContentControl { Header: TextBlock t } ? t.Text : null;
 		foreach (Control card in cards.Children)
 		{
-			string? title = card is HeaderedContentControl { Header: TextBlock t } ? t.Text : null;
+			string? title = TitleOf(card);
 			card.IsVisible = title != null && Array.IndexOf(titles, title) >= 0;
+		}
+		// In the order given.
+		for (int i = titles.Length - 1; i >= 0; i--)
+		{
+			Control? card = cards.Children.FirstOrDefault(c => TitleOf(c) == titles[i]);
+			if (card == null) continue;
+			cards.Children.Remove(card);
+			cards.Children.Insert(0, card);
 		}
 	}
 

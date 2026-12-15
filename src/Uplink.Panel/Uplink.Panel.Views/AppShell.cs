@@ -257,7 +257,10 @@ public sealed class AppShell : UserControl
 		_serverDot.Fill = connected ? Good : core.IsRejected ? Bad : Warn;
 		_serverText.Text = connected ? (core.SignedInAs is { Length: > 0 } who ? "Server · " + who : "Server · connected") : "Server · " + core.Status;
 		_serverDot.IsVisible = _serverText.IsVisible = _shell.CoreVisible;
-		_gameText.Text = "Game · " + _shell.Control.GameStatus;
+		string game = _shell.Control.GameStatus;
+		int cut = game.IndexOf(" - ", StringComparison.Ordinal);
+		_gameText.Text = "Game · " + (cut > 0 ? game[..cut] : game);
+		ToolTip.SetTip(_gameText, game);
 		_gameDot.Fill = _shell.Control.GameStatusBrush;
 		_status.Text = _shell.Control.StatusLine;
 		ToolTip.SetTip(_status, _shell.Control.StatusFull);
