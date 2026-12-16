@@ -560,7 +560,7 @@ public sealed class AppShell : UserControl
 		{
 			bool on = core.IsConnected;
 			dot.Fill = on ? Good : core.IsRejected ? Bad : core.LinkConnecting ? Warn : Faint;
-			line.Text = on ? "Connected to " + core.CoreDisplayName : core.LinkText;
+			line.Text = on ? "Connected to " + core.CoreDisplayName : core.IsRejected || core.LinkConnecting ? core.LinkText : "Not connected";
 			who.Text = on && core.SignedInAs is { Length: > 0 } name ? "Signed in as " + name + (_desk.Desk is { IsCoordinator: true } d ? $" · {(d.IsOwner ? "owner" : d.IsLead ? "moderator" : "event staff")}" : "")
 				: core.HasKey ? "A login is saved on this PC." : "No login on this PC yet - link to an event (Race ▸ Event) or sign in to Race Control.";
 			when.Text = core.HasKey && SavedCoordinatorKey.Get() != null ? "Connects at startup: a race-control key is saved here."
