@@ -32,8 +32,14 @@ public sealed partial class EventDeskView
 	private string _sort = "order";
 	private ScrollViewer? _tableScroll;
 
-	/// <summary>Previews: scroll the drivers' table to its right-hand columns (checkpoints, verify).</summary>
-	public void ScrollTableRight() => _tableScroll?.ScrollToEnd();
+	private bool _keepRight;
+
+	/// <summary>Previews: keep the drivers' table scrolled to its right-hand columns (checkpoints, verify).</summary>
+	public void ScrollTableRight()
+	{
+		_keepRight = true;
+		_tableScroll?.ScrollToEnd();
+	}
 	/// <summary>Transponder events: the station this marshal is at (-1: none, marks off).</summary>
 	private int _station = -1;
 
@@ -375,10 +381,10 @@ public sealed partial class EventDeskView
 	/// <summary>CHECKPOINTS: wide enough for a box per station, or the "AUTO LOGGED - CONNECTED" line.</summary>
 	private static double CheckpointsWidth(DeskEvent e) => Math.Max(180.0, 30.0 * e.Stations.Count + 16.0);
 
-	private static string ColumnsFor(DeskEvent e) => "40,190,104,170,56,60,150,110," + string.Concat(Enumerable.Repeat("104,", e.PenaltyTypes.Count))
+	private static string ColumnsFor(DeskEvent e) => "40,190,104,196,56,60,150,110," + string.Concat(Enumerable.Repeat("104,", e.PenaltyTypes.Count))
 		+ CheckpointsWidth(e).ToString(CultureInfo.InvariantCulture) + ",150";
 
-	private static double TableWidth(DeskEvent e) => 40 + 190 + 104 + 170 + 56 + 60 + 150 + 110 + 104 * e.PenaltyTypes.Count + CheckpointsWidth(e) + 150;
+	private static double TableWidth(DeskEvent e) => 40 + 190 + 104 + 196 + 56 + 60 + 150 + 110 + 104 * e.PenaltyTypes.Count + CheckpointsWidth(e) + 150;
 
 	private static Control TableHeader(DeskEvent e)
 	{
@@ -513,6 +519,7 @@ public sealed partial class EventDeskView
 		{
 			_table.Children.Add(Note("Nobody matches this filter - pick another under SORT LIST BELOW."));
 		}
+		if (_keepRight && _tableScroll is { } scroll) Dispatcher.UIThread.Post(() => scroll.ScrollToEnd(), DispatcherPriority.Background);
 	}
 
 	private static TextBlock Cell(string text, IBrush ink, bool bold = false, bool mono = false, double size = 14.0) => new TextBlock
