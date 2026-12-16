@@ -568,7 +568,23 @@ public sealed partial class EventDeskView
 			{
 				// A team: its members small under the name, the one driving first.
 				foreach (TeamSeat seat in x.Seats.OrderBy(t => t.Name != x.DriverName))
-					nameStack.Children.Add(new TextBlock { Text = (seat.Name == x.DriverName ? "▶ " : "· ") + seat.Name + " · " + seat.Role, FontSize = 10.0, Foreground = seat.Name == x.DriverName ? Teal : Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170.0 });
+				{
+					bool driving = seat.Name == x.DriverName;
+					bool mayDrive = e.TeamRules?.MayDrive(seat.Role) == true;
+					TextBlock line = new TextBlock { Text = (driving ? "▶ " : "· ") + seat.Name + " · " + seat.Role, FontSize = 10.0, Foreground = driving ? Teal : Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170.0 };
+					if (!driving && mayDrive && e.Phase is not EventPhases.Finished)
+					{
+						// Race control can change who is driving: click a member whose role may drive.
+						line.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+						line.TextDecorations = TextDecorations.Underline;
+						ToolTip.SetTip(line, $"Make {seat.Name} {x.Name}'s driver (logged with the time and place)");
+						TeamSeat target = seat;
+						line.PointerPressed += async (object? _, Avalonia.Input.PointerPressedEventArgs _) =>
+							await Confirm($"Make {target.Name} the driver for {x.Name}? From now on {target.Name}'s positions time the team. The swap is logged.",
+								new EventRequest { Action = EventRequest.TeamSetDriver, EventId = e.Id, Name = x.Name, Uuid = target.Uuid });
+					}
+					nameStack.Children.Add(line);
+				}
 				if (x.Class != null) nameStack.Children.Add(new TextBlock { Text = "class " + x.Class, FontSize = 10.0, Foreground = Dim });
 			}
 			if (x.DeckName != null) nameStack.Children.Add(new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });

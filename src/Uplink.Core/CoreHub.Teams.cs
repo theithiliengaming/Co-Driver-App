@@ -273,21 +273,39 @@ public sealed partial class CoreHub
 		if (ev == null || ev.TeamRules is not { } rules) return "you are not in a team event that is on";
 		var entry = ev.Entries.First(x => x.TeamId != null && !x.Withdrawn && x.Seats.Any(s => s.Uuid == uuid));
 		var seat = entry.Seats.First(s => s.Uuid == uuid);
-		if (!rules.MayDrive(seat.Role)) return $"your role ({seat.Role}) may not drive in this event";
 		if (entry.DriverUuid == uuid) { detail = "You are already driving."; return null; }
+		var problem = SetTeamDriver(ev, entry, uuid, seat.Name, outbound, out _);
+		if (problem != null) return problem;
+		detail = $"You are driving for {entry.GivenName}.";
+		return null;
+	}
+
+	/// <summary>
+	/// Changes who drives a team (the member, or race control for them): only a member whose role may drive. Logged with the race
+	/// time and the new driver's place; everyone in the team gets the run again (the race panel names the driver).
+	/// </summary>
+	private string? SetTeamDriver(RaceEvent ev, EventEntry entry, string? memberUuid, string by, List<Outbound> outbound, out string? detail)
+	{
+		detail = null;
+		if (ev.TeamRules is not { } rules) return "not a team event";
+		if (ev.Status == EventStatus.Finished) return "the event is over";
+		var seat = entry.Seats.FirstOrDefault(s => s.Uuid == memberUuid);
+		if (seat == null) return "they are not in this team";
+		if (!rules.MayDrive(seat.Role)) return $"{seat.Name}'s role ({seat.Role}) may not drive in this event";
+		if (entry.DriverUuid == seat.Uuid) { detail = $"{seat.Name} is already driving."; return null; }
 		var was = entry.Seats.FirstOrDefault(s => s.Uuid == entry.DriverUuid)?.Name ?? "nobody";
-		entry.DriverUuid = uuid;
+		entry.DriverUuid = seat.Uuid;
 		_events.Save();
 		var lobby = EventLobby(ev);
 		string clock = "-";
 		if (_races.TryGetValue(lobby.GroupFor(entry.Uuid), out var race) && race.StartsUtc is { } start && race.ClockUtc(Now) > start)
 			clock = Elapsed((long)(race.ClockUtc(Now) - start).TotalMilliseconds);
-		PositionUpdate? at = _latest.TryGetValue(lobby.Id, out var latest) && latest.TryGetValue(uuid, out var p) ? p : null;
+		PositionUpdate? at = _latest.TryGetValue(lobby.Id, out var latest) && latest.TryGetValue(seat.Uuid, out var p) ? p : null;
 		string where = at == null ? "no position yet" : $"{at.Container ?? "?"} ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}) km";
-		LogEvent(ev, "driver", $"driver swap at {clock}: {was} → {seat.Name} · {where}", entry.Uuid, by: seat.Name,
+		LogEvent(ev, "driver", $"driver swap at {clock}: {was} → {seat.Name} · {where}", entry.Uuid, by: by,
 			data: new { from = was, to = seat.Name, clock, container = at?.Container, km = at == null ? null : new[] { at.X, at.Y, at.Z } });
 		if (race != null && RunMessage(lobby, race, entry.Uuid) is { } run) outbound.Add(run);
-		detail = $"You are driving for {entry.GivenName}.";
+		detail = $"{seat.Name} is driving for {entry.GivenName}.";
 		return null;
 	}
 }

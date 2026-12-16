@@ -758,6 +758,16 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await Task.Delay(600);
 	var qNotTimed = lead.EventDesk!.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team);
 	Check(qNotTimed.State == "Racing" && qNotTimed.Gates == 0, "the old driver's positions are logged but don't time the team");
+	// Race control can change who is driving too (staff and marshals).
+	var qByStaff = await lead.EventAsync(new EventRequest { Action = EventRequest.TeamSetDriver, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Uuid = qCapCred.Uuid });
+	Check(qByStaff.Ok, $"race control makes the captain the driver again ({qByStaff.Detail ?? qByStaff.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team).DriverName == $"Cap_{suffix}" ? "y" : null, "driver set by race control");
+	var qStranger = await lead.EventAsync(new EventRequest { Action = EventRequest.TeamSetDriver, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Uuid = "someone-else" });
+	Check(!qStranger.Ok, "race control can only pick a member of the team");
+	var qByDriver = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamSetDriver, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Uuid = qMateCred.Uuid });
+	Check(!qByDriver.Ok, "drivers use I'm driving; only staff set another member as driver");
+	await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamDrive, EventId = qTeamDesk.Id });
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team).DriverName == $"Mate_{suffix}" ? "y" : null, "mate driving again");
 	await DeskFly(qMate);
 	var qTeamDone = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).Entrants.FirstOrDefault(x => x.Team && x.State == "Finished"), "team finished", 20);
 	Check(qTeamDone.ElapsedMs > 0, $"the team's time stops when its current driver finishes ({qTeamDone.ElapsedMs} ms)");
