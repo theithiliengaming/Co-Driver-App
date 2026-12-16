@@ -1,4 +1,4 @@
-"""Re-colour the Uplink UI onto the Interstellar Reference palette (project doc claude/color-palettes.md)."""
+"""Re-colour the Uplink UI onto the Interstellar Reference palette (teal, orange and neutral; see docs/BRAND-ASSETS.md)."""
 import re, sys, glob, colorsys, json
 EXACT = {  # old RGB -> palette colour
  '7FE3FF':'5CE1E6','5FD0E0':'5CE1E6','7FE3A0':'5CE1E6',

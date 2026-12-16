@@ -1,8 +1,7 @@
 # Co-Driver — Interstellar eSports
 
 Co-Driver is Interstellar eSports' race telemetry tool for Star Citizen, with its own race server (the
-**Uplink Core**) and a website integration. It is based on **PathFinder 1.3.0 by Dext3r09**, used and
-modified with their permission. See [NOTICE.md](NOTICE.md) for credits.
+**Uplink Core**) and a website integration.
 
 *Co-Driver was called Uplink until v0.4. The program is now `Co-Driver.exe` in a `Co-Driver` folder; unzip it beside
 your old `Uplink` folder and it brings over your settings, server login, routes and saved places the first time it
@@ -16,12 +15,12 @@ and uses it to navigate, race the clock, and race other people in lobbies and ev
 
 | Folder | What it is |
 |---|---|
-| `src/` | The whole solution (`Uplink.slnx`): the app's 13 projects, recovered from PathFinder 1.3.0 and renamed, plus `Uplink.Core`, the new race server. |
+| `src/` | The whole solution (`Uplink.slnx`): the app's 13 projects, plus `Uplink.Core`, the new race server. |
 | `tests/Uplink.EndToEnd/` | Drives a running Core with the app's own link code: sign-in, lobby, race, timing, results, live feed, permissions. 29 checks. |
 | `core/` | A ready-built Core for a Linux VPS (needs the .NET 10 ASP.NET Core runtime). |
 | `deploy/` | VPS setup: install script, systemd service, Caddy (HTTPS) config, settings template. |
 | `website/` | Wix Velo code: racer sign-up and pairing strings, results, leaderboards, events, and a live radar embed. |
-| `maps/` | Core tracks. Each folder is one map, in PathFinder's map format (old tracks drop straight in). |
+| `maps/` | Core tracks. Each folder is one map, in the shared map format (PathFinder tracks drop straight in). |
 | `assets/` | The HUD font atlases the OCR matches against, and the container / POI databases. |
 | `docs/` | `SETUP.md` (server + website), `CORE.md` (what the Core does and how), `ROUTES.md` (racers' own route layers), `ROADMAP.md` (what is next). |
 
@@ -63,5 +62,4 @@ in the environment this kit was made in.
 
 ## Credits
 
-Co-Driver is built on the **PathFinder** framework by **Dext3r09**, modified to meet the needs and performance of
-Interstellar eSports. Used and published with his permission; see [NOTICE.md](NOTICE.md).
+Co-Driver and the Uplink Core are made by Interstellar eSports. See [NOTICE.md](NOTICE.md).
