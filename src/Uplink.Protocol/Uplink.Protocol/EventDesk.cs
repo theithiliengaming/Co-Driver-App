@@ -209,7 +209,7 @@ public sealed class EventRequest
 	public const string Watch = "watch";
 	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
-	/// they are ready on their own, and race control marks their checkpoints from their voice calls. False: connected (they link with the key).
+	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
 	/// Owner, lead or a marshal.
 	/// </summary>
 	public const string Connection = "connection";
@@ -361,7 +361,7 @@ public sealed class DeskEntrant
 	public List<string> MarkedBy { get; set; } = new();
 	/// <summary>Each marked station's split from the driver's start, in ms (same order as <see cref="Marked"/>; null if not known).</summary>
 	public List<long?> MarkedMs { get; set; } = new();
-	/// <summary>Races disconnected: no Co-Driver; ready on their own, and race control marks their checkpoints from their voice calls.</summary>
+	/// <summary>Races disconnected: no Co-Driver; race control sets them ready (voice confirmation) and marks their checkpoints from their voice calls.</summary>
 	public bool Disconnected { get; set; }
 	/// <summary>Every station's split from the driver's start, in ms, one per <see cref="DeskEvent.Stations"/> (null: not logged), however it was timed.</summary>
 	public List<long?> StationMs { get; set; } = new();
