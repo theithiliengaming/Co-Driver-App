@@ -174,6 +174,14 @@ public sealed class RaceControlView : UserControl
 			Border right = Column(RightColumn());
 			Grid.SetColumn(right, 2);
 			grid.Children.Add(right);
+			// A narrower screen: the board gets the room (the server check and "you" are on Race Control ▸ Server & you).
+			grid.SizeChanged += (object? _, SizeChangedEventArgs a) =>
+			{
+				bool narrow = a.NewSize.Width < 1400.0;
+				left.IsVisible = !narrow;
+				grid.ColumnDefinitions[0].Width = new GridLength(narrow ? 0.0 : 300.0);
+				grid.ColumnDefinitions[2].Width = new GridLength(narrow ? 380.0 : 440.0);
+			};
 			Content = grid;
 			ServerPanel = new Border();
 		}

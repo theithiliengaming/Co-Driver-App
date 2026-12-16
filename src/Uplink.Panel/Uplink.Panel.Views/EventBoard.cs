@@ -88,9 +88,10 @@ public sealed partial class EventDeskView
 
 	private Control CoordinatorList(EventDeskState desk)
 	{
-		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,*,Auto") };
-		head.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 26.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center });
-		ComboBox pick = new ComboBox { MinWidth = 320.0, Margin = new Thickness(16.0, 0.0, 0.0, 0.0), VerticalAlignment = VerticalAlignment.Center, PlaceholderText = "Select from my events" };
+		// Wraps on a narrow window instead of running off its edge.
+		WrapPanel head = new WrapPanel { Orientation = Orientation.Horizontal };
+		head.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 26.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
+		ComboBox pick = new ComboBox { Width = 300.0, Margin = new Thickness(0.0, 0.0, 10.0, 4.0), VerticalAlignment = VerticalAlignment.Center, PlaceholderText = "Select from my events" };
 		foreach (DeskEvent e in desk.Events)
 		{
 			pick.Items.Add(new ComboBoxItem { Content = $"{e.Name}  ·  {PhaseText(e)}  ·  {e.LinkedCount}/{e.Entrants.Count} linked" + (e.Mine ? "" : "  ·  " + e.Coordinator), Tag = e.Id });
@@ -105,13 +106,13 @@ public sealed partial class EventDeskView
 				Redraw(force: true);
 			}
 		};
-		Place(head, pick, 1);
-		Button add = new Button { Content = "+ New event", Margin = new Thickness(10.0, 0.0, 0.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
+		head.Children.Add(pick);
+		Button add = new Button { Content = "+ New event", Margin = new Thickness(0.0, 0.0, 16.0, 4.0), VerticalAlignment = VerticalAlignment.Center };
 		add.Classes.Add("accent");
 		add.Click += (object? _, RoutedEventArgs _) => OpenEditor(null);
-		Place(head, add, 2);
+		head.Children.Add(add);
 		TextBlock who = new TextBlock { Text = desk.IsOwner ? "OWNER" : desk.IsLead ? "MODERATOR" : "STAFF", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
-		Place(head, who, 4);
+		head.Children.Add(who);
 		StackPanel box = new StackPanel { Spacing = 6.0 };
 		box.Children.Add(head);
 		if (desk.Events.Count == 0)
