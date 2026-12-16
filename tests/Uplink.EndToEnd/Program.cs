@@ -687,7 +687,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(dcEvent.Stations.SequenceEqual(new[] { "CP1 · Flats", "Finish" }), $"the checkpoints are laid out before the ready check ({string.Join(", ", dcEvent.Stations)})");
 	var dcOff = await lead.EventAsync(new EventRequest { Action = EventRequest.Connection, EventId = dcEvent.Id, Name = "walker two", On = true });
 	Check(dcOff.Ok, $"race control switches a driver to disconnected before the start ({dcOff.Detail ?? dcOff.Error})");
-	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker Two").Disconnected ? "y" : null, "Walker Two disconnected");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker Two").Disconnected == true ? "y" : null, "Walker Two disconnected");
 	var dcOn = await lead.EventAsync(new EventRequest { Action = EventRequest.Connection, EventId = dcEvent.Id, Name = "Walker Two", On = false });
 	Check(dcOn.Ok, $"and back to connected ({dcOn.Detail ?? dcOn.Error})");
 	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker Two") is { Disconnected: false, Linked: false } ? "y" : null, "Walker Two connected, not linked");
