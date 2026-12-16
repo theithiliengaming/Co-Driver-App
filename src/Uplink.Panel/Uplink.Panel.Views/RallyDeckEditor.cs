@@ -34,7 +34,6 @@ public sealed class RallyDeckEditor : UserControl
 	private static readonly IBrush Orange = new SolidColorBrush(Color.FromRgb(255, 145, 77));
 
 	private readonly Func<string?> _lockReason;
-	private readonly Func<bool> _isStaff;
 	private readonly Action<bool> _showRaceWindow;
 	private RallyDeck? _deck;
 	private int _card;
@@ -65,10 +64,9 @@ public sealed class RallyDeckEditor : UserControl
 	private TextBox? _editing;
 	private bool _locked;
 
-	public RallyDeckEditor(Func<string?> lockReason, Action<bool> showRaceWindow, Func<bool>? isStaff = null)
+	public RallyDeckEditor(Func<string?> lockReason, Action<bool> showRaceWindow)
 	{
 		_lockReason = lockReason;
-		_isStaff = isStaff ?? (() => false);
 		_showRaceWindow = showRaceWindow;
 		Content = Build();
 		LoadDecks(RallyCardsSettings.Current.DeckId);
@@ -105,15 +103,10 @@ public sealed class RallyDeckEditor : UserControl
 		// Card strip.
 		Button addCard = Btn("+ Card", () => Change(d => { d.Cards.Insert(Math.Min(_card + 1, d.Cards.Count), new RallyCard()); _card = Math.Min(_card + 1, d.Cards.Count - 1); }));
 		Button dupCard = Btn("Duplicate", () => Change(d => { if (d.Cards.Count == 0) return; d.Cards.Insert(_card + 1, d.Cards[_card].Clone()); _card++; }));
-		Button delCard = Btn("Delete", () => { if (OfficialHere()) return; Change(d => { if (d.Cards.Count == 0) return; d.Cards.RemoveAt(_card); _card = Math.Clamp(_card, 0, Math.Max(0, d.Cards.Count - 1)); }); });
-		// Official cards keep their order among themselves; the racer's own cards move freely around them.
-		Button up = Btn("▲", () => Change(d => { if (_card <= 0 || d.Cards[_card].Official && d.Cards[_card - 1].Official) return; (d.Cards[_card - 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card - 1]); _card--; }));
-		Button down = Btn("▼", () => Change(d => { if (_card >= d.Cards.Count - 1 || d.Cards[_card].Official && d.Cards[_card + 1].Official) return; (d.Cards[_card + 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card + 1]); _card++; }));
-		Button picture = Btn("+ Picture card…", async () => await AddPictureCard());
-		ToolTip.SetTip(picture, "Race control: a card from a PNG or JPEG (e.g. a route-book page exported as a square image). For official decks.");
-		picture.IsVisible = _isStaff();
-		StackPanel stripButtons = new StackPanel { Spacing = 4.0, Children = { addCard, dupCard, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { up, down } }, delCard, picture } };
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => picture.IsVisible = _isStaff();
+		Button delCard = Btn("Delete", () => Change(d => { if (d.Cards.Count == 0) return; d.Cards.RemoveAt(_card); _card = Math.Clamp(_card, 0, Math.Max(0, d.Cards.Count - 1)); }));
+		Button up = Btn("▲", () => Change(d => { if (_card <= 0) return; (d.Cards[_card - 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card - 1]); _card--; }));
+		Button down = Btn("▼", () => Change(d => { if (_card >= d.Cards.Count - 1) return; (d.Cards[_card + 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card + 1]); _card++; }));
+		StackPanel stripButtons = new StackPanel { Spacing = 4.0, Children = { addCard, dupCard, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { up, down } }, delCard } };
 		DockPanel left = new DockPanel { Width = 140.0 };
 		DockPanel.SetDock(stripButtons, Dock.Top);
 		stripButtons.Margin = new Thickness(0.0, 0.0, 0.0, 8.0);
@@ -249,8 +242,8 @@ public sealed class RallyDeckEditor : UserControl
 		foreach (Button b in new[]
 		{
 			Btn("Undo", Undo), Btn("Redo", Redo),
-			Btn("Delete item", () => { if (OfficialHere()) return; if (_selected != null) Change(d => Current(d)?.Items.Remove(_selected!)); _selected = null; }),
-			Btn("Clear card", () => { if (OfficialHere()) return; Change(d => { if (Current(d) is { } c) { c.Items.Clear(); c.Image = null; } }); })
+			Btn("Delete item", () => { if (_selected != null) Change(d => Current(d)?.Items.Remove(_selected!)); _selected = null; }),
+			Btn("Clear card", () => Change(d => Current(d)?.Items.Clear()))
 		})
 		{
 			b.Margin = new Thickness(0.0, 0.0, 4.0, 4.0);
@@ -450,47 +443,6 @@ public sealed class RallyDeckEditor : UserControl
 		Save();
 	}
 
-	/// <summary>The card shown is an official one (locked): says so and returns true.</summary>
-	private bool OfficialHere()
-	{
-		if (Current(_deck) is not { Official: true }) return false;
-		Say("Official card from race control: it can't be changed or deleted. Add your own cards around it (+ Card), or Duplicate it to get an editable copy.");
-		return true;
-	}
-
-	/// <summary>Race control: a card made from a PNG / JPEG picture (fills the card; items can be drawn over it).</summary>
-	private async Task AddPictureCard()
-	{
-		if (_deck == null || _locked || TopLevel.GetTopLevel(this) is not { } top) return;
-		try
-		{
-			IReadOnlyList<IStorageFile> files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-			{
-				Title = "Card pictures (square PNG or JPEG)",
-				AllowMultiple = true,
-				FileTypeFilter = new[] { new FilePickerFileType("Pictures") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg" } } }
-			});
-			int added = 0;
-			List<string> skipped = new();
-			foreach (IStorageFile file in files)
-			{
-				await using Stream stream = await file.OpenReadAsync();
-				if (stream.CanSeek && stream.Length > RallyDeckStore.MaxImageBytes) { skipped.Add(file.Name + " (over 700 KB - export it smaller)"); continue; }
-				using MemoryStream buffer = new MemoryStream();
-				await stream.CopyToAsync(buffer);
-				string image = Convert.ToBase64String(buffer.ToArray());
-				if (!RallyDeckStore.ImageOk(image)) { skipped.Add(file.Name + " (not a PNG or JPEG)"); continue; }
-				int at = Math.Min(_card + 1 + added, _deck.Cards.Count);
-				Change(d => d.Cards.Insert(at, new RallyCard { Image = image }));
-				added++;
-			}
-			if (added > 0) _card = Math.Min(_card + added, _deck.Cards.Count - 1);
-			Redraw();
-			Say($"{added} picture card(s) added." + (skipped.Count > 0 ? " Skipped: " + string.Join(", ", skipped) : ""));
-		}
-		catch (Exception ex) { Say("Could not add pictures: " + ex.Message); }
-	}
-
 	private void SetColor(string color)
 	{
 		_color = color;
@@ -516,7 +468,6 @@ public sealed class RallyDeckEditor : UserControl
 		RallyCard? card = Current(_deck);
 		if (card == null) return;
 		if (_locked) { Say(_lockText.Text ?? "Locked."); return; }
-		if (OfficialHere()) return;
 		Commit();
 		switch (_tool)
 		{

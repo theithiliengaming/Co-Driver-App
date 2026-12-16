@@ -862,16 +862,6 @@ Console.WriteLine("== Rally Cards decks (v1.1)");
 	Check(Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).Distinct().Count() == Uplink.Panel.RallyCards.RallyIcons.All.Count && Uplink.Panel.RallyCards.RallyIcons.All.Count >= 26, "26 built-in icons with unique ids");
 }
 
-Console.WriteLine("== official decks (v1.1)");
-{
-	Check(Uplink.Panel.RallyCards.RallyDeckStore.ImageOk(Convert.ToBase64String(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0 })), "a PNG picture card is accepted");
-	Check(!Uplink.Panel.RallyCards.RallyDeckStore.ImageOk(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("<svg onload=x>"))) && !Uplink.Panel.RallyCards.RallyDeckStore.ImageOk("%%%"), "anything that isn't a PNG or JPEG is dropped");
-	var shared = new Uplink.Panel.RallyCards.RallyDeck { Name = "Fake official", OfficialEventId = "ev1", Cards = { new Uplink.Panel.RallyCards.RallyCard { Official = true } } };
-	var (fakeImport, _) = Uplink.Panel.RallyCards.RallyDeckStore.Import(Uplink.Panel.RallyCards.RallyDeckStore.Export(shared));
-	Check(fakeImport != null && !fakeImport.Cards[0].Official && fakeImport.OfficialEventId == null, "a shared file can't pass its cards off as official");
-	if (fakeImport != null) Uplink.Panel.RallyCards.RallyDeckStore.Delete(fakeImport.Id);
-}
-
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

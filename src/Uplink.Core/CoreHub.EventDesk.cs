@@ -198,13 +198,6 @@ public sealed partial class CoreHub
 				var watchProblem = WatchReport(uuid, r.EventId, r.On == true, r.Watching != false);
 				return watchProblem != null ? Fail(watchProblem) : Done("noted");
 			}
-			case EventRequest.GetDeck:
-			{
-				var deckEvent = _events.Find(r.EventId);
-				if (deckEvent == null || deckEvent.OfficialDeckName == null || _files.LoadDeck(deckEvent.Id) is not { } officialJson) return Fail("this event has no official deck");
-				if (EntryOf(deckEvent, uuid) == null && DeskRole(deckEvent, racer) == null) return Fail("link to the event first");
-				return new EventReply { Ok = true, EventId = deckEvent.Id, EventName = deckEvent.Name, DeckJson = officialJson, DeckVersion = deckEvent.OfficialDeckVersion, Detail = deckEvent.OfficialDeckName };
-			}
 			case EventRequest.Deck:
 			{
 				var deckProblem = SetDeck(uuid, r.EventId, r.Name);
@@ -371,38 +364,6 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
 				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
-			}
-			case EventRequest.PublishDeck:
-			{
-				if (string.IsNullOrWhiteSpace(r.DeckJson))
-				{
-					if (ev.OfficialDeckName == null) return Fail("there is no official deck to remove");
-					_files.SaveDeck(ev.Id, null);
-					ev.OfficialDeckName = null;
-					ev.OfficialDeckCards = 0;
-					_events.Save();
-					LogEvent(ev, "deck", "official Rally Cards deck removed");
-					return Done("Official deck removed.", ev.Id);
-				}
-				if (r.DeckJson.Length > MaxOfficialDeckChars) return Fail("the deck is too big (pictures: export them smaller)");
-				string deckName;
-				int cards;
-				try
-				{
-					using var doc = System.Text.Json.JsonDocument.Parse(r.DeckJson);
-					var root = doc.RootElement;
-					deckName = root.TryGetProperty("name", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.String ? n.GetString() ?? "Deck" : "Deck";
-					cards = root.TryGetProperty("cards", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.Array ? c.GetArrayLength() : -1;
-				}
-				catch (System.Text.Json.JsonException) { return Fail("that is not a Rally Cards deck"); }
-				if (cards is < 1 or > 200) return Fail("a deck has 1 to 200 cards");
-				_files.SaveDeck(ev.Id, r.DeckJson);
-				ev.OfficialDeckName = new string(deckName.Where(ch => !char.IsControl(ch)).Take(60).ToArray());
-				ev.OfficialDeckCards = cards;
-				ev.OfficialDeckVersion++;
-				_events.Save();
-				LogEvent(ev, "deck", $"official Rally Cards deck published: {ev.OfficialDeckName}, {cards} cards (version {ev.OfficialDeckVersion})");
-				return Done($"Official deck published: {cards} cards. Linked racers can import it.", ev.Id);
 			}
 			case EventRequest.TeamSetDriver:
 			{
@@ -583,9 +544,6 @@ public sealed partial class CoreHub
 		var entry = ev?.Entries.FirstOrDefault(e => e.Uuid == uuid);
 		return ev == null || entry == null ? "Linked." : $"You are linked to {ev.Name} as {entry.GivenName}.";
 	}
-
-	/// <summary>An official deck may be this big (JSON, pictures included): it travels in one message.</summary>
-	private const int MaxOfficialDeckChars = 6 * 1024 * 1024;
 
 	private static EventEntry? EntryNamed(RaceEvent ev, string? name) =>
 		ev.Entries.FirstOrDefault(e => !e.Withdrawn && EventNames.Same(e.GivenName ?? e.RsiHandle, name));
@@ -1216,9 +1174,6 @@ public sealed partial class CoreHub
 					MyRole = mySeat?.Role,
 					MayDrive = mySeat != null && ev.TeamRules?.MayDrive(mySeat.Role) == true,
 					Class = entry.Class,
-					OfficialDeckName = ev.OfficialDeckName,
-					OfficialDeckCards = ev.OfficialDeckCards,
-					OfficialDeckVersion = ev.OfficialDeckVersion,
 					PushUrl = entry.StreamId != null && ev.VdoPassword != null ? StreamLinks.Push(entry.StreamId, ev.VdoPassword, entry.GivenName ?? entry.RsiHandle) : null
 				});
 			}
@@ -1282,10 +1237,7 @@ public sealed partial class CoreHub
 			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null,
 			Mode = ev.Mode,
 			RallyCards = ev.RallyCards,
-			TeamRules = ev.TeamRules,
-			OfficialDeckName = ev.OfficialDeckName,
-			OfficialDeckCards = ev.OfficialDeckCards,
-			OfficialDeckVersion = ev.OfficialDeckVersion
+			TeamRules = ev.TeamRules
 		};
 		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)
 			desk.Stations = anyRace.Gates.Select((g, k) => k == anyRace.Gates.Count - 1 ? "Finish" : (g.Name.StartsWith("CP", StringComparison.OrdinalIgnoreCase) ? g.Name : $"CP{k + 1}" + (string.IsNullOrWhiteSpace(g.Name) ? "" : " · " + g.Name))).ToList();

@@ -146,10 +146,6 @@ public sealed class RaceEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Team events: the coordinator's rules (null for a solo event).</summary>
 	public Uplink.Protocol.TeamRules? TeamRules { get; set; }
-	/// <summary>The official Rally Cards deck race control published (kept in official-decks/), its name, card count and version.</summary>
-	public string? OfficialDeckName { get; set; }
-	public int OfficialDeckCards { get; set; }
-	public int OfficialDeckVersion { get; set; }
 	public bool Transponder => Mode == Uplink.Protocol.EventModes.Transponder;
 	/// <summary>Paused by race control: "hold" or "freeze" (null: running normally).</summary>
 	public string? Paused { get; set; }
