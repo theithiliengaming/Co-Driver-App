@@ -21,9 +21,9 @@ public static class PanelModes
 	{
 		return mode switch
 		{
-			PanelMode.Nav => "Nav", 
-			PanelMode.Race => "Race", 
-			PanelMode.Remote => "Remote", 
+			PanelMode.Nav => "Navigate", 
+			PanelMode.Race => "Practice", 
+			PanelMode.Remote => "Race", 
 			PanelMode.Lobby => "Lobby", 
 		};
 	}
@@ -32,10 +32,10 @@ public static class PanelModes
 	{
 		return mode switch
 		{
-			PanelMode.Nav => "OCR and navigation: distances and headings to the map's places and yours, here, on the Game HUD and on the Game Overlay. Nothing is written to disk and nothing is sent anywhere.", 
-			PanelMode.Race => "A race of your own: the key starts a countdown and the run, and crossing the finish gate on the chosen map stops the clock. With no finish the race ends when you stop it.", 
-			PanelMode.Remote => "Publish positions to the Core so a race can see you, and let its race start and stop the recording.", 
-			PanelMode.Lobby => "The same, plus the controls for a lobby of your own: make one, invite people by their RSI handle, and run its race.", 
+			PanelMode.Nav => "Navigation and route building: distances and headings to places and your routes, on the Game HUD and Game Overlay. Doesn't connect to the server; nothing is sent anywhere.", 
+			PanelMode.Race => "Practice: race the clock on your own. The key starts a countdown and the run, and crossing the finish gate stops the clock. Doesn't connect to the server.", 
+			PanelMode.Remote => "Organized events: link with your event key; race control runs the start and times you. Connects to the server.", 
+			PanelMode.Lobby => "Race with friends: make or join a lobby, invite people by their RSI handle, and run its race. Connects to the server.", 
 		};
 	}
 
@@ -44,9 +44,9 @@ public static class PanelModes
 		return mode switch
 		{
 			PanelMode.Nav => "Navigate", 
-			PanelMode.Race => "Race the clock", 
-			PanelMode.Lobby => "Race with friends", 
-			PanelMode.Remote => "Organised event", 
+			PanelMode.Race => "Practice", 
+			PanelMode.Lobby => "Lobby", 
+			PanelMode.Remote => "Race", 
 		};
 	}
 
@@ -54,10 +54,10 @@ public static class PanelModes
 	{
 		return mode switch
 		{
-			PanelMode.Nav => "Places and distances over the game. Nothing is saved.", 
-			PanelMode.Race => "A countdown, a timer and a finish line.", 
-			PanelMode.Lobby => "A lobby on a Core: make one or join one.", 
-			PanelMode.Remote => "The organiser runs the race.", 
+			PanelMode.Nav => "Navigation and route building. Offline.", 
+			PanelMode.Race => "Race the clock on your own. Offline.", 
+			PanelMode.Lobby => "Race with friends: make or join a lobby. Online.", 
+			PanelMode.Remote => "Organized events with an event key. Online.", 
 		};
 	}
 

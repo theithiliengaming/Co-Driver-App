@@ -11,7 +11,7 @@ never changed, and timing still uses only the track's gates.
    overlay layer (● in the list).
    If you skip this, the first press of the mark key on a track starts a route for you
    ("My Daymar line") and makes it your overlay layer.
-3. Drive the stage (Race the clock is a good way to practise). At every spot worth remembering, press the **mark key**
+3. Drive the stage (Practice mode is a good way to try it). At every spot worth remembering, press the **mark key**
    (**Ctrl+F8** unless changed in Settings). The point is added to the end of the route. To name it as
    you mark it, type the name in the navigation card first, or use **Mark here now** in the window.
 4. In My Routes, each point can be:

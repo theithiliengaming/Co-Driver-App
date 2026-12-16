@@ -841,7 +841,7 @@ Console.WriteLine("== race panel on the HUD");
 Console.WriteLine("== connecting to the server (v1.1)");
 {
 	Check(Uplink.Panel.ConnectPolicy.AtStartup(modeUsesServer: false, hasLogin: true, hasStaffKey: true), "staff with a saved key connect at startup on a Navigate / Race-the-clock install");
-	Check(Uplink.Panel.ConnectPolicy.AtStartup(true, true, false), "a racer in an Organised event / Race with friends mode connects at startup");
+	Check(Uplink.Panel.ConnectPolicy.AtStartup(true, true, false), "a racer in Race or Lobby mode connects at startup");
 	Check(!Uplink.Panel.ConnectPolicy.AtStartup(false, true, false), "a racer on a solo mode with no staff key stays offline (nothing leaves the PC)");
 	Check(!Uplink.Panel.ConnectPolicy.AtStartup(true, false, true), "no login: nothing to connect with");
 	Check(Uplink.Panel.ConnectPolicy.ForRaceControl(hasLogin: true, connected: false), "Race Control connects by itself whenever the link is down");
@@ -851,6 +851,9 @@ Console.WriteLine("== connecting to the server (v1.1)");
 	var up = Uplink.Panel.ConnectPolicy.LiveLink(8883, true, true, false);
 	Check(!blocked.Ok && blocked.Text.Contains("can't reach the port") && !refused.Ok && refused.Text.Contains("refused this login") && up.Ok,
 		"Check Server Uplink tells a blocked port from a refused login");
+	Check(Uplink.Panel.ConnectPolicy.LinkLine("Interstellar", true, false, false) == "Connected to Interstellar Core", "the app says \"Connected to Interstellar Core\" - no address or port");
+	Check(!Uplink.Panel.ConnectPolicy.LinkLine("Interstellar", false, false, true).Contains(":8883") && Uplink.Panel.ConnectPolicy.CoreName("Interstellar Core") == "Interstellar Core"
+		&& Uplink.Panel.ConnectPolicy.LinkLine(null, false, true, false) == "Connecting to the server…", "the address stays out of every status line");
 }
 
 Console.WriteLine("== driver lists from files");

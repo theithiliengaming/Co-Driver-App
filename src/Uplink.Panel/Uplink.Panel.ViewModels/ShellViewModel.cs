@@ -446,6 +446,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private PanelMode Mode => PanelModes.Effective(_settings.Mode, Core.EventMatch.Length > 0);
 
+	/// <summary>The racer mode in effect (Settings ▸ Server shows it).</summary>
+	public PanelMode CurrentMode => Mode;
+
 	public ContainerIndex Containers { get; private set; } = ContainerIndex.Empty;
 
 	public CapturePlayRequest? ForcedCapturePlay { get; init; }

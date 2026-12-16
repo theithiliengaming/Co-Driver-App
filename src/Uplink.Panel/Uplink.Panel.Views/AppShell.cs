@@ -160,7 +160,11 @@ public sealed class AppShell : UserControl
 
 		StackPanel chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 0.0) };
 		chips.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _gameDot, _gameText } });
-		chips.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, _serverText } });
+		// The server chip: always there; click it for Settings ▸ Server.
+		Border serverChip = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, _serverText } } };
+		serverChip.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; Show("settings", "server"); };
+		ToolTip.SetTip(serverChip, "Server connection - click for Settings ▸ Server");
+		chips.Children.Add(serverChip);
 		Grid.SetColumn(chips, 2);
 		bar.Children.Add(chips);
 
@@ -260,6 +264,7 @@ public sealed class AppShell : UserControl
 		_host.Content = page;
 		if (tab != null && _tabs.TryGetValue(id, out PageTabs? strip)) strip.Select(tab);
 		if (tab != null && page is RaceControlPage rc) rc.SelectTab(tab);
+		if (tab != null && id == "settings") _settingsPick?.Invoke(tab);
 		foreach ((string key, Border item) in _items)
 		{
 			bool on = key == id;
@@ -276,9 +281,9 @@ public sealed class AppShell : UserControl
 	{
 		CoreLinkViewModel core = _shell.Core;
 		bool connected = core.IsConnected;
-		_serverDot.Fill = connected ? Good : core.IsRejected ? Bad : Warn;
-		_serverText.Text = connected ? (core.SignedInAs is { Length: > 0 } who ? "Server · " + who : "Server · connected") : "Server · " + core.Status;
-		_serverDot.IsVisible = _serverText.IsVisible = _shell.CoreVisible;
+		bool wanted = _shell.CoreVisible || core.HasKey && SavedCoordinatorKey.Get() != null;
+		_serverDot.Fill = connected ? Good : core.IsRejected ? Bad : core.LinkConnecting ? Warn : wanted ? Warn : Faint;
+		_serverText.Text = connected ? "Server · connected" : core.IsRejected ? "Server · login refused" : core.LinkConnecting ? "Server · connecting…" : wanted ? "Server · not connected" : "Server · offline";
 		string game = _shell.Control.GameStatus;
 		int cut = game.IndexOf(" - ", StringComparison.Ordinal);
 		_gameText.Text = "Game · " + (cut > 0 ? game[..cut] : game);
@@ -491,15 +496,25 @@ public sealed class AppShell : UserControl
 		return card;
 	}
 
+	private Action<string>? _settingsPick;
+
 	private Control SettingsPage()
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
-		(string Name, string[] Sections)[] groups = SettingsView.SettingsGroups;
+		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
+		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).ToArray();
+		Control server = ServerPanel();
+		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
 		List<Border> rows = new List<Border>();
 		void Pick(int i)
 		{
-			view.ShowSections(groups[i].Sections);
+			if (i == 0) host.Content = server;
+			else
+			{
+				view.ShowSections(groups[i].Sections);
+				host.Content = view;
+			}
 			for (int k = 0; k < rows.Count; k++)
 			{
 				rows[k].Background = k == i ? Selected : Brushes.Transparent;
@@ -516,10 +531,90 @@ public sealed class AppShell : UserControl
 		}
 		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("190,*") };
 		g.Children.Add(new Border { Padding = new Thickness(12.0, 4.0, 0.0, 0.0), Child = list });
-		Grid.SetColumn(view, 1);
-		g.Children.Add(view);
-		Pick(0);
+		Grid.SetColumn(host, 1);
+		g.Children.Add(host);
+		Pick(1);
+		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
+	}
+
+	/// <summary>
+	/// Settings ▸ Server: whether Co-Driver is connected, connect / disconnect, a full connection check, and (folded away)
+	/// the address and certificate for troubleshooting. Never shows a key.
+	/// </summary>
+	private Control ServerPanel()
+	{
+		CoreLinkViewModel core = _shell.Core;
+		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
+		Ellipse dot = new Ellipse { Width = 12.0, Height = 12.0, VerticalAlignment = VerticalAlignment.Center };
+		TextBlock line = new TextBlock { FontSize = 18.0, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+		TextBlock who = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+		TextBlock when = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
+		Button connect = new Button { Content = "Connect" };
+		connect.Classes.Add("accent");
+		Button disconnect = new Button { Content = "Disconnect" };
+		Button check = new Button { Content = "Check connection" };
+		StackPanel results = new StackPanel { Spacing = 4.0 };
+		TextBlock address = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+		void Fill()
+		{
+			bool on = core.IsConnected;
+			dot.Fill = on ? Good : core.IsRejected ? Bad : core.LinkConnecting ? Warn : Faint;
+			line.Text = on ? "Connected to " + core.CoreDisplayName : core.LinkText;
+			who.Text = on && core.SignedInAs is { Length: > 0 } name ? "Signed in as " + name + (_desk.Desk is { IsCoordinator: true } d ? $" · {(d.IsOwner ? "owner" : d.IsLead ? "moderator" : "event staff")}" : "")
+				: core.HasKey ? "A login is saved on this PC." : "No login on this PC yet - link to an event (Race ▸ Event) or sign in to Race Control.";
+			when.Text = core.HasKey && SavedCoordinatorKey.Get() != null ? "Connects at startup: a race-control key is saved here."
+				: _shell.CoreVisible ? "Connects at startup in this mode (" + PanelModes.SimpleName(_shell.CurrentMode) + ")."
+				: "Doesn't connect at startup in this mode (" + PanelModes.SimpleName(_shell.CurrentMode) + "). Race, Lobby and Race Control connect.";
+			connect.IsVisible = !on;
+			connect.IsEnabled = core.HasKey && !core.LinkConnecting;
+			disconnect.IsVisible = on;
+			(string h, int port) = core.LiveEndpoint;
+			string? fp = core.FixedCores.Count > 0 ? core.FixedCores[0].Fingerprint : core.Fingerprint;
+			address.Text = $"Live link: {h}:{port} (MQTT over TLS)\nCertificate pin: {(string.IsNullOrWhiteSpace(fp) ? "none" : fp[..Math.Min(16, fp.Length)] + "…")}";
+		}
+		connect.Click += async (object? _, RoutedEventArgs _) => { connect.IsEnabled = false; await core.EnsureConnectedAsync(); Fill(); };
+		disconnect.Click += async (object? _, RoutedEventArgs _) => { await core.DisconnectCommand.ExecuteAsync(null); Fill(); };
+		check.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			check.IsEnabled = false;
+			results.Children.Clear();
+			results.Children.Add(new TextBlock { Text = "Checking…", Foreground = Muted });
+			IReadOnlyList<(bool Ok, string Text)> lines = await _desk.CheckUplinkAsync();
+			results.Children.Clear();
+			foreach ((bool ok, string text) in lines)
+				results.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = ok ? "✓" : "✗", Foreground = ok ? Good : Bad, FontWeight = FontWeight.Bold }, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 640.0 } } });
+			check.IsEnabled = true;
+			Fill();
+		};
+		Border status = RouteBarLook.Panel();
+		status.Child = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "SERVER", Classes = { "section" } },
+				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children = { dot, line } },
+				who,
+				when,
+				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { connect, disconnect, check } },
+				results
+			}
+		};
+		p.Children.Add(status);
+		Border details = RouteBarLook.Panel();
+		details.Child = new Expander
+		{
+			Header = "Details (for troubleshooting)",
+			HorizontalAlignment = HorizontalAlignment.Stretch,
+			Content = new StackPanel { Spacing = 6.0, Children = { address, new TextBlock { Text = "Co-Driver only connects to this server, and only if its certificate matches the pin. Your login and keys are never shown here. Your login and sharing settings are under Account.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap } } }
+		};
+		p.Children.Add(details);
+		DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+		tick.Tick += (object? _, EventArgs _) => Fill();
+		p.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Fill(); tick.Start(); };
+		p.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();
+		return new ScrollViewer { Content = p };
 	}
 
 	/// <summary>Line icons for the menu, drawn in a 24 x 24 box.</summary>
