@@ -362,7 +362,7 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("VSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
-      - name: Smoke test - events (lineup: connected / disconnected)
+      - name: Smoke test - events (lineup, connected or disconnected)
         shell: pwsh
         run: |
           $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
