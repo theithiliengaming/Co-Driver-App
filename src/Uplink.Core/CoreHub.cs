@@ -699,12 +699,6 @@ public sealed partial class CoreHub
 			var race = RaceOf(lobby.GroupFor(who), lobby.Id);
 			race.Ready(who, race.Generation, true);
 		}
-		// Disconnected drivers have no app to confirm with: they are ready, and go on their start (race control calls it in voice).
-		foreach (var dc in startList.Where(e => e.Disconnected))
-		{
-			var race = RaceOf(lobby.GroupFor(dc.Uuid), lobby.Id);
-			race.Ready(dc.Uuid, race.Generation, true);
-		}
 		ev.Status = EventStatus.Live;
 		ev.FirstStartUtc = null;
 		ev.Stopped = false;

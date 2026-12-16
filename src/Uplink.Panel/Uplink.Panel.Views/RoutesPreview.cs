@@ -576,7 +576,7 @@ public static class RoutesPreview
 			live.Entrants.Add(new DeskEntrant { Order = 2, Name = "Wren Vale", Linked = true, Online = false, Disconnected = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000,
 				Marked = new List<int> { 0, 1 }, MarkedBy = new List<string> { "Ithilien", "Ithilien" }, MarkedMs = new List<long?> { 98_400, 201_700 } });
 			live.Entrants.Add(new DeskEntrant { Order = 3, Name = "Nova Prime", Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(25), GateCount = 4, Next = true });
-			live.Entrants.Add(new DeskEntrant { Order = 4, Name = "Mia Thorne", Linked = true, Online = false, Disconnected = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
+			live.Entrants.Add(new DeskEntrant { Order = 4, Name = "Mia Thorne", Linked = true, Online = false, Disconnected = true, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
 			live.Entrants.Add(new DeskEntrant { Order = 5, Name = "Ash Calder", Linked = true, Online = false, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(145), GateCount = 4 });
 			live.Entrants.Add(new DeskEntrant { Order = 6, Name = "Jax", Linked = true, Online = true, State = "DidNotStart", Phase = "Ended" });
 			live.Stations = new List<string> { "CP1", "CP2", "CP3", "Finish" };

@@ -568,7 +568,7 @@ public sealed partial class EventDeskView : UserControl
 				bool isLinked = linkedNow.TryGetValue(roster[i], out bool l) && l;
 				bool isOff = disconnected.TryGetValue(roster[i], out bool d) && d;
 				CheckBox off = new CheckBox { Content = "Disconnected", IsChecked = isOff, FontSize = 12.0 };
-				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key, they are ready on their own, and race control clicks each checkpoint box on the board when they call it in voice."
+				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key; race control sets them ready when they confirm in voice and clicks each checkpoint box on the board when they call it in voice."
 					+ (isLinked ? " They are linked now: saving unlinks their Co-Driver." : ""));
 				off.IsCheckedChanged += (object? _, RoutedEventArgs _) => { disconnected[roster[at]] = off.IsChecked == true; DrawRoster(); };
 				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, vdo, off, up, down, remove,
@@ -662,7 +662,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(addName, addOne));
 		box.Children.Add(Row(fromFile, shuffle, clear));
 		box.Children.Add(Row(Label("Drivers race"), allOn, allOff));
-		box.Children.Add(Note("Connected drivers link with the event key and exactly their name here (case and spaces don't matter). Disconnected drivers need no app: they go on their start time and call each checkpoint in voice, and race control clicks its box in the CHECKPOINTS column. You can switch anyone until the race starts. Press Save to update the event on the server."));
+		box.Children.Add(Note("Connected drivers link with the event key and exactly their name here (case and spaces don't matter). Disconnected drivers need no app: they confirm ready in voice (race control clicks SET READY), go on their start time, and call each checkpoint in voice while race control clicks its box in the CHECKPOINTS column. You can switch anyone until the race starts. Press Save to update the event on the server."));
 
 		CheckBox see = new CheckBox { Content = "Drivers see each other on their overlay", IsChecked = e?.SeeEachOther ?? false, IsEnabled = !listOnly };
 		CheckBox party = new CheckBox { Content = "Party markers stay on during the event", IsChecked = e?.PartyMarkers ?? false, IsEnabled = !listOnly };

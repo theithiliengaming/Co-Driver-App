@@ -634,6 +634,15 @@ public sealed partial class EventDeskView
 			review.Click += async (object? _, RoutedEventArgs _) => await AdjustTimes(e, x);
 			return review;
 		}
+		// Disconnected, before their start: race control sets them ready when they confirm in voice.
+		if (x.Disconnected && x.State is "Entered" or "Ready" && e.Phase is EventPhases.ReadyCheck or EventPhases.Started && (x.StartUtc == null || x.StartUtc > Now))
+		{
+			bool ready = x.State == "Ready";
+			Button set = PillButton(ready ? "READY ✓  (undo)" : "SET READY", ready ? Good : Warn, filled: false);
+			ToolTip.SetTip(set, ready ? $"{x.Name} is ready. Click to take it back." : $"{x.Name} confirmed ready in voice? Click to mark them ready. Not ready at their start = DNS.");
+			set.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.SetReady, EventId = e.Id, Name = x.Name, On = !ready });
+			return set;
+		}
 		if (e.Stations.Count == 0) return Cell("boxes appear with the course", Dim, size: 10.0);
 		bool timed = e.Phase is EventPhases.Started or EventPhases.Stopped;
 		bool onCourse = timed && x.State is "Racing" or "Finished";

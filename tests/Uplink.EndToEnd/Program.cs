@@ -700,8 +700,16 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await Eventually(() => guest.Membership?.EventMatch == dcEvent.Name && guest.Race?.Phase == RacePhase.Preparing ? "y" : null, "the connected driver's app switches to the event");
 	await guest.ConfirmReadyAsync(true);
 	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id) is { Phase: EventPhases.ReadyCheck } e
-		&& e.Entrants.Single(x => x.Name == "Walker One").State == "Ready" && e.Entrants.Single(x => x.Name == $"Guest_{suffix}").State == "Ready" ? "y" : null, "both ready");
-	Check(true, "the disconnected driver is ready without an app");
+		&& e.Entrants.Single(x => x.Name == "Walker One").State == "Entered" && e.Entrants.Single(x => x.Name == $"Guest_{suffix}").State == "Ready" ? "y" : null, "the connected driver ready");
+	Check(true, "a disconnected driver is not ready until race control says so");
+	var dcSelfReady = await guest.EventAsync(new EventRequest { Action = EventRequest.SetReady, EventId = dcEvent.Id, Name = "Walker One" });
+	Check(!dcSelfReady.Ok, $"a driver cannot set someone ready ({dcSelfReady.Error})");
+	var dcReadyConnected = await lead.EventAsync(new EventRequest { Action = EventRequest.SetReady, EventId = dcEvent.Id, Name = $"Guest_{suffix}" });
+	Check(!dcReadyConnected.Ok, $"connected drivers confirm ready themselves ({dcReadyConnected.Error})");
+	var dcSetReady = await lead.EventAsync(new EventRequest { Action = EventRequest.SetReady, EventId = dcEvent.Id, Name = "Walker One" });
+	Check(dcSetReady.Ok, $"race control sets the disconnected driver ready after their voice confirmation ({dcSetReady.Detail ?? dcSetReady.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker One").State == "Ready" ? "y" : null, "Walker One ready");
+	Check(true, "the board shows them ready");
 	var dcOffLate = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = dcEvent.Id, Name = "Walker One", Index = 0 });
 	Check(!dcOffLate.Ok, $"no ticks before the start ({dcOffLate.Error})");
 	var dcStart = await lead.EventAsync(new EventRequest { Action = EventRequest.Start, EventId = dcEvent.Id });

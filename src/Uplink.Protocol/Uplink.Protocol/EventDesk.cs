@@ -220,6 +220,11 @@ public sealed class EventRequest
 	/// stations their gates logged. Owner, lead or a marshal; logged with the old and new time.
 	/// </summary>
 	public const string Adjust = "adjust";
+	/// <summary>
+	/// A disconnected driver (<see cref="Name"/>) confirmed ready in voice: race control marks them ready (<see cref="On"/> false takes it
+	/// back). From the ready check until their start. Owner, lead or a marshal.
+	/// </summary>
+	public const string SetReady = "setready";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";

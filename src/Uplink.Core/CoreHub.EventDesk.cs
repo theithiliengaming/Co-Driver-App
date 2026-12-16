@@ -321,7 +321,7 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.Connection or EventRequest.Adjust))
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady))
 			return Fail("marshals can mark stations, adjust times, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
@@ -366,6 +366,21 @@ public sealed partial class CoreHub
 				var problem = MarkStation(ev, one, r.Index ?? -1, r.On != false, racer?.DisplayName ?? "?", outbound);
 				return problem == null ? Done(r.On != false ? $"{one.GivenName} marked." : $"{one.GivenName}: mark taken back.", ev.Id) : Fail(problem);
 			}
+			case EventRequest.SetReady:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null) return Fail("no such driver in the event");
+				if (!one.Disconnected) return Fail($"{one.GivenName} confirms ready in their own Co-Driver");
+				var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+				if (ev.Status != EventStatus.Live || lobby == null || !lobby.Has(one.Uuid) || !_races.TryGetValue(lobby.GroupFor(one.Uuid), out var readyRace))
+					return Fail("send the ready check first (Ping Racers)");
+				bool on = r.On != false;
+				var problem = readyRace.Ready(one.Uuid, readyRace.Generation, on);
+				if (problem != null) return Fail(problem == "this race is not taking confirmations now" ? $"{one.GivenName}'s start has already gone" : problem);
+				LogEvent(ev, "ready", on ? $"{one.GivenName} confirmed ready in voice (marked by {racer?.DisplayName})" : $"{one.GivenName}: ready taken back by {racer?.DisplayName}", one.Uuid, by: racer?.DisplayName);
+				outbound.Add(RaceStateMessage(lobby, readyRace));
+				return Done(on ? $"{one.GivenName} is ready." : $"{one.GivenName} is not ready.", ev.Id);
+			}
 			case EventRequest.Adjust:
 			{
 				var one = EntryNamed(ev, r.Name);
@@ -385,7 +400,7 @@ public sealed partial class CoreHub
 				_events.Save();
 				LogEvent(ev, "connection", off ? $"{who} races disconnected: no Co-Driver, marked from voice calls" : $"{who} races connected: links with the event key");
 				if (ev.Status == EventStatus.Live) PrepareEvent(ev.Id);
-				return Done(off ? $"{who} races disconnected: they need no app. Click their checkpoint boxes as they call them." : $"{who} races connected: they link in Co-Driver with the event key and their name.", ev.Id);
+				return Done(off ? $"{who} races disconnected: they need no app. Set them ready when they confirm in voice, and click their checkpoint boxes as they call them." : $"{who} races connected: they link in Co-Driver with the event key and their name.", ev.Id);
 			}
 			case EventRequest.PenaltyCount:
 			{
