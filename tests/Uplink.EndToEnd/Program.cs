@@ -666,7 +666,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 0 });
 	await Task.Delay(300);
 	await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1 });
-	var tpDone = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { Phase: EventPhases.Stopped } e ? e : null, "the transponder event stops after the last finish", 20);
+	var tpDone = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { Phase: EventPhases.Stopped } e && e.Entrants[0] is { State: "Finished", Gates: 2 } ? e : null, "the transponder event is stopped with both marks", 20);
 	var tpRow = tpDone.Entrants[0];
 	Check(tpRow.State == "Finished" && tpRow.Gates == 2 && tpRow.ElapsedMs > 0, $"CP1 and the finish marked; the time is the finish mark ({tpRow.ElapsedMs} ms)");
 	var tpRun = await Eventually(() => guest.Run is { Transponder: true, Passed.Count: 2 } r ? r : null, "the driver's run has both marks");
