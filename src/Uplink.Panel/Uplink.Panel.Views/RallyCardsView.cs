@@ -1,697 +1,1850 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text.Json;
-using System.Threading.Tasks;
+using System.CodeDom.Compiler;
+using System.Collections;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Markup.Xaml.MarkupExtensions.CompiledBindings;
+using Avalonia.Markup.Xaml.Templates;
+using Avalonia.Markup.Xaml.XamlIl.Runtime;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
-using Avalonia.Threading;
-using Avalonia.LogicalTree;
-using Uplink.Navigation;
-using Shape = Avalonia.Controls.Shapes.Path;
-using Uplink.Panel.RallyCards;
+using Avalonia.Media.Immutable;
+using CompiledAvaloniaXaml;
+using Uplink.Panel.ViewModels;
+using Uplink.Protocol;
 
 namespace Uplink.Panel.Views;
 
-/// <summary>
-/// Routes ▸ Rally Cards: the racer's own pace-note cards. Pick or make a deck, draw on each white square card with text,
-/// pen, marker and icons, reorder the cards, and share decks as .rallydeck files. The race window shows them one at a time.
-/// Editing is locked while the racer is ready for, or racing in, an event.
-/// </summary>
-public sealed class RallyCardsView : UserControl
+public class RallyCardsView : UserControl
 {
-	private enum Tool { Select, Text, Pen, Marker, Eraser, Icon }
-
-	private static readonly string[] Palette = { "#111111", "#E0262F", "#FF7A00", "#F2C200", "#1FA35B", "#1F6FE0", "#8A3FD1" };
-	private static readonly IBrush Accent = new SolidColorBrush(Color.FromRgb(3, 180, 201));
-	private static readonly IBrush Muted = new SolidColorBrush(Color.FromArgb(190, 207, 233, 245));
-	private static readonly IBrush Orange = new SolidColorBrush(Color.FromRgb(255, 145, 77));
-
-	private readonly Func<string?> _lockReason;
-	private readonly Action<bool> _showRaceWindow;
-	private RallyDeck? _deck;
-	private int _card;
-	private Tool _tool = Tool.Pen;
-	private string _color = "#111111";
-	private string _textSize = "L";
-	private bool _bold = true;
-	private double _penWidth = 8.0;
-	private string _icon = RallyIcons.All[0].Id;
-	private double _iconSize = 220.0;
-	private CardItem? _selected;
-	private Point? _dragFrom;
-	private readonly Stack<string> _undo = new();
-	private readonly Stack<string> _redo = new();
-
-	private readonly ComboBox _decks = new ComboBox { MinWidth = 240.0 };
-	private readonly TextBox _name = new TextBox { Width = 220.0, Watermark = "Deck name" };
-	private readonly TextBox _for = new TextBox { Width = 220.0, Watermark = "For (track, route or event)" };
-	private readonly StackPanel _strip = new StackPanel { Spacing = 6.0 };
-	private readonly RallyCardCanvas _canvas = new RallyCardCanvas { Grid = true };
-	private readonly Canvas _overlay = new Canvas();
-	private readonly TextBlock _status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
-	private readonly Border _lockNote = new Border { Padding = new Thickness(10.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = new SolidColorBrush(Color.FromArgb(60, 255, 145, 77)), IsVisible = false };
-	private readonly TextBlock _lockText = new TextBlock { TextWrapping = TextWrapping.Wrap };
-	private readonly StackPanel _tools = new StackPanel { Spacing = 10.0 };
-	private readonly Dictionary<Tool, Button> _toolButtons = new();
-	private readonly CheckBox _raceWindow = new CheckBox { Content = "Rally Cards window on the game" };
-	private TextBox? _editing;
-	private bool _locked;
-
-	public RallyCardsView(Func<string?> lockReason, Action<bool> showRaceWindow)
+	[CompilerGenerated]
+	private class XamlClosure_9
 	{
-		_lockReason = lockReason;
-		_showRaceWindow = showRaceWindow;
-		Content = Build();
-		LoadDecks(RallyCardsSettings.Current.DeckId);
-		DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-		tick.Tick += (object? _, EventArgs _) => CheckLock();
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { CheckLock(); tick.Start(); };
-		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Commit(); tick.Stop(); };
-		KeyDown += OnKey;
-	}
-
-	// ───────────────────────── layout
-
-	private Control Build()
-	{
-		// Deck bar.
-		Button add = Btn("+ New deck", () => NewDeck());
-		Button dup = Btn("Duplicate", () => { if (_deck == null) return; RallyDeck copy = _deck.Clone(); copy.Id = RallyDeck.NewId(); copy.Name += " (copy)"; RallyDeckStore.Save(copy); LoadDecks(copy.Id); });
-		Button del = Btn("Delete…", async () => await DeleteDeck());
-		Button imp = Btn("Import…", async () => await ImportDeck());
-		Button exp = Btn("Export…", async () => await ExportDeck());
-		_decks.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		public unsafe static object Build_1(IServiceProvider P_0)
 		{
-			if ((_decks.SelectedItem as ComboBoxItem)?.Tag is string id && id != _deck?.Id) Open(RallyDeckStore.Find(id));
-		};
-		_name.LostFocus += (object? _, RoutedEventArgs _) => Rename();
-		_for.LostFocus += (object? _, RoutedEventArgs _) => Rename();
-		_raceWindow.IsChecked = RallyCardsSettings.Current.WindowShown;
-		_raceWindow.IsCheckedChanged += (object? _, RoutedEventArgs _) => _showRaceWindow(_raceWindow.IsChecked == true);
-		WrapPanel deckBar = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Control c in new Control[] { Label("DECK"), _decks, add, dup, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
-		WrapPanel nameBar = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Control c in new Control[] { _name, _for }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); nameBar.Children.Add(c); }
-
-		// Card strip.
-		Button addCard = Btn("+ Card", () => Change(d => { d.Cards.Insert(Math.Min(_card + 1, d.Cards.Count), new RallyCard()); _card = Math.Min(_card + 1, d.Cards.Count - 1); }));
-		Button dupCard = Btn("Duplicate", () => Change(d => { if (d.Cards.Count == 0) return; d.Cards.Insert(_card + 1, d.Cards[_card].Clone()); _card++; }));
-		Button delCard = Btn("Delete", () => Change(d => { if (d.Cards.Count == 0) return; d.Cards.RemoveAt(_card); _card = Math.Clamp(_card, 0, Math.Max(0, d.Cards.Count - 1)); }));
-		Button up = Btn("▲", () => Change(d => { if (_card <= 0) return; (d.Cards[_card - 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card - 1]); _card--; }));
-		Button down = Btn("▼", () => Change(d => { if (_card >= d.Cards.Count - 1) return; (d.Cards[_card + 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card + 1]); _card++; }));
-		StackPanel stripButtons = new StackPanel { Spacing = 4.0, Children = { addCard, dupCard, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { up, down } }, delCard } };
-		DockPanel left = new DockPanel { Width = 140.0 };
-		DockPanel.SetDock(stripButtons, Dock.Top);
-		stripButtons.Margin = new Thickness(0.0, 0.0, 0.0, 8.0);
-		left.Children.Add(stripButtons);
-		left.Children.Add(new ScrollViewer { Content = _strip });
-
-		// The card.
-		Grid stage = new Grid { ClipToBounds = true };
-		Viewbox box = new Viewbox { Stretch = Stretch.Uniform, Child = new Avalonia.Controls.Panel { Width = 1000.0, Height = 1000.0, Children = { _canvas, _overlay } } };
-		_canvas.Width = 1000.0;
-		_canvas.Height = 1000.0;
-		_overlay.Width = 1000.0;
-		_overlay.Height = 1000.0;
-		_overlay.Background = Brushes.Transparent;
-		_overlay.PointerPressed += OnPress;
-		_overlay.PointerMoved += OnMove;
-		_overlay.PointerReleased += OnRelease;
-		_overlay.DoubleTapped += OnDoubleTap;
-		_overlay.Cursor = new Cursor(StandardCursorType.Cross);
-		stage.Children.Add(box);
-
-		// Tools.
-		BuildTools();
-		ScrollViewer right = new ScrollViewer { Width = 300.0, Content = _tools };
-
-		Grid body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
-		body.Children.Add(left);
-		stage.Margin = new Thickness(12.0, 0.0);
-		Grid.SetColumn(stage, 1);
-		body.Children.Add(stage);
-		Grid.SetColumn(right, 2);
-		body.Children.Add(right);
-
-		_lockNote.Child = _lockText;
-		DockPanel page = new DockPanel { Margin = new Thickness(14.0, 0.0, 14.0, 10.0) };
-		StackPanel top = new StackPanel { Spacing = 2.0, Children = { deckBar, nameBar, _lockNote } };
-		DockPanel.SetDock(top, Dock.Top);
-		DockPanel.SetDock(_status, Dock.Bottom);
-		page.Children.Add(top);
-		page.Children.Add(_status);
-		page.Children.Add(body);
-		return page;
-	}
-
-	private void BuildTools()
-	{
-		_tools.Children.Clear();
-		_tools.Children.Add(Label("TOOL"));
-		WrapPanel tools = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach ((Tool tool, string text, string tip) in new[]
-		{
-			(Tool.Select, "Select", "Click an item to select it; drag to move. Delete removes it; double-click a text box to edit it."),
-			(Tool.Text, "Text", "Click the card to add a text box."),
-			(Tool.Pen, "Pen", "Draw solid lines."),
-			(Tool.Marker, "Marker", "Wide, see-through highlighter."),
-			(Tool.Eraser, "Eraser", "Click or drag over items to remove them."),
-			(Tool.Icon, "Icon", "Pick an icon below, then click the card to place it.")
-		})
-		{
-			Tool t = tool;
-			Button b = new Button { Content = text, Margin = new Thickness(0.0, 0.0, 4.0, 4.0) };
-			ToolTip.SetTip(b, tip);
-			b.Click += (object? _, RoutedEventArgs _) => { Commit(); _tool = t; _selected = null; PaintTools(); _canvas.InvalidateVisual(); };
-			_toolButtons[t] = b;
-			tools.Children.Add(b);
-		}
-		_tools.Children.Add(tools);
-
-		_tools.Children.Add(Label("COLOUR"));
-		WrapPanel colors = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (string c in Palette)
-		{
-			string pick = c;
-			Border swatch = new Border { Width = 28.0, Height = 28.0, CornerRadius = new CornerRadius(14.0), Margin = new Thickness(0.0, 0.0, 6.0, 6.0), Background = new SolidColorBrush(Color.Parse(c)), BorderThickness = new Thickness(2.0), Cursor = new Cursor(StandardCursorType.Hand), Tag = c };
-			swatch.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; SetColor(pick); };
-			colors.Children.Add(swatch);
-		}
-		TextBox custom = new TextBox { Width = 90.0, Watermark = "#RRGGBB" };
-		custom.LostFocus += (object? _, RoutedEventArgs _) => { string c = RallyDeckStore.CleanColor(custom.Text); if (custom.Text?.Trim().Length == 7 && c != "#111111" || custom.Text?.Trim().ToUpperInvariant() == "#111111") SetColor(c); };
-		colors.Children.Add(custom);
-		_tools.Children.Add(colors);
-
-		_tools.Children.Add(Label("TEXT"));
-		WrapPanel sizes = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (string size in new[] { "S", "M", "L", "XL" })
-		{
-			string s = size;
-			Button b = new Button { Content = s, Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "size:" + s };
-			b.Click += (object? _, RoutedEventArgs _) => { _textSize = s; ApplyToSelected(i => { if (i.Kind == CardItem.Text) i.Size = s; }); PaintTools(); };
-			sizes.Children.Add(b);
-		}
-		Button bold = new Button { Content = "Bold", Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "bold" };
-		bold.Click += (object? _, RoutedEventArgs _) => { _bold = !_bold; ApplyToSelected(i => { if (i.Kind == CardItem.Text) i.Bold = _bold; }); PaintTools(); };
-		sizes.Children.Add(bold);
-		_tools.Children.Add(sizes);
-
-		_tools.Children.Add(Label("PEN WIDTH"));
-		WrapPanel widths = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach ((string text, double w) in new[] { ("Thin", 4.0), ("Medium", 8.0), ("Thick", 16.0) })
-		{
-			double width = w;
-			Button b = new Button { Content = text, Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "width:" + w };
-			b.Click += (object? _, RoutedEventArgs _) => { _penWidth = width; PaintTools(); };
-			widths.Children.Add(b);
-		}
-		_tools.Children.Add(widths);
-
-		_tools.Children.Add(Label("ICONS"));
-		WrapPanel icons = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (RallyIcons.Icon icon in RallyIcons.All)
-		{
-			string id = icon.Id;
-			Shape glyph = new Shape { Data = Geometry.Parse(icon.Path), Stroke = Brushes.White, StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 24.0, Height = 24.0, Stretch = Stretch.None };
-			if (icon.Mirror) glyph.RenderTransform = new ScaleTransform(-1, 1);
-			Button b = new Button { Content = glyph, Padding = new Thickness(5.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
-			ToolTip.SetTip(b, icon.Label);
-			b.Click += (object? _, RoutedEventArgs _) => { _icon = id; _tool = Tool.Icon; _selected = null; PaintTools(); };
-			icons.Children.Add(b);
-		}
-		_tools.Children.Add(icons);
-		WrapPanel iconSize = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach ((string text, double size) in new[] { ("Small", 140.0), ("Medium", 220.0), ("Large", 340.0) })
-		{
-			double s = size;
-			Button b = new Button { Content = text, Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "iconsize:" + size };
-			b.Click += (object? _, RoutedEventArgs _) => { _iconSize = s; ApplyToSelected(i => { if (i.Kind == CardItem.Icon) i.W = s; }); PaintTools(); };
-			iconSize.Children.Add(b);
-		}
-		_tools.Children.Add(iconSize);
-
-		_tools.Children.Add(Label("EDIT"));
-		WrapPanel edit = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Button b in new[]
-		{
-			Btn("Undo", Undo), Btn("Redo", Redo),
-			Btn("Delete item", () => { if (_selected != null) Change(d => Current(d)?.Items.Remove(_selected!)); _selected = null; }),
-			Btn("Clear card", () => Change(d => Current(d)?.Items.Clear()))
-		})
-		{
-			b.Margin = new Thickness(0.0, 0.0, 4.0, 4.0);
-			edit.Children.Add(b);
-		}
-		CheckBox grid = new CheckBox { Content = "Grid while editing", IsChecked = true };
-		grid.IsCheckedChanged += (object? _, RoutedEventArgs _) => { _canvas.Grid = grid.IsChecked == true; _canvas.InvalidateVisual(); };
-		_tools.Children.Add(edit);
-		_tools.Children.Add(grid);
-
-		_tools.Children.Add(Label("IN THE RACE"));
-		_tools.Children.Add(_raceWindow);
-		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap };
-		_tools.Children.Add(RouteSettingsPanels.KeyRow("Next card", () => RallyCardsSettings.Current.NextKey, k => SetKey(k, (s, n) => s with { NextKey = n }), keyStatus));
-		_tools.Children.Add(RouteSettingsPanels.KeyRow("Previous card", () => RallyCardsSettings.Current.PreviousKey, k => SetKey(k, (s, n) => s with { PreviousKey = n }), keyStatus));
-		_tools.Children.Add(RouteSettingsPanels.KeyRow("First card", () => RallyCardsSettings.Current.FirstKey, k => SetKey(k, (s, n) => s with { FirstKey = n }), keyStatus));
-		_tools.Children.Add(keyStatus);
-		Slider opacity = new Slider { Minimum = 0.3, Maximum = 1.0, Value = RallyCardsSettings.Current.Opacity, Width = 200.0 };
-		opacity.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) => RallyCardsSettings.Set(RallyCardsSettings.Current with { Opacity = e.NewValue });
-		_tools.Children.Add(new StackPanel { Children = { new TextBlock { Text = "Window opacity", Foreground = Muted, FontSize = 12.0 }, opacity } });
-		_tools.Children.Add(new TextBlock { Text = "The window shows one card at a time with no live data. Drag its bottom bar to move it; Ctrl + mouse wheel resizes it; the wheel flips cards.", Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap });
-		PaintTools();
-	}
-
-	private static (bool Ok, string? Problem) SetKey(string key, Func<RallyCardsSettings, string, RallyCardsSettings> change)
-	{
-		string normalised = "";
-		if (key.Length > 0 && !RouteHotkeys.TryNormalise(key, out normalised, out string? problem)) return (false, problem);
-		RallyCardsSettings.Set(change(RallyCardsSettings.Current, normalised));
-		return (true, null);
-	}
-
-	private void PaintTools()
-	{
-		foreach ((Tool t, Button b) in _toolButtons) b.Classes.Set("accent", t == _tool);
-		foreach (Control c in _tools.GetLogicalDescendants().OfType<Control>())
-		{
-			if (c is Border { Tag: string color } swatch) swatch.BorderBrush = color == _color ? Accent : Brushes.Transparent;
-			if (c is Button { Tag: string tag } b)
-				b.Classes.Set("accent", tag == "size:" + _textSize || tag == "bold" && _bold || tag == "width:" + _penWidth || tag == "icon:" + _icon && _tool == Tool.Icon || tag == "iconsize:" + _iconSize);
-		}
-	}
-
-	// ───────────────────────── decks
-
-	private void LoadDecks(string? select)
-	{
-		IReadOnlyList<RallyDeck> decks = RallyDeckStore.List();
-		if (decks.Count == 0)
-		{
-			RallyDeck first = new RallyDeck { Name = "My first deck", Cards = { new RallyCard() } };
-			RallyDeckStore.Save(first);
-			decks = new[] { first };
-			select = first.Id;
-		}
-		_decks.Items.Clear();
-		foreach (RallyDeck d in decks) _decks.Items.Add(new ComboBoxItem { Content = $"{d.Name}  ·  {d.Cards.Count} cards", Tag = d.Id });
-		RallyDeck pick = decks.FirstOrDefault(d => d.Id == select) ?? decks[0];
-		_deck = null;
-		Open(pick);
-		_decks.SelectedIndex = decks.ToList().IndexOf(pick);
-	}
-
-	private void Open(RallyDeck? deck)
-	{
-		Commit();
-		if (deck == null) return;
-		_deck = deck;
-		if (_deck.Cards.Count == 0) _deck.Cards.Add(new RallyCard());
-		_card = 0;
-		_selected = null;
-		_undo.Clear();
-		_redo.Clear();
-		_name.Text = deck.Name;
-		_for.Text = deck.For;
-		RallyCardsSettings.Set(RallyCardsSettings.Current with { DeckId = deck.Id, Card = 0 });
-		Redraw();
-	}
-
-	private void NewDeck()
-	{
-		RallyDeck deck = new RallyDeck { Name = "Deck " + (RallyDeckStore.List().Count + 1), Cards = { new RallyCard() } };
-		RallyDeckStore.Save(deck);
-		LoadDecks(deck.Id);
-		Say("New deck - give it a name, then draw your first card.");
-	}
-
-	private void Rename()
-	{
-		if (_deck == null || _locked) return;
-		string name = string.IsNullOrWhiteSpace(_name.Text) ? _deck.Name : _name.Text.Trim();
-		string? @for = string.IsNullOrWhiteSpace(_for.Text) ? null : _for.Text.Trim();
-		if (name == _deck.Name && @for == _deck.For) return;
-		_deck.Name = name;
-		_deck.For = @for;
-		RallyDeckStore.Save(_deck);
-		string id = _deck.Id;
-		LoadDecks(id);
-	}
-
-	private async Task DeleteDeck()
-	{
-		if (_deck == null || _locked) return;
-		if (!await Ask($"Delete the deck '{_deck.Name}' and its {_deck.Cards.Count} cards? Export it first if you want a copy.")) return;
-		RallyDeckStore.Delete(_deck.Id);
-		_deck = null;
-		LoadDecks(null);
-	}
-
-	private async Task ImportDeck()
-	{
-		if (TopLevel.GetTopLevel(this) is not { } top) return;
-		try
-		{
-			IReadOnlyList<IStorageFile> files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new StackPanel();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			StackPanel stackPanel = (StackPanel)obj;
+			context.PushParent(stackPanel);
+			StackPanel stackPanel2 = stackPanel;
+			stackPanel2.Spacing = 4.0;
+			stackPanel2.Margin = new Thickness(0.0, 0.0, 0.0, 6.0);
+			Controls children = stackPanel2.Children;
+			StackPanel stackPanel4;
+			StackPanel stackPanel3 = (stackPanel4 = new StackPanel());
+			((ISupportInitialize)stackPanel3).BeginInit();
+			children.Add(stackPanel3);
+			StackPanel stackPanel5 = (stackPanel = stackPanel4);
+			context.PushParent(stackPanel);
+			StackPanel stackPanel6 = stackPanel;
+			stackPanel6.Orientation = Orientation.Horizontal;
+			stackPanel6.Spacing = 8.0;
+			Controls children2 = stackPanel6.Children;
+			TextBlock textBlock2;
+			TextBlock textBlock = (textBlock2 = new TextBlock());
+			((ISupportInitialize)textBlock).BeginInit();
+			children2.Add(textBlock);
+			TextBlock textBlock4;
+			TextBlock textBlock3 = (textBlock4 = textBlock2);
+			context.PushParent(textBlock4);
+			TextBlock textBlock5 = textBlock4;
+			textBlock5.FontWeight = FontWeight.DemiBold;
+			textBlock5.Foreground = UiTheme.Brush(4293321950u);
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)textBlock3).EndInit();
+			Controls children3 = stackPanel6.Children;
+			TextBlock textBlock7;
+			TextBlock textBlock6 = (textBlock7 = new TextBlock());
+			((ISupportInitialize)textBlock6).BeginInit();
+			children3.Add(textBlock6);
+			TextBlock textBlock8 = (textBlock4 = textBlock7);
+			context.PushParent(textBlock4);
+			TextBlock textBlock9 = textBlock4;
+			textBlock9.Classes.Add("ok");
+			textBlock9.FontSize = 11.0;
+			textBlock9.Text = "tracked vehicle";
+			StyledProperty<bool> isVisibleProperty = Visual.IsVisibleProperty;
+			CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002ETracked_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = Visual.IsVisibleProperty;
+			CompiledBindingExtension binding2 = compiledBindingExtension2.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock9, isVisibleProperty, binding2);
+			context.PopParent();
+			((ISupportInitialize)textBlock8).EndInit();
+			context.PopParent();
+			((ISupportInitialize)stackPanel5).EndInit();
+			Controls children4 = stackPanel2.Children;
+			ItemsControl itemsControl2;
+			ItemsControl itemsControl = (itemsControl2 = new ItemsControl());
+			((ISupportInitialize)itemsControl).BeginInit();
+			children4.Add(itemsControl);
+			ItemsControl itemsControl4;
+			ItemsControl itemsControl3 = (itemsControl4 = itemsControl2);
+			context.PushParent(itemsControl4);
+			StyledProperty<IEnumerable?> itemsSourceProperty = ItemsControl.ItemsSourceProperty;
+			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewVehicleRow_002CUplink_002EPanel_002EPeople_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+			CompiledBindingExtension binding3 = compiledBindingExtension3.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(itemsControl4, itemsSourceProperty, binding3);
+			itemsControl4.ItemsPanel = new ItemsPanelTemplate
 			{
-				Title = "Import a Rally Cards deck",
-				AllowMultiple = false,
-				FileTypeFilter = new[] { new FilePickerFileType("Rally Cards deck") { Patterns = new[] { "*" + RallyDeckStore.Extension } } }
-			});
-			if (files.Count == 0) return;
-			await using Stream stream = await files[0].OpenReadAsync();
-			if (stream.CanSeek && stream.Length > RallyDeckStore.MaxBytes) { Say(files[0].Name + " is too big to be a deck."); return; }
-			using MemoryStream buffer = new MemoryStream();
-			await stream.CopyToAsync(buffer);
-			(RallyDeck? deck, string? problem) = RallyDeckStore.Import(buffer.ToArray());
-			if (deck == null) { Say(files[0].Name + " was not imported: " + problem); return; }
-			LoadDecks(deck.Id);
-			Say($"'{deck.Name}' imported - {deck.Cards.Count} cards.");
-		}
-		catch (Exception ex) { Say("Could not import: " + ex.Message); }
-	}
-
-	private async Task ExportDeck()
-	{
-		if (_deck == null || TopLevel.GetTopLevel(this) is not { } top) return;
-		Commit();
-		try
-		{
-			IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-			{
-				Title = "Export a Rally Cards deck",
-				SuggestedFileName = string.Concat(_deck.Name.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + RallyDeckStore.Extension,
-				DefaultExtension = RallyDeckStore.Extension
-			});
-			if (file == null) return;
-			await using Stream stream = await file.OpenWriteAsync();
-			stream.SetLength(0L);
-			await stream.WriteAsync(RallyDeckStore.Export(_deck));
-			Say($"'{_deck.Name}' exported as {file.Name}.");
-		}
-		catch (Exception ex) { Say("Could not export: " + ex.Message); }
-	}
-
-	// ───────────────────────── editing
-
-	private RallyCard? Current(RallyDeck? d) => d == null || d.Cards.Count == 0 ? null : d.Cards[Math.Clamp(_card, 0, d.Cards.Count - 1)];
-
-	/// <summary>Every change goes through here: undo snapshot, save, redraw.</summary>
-	private void Change(Action<RallyDeck> change)
-	{
-		if (_deck == null) return;
-		if (_locked) { Say(_lockText.Text ?? "Locked."); return; }
-		_undo.Push(JsonSerializer.Serialize(_deck.Cards, RallyDeckStore.Json));
-		if (_undo.Count > 60) { string[] keep = _undo.Take(60).Reverse().ToArray(); _undo.Clear(); foreach (string k in keep) _undo.Push(k); }
-		_redo.Clear();
-		change(_deck);
-		if (_deck.Cards.Count == 0) { _deck.Cards.Add(new RallyCard()); _card = 0; }
-		Save();
-	}
-
-	private void Save()
-	{
-		if (_deck == null) return;
-		RallyDeckStore.Save(_deck);
-		RallyCardsSettings.Set(RallyCardsSettings.Current with { DeckId = _deck.Id, Card = _card });
-		Redraw();
-	}
-
-	private void Undo()
-	{
-		if (_deck == null || _locked || _undo.Count == 0) return;
-		_redo.Push(JsonSerializer.Serialize(_deck.Cards, RallyDeckStore.Json));
-		_deck.Cards = JsonSerializer.Deserialize<List<RallyCard>>(_undo.Pop(), RallyDeckStore.Json) ?? new();
-		_selected = null;
-		_card = Math.Clamp(_card, 0, Math.Max(0, _deck.Cards.Count - 1));
-		Save();
-	}
-
-	private void Redo()
-	{
-		if (_deck == null || _locked || _redo.Count == 0) return;
-		_undo.Push(JsonSerializer.Serialize(_deck.Cards, RallyDeckStore.Json));
-		_deck.Cards = JsonSerializer.Deserialize<List<RallyCard>>(_redo.Pop(), RallyDeckStore.Json) ?? new();
-		_selected = null;
-		_card = Math.Clamp(_card, 0, Math.Max(0, _deck.Cards.Count - 1));
-		Save();
-	}
-
-	private void SetColor(string color)
-	{
-		_color = color;
-		ApplyToSelected(i => i.Color = color);
-		PaintTools();
-	}
-
-	private void ApplyToSelected(Action<CardItem> change)
-	{
-		if (_selected == null || _deck == null) return;
-		CardItem target = _selected;
-		Change(d =>
-		{
-			// The snapshot was taken; find the same item again (it is the same object until undo).
-			if (Current(d)?.Items.Contains(target) == true) change(target);
-		});
-	}
-
-	private void OnPress(object? sender, PointerPressedEventArgs e)
-	{
-		Focus();
-		Point p = e.GetPosition(_overlay);
-		RallyCard? card = Current(_deck);
-		if (card == null) return;
-		if (_locked) { Say(_lockText.Text ?? "Locked."); return; }
-		Commit();
-		switch (_tool)
-		{
-			case Tool.Pen:
-			case Tool.Marker:
-				_canvas.Drawing = new CardItem { Kind = _tool == Tool.Pen ? CardItem.Pen : CardItem.Marker, Color = _color, Width = _tool == Tool.Marker ? _penWidth * 4 : _penWidth, Points = { p.X, p.Y } };
-				e.Pointer.Capture(_overlay);
-				break;
-			case Tool.Eraser:
-				Erase(p);
-				_dragFrom = p;
-				e.Pointer.Capture(_overlay);
-				break;
-			case Tool.Icon:
-			{
-				CardItem icon = new CardItem { Kind = CardItem.Icon, IconId = _icon, Color = _color, W = _iconSize, X = p.X - _iconSize / 2, Y = p.Y - _iconSize / 2 };
-				Change(_ => card.Items.Add(icon));
-				break;
-			}
-			case Tool.Text:
-			{
-				CardItem text = new CardItem { Kind = CardItem.Text, Color = _color, Size = _textSize, Bold = _bold, W = Math.Max(200, 1000 - p.X - 20), X = p.X, Y = p.Y, Words = "" };
-				StartTextEdit(text, isNew: true);
-				break;
-			}
-			case Tool.Select:
-			{
-				_selected = card.Items.LastOrDefault(i => RallyCardCanvas.Hits(i, p, 12));
-				_canvas.Selected = _selected;
-				if (_selected != null)
-				{
-					_undo.Push(JsonSerializer.Serialize(_deck!.Cards, RallyDeckStore.Json));
-					_redo.Clear();
-					_dragFrom = p;
-					e.Pointer.Capture(_overlay);
-				}
-				_canvas.InvalidateVisual();
-				break;
-			}
-		}
-	}
-
-	private void OnMove(object? sender, PointerEventArgs e)
-	{
-		Point p = e.GetPosition(_overlay);
-		if (_canvas.Drawing is { } stroke)
-		{
-			int n = stroke.Points.Count;
-			if (n >= 2 && Math.Abs(stroke.Points[n - 2] - p.X) + Math.Abs(stroke.Points[n - 1] - p.Y) < 3) return;
-			if (n / 2 >= RallyDeckStore.MaxPoints) return;
-			stroke.Points.Add(Math.Clamp(p.X, 0, 1000));
-			stroke.Points.Add(Math.Clamp(p.Y, 0, 1000));
-			_canvas.InvalidateVisual();
-		}
-		else if (_tool == Tool.Eraser && _dragFrom != null) Erase(p);
-		else if (_tool == Tool.Select && _selected != null && _dragFrom is { } from)
-		{
-			double dx = p.X - from.X, dy = p.Y - from.Y;
-			_selected.X += dx;
-			_selected.Y += dy;
-			for (int i = 0; i + 1 < _selected.Points.Count; i += 2) { _selected.Points[i] += dx; _selected.Points[i + 1] += dy; }
-			_dragFrom = p;
-			_canvas.InvalidateVisual();
-		}
-	}
-
-	private void OnRelease(object? sender, PointerReleasedEventArgs e)
-	{
-		if (_canvas.Drawing is { } stroke)
-		{
-			_canvas.Drawing = null;
-			RallyCard? card = Current(_deck);
-			if (card != null && stroke.Points.Count >= 2) Change(_ => card.Items.Add(stroke));
-		}
-		else if (_tool == Tool.Select && _selected != null && _dragFrom != null) Save();
-		_dragFrom = null;
-		e.Pointer.Capture(null);
-	}
-
-	private void OnDoubleTap(object? sender, TappedEventArgs e)
-	{
-		if (_locked || _tool != Tool.Select) return;
-		Point p = e.GetPosition(_overlay);
-		if (Current(_deck)?.Items.LastOrDefault(i => i.Kind == CardItem.Text && RallyCardCanvas.Hits(i, p, 12)) is { } text) StartTextEdit(text, isNew: false);
-	}
-
-	private void Erase(Point p)
-	{
-		RallyCard? card = Current(_deck);
-		CardItem? hit = card?.Items.LastOrDefault(i => RallyCardCanvas.Hits(i, p, 10));
-		if (card != null && hit != null) Change(_ => card.Items.Remove(hit));
-	}
-
-	/// <summary>A text box typed straight onto the card; Enter on its own line or clicking away finishes it.</summary>
-	private void StartTextEdit(CardItem item, bool isNew)
-	{
-		Commit();
-		double s = 1.0;
-		TextBox box = new TextBox
-		{
-			Text = item.Words ?? "",
-			AcceptsReturn = true,
-			TextWrapping = TextWrapping.Wrap,
-			Width = Math.Max(200, item.W),
-			FontSize = CardItem.FontUnits(item.Size) * s,
-			FontWeight = item.Bold ? FontWeight.Bold : FontWeight.Normal,
-			Foreground = new SolidColorBrush(Color.Parse(item.Color)),
-			Background = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)),
-			BorderBrush = Accent,
-			MaxLength = RallyDeckStore.MaxWords,
-			Tag = (item, isNew)
-		};
-		Canvas.SetLeft(box, item.X);
-		Canvas.SetTop(box, item.Y);
-		if (!isNew) item.Words = item.Words; // shown in the box while editing
-		_overlay.Children.Add(box);
-		_editing = box;
-		box.LostFocus += (object? _, RoutedEventArgs _) => Commit();
-		box.KeyDown += (object? _, KeyEventArgs k) => { if (k.Key == Key.Escape) { k.Handled = true; Commit(); } };
-		Dispatcher.UIThread.Post(() => box.Focus());
-	}
-
-	/// <summary>Finishes a text box being typed (if any).</summary>
-	private void Commit()
-	{
-		if (_editing is not { Tag: ValueTuple<CardItem, bool> tag } box) return;
-		_editing = null;
-		_overlay.Children.Remove(box);
-		(CardItem item, bool isNew) = tag;
-		string words = (box.Text ?? "").TrimEnd();
-		RallyCard? card = Current(_deck);
-		if (card == null) return;
-		if (isNew)
-		{
-			if (words.Length > 0) { item.Words = words; Change(_ => card.Items.Add(item)); }
-		}
-		else if (words != item.Words)
-		{
-			Change(_ => { if (words.Length == 0) card.Items.Remove(item); else item.Words = words; });
-		}
-	}
-
-	private void OnKey(object? sender, KeyEventArgs e)
-	{
-		if (_editing != null) return;
-		if (e.Key is Key.Delete or Key.Back && _selected != null) { CardItem target = _selected; _selected = null; Change(d => Current(d)?.Items.Remove(target)); e.Handled = true; }
-		else if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { Undo(); e.Handled = true; }
-		else if (e.Key == Key.Y && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { Redo(); e.Handled = true; }
-	}
-
-	// ───────────────────────── drawing the page
-
-	private void Redraw()
-	{
-		RallyCard? card = Current(_deck);
-		_canvas.Card = card;
-		_canvas.Selected = _selected != null && card?.Items.Contains(_selected) == true ? _selected : null;
-		_canvas.InvalidateVisual();
-		_strip.Children.Clear();
-		if (_deck == null) return;
-		for (int i = 0; i < _deck.Cards.Count; i++)
-		{
-			int at = i;
-			RallyCardCanvas thumb = new RallyCardCanvas { Card = _deck.Cards[i], Width = 110.0, Height = 110.0 };
-			Border frame = new Border
-			{
-				BorderBrush = i == _card ? Orange : Brushes.Transparent,
-				BorderThickness = new Thickness(2.0),
-				CornerRadius = new CornerRadius(6.0),
-				Padding = new Thickness(2.0),
-				Cursor = new Cursor(StandardCursorType.Hand),
-				Child = new Grid { Children = { thumb, new Border { Background = new SolidColorBrush(Color.FromArgb(200, 10, 22, 24)), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = Brushes.White } } } }
+				Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&Build_2), context)
 			};
-			frame.PointerPressed += (object? _, PointerPressedEventArgs _) => { Commit(); _card = at; _selected = null; RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at }); Redraw(); };
-			_strip.Children.Add(frame);
+			DataTemplate dataTemplate;
+			DataTemplate itemTemplate = (dataTemplate = new DataTemplate());
+			context.PushParent(dataTemplate);
+			dataTemplate.DataType = typeof(CrewPersonRow);
+			dataTemplate.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&Build_3), context);
+			context.PopParent();
+			itemsControl4.ItemTemplate = itemTemplate;
+			context.PopParent();
+			((ISupportInitialize)itemsControl3).EndInit();
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
 		}
-		Say($"{_deck.Name}: card {_card + 1} of {_deck.Cards.Count}. Saved automatically.");
+
+		public static XamlIlContext.Context<RallyCardsView> CreateContext(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = new XamlIlContext.Context<RallyCardsView>(P_0, new object[1] { _0021AvaloniaResources.NamespaceInfo_003A_002FViews_002FRallyCardsView_002Eaxaml.Singleton }, "avares://Uplink.Panel/Views/RallyCardsView.axaml");
+			if (P_0 != null)
+			{
+				object service = P_0.GetService(typeof(IRootObjectProvider));
+				if (service != null)
+				{
+					service = ((IRootObjectProvider)service).RootObject;
+					context.RootObject = (RallyCardsView)service;
+				}
+			}
+			return context;
+		}
+
+		public static object Build_2(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new WrapPanel();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
+
+		public static object Build_3(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new Border();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			Border border = (Border)obj;
+			context.PushParent(border);
+			border.Classes.Add("person");
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002EMe_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = "class:me";
+			CompiledBindingExtension compiledBindingExtension2 = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			IBinding source = compiledBindingExtension2;
+			border.BindClass("me", source, null);
+			border.Margin = new Thickness(0.0, 0.0, 6.0, 4.0);
+			StackPanel stackPanel2;
+			StackPanel stackPanel = (stackPanel2 = new StackPanel());
+			((ISupportInitialize)stackPanel).BeginInit();
+			border.Child = stackPanel;
+			StackPanel stackPanel4;
+			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
+			context.PushParent(stackPanel4);
+			stackPanel4.Orientation = Orientation.Horizontal;
+			stackPanel4.Spacing = 5.0;
+			Controls children = stackPanel4.Children;
+			TextBlock textBlock2;
+			TextBlock textBlock = (textBlock2 = new TextBlock());
+			((ISupportInitialize)textBlock).BeginInit();
+			children.Add(textBlock);
+			TextBlock textBlock4;
+			TextBlock textBlock3 = (textBlock4 = textBlock2);
+			context.PushParent(textBlock4);
+			TextBlock textBlock5 = textBlock4;
+			textBlock5.Classes.Add("value");
+			textBlock5.FontSize = 12.0;
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002EHandle_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension3.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)textBlock3).EndInit();
+			Controls children2 = stackPanel4.Children;
+			TextBlock textBlock7;
+			TextBlock textBlock6 = (textBlock7 = new TextBlock());
+			((ISupportInitialize)textBlock6).BeginInit();
+			children2.Add(textBlock6);
+			TextBlock textBlock8 = (textBlock4 = textBlock7);
+			context.PushParent(textBlock4);
+			TextBlock textBlock9 = textBlock4;
+			textBlock9.Classes.Add("label");
+			textBlock9.FontSize = 10.0;
+			textBlock9.VerticalAlignment = VerticalAlignment.Center;
+			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension4 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002ERole_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding2 = compiledBindingExtension4.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
+			context.PopParent();
+			((ISupportInitialize)textBlock8).EndInit();
+			context.PopParent();
+			((ISupportInitialize)stackPanel3).EndInit();
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
+
+		public static object Build_4(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new TextBlock();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			TextBlock textBlock = (TextBlock)obj;
+			context.PushParent(textBlock);
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EProtocol_002ERallyRequestType_002CUplink_002EProtocol_002EName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
+
+		public static object Build_5(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new Grid();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			Grid grid = (Grid)obj;
+			context.PushParent(grid);
+			ColumnDefinitions columnDefinitions = new ColumnDefinitions();
+			columnDefinitions.Capacity = 2;
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(48.0, GridUnitType.Pixel)));
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+			grid.ColumnDefinitions = columnDefinitions;
+			Controls children = grid.Children;
+			TextBlock textBlock2;
+			TextBlock textBlock = (textBlock2 = new TextBlock());
+			((ISupportInitialize)textBlock).BeginInit();
+			children.Add(textBlock);
+			TextBlock textBlock4;
+			TextBlock textBlock3 = (textBlock4 = textBlock2);
+			context.PushParent(textBlock4);
+			TextBlock textBlock5 = textBlock4;
+			textBlock5.Classes.Add("value-dim");
+			textBlock5.FontSize = 11.0;
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EAt_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)textBlock3).EndInit();
+			Controls children2 = grid.Children;
+			TextBlock textBlock7;
+			TextBlock textBlock6 = (textBlock7 = new TextBlock());
+			((ISupportInitialize)textBlock6).BeginInit();
+			children2.Add(textBlock6);
+			TextBlock textBlock8 = (textBlock4 = textBlock7);
+			context.PushParent(textBlock4);
+			TextBlock textBlock9 = textBlock4;
+			Grid.SetColumn(textBlock9, 1);
+			textBlock9.FontSize = 12.0;
+			textBlock9.TextWrapping = TextWrapping.Wrap;
+			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding2 = compiledBindingExtension2.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
+			textBlock9.Classes.Add("feed");
+			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EFromOrganisers_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = "class:gold";
+			CompiledBindingExtension compiledBindingExtension4 = compiledBindingExtension3.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			IBinding source = compiledBindingExtension4;
+			textBlock9.BindClass("gold", source, null);
+			context.PopParent();
+			((ISupportInitialize)textBlock8).EndInit();
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
+
+		public static object Build_6(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new Grid();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			Grid grid = (Grid)obj;
+			context.PushParent(grid);
+			ColumnDefinitions columnDefinitions = new ColumnDefinitions();
+			columnDefinitions.Capacity = 2;
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(48.0, GridUnitType.Pixel)));
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+			grid.ColumnDefinitions = columnDefinitions;
+			Controls children = grid.Children;
+			TextBlock textBlock2;
+			TextBlock textBlock = (textBlock2 = new TextBlock());
+			((ISupportInitialize)textBlock).BeginInit();
+			children.Add(textBlock);
+			TextBlock textBlock4;
+			TextBlock textBlock3 = (textBlock4 = textBlock2);
+			context.PushParent(textBlock4);
+			TextBlock textBlock5 = textBlock4;
+			textBlock5.Classes.Add("value-dim");
+			textBlock5.FontSize = 11.0;
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EAt_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)textBlock3).EndInit();
+			Controls children2 = grid.Children;
+			TextBlock textBlock7;
+			TextBlock textBlock6 = (textBlock7 = new TextBlock());
+			((ISupportInitialize)textBlock6).BeginInit();
+			children2.Add(textBlock6);
+			TextBlock textBlock8 = (textBlock4 = textBlock7);
+			context.PushParent(textBlock4);
+			TextBlock textBlock9 = textBlock4;
+			Grid.SetColumn(textBlock9, 1);
+			textBlock9.FontSize = 12.0;
+			textBlock9.TextWrapping = TextWrapping.Wrap;
+			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding2 = compiledBindingExtension2.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
+			textBlock9.Classes.Add("feed");
+			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EFeedRow_002CUplink_002EPanel_002EFromOrganisers_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = "class:gold";
+			CompiledBindingExtension compiledBindingExtension4 = compiledBindingExtension3.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			IBinding source = compiledBindingExtension4;
+			textBlock9.BindClass("gold", source, null);
+			context.PopParent();
+			((ISupportInitialize)textBlock8).EndInit();
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
+
+		public static object Build_7(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new Grid();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			Grid grid = (Grid)obj;
+			context.PushParent(grid);
+			ColumnDefinitions columnDefinitions = new ColumnDefinitions();
+			columnDefinitions.Capacity = 2;
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+			grid.ColumnDefinitions = columnDefinitions;
+			Controls children = grid.Children;
+			StackPanel stackPanel2;
+			StackPanel stackPanel = (stackPanel2 = new StackPanel());
+			((ISupportInitialize)stackPanel).BeginInit();
+			children.Add(stackPanel);
+			StackPanel stackPanel4;
+			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
+			context.PushParent(stackPanel4);
+			stackPanel4.Orientation = Orientation.Horizontal;
+			stackPanel4.Spacing = 6.0;
+			Controls children2 = stackPanel4.Children;
+			TextBlock textBlock2;
+			TextBlock textBlock = (textBlock2 = new TextBlock());
+			((ISupportInitialize)textBlock).BeginInit();
+			children2.Add(textBlock);
+			TextBlock textBlock4;
+			TextBlock textBlock3 = (textBlock4 = textBlock2);
+			context.PushParent(textBlock4);
+			TextBlock textBlock5 = textBlock4;
+			textBlock5.Foreground = UiTheme.Brush(4293321950u);
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002ETeam_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)textBlock3).EndInit();
+			Controls children3 = stackPanel4.Children;
+			TextBlock textBlock7;
+			TextBlock textBlock6 = (textBlock7 = new TextBlock());
+			((ISupportInitialize)textBlock6).BeginInit();
+			children3.Add(textBlock6);
+			TextBlock textBlock8 = (textBlock4 = textBlock7);
+			context.PushParent(textBlock4);
+			TextBlock textBlock9 = textBlock4;
+			textBlock9.Classes.Add("label");
+			textBlock9.VerticalAlignment = VerticalAlignment.Center;
+			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002EWhat_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding2 = compiledBindingExtension2.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
+			context.PopParent();
+			((ISupportInitialize)textBlock8).EndInit();
+			context.PopParent();
+			((ISupportInitialize)stackPanel3).EndInit();
+			Controls children4 = grid.Children;
+			TextBlock textBlock11;
+			TextBlock textBlock10 = (textBlock11 = new TextBlock());
+			((ISupportInitialize)textBlock10).BeginInit();
+			children4.Add(textBlock10);
+			TextBlock textBlock12 = (textBlock4 = textBlock11);
+			context.PushParent(textBlock4);
+			TextBlock textBlock13 = textBlock4;
+			Grid.SetColumn(textBlock13, 1);
+			textBlock13.Classes.Add("value");
+			textBlock13.FontSize = 12.0;
+			StyledProperty<string?> textProperty3 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERadarRow_002CUplink_002EPanel_002EDistance_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding3 = compiledBindingExtension3.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock13, textProperty3, binding3);
+			context.PopParent();
+			((ISupportInitialize)textBlock12).EndInit();
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
+
+		public static object Build_8(IServiceProvider P_0)
+		{
+			XamlIlContext.Context<RallyCardsView> context = CreateContext(P_0);
+			context.IntermediateRoot = new Border();
+			object obj = context.IntermediateRoot;
+			((ISupportInitialize)obj).BeginInit();
+			Border border = (Border)obj;
+			context.PushParent(border);
+			border.Classes.Add("courserow");
+			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002ENext_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = "class:next";
+			CompiledBindingExtension compiledBindingExtension2 = compiledBindingExtension.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			IBinding source = compiledBindingExtension2;
+			border.BindClass("next", source, null);
+			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EPassed_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = "class:passed";
+			CompiledBindingExtension compiledBindingExtension4 = compiledBindingExtension3.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			source = compiledBindingExtension4;
+			border.BindClass("passed", source, null);
+			Grid grid2;
+			Grid grid = (grid2 = new Grid());
+			((ISupportInitialize)grid).BeginInit();
+			border.Child = grid;
+			Grid grid4;
+			Grid grid3 = (grid4 = grid2);
+			context.PushParent(grid4);
+			ColumnDefinitions columnDefinitions = new ColumnDefinitions();
+			columnDefinitions.Capacity = 2;
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+			grid4.ColumnDefinitions = columnDefinitions;
+			grid4.ColumnSpacing = 10.0;
+			Controls children = grid4.Children;
+			StackPanel stackPanel2;
+			StackPanel stackPanel = (stackPanel2 = new StackPanel());
+			((ISupportInitialize)stackPanel).BeginInit();
+			children.Add(stackPanel);
+			StackPanel stackPanel4;
+			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
+			context.PushParent(stackPanel4);
+			stackPanel4.Spacing = 0.0;
+			Controls children2 = stackPanel4.Children;
+			TextBlock textBlock2;
+			TextBlock textBlock = (textBlock2 = new TextBlock());
+			((ISupportInitialize)textBlock).BeginInit();
+			children2.Add(textBlock);
+			TextBlock textBlock4;
+			TextBlock textBlock3 = (textBlock4 = textBlock2);
+			context.PushParent(textBlock4);
+			TextBlock textBlock5 = textBlock4;
+			textBlock5.FontSize = 12.5;
+			textBlock5.Foreground = UiTheme.Brush(4293321950u);
+			StyledProperty<string?> textProperty = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension5 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding = compiledBindingExtension5.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
+			context.PopParent();
+			((ISupportInitialize)textBlock3).EndInit();
+			Controls children3 = stackPanel4.Children;
+			TextBlock textBlock7;
+			TextBlock textBlock6 = (textBlock7 = new TextBlock());
+			((ISupportInitialize)textBlock6).BeginInit();
+			children3.Add(textBlock6);
+			TextBlock textBlock8 = (textBlock4 = textBlock7);
+			context.PushParent(textBlock4);
+			TextBlock textBlock9 = textBlock4;
+			textBlock9.Classes.Add("label");
+			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension6 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EDetail_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding2 = compiledBindingExtension6.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
+			context.PopParent();
+			((ISupportInitialize)textBlock8).EndInit();
+			context.PopParent();
+			((ISupportInitialize)stackPanel3).EndInit();
+			Controls children4 = grid4.Children;
+			TextBlock textBlock11;
+			TextBlock textBlock10 = (textBlock11 = new TextBlock());
+			((ISupportInitialize)textBlock10).BeginInit();
+			children4.Add(textBlock10);
+			TextBlock textBlock12 = (textBlock4 = textBlock11);
+			context.PushParent(textBlock4);
+			TextBlock textBlock13 = textBlock4;
+			Grid.SetColumn(textBlock13, 1);
+			textBlock13.Classes.Add("value");
+			textBlock13.FontSize = 12.0;
+			textBlock13.VerticalAlignment = VerticalAlignment.Center;
+			StyledProperty<string?> textProperty3 = TextBlock.TextProperty;
+			CompiledBindingExtension compiledBindingExtension7 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002ERight_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+			context.ProvideTargetProperty = TextBlock.TextProperty;
+			CompiledBindingExtension binding3 = compiledBindingExtension7.ProvideValue(context);
+			context.ProvideTargetProperty = null;
+			AvaloniaObjectExtensions.Bind(textBlock13, textProperty3, binding3);
+			context.PopParent();
+			((ISupportInitialize)textBlock12).EndInit();
+			context.PopParent();
+			((ISupportInitialize)grid3).EndInit();
+			context.PopParent();
+			((ISupportInitialize)obj).EndInit();
+			return obj;
+		}
 	}
 
-	private void CheckLock()
+	[CompilerGenerated]
+	private static Action<object> _0021XamlIlPopulateOverride;
+
+	public RallyCardsView()
 	{
-		string? reason = _lockReason();
-		bool locked = reason != null;
-		if (locked == _locked && (!locked || _lockText.Text == reason)) return;
-		_locked = locked;
-		if (locked) Commit();
-		_lockNote.IsVisible = locked;
-		_lockText.Text = reason;
-		_overlay.Cursor = new Cursor(locked ? StandardCursorType.No : StandardCursorType.Cross);
-		_name.IsEnabled = _for.IsEnabled = !locked;
+		InitializeComponent();
 	}
 
-	// ───────────────────────── helpers
-
-	private void Say(string text) => _status.Text = text;
-
-	private static TextBlock Label(string text) => new TextBlock { Text = text, FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) };
-
-	private static Button Btn(string text, Action act)
+	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
+	[ExcludeFromCodeCoverage]
+	public void InitializeComponent(bool loadXaml = true)
 	{
-		Button b = new Button { Content = text };
-		b.Click += (object? _, RoutedEventArgs _) => act();
-		return b;
+		if (loadXaml)
+		{
+			_0021XamlIlPopulateTrampoline(this);
+		}
 	}
 
-	private static Button Btn(string text, Func<Task> act)
+	[CompilerGenerated]
+	private unsafe static void _0021XamlIlPopulate(IServiceProvider P_0, RallyCardsView P_1)
 	{
-		Button b = new Button { Content = text };
-		b.Click += async (object? _, RoutedEventArgs _) => await act();
-		return b;
+		XamlIlContext.Context<RallyCardsView> context = new XamlIlContext.Context<RallyCardsView>(P_0, new object[1] { _0021AvaloniaResources.NamespaceInfo_003A_002FViews_002FRallyCardsView_002Eaxaml.Singleton }, "avares://Uplink.Panel/Views/RallyCardsView.axaml")
+		{
+			RootObject = P_1,
+			IntermediateRoot = P_1
+		};
+		((ISupportInitialize)P_1).BeginInit();
+		context.PushParent(P_1);
+		StackPanel stackPanel2;
+		StackPanel stackPanel = (stackPanel2 = new StackPanel());
+		((ISupportInitialize)stackPanel).BeginInit();
+		P_1.Content = stackPanel;
+		StackPanel stackPanel4;
+		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel5 = stackPanel4;
+		stackPanel5.Spacing = 10.0;
+		Controls children = stackPanel5.Children;
+		Border border2;
+		Border border = (border2 = new Border());
+		((ISupportInitialize)border).BeginInit();
+		children.Add(border);
+		Border border4;
+		Border border3 = (border4 = border2);
+		context.PushParent(border4);
+		Border border5 = border4;
+		border5.Classes.Add("card");
+		border5.BorderBrush = UiTheme.Brush(4287249220u);
+		border5.Background = UiTheme.Brush(4279699982u);
+		StyledProperty<bool> isVisibleProperty = Visual.IsVisibleProperty;
+		CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EIsOut_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Visual.IsVisibleProperty;
+		CompiledBindingExtension binding = compiledBindingExtension.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(border5, isVisibleProperty, binding);
+		StackPanel stackPanel7;
+		StackPanel stackPanel6 = (stackPanel7 = new StackPanel());
+		((ISupportInitialize)stackPanel6).BeginInit();
+		border5.Child = stackPanel6;
+		StackPanel stackPanel8 = (stackPanel4 = stackPanel7);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel9 = stackPanel4;
+		stackPanel9.Spacing = 4.0;
+		Controls children2 = stackPanel9.Children;
+		TextBlock textBlock2;
+		TextBlock textBlock = (textBlock2 = new TextBlock());
+		((ISupportInitialize)textBlock).BeginInit();
+		children2.Add(textBlock);
+		textBlock2.Classes.Add("section");
+		textBlock2.Classes.Add("bad");
+		textBlock2.Text = "YOUR TEAM IS OUT";
+		((ISupportInitialize)textBlock2).EndInit();
+		Controls children3 = stackPanel9.Children;
+		TextBlock textBlock4;
+		TextBlock textBlock3 = (textBlock4 = new TextBlock());
+		((ISupportInitialize)textBlock3).BeginInit();
+		children3.Add(textBlock3);
+		TextBlock textBlock6;
+		TextBlock textBlock5 = (textBlock6 = textBlock4);
+		context.PushParent(textBlock6);
+		TextBlock textBlock7 = textBlock6;
+		textBlock7.Classes.Add("label");
+		textBlock7.FontSize = 12.0;
+		textBlock7.TextWrapping = TextWrapping.Wrap;
+		StyledProperty<string?> textProperty = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EOutText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding2 = compiledBindingExtension2.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock7, textProperty, binding2);
+		context.PopParent();
+		((ISupportInitialize)textBlock5).EndInit();
+		Controls children4 = stackPanel9.Children;
+		TextBlock textBlock9;
+		TextBlock textBlock8 = (textBlock9 = new TextBlock());
+		((ISupportInitialize)textBlock8).BeginInit();
+		children4.Add(textBlock8);
+		textBlock9.Classes.Add("label");
+		textBlock9.TextWrapping = TextWrapping.Wrap;
+		textBlock9.Text = "Your position is still sent until you disable the connection - the organisers may still need to find you.";
+		((ISupportInitialize)textBlock9).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel8).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border3).EndInit();
+		Controls children5 = stackPanel5.Children;
+		Border border7;
+		Border border6 = (border7 = new Border());
+		((ISupportInitialize)border6).BeginInit();
+		children5.Add(border6);
+		Border border8 = (border4 = border7);
+		context.PushParent(border4);
+		Border border9 = border4;
+		border9.Classes.Add("card");
+		StackPanel stackPanel11;
+		StackPanel stackPanel10 = (stackPanel11 = new StackPanel());
+		((ISupportInitialize)stackPanel10).BeginInit();
+		border9.Child = stackPanel10;
+		StackPanel stackPanel12 = (stackPanel4 = stackPanel11);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel13 = stackPanel4;
+		stackPanel13.Spacing = 8.0;
+		Controls children6 = stackPanel13.Children;
+		Grid grid2;
+		Grid grid = (grid2 = new Grid());
+		((ISupportInitialize)grid).BeginInit();
+		children6.Add(grid);
+		Grid grid4;
+		Grid grid3 = (grid4 = grid2);
+		context.PushParent(grid4);
+		Grid grid5 = grid4;
+		ColumnDefinitions columnDefinitions = new ColumnDefinitions();
+		columnDefinitions.Capacity = 2;
+		columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid5.ColumnDefinitions = columnDefinitions;
+		Controls children7 = grid5.Children;
+		TextBlock textBlock11;
+		TextBlock textBlock10 = (textBlock11 = new TextBlock());
+		((ISupportInitialize)textBlock10).BeginInit();
+		children7.Add(textBlock10);
+		TextBlock textBlock12 = (textBlock6 = textBlock11);
+		context.PushParent(textBlock6);
+		TextBlock textBlock13 = textBlock6;
+		textBlock13.Classes.Add("section");
+		StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERaceName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding3 = compiledBindingExtension3.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock13, textProperty2, binding3);
+		textBlock13.TextTrimming = TextTrimming.CharacterEllipsis;
+		context.PopParent();
+		((ISupportInitialize)textBlock12).EndInit();
+		Controls children8 = grid5.Children;
+		TextBlock textBlock15;
+		TextBlock textBlock14 = (textBlock15 = new TextBlock());
+		((ISupportInitialize)textBlock14).BeginInit();
+		children8.Add(textBlock14);
+		TextBlock textBlock16 = (textBlock6 = textBlock15);
+		context.PushParent(textBlock6);
+		TextBlock textBlock17 = textBlock6;
+		Grid.SetColumn(textBlock17, 1);
+		textBlock17.Classes.Add("label");
+		StyledProperty<string?> textProperty3 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension4 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EServerText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding4 = compiledBindingExtension4.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock17, textProperty3, binding4);
+		context.PopParent();
+		((ISupportInitialize)textBlock16).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid3).EndInit();
+		Controls children9 = stackPanel13.Children;
+		Grid grid7;
+		Grid grid6 = (grid7 = new Grid());
+		((ISupportInitialize)grid6).BeginInit();
+		children9.Add(grid6);
+		Grid grid8 = (grid4 = grid7);
+		context.PushParent(grid4);
+		Grid grid9 = grid4;
+		ColumnDefinitions columnDefinitions2 = new ColumnDefinitions();
+		columnDefinitions2.Capacity = 2;
+		columnDefinitions2.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions2.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid9.ColumnDefinitions = columnDefinitions2;
+		Controls children10 = grid9.Children;
+		StackPanel stackPanel15;
+		StackPanel stackPanel14 = (stackPanel15 = new StackPanel());
+		((ISupportInitialize)stackPanel14).BeginInit();
+		children10.Add(stackPanel14);
+		StackPanel stackPanel16 = (stackPanel4 = stackPanel15);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel17 = stackPanel4;
+		stackPanel17.Spacing = 0.0;
+		Controls children11 = stackPanel17.Children;
+		TextBlock textBlock19;
+		TextBlock textBlock18 = (textBlock19 = new TextBlock());
+		((ISupportInitialize)textBlock18).BeginInit();
+		children11.Add(textBlock18);
+		TextBlock textBlock20 = (textBlock6 = textBlock19);
+		context.PushParent(textBlock6);
+		TextBlock textBlock21 = textBlock6;
+		textBlock21.Classes.Add("label");
+		textBlock21.Height = 16.0;
+		StyledProperty<string?> textProperty4 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension5 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ESessionLine_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding5 = compiledBindingExtension5.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock21, textProperty4, binding5);
+		context.PopParent();
+		((ISupportInitialize)textBlock20).EndInit();
+		Controls children12 = stackPanel17.Children;
+		TextBlock textBlock23;
+		TextBlock textBlock22 = (textBlock23 = new TextBlock());
+		((ISupportInitialize)textBlock22).BeginInit();
+		children12.Add(textBlock22);
+		TextBlock textBlock24 = (textBlock6 = textBlock23);
+		context.PushParent(textBlock6);
+		TextBlock textBlock25 = textBlock6;
+		textBlock25.Classes.Add("value");
+		textBlock25.FontSize = 30.0;
+		textBlock25.FontWeight = FontWeight.Bold;
+		textBlock25.Foreground = UiTheme.Brush(4284277222u);
+		textBlock25.Height = 40.0;
+		StyledProperty<string?> textProperty5 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension6 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ESessionClock_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding6 = compiledBindingExtension6.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock25, textProperty5, binding6);
+		context.PopParent();
+		((ISupportInitialize)textBlock24).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel16).EndInit();
+		Controls children13 = grid9.Children;
+		StackPanel stackPanel19;
+		StackPanel stackPanel18 = (stackPanel19 = new StackPanel());
+		((ISupportInitialize)stackPanel18).BeginInit();
+		children13.Add(stackPanel18);
+		StackPanel stackPanel20 = (stackPanel4 = stackPanel19);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel21 = stackPanel4;
+		Grid.SetColumn(stackPanel21, 1);
+		stackPanel21.Spacing = 1.0;
+		stackPanel21.HorizontalAlignment = HorizontalAlignment.Right;
+		Controls children14 = stackPanel21.Children;
+		TextBlock textBlock27;
+		TextBlock textBlock26 = (textBlock27 = new TextBlock());
+		((ISupportInitialize)textBlock26).BeginInit();
+		children14.Add(textBlock26);
+		textBlock27.Classes.Add("label");
+		textBlock27.Text = "TEAM";
+		textBlock27.HorizontalAlignment = HorizontalAlignment.Right;
+		((ISupportInitialize)textBlock27).EndInit();
+		Controls children15 = stackPanel21.Children;
+		TextBlock textBlock29;
+		TextBlock textBlock28 = (textBlock29 = new TextBlock());
+		((ISupportInitialize)textBlock28).BeginInit();
+		children15.Add(textBlock28);
+		TextBlock textBlock30 = (textBlock6 = textBlock29);
+		context.PushParent(textBlock6);
+		TextBlock textBlock31 = textBlock6;
+		textBlock31.FontSize = 15.0;
+		textBlock31.FontWeight = FontWeight.DemiBold;
+		textBlock31.Foreground = UiTheme.Brush(4293321950u);
+		StyledProperty<string?> textProperty6 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension7 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ETeamName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding7 = compiledBindingExtension7.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock31, textProperty6, binding7);
+		textBlock31.HorizontalAlignment = HorizontalAlignment.Right;
+		context.PopParent();
+		((ISupportInitialize)textBlock30).EndInit();
+		Controls children16 = stackPanel21.Children;
+		TextBlock textBlock33;
+		TextBlock textBlock32 = (textBlock33 = new TextBlock());
+		((ISupportInitialize)textBlock32).BeginInit();
+		children16.Add(textBlock32);
+		TextBlock textBlock34 = (textBlock6 = textBlock33);
+		context.PushParent(textBlock6);
+		TextBlock textBlock35 = textBlock6;
+		textBlock35.Classes.Add("label");
+		StyledProperty<string?> textProperty7 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension8 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERoleText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build())
+		{
+			StringFormat = "you: {0}"
+		};
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding8 = compiledBindingExtension8.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock35, textProperty7, binding8);
+		textBlock35.HorizontalAlignment = HorizontalAlignment.Right;
+		context.PopParent();
+		((ISupportInitialize)textBlock34).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel20).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid8).EndInit();
+		Controls children17 = stackPanel13.Children;
+		Grid grid11;
+		Grid grid10 = (grid11 = new Grid());
+		((ISupportInitialize)grid10).BeginInit();
+		children17.Add(grid10);
+		Grid grid12 = (grid4 = grid11);
+		context.PushParent(grid4);
+		Grid grid13 = grid4;
+		ColumnDefinitions columnDefinitions3 = new ColumnDefinitions();
+		columnDefinitions3.Capacity = 2;
+		columnDefinitions3.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		columnDefinitions3.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		grid13.ColumnDefinitions = columnDefinitions3;
+		grid13.ColumnSpacing = 10.0;
+		Controls children18 = grid13.Children;
+		Button button2;
+		Button button = (button2 = new Button());
+		((ISupportInitialize)button).BeginInit();
+		children18.Add(button);
+		Button button4;
+		Button button3 = (button4 = button2);
+		context.PushParent(button4);
+		Button button5 = button4;
+		button5.Classes.Add("primary");
+		button5.Content = "TEAM IS READY";
+		StyledProperty<bool> isEnabledProperty = InputElement.IsEnabledProperty;
+		CompiledBindingExtension compiledBindingExtension9 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Not().Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ETeamIsReady_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = InputElement.IsEnabledProperty;
+		CompiledBindingExtension binding9 = compiledBindingExtension9.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button5, isEnabledProperty, binding9);
+		StyledProperty<ICommand?> commandProperty = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension10 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EConfirmTeamReadyCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding10 = compiledBindingExtension10.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button5, commandProperty, binding10);
+		context.PopParent();
+		((ISupportInitialize)button3).EndInit();
+		Controls children19 = grid13.Children;
+		TextBlock textBlock37;
+		TextBlock textBlock36 = (textBlock37 = new TextBlock());
+		((ISupportInitialize)textBlock36).BeginInit();
+		children19.Add(textBlock36);
+		TextBlock textBlock38 = (textBlock6 = textBlock37);
+		context.PushParent(textBlock6);
+		TextBlock textBlock39 = textBlock6;
+		Grid.SetColumn(textBlock39, 1);
+		textBlock39.Classes.Add("label");
+		textBlock39.FontSize = 11.5;
+		textBlock39.VerticalAlignment = VerticalAlignment.Center;
+		textBlock39.TextWrapping = TextWrapping.Wrap;
+		StyledProperty<string?> textProperty8 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension11 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ETeamReadyText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding11 = compiledBindingExtension11.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock39, textProperty8, binding11);
+		context.PopParent();
+		((ISupportInitialize)textBlock38).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid12).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel12).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border8).EndInit();
+		Controls children20 = stackPanel5.Children;
+		Border border11;
+		Border border10 = (border11 = new Border());
+		((ISupportInitialize)border10).BeginInit();
+		children20.Add(border10);
+		Border border12 = (border4 = border11);
+		context.PushParent(border4);
+		Border border13 = border4;
+		border13.Classes.Add("card");
+		StackPanel stackPanel23;
+		StackPanel stackPanel22 = (stackPanel23 = new StackPanel());
+		((ISupportInitialize)stackPanel22).BeginInit();
+		border13.Child = stackPanel22;
+		StackPanel stackPanel24 = (stackPanel4 = stackPanel23);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel25 = stackPanel4;
+		stackPanel25.Spacing = 8.0;
+		Controls children21 = stackPanel25.Children;
+		TextBlock textBlock41;
+		TextBlock textBlock40 = (textBlock41 = new TextBlock());
+		((ISupportInitialize)textBlock40).BeginInit();
+		children21.Add(textBlock40);
+		textBlock41.Classes.Add("section");
+		textBlock41.Text = "CREW";
+		((ISupportInitialize)textBlock41).EndInit();
+		Controls children22 = stackPanel25.Children;
+		ItemsControl itemsControl2;
+		ItemsControl itemsControl = (itemsControl2 = new ItemsControl());
+		((ISupportInitialize)itemsControl).BeginInit();
+		children22.Add(itemsControl);
+		ItemsControl itemsControl4;
+		ItemsControl itemsControl3 = (itemsControl4 = itemsControl2);
+		context.PushParent(itemsControl4);
+		ItemsControl itemsControl5 = itemsControl4;
+		StyledProperty<IEnumerable?> itemsSourceProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension12 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EVehicles_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding12 = compiledBindingExtension12.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(itemsControl5, itemsSourceProperty, binding12);
+		DataTemplate dataTemplate;
+		DataTemplate itemTemplate = (dataTemplate = new DataTemplate());
+		context.PushParent(dataTemplate);
+		DataTemplate dataTemplate2 = dataTemplate;
+		dataTemplate2.DataType = typeof(CrewVehicleRow);
+		dataTemplate2.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_9.Build_1), context);
+		context.PopParent();
+		itemsControl5.ItemTemplate = itemTemplate;
+		context.PopParent();
+		((ISupportInitialize)itemsControl3).EndInit();
+		Controls children23 = stackPanel25.Children;
+		Grid grid15;
+		Grid grid14 = (grid15 = new Grid());
+		((ISupportInitialize)grid14).BeginInit();
+		children23.Add(grid14);
+		Grid grid16 = (grid4 = grid15);
+		context.PushParent(grid4);
+		Grid grid17 = grid4;
+		ColumnDefinitions columnDefinitions4 = new ColumnDefinitions();
+		columnDefinitions4.Capacity = 3;
+		columnDefinitions4.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		columnDefinitions4.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions4.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid17.ColumnDefinitions = columnDefinitions4;
+		RowDefinitions rowDefinitions = new RowDefinitions();
+		rowDefinitions.Capacity = 6;
+		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid17.RowDefinitions = rowDefinitions;
+		grid17.ColumnSpacing = 10.0;
+		grid17.RowSpacing = 6.0;
+		Controls children24 = grid17.Children;
+		TextBlock textBlock43;
+		TextBlock textBlock42 = (textBlock43 = new TextBlock());
+		((ISupportInitialize)textBlock42).BeginInit();
+		children24.Add(textBlock42);
+		textBlock43.Classes.Add("label");
+		textBlock43.Text = "drives now";
+		textBlock43.VerticalAlignment = VerticalAlignment.Center;
+		((ISupportInitialize)textBlock43).EndInit();
+		Controls children25 = grid17.Children;
+		ComboBox comboBox2;
+		ComboBox comboBox = (comboBox2 = new ComboBox());
+		((ISupportInitialize)comboBox).BeginInit();
+		children25.Add(comboBox);
+		ComboBox comboBox4;
+		ComboBox comboBox3 = (comboBox4 = comboBox2);
+		context.PushParent(comboBox4);
+		ComboBox comboBox5 = comboBox4;
+		Grid.SetColumn(comboBox5, 1);
+		comboBox5.HorizontalAlignment = HorizontalAlignment.Stretch;
+		comboBox5.VerticalAlignment = VerticalAlignment.Stretch;
+		StyledProperty<IEnumerable?> itemsSourceProperty2 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension13 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EDriverChoices_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding13 = compiledBindingExtension13.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(comboBox5, itemsSourceProperty2, binding13);
+		CompiledBindingExtension compiledBindingExtension14 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EChosenDriver_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = SelectingItemsControl.SelectedItemProperty;
+		CompiledBindingExtension compiledBindingExtension15 = compiledBindingExtension14.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_6(comboBox5, compiledBindingExtension15);
+		context.PopParent();
+		((ISupportInitialize)comboBox3).EndInit();
+		Controls children26 = grid17.Children;
+		Button button7;
+		Button button6 = (button7 = new Button());
+		((ISupportInitialize)button6).BeginInit();
+		children26.Add(button6);
+		Button button8 = (button4 = button7);
+		context.PushParent(button4);
+		Button button9 = button4;
+		Grid.SetColumn(button9, 2);
+		button9.Classes.Add("ghost");
+		button9.MinWidth = 80.0;
+		button9.HorizontalContentAlignment = HorizontalAlignment.Center;
+		button9.Content = "Submit";
+		StyledProperty<ICommand?> commandProperty2 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension16 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ETellDriverCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding14 = compiledBindingExtension16.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button9, commandProperty2, binding14);
+		ToolTip.SetTip(button9, "Tell the organisers who drives now");
+		context.PopParent();
+		((ISupportInitialize)button8).EndInit();
+		Controls children27 = grid17.Children;
+		Border border15;
+		Border border14 = (border15 = new Border());
+		((ISupportInitialize)border14).BeginInit();
+		children27.Add(border14);
+		Grid.SetRow(border15, 1);
+		Grid.SetColumnSpan(border15, 3);
+		border15.Classes.Add("divider");
+		((ISupportInitialize)border15).EndInit();
+		Controls children28 = grid17.Children;
+		TextBlock textBlock45;
+		TextBlock textBlock44 = (textBlock45 = new TextBlock());
+		((ISupportInitialize)textBlock44).BeginInit();
+		children28.Add(textBlock44);
+		Grid.SetRow(textBlock45, 2);
+		textBlock45.Classes.Add("label");
+		textBlock45.Text = "race vehicle";
+		textBlock45.VerticalAlignment = VerticalAlignment.Center;
+		((ISupportInitialize)textBlock45).EndInit();
+		Controls children29 = grid17.Children;
+		ComboBox comboBox7;
+		ComboBox comboBox6 = (comboBox7 = new ComboBox());
+		((ISupportInitialize)comboBox6).BeginInit();
+		children29.Add(comboBox6);
+		ComboBox comboBox8 = (comboBox4 = comboBox7);
+		context.PushParent(comboBox4);
+		ComboBox comboBox9 = comboBox4;
+		Grid.SetRow(comboBox9, 2);
+		Grid.SetColumn(comboBox9, 1);
+		comboBox9.HorizontalAlignment = HorizontalAlignment.Stretch;
+		comboBox9.VerticalAlignment = VerticalAlignment.Stretch;
+		StyledProperty<IEnumerable?> itemsSourceProperty3 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension17 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EVehicleChoices_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding15 = compiledBindingExtension17.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(comboBox9, itemsSourceProperty3, binding15);
+		CompiledBindingExtension compiledBindingExtension18 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EChosenVehicle_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = SelectingItemsControl.SelectedItemProperty;
+		CompiledBindingExtension compiledBindingExtension19 = compiledBindingExtension18.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_6(comboBox9, compiledBindingExtension19);
+		context.PopParent();
+		((ISupportInitialize)comboBox8).EndInit();
+		Controls children30 = grid17.Children;
+		Button button11;
+		Button button10 = (button11 = new Button());
+		((ISupportInitialize)button10).BeginInit();
+		children30.Add(button10);
+		Button button12 = (button4 = button11);
+		context.PushParent(button4);
+		Button button13 = button4;
+		Grid.SetRow(button13, 2);
+		Grid.SetColumn(button13, 2);
+		button13.Classes.Add("ghost");
+		button13.MinWidth = 80.0;
+		button13.HorizontalContentAlignment = HorizontalAlignment.Center;
+		button13.Content = "Submit";
+		StyledProperty<ICommand?> commandProperty3 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension20 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EBoardCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding16 = compiledBindingExtension20.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button13, commandProperty3, binding16);
+		ToolTip.SetTip(button13, "Tell the organisers you are in this vehicle");
+		context.PopParent();
+		((ISupportInitialize)button12).EndInit();
+		Controls children31 = grid17.Children;
+		Border border17;
+		Border border16 = (border17 = new Border());
+		((ISupportInitialize)border16).BeginInit();
+		children31.Add(border16);
+		Grid.SetRow(border17, 3);
+		Grid.SetColumnSpan(border17, 3);
+		border17.Classes.Add("divider");
+		((ISupportInitialize)border17).EndInit();
+		Controls children32 = grid17.Children;
+		TextBlock textBlock47;
+		TextBlock textBlock46 = (textBlock47 = new TextBlock());
+		((ISupportInitialize)textBlock46).BeginInit();
+		children32.Add(textBlock46);
+		Grid.SetRow(textBlock47, 4);
+		textBlock47.Classes.Add("label");
+		textBlock47.Text = "did not finish";
+		textBlock47.VerticalAlignment = VerticalAlignment.Center;
+		((ISupportInitialize)textBlock47).EndInit();
+		Controls children33 = grid17.Children;
+		ComboBox comboBox11;
+		ComboBox comboBox10 = (comboBox11 = new ComboBox());
+		((ISupportInitialize)comboBox10).BeginInit();
+		children33.Add(comboBox10);
+		ComboBox comboBox12 = (comboBox4 = comboBox11);
+		context.PushParent(comboBox4);
+		ComboBox comboBox13 = comboBox4;
+		Grid.SetRow(comboBox13, 4);
+		Grid.SetColumn(comboBox13, 1);
+		comboBox13.HorizontalAlignment = HorizontalAlignment.Stretch;
+		comboBox13.VerticalAlignment = VerticalAlignment.Stretch;
+		StyledProperty<IEnumerable?> itemsSourceProperty4 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension21 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EDnfChoices_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding17 = compiledBindingExtension21.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(comboBox13, itemsSourceProperty4, binding17);
+		CompiledBindingExtension compiledBindingExtension22 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EChosenDnf_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = SelectingItemsControl.SelectedItemProperty;
+		CompiledBindingExtension compiledBindingExtension23 = compiledBindingExtension22.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_6(comboBox13, compiledBindingExtension23);
+		context.PopParent();
+		((ISupportInitialize)comboBox12).EndInit();
+		Controls children34 = grid17.Children;
+		Button button15;
+		Button button14 = (button15 = new Button());
+		((ISupportInitialize)button14).BeginInit();
+		children34.Add(button14);
+		Button button16 = (button4 = button15);
+		context.PushParent(button4);
+		Button button17 = button4;
+		Grid.SetRow(button17, 4);
+		Grid.SetColumn(button17, 2);
+		button17.Classes.Add("ghost");
+		button17.Classes.Add("stop");
+		button17.MinWidth = 80.0;
+		button17.HorizontalContentAlignment = HorizontalAlignment.Center;
+		button17.Content = "Submit";
+		StyledProperty<ICommand?> commandProperty4 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension24 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EReportDnfCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding18 = compiledBindingExtension24.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button17, commandProperty4, binding18);
+		ToolTip.SetTip(button17, "Report a DNF to the organisers - with this moment and how far the team has got");
+		context.PopParent();
+		((ISupportInitialize)button16).EndInit();
+		Controls children35 = grid17.Children;
+		TextBox textBox2;
+		TextBox textBox = (textBox2 = new TextBox());
+		((ISupportInitialize)textBox).BeginInit();
+		children35.Add(textBox);
+		TextBox textBox4;
+		TextBox textBox3 = (textBox4 = textBox2);
+		context.PushParent(textBox4);
+		TextBox textBox5 = textBox4;
+		Grid.SetRow(textBox5, 5);
+		Grid.SetColumn(textBox5, 1);
+		Grid.SetColumnSpan(textBox5, 2);
+		StyledProperty<string?> textProperty9 = TextBox.TextProperty;
+		CompiledBindingExtension compiledBindingExtension25 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EDnfNote_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBox.TextProperty;
+		CompiledBindingExtension binding19 = compiledBindingExtension25.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBox5, textProperty9, binding19);
+		textBox5.Watermark = "what happened - optional, for the organisers";
+		context.PopParent();
+		((ISupportInitialize)textBox3).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid16).EndInit();
+		Controls children36 = stackPanel25.Children;
+		TextBlock textBlock49;
+		TextBlock textBlock48 = (textBlock49 = new TextBlock());
+		((ISupportInitialize)textBlock48).BeginInit();
+		children36.Add(textBlock48);
+		TextBlock textBlock50 = (textBlock6 = textBlock49);
+		context.PushParent(textBlock6);
+		TextBlock textBlock51 = textBlock6;
+		textBlock51.FontSize = 11.5;
+		textBlock51.TextWrapping = TextWrapping.Wrap;
+		StyledProperty<string?> textProperty10 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension26 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ECrewAnswer_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding20 = compiledBindingExtension26.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock51, textProperty10, binding20);
+		CompiledBindingExtension compiledBindingExtension27 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ECrewAnswerBad_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = "class:bad";
+		CompiledBindingExtension compiledBindingExtension28 = compiledBindingExtension27.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		IBinding source = compiledBindingExtension28;
+		textBlock51.BindClass("bad", source, null);
+		CompiledBindingExtension compiledBindingExtension29 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Not().Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ECrewAnswerBad_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = "class:label";
+		CompiledBindingExtension compiledBindingExtension30 = compiledBindingExtension29.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		source = compiledBindingExtension30;
+		textBlock51.BindClass("label", source, null);
+		context.PopParent();
+		((ISupportInitialize)textBlock50).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel24).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border12).EndInit();
+		Controls children37 = stackPanel5.Children;
+		Border border19;
+		Border border18 = (border19 = new Border());
+		((ISupportInitialize)border18).BeginInit();
+		children37.Add(border18);
+		Border border20 = (border4 = border19);
+		context.PushParent(border4);
+		Border border21 = border4;
+		border21.Classes.Add("card");
+		StackPanel stackPanel27;
+		StackPanel stackPanel26 = (stackPanel27 = new StackPanel());
+		((ISupportInitialize)stackPanel26).BeginInit();
+		border21.Child = stackPanel26;
+		StackPanel stackPanel28 = (stackPanel4 = stackPanel27);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel29 = stackPanel4;
+		stackPanel29.Spacing = 8.0;
+		Controls children38 = stackPanel29.Children;
+		Grid grid19;
+		Grid grid18 = (grid19 = new Grid());
+		((ISupportInitialize)grid18).BeginInit();
+		children38.Add(grid18);
+		Grid grid20 = (grid4 = grid19);
+		context.PushParent(grid4);
+		Grid grid21 = grid4;
+		ColumnDefinitions columnDefinitions5 = new ColumnDefinitions();
+		columnDefinitions5.Capacity = 2;
+		columnDefinitions5.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions5.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid21.ColumnDefinitions = columnDefinitions5;
+		Controls children39 = grid21.Children;
+		TextBlock textBlock53;
+		TextBlock textBlock52 = (textBlock53 = new TextBlock());
+		((ISupportInitialize)textBlock52).BeginInit();
+		children39.Add(textBlock52);
+		textBlock53.Classes.Add("section");
+		textBlock53.Text = "REQUESTS";
+		textBlock53.VerticalAlignment = VerticalAlignment.Center;
+		((ISupportInitialize)textBlock53).EndInit();
+		Controls children40 = grid21.Children;
+		Button button19;
+		Button button18 = (button19 = new Button());
+		((ISupportInitialize)button18).BeginInit();
+		children40.Add(button18);
+		Button button20 = (button4 = button19);
+		context.PushParent(button4);
+		Button button21 = button4;
+		Grid.SetColumn(button21, 1);
+		button21.Classes.Add("ghost");
+		button21.Content = "Clear";
+		StyledProperty<ICommand?> commandProperty5 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension31 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EClearRequestsCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding21 = compiledBindingExtension31.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button21, commandProperty5, binding21);
+		ToolTip.SetTip(button21, "Empty this history - lines also go by themselves after 15 minutes");
+		context.PopParent();
+		((ISupportInitialize)button20).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid20).EndInit();
+		Controls children41 = stackPanel29.Children;
+		Grid grid23;
+		Grid grid22 = (grid23 = new Grid());
+		((ISupportInitialize)grid22).BeginInit();
+		children41.Add(grid22);
+		Grid grid24 = (grid4 = grid23);
+		context.PushParent(grid4);
+		Grid grid25 = grid4;
+		ColumnDefinitions columnDefinitions6 = new ColumnDefinitions();
+		columnDefinitions6.Capacity = 2;
+		columnDefinitions6.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		columnDefinitions6.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		grid25.ColumnDefinitions = columnDefinitions6;
+		grid25.ColumnSpacing = 10.0;
+		StyledProperty<bool> isVisibleProperty2 = Visual.IsVisibleProperty;
+		CompiledBindingExtension compiledBindingExtension32 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EHasQuickRequest_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Visual.IsVisibleProperty;
+		CompiledBindingExtension binding22 = compiledBindingExtension32.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(grid25, isVisibleProperty2, binding22);
+		Controls children42 = grid25.Children;
+		Button button23;
+		Button button22 = (button23 = new Button());
+		((ISupportInitialize)button22).BeginInit();
+		children42.Add(button22);
+		Button button24 = (button4 = button23);
+		context.PushParent(button4);
+		Button button25 = button4;
+		button25.Classes.Add("ghost");
+		button25.Classes.Add("stop");
+		button25.FontWeight = FontWeight.Bold;
+		StyledProperty<ICommand?> commandProperty6 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension33 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERaiseQuickCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding23 = compiledBindingExtension33.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button25, commandProperty6, binding23);
+		CompiledBindingExtension compiledBindingExtension34 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EQuickRequestName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build())
+		{
+			StringFormat = "UNDER ATTACK - {0}"
+		};
+		context.ProvideTargetProperty = ContentControl.ContentProperty;
+		CompiledBindingExtension compiledBindingExtension35 = compiledBindingExtension34.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_5(button25, compiledBindingExtension35);
+		context.PopParent();
+		((ISupportInitialize)button24).EndInit();
+		Controls children43 = grid25.Children;
+		TextBlock textBlock55;
+		TextBlock textBlock54 = (textBlock55 = new TextBlock());
+		((ISupportInitialize)textBlock54).BeginInit();
+		children43.Add(textBlock54);
+		Grid.SetColumn(textBlock55, 1);
+		textBlock55.Classes.Add("label");
+		textBlock55.VerticalAlignment = VerticalAlignment.Center;
+		textBlock55.TextWrapping = TextWrapping.Wrap;
+		textBlock55.Text = "One press, with where you are now - also from the game.";
+		((ISupportInitialize)textBlock55).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid24).EndInit();
+		Controls children44 = stackPanel29.Children;
+		Border border23;
+		Border border22 = (border23 = new Border());
+		((ISupportInitialize)border22).BeginInit();
+		children44.Add(border22);
+		Border border24 = (border4 = border23);
+		context.PushParent(border4);
+		Border border25 = border4;
+		border25.Classes.Add("divider");
+		StyledProperty<bool> isVisibleProperty3 = Visual.IsVisibleProperty;
+		CompiledBindingExtension compiledBindingExtension36 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EHasQuickRequest_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Visual.IsVisibleProperty;
+		CompiledBindingExtension binding24 = compiledBindingExtension36.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(border25, isVisibleProperty3, binding24);
+		context.PopParent();
+		((ISupportInitialize)border24).EndInit();
+		Controls children45 = stackPanel29.Children;
+		Grid grid27;
+		Grid grid26 = (grid27 = new Grid());
+		((ISupportInitialize)grid26).BeginInit();
+		children45.Add(grid26);
+		Grid grid28 = (grid4 = grid27);
+		context.PushParent(grid4);
+		Grid grid29 = grid4;
+		ColumnDefinitions columnDefinitions7 = new ColumnDefinitions();
+		columnDefinitions7.Capacity = 3;
+		columnDefinitions7.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		columnDefinitions7.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions7.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid29.ColumnDefinitions = columnDefinitions7;
+		grid29.ColumnSpacing = 8.0;
+		Controls children46 = grid29.Children;
+		ComboBox comboBox15;
+		ComboBox comboBox14 = (comboBox15 = new ComboBox());
+		((ISupportInitialize)comboBox14).BeginInit();
+		children46.Add(comboBox14);
+		ComboBox comboBox16 = (comboBox4 = comboBox15);
+		context.PushParent(comboBox4);
+		ComboBox comboBox17 = comboBox4;
+		StyledProperty<IEnumerable?> itemsSourceProperty5 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension37 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERequestTypes_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding25 = compiledBindingExtension37.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(comboBox17, itemsSourceProperty5, binding25);
+		CompiledBindingExtension compiledBindingExtension38 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EChosenRequest_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = SelectingItemsControl.SelectedItemProperty;
+		CompiledBindingExtension compiledBindingExtension39 = compiledBindingExtension38.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		XamlDynamicSetters._003C_003EXamlDynamicSetter_6(comboBox17, compiledBindingExtension39);
+		comboBox17.MinWidth = 130.0;
+		comboBox17.VerticalAlignment = VerticalAlignment.Stretch;
+		DataTemplate itemTemplate2 = (dataTemplate = new DataTemplate());
+		context.PushParent(dataTemplate);
+		DataTemplate dataTemplate3 = dataTemplate;
+		dataTemplate3.DataType = typeof(RallyRequestType);
+		dataTemplate3.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_9.Build_4), context);
+		context.PopParent();
+		comboBox17.ItemTemplate = itemTemplate2;
+		context.PopParent();
+		((ISupportInitialize)comboBox16).EndInit();
+		Controls children47 = grid29.Children;
+		TextBox textBox7;
+		TextBox textBox6 = (textBox7 = new TextBox());
+		((ISupportInitialize)textBox6).BeginInit();
+		children47.Add(textBox6);
+		TextBox textBox8 = (textBox4 = textBox7);
+		context.PushParent(textBox4);
+		TextBox textBox9 = textBox4;
+		Grid.SetColumn(textBox9, 1);
+		StyledProperty<string?> textProperty11 = TextBox.TextProperty;
+		CompiledBindingExtension compiledBindingExtension40 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERequestNote_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBox.TextProperty;
+		CompiledBindingExtension binding26 = compiledBindingExtension40.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBox9, textProperty11, binding26);
+		textBox9.Watermark = "a note, when the type asks for one";
+		textBox9.VerticalAlignment = VerticalAlignment.Stretch;
+		context.PopParent();
+		((ISupportInitialize)textBox8).EndInit();
+		Controls children48 = grid29.Children;
+		Button button27;
+		Button button26 = (button27 = new Button());
+		((ISupportInitialize)button26).BeginInit();
+		children48.Add(button26);
+		Button button28 = (button4 = button27);
+		context.PushParent(button4);
+		Button button29 = button4;
+		Grid.SetColumn(button29, 2);
+		button29.Classes.Add("primary");
+		button29.Content = "ASK";
+		StyledProperty<ICommand?> commandProperty7 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension41 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERaiseCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding27 = compiledBindingExtension41.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button29, commandProperty7, binding27);
+		context.PopParent();
+		((ISupportInitialize)button28).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid28).EndInit();
+		Controls children49 = stackPanel29.Children;
+		PageScroller pageScroller2;
+		PageScroller pageScroller = (pageScroller2 = new PageScroller());
+		((ISupportInitialize)pageScroller).BeginInit();
+		children49.Add(pageScroller);
+		PageScroller pageScroller4;
+		PageScroller pageScroller3 = (pageScroller4 = pageScroller2);
+		context.PushParent(pageScroller4);
+		pageScroller4.MaxHeight = 112.0;
+		pageScroller4.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+		pageScroller4.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+		ItemsControl itemsControl7;
+		ItemsControl itemsControl6 = (itemsControl7 = new ItemsControl());
+		((ISupportInitialize)itemsControl6).BeginInit();
+		pageScroller4.Content = itemsControl6;
+		ItemsControl itemsControl8 = (itemsControl4 = itemsControl7);
+		context.PushParent(itemsControl4);
+		ItemsControl itemsControl9 = itemsControl4;
+		StyledProperty<IEnumerable?> itemsSourceProperty6 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension42 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERequests_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding28 = compiledBindingExtension42.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(itemsControl9, itemsSourceProperty6, binding28);
+		DataTemplate itemTemplate3 = (dataTemplate = new DataTemplate());
+		context.PushParent(dataTemplate);
+		DataTemplate dataTemplate4 = dataTemplate;
+		dataTemplate4.DataType = typeof(FeedRow);
+		dataTemplate4.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_9.Build_5), context);
+		context.PopParent();
+		itemsControl9.ItemTemplate = itemTemplate3;
+		context.PopParent();
+		((ISupportInitialize)itemsControl8).EndInit();
+		context.PopParent();
+		((ISupportInitialize)pageScroller3).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel28).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border20).EndInit();
+		Controls children50 = stackPanel5.Children;
+		Border border27;
+		Border border26 = (border27 = new Border());
+		((ISupportInitialize)border26).BeginInit();
+		children50.Add(border26);
+		Border border28 = (border4 = border27);
+		context.PushParent(border4);
+		Border border29 = border4;
+		border29.Classes.Add("card");
+		StackPanel stackPanel31;
+		StackPanel stackPanel30 = (stackPanel31 = new StackPanel());
+		((ISupportInitialize)stackPanel30).BeginInit();
+		border29.Child = stackPanel30;
+		StackPanel stackPanel32 = (stackPanel4 = stackPanel31);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel33 = stackPanel4;
+		stackPanel33.Spacing = 8.0;
+		Controls children51 = stackPanel33.Children;
+		TextBlock textBlock57;
+		TextBlock textBlock56 = (textBlock57 = new TextBlock());
+		((ISupportInitialize)textBlock56).BeginInit();
+		children51.Add(textBlock56);
+		textBlock57.Classes.Add("section");
+		textBlock57.Text = "TEAM";
+		((ISupportInitialize)textBlock57).EndInit();
+		Controls children52 = stackPanel33.Children;
+		ItemsControl itemsControl11;
+		ItemsControl itemsControl10 = (itemsControl11 = new ItemsControl());
+		((ISupportInitialize)itemsControl10).BeginInit();
+		children52.Add(itemsControl10);
+		ItemsControl itemsControl12 = (itemsControl4 = itemsControl11);
+		context.PushParent(itemsControl4);
+		ItemsControl itemsControl13 = itemsControl4;
+		StyledProperty<IEnumerable?> itemsSourceProperty7 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension43 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ETeam_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding29 = compiledBindingExtension43.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(itemsControl13, itemsSourceProperty7, binding29);
+		DataTemplate itemTemplate4 = (dataTemplate = new DataTemplate());
+		context.PushParent(dataTemplate);
+		DataTemplate dataTemplate5 = dataTemplate;
+		dataTemplate5.DataType = typeof(FeedRow);
+		dataTemplate5.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_9.Build_6), context);
+		context.PopParent();
+		itemsControl13.ItemTemplate = itemTemplate4;
+		context.PopParent();
+		((ISupportInitialize)itemsControl12).EndInit();
+		Controls children53 = stackPanel33.Children;
+		Grid grid31;
+		Grid grid30 = (grid31 = new Grid());
+		((ISupportInitialize)grid30).BeginInit();
+		children53.Add(grid30);
+		Grid grid32 = (grid4 = grid31);
+		context.PushParent(grid4);
+		Grid grid33 = grid4;
+		ColumnDefinitions columnDefinitions8 = new ColumnDefinitions();
+		columnDefinitions8.Capacity = 2;
+		columnDefinitions8.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions8.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid33.ColumnDefinitions = columnDefinitions8;
+		grid33.ColumnSpacing = 8.0;
+		Controls children54 = grid33.Children;
+		TextBox textBox11;
+		TextBox textBox10 = (textBox11 = new TextBox());
+		((ISupportInitialize)textBox10).BeginInit();
+		children54.Add(textBox10);
+		TextBox textBox12 = (textBox4 = textBox11);
+		context.PushParent(textBox4);
+		TextBox textBox13 = textBox4;
+		StyledProperty<string?> textProperty12 = TextBox.TextProperty;
+		CompiledBindingExtension compiledBindingExtension44 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ESayText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBox.TextProperty;
+		CompiledBindingExtension binding30 = compiledBindingExtension44.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBox13, textProperty12, binding30);
+		textBox13.Watermark = "say something to your team";
+		context.PopParent();
+		((ISupportInitialize)textBox12).EndInit();
+		Controls children55 = grid33.Children;
+		Button button31;
+		Button button30 = (button31 = new Button());
+		((ISupportInitialize)button30).BeginInit();
+		children55.Add(button30);
+		Button button32 = (button4 = button31);
+		context.PushParent(button4);
+		Button button33 = button4;
+		Grid.SetColumn(button33, 1);
+		button33.Classes.Add("ghost");
+		button33.Content = "Send";
+		StyledProperty<ICommand?> commandProperty8 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension45 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ESayCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding31 = compiledBindingExtension45.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button33, commandProperty8, binding31);
+		context.PopParent();
+		((ISupportInitialize)button32).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid32).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel32).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border28).EndInit();
+		Controls children56 = stackPanel5.Children;
+		Border border31;
+		Border border30 = (border31 = new Border());
+		((ISupportInitialize)border30).BeginInit();
+		children56.Add(border30);
+		Border border32 = (border4 = border31);
+		context.PushParent(border4);
+		Border border33 = border4;
+		border33.Classes.Add("card");
+		StackPanel stackPanel35;
+		StackPanel stackPanel34 = (stackPanel35 = new StackPanel());
+		((ISupportInitialize)stackPanel34).BeginInit();
+		border33.Child = stackPanel34;
+		StackPanel stackPanel36 = (stackPanel4 = stackPanel35);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel37 = stackPanel4;
+		stackPanel37.Spacing = 8.0;
+		Controls children57 = stackPanel37.Children;
+		TextBlock textBlock59;
+		TextBlock textBlock58 = (textBlock59 = new TextBlock());
+		((ISupportInitialize)textBlock58).BeginInit();
+		children57.Add(textBlock58);
+		textBlock59.Classes.Add("section");
+		textBlock59.Text = "RADAR";
+		((ISupportInitialize)textBlock59).EndInit();
+		Controls children58 = stackPanel37.Children;
+		Grid grid35;
+		Grid grid34 = (grid35 = new Grid());
+		((ISupportInitialize)grid34).BeginInit();
+		children58.Add(grid34);
+		Grid grid36 = (grid4 = grid35);
+		context.PushParent(grid4);
+		Grid grid37 = grid4;
+		ColumnDefinitions columnDefinitions9 = new ColumnDefinitions();
+		columnDefinitions9.Capacity = 2;
+		columnDefinitions9.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		columnDefinitions9.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		grid37.ColumnDefinitions = columnDefinitions9;
+		grid37.ColumnSpacing = 10.0;
+		Controls children59 = grid37.Children;
+		Button button35;
+		Button button34 = (button35 = new Button());
+		((ISupportInitialize)button34).BeginInit();
+		children59.Add(button34);
+		Button button36 = (button4 = button35);
+		context.PushParent(button4);
+		Button button37 = button4;
+		button37.Classes.Add("primary");
+		button37.Content = "PING AHEAD";
+		StyledProperty<ICommand?> commandProperty9 = Button.CommandProperty;
+		CompiledBindingExtension compiledBindingExtension46 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EPingCommand_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = Button.CommandProperty;
+		CompiledBindingExtension binding32 = compiledBindingExtension46.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(button37, commandProperty9, binding32);
+		context.PopParent();
+		((ISupportInitialize)button36).EndInit();
+		Controls children60 = grid37.Children;
+		TextBlock textBlock61;
+		TextBlock textBlock60 = (textBlock61 = new TextBlock());
+		((ISupportInitialize)textBlock60).BeginInit();
+		children60.Add(textBlock60);
+		TextBlock textBlock62 = (textBlock6 = textBlock61);
+		context.PushParent(textBlock6);
+		TextBlock textBlock63 = textBlock6;
+		Grid.SetColumn(textBlock63, 1);
+		textBlock63.Classes.Add("label");
+		textBlock63.VerticalAlignment = VerticalAlignment.Center;
+		StyledProperty<string?> textProperty13 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension47 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERadarText_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding33 = compiledBindingExtension47.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock63, textProperty13, binding33);
+		context.PopParent();
+		((ISupportInitialize)textBlock62).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid36).EndInit();
+		Controls children61 = stackPanel37.Children;
+		ItemsControl itemsControl15;
+		ItemsControl itemsControl14 = (itemsControl15 = new ItemsControl());
+		((ISupportInitialize)itemsControl14).BeginInit();
+		children61.Add(itemsControl14);
+		ItemsControl itemsControl16 = (itemsControl4 = itemsControl15);
+		context.PushParent(itemsControl4);
+		ItemsControl itemsControl17 = itemsControl4;
+		StyledProperty<IEnumerable?> itemsSourceProperty8 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension48 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ERadar_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding34 = compiledBindingExtension48.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(itemsControl17, itemsSourceProperty8, binding34);
+		DataTemplate itemTemplate5 = (dataTemplate = new DataTemplate());
+		context.PushParent(dataTemplate);
+		DataTemplate dataTemplate6 = dataTemplate;
+		dataTemplate6.DataType = typeof(RadarRow);
+		dataTemplate6.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_9.Build_7), context);
+		context.PopParent();
+		itemsControl17.ItemTemplate = itemTemplate5;
+		context.PopParent();
+		((ISupportInitialize)itemsControl16).EndInit();
+		Controls children62 = stackPanel37.Children;
+		TextBlock textBlock65;
+		TextBlock textBlock64 = (textBlock65 = new TextBlock());
+		((ISupportInitialize)textBlock64).BeginInit();
+		children62.Add(textBlock64);
+		textBlock65.Classes.Add("label");
+		textBlock65.TextWrapping = TextWrapping.Wrap;
+		textBlock65.Text = "A team, not a person: a vehicle with two people in it is one contact. The cone starts narrow and widens until it holds the event's limit.";
+		((ISupportInitialize)textBlock65).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel36).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border32).EndInit();
+		Controls children63 = stackPanel5.Children;
+		Border border35;
+		Border border34 = (border35 = new Border());
+		((ISupportInitialize)border34).BeginInit();
+		children63.Add(border34);
+		Border border36 = (border4 = border35);
+		context.PushParent(border4);
+		Border border37 = border4;
+		border37.Classes.Add("card");
+		StackPanel stackPanel39;
+		StackPanel stackPanel38 = (stackPanel39 = new StackPanel());
+		((ISupportInitialize)stackPanel38).BeginInit();
+		border37.Child = stackPanel38;
+		StackPanel stackPanel40 = (stackPanel4 = stackPanel39);
+		context.PushParent(stackPanel4);
+		StackPanel stackPanel41 = stackPanel4;
+		stackPanel41.Spacing = 6.0;
+		Controls children64 = stackPanel41.Children;
+		Grid grid39;
+		Grid grid38 = (grid39 = new Grid());
+		((ISupportInitialize)grid38).BeginInit();
+		children64.Add(grid38);
+		Grid grid40 = (grid4 = grid39);
+		context.PushParent(grid4);
+		Grid grid41 = grid4;
+		ColumnDefinitions columnDefinitions10 = new ColumnDefinitions();
+		columnDefinitions10.Capacity = 2;
+		columnDefinitions10.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
+		columnDefinitions10.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
+		grid41.ColumnDefinitions = columnDefinitions10;
+		Controls children65 = grid41.Children;
+		TextBlock textBlock67;
+		TextBlock textBlock66 = (textBlock67 = new TextBlock());
+		((ISupportInitialize)textBlock66).BeginInit();
+		children65.Add(textBlock66);
+		textBlock67.Classes.Add("section");
+		textBlock67.Text = "COURSE";
+		((ISupportInitialize)textBlock67).EndInit();
+		Controls children66 = grid41.Children;
+		TextBlock textBlock69;
+		TextBlock textBlock68 = (textBlock69 = new TextBlock());
+		((ISupportInitialize)textBlock68).BeginInit();
+		children66.Add(textBlock68);
+		TextBlock textBlock70 = (textBlock6 = textBlock69);
+		context.PushParent(textBlock6);
+		TextBlock textBlock71 = textBlock6;
+		Grid.SetColumn(textBlock71, 1);
+		textBlock71.Classes.Add("label");
+		StyledProperty<string?> textProperty14 = TextBlock.TextProperty;
+		CompiledBindingExtension compiledBindingExtension49 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ENextPlace_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build())
+		{
+			StringFormat = "next: {0}"
+		};
+		context.ProvideTargetProperty = TextBlock.TextProperty;
+		CompiledBindingExtension binding35 = compiledBindingExtension49.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(textBlock71, textProperty14, binding35);
+		context.PopParent();
+		((ISupportInitialize)textBlock70).EndInit();
+		context.PopParent();
+		((ISupportInitialize)grid40).EndInit();
+		Controls children67 = stackPanel41.Children;
+		ItemsControl itemsControl19;
+		ItemsControl itemsControl18 = (itemsControl19 = new ItemsControl());
+		((ISupportInitialize)itemsControl18).BeginInit();
+		children67.Add(itemsControl18);
+		ItemsControl itemsControl20 = (itemsControl4 = itemsControl19);
+		context.PushParent(itemsControl4);
+		ItemsControl itemsControl21 = itemsControl4;
+		StyledProperty<IEnumerable?> itemsSourceProperty9 = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension compiledBindingExtension50 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ECourse_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
+		context.ProvideTargetProperty = ItemsControl.ItemsSourceProperty;
+		CompiledBindingExtension binding36 = compiledBindingExtension50.ProvideValue(context);
+		context.ProvideTargetProperty = null;
+		AvaloniaObjectExtensions.Bind(itemsControl21, itemsSourceProperty9, binding36);
+		DataTemplate itemTemplate6 = (dataTemplate = new DataTemplate());
+		context.PushParent(dataTemplate);
+		DataTemplate dataTemplate7 = dataTemplate;
+		dataTemplate7.DataType = typeof(CourseRow);
+		dataTemplate7.Content = XamlIlRuntimeHelpers.DeferredTransformationFactoryV3<Control>((nint)(delegate*<IServiceProvider, object>)(&XamlClosure_9.Build_8), context);
+		context.PopParent();
+		itemsControl21.ItemTemplate = itemTemplate6;
+		context.PopParent();
+		((ISupportInitialize)itemsControl20).EndInit();
+		Controls children68 = stackPanel41.Children;
+		TextBlock textBlock73;
+		TextBlock textBlock72 = (textBlock73 = new TextBlock());
+		((ISupportInitialize)textBlock72).BeginInit();
+		children68.Add(textBlock72);
+		textBlock73.Classes.Add("label");
+		textBlock73.TextWrapping = TextWrapping.Wrap;
+		textBlock73.Text = "A checkpoint counts when the panel sees you pass its gate - on foot through the airlock at Eager Flats and Kudre Ore, the whole vehicle between the legs at the hidden one.";
+		((ISupportInitialize)textBlock73).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel40).EndInit();
+		context.PopParent();
+		((ISupportInitialize)border36).EndInit();
+		context.PopParent();
+		((ISupportInitialize)stackPanel3).EndInit();
+		context.PopParent();
+		((ISupportInitialize)P_1).EndInit();
+		if (P_1 is StyledElement styled)
+		{
+			NameScope.SetNameScope(styled, context.AvaloniaNameScope);
+		}
+		context.AvaloniaNameScope.Complete();
 	}
 
-	private async Task<bool> Ask(string question)
+	[CompilerGenerated]
+	private static void _0021XamlIlPopulateTrampoline(RallyCardsView P_0)
 	{
-		if (TopLevel.GetTopLevel(this) is not Window owner) return false;
-		bool yes = false;
-		Window dialog = new Window { Title = "Rally Cards", Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-		Button ok = new Button { Content = "Yes" };
-		ok.Classes.Add("accent");
-		Button no = new Button { Content = "No" };
-		ok.Click += (object? _, RoutedEventArgs _) => { yes = true; dialog.Close(); };
-		no.Click += (object? _, RoutedEventArgs _) => dialog.Close();
-		dialog.Content = new StackPanel { Margin = new Thickness(18.0), Spacing = 12.0, Children = { new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { ok, no } } } };
-		await dialog.ShowDialog(owner);
-		return yes;
+		if (_0021XamlIlPopulateOverride != null)
+		{
+			_0021XamlIlPopulateOverride(P_0);
+		}
+		else
+		{
+			_0021XamlIlPopulate(XamlIlRuntimeHelpers.CreateRootServiceProviderV3(null), P_0);
+		}
 	}
 }

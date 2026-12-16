@@ -460,7 +460,7 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
-		strip.Add("rallycards", "Rally Cards", () => new RallyCardsView(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
+		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
 		_tabs["routes"] = strip;
 		return Page("Routes", "Your own routes on top of a track (waypoints, cautions, notes, turn calls), and your Rally Cards: hand-made pace-note cards for a race.", strip, scroll: false);
 	}
