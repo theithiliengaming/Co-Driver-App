@@ -82,7 +82,8 @@ public sealed partial class EventDeskView : UserControl
 		body.Children.Add(_lower);
 		body.Children.Add(_staff);
 		body.Children.Add(_status);
-		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		_scroller = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		Content = _scroller;
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Redraw(force: false));
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
@@ -432,6 +433,20 @@ public sealed partial class EventDeskView : UserControl
 
 	/// <summary>Opens the New event form (the preview uses it).</summary>
 	public void ShowNewEvent() => OpenEditor(null);
+
+	private readonly ScrollViewer _scroller;
+
+	/// <summary>Previews: open the lineup editor of an event.</summary>
+	public void ShowEditor(string eventId)
+	{
+		if (_source.Desk?.Events.FirstOrDefault(x => x.Id == eventId) is { } e) OpenEditor(e);
+	}
+
+	/// <summary>Previews: show the voice-call grid.</summary>
+	public void ShowVoiceGrid() => _voiceGrid.BringIntoView();
+
+	/// <summary>Previews: scroll down to a point (the editor's driver list).</summary>
+	public void ScrollTo(double y) => _scroller.Offset = new Avalonia.Vector(0.0, y);
 
 	private void OpenEditor(DeskEvent? e, bool importList = false)
 	{
@@ -980,6 +995,12 @@ public sealed class EventsWindow : Window
 
 	/// <summary>Opens the New event form (the preview uses it).</summary>
 	public void ShowNewEvent() => _view.ShowNewEvent();
+
+	public void ShowEditor(string eventId) => _view.ShowEditor(eventId);
+
+	public void ShowVoiceGrid() => _view.ShowVoiceGrid();
+
+	public void ScrollTo(double y) => _view.ScrollTo(y);
 }
 
 /// <summary>What the Events window needs (the real panel, or made-up data for the preview).</summary>

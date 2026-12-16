@@ -550,7 +550,7 @@ public static class RoutesPreview
 	}
 
 	/// <summary>The Events window with made-up data: a lead coordinator's live board (or, with driver, a driver's view in a ready check).</summary>
-	public static void ShowEvents(Window? owner, bool driver, bool editor = false)
+	public static void ShowEvents(Window? owner, bool driver, bool editor = false, bool voiceGrid = false, bool lineup = false)
 	{
 		DateTime now = DateTime.UtcNow;
 		EventCourse course = new EventCourse { Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", GateWidthM = 150, RouteName = "Flats loop" };
@@ -613,6 +613,13 @@ public static class RoutesPreview
 		{
 			window.ShowNewEvent();
 		}
+		if (lineup)
+		{
+			// The setup event's lineup: who races disconnected (voice calls).
+			window.ShowEditor("e2");
+		}
+		if (voiceGrid) Avalonia.Threading.DispatcherTimer.RunOnce(() => window.ShowVoiceGrid(), TimeSpan.FromSeconds(3));
+		if (lineup) Avalonia.Threading.DispatcherTimer.RunOnce(() => window.ScrollTo(470.0), TimeSpan.FromSeconds(3));
 	}
 
 	/// <summary>A made-up desk for previews of the main window's pages: an owner with events and a linked event.</summary>
