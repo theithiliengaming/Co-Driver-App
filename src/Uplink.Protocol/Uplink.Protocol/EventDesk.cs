@@ -356,6 +356,14 @@ public sealed class DeskEntrant
 	public bool DisplayInfo { get; set; }
 	public bool Watching { get; set; }
 	public DateTime? WatchUtc { get; set; }
+	/// <summary>
+	/// The DisplayInfo light (<see cref="WatchLights"/>): green, yellow (r_DisplayInfo showing) or grey (no signal), since when,
+	/// and the total time spent yellow and grey so far. Null when the event has no check for this driver.
+	/// </summary>
+	public string? Light { get; set; }
+	public DateTime? LightSinceUtc { get; set; }
+	public long YellowMs { get; set; }
+	public long GreyMs { get; set; }
 	/// <summary>Transponder events: which stations (0-based; the last is the finish) a marshal has marked, and who marked each.</summary>
 	public List<int> Marked { get; set; } = new();
 	public List<string> MarkedBy { get; set; } = new();
@@ -474,6 +482,22 @@ public sealed class LinkedEvent
 /// Transponder: Co-Driver reads no position at all; it shows only STANDBY/GO and the race clock, watches the game window for
 /// r_DisplayInfo (and tells race control if it shows), and marshals at the stations mark each driver through.
 /// </summary>
+/// <summary>
+/// The DisplayInfo light marshals see per driver. Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal (Co-Driver not
+/// connected or not checking, or the game window can't be seen). Every yellow and grey is logged with how long it lasted; nothing
+/// is decided automatically.
+/// </summary>
+public static class WatchLights
+{
+	public const string Green = "green";
+	public const string Yellow = "yellow";
+	public const string Grey = "grey";
+
+	/// <summary>What the light is from what the driver's Co-Driver last said, and when (grey after 60 s of silence).</summary>
+	public static string Of(bool displayInfo, bool watching, DateTime? heardUtc, DateTime now) =>
+		heardUtc is not { } heard || now - heard > TimeSpan.FromSeconds(60) || !watching ? Grey : displayInfo ? Yellow : Green;
+}
+
 public static class EventModes
 {
 	public const string Full = "full";

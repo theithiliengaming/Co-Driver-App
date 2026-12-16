@@ -454,20 +454,9 @@ public sealed partial class EventDeskView
 
 			(string status, IBrush colour, bool filled) = Pill(e, x, now);
 			Control pill = PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0);
-			if (e.Mode == EventModes.Transponder && x.Linked && !x.Disconnected && timed && x.State is "Racing" or "Ready" or "Entered" or "Finished")
-			{
-				string? watchText = null;
-				IBrush watchInk = Warn;
-				if (x.DisplayInfo) { watchText = "DISPLAYINFO ON!"; watchInk = Red; }
-				else if (x.WatchUtc is not { } heard || now - heard > TimeSpan.FromSeconds(60)) watchText = "NO WATCH SIGNAL";
-				else if (!x.Watching) watchText = "SCREEN CHECK OFF";
-				if (watchText != null && (x.State != "Finished" || x.DisplayInfo))
-				{
-					TextBlock line = new TextBlock { Text = watchText, FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = watchInk, Opacity = x.DisplayInfo && now.Second % 2 == 0 ? 0.35 : 1.0, Margin = new Thickness(2.0, 2.0, 0.0, 3.0) };
-					ToolTip.SetTip(line, x.DisplayInfo ? "Their Co-Driver reads r_DisplayInfo over the game: this event is self-navigated." : "Their Co-Driver is not confirming the r_DisplayInfo check (screen reader off, or not connected).");
-					pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, line } };
-				}
-			}
+			// The DisplayInfo light (transponder events): green / yellow / grey, with the totals in the tooltip.
+			if (e.Mode == EventModes.Transponder && (x.Light != null || x.YellowMs > 0 || x.GreyMs > 0))
+				pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, LightLine(x, now) } };
 			// The driver's own report: shown until they report "back racing" (which itself shows for 2 minutes).
 			if (timed && x.Report != null && x.ReportUtc is { } reported && (x.Report != RacerStatuses.Racing || now - reported < TimeSpan.FromMinutes(2)))
 			{
@@ -572,6 +561,39 @@ public sealed partial class EventDeskView
 		if (x.Phase == "CountingDown" && x.StartUtc is { } s) return ($"COUNTDOWN {Math.Max(0, (int)Math.Ceiling((s - now).TotalSeconds))}", Accent, false);
 		if (x.Next) return ("STANDBY - NEXT" + (ready ? "" : " - NOT READY"), Accent, false);
 		return ready ? ("WAITING - READY", White, false) : ("WAITING - NOT READY", Warn, false);
+	}
+
+	private static readonly IBrush LightGreen = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
+	private static readonly IBrush LightYellow = new ImmutableSolidColorBrush(Color.FromRgb(255, 214, 102));
+	private static readonly IBrush LightGrey = new ImmutableSolidColorBrush(Color.FromRgb(144, 140, 128));
+
+	/// <summary>The DisplayInfo light under a driver's status: a dot, the light and how long it has been on (yellow and grey).</summary>
+	private static Control LightLine(DeskEntrant x, DateTime now)
+	{
+		IBrush ink = x.Light switch { WatchLights.Green => LightGreen, WatchLights.Yellow => LightYellow, WatchLights.Grey => LightGrey, _ => Dim };
+		string text = x.Light switch
+		{
+			WatchLights.Green => "GREEN",
+			WatchLights.Yellow => "YELLOW",
+			WatchLights.Grey => "GREY · NO SIGNAL",
+			_ => "CHECK OVER"
+		};
+		if (x.Light is WatchLights.Yellow or WatchLights.Grey && x.LightSinceUtc is { } since) text += " · " + Clock(now - since < TimeSpan.Zero ? TimeSpan.Zero : now - since);
+		bool flash = x.Light == WatchLights.Yellow && now.Second % 2 == 0;
+		StackPanel line = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 5.0,
+			Margin = new Thickness(2.0, 3.0, 0.0, 3.0),
+			Children =
+			{
+				new Ellipse { Width = 10.0, Height = 10.0, Fill = ink, Opacity = flash ? 0.4 : 1.0, VerticalAlignment = VerticalAlignment.Center },
+				new TextBlock { Text = text, FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center }
+			}
+		};
+		ToolTip.SetTip(line, "DisplayInfo check (Co-Driver looks at the game window only). Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Co-Driver not connected, not checking, or the game window can't be seen.\n"
+			+ $"So far: yellow {Elapsed(x.YellowMs)}, grey {Elapsed(x.GreyMs)}. Every yellow and grey is in the Log with its length; marshals decide what it means.");
+		return line;
 	}
 
 	/// <summary>Transponder events: MARK this driver through the marshal's station, or take the mark back.</summary>
@@ -848,7 +870,7 @@ public sealed partial class EventDeskView
 			if (x.Disconnected)
 				p.Children.Add(Note("Disconnected: these are your marks from their voice calls. If anything looks off, ask for their recording (whole desktop with Discord audio; your release call is time zero) and compare each checkpoint with the times above. Within a few seconds: confirm. Way off, or no recording when asked: leave it unverified."));
 			else
-				p.Children.Add(Note(x.DisplayInfo ? "⚠ r_DisplayInfo was reported on their screen - see the Log tab." : "Screen check: see the Log tab for any r_DisplayInfo reports."));
+				p.Children.Add(Note($"DisplayInfo light: yellow {Elapsed(x.YellowMs)} in all, grey (no signal) {Elapsed(x.GreyMs)}. Each one is in the Log tab with its time and length."));
 		}
 		else if (c == null)
 		{

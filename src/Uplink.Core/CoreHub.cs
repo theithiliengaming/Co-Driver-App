@@ -705,7 +705,16 @@ public sealed partial class CoreHub
 		ev.Paused = null;
 		ev.PausedUtc = null;
 		ev.ResumeUtc = null;
-		foreach (var entry in ev.Entries) { entry.Report = null; entry.ReportUtc = null; }
+		foreach (var entry in ev.Entries)
+		{
+			entry.Report = null;
+			entry.ReportUtc = null;
+			entry.Light = null;
+			entry.LightSinceUtc = null;
+			entry.YellowMs = 0;
+			entry.GreyMs = 0;
+			entry.WatchUtc = null;
+		}
 		_lobbies.Save();
 		outbound.AddRange(RefreshMembership(lobby.Everyone()));
 		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
