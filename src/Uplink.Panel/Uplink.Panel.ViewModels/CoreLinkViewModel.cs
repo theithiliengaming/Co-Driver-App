@@ -1204,6 +1204,24 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		return (true, answer.Detail ?? "Done.");
 	}
 
+	/// <summary>The live link's address: the server this build is locked to, or the one set on SETUP.</summary>
+	public (string Host, int Port) LiveEndpoint =>
+		FixedCores.Count > 0 ? (FixedCores[0].Host, FixedCores[0].Port)
+		: (string.IsNullOrWhiteSpace(Host) ? "127.0.0.1" : Host.Trim(), int.TryParse(Port, NumberStyles.Integer, CultureInfo.InvariantCulture, out int p) && p > 0 && p < 65536 ? p : 1883);
+
+	/// <summary>
+	/// Opens the live link with the saved login if it is down, whatever the racer mode, and waits up to
+	/// <paramref name="waitSeconds"/> for it. True once connected.
+	/// </summary>
+	public async Task<bool> EnsureConnectedAsync(double waitSeconds = 10.0)
+	{
+		if (IsConnected) return true;
+		if (!HasKey && Pairing.Trim().Length == 0) return false;
+		if (_link == null || IsRejected) await ConnectCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+		for (int i = 0; i < waitSeconds * 4 && !IsConnected; i++) await Task.Delay(250).ConfigureAwait(continueOnCapturedContext: true);
+		return IsConnected;
+	}
+
 	public void Offer(PositionUpdate update)
 	{
 		if (TransponderLocked)

@@ -838,6 +838,21 @@ Console.WriteLine("== race panel on the HUD");
 	Check(Uplink.Panel.RacePanel.For(held, rp0, DateTime.MinValue)!.Big == "HOLD", "hold: a driver waiting to start sees HOLD");
 }
 
+Console.WriteLine("== connecting to the server (v1.1)");
+{
+	Check(Uplink.Panel.ConnectPolicy.AtStartup(modeUsesServer: false, hasLogin: true, hasStaffKey: true), "staff with a saved key connect at startup on a Navigate / Race-the-clock install");
+	Check(Uplink.Panel.ConnectPolicy.AtStartup(true, true, false), "a racer in an Organised event / Race with friends mode connects at startup");
+	Check(!Uplink.Panel.ConnectPolicy.AtStartup(false, true, false), "a racer on a solo mode with no staff key stays offline (nothing leaves the PC)");
+	Check(!Uplink.Panel.ConnectPolicy.AtStartup(true, false, true), "no login: nothing to connect with");
+	Check(Uplink.Panel.ConnectPolicy.ForRaceControl(hasLogin: true, connected: false), "Race Control connects by itself whenever the link is down");
+	Check(!Uplink.Panel.ConnectPolicy.ForRaceControl(true, true) && !Uplink.Panel.ConnectPolicy.ForRaceControl(false, false), "but not when already connected, or with no login");
+	var blocked = Uplink.Panel.ConnectPolicy.LiveLink(8883, portOpen: false, connected: false, rejected: false);
+	var refused = Uplink.Panel.ConnectPolicy.LiveLink(8883, true, false, rejected: true);
+	var up = Uplink.Panel.ConnectPolicy.LiveLink(8883, true, true, false);
+	Check(!blocked.Ok && blocked.Text.Contains("can't reach the port") && !refused.Ok && refused.Text.Contains("refused this login") && up.Ok,
+		"Check Server Uplink tells a blocked port from a refused login");
+}
+
 Console.WriteLine("== driver lists from files");
 {
 	var txt = Uplink.Panel.DriverList.Parse("Kade Ryder\r\n\r\n  Wren Vale \n# comment\nNova");
