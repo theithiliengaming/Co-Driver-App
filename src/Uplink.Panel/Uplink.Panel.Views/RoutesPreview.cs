@@ -572,14 +572,18 @@ public static class RoutesPreview
 				Phase = EventPhases.Started, Coordinator = "Ithilien", Mine = true, Course = course, TrackName = "Daymar Flats Sprint", FirstStartUtc = now.AddSeconds(-335)
 			};
 			live.Entrants.Add(new DeskEntrant { Order = 1, Name = "Kade Ryder", Linked = true, Online = true, State = "Finished", Phase = "Ended", StartUtc = now.AddSeconds(-335), Gates = 4, GateCount = 4, ElapsedMs = 312_400, Position = 1 });
-			live.Entrants.Add(new DeskEntrant { Order = 2, Name = "Wren Vale", Linked = true, Online = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000 });
+			// Wren and Mia race disconnected (no app): race control ticks their checkpoints from voice calls.
+			live.Entrants.Add(new DeskEntrant { Order = 2, Name = "Wren Vale", Linked = true, Online = false, Disconnected = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000,
+				Marked = new List<int> { 0, 1 }, MarkedBy = new List<string> { "Ithilien", "Ithilien" }, MarkedMs = new List<long?> { 98_400, 201_700 } });
 			live.Entrants.Add(new DeskEntrant { Order = 3, Name = "Nova Prime", Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(25), GateCount = 4, Next = true });
-			live.Entrants.Add(new DeskEntrant { Order = 4, Name = "Mia Thorne", Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
+			live.Entrants.Add(new DeskEntrant { Order = 4, Name = "Mia Thorne", Linked = true, Online = false, Disconnected = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
 			live.Entrants.Add(new DeskEntrant { Order = 5, Name = "Ash Calder", Linked = true, Online = false, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(145), GateCount = 4 });
 			live.Entrants.Add(new DeskEntrant { Order = 6, Name = "Jax", Linked = true, Online = true, State = "DidNotStart", Phase = "Ended" });
+			live.Stations = new List<string> { "CP1", "CP2", "CP3", "Finish" };
 			desk.Events.Add(live);
 			DeskEvent setup = new DeskEvent { Id = "e2", Name = "Yela Night Run", Key = "EV-Q9RT-4HXC", Phase = EventPhases.Setup, Coordinator = "Ithilien", Mine = true, Course = course, GapSeconds = 90, CountdownSeconds = 30 };
-			foreach (string n in new[] { "Kade Ryder", "Wren Vale", "Nova Prime", "Mia Thorne", "Rook" }) setup.Entrants.Add(new DeskEntrant { Name = n, Linked = n.Length < 6, State = n.Length < 6 ? "Entered" : "Unlinked" });
+			foreach (string n in new[] { "Kade Ryder", "Wren Vale", "Nova Prime", "Mia Thorne", "Rook" }) setup.Entrants.Add(new DeskEntrant { Name = n, Linked = n.Length < 6 || n == "Wren Vale", Disconnected = n == "Wren Vale", State = n.Length < 6 ? "Entered" : "Unlinked" });
+			setup.Stations = new List<string> { "CP1", "CP2", "CP3", "Finish" };
 			desk.Events.Add(setup);
 			desk.Events.Add(new DeskEvent { Id = "e3", Name = "Cellin Enduro", Key = "EV-HH2K-PW7N", Phase = EventPhases.ReadyCheck, Coordinator = "Rook", Mine = false, Course = course });
 			desk.Coordinators.Add(new DeskCoordinator { Uuid = "me", Name = "Ithilien", Lead = true, Online = true });
@@ -698,9 +702,11 @@ public static class RoutesPreview
 		};
 		string[] names = { "Kade Ryder", "Wren Vale", "Nova Prime", "Mia Thorne", "Ash Calder", "Jax" };
 		live.Entrants.Add(new DeskEntrant { Order = 1, Name = names[0], Linked = true, Online = true, State = "Finished", Phase = "Ended", StartUtc = now.AddSeconds(-335), Gates = 4, GateCount = 4, ElapsedMs = 312_400, Position = 1 });
-		live.Entrants.Add(new DeskEntrant { Order = 2, Name = names[1], Linked = true, Online = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000 });
+		live.Entrants.Add(new DeskEntrant { Order = 2, Name = names[1], Linked = true, Online = false, Disconnected = true, State = "Racing", Phase = "Running", StartUtc = now.AddSeconds(-275), Gates = 2, GateCount = 4, ElapsedMs = 275_000, PenaltyMs = 5000,
+			Marked = new List<int> { 0, 1 }, MarkedBy = new List<string> { "Ithilien", "Ithilien" }, MarkedMs = new List<long?> { 98_400, 201_700 } });
 		live.Entrants.Add(new DeskEntrant { Order = 3, Name = names[2], Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(25), GateCount = 4, Next = true });
-		live.Entrants.Add(new DeskEntrant { Order = 4, Name = names[3], Linked = true, Online = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
+		live.Entrants.Add(new DeskEntrant { Order = 4, Name = names[3], Linked = true, Online = false, Disconnected = true, State = "Ready", Phase = "Armed", StartUtc = now.AddSeconds(85), GateCount = 4 });
+		live.Stations = new List<string> { "CP1", "CP2", "CP3", "Finish" };
 		live.Entrants.Add(new DeskEntrant { Order = 5, Name = names[4], Linked = true, Online = false, State = "Entered", Phase = "Armed", StartUtc = now.AddSeconds(145), GateCount = 4 });
 		live.Entrants.Add(new DeskEntrant { Order = 6, Name = names[5], Linked = true, Online = true, State = "DidNotStart", Phase = "Ended" });
 		for (int i = 0; i < live.Entrants.Count; i++) live.Entrants[i].StreamId = "cd" + (1000 + i);
