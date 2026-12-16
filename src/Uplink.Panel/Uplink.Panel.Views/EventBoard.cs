@@ -209,8 +209,8 @@ public sealed partial class EventDeskView
 		if (l.OfficialDeckName != null)
 		{
 			RallyCards.RallyDeck? have = RallyCards.RallyDeckStore.List().FirstOrDefault(d => d.OfficialEventId == l.EventId);
-			bool current = have != null && have.OfficialVersion >= l.OfficialDeckVersion;
-			Button import = new Button { Content = have == null ? "Import official deck" : current ? "Official deck imported ✓" : "Update official deck", IsEnabled = !l.Ready && !current };
+			bool upToDate = have != null && have.OfficialVersion >= l.OfficialDeckVersion;
+			Button import = new Button { Content = have == null ? "Import official deck" : upToDate ? "Official deck imported ✓" : "Update official deck", IsEnabled = !l.Ready && !upToDate };
 			import.Classes.Add("accent");
 			import.Click += async (object? _, RoutedEventArgs _) => await ImportOfficial(l);
 			box.Children.Add(Row(import, Note($"Race control's deck: {l.OfficialDeckName} · {l.OfficialDeckCards} cards (version {l.OfficialDeckVersion}). Its cards are locked; add your own around them.")));
