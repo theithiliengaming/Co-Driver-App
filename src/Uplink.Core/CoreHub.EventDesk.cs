@@ -192,6 +192,11 @@ public sealed partial class CoreHub
 				return LinkDriver(uuid, r.Key, r.Name, outbound) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
 			case EventRequest.Ping:
 				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
+			case EventRequest.Watch:
+			{
+				var problem = WatchReport(uuid, r.EventId, r.On == true, r.Watching != false);
+				return problem != null ? Fail(problem) : Done("noted");
+			}
 			case EventRequest.Report:
 			{
 				var (error, logged) = ReportStatus(uuid, r.EventId, r.Status, r.Note);
@@ -316,8 +321,8 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm))
-			return Fail("marshals can set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark))
+			return Fail("marshals can mark stations, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
 		{
@@ -353,6 +358,13 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
 				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.Mark:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
+				var problem = MarkStation(ev, one, r.Index ?? -1, r.On != false, racer?.DisplayName ?? "?", outbound);
+				return problem == null ? Done(r.On != false ? $"{one.GivenName} marked." : $"{one.GivenName}: mark taken back.", ev.Id) : Fail(problem);
 			}
 			case EventRequest.PenaltyCount:
 			{
@@ -521,6 +533,7 @@ public sealed partial class CoreHub
 		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
 		if (r.PartyMarkers is { } party) ev.PartyMarkers = party;
 		if (r.BroadcastDelaySeconds is { } delay) ev.BroadcastDelaySeconds = Math.Clamp(delay, 0, 600);
+		if (r.EventMode is { } mode) ev.Mode = mode == EventModes.Transponder ? EventModes.Transponder : EventModes.Full;
 		if (r.PenaltyTypes is { } types)
 		{
 			var cleanTypes = types.Where(t => t != null && t.Seconds > 0).Take(6)
@@ -583,6 +596,55 @@ public sealed partial class CoreHub
 	}
 
 	/// <summary>A driver links to an event with its key and the name they gave the coordinator.</summary>
+	/// <summary>
+	/// Transponder events: a marshal marks a driver through a station (or takes the mark back). The time is the server's
+	/// clock when the mark arrives. Marking the finish finishes the driver; the event stops by itself after the last one.
+	/// </summary>
+	private string? MarkStation(RaceEvent ev, EventEntry entry, int index, bool on, string by, List<Outbound> outbound)
+	{
+		if (!ev.Transponder) return "only transponder events are marked by hand - this one is timed by Co-Driver";
+		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+		if (lobby == null || !lobby.Has(entry.Uuid) || !_races.TryGetValue(lobby.GroupFor(entry.Uuid), out var race)) return "the race has not started";
+		var problem = race.Mark(entry.Uuid, index, on, Now);
+		if (problem != null) return problem;
+		bool finish = index == race.Gates.Count - 1;
+		string label = finish ? "FINISH" : $"CP{index + 1}/{race.Gates.Count - 1}";
+		if (on) entry.MarkedBy[index] = by;
+		else entry.MarkedBy.Remove(index);
+		_events.Save();
+		var at = race.MarksOf(entry.Uuid).TryGetValue(index, out var t) ? t : Now;
+		long splitMs = race.StartsUtc is { } s ? (long)(at - s).TotalMilliseconds : 0;
+		LogEvent(ev, on ? (finish ? "finish" : "checkpoint") : "unmark", on ? $"{label} {race.Gates[index].Name} at {Elapsed(splitMs)} (marked by {by})" : $"{label} mark taken back by {by}",
+			entry.Uuid, by: by, data: new { gate = index + 1, of = race.Gates.Count, marked = on, splitMs, atUtc = at });
+		if (RunMessage(lobby, race, entry.Uuid) is { } run) outbound.Add(run);
+		outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+		return null;
+	}
+
+	/// <summary>
+	/// Transponder events: the driver's Co-Driver says whether r_DisplayInfo shows over the game and whether it is watching.
+	/// Logged when either changes; race control sees it on the board.
+	/// </summary>
+	private string? WatchReport(string uuid, string? eventId, bool displayInfo, bool watching)
+	{
+		var ev = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Transponder && e.Status == EventStatus.Live && (eventId == null || e.Id == eventId))
+			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
+		if (ev == null) return "not in a transponder event";
+		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
+		bool changed = entry.DisplayInfo != displayInfo || entry.Watching != watching || entry.WatchUtc == null;
+		entry.DisplayInfo = displayInfo;
+		entry.Watching = watching;
+		entry.WatchUtc = Now;
+		if (changed)
+		{
+			_events.Save();
+			if (displayInfo) LogEvent(ev, "displayinfo", "r_DisplayInfo is showing over their game (transponder event: self-navigated)", uuid, by: EntryName(ev, uuid));
+			else if (!watching) LogEvent(ev, "watch", "Co-Driver's screen check is off", uuid, by: EntryName(ev, uuid));
+			else LogEvent(ev, "watch", "Co-Driver's screen check is on; no r_DisplayInfo", uuid, by: EntryName(ev, uuid));
+		}
+		return null;
+	}
+
 	/// <summary>
 	/// A driver's status report during a race: logged with the race clock, the time and their last known place.
 	/// Logged only (race control makes any ruling); the clock keeps running.
@@ -823,6 +885,7 @@ public sealed partial class CoreHub
 					StartUtc = slot?.StartUtc ?? (ev.Type == EventType.PointToPoint ? ev.FirstStartUtc : null),
 					Report = entry.Report,
 					ReportUtc = entry.ReportUtc,
+					Mode = ev.Mode,
 					PushUrl = entry.StreamId != null && ev.VdoPassword != null ? StreamLinks.Push(entry.StreamId, ev.VdoPassword, entry.GivenName ?? entry.RsiHandle) : null
 				});
 			}
@@ -882,8 +945,11 @@ public sealed partial class CoreHub
 			PenaltyTypes = ev.PenaltyTypesOrDefault,
 			Paused = ev.Paused,
 			PausedUtc = ev.PausedUtc,
-			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null
+			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null,
+			Mode = ev.Mode
 		};
+		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)
+			desk.Stations = anyRace.Gates.Select((g, k) => k == anyRace.Gates.Count - 1 ? "Finish" : $"CP{k + 1}" + (string.IsNullOrWhiteSpace(g.Name) ? "" : " · " + g.Name)).ToList();
 		int typeCount = desk.PenaltyTypes.Count;
 		// The coordinator's order (the list as they wrote it); the start list is the linked drivers in this order.
 		var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
@@ -903,7 +969,12 @@ public sealed partial class CoreHub
 				Verified = e.Verified,
 				Report = e.Report,
 				ReportUtc = e.ReportUtc,
-				VerifiedBy = e.VerifiedBy
+				VerifiedBy = e.VerifiedBy,
+				DisplayInfo = e.DisplayInfo,
+				Watching = e.Watching,
+				WatchUtc = e.WatchUtc,
+				Marked = e.MarkedBy.Keys.OrderBy(k => k).ToList(),
+				MarkedBy = e.MarkedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList()
 			};
 			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == e.Uuid && e.Uuid.Length > 0);
 			if (lobby != null && row.Linked && lobby.Has(e.Uuid) && _races.TryGetValue(lobby.GroupFor(e.Uuid), out var race) && race.States.TryGetValue(e.Uuid, out var st))

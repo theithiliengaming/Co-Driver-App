@@ -48,6 +48,8 @@ public sealed class Race(string groupId, string lobbyId)
 	private readonly Dictionary<string, double> _movedKm = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, DateTime> _movingUtc = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, DateTime> _movingToldUtc = new(StringComparer.Ordinal);
+	/// <summary>Transponder events: station index → when a marshal marked the racer through.</summary>
+	private readonly Dictionary<string, SortedDictionary<int, DateTime>> _marks = new(StringComparer.Ordinal);
 
 	/// <summary>The last Tick that returned true did so because a frozen group's clock ran again.</summary>
 	public bool Resumed { get; private set; }
@@ -206,6 +208,7 @@ public sealed class Race(string groupId, string lobbyId)
 			var stood = resume - frozen;
 			if (StartsUtc is { } s) StartsUtc = s + stood;
 			foreach (var list in _splits.Values) for (int i = 0; i < list.Count; i++) list[i] += stood;
+			foreach (var marks in _marks.Values) foreach (var k in marks.Keys.ToList()) marks[k] += stood;
 			_last.Clear(); // a crossing is never worked out across the freeze
 			FrozenUtc = null;
 			ResumeUtc = null;
@@ -282,6 +285,36 @@ public sealed class Race(string groupId, string lobbyId)
 		return true;
 	}
 
+	/// <summary>
+	/// Transponder events: a marshal marks a racer through station <paramref name="index"/> (the last is the finish), or takes it back.
+	/// Marshals at different stations work independently, so marks may come in any order; the splits are the marked
+	/// stations in course order. Marking the finish finishes the racer; taking it back puts them back on the course.
+	/// </summary>
+	public string? Mark(string uuid, int index, bool on, DateTime atUtc)
+	{
+		if (Phase != RacePhase.Running && Phase != RacePhase.Ended) return "the race has not started";
+		if (Gates.Count == 0 || index < 0 || index >= Gates.Count) return "no such station";
+		if (!_states.TryGetValue(uuid, out var state)) return "not in this race";
+		if (state is not (RacerRaceState.Racing or RacerRaceState.Finished)) return "this driver is not on the course";
+		if (StartsUtc is not { } start || atUtc < start) return "before their start";
+		if (!_marks.TryGetValue(uuid, out var marks)) _marks[uuid] = marks = new SortedDictionary<int, DateTime>();
+		if (on)
+		{
+			if (marks.ContainsKey(index)) return "already marked";
+			marks[index] = FrozenUtc is { } f && f < atUtc ? f : atUtc;
+		}
+		else if (!marks.Remove(index)) return "not marked";
+		_splits[uuid] = marks.Values.ToList();
+		_nextGate[uuid] = marks.Count == 0 ? 0 : marks.Keys.Max() + 1;
+		bool finished = marks.ContainsKey(Gates.Count - 1);
+		if (finished) _states[uuid] = RacerRaceState.Finished;
+		else if (state == RacerRaceState.Finished) _states[uuid] = RacerRaceState.Racing;
+		return null;
+	}
+
+	/// <summary>Transponder events: the stations a marshal has marked for this racer, and when.</summary>
+	public IReadOnlyDictionary<int, DateTime> MarksOf(string uuid) => _marks.TryGetValue(uuid, out var m) ? m : new SortedDictionary<int, DateTime>();
+
 	/// <summary>Where a racer is on the course, for the broadcast: straight-line distances through the remaining gates.</summary>
 	public RaceProgress ProgressOf(string uuid)
 	{
@@ -356,6 +389,7 @@ public sealed class Race(string groupId, string lobbyId)
 		_nextGate.Clear();
 		_last.Clear();
 		_splits.Clear();
+		_marks.Clear();
 		_startKm.Clear();
 		_speed.Clear();
 		_frozenAt.Clear();

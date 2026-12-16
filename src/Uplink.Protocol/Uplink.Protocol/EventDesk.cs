@@ -203,6 +203,10 @@ public sealed class EventRequest
 	public const string Confirm = "confirm";
 	/// <summary>A driver reports their status during the race (stuck, repairing...): logged with the time and place, see <see cref="RacerStatuses"/>.</summary>
 	public const string Report = "report";
+	/// <summary>Transponder events: a marshal marks a driver through a station (<see cref="Index"/>: 0-based checkpoint, the last is the finish; <see cref="On"/> false takes it back).</summary>
+	public const string Mark = "mark";
+	/// <summary>Transponder events: the driver's Co-Driver reports whether r_DisplayInfo is showing over the game (<see cref="On"/>) and whether it is watching (<see cref="Watching"/>).</summary>
+	public const string Watch = "watch";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
@@ -242,6 +246,10 @@ public sealed class EventRequest
 	/// <summary>Report: which status (<see cref="RacerStatuses"/>) and an optional short note.</summary>
 	public string? Status { get; set; }
 	public string? Note { get; set; }
+
+	/// <summary>Save: "full" or "transponder" (<see cref="EventModes"/>). Watch: whether Co-Driver's screen check is running.</summary>
+	public string? EventMode { get; set; }
+	public bool? Watching { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
 
@@ -324,6 +332,13 @@ public sealed class DeskEntrant
 	/// <summary>The driver's last status report (a <see cref="RacerStatuses"/> id) and when it was sent.</summary>
 	public string? Report { get; set; }
 	public DateTime? ReportUtc { get; set; }
+	/// <summary>Transponder events: r_DisplayInfo seen over the driver's game now; whether their Co-Driver is watching; when it last said so.</summary>
+	public bool DisplayInfo { get; set; }
+	public bool Watching { get; set; }
+	public DateTime? WatchUtc { get; set; }
+	/// <summary>Transponder events: which stations (0-based; the last is the finish) a marshal has marked, and who marked each.</summary>
+	public List<int> Marked { get; set; } = new();
+	public List<string> MarkedBy { get; set; } = new();
 }
 
 public sealed class DeskEvent
@@ -357,6 +372,10 @@ public sealed class DeskEvent
 	public long FilesBytes { get; set; }
 	public List<DeskEntrant> Entrants { get; set; } = new();
 	/// <summary>The event's penalty types; each is a column on the board.</summary>
+	/// <summary>"full" or "transponder" (<see cref="EventModes"/>).</summary>
+	public string Mode { get; set; } = EventModes.Full;
+	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through.</summary>
+	public List<string> Stations { get; set; } = new();
 	public List<PenaltyType> PenaltyTypes { get; set; } = new();
 	/// <summary>Paused: "hold" or "freeze"; null when running normally.</summary>
 	public string? Paused { get; set; }
@@ -417,6 +436,19 @@ public sealed class LinkedEvent
 	/// <summary>This driver's last status report, as the server logged it.</summary>
 	public string? Report { get; set; }
 	public DateTime? ReportUtc { get; set; }
+	/// <summary>"full" or "transponder": in a transponder event Co-Driver shows only STANDBY/GO and the clock, sends no positions, and marshals time the stations.</summary>
+	public string Mode { get; set; } = EventModes.Full;
+}
+
+/// <summary>
+/// How an event is timed. Full: Co-Driver reads the driver's position and times the gates.
+/// Transponder: Co-Driver reads no position at all; it shows only STANDBY/GO and the race clock, watches the game window for
+/// r_DisplayInfo (and tells race control if it shows), and marshals at the stations mark each driver through.
+/// </summary>
+public static class EventModes
+{
+	public const string Full = "full";
+	public const string Transponder = "transponder";
 }
 
 /// <summary>What a driver can report during a race. Logged only: race control makes any ruling. The clock keeps running.</summary>
@@ -511,6 +543,8 @@ public sealed class RacerRun
 	public DateTime? ResumeUtc { get; set; }
 	/// <summary>Red flag: when you were last seen moving (the race panel flashes a warning).</summary>
 	public DateTime? MovingUtc { get; set; }
+	/// <summary>A transponder event: show only STANDBY/GO and the clock; send no positions.</summary>
+	public bool Transponder { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static RacerRun? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<RacerRun>(bytes);

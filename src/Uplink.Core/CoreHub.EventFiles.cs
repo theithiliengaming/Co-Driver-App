@@ -92,17 +92,21 @@ public sealed partial class CoreHub
 			FrozenUtc = race.FrozenUtc,
 			ResumeUtc = race.ResumeUtc ?? (ev?.ResumeUtc is { } resumeAt && resumeAt > Now ? resumeAt : null),
 			MovingUtc = race.MovingSeenUtc(uuid),
-			Pause = race.FrozenUtc != null ? PauseModes.Freeze : race.Held ? PauseModes.Hold : null
+			Pause = race.FrozenUtc != null ? PauseModes.Freeze : race.Held ? PauseModes.Hold : null,
+			Transponder = ev?.Transponder == true
 		};
 		var splits = race.Splits.GetValueOrDefault(uuid) ?? [];
-		for (int i = 0; i < splits.Count && i < race.Gates.Count; i++)
+		// Transponder events: the stations marshals marked, which may skip one (the splits follow the marks).
+		var gates = run.Transponder ? race.MarksOf(uuid).Keys.ToList() : Enumerable.Range(0, splits.Count).ToList();
+		for (int k = 0; k < splits.Count && k < gates.Count && gates[k] < race.Gates.Count; k++)
 		{
+			int i = gates[k];
 			run.Passed.Add(new RunGate
 			{
 				Number = i + 1,
 				Name = race.Gates[i].Name,
-				AtUtc = splits[i],
-				SplitMs = race.StartsUtc is { } s ? (long)(splits[i] - s).TotalMilliseconds : 0,
+				AtUtc = splits[k],
+				SplitMs = race.StartsUtc is { } s ? (long)(splits[k] - s).TotalMilliseconds : 0,
 				Finish = i == race.Gates.Count - 1
 			});
 		}

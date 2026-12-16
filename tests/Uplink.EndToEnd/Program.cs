@@ -627,6 +627,53 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 		$"the event's files download as one zip ({string.Join(", ", zipNames)})");
 	Check((await http.GetAsync($"api/event-files/{deskDownload.Key}")).StatusCode == System.Net.HttpStatusCode.NotFound, "a download link works once");
 
+	// Transponder event: no positions, marshals mark the stations, the driver's Co-Driver reports r_DisplayInfo.
+	var tpSaved = await lead.EventAsync(new EventRequest
+	{
+		Action = EventRequest.Save, Name = "Night Nav " + suffix, Format = EventFormats.Together, CountdownSeconds = 5,
+		Names = [$"Guest_{suffix}"], Course = deskCourse, EventMode = EventModes.Transponder
+	});
+	Check(tpSaved.Ok, $"a transponder event is made ({tpSaved.Error ?? "ok"})");
+	var tpEvent = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == tpSaved.EventId && e.Mode == EventModes.Transponder), "the transponder event on the desk");
+	var tpLink = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = tpEvent.Key, Name = $"Guest_{suffix}" });
+	Check(tpLink.Ok, $"the driver links ({tpLink.Detail ?? tpLink.Error})");
+	await Eventually(() => guest.EventDesk?.Linked.FirstOrDefault(l => l.EventId == tpEvent.Id && l.Mode == EventModes.Transponder), "the driver sees it is a transponder event");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = tpEvent.Id });
+	await Eventually(() => guest.Membership?.EventMatch == tpEvent.Name && guest.Race?.Phase == RacePhase.Preparing ? "y" : null, "the driver's app switches to the transponder event");
+	await guest.ConfirmReadyAsync(true);
+	await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == tpEvent.Id) is { ReadyCount: 1 } ? "y" : null, "ready");
+	var tpStart = await lead.EventAsync(new EventRequest { Action = EventRequest.Start, EventId = tpEvent.Id });
+	Check(tpStart.Ok, $"Start ({tpStart.Detail ?? tpStart.Error})");
+	await Eventually(() => guest.Race is { Phase: RacePhase.Running } && guest.Run is { Transponder: true, State: "Racing" } ? "y" : null, "the driver is racing; their run says transponder", 15);
+	Check(true, "the driver's run is marked transponder (the race panel shows only the clock)");
+	await DeskFly(guest); // positions offered anyway are ignored: no gates
+	var tpBoard = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == tpEvent.Id) is { Stations.Count: 2 } e ? e : null, "stations on the board");
+	Check(tpBoard.Entrants[0].Gates == 0 && tpBoard.Stations[1] == "Finish", $"positions are ignored in a transponder event; stations: {string.Join(", ", tpBoard.Stations)}");
+	var tpWatch = await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = true, Watching = true });
+	Check(tpWatch.Ok, "the driver's Co-Driver reports r_DisplayInfo on screen");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].DisplayInfo && e.Log.Any(l => l.Kind == "displayinfo") ? "y" : null, "race control sees DISPLAYINFO ON");
+	Check(true, "race control sees DISPLAYINFO ON on the board, and it is logged");
+	await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = false, Watching = true });
+	var tpByRacer = await guest.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1 });
+	Check(!tpByRacer.Ok, $"a driver cannot mark themselves ({tpByRacer.Error})");
+	var tpFinishFirst = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1, On = true });
+	Check(tpFinishFirst.Ok, $"the finish marshal marks the driver ({tpFinishFirst.Detail ?? tpFinishFirst.Error})");
+	var tpAfterFinish = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { State: "Finished" } x ? x : null, "finished by the mark");
+	Check(tpAfterFinish.Marked.SequenceEqual(new[] { 1 }) && tpAfterFinish.MarkedBy[0] == lead.EventDesk!.Name, "the board shows the finish marked and by whom; CP1 not marked");
+	var tpUndo = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1, On = false });
+	Check(tpUndo.Ok, "a mark can be taken back");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { State: "Racing" } ? "y" : null, "back on the course after the undo");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 0 });
+	await Task.Delay(300);
+	await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1 });
+	var tpDone = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { Phase: EventPhases.Stopped } e ? e : null, "the transponder event stops after the last finish", 20);
+	var tpRow = tpDone.Entrants[0];
+	Check(tpRow.State == "Finished" && tpRow.Gates == 2 && tpRow.ElapsedMs > 0, $"CP1 and the finish marked; the time is the finish mark ({tpRow.ElapsedMs} ms)");
+	var tpRun = await Eventually(() => guest.Run is { Transponder: true, Passed.Count: 2 } r ? r : null, "the driver's run has both marks");
+	Check(tpRun.Passed[1].Finish, "the driver's clock stops at the finish mark");
+	var tpEnd = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = tpEvent.Id });
+	Check(tpEnd.Ok, $"End Event saves the transponder results ({tpEnd.Detail ?? tpEnd.Error})");
+
 	var deskTheirs = await guest.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });
 	Check(!deskTheirs.Ok, $"a driver cannot delete the event ({deskTheirs.Error})");
 	var deskOwn = await lead.EventAsync(new EventRequest { Action = EventRequest.TakeOwnership });
