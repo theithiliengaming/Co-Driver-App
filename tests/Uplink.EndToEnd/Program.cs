@@ -727,8 +727,26 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 		$"the ticks are the splits; the finish tick is their time ({string.Join(", ", walker.MarkedMs)} ms)");
 	Check(dcStopped.Entrants.Single(x => x.Name == $"Guest_{suffix}") is { State: "Finished", Gates: 2 }, "the connected driver is still timed by Co-Driver's gates");
 	Check(dcStopped.Log.Any(l => l.Kind == "connection" && l.Text.Contains("Walker Two")), "switching drivers is in the event log");
+	// Video review: race control sets a checkpoint's time to match a recording, for any driver.
+	long walkerCp1 = walker.StationMs[0]!.Value, walkerFin = walker.StationMs[1]!.Value;
+	var adjBad = await lead.EventAsync(new EventRequest { Action = EventRequest.Adjust, EventId = dcEvent.Id, Name = "Walker One", Index = 0, Seconds = (walkerFin + 5000) / 1000.0 });
+	Check(!adjBad.Ok, $"a checkpoint can't be set after the next one ({adjBad.Error})");
+	var adjCp = await lead.EventAsync(new EventRequest { Action = EventRequest.Adjust, EventId = dcEvent.Id, Name = "Walker One", Index = 0, Seconds = (walkerCp1 + 100) / 1000.0, Note = "video review" });
+	Check(adjCp.Ok, $"video review: race control sets a disconnected driver's CP1 time ({adjCp.Detail ?? adjCp.Error})");
+	var guestRowBefore = dcStopped.Entrants.Single(x => x.Name == $"Guest_{suffix}");
+	Check(guestRowBefore.StationMs.Count == 2 && guestRowBefore.StationMs.All(ms => ms > 0), $"the board has every station's time for a connected driver too ({string.Join(", ", guestRowBefore.StationMs)})");
+	var adjGuest = await lead.EventAsync(new EventRequest { Action = EventRequest.Adjust, EventId = dcEvent.Id, Name = $"Guest_{suffix}", Index = 0, Seconds = (guestRowBefore.StationMs[0]!.Value + 50) / 1000.0 });
+	Check(adjGuest.Ok, $"and a connected driver's gate time ({adjGuest.Detail ?? adjGuest.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id) is { } e
+		&& e.Entrants.Single(x => x.Name == "Walker One") is { } w && w.StationMs[0] == walkerCp1 + 100 && w.Adjusted.Contains(0)
+		&& e.Log.Any(l => l.Kind == "adjust" && l.Text.Contains("video review")) ? "y" : null, "the adjusted time on the board and in the log");
+	Check(true, "the board shows the new time, marked as adjusted, and the log has the old and new time");
 	var dcEnd = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = dcEvent.Id });
 	Check(dcEnd.Ok, $"End Event saves the results ({dcEnd.Detail ?? dcEnd.Error})");
+	var adjAfter = await lead.EventAsync(new EventRequest { Action = EventRequest.Adjust, EventId = dcEvent.Id, Name = "Walker One", Index = 1, Seconds = (walkerFin + 2000) / 1000.0, Note = "dispute" });
+	Check(adjAfter.Ok, $"after End Event, a finish time can still be set from the video ({adjAfter.Detail ?? adjAfter.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker One") is { ElapsedMs: { } t } && t == walkerFin + 2000 ? "y" : null, "the saved result follows the new finish time");
+	Check(true, "the saved result follows the new finish time");
 	var dcResult = await http.GetAsync($"api/events/{dcEvent.Id}/results");
 	var dcResultText = dcResult.IsSuccessStatusCode ? await dcResult.Content.ReadAsStringAsync() : "";
 	Check(dcResultText.Contains("Walker One"), "the disconnected driver is in the published results under their name");

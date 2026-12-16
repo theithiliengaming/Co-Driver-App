@@ -213,6 +213,13 @@ public sealed class EventRequest
 	/// Owner, lead or a marshal.
 	/// </summary>
 	public const string Connection = "connection";
+	/// <summary>
+	/// Video review: set when driver <see cref="Name"/> passed station <see cref="Index"/> (0-based; the last is the finish), as race clock
+	/// from their start in <see cref="Seconds"/>, with an optional reason in <see cref="Note"/>. Any driver, during or after the race.
+	/// Hand-marked drivers (disconnected, or in a transponder event) may get a station that was never marked; Co-Driver-timed drivers only
+	/// stations their gates logged. Owner, lead or a marshal; logged with the old and new time.
+	/// </summary>
+	public const string Adjust = "adjust";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
@@ -351,6 +358,11 @@ public sealed class DeskEntrant
 	public List<long?> MarkedMs { get; set; } = new();
 	/// <summary>Races disconnected: no Co-Driver; ready on their own, and race control marks their checkpoints from their voice calls.</summary>
 	public bool Disconnected { get; set; }
+	/// <summary>Every station's split from the driver's start, in ms, one per <see cref="DeskEvent.Stations"/> (null: not logged), however it was timed.</summary>
+	public List<long?> StationMs { get; set; } = new();
+	/// <summary>Stations whose time race control set by hand after video review, and who set each.</summary>
+	public List<int> Adjusted { get; set; } = new();
+	public List<string> AdjustedBy { get; set; } = new();
 }
 
 public sealed class DeskEvent

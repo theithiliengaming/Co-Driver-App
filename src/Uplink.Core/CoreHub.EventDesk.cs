@@ -321,8 +321,8 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.Connection))
-			return Fail("marshals can mark stations, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.Connection or EventRequest.Adjust))
+			return Fail("marshals can mark stations, adjust times, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
 		{
@@ -365,6 +365,13 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = MarkStation(ev, one, r.Index ?? -1, r.On != false, racer?.DisplayName ?? "?", outbound);
 				return problem == null ? Done(r.On != false ? $"{one.GivenName} marked." : $"{one.GivenName}: mark taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.Adjust:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null || one.Uuid.Length == 0) return Fail("no such driver in the race");
+				var problem = AdjustTime(ev, one, r.Index ?? -1, r.Seconds ?? 0, r.Note, racer?.DisplayName ?? "?", outbound);
+				return problem == null ? Done($"{one.GivenName}: time set to {Elapsed((long)Math.Round((r.Seconds ?? 0) * 1000))}.", ev.Id) : Fail(problem);
 			}
 			case EventRequest.Connection:
 			{
@@ -640,6 +647,58 @@ public sealed partial class CoreHub
 			entry.Uuid, by: by, data: new { gate = index + 1, of = race.Gates.Count, marked = on, splitMs, atUtc = at });
 		if (RunMessage(lobby, race, entry.Uuid) is { } run) outbound.Add(run);
 		outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+		return null;
+	}
+
+	/// <summary>
+	/// Video review: race control sets when a driver passed a station (race clock from their start). Works during the race and after
+	/// it (a finished event's stored result is updated). Logged with the old and new time, who, and why.
+	/// </summary>
+	private string? AdjustTime(RaceEvent ev, EventEntry entry, int index, double seconds, string? note, string by, List<Outbound> outbound)
+	{
+		if (ev.FirstStartUtc == null) return "the race has not started";
+		if (!double.IsFinite(seconds) || seconds <= 0 || seconds > 36000) return "give the time as race clock from their start, e.g. 4:35.0";
+		long ms = (long)Math.Round(seconds * 1000);
+		bool byHand = ev.Transponder || entry.Disconnected;
+		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+		string reason = (note ?? "").Trim();
+		if (reason.Length > 120) reason = reason[..120];
+		long? oldMs = null;
+		int stations;
+		if (lobby != null && lobby.Has(entry.Uuid) && _races.TryGetValue(lobby.GroupFor(entry.Uuid), out var race) && race.States.ContainsKey(entry.Uuid) && race.StartsUtc is { } start)
+		{
+			stations = race.Gates.Count;
+			if (byHand) { if (race.MarksOf(entry.Uuid).TryGetValue(index, out var was)) oldMs = (long)(was - start).TotalMilliseconds; }
+			else if (race.Splits.GetValueOrDefault(entry.Uuid) is { } list && index >= 0 && index < list.Count) oldMs = (long)(list[index] - start).TotalMilliseconds;
+			var problem = race.SetTime(entry.Uuid, index, start.AddMilliseconds(ms), byHand);
+			if (problem != null) return problem;
+			if (byHand && !entry.MarkedBy.ContainsKey(index)) entry.MarkedBy[index] = by;
+			if (RunMessage(lobby, race, entry.Uuid) is { } run) outbound.Add(run);
+			outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+			if (ev.Status == EventStatus.Finished) StoreEventResult(ev, lobby);
+		}
+		else
+		{
+			// The race is no longer in memory (the server restarted): change the stored result.
+			var result = ev.ResultRaceId == null ? null : _results.Find(ev.ResultRaceId);
+			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == entry.Uuid);
+			if (result == null || stored == null) return "no result to change for this driver";
+			stations = result.GateCount;
+			int at = byHand ? entry.MarkedBy.Keys.OrderBy(k => k).ToList().IndexOf(index) : index;
+			if (at < 0 || at >= stored.SplitsMs.Count) return "only stations that were logged can be changed after a restart";
+			if (at > 0 && ms <= stored.SplitsMs[at - 1]) return "that is before the station ahead of it";
+			if (at + 1 < stored.SplitsMs.Count && ms >= stored.SplitsMs[at + 1]) return "that is after the station behind it";
+			oldMs = stored.SplitsMs[at];
+			stored.SplitsMs[at] = ms;
+			if (at == stored.SplitsMs.Count - 1 && stored.Outcome == "Finished") stored.ElapsedMs = ms + stored.PenaltyMs;
+			Rank(result.Entries);
+			_results.Add(result);
+		}
+		entry.AdjustedBy[index] = by;
+		_events.Save();
+		string label = index == stations - 1 ? "FINISH" : $"CP{index + 1}";
+		LogEvent(ev, "adjust", $"{label} time {(oldMs is { } o ? Elapsed(o) : "not logged")} → {Elapsed(ms)} (video review{(reason.Length > 0 ? ": " + reason : "")}) - by {by}",
+			entry.Uuid, by: by, data: new { station = index + 1, oldMs, newMs = ms, note = reason.Length > 0 ? reason : null });
 		return null;
 	}
 
@@ -1060,8 +1119,12 @@ public sealed partial class CoreHub
 				WatchUtc = e.WatchUtc,
 				Marked = e.MarkedBy.Keys.OrderBy(k => k).ToList(),
 				MarkedBy = e.MarkedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList(),
-				Disconnected = e.Disconnected
+				Disconnected = e.Disconnected,
+				Adjusted = e.AdjustedBy.Keys.OrderBy(k => k).ToList(),
+				AdjustedBy = e.AdjustedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList()
 			};
+			bool byHand = ev.Transponder || e.Disconnected;
+			int stationCount = desk.Stations.Count;
 			var stored = result?.Entries.FirstOrDefault(x => x.Uuid == e.Uuid && e.Uuid.Length > 0);
 			if (lobby != null && row.Linked && lobby.Has(e.Uuid) && _races.TryGetValue(lobby.GroupFor(e.Uuid), out var race) && race.States.TryGetValue(e.Uuid, out var st))
 			{
@@ -1074,6 +1137,10 @@ public sealed partial class CoreHub
 				var start = race.StartsUtc;
 				var marks = race.MarksOf(e.Uuid);
 				row.MarkedMs = row.Marked.Select(k => marks.TryGetValue(k, out var markedAt) && start is { } m0 ? (long?)(long)(markedAt - m0).TotalMilliseconds : null).ToList();
+				row.StationMs = Enumerable.Range(0, stationCount).Select(k =>
+					start is not { } t0 ? null
+					: byHand ? (marks.TryGetValue(k, out var mk) ? (long?)(long)(mk - t0).TotalMilliseconds : null)
+					: splits is { } sp && k < sp.Count ? (long?)(long)(sp[k] - t0).TotalMilliseconds : null).ToList();
 				var clock = race.ClockUtc(Now);
 				row.ElapsedMs = start is { } s0 && clock > s0 && race.Phase == RacePhase.Running && st == RacerRaceState.Racing ? (long)(clock - s0).TotalMilliseconds
 					: splits is { Count: > 0 } && start is { } s1 && st == RacerRaceState.Finished ? (long)(splits[^1] - s1).TotalMilliseconds : null;
@@ -1091,6 +1158,11 @@ public sealed partial class CoreHub
 				row.ElapsedMs = stored.ElapsedMs is { } ms ? ms - stored.PenaltyMs : null;
 				// Marked stations' splits are the stored splits, in course order.
 				if (stored.SplitsMs.Count == row.Marked.Count) row.MarkedMs = stored.SplitsMs.Select(x => (long?)x).ToList();
+				row.StationMs = Enumerable.Range(0, stationCount).Select(k =>
+				{
+					int at = byHand ? row.Marked.IndexOf(k) : k;
+					return at >= 0 && at < stored.SplitsMs.Count ? (long?)stored.SplitsMs[at] : null;
+				}).ToList();
 			}
 			desk.Entrants.Add(row);
 		}

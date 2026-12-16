@@ -63,6 +63,8 @@ public sealed class EventEntry
 	/// anyone else; they are ready on their own and race control marks their checkpoints from their voice calls.
 	/// </summary>
 	public bool Disconnected { get; set; }
+	/// <summary>Stations whose time race control set after video review → who set it.</summary>
+	public Dictionary<int, string> AdjustedBy { get; set; } = new();
 }
 
 /// <summary>An Interstellar eSports event: one timed stage on one track.</summary>

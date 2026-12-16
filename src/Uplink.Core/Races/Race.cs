@@ -312,6 +312,36 @@ public sealed class Race(string groupId, string lobbyId)
 		return null;
 	}
 
+	/// <summary>
+	/// Video review: race control sets when a racer passed station <paramref name="index"/>. Hand-marked racers (<paramref name="byHand"/>):
+	/// their mark, made if it was never marked. Gate-timed racers: a split their gates already logged. The time must fall after their
+	/// start and between the stations either side of it.
+	/// </summary>
+	public string? SetTime(string uuid, int index, DateTime atUtc, bool byHand)
+	{
+		if (Phase != RacePhase.Running && Phase != RacePhase.Ended) return "the race has not started";
+		if (Gates.Count == 0 || index < 0 || index >= Gates.Count) return "no such station";
+		if (!_states.TryGetValue(uuid, out var state)) return "not in this race";
+		if (StartsUtc is not { } start || atUtc <= start) return "the time must be after their start";
+		if (byHand)
+		{
+			if (!_marks.TryGetValue(uuid, out var marks)) _marks[uuid] = marks = new SortedDictionary<int, DateTime>();
+			if (!marks.ContainsKey(index) && state is not (RacerRaceState.Racing or RacerRaceState.Finished)) return "add a missing station only for a driver on the course or finished";
+			if (marks.Where(m => m.Key < index).Select(m => (DateTime?)m.Value).Max() is { } before && atUtc <= before) return "that is before the station ahead of it";
+			if (marks.Where(m => m.Key > index).Select(m => (DateTime?)m.Value).Min() is { } after && atUtc >= after) return "that is after the station behind it";
+			marks[index] = atUtc;
+			_splits[uuid] = marks.Values.ToList();
+			_nextGate[uuid] = marks.Keys.Max() + 1;
+			if (marks.ContainsKey(Gates.Count - 1) && state == RacerRaceState.Racing) _states[uuid] = RacerRaceState.Finished;
+			return null;
+		}
+		if (!_splits.TryGetValue(uuid, out var splits) || index >= splits.Count) return "their Co-Driver did not log that station - only logged times can be changed";
+		if (index > 0 && atUtc <= splits[index - 1]) return "that is before the station ahead of it";
+		if (index + 1 < splits.Count && atUtc >= splits[index + 1]) return "that is after the station behind it";
+		splits[index] = atUtc;
+		return null;
+	}
+
 	/// <summary>Transponder events: the stations a marshal has marked for this racer, and when.</summary>
 	public IReadOnlyDictionary<int, DateTime> MarksOf(string uuid) => _marks.TryGetValue(uuid, out var m) ? m : new SortedDictionary<int, DateTime>();
 

@@ -424,8 +424,14 @@ public sealed partial class EventDeskView : UserControl
 		{
 			if (Chosen() is { } n) await Confirm($"Mark {n} as did not finish?", new EventRequest { Action = EventRequest.Dnf, EventId = e.Id, Name = n });
 		};
+		Button adjust = new Button { Content = "Adjust times…" };
+		ToolTip.SetTip(adjust, "Video review: set when this driver passed a checkpoint, to match their recording.");
+		adjust.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (Chosen() is { } n && linked.FirstOrDefault(x => x.Name == n) is { } driver) await AdjustTimes(e, driver);
+		};
 		StackPanel box = Section("RULINGS");
-		box.Children.Add(Row(Label("Driver"), who, Note("seconds"), seconds, penalty, dnf));
+		box.Children.Add(Row(Label("Driver"), who, Note("seconds"), seconds, penalty, dnf, adjust));
 		return box;
 	}
 
@@ -940,12 +946,14 @@ public sealed partial class EventDeskView : UserControl
 
 	private static TextBlock Note(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
 
-	private static StackPanel Row(params Control[] items)
+	/// <summary>Controls side by side; they wrap onto the next line rather than run off the window's edge.</summary>
+	private static WrapPanel Row(params Control[] items)
 	{
-		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control c in items)
 		{
 			c.VerticalAlignment = VerticalAlignment.Center;
+			c.Margin = new Thickness(c.Margin.Left, c.Margin.Top, c.Margin.Right + 8.0, c.Margin.Bottom + 2.0);
 			row.Children.Add(c);
 		}
 		return row;
@@ -987,6 +995,7 @@ public sealed class EventsWindow : Window
 		Width = 860.0;
 		Height = 760.0;
 		MinWidth = 700.0;
+		WindowMemory.FitToScreen(this);
 		Content = _view = new EventDeskView(source, select);
 	}
 
