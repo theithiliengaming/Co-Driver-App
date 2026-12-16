@@ -54,6 +54,33 @@ public sealed partial class EventDeskView
 		("finished", "Only finished")
 	};
 
+	// ───────────────────────── Rally Cards deck (racer side)
+
+	/// <summary>RALLY CARDS DECK: which of their decks the driver uses (race control sees its name only). Locked once ready.</summary>
+	private Control DeckPicker(LinkedEvent l)
+	{
+		StackPanel box = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
+		box.Children.Add(new TextBlock { Text = "RALLY CARDS DECK", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		ComboBox decks = new ComboBox { MinWidth = 260.0, IsEnabled = !l.Ready, PlaceholderText = "No deck" };
+		decks.Items.Add(new ComboBoxItem { Content = "No deck", Tag = "" });
+		foreach (RallyCards.RallyDeck d in RallyCards.RallyDeckStore.List()) decks.Items.Add(new ComboBoxItem { Content = $"{d.Name} · {d.Cards.Count} cards", Tag = d.Id });
+		string? current = RallyCards.RallyCardsSettings.Current.DeckId;
+		int at = 0;
+		for (int i = 1; i < decks.Items.Count; i++) if ((decks.Items[i] as ComboBoxItem)?.Tag as string == current && l.DeckName != null) at = i;
+		decks.SelectedIndex = at;
+		decks.SelectionChanged += async (object? _, SelectionChangedEventArgs _) =>
+		{
+			string id = (decks.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+			RallyCards.RallyDeck? deck = id.Length == 0 ? null : RallyCards.RallyDeckStore.Find(id);
+			if (deck != null) RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { DeckId = deck.Id, Card = 0, WindowShown = true });
+			await Ask(new EventRequest { Action = EventRequest.Deck, EventId = l.EventId, Name = deck?.Name ?? "" });
+		};
+		box.Children.Add(decks);
+		box.Children.Add(Note(l.Ready ? $"Locked while you are ready: {l.DeckName ?? "no deck"}. Flip cards with the Rally Cards keys."
+			: "Pick the deck you'll flip through in the Rally Cards window. Race control sees its name, not your cards. It locks when you mark ready. Make decks under Routes ▸ Rally Cards."));
+		return box;
+	}
+
 	// ───────────────────────── a driver's status report (racer side)
 
 	/// <summary>REPORT STATUS: stuck, destroyed, repairing... logged with the race time and where they are. Race control rules on it.</summary>
@@ -447,7 +474,9 @@ public sealed partial class EventDeskView
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Disconnected ? Accent : x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(dot, x.Disconnected ? "disconnected: no Co-Driver - timed from their voice calls" : x.Online ? "linked, online" : x.Linked ? "linked, Co-Driver not connected" : "not linked yet");
 			who.Children.Add(dot);
-			who.Children.Add(new TextBlock { Text = x.Name, FontSize = 15.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
+			TextBlock nameText = new TextBlock { Text = x.Name, FontSize = 15.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 };
+			if (x.DeckName != null) ToolTip.SetTip(nameText, "Rally Cards deck: " + x.DeckName);
+			who.Children.Add(x.DeckName == null ? nameText : new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center, Children = { nameText, new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 } } });
 			Place(g, who, 1);
 			Place(g, TimedByCell(e, x), 2);
 			if (x.Disconnected) g.Background = DisconnectedRow;

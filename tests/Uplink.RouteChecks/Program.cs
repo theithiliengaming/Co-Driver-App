@@ -838,6 +838,30 @@ Console.WriteLine("== race panel on the HUD");
 	Check(Uplink.Panel.RacePanel.For(held, rp0, DateTime.MinValue)!.Big == "HOLD", "hold: a driver waiting to start sees HOLD");
 }
 
+Console.WriteLine("== Rally Cards decks (v1.1)");
+{
+	var deck = new Uplink.Panel.RallyCards.RallyDeck { Name = "  Stage 1\u0007 notes  ", Cards =
+	{
+		new Uplink.Panel.RallyCards.RallyCard { Items =
+		{
+			new Uplink.Panel.RallyCards.CardItem { Kind = "pen", Color = "red", Points = { 1, 2, 3, double.NaN, 5 }, Width = 900 },
+			new Uplink.Panel.RallyCards.CardItem { Kind = "icon", IconId = "rocket-launcher", X = 99999 },
+			new Uplink.Panel.RallyCards.CardItem { Kind = "script", Words = "x" },
+			new Uplink.Panel.RallyCards.CardItem { Kind = "text", Words = new string('a', 1000), Size = "XXL", Color = "#00ff7f" }
+		} }
+	} };
+	Uplink.Panel.RallyCards.RallyDeckStore.Clean(deck);
+	var items = deck.Cards[0].Items;
+	Check(deck.Name == "Stage 1 notes", $"deck names are trimmed and cleaned ({deck.Name})");
+	Check(items.Count == 3, "unknown item kinds are dropped from shared decks");
+	Check(items[0].Color == "#111111" && items[0].Points.Count == 4 && items[0].Points[3] == -200 && items[0].Width == 120, "bad colours, odd or non-numbers and huge widths are fixed");
+	Check(items[1].IconId == Uplink.Panel.RallyCards.RallyIcons.All[0].Id && items[1].X == 1200, "unknown icons and positions off the card are fixed");
+	Check(items[2].Words!.Length == Uplink.Panel.RallyCards.RallyDeckStore.MaxWords && items[2].Size == "L" && items[2].Color == "#00FF7F", "text is capped; sizes and colours kept sane");
+	var (bad, deckProblem) = Uplink.Panel.RallyCards.RallyDeckStore.Import(System.Text.Encoding.UTF8.GetBytes("{\"not\":\"a deck\""));
+	Check(bad == null && deckProblem != null, $"a file that isn't a deck is refused ({deckProblem})");
+	Check(Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).Distinct().Count() == Uplink.Panel.RallyCards.RallyIcons.All.Count && Uplink.Panel.RallyCards.RallyIcons.All.Count >= 26, "26 built-in icons with unique ids");
+}
+
 Console.WriteLine("== connecting to the server (v1.1)");
 {
 	Check(Uplink.Panel.ConnectPolicy.AtStartup(modeUsesServer: false, hasLogin: true, hasStaffKey: true), "staff with a saved key connect at startup on a Navigate / Race-the-clock install");

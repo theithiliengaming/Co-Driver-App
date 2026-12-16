@@ -197,6 +197,11 @@ public sealed partial class CoreHub
 				var watchProblem = WatchReport(uuid, r.EventId, r.On == true, r.Watching != false);
 				return watchProblem != null ? Fail(watchProblem) : Done("noted");
 			}
+			case EventRequest.Deck:
+			{
+				var deckProblem = SetDeck(uuid, r.EventId, r.Name);
+				return deckProblem != null ? Fail(deckProblem) : Done(string.IsNullOrWhiteSpace(r.Name) ? "no deck" : "deck noted");
+			}
 			case EventRequest.Report:
 			{
 				var (error, logged) = ReportStatus(uuid, r.EventId, r.Status, r.Note);
@@ -571,6 +576,7 @@ public sealed partial class CoreHub
 		if (r.PartyMarkers is { } party) ev.PartyMarkers = party;
 		if (r.BroadcastDelaySeconds is { } delay) ev.BroadcastDelaySeconds = Math.Clamp(delay, 0, 600);
 		if (r.EventMode is { } mode) ev.Mode = mode == EventModes.Transponder ? EventModes.Transponder : EventModes.Full;
+		if (r.RallyCards is { } cards) ev.RallyCards = cards;
 		if (r.PenaltyTypes is { } types)
 		{
 			var cleanTypes = types.Where(t => t != null && t.Seconds > 0).Take(6)
@@ -731,6 +737,25 @@ public sealed partial class CoreHub
 		entry.Watching = watching;
 		entry.WatchUtc = Now;
 		if (SetLight(ev, entry, WatchLights.Of(displayInfo, watching, Now, Now))) _events.Save();
+		return null;
+	}
+
+	/// <summary>A driver names the Rally Cards deck they use (race control sees the name, never the cards). Locked once they are ready.</summary>
+	private string? SetDeck(string uuid, string? eventId, string? name)
+	{
+		var ev = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Status != EventStatus.Finished && (eventId == null || e.Id == eventId))
+			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
+		if (ev == null) return "not linked to that event";
+		if (!ev.RallyCards) return "Rally Cards are not allowed in this event";
+		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
+		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+		if (lobby != null && lobby.Has(uuid) && _races.TryGetValue(lobby.GroupFor(uuid), out var race) && race.States.TryGetValue(uuid, out var st) && st != RacerRaceState.Entered)
+			return "your deck is locked once you are ready";
+		string? clean = string.IsNullOrWhiteSpace(name) ? null : new string(name.Trim().Where(c => !char.IsControl(c)).Take(60).ToArray());
+		if (entry.DeckName == clean) return null;
+		entry.DeckName = clean;
+		_events.Save();
+		LogEvent(ev, "deck", clean == null ? "no Rally Cards deck" : $"Rally Cards deck: {clean}", uuid, by: EntryName(ev, uuid));
 		return null;
 	}
 
@@ -1101,6 +1126,9 @@ public sealed partial class CoreHub
 					Report = entry.Report,
 					ReportUtc = entry.ReportUtc,
 					Mode = ev.Mode,
+					RallyCards = ev.RallyCards,
+					DeckName = entry.DeckName,
+					Ready = lobby != null && lobby.Has(uuid) && _races.TryGetValue(lobby.GroupFor(uuid), out var myRace) && myRace.States.TryGetValue(uuid, out var mySt) && mySt != RacerRaceState.Entered,
 					PushUrl = entry.StreamId != null && ev.VdoPassword != null ? StreamLinks.Push(entry.StreamId, ev.VdoPassword, entry.GivenName ?? entry.RsiHandle) : null
 				});
 			}
@@ -1161,7 +1189,8 @@ public sealed partial class CoreHub
 			Paused = ev.Paused,
 			PausedUtc = ev.PausedUtc,
 			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null,
-			Mode = ev.Mode
+			Mode = ev.Mode,
+			RallyCards = ev.RallyCards
 		};
 		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)
 			desk.Stations = anyRace.Gates.Select((g, k) => k == anyRace.Gates.Count - 1 ? "Finish" : (g.Name.StartsWith("CP", StringComparison.OrdinalIgnoreCase) ? g.Name : $"CP{k + 1}" + (string.IsNullOrWhiteSpace(g.Name) ? "" : " · " + g.Name))).ToList();
@@ -1197,6 +1226,7 @@ public sealed partial class CoreHub
 				Marked = e.MarkedBy.Keys.OrderBy(k => k).ToList(),
 				MarkedBy = e.MarkedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList(),
 				Disconnected = e.Disconnected,
+				DeckName = e.DeckName,
 				Adjusted = e.AdjustedBy.Keys.OrderBy(k => k).ToList(),
 				AdjustedBy = e.AdjustedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList()
 			};

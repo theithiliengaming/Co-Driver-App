@@ -190,7 +190,7 @@ public sealed partial class EventDeskView : UserControl
 			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
 			s.Append(';');
 		}
-		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(';');
+		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(l.Ready).Append(l.DeckName).Append(l.RallyCards).Append(';');
 		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
 		s.Append(d.IsOwner).Append(d.HasOwner);
 		foreach (DeskKey k in d.Keys) s.Append(k.Id).Append(k.Revoked).Append(k.UsedBy).Append(k.Expired);
@@ -274,6 +274,7 @@ public sealed partial class EventDeskView : UserControl
 			});
 			inner.Children.Add(Row(ready, Note("Be at the start (or on your way) - the coordinator sees you ready.")));
 		}
+		if (l.RallyCards && l.Phase is not EventPhases.Finished) inner.Children.Add(DeckPicker(l));
 		if (l.Phase == EventPhases.Started) inner.Children.Add(ReportBox(l));
 		card.Child = inner;
 		return card;
@@ -483,6 +484,8 @@ public sealed partial class EventDeskView : UserControl
 		timing.Items.Add(new ComboBoxItem { Content = "Transponder - marshals mark the stations", Tag = EventModes.Transponder });
 		timing.SelectedIndex = e?.Mode == EventModes.Transponder ? 1 : 0;
 		box.Children.Add(Row(Label("Timing"), timing));
+		CheckBox rallyCards = new CheckBox { Content = "Rally Cards allowed (drivers' own hand-made pace-note cards; no live data)", IsChecked = e?.RallyCards ?? true, IsEnabled = !listOnly };
+		box.Children.Add(rallyCards);
 		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
@@ -733,6 +736,7 @@ public sealed partial class EventDeskView : UserControl
 				Names = list,
 				Format = (format.SelectedItem as ComboBoxItem)?.Tag as string,
 				EventMode = listOnly ? null : (timing.SelectedItem as ComboBoxItem)?.Tag as string,
+				RallyCards = listOnly ? null : rallyCards.IsChecked == true,
 				GapSeconds = (int)(gap.Value ?? 60),
 				CountdownSeconds = (int)(countdown.Value ?? 30),
 				SeeEachOther = see.IsChecked == true,

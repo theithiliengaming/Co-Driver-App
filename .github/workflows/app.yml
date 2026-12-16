@@ -399,7 +399,8 @@ jobs:
             @('RCNO', @('--page','racecontrol','--page-demo-restricted')),
             @('ACCT', @('--page','account')),
             @('SETT', @('--page','settings')),
-            @('SETSRV', @('--page','settings','server'))
+            @('SETSRV', @('--page','settings','server')),
+            @('RALLY', @('--page','routes','rallycards'))
           )
           foreach ($pg in $pages) {
             $name = $pg[0]
