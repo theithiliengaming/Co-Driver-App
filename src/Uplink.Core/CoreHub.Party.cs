@@ -479,7 +479,7 @@ public sealed partial class CoreHub
 	}
 
 	/// <summary>A party race changed: the race panel of everyone in it, and the party's own view.</summary>
-	private void PartyRaceChanged(Lobby party, Race race, List<Outbound> outbound)
+	private void PartyRaceChanged(Lobby party, Uplink.Core.Races.Race race, List<Outbound> outbound)
 	{
 		outbound.Add(RaceStateMessage(party, race));
 		foreach (var who in race.Field) if (RunMessage(party, race, who) is { } run) outbound.Add(run);

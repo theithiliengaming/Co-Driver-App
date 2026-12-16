@@ -1362,7 +1362,7 @@ public sealed partial class CoreHub
 	/// <summary>Raised for each new support request (the Discord notifier posts it to the staff channel).</summary>
 	public event Action<SupportTicket>? SupportRequested;
 
-	private EventReply SupportIn(Racer racer, EventRequest r, List<Outbound> outbound)
+	private EventReply SupportIn(Uplink.Core.Racers.Racer racer, EventRequest r, List<Outbound> outbound)
 	{
 		var message = new string((r.Note ?? "").Where(c => c == '\n' || !char.IsControl(c)).ToArray()).Trim();
 		if (message.Length < 10) return new EventReply { Ok = false, Error = "say a little more about what happened (at least 10 characters)" };
