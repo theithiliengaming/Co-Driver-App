@@ -153,7 +153,10 @@ public sealed partial class CoreHub
 				splits = stored.SplitsMs.Select(ms => s0.AddMilliseconds(ms)).ToList();
 				state = stored.Outcome;
 			}
-			checks.Add(EventVerify.Check(entry.GivenName ?? entry.RsiHandle, state, gates, course, splits, start, _files.ReadTrail(ev.Id, entry.Uuid)));
+			var check = EventVerify.Check(entry.GivenName ?? entry.RsiHandle, state, gates, course, splits, start, _files.ReadTrail(ev.Id, entry.Uuid));
+			if (entry.Disconnected)
+				check.Notes.Insert(0, "Disconnected: no Co-Driver, so no trail. The splits are race control's marks from the driver's voice calls - compare them with the driver's recording if anything looks off.");
+			checks.Add(check);
 		}
 		return checks;
 	}

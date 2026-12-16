@@ -699,6 +699,12 @@ public sealed partial class CoreHub
 			var race = RaceOf(lobby.GroupFor(who), lobby.Id);
 			race.Ready(who, race.Generation, true);
 		}
+		// Disconnected drivers have no app to confirm with: they are ready, and go on their start (race control calls it in voice).
+		foreach (var dc in startList.Where(e => e.Disconnected))
+		{
+			var race = RaceOf(lobby.GroupFor(dc.Uuid), lobby.Id);
+			race.Ready(dc.Uuid, race.Generation, true);
+		}
 		ev.Status = EventStatus.Live;
 		ev.FirstStartUtc = null;
 		ev.Stopped = false;
@@ -869,6 +875,12 @@ public sealed partial class CoreHub
 			var entry = Entry(race, e.Uuid, race.StartsUtc ?? ev.FirstStartUtc ?? Now, e.PenaltyMs, e.PenaltyReason);
 			entry.StartOrder = e.StartOrder;
 			entry.DiscordHandle = e.DiscordHandle;
+			if (e.Disconnected || _racers.Find(e.Uuid) == null)
+			{
+				// No account behind it (a disconnected driver): the name on the list.
+				entry.RsiHandle = e.GivenName ?? e.RsiHandle;
+				entry.DisplayName = e.GivenName ?? e.DisplayName;
+			}
 			entries.Add(entry);
 		}
 		Rank(entries);
@@ -1166,6 +1178,9 @@ public sealed partial class CoreHub
 
 	private void Send(IReadOnlyList<Outbound> outbound)
 	{
+		// Nothing goes to a disconnected driver's stand-in: there is no app behind it.
+		if (outbound.Any(o => o.Topic.StartsWith("racer/" + StandInPrefix, StringComparison.Ordinal)))
+			outbound = outbound.Where(o => !o.Topic.StartsWith("racer/" + StandInPrefix, StringComparison.Ordinal)).ToList();
 		if (outbound.Count == 0 || Deliver == null) return;
 		_ = Deliver(outbound).ContinueWith(t => _log.LogError(t.Exception, "delivery failed"), TaskContinuationOptions.OnlyOnFaulted);
 	}

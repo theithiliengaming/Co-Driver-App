@@ -207,6 +207,12 @@ public sealed class EventRequest
 	public const string Mark = "mark";
 	/// <summary>Transponder events: the driver's Co-Driver reports whether r_DisplayInfo is showing over the game (<see cref="On"/>) and whether it is watching (<see cref="Watching"/>).</summary>
 	public const string Watch = "watch";
+	/// <summary>
+	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
+	/// they are ready on their own, and race control marks their checkpoints from their voice calls. False: connected (they link with the key).
+	/// Owner, lead or a marshal.
+	/// </summary>
+	public const string Connection = "connection";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
@@ -242,6 +248,8 @@ public sealed class EventRequest
 	public int? Count { get; set; }
 	/// <summary>Save: each driver's VDO.Ninja stream id, in the same order as <see cref="Names"/> (empty: keep or make one).</summary>
 	public List<string?>? StreamIds { get; set; }
+	/// <summary>Save: whether each driver races disconnected (no Co-Driver, marked from voice calls), in the same order as <see cref="Names"/> (null: keep each as it was).</summary>
+	public List<bool>? Disconnected { get; set; }
 
 	/// <summary>Report: which status (<see cref="RacerStatuses"/>) and an optional short note.</summary>
 	public string? Status { get; set; }
@@ -339,6 +347,10 @@ public sealed class DeskEntrant
 	/// <summary>Transponder events: which stations (0-based; the last is the finish) a marshal has marked, and who marked each.</summary>
 	public List<int> Marked { get; set; } = new();
 	public List<string> MarkedBy { get; set; } = new();
+	/// <summary>Each marked station's split from the driver's start, in ms (same order as <see cref="Marked"/>; null if not known).</summary>
+	public List<long?> MarkedMs { get; set; } = new();
+	/// <summary>Races disconnected: no Co-Driver; ready on their own, and race control marks their checkpoints from their voice calls.</summary>
+	public bool Disconnected { get; set; }
 }
 
 public sealed class DeskEvent
@@ -374,7 +386,7 @@ public sealed class DeskEvent
 	/// <summary>The event's penalty types; each is a column on the board.</summary>
 	/// <summary>"full" or "transponder" (<see cref="EventModes"/>).</summary>
 	public string Mode { get; set; } = EventModes.Full;
-	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through.</summary>
+	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
 	public List<PenaltyType> PenaltyTypes { get; set; } = new();
 	/// <summary>Paused: "hold" or "freeze"; null when running normally.</summary>

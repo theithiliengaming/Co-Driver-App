@@ -674,6 +674,65 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var tpEnd = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = tpEvent.Id });
 	Check(tpEnd.Ok, $"End Event saves the transponder results ({tpEnd.Detail ?? tpEnd.Error})");
 
+	// Disconnected drivers: no Co-Driver at all. They are ready on their own and race control ticks their checkpoints from voice calls.
+	var dcSaved = await lead.EventAsync(new EventRequest
+	{
+		Action = EventRequest.Save, Name = "Voice Rally " + suffix, Format = EventFormats.Staggered, GapSeconds = 5, CountdownSeconds = 5,
+		Names = [$"Guest_{suffix}", "Walker One", "Walker Two"], Disconnected = [false, true, false], Course = deskCourse
+	});
+	Check(dcSaved.Ok, $"an event with a disconnected driver is made ({dcSaved.Error ?? "ok"})");
+	var dcEvent = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == dcSaved.EventId) is { Entrants.Count: 3 } e ? e : null, "the voice-call event on the desk");
+	Check(dcEvent.Entrants.Single(x => x.Name == "Walker One").Disconnected && !dcEvent.Entrants.Single(x => x.Name == "Walker Two").Disconnected,
+		"the board shows who races disconnected");
+	Check(dcEvent.Stations.SequenceEqual(new[] { "CP1 · Flats", "Finish" }), $"the checkpoints are laid out before the ready check ({string.Join(", ", dcEvent.Stations)})");
+	var dcOff = await lead.EventAsync(new EventRequest { Action = EventRequest.Connection, EventId = dcEvent.Id, Name = "walker two", On = true });
+	Check(dcOff.Ok, $"race control switches a driver to disconnected before the start ({dcOff.Detail ?? dcOff.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker Two").Disconnected ? "y" : null, "Walker Two disconnected");
+	var dcOn = await lead.EventAsync(new EventRequest { Action = EventRequest.Connection, EventId = dcEvent.Id, Name = "Walker Two", On = false });
+	Check(dcOn.Ok, $"and back to connected ({dcOn.Detail ?? dcOn.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker Two") is { Disconnected: false, Linked: false } ? "y" : null, "Walker Two connected, not linked");
+	var dcLinkRefused = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = dcEvent.Key, Name = "Walker One" });
+	Check(!dcLinkRefused.Ok && dcLinkRefused.Error?.Contains("disconnected") == true, $"nobody links as a disconnected driver ({dcLinkRefused.Error})");
+	var dcLinked = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = dcEvent.Key, Name = $"Guest_{suffix}" });
+	Check(dcLinked.Ok, $"the connected driver links ({dcLinked.Detail ?? dcLinked.Error})");
+	var dcReadyCheck = await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = dcEvent.Id });
+	Check(dcReadyCheck.Ok, $"ready check ({dcReadyCheck.Detail ?? dcReadyCheck.Error})");
+	await Eventually(() => guest.Membership?.EventMatch == dcEvent.Name && guest.Race?.Phase == RacePhase.Preparing ? "y" : null, "the connected driver's app switches to the event");
+	await guest.ConfirmReadyAsync(true);
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id) is { Phase: EventPhases.ReadyCheck } e
+		&& e.Entrants.Single(x => x.Name == "Walker One").State == "Ready" && e.Entrants.Single(x => x.Name == $"Guest_{suffix}").State == "Ready" ? "y" : null, "both ready");
+	Check(true, "the disconnected driver is ready without an app");
+	var dcOffLate = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = dcEvent.Id, Name = "Walker One", Index = 0 });
+	Check(!dcOffLate.Ok, $"no ticks before the start ({dcOffLate.Error})");
+	var dcStart = await lead.EventAsync(new EventRequest { Action = EventRequest.Start, EventId = dcEvent.Id });
+	Check(dcStart.Ok, $"Start ({dcStart.Detail ?? dcStart.Error})");
+	var dcSwitchLate = await lead.EventAsync(new EventRequest { Action = EventRequest.Connection, EventId = dcEvent.Id, Name = "Walker One", On = false });
+	Check(!dcSwitchLate.Ok, $"who races disconnected is fixed once the race starts ({dcSwitchLate.Error})");
+	await Eventually(() => guest.Race is { Phase: RacePhase.Running } ? "y" : null, "the connected driver starts", 15);
+	await DeskFly(guest);
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id).Entrants.Single(x => x.Name == "Walker One") is { State: "Racing" } ? "y" : null, "the disconnected driver goes on their start", 25);
+	var dcSelf = await guest.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = dcEvent.Id, Name = "Walker One", Index = 0 });
+	Check(!dcSelf.Ok, $"a driver cannot tick someone's checkpoint ({dcSelf.Error})");
+	var dcConnectedTick = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = dcEvent.Id, Name = $"Guest_{suffix}", Index = 0 });
+	Check(!dcConnectedTick.Ok, $"a connected driver in a Co-Driver-timed event is not ticked by hand ({dcConnectedTick.Error})");
+	var dcCp = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = dcEvent.Id, Name = "Walker One", Index = 0 });
+	Check(dcCp.Ok, $"\"Walker One, checkpoint one\": race control ticks CP1 ({dcCp.Detail ?? dcCp.Error})");
+	await Task.Delay(300);
+	var dcFin = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = dcEvent.Id, Name = "Walker One", Index = 1 });
+	Check(dcFin.Ok, $"and the finish ({dcFin.Detail ?? dcFin.Error})");
+	var dcStopped = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == dcEvent.Id) is { Phase: EventPhases.Stopped } e
+		&& e.Entrants.Single(x => x.Name == "Walker One") is { State: "Finished", Gates: 2 } ? e : null, "the event stops after both drivers", 20);
+	var walker = dcStopped.Entrants.Single(x => x.Name == "Walker One");
+	Check(walker.ElapsedMs > 0 && walker.MarkedMs.Count == 2 && walker.MarkedMs[1] == walker.ElapsedMs && walker.MarkedMs[0] < walker.MarkedMs[1],
+		$"the ticks are the splits; the finish tick is their time ({string.Join(", ", walker.MarkedMs)} ms)");
+	Check(dcStopped.Entrants.Single(x => x.Name == $"Guest_{suffix}") is { State: "Finished", Gates: 2 }, "the connected driver is still timed by Co-Driver's gates");
+	Check(dcStopped.Log.Any(l => l.Kind == "connection" && l.Text.Contains("Walker Two")), "switching drivers is in the event log");
+	var dcEnd = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = dcEvent.Id });
+	Check(dcEnd.Ok, $"End Event saves the results ({dcEnd.Detail ?? dcEnd.Error})");
+	var dcResult = await http.GetAsync($"api/events/{dcEvent.Id}/results");
+	var dcResultText = dcResult.IsSuccessStatusCode ? await dcResult.Content.ReadAsStringAsync() : "";
+	Check(dcResultText.Contains("Walker One"), "the disconnected driver is in the published results under their name");
+
 	var deskTheirs = await guest.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = deskEvent.Id });
 	Check(!deskTheirs.Ok, $"a driver cannot delete the event ({deskTheirs.Error})");
 	var deskOwn = await lead.EventAsync(new EventRequest { Action = EventRequest.TakeOwnership });

@@ -30,6 +30,8 @@ public sealed partial class EventDeskView
 	private string _sort = "order";
 	/// <summary>Transponder events: the station this marshal is at (-1: none, marks off).</summary>
 	private int _station = -1;
+	/// <summary>Disconnected drivers: a box per checkpoint, ticked as each driver calls it in voice (rebuilt with the table).</summary>
+	private readonly StackPanel _voiceGrid = new StackPanel { Spacing = 0.0 };
 
 	private static readonly (string Id, string Text)[] Sorts =
 	{
@@ -135,6 +137,8 @@ public sealed partial class EventDeskView
 			VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
 			Content = new StackPanel { MinWidth = TableWidth(e), Children = { TableHeader(e), _table } }
 		});
+		if (_voiceGrid.Parent is Avalonia.Controls.Panel previousGrid) previousGrid.Children.Remove(_voiceGrid);
+		box.Children.Add(_voiceGrid);
 		if (marshal) box.Children.Add(Note($"You are a marshal on this event (run by {e.Coordinator}): set penalties and DNFs, check and verify results, unlink drivers and download files. The coordinator runs the start."));
 		if (e.Phase is EventPhases.Started or EventPhases.Stopped or EventPhases.Finished) box.Children.Add(RulingTools(e));
 		if (!marshal) box.Children.Add(MarshalsSection(e));
@@ -365,19 +369,19 @@ public sealed partial class EventDeskView
 
 	// ───────────────────────── the drivers
 
-	private static string ColumnsFor(DeskEvent e) => "40,190,170,56,60,150,110," + string.Concat(Enumerable.Repeat("104,", e.PenaltyTypes.Count)) + "150";
+	private static string ColumnsFor(DeskEvent e) => "40,190,104,170,56,60,150,110," + string.Concat(Enumerable.Repeat("104,", e.PenaltyTypes.Count)) + "150";
 
-	private static double TableWidth(DeskEvent e) => 40 + 190 + 170 + 56 + 60 + 150 + 110 + 104 * e.PenaltyTypes.Count + 150;
+	private static double TableWidth(DeskEvent e) => 40 + 190 + 104 + 170 + 56 + 60 + 150 + 110 + 104 * e.PenaltyTypes.Count + 150;
 
 	private static Control TableHeader(DeskEvent e)
 	{
 		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(ColumnsFor(e)), Margin = new Thickness(0.0, 4.0, 0.0, 4.0) };
-		List<string> heads = new List<string> { "#", "DRIVER/NAME", "STATUS", "POS.", "GATES", "START", "TIME" };
+		List<string> heads = new List<string> { "#", "DRIVER/NAME", "TIMED BY", "STATUS", "POS.", "GATES", "START", "TIME" };
 		heads.AddRange(e.PenaltyTypes.Select(t => $"{t.Name} {t.Seconds}s"));
 		heads.Add("VERIFY");
 		for (int i = 0; i < heads.Count; i++)
 			Place(g, new TextBlock { Text = heads[i].ToUpperInvariant(), FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = White, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis }, i);
-		ToolTip.SetTip(g, "Penalties: each press adds or takes off one of that penalty type for that driver.");
+		ToolTip.SetTip(g, "Timed by: Co-Driver (the driver links), or voice calls (disconnected: no app; tick their checkpoints below). Penalties: each press adds or takes off one of that penalty type for that driver.");
 		return g;
 	}
 
@@ -410,7 +414,7 @@ public sealed partial class EventDeskView
 		if (_clockNow.Parent != null) _clockNow.Text = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 		if (_clockSince.Parent != null) _clockSince.Text = e.FirstStartUtc is { } first && now > first && e.Phase != EventPhases.Finished ? Since(now - first) : "--:--:--";
 		bool timed = e.Phase is EventPhases.Started or EventPhases.Stopped or EventPhases.Finished;
-		int columns = 8 + e.PenaltyTypes.Count;
+		int columns = 9 + e.PenaltyTypes.Count;
 		foreach (DeskEntrant x in Sorted(e))
 		{
 			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(ColumnsFor(e)), MinHeight = 40.0 };
@@ -422,15 +426,16 @@ public sealed partial class EventDeskView
 			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture), White, bold: true, size: 15.0), 0);
 
 			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7.0, VerticalAlignment = VerticalAlignment.Center };
-			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
-			ToolTip.SetTip(dot, x.Online ? "linked, online" : x.Linked ? "linked, Co-Driver not connected" : "not linked yet");
+			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Disconnected ? Accent : x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
+			ToolTip.SetTip(dot, x.Disconnected ? "disconnected: no Co-Driver - timed from their voice calls" : x.Online ? "linked, online" : x.Linked ? "linked, Co-Driver not connected" : "not linked yet");
 			who.Children.Add(dot);
 			who.Children.Add(new TextBlock { Text = x.Name, FontSize = 15.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
 			Place(g, who, 1);
+			Place(g, TimedByCell(e, x), 2);
 
 			(string status, IBrush colour, bool filled) = Pill(e, x, now);
 			Control pill = PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0);
-			if (e.Mode == EventModes.Transponder && x.Linked && timed && x.State is "Racing" or "Ready" or "Entered" or "Finished")
+			if (e.Mode == EventModes.Transponder && x.Linked && !x.Disconnected && timed && x.State is "Racing" or "Ready" or "Entered" or "Finished")
 			{
 				string? watchText = null;
 				IBrush watchInk = Warn;
@@ -452,12 +457,12 @@ public sealed partial class EventDeskView
 				ToolTip.SetTip(line, "The driver's own status report (see the Log tab for the time and place).");
 				pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, line } };
 			}
-			Place(g, pill, 2);
-			Place(g, Cell(x.Position is { } p ? $"P{p}" : "-", x.Position == 1 ? Good : White, bold: true), 3);
+			Place(g, pill, 3);
+			Place(g, Cell(x.Position is { } p ? $"P{p}" : "-", x.Position == 1 ? Good : White, bold: true), 4);
 			Control gatesCell = Cell(x.GateCount > 0 ? $"{x.Gates}/{Math.Max(0, x.GateCount)}" : "-", out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White, bold: true, mono: true);
 			if (e.Mode == EventModes.Transponder && _station >= 0 && _station < e.Stations.Count && x.State is "Racing" or "Finished")
 				gatesCell = MarkButton(e, x, _station);
-			Place(g, gatesCell, 4);
+			Place(g, gatesCell, 5);
 			string start = "";
 			if (x.StartUtc is { } s)
 			{
@@ -465,9 +470,9 @@ public sealed partial class EventDeskView
 				start = s.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) + (until.TotalSeconds > 0 ? "   in " + Clock(until) : "");
 			}
 			IBrush startInk = out_ ? Red : x.State == "Finished" ? Good : !x.Next && x.State == "Entered" && timed ? Warn : White;
-			Place(g, Cell(start, startInk, mono: true), 5);
+			Place(g, Cell(start, startInk, mono: true), 6);
 			string time = x.ElapsedMs is { } ms ? Elapsed(ms) : x.State == "DidNotStart" ? "cutoff" : "-";
-			Place(g, Cell(time, rowInk, mono: true), 6);
+			Place(g, Cell(time, rowInk, mono: true), 7);
 
 			// Penalties: a − n + counter per type.
 			bool counts = x.Linked && timed && x.State is not ("Entered" or "Ready");
@@ -485,9 +490,9 @@ public sealed partial class EventDeskView
 					string text = k > 0 ? "" : x.State == "DidNotStart" ? "[CUTOFF] + 00:15:00" : x.Linked && timed ? "NOT STARTED" : "";
 					cell = Cell(text, x.State == "DidNotStart" ? Red : Dim, size: 10.5);
 				}
-				Place(g, cell, 7 + k);
+				Place(g, cell, 8 + k);
 			}
-			Place(g, VerifyCell(e, x), 7 + e.PenaltyTypes.Count);
+			Place(g, VerifyCell(e, x), 8 + e.PenaltyTypes.Count);
 			_table.Children.Add(g);
 		}
 		if (e.Entrants.Count == 0)
@@ -498,6 +503,7 @@ public sealed partial class EventDeskView
 		{
 			_table.Children.Add(Note("Nobody matches this filter - pick another under SORT LIST BELOW."));
 		}
+		DrawVoiceGrid(e, now);
 	}
 
 	private static TextBlock Cell(string text, IBrush ink, bool bold = false, bool mono = false, double size = 14.0) => new TextBlock
@@ -526,6 +532,7 @@ public sealed partial class EventDeskView
 
 	private static (string, IBrush, bool) Pill(DeskEvent e, DeskEntrant x, DateTime now)
 	{
+		if (x.Disconnected && e.Phase == EventPhases.Setup) return ("DISCONNECTED", Accent, false);
 		if (!x.Linked) return ("NOT LINKED", Dim, false);
 		if (x.Moving) return ("MOVING! · RED FLAG", Red, true);
 		switch (x.State)
@@ -564,6 +571,113 @@ public sealed partial class EventDeskView
 		return mark;
 	}
 
+	/// <summary>TIMED BY: Co-Driver or voice calls. Before the start, a click switches the driver (owner, lead or marshal).</summary>
+	private Control TimedByCell(DeskEvent e, DeskEntrant x)
+	{
+		string text = x.Disconnected ? "Voice calls" : "Co-Driver";
+		IBrush ink = x.Disconnected ? Accent : Teal;
+		if (e.Phase is not (EventPhases.Setup or EventPhases.ReadyCheck)) return Cell(text, ink, size: 12.5);
+		Button b = PillButton(text + " ⇄", ink, filled: false);
+		ToolTip.SetTip(b, x.Disconnected
+			? $"{x.Name} races disconnected: no app; you tick their checkpoints when they call them. Click to make them connected (they link with the event key)."
+			: $"{x.Name} races with Co-Driver. Click to make them disconnected: no app needed; you tick their checkpoints from their voice calls.");
+		b.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (!x.Disconnected && x.Linked && !await AreYouSure($"{x.Name} is linked with Co-Driver. Make them disconnected? Their Co-Driver is unlinked, and you tick their checkpoints from their voice calls.")) return;
+			await Ask(new EventRequest { Action = EventRequest.Connection, EventId = e.Id, Name = x.Name, On = !x.Disconnected });
+		};
+		return b;
+	}
+
+	/// <summary>
+	/// Disconnected drivers (no app): a box per checkpoint and the finish. When a driver calls a checkpoint in voice, race control
+	/// ticks its box and the server logs the time; unticking takes the mark back. DNF from their call. Laid out from setup.
+	/// </summary>
+	private void DrawVoiceGrid(DeskEvent e, DateTime now)
+	{
+		_voiceGrid.Children.Clear();
+		List<DeskEntrant> voice = e.Entrants.Where(x => x.Disconnected).OrderBy(x => x.Order).ToList();
+		if (voice.Count == 0) return;
+		bool timed = e.Phase is EventPhases.Started or EventPhases.Stopped or EventPhases.Finished;
+		int n = e.Stations.Count;
+		string cols = "40,190,170,130," + string.Concat(Enumerable.Repeat("118,", n)) + "110,90";
+		StackPanel inner = new StackPanel { MinWidth = 40 + 190 + 170 + 130 + 118 * n + 110 + 90 };
+		_voiceGrid.Children.Add(new Border { Height = 1.0, Background = Line, Margin = new Thickness(0.0, 10.0, 0.0, 6.0) });
+		_voiceGrid.Children.Add(new TextBlock { Text = $"DISCONNECTED · VOICE CALLS ({voice.Count})", FontSize = 17.0, FontWeight = FontWeight.Bold, Foreground = White });
+		_voiceGrid.Children.Add(Note(n == 0
+			? "The checkpoints appear here once the event has a course."
+			: timed
+				? "When a driver calls a checkpoint in voice, tick its box: the server logs the time from their start. Untick to take a mark back. Ticking the finish stops their clock."
+				: "Laid out for race day. These drivers need no app: they go on their start time (call their release in voice), and you tick each checkpoint as they call it."));
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions(cols), Margin = new Thickness(0.0, 8.0, 0.0, 4.0) };
+		List<string> heads = new List<string> { "#", "DRIVER", "STATUS", "START" };
+		heads.AddRange(e.Stations);
+		heads.Add("TIME");
+		heads.Add("");
+		for (int i = 0; i < heads.Count; i++)
+			Place(head, new TextBlock { Text = heads[i].ToUpperInvariant(), FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Bottom }, i);
+		inner.Children.Add(head);
+		foreach (DeskEntrant x in voice)
+		{
+			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(cols), MinHeight = 40.0 };
+			Border rule = new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0) };
+			Grid.SetColumnSpan(rule, heads.Count);
+			g.Children.Add(rule);
+			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture), White, bold: true, size: 15.0), 0);
+			Place(g, Cell(x.Name, White, size: 15.0), 1);
+			(string status, IBrush colour, bool filled) = Pill(e, x, now);
+			Place(g, PillBox(status, colour, filled), 2);
+			string start = x.StartUtc is { } s ? s.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) + (s > now ? "  in " + Clock(s - now) : "") : "-";
+			Place(g, Cell(start, x.Next ? Accent : White, mono: true, size: 12.5), 3);
+			bool onCourse = timed && e.Phase != EventPhases.Finished && x.State is "Racing" or "Finished";
+			for (int i = 0; i < n; i++)
+			{
+				int station = i;
+				int at = x.Marked.IndexOf(i);
+				bool marked = at >= 0;
+				string split = marked && at < x.MarkedMs.Count && x.MarkedMs[at] is { } ms ? Elapsed(ms) : "";
+				CheckBox tick = new CheckBox
+				{
+					IsChecked = marked,
+					IsEnabled = onCourse,
+					VerticalAlignment = VerticalAlignment.Center,
+					Content = new TextBlock { Text = split, FontFamily = Mono, FontSize = 12.5, Foreground = Good }
+				};
+				ToolTip.SetTip(tick, marked
+					? $"{e.Stations[i]} at {split}, marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}. Untick to take it back."
+					: onCourse ? $"{x.Name} calls {e.Stations[i]}: tick it now." : "Ticks open once the driver has started.");
+				tick.Click += async (object? _, RoutedEventArgs _) =>
+				{
+					if (marked)
+					{
+						tick.IsChecked = true;
+						await Confirm($"Take back {x.Name}'s mark at {e.Stations[station]}?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = station, On = false });
+					}
+					else
+					{
+						await Ask(new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = station });
+					}
+				};
+				Place(g, tick, 4 + i);
+			}
+			Place(g, Cell(x.ElapsedMs is { } t ? Elapsed(t) : "-", x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White, mono: true), 4 + n);
+			if (e.Phase == EventPhases.Started && x.State == "Racing")
+			{
+				Button dnf = PillButton("DNF", Red, filled: false);
+				ToolTip.SetTip(dnf, $"{x.Name} called a DNF (retiring, stuck or destroyed).");
+				dnf.Click += async (object? _, RoutedEventArgs _) => await Confirm($"Mark {x.Name} as did not finish?", new EventRequest { Action = EventRequest.Dnf, EventId = e.Id, Name = x.Name });
+				Place(g, dnf, 5 + n);
+			}
+			inner.Children.Add(g);
+		}
+		_voiceGrid.Children.Add(new ScrollViewer
+		{
+			HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+			VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+			Content = inner
+		});
+	}
+
 	/// <summary>A − n + counter for one penalty type.</summary>
 	private static Control Stepper(int n, PenaltyType type, Func<int, Task> set)
 	{
@@ -587,7 +701,7 @@ public sealed partial class EventDeskView
 	{
 		if (e.Phase is EventPhases.Setup or EventPhases.ReadyCheck)
 		{
-			if (!x.Linked || e.Role == DeskRoles.Marshal && e.Phase == EventPhases.ReadyCheck) return new Border();
+			if (!x.Linked || x.Disconnected || e.Role == DeskRoles.Marshal && e.Phase == EventPhases.ReadyCheck) return new Border();
 			Button unlink = new Button { Content = "Unlink", FontSize = 11.0, Padding = new Thickness(8.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(unlink, "Frees the name, so the right person can link with it.");
 			unlink.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.Unlink, EventId = e.Id, Name = x.Name });
@@ -629,7 +743,8 @@ public sealed partial class EventDeskView
 	/// <summary>Checks one driver's run, shows what was found, and lets the coordinator confirm it.</summary>
 	private async Task VerifyOne(DeskEvent e, DeskEntrant x)
 	{
-		bool transponder = e.Mode == EventModes.Transponder;
+		// Marked by hand (transponder, or a disconnected driver): the marks are the record; there is no position track to check.
+		bool transponder = e.Mode == EventModes.Transponder || x.Disconnected;
 		EventReply reply = transponder ? new EventReply { Ok = true } : await _source.AskAsync(new EventRequest { Action = EventRequest.VerifyDriver, EventId = e.Id, Name = x.Name });
 		if (!reply.Ok)
 		{
@@ -647,9 +762,13 @@ public sealed partial class EventDeskView
 			for (int i = 0; i < e.Stations.Count; i++)
 			{
 				int at = x.Marked.IndexOf(i);
-				p.Children.Add(Note(at >= 0 ? $"✓ {e.Stations[i]} - marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}" : $"✗ {e.Stations[i]} - not marked"));
+				string split = at >= 0 && at < x.MarkedMs.Count && x.MarkedMs[at] is { } ms0 ? " at " + Elapsed(ms0) : "";
+				p.Children.Add(Note(at >= 0 ? $"✓ {e.Stations[i]}{split} - marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}" : $"✗ {e.Stations[i]} - not marked"));
 			}
-			p.Children.Add(Note(x.DisplayInfo ? "⚠ r_DisplayInfo was reported on their screen - see the Log tab." : "Screen check: see the Log tab for any r_DisplayInfo reports."));
+			if (x.Disconnected)
+				p.Children.Add(Note("Disconnected: these are your marks from their voice calls. If anything looks off, ask for their recording (whole desktop with Discord audio; your release call is time zero) and compare each checkpoint with the times above. Within a few seconds: confirm. Way off, or no recording when asked: leave it unverified."));
+			else
+				p.Children.Add(Note(x.DisplayInfo ? "⚠ r_DisplayInfo was reported on their screen - see the Log tab." : "Screen check: see the Log tab for any r_DisplayInfo reports."));
 		}
 		else if (c == null)
 		{
