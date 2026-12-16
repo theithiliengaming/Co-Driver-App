@@ -64,16 +64,18 @@ public sealed class RaceControlPage : UserControl
 		_control.StartUpdates();
 		_control.RacerSideRequested += () => AppNavigator.Go("race");
 		PageTabs tabs = _tabs = new PageTabs();
+		Button pop = new Button { Content = "Pop out ⧉", FontSize = 12.0, Padding = new Thickness(10.0, 3.0) };
+		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
+		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);
+		// Minimal top: no page title, just a thin tab strip with Pop out at its right end; the board starts right under it.
+		tabs.MakeCompact(pop);
 		tabs.Add("events", "Events", () => _control!);
 		tabs.Add("map", "Live map", () => Titled(_control!.MapPanel));
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
 		tabs.Add("checks", "Checks & files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
 		tabs.Add("server", "Server & you", () => _control!.ServerPanel);
-		Button pop = new Button { Content = "Pop out ⧉" };
-		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
-		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);
-		return AppShell.Page("Race Control", "Run events: drivers, the start, rulings, marshals, event files, and the stream tools.", tabs, scroll: false, headerRight: pop);
+		return new Border { Padding = new Thickness(12.0, 8.0, 12.0, 6.0), Child = tabs };
 	}
 
 	/// <summary>A tab's panel under a line naming the event it is for.</summary>

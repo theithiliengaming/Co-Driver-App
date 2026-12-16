@@ -111,8 +111,7 @@ public sealed partial class EventDeskView
 		add.Classes.Add("accent");
 		add.Click += (object? _, RoutedEventArgs _) => OpenEditor(null);
 		head.Children.Add(add);
-		TextBlock who = new TextBlock { Text = desk.IsOwner ? "OWNER" : desk.IsLead ? "MODERATOR" : "STAFF", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
-		head.Children.Add(who);
+
 		StackPanel box = new StackPanel { Spacing = 6.0 };
 		box.Children.Add(head);
 		if (desk.Events.Count == 0)
@@ -131,14 +130,14 @@ public sealed partial class EventDeskView
 		if (e == null || _source.Desk is not { IsCoordinator: true }) return;
 		bool marshal = e.Role == DeskRoles.Marshal;
 		Border card = Card();
-		card.Padding = new Thickness(20.0, 14.0, 20.0, 16.0);
-		StackPanel box = new StackPanel { Spacing = 10.0 };
+		card.Padding = new Thickness(16.0, 10.0, 16.0, 12.0);
+		StackPanel box = new StackPanel { Spacing = 8.0 };
 
 		WrapPanel groups = new WrapPanel { Orientation = Orientation.Horizontal };
 		groups.Children.Add(Group(e.Name.ToUpperInvariant(), EventButtons(e, marshal)));
 		if (!marshal) groups.Children.Add(Group("LINE UP / RACERS", LineupButtons(e)));
 		groups.Children.Add(Group("SORT LIST BELOW", SortPicker()));
-		groups.Children.Add(Group("", KeyBox(e, marshal)));
+		groups.Children.Add(Group("EVENT KEY", KeyBox(e, marshal)));
 		if (e.Mode == EventModes.Transponder) groups.Children.Add(Group("MY STATION", StationPicker(e)));
 		box.Children.Add(groups);
 		box.Children.Add(new Border { Height = 1.0, Background = Line });
@@ -161,26 +160,23 @@ public sealed partial class EventDeskView
 
 	private static Control Group(string title, Control body)
 	{
-		StackPanel g = new StackPanel { Spacing = 6.0, Margin = new Thickness(0.0, 0.0, 28.0, 8.0) };
-		if (title.Length > 0) g.Children.Add(new TextBlock { Text = title, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 420.0 });
+		StackPanel g = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 0.0, 24.0, 4.0) };
+		if (title.Length > 0) g.Children.Add(new TextBlock { Text = title, FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 420.0 });
 		g.Children.Add(body);
 		return g;
 	}
 
-	/// <summary>A compact button with a small line under it saying what it does (wraps to the next line when the window is narrow).</summary>
+	/// <summary>A compact header button; what it does shows when you hover over it, so the header stays one line.</summary>
 	private static Control Captioned(Button b, string caption)
 	{
-		b.HorizontalAlignment = HorizontalAlignment.Stretch;
 		b.HorizontalContentAlignment = HorizontalAlignment.Center;
-		b.FontSize = 13.0;
-		b.Padding = new Thickness(6.0, 4.0);
-		return new StackPanel
-		{
-			Spacing = 3.0,
-			Width = 104.0,
-			Margin = new Thickness(0.0, 0.0, 6.0, 6.0),
-			Children = { b, new TextBlock { Text = caption, FontSize = 9.5, Foreground = Dim, TextWrapping = TextWrapping.Wrap } }
-		};
+		b.FontSize = 12.5;
+		b.Padding = new Thickness(10.0, 4.0);
+		b.MinWidth = 80.0;
+		b.Margin = new Thickness(0.0, 0.0, 6.0, 4.0);
+		if (ToolTip.GetTip(b) is string tip && tip.Length > 0) caption = tip + " - " + caption;
+		ToolTip.SetTip(b, char.ToUpperInvariant(caption[0]) + caption[1..]);
+		return b;
 	}
 
 	/// <summary>A row of buttons that wraps instead of running off the window's edge.</summary>
@@ -294,34 +290,28 @@ public sealed partial class EventDeskView
 		{
 			if ((pick.SelectedItem as ComboBoxItem)?.Tag is int i) { _station = i; DrawTable(); }
 		};
-		return new StackPanel { Spacing = 3.0, Children = { pick, new TextBlock { Text = e.Stations.Count == 0 ? "stations appear at the ready check" : "press MARK as each driver passes you", FontSize = 9.5, Foreground = Dim } } };
+		ToolTip.SetTip(pick, e.Stations.Count == 0 ? "Stations appear at the ready check." : "Pick your station, then press MARK as each driver passes you.");
+		return pick;
 	}
 
 	private Control SortPicker()
 	{
-		ComboBox sort = new ComboBox { Width = 230.0 };
+		ComboBox sort = new ComboBox { Width = 200.0 };
 		foreach ((string id, string text) in Sorts) sort.Items.Add(new ComboBoxItem { Content = text, Tag = id });
 		sort.SelectedIndex = Array.FindIndex(Sorts, x => x.Id == _sort);
 		sort.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if ((sort.SelectedItem as ComboBoxItem)?.Tag is string id) { _sort = id; DrawTable(); }
 		};
-		return new StackPanel { Spacing = 3.0, Width = 230.0, Children = { sort, new TextBlock { Text = "Keep racing on top, by start order, only active, only finished", FontSize = 9.5, Foreground = Dim, TextWrapping = TextWrapping.Wrap } } };
+		sort.FontSize = 12.5;
+		ToolTip.SetTip(sort, "Keep racing on top, by start order, only active, only finished");
+		return sort;
 	}
 
 	private Control KeyBox(DeskEvent e, bool marshal)
 	{
-		StackPanel box = new StackPanel { Spacing = 6.0 };
-		box.Children.Add(new WrapPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Children =
-			{
-				new TextBlock { Text = "EVENT KEY: ", FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = White },
-				new SelectableTextBlock { Text = e.Key, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = Accent, FontFamily = Mono }
-			}
-		});
 		WrapPanel row = ButtonRow();
+		row.Children.Add(new SelectableTextBlock { Text = e.Key, FontSize = 15.0, FontWeight = FontWeight.Bold, Foreground = Accent, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center });
 		Button copy = new Button { Content = "Copy" };
 		copy.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -346,9 +336,12 @@ public sealed partial class EventDeskView
 					? $"Delete {e.Name} from your list? Its results stay on the server."
 					: $"Delete {e.Name}? Drivers are unlinked and the course's track is removed.", new EventRequest { Action = EventRequest.Delete, EventId = e.Id })));
 		}
-		foreach (Control c in row.Children) c.Margin = new Thickness(0.0, 0.0, 6.0, 6.0);
-		box.Children.Add(row);
-		return box;
+		foreach (Control c in row.Children)
+		{
+			c.Margin = new Thickness(0.0, 0.0, 6.0, 4.0);
+			if (c is Button b) { b.FontSize = 12.5; b.Padding = new Thickness(10.0, 4.0); }
+		}
+		return row;
 	}
 
 	/// <summary>The phase in big letters, the time now and the time since the first start.</summary>
@@ -369,14 +362,14 @@ public sealed partial class EventDeskView
 		_clockNow.Text = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 		_clockSince.Text = e.FirstStartUtc is { } first && Now > first && e.Phase != EventPhases.Finished ? Since(Now - first) : "--:--:--";
 		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0.0, 2.0) };
-		g.Children.Add(new TextBlock { Text = phase, FontSize = 28.0, FontWeight = FontWeight.Bold, Foreground = colour, VerticalAlignment = VerticalAlignment.Center });
+		g.Children.Add(new TextBlock { Text = phase, FontSize = 22.0, FontWeight = FontWeight.Bold, Foreground = colour, VerticalAlignment = VerticalAlignment.Center });
 		Place(g, Clock(_clockNow, "current time", Dim), 1);
 		Place(g, Clock(_clockSince, "elapsed time", White), 2);
 		return g;
 	}
 
-	private readonly TextBlock _clockNow = new TextBlock { FontSize = 30.0, FontWeight = FontWeight.Bold };
-	private readonly TextBlock _clockSince = new TextBlock { FontSize = 30.0, FontWeight = FontWeight.Bold };
+	private readonly TextBlock _clockNow = new TextBlock { FontSize = 22.0, FontWeight = FontWeight.Bold };
+	private readonly TextBlock _clockSince = new TextBlock { FontSize = 22.0, FontWeight = FontWeight.Bold };
 
 	private static Control Clock(TextBlock big, string caption, IBrush colour)
 	{

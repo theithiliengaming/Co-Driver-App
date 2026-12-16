@@ -638,6 +638,8 @@ public sealed class PageTabs : UserControl
 	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
 	private static readonly IBrush Edge = UiTheme.Brush(0xFFFF914Du);
 	private readonly StackPanel _row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Margin = new Thickness(12.0, 0.0, 12.0, 6.0) };
+	private readonly ContentControl _right = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 4.0, 4.0) };
+	private bool _compact;
 	private readonly ContentControl _host = new ContentControl();
 	private readonly List<(string Id, string Label, Func<Control> Make, Func<bool>? Shown, Border Tab)> _tabs = new();
 	private readonly Dictionary<string, Control> _made = new Dictionary<string, Control>();
@@ -647,7 +649,11 @@ public sealed class PageTabs : UserControl
 	public PageTabs()
 	{
 		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-		g.Children.Add(new Border { BorderBrush = UiTheme.Brush(0x1FCFE9F5u), BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Margin = new Thickness(12.0, 0.0), Child = _row });
+		Grid strip = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		strip.Children.Add(new ScrollViewer { Content = _row, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+		Grid.SetColumn(_right, 1);
+		strip.Children.Add(_right);
+		g.Children.Add(new Border { BorderBrush = UiTheme.Brush(0x1FCFE9F5u), BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Margin = new Thickness(12.0, 0.0), Child = strip });
 		Grid.SetRow(_host, 1);
 		g.Children.Add(_host);
 		Content = g;
@@ -656,10 +662,18 @@ public sealed class PageTabs : UserControl
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
 	}
 
+	/// <summary>A thin strip (smaller tabs) with a control at its right end, e.g. Race Control's Pop out: the page needs no title above it.</summary>
+	public void MakeCompact(Control? right)
+	{
+		_compact = true;
+		_row.Margin = new Thickness(0.0, 0.0, 0.0, 2.0);
+		_right.Content = right;
+	}
+
 	public void Add(string id, string label, Func<Control> make, Func<bool>? shown = null)
 	{
-		TextBlock text = new TextBlock { Text = label, FontSize = 13.0 };
-		Border tab = new Border { Padding = new Thickness(12.0, 6.0), BorderThickness = new Thickness(0.0, 0.0, 0.0, 2.0), BorderBrush = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = text };
+		TextBlock text = new TextBlock { Text = label, FontSize = _compact ? 12.5 : 13.0 };
+		Border tab = new Border { Padding = _compact ? new Thickness(10.0, 4.0) : new Thickness(12.0, 6.0), BorderThickness = new Thickness(0.0, 0.0, 0.0, 2.0), BorderBrush = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = text };
 		tab.PointerPressed += (object? _, PointerPressedEventArgs _) => Select(id);
 		_tabs.Add((id, label, make, shown, tab));
 		_row.Children.Add(tab);
