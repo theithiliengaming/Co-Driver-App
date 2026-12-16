@@ -21,9 +21,6 @@ public sealed class RallyDeck
 	public string? For { get; set; }
 	public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 	public List<RallyCard> Cards { get; set; } = new();
-	/// <summary>Holds an event's official cards (imported from the server): the event, and which version of its official deck.</summary>
-	public string? OfficialEventId { get; set; }
-	public int OfficialVersion { get; set; }
 
 	public static string NewId() => Guid.NewGuid().ToString("N")[..12];
 
@@ -34,12 +31,8 @@ public sealed class RallyCard
 {
 	public string Id { get; set; } = RallyDeck.NewId();
 	public List<CardItem> Items { get; set; } = new();
-	/// <summary>An event's official card (from race control): locked - it can't be edited, moved past other official cards or deleted.</summary>
-	public bool Official { get; set; }
-	/// <summary>A picture filling the card (PNG or JPEG, base64), e.g. a route-book page race control uploaded. Drawn under the items.</summary>
-	public string? Image { get; set; }
 
-	public RallyCard Clone() => new RallyCard { Id = RallyDeck.NewId(), Items = Items.Select(i => i.Clone()).ToList(), Image = Image };
+	public RallyCard Clone() => new RallyCard { Id = RallyDeck.NewId(), Items = Items.Select(i => i.Clone()).ToList() };
 }
 
 /// <summary>One thing on a card. Kinds: text, pen, marker, icon. Positions in card units (0–1000).</summary>
@@ -86,8 +79,6 @@ public static class RallyDeckStore
 	public const int MaxItems = 400;
 	public const int MaxPoints = 6000;
 	public const int MaxWords = 300;
-	/// <summary>A card picture: at most this many bytes (before base64).</summary>
-	public const int MaxImageBytes = 700 * 1024;
 	private const long MaxFileBytes = 8L * 1024 * 1024;
 
 	internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -140,10 +131,6 @@ public static class RallyDeckStore
 		catch (JsonException) { return (null, "not a Rally Cards deck"); }
 		if (deck == null || deck.Cards == null) return (null, "not a Rally Cards deck");
 		Clean(deck);
-		// Official cards only ever come from the server, never from a shared file.
-		foreach (RallyCard card in deck.Cards) card.Official = false;
-		deck.OfficialEventId = null;
-		deck.OfficialVersion = 0;
 		deck.Id = RallyDeck.NewId();
 		if (List().Any(d => string.Equals(d.Name, deck.Name, StringComparison.CurrentCultureIgnoreCase))) deck.Name += " (imported)";
 		Save(deck);
@@ -190,7 +177,6 @@ public static class RallyDeckStore
 		foreach (RallyCard card in deck.Cards)
 		{
 			card.Id = SafeId(card.Id);
-			if (card.Image != null && !ImageOk(card.Image)) card.Image = null;
 			card.Items = (card.Items ?? new()).Where(i => i != null && i.Kind is CardItem.Text or CardItem.Pen or CardItem.Marker or CardItem.Icon).Take(MaxItems).ToList();
 			foreach (CardItem i in card.Items)
 			{
@@ -206,47 +192,6 @@ public static class RallyDeckStore
 				if (i.Kind == CardItem.Icon && !RallyIcons.Has(i.IconId)) i.IconId = RallyIcons.All[0].Id;
 			}
 		}
-	}
-
-	/// <summary>A card picture is a PNG or JPEG of a sensible size.</summary>
-	public static bool ImageOk(string base64)
-	{
-		if (base64.Length > MaxImageBytes * 4 / 3 + 8) return false;
-		try
-		{
-			byte[] b = Convert.FromBase64String(base64);
-			bool png = b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
-			bool jpg = b.Length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
-			return png || jpg;
-		}
-		catch (FormatException) { return false; }
-	}
-
-	/// <summary>
-	/// Brings an event's official deck (JSON from the server) into the racer's deck for that event: its cards come in as official
-	/// (locked) cards; the racer's own cards stay where they are. A newer version replaces the official cards in place.
-	/// </summary>
-	public static (RallyDeck? Deck, string? Problem) MergeOfficial(string json, string eventId, string eventName, int version)
-	{
-		RallyDeck? official;
-		try { official = JsonSerializer.Deserialize<RallyDeck>(json, Json); }
-		catch (JsonException) { return (null, "the official deck could not be read"); }
-		if (official == null) return (null, "the official deck is empty");
-		Clean(official);
-		RallyDeck deck = List().FirstOrDefault(d => d.OfficialEventId == eventId) ?? new RallyDeck { Name = $"{eventName} (official)", OfficialEventId = eventId };
-		List<RallyCard> incoming = official.Cards.Select(c => { c.Official = true; return c; }).ToList();
-		List<RallyCard> merged = new();
-		int next = 0;
-		foreach (RallyCard card in deck.Cards)
-		{
-			if (!card.Official) merged.Add(card);
-			else if (next < incoming.Count) merged.Add(incoming[next++]);
-		}
-		merged.AddRange(incoming.Skip(next));
-		deck.Cards = merged;
-		deck.OfficialVersion = version;
-		Save(deck);
-		return (deck, null);
 	}
 
 	private static double Clamp(double v, double lo, double hi) => double.IsFinite(v) ? Math.Clamp(v, lo, hi) : lo;

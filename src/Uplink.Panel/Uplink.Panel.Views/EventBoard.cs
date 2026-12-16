@@ -141,49 +141,6 @@ public sealed partial class EventDeskView
 		return box;
 	}
 
-	// ───────────────────────── official Rally Cards deck
-
-	/// <summary>
-	/// Event editor (staff): publish one of your decks as the event's official deck. Linked racers import it as locked cards under
-	/// their own. Make it under Routes ▸ Rally Cards (staff can add picture cards there).
-	/// </summary>
-	private Control OfficialDeckSection(DeskEvent e)
-	{
-		StackPanel box = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
-		box.Children.Add(new TextBlock { Text = "OFFICIAL RALLY CARDS DECK", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8 });
-		box.Children.Add(Note(e.OfficialDeckName != null
-			? $"Published: {e.OfficialDeckName} · {e.OfficialDeckCards} cards · version {e.OfficialDeckVersion}. Racers see it on Race ▸ Event and import it; they can't change its cards."
-			: "None yet. Make the deck under Routes ▸ Rally Cards (staff can add picture cards from square PNG / JPEG pages), then publish it here. Racers never see this button."));
-		ComboBox decks = new ComboBox { MinWidth = 260.0, PlaceholderText = "Pick one of your decks" };
-		foreach (RallyCards.RallyDeck d in RallyCards.RallyDeckStore.List().Where(d => d.OfficialEventId == null))
-			decks.Items.Add(new ComboBoxItem { Content = $"{d.Name} · {d.Cards.Count} cards", Tag = d.Id });
-		Button publish = new Button { Content = e.OfficialDeckName == null ? "Publish to this event" : "Publish new version" };
-		publish.Classes.Add("accent");
-		publish.Click += async (object? _, RoutedEventArgs _) =>
-		{
-			if ((decks.SelectedItem as ComboBoxItem)?.Tag is not string id || RallyCards.RallyDeckStore.Find(id) is not { } deck) { Say("Pick a deck first.", bad: true); return; }
-			string json = System.Text.Encoding.UTF8.GetString(RallyCards.RallyDeckStore.Export(deck));
-			await Ask(new EventRequest { Action = EventRequest.PublishDeck, EventId = e.Id, DeckJson = json });
-		};
-		Button remove = new Button { Content = "Remove", IsEnabled = e.OfficialDeckName != null };
-		remove.Click += async (object? _, RoutedEventArgs _) => await Confirm("Remove the official deck? Racers who imported it keep their copy.", new EventRequest { Action = EventRequest.PublishDeck, EventId = e.Id, DeckJson = "" });
-		box.Children.Add(Row(decks, publish, remove));
-		return box;
-	}
-
-	/// <summary>Racer side: brings the event's official deck in (or its newer version) as locked cards; their own cards stay.</summary>
-	private async Task ImportOfficial(LinkedEvent l)
-	{
-		EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.GetDeck, EventId = l.EventId });
-		if (!reply.Ok || reply.DeckJson == null) { Say(reply.Error ?? "Could not get the official deck.", bad: true); return; }
-		(RallyCards.RallyDeck? deck, string? problem) = RallyCards.RallyDeckStore.MergeOfficial(reply.DeckJson, l.EventId, l.EventName, reply.DeckVersion);
-		if (deck == null) { Say(problem ?? "Could not import.", bad: true); return; }
-		RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { DeckId = deck.Id, Card = 0 });
-		await Ask(new EventRequest { Action = EventRequest.Deck, EventId = l.EventId, Name = deck.Name });
-		Say($"Official deck imported into '{deck.Name}': {deck.Cards.Count(c => c.Official)} official cards. Add your own under Routes ▸ Rally Cards.", bad: false);
-		Redraw(force: true);
-	}
-
 	// ───────────────────────── Rally Cards deck (racer side)
 
 	/// <summary>RALLY CARDS DECK: which of their decks the driver uses (race control sees its name only). Locked once ready.</summary>
@@ -206,15 +163,6 @@ public sealed partial class EventDeskView
 			await Ask(new EventRequest { Action = EventRequest.Deck, EventId = l.EventId, Name = deck?.Name ?? "" });
 		};
 		box.Children.Add(decks);
-		if (l.OfficialDeckName != null)
-		{
-			RallyCards.RallyDeck? have = RallyCards.RallyDeckStore.List().FirstOrDefault(d => d.OfficialEventId == l.EventId);
-			bool upToDate = have != null && have.OfficialVersion >= l.OfficialDeckVersion;
-			Button import = new Button { Content = have == null ? "Import official deck" : upToDate ? "Official deck imported ✓" : "Update official deck", IsEnabled = !l.Ready && !upToDate };
-			import.Classes.Add("accent");
-			import.Click += async (object? _, RoutedEventArgs _) => await ImportOfficial(l);
-			box.Children.Add(Row(import, Note($"Race control's deck: {l.OfficialDeckName} · {l.OfficialDeckCards} cards (version {l.OfficialDeckVersion}). Its cards are locked; add your own around them.")));
-		}
 		box.Children.Add(Note(l.Ready ? $"Locked while you are ready: {l.DeckName ?? "no deck"}. Flip cards with the Rally Cards keys."
 			: "Pick the deck you'll flip through in the Rally Cards window. Race control sees its name, not your cards. It locks when you mark ready. Make decks under Routes ▸ Rally Cards."));
 		return box;

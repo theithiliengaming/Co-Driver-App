@@ -190,7 +190,7 @@ public sealed partial class EventDeskView : UserControl
 			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
 			s.Append(';');
 		}
-		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(l.Ready).Append(l.DeckName).Append(l.RallyCards).Append(l.OfficialDeckVersion).Append(l.DriverUuid).Append(string.Join(",", l.Seats.Select(t => t.Uuid + t.Role))).Append(';');
+		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(l.Ready).Append(l.DeckName).Append(l.RallyCards).Append(l.DriverUuid).Append(string.Join(",", l.Seats.Select(t => t.Uuid + t.Role))).Append(';');
 		foreach (RacingTeamInfo t in d.Teams) s.Append(t.Id).Append(t.IAmCaptain).Append(t.Members.Count).Append(';');
 		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
 		s.Append(d.IsOwner).Append(d.HasOwner);
@@ -533,7 +533,6 @@ public sealed partial class EventDeskView : UserControl
 		teamBox.Children.Add(classes);
 		box.Children.Add(teamOn);
 		box.Children.Add(teamBox);
-		if (e != null && !listOnly) box.Children.Add(OfficialDeckSection(e));
 		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
