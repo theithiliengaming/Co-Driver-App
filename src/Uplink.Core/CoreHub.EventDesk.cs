@@ -727,18 +727,75 @@ public sealed partial class CoreHub
 			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
 		if (ev == null) return "not in a transponder event";
 		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
-		bool changed = entry.DisplayInfo != displayInfo || entry.Watching != watching || entry.WatchUtc == null;
 		entry.DisplayInfo = displayInfo;
 		entry.Watching = watching;
 		entry.WatchUtc = Now;
-		if (changed)
-		{
-			_events.Save();
-			if (displayInfo) LogEvent(ev, "displayinfo", "r_DisplayInfo is showing over their game (transponder event: self-navigated)", uuid, by: EntryName(ev, uuid));
-			else if (!watching) LogEvent(ev, "watch", "Co-Driver's screen check is off", uuid, by: EntryName(ev, uuid));
-			else LogEvent(ev, "watch", "Co-Driver's screen check is on; no r_DisplayInfo", uuid, by: EntryName(ev, uuid));
-		}
+		if (SetLight(ev, entry, WatchLights.Of(displayInfo, watching, Now, Now))) _events.Save();
 		return null;
+	}
+
+	/// <summary>
+	/// Moves a driver's DisplayInfo light, logging every switch to yellow or grey, and how long each lasted when it ends.
+	/// Returns true when it changed (the caller saves).
+	/// </summary>
+	private bool SetLight(RaceEvent ev, EventEntry entry, string light)
+	{
+		if (entry.Light == light) return false;
+		var now = Now;
+		string by = EntryName(ev, entry.Uuid);
+		if (entry.Light is { } was && entry.LightSinceUtc is { } since)
+		{
+			long ms = Math.Max(0, (long)(now - since).TotalMilliseconds);
+			if (was == WatchLights.Yellow) entry.YellowMs += ms;
+			if (was == WatchLights.Grey) entry.GreyMs += ms;
+			if (was != WatchLights.Green)
+				LogEvent(ev, "light", $"{was.ToUpperInvariant()} for {Elapsed(ms)} - now {light.ToUpperInvariant()}", entry.Uuid, by: by,
+					data: new { from = was, to = light, ms, sinceUtc = since });
+		}
+		if (light != WatchLights.Green)
+			LogEvent(ev, "light", light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo is showing over their game" : "GREY - no signal from their Co-Driver's check",
+				entry.Uuid, by: by, data: new { to = light });
+		else if (entry.Light == null) LogEvent(ev, "light", "GREEN - Co-Driver's check is running, no r_DisplayInfo", entry.Uuid, by: by, data: new { to = light });
+		entry.Light = light;
+		entry.LightSinceUtc = now;
+		return true;
+	}
+
+	/// <summary>Once a second: drivers whose Co-Driver has gone quiet for 60 s turn grey (transponder events, ready check to finish).</summary>
+	private void LightTick()
+	{
+		bool any = false;
+		foreach (var ev in _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Transponder))
+		{
+			// From the ready check, every linked Co-Driver driver has a light: grey until their Co-Driver says otherwise.
+			if (ev.Status == EventStatus.Live && !ev.Stopped && PhaseOf(ev) is EventPhases.ReadyCheck or EventPhases.Started)
+				foreach (var entry in ev.Entries.Where(x => x.Light == null && !x.Withdrawn && !x.Disconnected && x.Uuid.Length > 0 && !x.Uuid.StartsWith("dc-", StringComparison.Ordinal)))
+					any |= SetLight(ev, entry, WatchLights.Of(entry.DisplayInfo, entry.Watching, entry.WatchUtc, Now));
+		}
+		foreach (var ev in _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Transponder && e.Entries.Any(x => x.Light != null)))
+			foreach (var entry in ev.Entries.Where(x => x.Light != null))
+			{
+				if (ev.Stopped || ev.Status != EventStatus.Live || entry.Withdrawn) any |= CloseLight(ev, entry);
+				else any |= SetLight(ev, entry, WatchLights.Of(entry.DisplayInfo, entry.Watching, entry.WatchUtc, Now));
+			}
+		if (any) _events.Save();
+	}
+
+	/// <summary>The event is over for this driver: the open yellow or grey is logged with its length, and the light switches off (totals stay).</summary>
+	private bool CloseLight(RaceEvent ev, EventEntry entry)
+	{
+		if (entry.Light is not { } was) return false;
+		if (entry.LightSinceUtc is { } since)
+		{
+			long ms = Math.Max(0, (long)(Now - since).TotalMilliseconds);
+			if (was == WatchLights.Yellow) entry.YellowMs += ms;
+			if (was == WatchLights.Grey) entry.GreyMs += ms;
+			if (was != WatchLights.Green) LogEvent(ev, "light", $"{was.ToUpperInvariant()} for {Elapsed(ms)} - check ended", entry.Uuid, by: EntryName(ev, entry.Uuid), data: new { from = was, ms, sinceUtc = since });
+		}
+		LogEvent(ev, "light", $"Check over: yellow {Elapsed(entry.YellowMs)} in all, grey {Elapsed(entry.GreyMs)}", entry.Uuid, by: EntryName(ev, entry.Uuid), data: new { yellowMs = entry.YellowMs, greyMs = entry.GreyMs });
+		entry.Light = null;
+		entry.LightSinceUtc = null;
+		return true;
 	}
 
 	/// <summary>
@@ -965,6 +1022,7 @@ public sealed partial class CoreHub
 	{
 		if (now - _lastDesk < TimeSpan.FromSeconds(1)) return;
 		_lastDesk = now;
+		LightTick();
 		DeskFrames(outbound, force: false);
 	}
 
@@ -1132,6 +1190,10 @@ public sealed partial class CoreHub
 				DisplayInfo = e.DisplayInfo,
 				Watching = e.Watching,
 				WatchUtc = e.WatchUtc,
+				Light = e.Light,
+				LightSinceUtc = e.LightSinceUtc,
+				YellowMs = e.YellowMs + (e.Light == WatchLights.Yellow && e.LightSinceUtc is { } ys ? (long)(Now - ys).TotalMilliseconds : 0),
+				GreyMs = e.GreyMs + (e.Light == WatchLights.Grey && e.LightSinceUtc is { } gs ? (long)(Now - gs).TotalMilliseconds : 0),
 				Marked = e.MarkedBy.Keys.OrderBy(k => k).ToList(),
 				MarkedBy = e.MarkedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList(),
 				Disconnected = e.Disconnected,

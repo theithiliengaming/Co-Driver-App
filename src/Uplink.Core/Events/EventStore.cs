@@ -56,6 +56,11 @@ public sealed class EventEntry
 	public bool DisplayInfo { get; set; }
 	public bool Watching { get; set; }
 	public DateTime? WatchUtc { get; set; }
+	/// <summary>The DisplayInfo light (WatchLights), since when, and the totals spent yellow and grey.</summary>
+	public string? Light { get; set; }
+	public DateTime? LightSinceUtc { get; set; }
+	public long YellowMs { get; set; }
+	public long GreyMs { get; set; }
 	/// <summary>Transponder events and disconnected drivers: station index → marshal who marked it.</summary>
 	public Dictionary<int, string> MarkedBy { get; set; } = new();
 	/// <summary>

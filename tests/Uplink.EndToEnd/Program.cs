@@ -649,11 +649,20 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await DeskFly(guest); // positions offered anyway are ignored: no gates
 	var tpBoard = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == tpEvent.Id) is { Stations.Count: 2 } e ? e : null, "stations on the board");
 	Check(tpBoard.Entrants[0].Gates == 0 && tpBoard.Stations[1] == "Finish", $"positions are ignored in a transponder event; stations: {string.Join(", ", tpBoard.Stations)}");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { Light: WatchLights.Grey } ? "y" : null, "grey light while the driver's Co-Driver hasn't checked in");
+	Check(true, "light: GREY (no signal) until the driver's Co-Driver checks in");
+	await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = false, Watching = true });
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { Light: WatchLights.Green } ? "y" : null, "green light");
+	Check(true, "light: GREEN once the check runs with no r_DisplayInfo");
 	var tpWatch = await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = true, Watching = true });
 	Check(tpWatch.Ok, "the driver's Co-Driver reports r_DisplayInfo on screen");
-	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].DisplayInfo && e.Log.Any(l => l.Kind == "displayinfo") ? "y" : null, "race control sees DISPLAYINFO ON");
-	Check(true, "race control sees DISPLAYINFO ON on the board, and it is logged");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == WatchLights.Yellow && e.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("YELLOW")) ? "y" : null, "yellow light");
+	Check(true, "light: YELLOW on the board, and logged");
+	await Task.Delay(1300);
 	await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = false, Watching = true });
+	var tpLight = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == WatchLights.Green ? e : null, "back to green");
+	Check(tpLight.Entrants[0].YellowMs >= 1000 && tpLight.Entrants[0].GreyMs > 0 && tpLight.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("YELLOW for 0:01")),
+		$"the yellow is logged with how long it lasted (yellow {tpLight.Entrants[0].YellowMs} ms, grey {tpLight.Entrants[0].GreyMs} ms in all)");
 	var tpByRacer = await guest.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1 });
 	Check(!tpByRacer.Ok, $"a driver cannot mark themselves ({tpByRacer.Error})");
 	var tpFinishFirst = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1, On = true });
@@ -673,6 +682,8 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(tpRun.Passed[1].Finish, "the driver's clock stops at the finish mark");
 	var tpEnd = await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = tpEvent.Id });
 	Check(tpEnd.Ok, $"End Event saves the transponder results ({tpEnd.Detail ?? tpEnd.Error})");
+	var tpClosed = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == null && e.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("Check over")) ? e : null, "the check closes at the end");
+	Check(tpClosed.Entrants[0].YellowMs >= 1000, "the check closes when the event stops, with the totals kept and logged");
 
 	// Disconnected drivers: no Co-Driver at all. They are ready on their own and race control ticks their checkpoints from voice calls.
 	var dcSaved = await lead.EventAsync(new EventRequest
