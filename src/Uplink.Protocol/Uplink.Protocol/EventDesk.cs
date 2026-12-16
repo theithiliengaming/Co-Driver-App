@@ -228,6 +228,8 @@ public sealed class EventRequest
 	public const string TeamRegister = "teamregister";
 	/// <summary>"I'm driving": a team member whose role may drive takes over the race vehicle.</summary>
 	public const string TeamDrive = "teamdrive";
+	/// <summary>Race control (staff, marshals) sets who is driving a team: <see cref="Name"/> (the team on the board) and <see cref="Uuid"/> (the member).</summary>
+	public const string TeamSetDriver = "teamsetdriver";
 	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
 	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).

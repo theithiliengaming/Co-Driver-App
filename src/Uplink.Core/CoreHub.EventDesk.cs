@@ -327,7 +327,7 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady))
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady or EventRequest.TeamSetDriver))
 			return Fail("marshals can mark stations, adjust times, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
@@ -364,6 +364,13 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
 				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.TeamSetDriver:
+			{
+				var team = EntryNamed(ev, r.Name);
+				if (team?.TeamId == null) return Fail("no such team");
+				var problem = SetTeamDriver(ev, team, r.Uuid, racer.DisplayName + " (race control)", outbound, out var detail);
+				return problem != null ? Fail(problem) : Done(detail!, ev.Id);
 			}
 			case EventRequest.FeedLight:
 			{
