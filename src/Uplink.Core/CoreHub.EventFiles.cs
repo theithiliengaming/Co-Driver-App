@@ -22,6 +22,8 @@ public sealed partial class CoreHub
 	private string EntryName(RaceEvent ev, string uuid)
 	{
 		var entry = ev.Entries.FirstOrDefault(e => e.Uuid == uuid);
+		if (entry == null && ev.Entries.FirstOrDefault(e => e.Seats.Any(s => s.Uuid == uuid)) is { } team)
+			return $"{team.GivenName} · {team.Seats.First(s => s.Uuid == uuid).Name}";
 		return entry?.GivenName ?? entry?.RsiHandle ?? Name(uuid);
 	}
 
@@ -67,8 +69,9 @@ public sealed partial class CoreHub
 	{
 		foreach (var lobby in _lobbies.Of(uuid).Where(l => !l.Party))
 		{
-			if (_races.TryGetValue(lobby.GroupFor(uuid), out var race) && race.Phase != RacePhase.Idle && race.Field.Contains(uuid))
-				return RunMessage(lobby, race, uuid);
+			var who = RacerIdFor(lobby, uuid); // a team member gets the team's run (sent to every member)
+			if (_races.TryGetValue(lobby.GroupFor(who), out var race) && race.Phase != RacePhase.Idle && race.Field.Contains(who))
+				return RunMessage(lobby, race, who);
 		}
 		return null;
 	}
@@ -95,6 +98,12 @@ public sealed partial class CoreHub
 			Pause = race.FrozenUtc != null ? PauseModes.Freeze : race.Held ? PauseModes.Hold : null,
 			Transponder = ev?.Transponder == true
 		};
+		if (ev?.Entries.FirstOrDefault(e => e.Uuid == uuid && e.TeamId != null) is { } team)
+		{
+			run.TeamName = team.GivenName;
+			run.TeamMembers = team.Seats.Select(s => $"{s.Name} · {s.Role}").ToList();
+			run.DriverName = team.Seats.FirstOrDefault(s => s.Uuid == team.DriverUuid)?.Name;
+		}
 		var splits = race.Splits.GetValueOrDefault(uuid) ?? [];
 		// Transponder events: the stations marshals marked, which may skip one (the splits follow the marks).
 		var gates = run.Transponder ? race.MarksOf(uuid).Keys.ToList() : Enumerable.Range(0, splits.Count).ToList();

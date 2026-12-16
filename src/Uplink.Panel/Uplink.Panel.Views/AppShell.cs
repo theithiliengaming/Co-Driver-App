@@ -489,8 +489,9 @@ public sealed class AppShell : UserControl
 		privacy.ShowSections(SettingsView.AccountSections);
 		privacy.Margin = new Thickness(-14.0, 0.0);
 		body.Children.Add(privacy);
+		body.Children.Add(new TeamsCard(_desk));
 		body.Children.Add(StaffCard());
-		return Page("Account", "Your server login, what you share, and your event staff identity.", body);
+		return Page("Account", "Your server login, what you share, your teams, and your event staff identity.", body);
 	}
 
 	private Control StaffCard()

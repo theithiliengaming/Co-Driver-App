@@ -190,7 +190,8 @@ public sealed partial class EventDeskView : UserControl
 			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
 			s.Append(';');
 		}
-		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(l.Ready).Append(l.DeckName).Append(l.RallyCards).Append(';');
+		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(l.Ready).Append(l.DeckName).Append(l.RallyCards).Append(l.DriverUuid).Append(string.Join(",", l.Seats.Select(t => t.Uuid + t.Role))).Append(';');
+		foreach (RacingTeamInfo t in d.Teams) s.Append(t.Id).Append(t.IAmCaptain).Append(t.Members.Count).Append(';');
 		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
 		s.Append(d.IsOwner).Append(d.HasOwner);
 		foreach (DeskKey k in d.Keys) s.Append(k.Id).Append(k.Revoked).Append(k.UsedBy).Append(k.Expired);
@@ -241,6 +242,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(Label("Event key"), key, Note("Your name"), name, link));
 		box.Children.Add(Note("Signed up for an event? The coordinator sends you its key. Enter it with the name you gave them - the server checks they match, and the coordinator sees you linked."
 			+ (_source.HasAccount ? "" : " No Co-Driver login needed: one is made for you.")));
+		if (desk?.Teams.Any(t => t.IAmCaptain) == true) box.Children.Add(TeamEntryForm(desk));
 		return box;
 	}
 
@@ -251,6 +253,7 @@ public sealed partial class EventDeskView : UserControl
 		inner.Children.Add(new TextBlock { Text = l.EventName, FontWeight = FontWeight.Bold, FontSize = 14.0 });
 		string format = l.Format == EventFormats.Together ? "everyone starts together" : "staggered start";
 		inner.Children.Add(Note($"You are \"{l.Name}\" · {format} · run by {l.Coordinator}"));
+		if (l.TeamName != null) inner.Children.Add(TeamBlock(l));
 		if (l.Mode == EventModes.Transponder)
 			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Co-Driver shows only STANDBY/GO and your clock, sends no position and hides routes and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
 		string where = l.Phase switch
@@ -486,6 +489,50 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(Label("Timing"), timing));
 		CheckBox rallyCards = new CheckBox { Content = "Rally Cards allowed (drivers' own hand-made pace-note cards; no live data)", IsChecked = e?.RallyCards ?? true, IsEnabled = !listOnly };
 		box.Children.Add(rallyCards);
+		// Team event: the rules teams must meet when their captain enters them.
+		TeamRules teamRules = e?.TeamRules is { } had0 ? new TeamRules { MinMembers = had0.MinMembers, MaxMembers = had0.MaxMembers, RolesLocked = had0.RolesLocked, Vehicles = had0.Vehicles.ToList(), Classes = had0.Classes.ToList(), Roles = had0.Roles.Select(x => new TeamRole { Name = x.Name, Count = x.Count, MayDrive = x.MayDrive }).ToList() } : TeamRules.Defaults();
+		CheckBox teamOn = new CheckBox { Content = "Team event (teams entered by their captain; one clock per team)", IsChecked = e?.TeamRules != null, IsEnabled = !listOnly };
+		StackPanel teamBox = new StackPanel { Spacing = 4.0, Margin = new Thickness(16.0, 0.0, 0.0, 0.0), IsVisible = e?.TeamRules != null };
+		teamOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => teamBox.IsVisible = teamOn.IsChecked == true;
+		NumericUpDown minM = new NumericUpDown { Minimum = 1, Maximum = 12, Value = teamRules.MinMembers, Increment = 1, FormatString = "0", Width = 110.0, IsEnabled = !listOnly };
+		NumericUpDown maxM = new NumericUpDown { Minimum = 1, Maximum = 12, Value = teamRules.MaxMembers, Increment = 1, FormatString = "0", Width = 110.0, IsEnabled = !listOnly };
+		minM.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => teamRules.MinMembers = (int)(minM.Value ?? 1);
+		maxM.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => teamRules.MaxMembers = (int)(maxM.Value ?? 1);
+		teamBox.Children.Add(Row(Note("Members"), minM, Note("to"), maxM));
+		StackPanel roleRows = new StackPanel { Spacing = 2.0 };
+		void DrawRoles()
+		{
+			roleRows.Children.Clear();
+			for (int i = 0; i < teamRules.Roles.Count; i++)
+			{
+				TeamRole role = teamRules.Roles[i];
+				TextBox rname = new TextBox { Text = role.Name, Width = 140.0, FontSize = 12.0, MaxLength = 24, IsEnabled = !listOnly };
+				rname.LostFocus += (object? _, RoutedEventArgs _) => role.Name = (rname.Text ?? "").Trim();
+				NumericUpDown count = new NumericUpDown { Minimum = 0, Maximum = 8, Value = role.Count, Increment = 1, FormatString = "0", Width = 100.0, IsEnabled = !listOnly };
+				ToolTip.SetTip(count, "How many of the team must take this role (0 = optional)");
+				count.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => role.Count = (int)(count.Value ?? 0);
+				CheckBox drive = new CheckBox { Content = "may drive", IsChecked = role.MayDrive, IsEnabled = !listOnly, HorizontalAlignment = HorizontalAlignment.Left };
+				drive.IsCheckedChanged += (object? _, RoutedEventArgs _) => role.MayDrive = drive.IsChecked == true;
+				Button rm = new Button { Content = "✕", Padding = new Thickness(6.0, 1.0), IsEnabled = !listOnly && teamRules.Roles.Count > 1 };
+				rm.Click += (object? _, RoutedEventArgs _) => { teamRules.Roles.Remove(role); DrawRoles(); };
+				roleRows.Children.Add(Row(rname, count, drive, rm));
+			}
+		}
+		DrawRoles();
+		Button addRole = new Button { Content = "+ Role", IsEnabled = !listOnly };
+		addRole.Click += (object? _, RoutedEventArgs _) => { if (teamRules.Roles.Count < 8) { teamRules.Roles.Add(new TeamRole { Name = "Support", Count = 0 }); DrawRoles(); } };
+		teamBox.Children.Add(new TextBlock { Text = "ROLES (name · how many · may drive)", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8 });
+		teamBox.Children.Add(roleRows);
+		teamBox.Children.Add(addRole);
+		CheckBox locked = new CheckBox { Content = "Roles locked from the ready check", IsChecked = teamRules.RolesLocked, IsEnabled = !listOnly };
+		locked.IsCheckedChanged += (object? _, RoutedEventArgs _) => teamRules.RolesLocked = locked.IsChecked == true;
+		teamBox.Children.Add(locked);
+		TextBox vehicles = new TextBox { Text = string.Join(", ", teamRules.Vehicles), Watermark = "Allowed vehicles, comma separated (empty: any)", Width = 420.0, IsEnabled = !listOnly };
+		TextBox classes = new TextBox { Text = string.Join(", ", teamRules.Classes), Watermark = "Race classes, comma separated (empty: one class)", Width = 420.0, IsEnabled = !listOnly };
+		teamBox.Children.Add(vehicles);
+		teamBox.Children.Add(classes);
+		box.Children.Add(teamOn);
+		box.Children.Add(teamBox);
 		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
@@ -737,6 +784,13 @@ public sealed partial class EventDeskView : UserControl
 				Format = (format.SelectedItem as ComboBoxItem)?.Tag as string,
 				EventMode = listOnly ? null : (timing.SelectedItem as ComboBoxItem)?.Tag as string,
 				RallyCards = listOnly ? null : rallyCards.IsChecked == true,
+				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
+				Rules = listOnly || teamOn.IsChecked != true ? null : new TeamRules
+				{
+					MinMembers = teamRules.MinMembers, MaxMembers = teamRules.MaxMembers, RolesLocked = teamRules.RolesLocked, Roles = teamRules.Roles,
+					Vehicles = (vehicles.Text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList(),
+					Classes = (classes.Text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList()
+				},
 				GapSeconds = (int)(gap.Value ?? 60),
 				CountdownSeconds = (int)(countdown.Value ?? 30),
 				SeeEachOther = see.IsChecked == true,

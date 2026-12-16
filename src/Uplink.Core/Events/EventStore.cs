@@ -65,6 +65,14 @@ public sealed class EventEntry
 	public long GreyMs { get; set; }
 	/// <summary>The Rally Cards deck the driver said they use (name only).</summary>
 	public string? DeckName { get; set; }
+	/// <summary>
+	/// Team events: the team (its id in TeamStore), everyone's seat, who is driving now, and the race class. <see cref="Uuid"/> is then a
+	/// stand-in ("tm-…"): the race times the team, and whatever the server sends to it goes to every member.
+	/// </summary>
+	public string? TeamId { get; set; }
+	public List<Uplink.Protocol.TeamSeat> Seats { get; set; } = [];
+	public string? DriverUuid { get; set; }
+	public string? Class { get; set; }
 	/// <summary>Transponder events and disconnected drivers: station index → marshal who marked it.</summary>
 	public Dictionary<int, string> MarkedBy { get; set; } = new();
 	/// <summary>
@@ -136,6 +144,8 @@ public sealed class RaceEvent
 	public string Mode { get; set; } = Uplink.Protocol.EventModes.Full;
 	/// <summary>Rally Cards may be used in this event (on by default).</summary>
 	public bool RallyCards { get; set; } = true;
+	/// <summary>Team events: the coordinator's rules (null for a solo event).</summary>
+	public Uplink.Protocol.TeamRules? TeamRules { get; set; }
 	public bool Transponder => Mode == Uplink.Protocol.EventModes.Transponder;
 	/// <summary>Paused by race control: "hold" or "freeze" (null: running normally).</summary>
 	public string? Paused { get; set; }

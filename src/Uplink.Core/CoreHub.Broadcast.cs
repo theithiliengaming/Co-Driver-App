@@ -60,7 +60,7 @@ public sealed partial class CoreHub
 			var live = ev.Status == EventStatus.Live && lobby != null;
 			snapshot.Drivers = live ? LiveDrivers(ev, lobby!, now, flat)
 				: stored != null ? StoredDrivers(stored)
-				: ev.StartList().Select((e, i) => new BroadcastDriver { StartOrder = e.StartOrder ?? i + 1, RsiHandle = e.RsiHandle, DisplayName = e.DisplayName, State = "Entered", Online = _online.ContainsKey(e.Uuid) }).ToList();
+				: ev.StartList().Select((e, i) => new BroadcastDriver { StartOrder = e.StartOrder ?? i + 1, RsiHandle = e.RsiHandle, DisplayName = e.DisplayName, State = "Entered", Online = _online.ContainsKey(e.Uuid) || e.Seats.Any(t => _online.ContainsKey(t.Uuid)) }).ToList();
 			Order(snapshot.Drivers, ev.Type);
 
 			snapshot.Entered = snapshot.Drivers.Count;
@@ -143,7 +143,7 @@ public sealed partial class CoreHub
 				RemainingKm = Round(progress.RemainingKm),
 				Progress = progress.CourseKm is > 0 && progress.RemainingKm is { } rem ? Math.Round(Math.Clamp(1 - rem / progress.CourseKm.Value, 0, 1), 4) : finished ? 1 : null,
 				SpeedKph = progress.SpeedMps is { } mps ? Math.Round(mps * 3.6, 0) : null,
-				Online = _online.ContainsKey(e.Uuid)
+				Online = _online.ContainsKey(e.Uuid) || e.Seats.Any(t => _online.ContainsKey(t.Uuid))
 			};
 			if (progress.HereKm is { } here && state == RacerRaceState.Racing)
 			{
