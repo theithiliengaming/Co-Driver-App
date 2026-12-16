@@ -1003,13 +1003,16 @@ public class App : Application
 					RoutesPreview.ShowParty(classicDesktopStyleApplicationLifetime.MainWindow);
 				}, DispatcherPriority.Background);
 			}
-			if (array.Contains("--events-preview") || array.Contains("--events-driver-preview") || array.Contains("--events-editor-preview"))
+			if (array.Contains("--events-preview") || array.Contains("--events-driver-preview") || array.Contains("--events-editor-preview")
+				|| array.Contains("--events-voice-preview") || array.Contains("--events-lineup-preview"))
 			{
 				bool driverView = array.Contains("--events-driver-preview");
 				bool editorView = array.Contains("--events-editor-preview");
+				bool voiceView = array.Contains("--events-voice-preview");
+				bool lineupView = array.Contains("--events-lineup-preview");
 				Dispatcher.UIThread.Post(() =>
 				{
-					RoutesPreview.ShowEvents(classicDesktopStyleApplicationLifetime.MainWindow, driverView, editorView);
+					RoutesPreview.ShowEvents(classicDesktopStyleApplicationLifetime.MainWindow, driverView, editorView, voiceView, lineupView);
 				}, DispatcherPriority.Background);
 			}
 			if (array.Contains("--navmap-preview"))

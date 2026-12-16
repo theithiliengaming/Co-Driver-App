@@ -207,6 +207,24 @@ public sealed class EventRequest
 	public const string Mark = "mark";
 	/// <summary>Transponder events: the driver's Co-Driver reports whether r_DisplayInfo is showing over the game (<see cref="On"/>) and whether it is watching (<see cref="Watching"/>).</summary>
 	public const string Watch = "watch";
+	/// <summary>
+	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
+	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
+	/// Owner, lead or a marshal.
+	/// </summary>
+	public const string Connection = "connection";
+	/// <summary>
+	/// Video review: set when driver <see cref="Name"/> passed station <see cref="Index"/> (0-based; the last is the finish), as race clock
+	/// from their start in <see cref="Seconds"/>, with an optional reason in <see cref="Note"/>. Any driver, during or after the race.
+	/// Hand-marked drivers (disconnected, or in a transponder event) may get a station that was never marked; Co-Driver-timed drivers only
+	/// stations their gates logged. Owner, lead or a marshal; logged with the old and new time.
+	/// </summary>
+	public const string Adjust = "adjust";
+	/// <summary>
+	/// A disconnected driver (<see cref="Name"/>) confirmed ready in voice: race control marks them ready (<see cref="On"/> false takes it
+	/// back). From the ready check until their start. Owner, lead or a marshal.
+	/// </summary>
+	public const string SetReady = "setready";
 
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
@@ -242,6 +260,8 @@ public sealed class EventRequest
 	public int? Count { get; set; }
 	/// <summary>Save: each driver's VDO.Ninja stream id, in the same order as <see cref="Names"/> (empty: keep or make one).</summary>
 	public List<string?>? StreamIds { get; set; }
+	/// <summary>Save: whether each driver races disconnected (no Co-Driver, marked from voice calls), in the same order as <see cref="Names"/> (null: keep each as it was).</summary>
+	public List<bool>? Disconnected { get; set; }
 
 	/// <summary>Report: which status (<see cref="RacerStatuses"/>) and an optional short note.</summary>
 	public string? Status { get; set; }
@@ -339,6 +359,15 @@ public sealed class DeskEntrant
 	/// <summary>Transponder events: which stations (0-based; the last is the finish) a marshal has marked, and who marked each.</summary>
 	public List<int> Marked { get; set; } = new();
 	public List<string> MarkedBy { get; set; } = new();
+	/// <summary>Each marked station's split from the driver's start, in ms (same order as <see cref="Marked"/>; null if not known).</summary>
+	public List<long?> MarkedMs { get; set; } = new();
+	/// <summary>Races disconnected: no Co-Driver; race control sets them ready (voice confirmation) and marks their checkpoints from their voice calls.</summary>
+	public bool Disconnected { get; set; }
+	/// <summary>Every station's split from the driver's start, in ms, one per <see cref="DeskEvent.Stations"/> (null: not logged), however it was timed.</summary>
+	public List<long?> StationMs { get; set; } = new();
+	/// <summary>Stations whose time race control set by hand after video review, and who set each.</summary>
+	public List<int> Adjusted { get; set; } = new();
+	public List<string> AdjustedBy { get; set; } = new();
 }
 
 public sealed class DeskEvent
@@ -374,7 +403,7 @@ public sealed class DeskEvent
 	/// <summary>The event's penalty types; each is a column on the board.</summary>
 	/// <summary>"full" or "transponder" (<see cref="EventModes"/>).</summary>
 	public string Mode { get; set; } = EventModes.Full;
-	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through.</summary>
+	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
 	public List<PenaltyType> PenaltyTypes { get; set; } = new();
 	/// <summary>Paused: "hold" or "freeze"; null when running normally.</summary>

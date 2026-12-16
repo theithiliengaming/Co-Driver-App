@@ -56,8 +56,15 @@ public sealed class EventEntry
 	public bool DisplayInfo { get; set; }
 	public bool Watching { get; set; }
 	public DateTime? WatchUtc { get; set; }
-	/// <summary>Transponder events: station index → marshal who marked it.</summary>
+	/// <summary>Transponder events and disconnected drivers: station index → marshal who marked it.</summary>
 	public Dictionary<int, string> MarkedBy { get; set; } = new();
+	/// <summary>
+	/// Races disconnected: no Co-Driver. <see cref="Uuid"/> is then a stand-in ("dc-…", no account) so the race times them like
+	/// anyone else; race control sets them ready from their voice confirmation and marks their checkpoints from their voice calls.
+	/// </summary>
+	public bool Disconnected { get; set; }
+	/// <summary>Stations whose time race control set after video review → who set it.</summary>
+	public Dictionary<int, string> AdjustedBy { get; set; } = new();
 }
 
 /// <summary>An Interstellar eSports event: one timed stage on one track.</summary>

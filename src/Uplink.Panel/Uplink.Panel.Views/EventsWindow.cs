@@ -82,7 +82,8 @@ public sealed partial class EventDeskView : UserControl
 		body.Children.Add(_lower);
 		body.Children.Add(_staff);
 		body.Children.Add(_status);
-		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		_scroller = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		Content = _scroller;
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Redraw(force: false));
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
@@ -423,8 +424,14 @@ public sealed partial class EventDeskView : UserControl
 		{
 			if (Chosen() is { } n) await Confirm($"Mark {n} as did not finish?", new EventRequest { Action = EventRequest.Dnf, EventId = e.Id, Name = n });
 		};
+		Button adjust = new Button { Content = "Adjust times…" };
+		ToolTip.SetTip(adjust, "Video review: set when this driver passed a checkpoint, to match their recording.");
+		adjust.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (Chosen() is { } n && linked.FirstOrDefault(x => x.Name == n) is { } driver) await AdjustTimes(e, driver);
+		};
 		StackPanel box = Section("RULINGS");
-		box.Children.Add(Row(Label("Driver"), who, Note("seconds"), seconds, penalty, dnf));
+		box.Children.Add(Row(Label("Driver"), who, Note("seconds"), seconds, penalty, dnf, adjust));
 		return box;
 	}
 
@@ -432,6 +439,17 @@ public sealed partial class EventDeskView : UserControl
 
 	/// <summary>Opens the New event form (the preview uses it).</summary>
 	public void ShowNewEvent() => OpenEditor(null);
+
+	private readonly ScrollViewer _scroller;
+
+	/// <summary>Previews: open the lineup editor of an event.</summary>
+	public void ShowEditor(string eventId)
+	{
+		if (_source.Desk?.Events.FirstOrDefault(x => x.Id == eventId) is { } e) OpenEditor(e);
+	}
+
+	/// <summary>Previews: scroll down to a point (the editor's driver list).</summary>
+	public void ScrollTo(double y) => _scroller.Offset = new Avalonia.Vector(0.0, y);
 
 	private void OpenEditor(DeskEvent? e, bool importList = false)
 	{
@@ -512,7 +530,9 @@ public sealed partial class EventDeskView : UserControl
 		List<string> roster = e?.Entrants.Select(x => x.Name).ToList() ?? new List<string>();
 		Dictionary<string, string?> streamIds = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 		foreach (DeskEntrant x in e?.Entrants ?? new List<DeskEntrant>()) streamIds[x.Name] = x.StreamId;
-		Dictionary<string, bool> linkedNow = e?.Entrants.ToDictionary(x => x.Name, x => x.Linked, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+		Dictionary<string, bool> linkedNow = e?.Entrants.ToDictionary(x => x.Name, x => x.Linked && !x.Disconnected, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+		// Who races disconnected: no Co-Driver; race control clicks their checkpoint boxes from their voice calls.
+		Dictionary<string, bool> disconnected = e?.Entrants.ToDictionary(x => x.Name, x => x.Disconnected, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 		StackPanel rosterRows = new StackPanel { Spacing = 2.0 };
 		TextBlock rosterCount = new TextBlock { Foreground = Dim, FontSize = 12.0 };
 		TextBox addName = new TextBox { Width = 260.0, Watermark = "a driver's name, as they gave it to you" };
@@ -530,6 +550,7 @@ public sealed partial class EventDeskView : UserControl
 					if (clean != null)
 					{
 						if (streamIds.Remove(roster[at], out string? kept)) streamIds[clean] = kept;
+						if (disconnected.Remove(roster[at], out bool wasOff)) disconnected[clean] = wasOff;
 						roster[at] = clean;
 					}
 					else nameBox.Text = roster[at];
@@ -543,10 +564,15 @@ public sealed partial class EventDeskView : UserControl
 				ToolTip.SetTip(remove, "Take this driver off the list (if they had linked, they are unlinked when you save).");
 				up.Click += (object? _, RoutedEventArgs _) => { (roster[at - 1], roster[at]) = (roster[at], roster[at - 1]); DrawRoster(); };
 				down.Click += (object? _, RoutedEventArgs _) => { (roster[at + 1], roster[at]) = (roster[at], roster[at + 1]); DrawRoster(); };
-				remove.Click += (object? _, RoutedEventArgs _) => { roster.RemoveAt(at); DrawRoster(); };
+				remove.Click += (object? _, RoutedEventArgs _) => { disconnected.Remove(roster[at]); roster.RemoveAt(at); DrawRoster(); };
 				bool isLinked = linkedNow.TryGetValue(roster[i], out bool l) && l;
-				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, vdo, up, down, remove,
-					new TextBlock { Text = isLinked ? "linked" : "", Foreground = Good, FontSize = 11.0 }));
+				bool isOff = disconnected.TryGetValue(roster[i], out bool d) && d;
+				CheckBox off = new CheckBox { Content = "Disconnected", IsChecked = isOff, FontSize = 12.0 };
+				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key; race control sets them ready when they confirm in voice and clicks each checkpoint box on the board when they call it in voice."
+					+ (isLinked ? " They are linked now: saving unlinks their Co-Driver." : ""));
+				off.IsCheckedChanged += (object? _, RoutedEventArgs _) => { disconnected[roster[at]] = off.IsChecked == true; DrawRoster(); };
+				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, vdo, off, up, down, remove,
+					new TextBlock { Text = isOff ? "voice calls" : isLinked ? "linked" : "", Foreground = isOff ? Accent : Good, FontSize = 11.0 }));
 			}
 		}
 		void AddNames(IEnumerable<string> names, out int added, out int skipped)
@@ -614,6 +640,12 @@ public sealed partial class EventDeskView : UserControl
 			roster.AddRange(mixed);
 			DrawRoster();
 		};
+		Button allOn = new Button { Content = "All connected" };
+		ToolTip.SetTip(allOn, "Every driver links with Co-Driver.");
+		allOn.Click += (object? _, RoutedEventArgs _) => { foreach (string n in roster) disconnected[n] = false; DrawRoster(); };
+		Button allOff = new Button { Content = "All disconnected" };
+		ToolTip.SetTip(allOff, "Nobody needs Co-Driver: race control clicks every driver's checkpoint boxes from their voice calls.");
+		allOff.Click += (object? _, RoutedEventArgs _) => { foreach (string n in roster) disconnected[n] = true; DrawRoster(); };
 		Button clear = new Button { Content = "Clear list…" };
 		clear.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -629,7 +661,8 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(rosterRows);
 		box.Children.Add(Row(addName, addOne));
 		box.Children.Add(Row(fromFile, shuffle, clear));
-		box.Children.Add(Note("Each driver links with the event key and exactly their name here (case and spaces don't matter). Press Save to update the event on the server."));
+		box.Children.Add(Row(Label("Drivers race"), allOn, allOff));
+		box.Children.Add(Note("Connected drivers link with the event key and exactly their name here (case and spaces don't matter). Disconnected drivers need no app: they confirm ready in voice (race control clicks SET READY), go on their start time, and call each checkpoint in voice while race control clicks its box in the CHECKPOINTS column. You can switch anyone until the race starts. Press Save to update the event on the server."));
 
 		CheckBox see = new CheckBox { Content = "Drivers see each other on their overlay", IsChecked = e?.SeeEachOther ?? false, IsEnabled = !listOnly };
 		CheckBox party = new CheckBox { Content = "Party markers stay on during the event", IsChecked = e?.PartyMarkers ?? false, IsEnabled = !listOnly };
@@ -707,6 +740,7 @@ public sealed partial class EventDeskView : UserControl
 				BroadcastDelaySeconds = (int)(delay.Value ?? 0),
 				Course = course,
 				StreamIds = list.Select(n => streamIds.GetValueOrDefault(n)).ToList(),
+				Disconnected = list.Select(n => disconnected.GetValueOrDefault(n)).ToList(),
 				PenaltyTypes = listOnly ? null : penalties
 			};
 			await Busy(async () =>
@@ -912,12 +946,14 @@ public sealed partial class EventDeskView : UserControl
 
 	private static TextBlock Note(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
 
-	private static StackPanel Row(params Control[] items)
+	/// <summary>Controls side by side; they wrap onto the next line rather than run off the window's edge.</summary>
+	private static WrapPanel Row(params Control[] items)
 	{
-		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control c in items)
 		{
 			c.VerticalAlignment = VerticalAlignment.Center;
+			c.Margin = new Thickness(c.Margin.Left, c.Margin.Top, c.Margin.Right + 8.0, c.Margin.Bottom + 2.0);
 			row.Children.Add(c);
 		}
 		return row;
@@ -959,11 +995,18 @@ public sealed class EventsWindow : Window
 		Width = 860.0;
 		Height = 760.0;
 		MinWidth = 700.0;
+		WindowMemory.FitToScreen(this);
 		Content = _view = new EventDeskView(source, select);
 	}
 
 	/// <summary>Opens the New event form (the preview uses it).</summary>
 	public void ShowNewEvent() => _view.ShowNewEvent();
+
+	public void ShowEditor(string eventId) => _view.ShowEditor(eventId);
+
+	public void ScrollTo(double y) => _view.ScrollTo(y);
+
+	public void ScrollTableRight() => _view.ScrollTableRight();
 }
 
 /// <summary>What the Events window needs (the real panel, or made-up data for the preview).</summary>

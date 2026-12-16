@@ -228,6 +228,7 @@ public class MainWindow : Window
 			MinHeight = 640.0;
 			if (Width < 1100.0) Width = 1280.0;
 			if (Height < 720.0) Height = 820.0;
+			WindowMemory.FitToScreen(this);
 			if (_appShell == null)
 			{
 				_appShell = new AppShell(this, shell, AppShell.PreviewDesk ?? new ShellEventDeskSource(shell));

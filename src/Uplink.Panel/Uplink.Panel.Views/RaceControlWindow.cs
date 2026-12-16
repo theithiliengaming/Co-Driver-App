@@ -52,9 +52,10 @@ public sealed class RaceControlWindow : Window
 		Title = "Co-Driver · Race Control";
 		Width = 1560.0;
 		Height = 960.0;
-		MinWidth = 1200.0;
+		MinWidth = 1100.0;
 		MinHeight = 720.0;
 		WindowStartupLocation = WindowStartupLocation.CenterScreen;
+		WindowMemory.FitToScreen(this);
 		View = new RaceControlView(source, select, kitInRightColumn: true);
 		View.RacerSideRequested += () => Owner?.Activate();
 		Content = View;
@@ -173,6 +174,14 @@ public sealed class RaceControlView : UserControl
 			Border right = Column(RightColumn());
 			Grid.SetColumn(right, 2);
 			grid.Children.Add(right);
+			// A narrower screen: the board gets the room (the server check and "you" are on Race Control ▸ Server & you).
+			grid.SizeChanged += (object? _, SizeChangedEventArgs a) =>
+			{
+				bool narrow = a.NewSize.Width < 1400.0;
+				left.IsVisible = !narrow;
+				grid.ColumnDefinitions[0].Width = new GridLength(narrow ? 0.0 : 300.0);
+				grid.ColumnDefinitions[2].Width = new GridLength(narrow ? 380.0 : 440.0);
+			};
 			Content = grid;
 			ServerPanel = new Border();
 		}
@@ -673,12 +682,14 @@ public sealed class RaceControlView : UserControl
 
 	private static TextBlock Note(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
 
-	private static StackPanel Row(params Control[] items)
+	/// <summary>Controls side by side; they wrap onto the next line rather than run off the window's edge.</summary>
+	private static WrapPanel Row(params Control[] items)
 	{
-		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control c in items)
 		{
 			c.VerticalAlignment = VerticalAlignment.Center;
+			c.Margin = new Thickness(c.Margin.Left, c.Margin.Top, c.Margin.Right + 8.0, c.Margin.Bottom + 2.0);
 			row.Children.Add(c);
 		}
 		return row;
