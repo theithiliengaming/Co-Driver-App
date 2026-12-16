@@ -15,7 +15,7 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// Home: the big start button and what Co-Driver is doing (game, reader, server, mode), the switches for what is
-/// drawn on the game, a waiting update, the racer's linked events, and shortcuts to the other pages.
+/// drawn on the game, a waiting update, the racer's linked events.
 /// </summary>
 public sealed class HomePage : UserControl
 {
@@ -26,8 +26,8 @@ public sealed class HomePage : UserControl
 
 	private readonly ShellViewModel _shell;
 	private readonly IEventDeskSource _desk;
-	private readonly Button _big = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(18.0, 12.0) };
-	private readonly TextBlock _bigText = new TextBlock { FontSize = 18.0, FontWeight = FontWeight.Bold };
+	private readonly Button _big = new Button { HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Left, MinWidth = 220.0, Padding = new Thickness(16.0, 8.0) };
+	private readonly TextBlock _bigText = new TextBlock { FontSize = 16.0, FontWeight = FontWeight.Bold };
 	private readonly TextBlock _bigDetail = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
 	private readonly (TextBlock Value, TextBlock Detail, Border Card) _game, _reader, _server, _mode;
 	private readonly StackPanel _events = new StackPanel { Spacing = 8.0 };
@@ -62,7 +62,6 @@ public sealed class HomePage : UserControl
 		body.Children.Add(tiles);
 		body.Children.Add(Switches());
 		body.Children.Add(EventsCard());
-		body.Children.Add(Shortcuts());
 		Content = AppShell.Page("Home", "Start Co-Driver, see what it's doing, and jump to what you need.", body);
 
 		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
@@ -122,28 +121,6 @@ public sealed class HomePage : UserControl
 		open.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("race", "event");
 		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "YOUR EVENTS", Classes = { "section" } }, _events, open } };
 		return card;
-	}
-
-	private Control Shortcuts()
-	{
-		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
-		(string Page, string Title, string Note)[] items =
-		{
-			("routes", "Routes", "Make, edit and share your routes."),
-			("hud", "Panels / HUD", "Choose what is drawn on the game."),
-			("activity", "Activity", "Your runs and replays."),
-			("racecontrol", "Race Control", "Events and stream tools (staff).")
-		};
-		for (int i = 0; i < items.Length; i++)
-		{
-			(string page, string title, string note) = items[i];
-			Button b = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(14.0, 10.0), Margin = new Thickness(i == 0 ? 0.0 : 6.0, 0.0, i == items.Length - 1 ? 0.0 : 6.0, 0.0) };
-			b.Content = new StackPanel { Spacing = 2.0, Children = { new TextBlock { Text = title + "  ▸", FontWeight = FontWeight.SemiBold }, new TextBlock { Text = note, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap } } };
-			b.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go(page);
-			Grid.SetColumn(b, i);
-			g.Children.Add(b);
-		}
-		return g;
 	}
 
 	private void Refresh()
