@@ -210,6 +210,11 @@ public sealed class EventRequest
 	/// <summary>A driver says which Rally Cards deck they use (<see cref="Name"/>; empty clears it). Locked once they are ready.</summary>
 	public const string Deck = "deck";
 	/// <summary>
+	/// Race control's feed check: whether r_DisplayInfo is seen on a driver's VDO.Ninja feed (<see cref="On"/>) and whether the
+	/// check is running for them (<see cref="Watching"/>). Moves the same green / yellow / grey light as Co-Driver's own check.
+	/// </summary>
+	public const string FeedLight = "feedlight";
+	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
 	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
 	/// Owner, lead or a marshal.
@@ -366,6 +371,8 @@ public sealed class DeskEntrant
 	/// </summary>
 	public string? Light { get; set; }
 	public DateTime? LightSinceUtc { get; set; }
+	/// <summary>"co-driver" (the driver's own app) or "feed" (race control's check on their VDO.Ninja feed).</summary>
+	public string? LightSource { get; set; }
 	public long YellowMs { get; set; }
 	public long GreyMs { get; set; }
 	/// <summary>The Rally Cards deck the driver said they use (name only; race control never sees its cards).</summary>

@@ -862,6 +862,35 @@ Console.WriteLine("== Rally Cards decks (v1.1)");
 	Check(Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).Distinct().Count() == Uplink.Panel.RallyCards.RallyIcons.All.Count && Uplink.Panel.RallyCards.RallyIcons.All.Count >= 26, "26 built-in icons with unique ids");
 }
 
+Console.WriteLine("== feed check (v1.1)");
+{
+	static byte[] Picture(int w, int h, bool text)
+	{
+		var px = new byte[w * h * 4];
+		var rng = new Random(7);
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++)
+			{
+				int i = (y * w + x) * 4;
+				byte v = (byte)(120 + rng.Next(30)); // mid-grey terrain with a little noise
+				if (text && y % 6 < 3 && x % 4 < 2 && y < h / 2) v = 240; // white glyph strokes on the dark text block
+				else if (text && y < h / 2) v = 30;
+				px[i] = px[i + 1] = px[i + 2] = v;
+				px[i + 3] = 255;
+			}
+		return px;
+	}
+	double off = Uplink.Panel.FeedCheck.FeedDetector.EdgeScore(Picture(200, 80, false), 200, 80);
+	double on = Uplink.Panel.FeedCheck.FeedDetector.EdgeScore(Picture(200, 80, true), 200, 80);
+	var line = Uplink.Panel.FeedCheck.FeedDetector.Threshold(off, on);
+	Check(on > off && line is { } l && off < l && l < on, $"text-like edges score higher than terrain (off {off:0.000}, on {on:0.000})");
+	Check(Uplink.Panel.FeedCheck.FeedDetector.Threshold(0.05, 0.055) == null, "a feed where on and off look alike is too poor to check");
+	var (showing, streak) = Uplink.Panel.FeedCheck.FeedDetector.Step(false, 0, true);
+	Check(!showing && streak == 1, "one sample alone doesn't flag a driver");
+	(showing, streak) = Uplink.Panel.FeedCheck.FeedDetector.Step(showing, streak, true);
+	Check(showing && streak == 0, "two in a row do");
+}
+
 Console.WriteLine("== connecting to the server (v1.1)");
 {
 	Check(Uplink.Panel.ConnectPolicy.AtStartup(modeUsesServer: false, hasLogin: true, hasStaffKey: true), "staff with a saved key connect at startup on a Navigate / Race-the-clock install");

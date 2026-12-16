@@ -483,8 +483,8 @@ public sealed partial class EventDeskView
 
 			(string status, IBrush colour, bool filled) = Pill(e, x, now);
 			Control pill = PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0);
-			// The DisplayInfo light (transponder events): green / yellow / grey, with the totals in the tooltip.
-			if (e.Mode == EventModes.Transponder && (x.Light != null || x.YellowMs > 0 || x.GreyMs > 0))
+			// The DisplayInfo light (Co-Driver's own check in transponder events, or race control's feed check): green / yellow / grey.
+			if (x.Light != null || x.YellowMs > 0 || x.GreyMs > 0)
 				pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, LightLine(x, now) } };
 			// The driver's own report: shown until they report "back racing" (which itself shows for 2 minutes).
 			if (timed && x.Report != null && x.ReportUtc is { } reported && (x.Report != RacerStatuses.Racing || now - reported < TimeSpan.FromMinutes(2)))
@@ -620,7 +620,7 @@ public sealed partial class EventDeskView
 				new TextBlock { Text = text, FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center }
 			}
 		};
-		ToolTip.SetTip(line, "DisplayInfo check (Co-Driver looks at the game window only). Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Co-Driver not connected, not checking, or the game window can't be seen.\n"
+		ToolTip.SetTip(line, (x.LightSource == "feed" ? "Feed check (race control looks at their VDO.Ninja feed). " : "DisplayInfo check (Co-Driver looks at the game window only). ") + " Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Co-Driver not connected, not checking, or the game window can't be seen.\n"
 			+ $"So far: yellow {Elapsed(x.YellowMs)}, grey {Elapsed(x.GreyMs)}. Every yellow and grey is in the Log with its length; marshals decide what it means.");
 		return line;
 	}
