@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -23,12 +24,12 @@ namespace Uplink.Panel.Views;
 public sealed class OwnerDashboardWindow : Window
 {
 	private static OwnerDashboardWindow? _open;
-	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(170, 230, 228, 222));
-	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
-	private static readonly IBrush Bad = new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107));
-	private static readonly IBrush Warn = new ImmutableSolidColorBrush(Color.FromRgb(255, 214, 102));
-	private static readonly IBrush Accent = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
-	private static readonly IBrush Rule = new ImmutableSolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+	private static readonly IBrush Dim = UiTheme.Brush(0xAAE6E4DEu);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush Accent = UiTheme.Brush(0xFFFF8A3Du);
+	private static readonly IBrush Rule = UiTheme.Brush(0x28FFFFFFu);
 	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
 
 	private readonly IEventDeskSource _source;

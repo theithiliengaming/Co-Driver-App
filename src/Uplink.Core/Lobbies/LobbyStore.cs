@@ -47,6 +47,8 @@ public sealed class Lobby
 	public string? PartyKey { get; set; }
 	/// <summary>Party: how many people it may hold, host included.</summary>
 	public int MaxSize { get; set; } = 8;
+	/// <summary>Party: the course the host set for party races (null = none).</summary>
+	public EventCourse? PartyCourse { get; set; }
 
 	/// <summary>The race group this racer follows in this lobby.</summary>
 	public string GroupFor(string uuid) => Slots.FirstOrDefault(s => s.Uuid == uuid || s.Members.Contains(uuid))?.GroupId ?? Id;

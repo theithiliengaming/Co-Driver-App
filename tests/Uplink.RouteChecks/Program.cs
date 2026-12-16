@@ -915,6 +915,8 @@ Console.WriteLine("== connecting to the server (v1.1)");
 	Check(Uplink.Panel.ConnectPolicy.AtStartup(modeUsesServer: false, hasLogin: true, hasStaffKey: true), "staff with a saved key connect at startup on a Navigate / Race-the-clock install");
 	Check(Uplink.Panel.ConnectPolicy.AtStartup(true, true, false), "a racer in Race or Lobby mode connects at startup");
 	Check(!Uplink.Panel.ConnectPolicy.AtStartup(false, true, false), "a racer on a solo mode with no staff key stays offline (nothing leaves the PC)");
+	Check(Uplink.Panel.ConnectPolicy.AtStartup(false, true, false, inParty: true), "a racer who was in a party connects at startup in Navigate or Practice (the party keeps working)");
+	Check(!Uplink.Panel.ConnectPolicy.AtStartup(false, false, false, inParty: true), "but not without a login");
 	Check(!Uplink.Panel.ConnectPolicy.AtStartup(true, false, true), "no login: nothing to connect with");
 	Check(Uplink.Panel.ConnectPolicy.ForRaceControl(hasLogin: true, connected: false), "Race Control connects by itself whenever the link is down");
 	Check(!Uplink.Panel.ConnectPolicy.ForRaceControl(true, true) && !Uplink.Panel.ConnectPolicy.ForRaceControl(false, false), "but not when already connected, or with no login");

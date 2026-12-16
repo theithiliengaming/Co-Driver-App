@@ -45,6 +45,12 @@ public sealed class CoreOptions
 	/// <summary>Who to ping when an event goes live, e.g. "&lt;@&amp;1437830651234484284&gt;" for a role. Empty = no ping.</summary>
 	public string DiscordMention { get; set; } = "";
 
+	/// <summary>Discord: a webhook for a staff-only channel where support requests from Co-Driver are posted (empty = not posted).</summary>
+	public string DiscordSupportWebhookUrl { get; set; } = "";
+
+	/// <summary>Who support posts ping, e.g. "&lt;@&amp;123&gt;" for a moderator role (empty = no ping).</summary>
+	public string DiscordSupportMention { get; set; } = "";
+
 	/// <summary>The public site for links in Discord posts, e.g. the website's Uplink page.</summary>
 	public string WebsiteUrl { get; set; } = "";
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using Uplink.Navigation;
 using Uplink.Contracts;
@@ -210,6 +211,143 @@ public class MainWindow : Window
 		DataContextChanged += OnDataContextChanged;
 		Opened += OnOpened;
 		Closing += OnClosing;
+		OverlayPanels.RefreshRequested += RemakePanel;
+		OverlayPanels.HudMoved += () =>
+		{
+			if (_hud != null && Shell is { } s) _hud.Position = new PixelPoint((int)s.CurrentSettings.HudX, (int)s.CurrentSettings.HudY);
+		};
+	}
+
+	/// <summary>A panel's Refresh button: close its window; the next tick makes it again from its settings.</summary>
+	private void RemakePanel(string id)
+	{
+		switch (id)
+		{
+			case "hud": _hud?.Close(); _hud = null; SyncHud(); break;
+			case "overlay": _overlay?.Close(); _overlay = null; break;
+			case "routebar": _turn?.Close(); _turn = null; break;
+			case "navmap": _navMap?.Close(); _navMap = null; break;
+			case "racepanel": _raceHud?.Close(); _raceHud = null; break;
+			case "rallycards": _rallyCards?.Close(); _rallyCards = null; break;
+			case "party": _partyStatus?.Close(); _partyStatus = null; break;
+			case "team": _teamStatus?.Close(); _teamStatus = null; break;
+		}
+	}
+
+	/// <summary>Tells the layout editor each open panel's real size.</summary>
+	private void ReportPanelSizes()
+	{
+		static void Seen(string id, Window? w)
+		{
+			if (w is { IsVisible: true })
+			{
+				double k = w.DesktopScaling > 0 ? w.DesktopScaling : 1;
+				OverlayPanels.Report(id, w.Bounds.Width * k, w.Bounds.Height * k);
+			}
+		}
+		Seen("hud", _hud);
+		Seen("routebar", _turn);
+		Seen("navmap", _navMap);
+		Seen("racepanel", _raceHud);
+		Seen("rallycards", _rallyCards);
+		Seen("party", _partyStatus);
+		Seen("team", _teamStatus);
+	}
+
+	private GroupStatusWindow? _partyStatus;
+	private GroupStatusWindow? _teamStatus;
+
+	/// <summary>Party status and Team status on the game (Panels / HUD, Teams &amp; Party).</summary>
+	private void SyncGroupPanels(ShellViewModel shell)
+	{
+		GameWindowState game = shell.GameRect;
+		GroupPanelsSettings settings = GroupPanelsSettings.Current;
+		bool hiddenByEvent = shell.Core.TransponderLocked;
+
+		Uplink.Protocol.PartyState? party = shell.Core.IsConnected ? shell.Core.Party : null;
+		bool partyWanted = settings.Party.Shown && game.Found && !hiddenByEvent && party is { InParty: true };
+		_partyStatus = SyncGroup(_partyStatus, partyWanted, "Party status", settings.Party, game, shell,
+			(padX, padY) => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = GroupPanelsSettings.Current.Party with { PadX = padX, PadY = padY } }));
+		if (partyWanted && _partyStatus != null) _partyStatus.Show(party!.Name, PartyLine(party), PartyRows(shell, party));
+
+		var team = shell.Core.EventDesk?.Linked.FirstOrDefault(l => l.TeamName != null);
+		var teams = shell.Core.EventDesk?.Teams ?? new();
+		bool teamWanted = settings.Team.Shown && game.Found && !hiddenByEvent && shell.Core.IsConnected && (team != null || teams.Count > 0);
+		_teamStatus = SyncGroup(_teamStatus, teamWanted, "Team status", settings.Team, game, shell,
+			(padX, padY) => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Team = GroupPanelsSettings.Current.Team with { PadX = padX, PadY = padY } }));
+		if (teamWanted && _teamStatus != null)
+		{
+			if (team != null)
+			{
+				var online = teams.SelectMany(t => t.Members).GroupBy(m => m.Uuid).ToDictionary(g => g.Key, g => g.Any(m => m.Online));
+				var rows = team.Seats.Select(seat => new StatusRow(
+					(seat.Uuid == team.DriverUuid ? "▶ " : "") + seat.Name, seat.Role, seat.Uuid == team.DriverUuid ? "DRIVING" : null, null,
+					online.GetValueOrDefault(seat.Uuid, seat.Uuid == shell.Core.Uuid), seat.Uuid == team.DriverUuid)).ToList();
+				_teamStatus.Show(team.TeamName!, team.EventName + " · " + team.Phase.ToLowerInvariant() + (team.MyRole is { } myRole ? " · you: " + myRole : ""), rows);
+			}
+			else
+			{
+				var t = teams[0];
+				_teamStatus.Show(t.Name, teams.Count > 1 ? $"and {teams.Count - 1} more team{(teams.Count == 2 ? "" : "s")} · not in a team event now" : "not in a team event now",
+					t.Members.Select(m => new StatusRow((m.Captain ? "★ " : "") + m.Name, null, null, null, m.Online)).ToList());
+			}
+		}
+	}
+
+	private GroupStatusWindow? SyncGroup(GroupStatusWindow? window, bool wanted, string title, GroupPanelPlace place, GameWindowState game, ShellViewModel shell, Action<int, int> dragged)
+	{
+		if (!wanted)
+		{
+			window?.Hide();
+			return window;
+		}
+		if (window == null)
+		{
+			window = new GroupStatusWindow(title);
+			window.Dragged += (x, y) => dragged(x, y);
+		}
+		window.SetClickThrough(shell.CurrentSettings.HudClickThrough);
+		window.SetScale(place.Scale);
+		window.PlaceIn(place.Anchor, place.PadX, place.PadY, game.X, game.Y, game.Width, game.Height);
+		if (!window.IsVisible) window.Show(this);
+		return window;
+	}
+
+	private static string PartyLine(Uplink.Protocol.PartyState party)
+	{
+		if (party.Race is { } race)
+			return race.Phase switch
+			{
+				"Preparing" => $"{race.Name} · ready check: {race.Racers.Count(r => r.State == "Ready")}/{race.Racers.Count} ready",
+				"CountingDown" => $"{race.Name} · countdown",
+				"Running" => $"{race.Name} · racing",
+				"Ended" => $"{race.Name} · finished",
+				_ => race.Name
+			};
+		int online = party.Members.Count(m => m.Online);
+		return $"{online} of {party.Members.Count} online";
+	}
+
+	private static IReadOnlyList<StatusRow> PartyRows(ShellViewModel shell, Uplink.Protocol.PartyState party)
+	{
+		var race = party.Race;
+		var rows = new List<StatusRow>();
+		foreach (var m in party.Members)
+		{
+			var racer = race?.Racers.FirstOrDefault(r => r.Uuid == m.Uuid);
+			string? right;
+			if (racer != null)
+				right = racer.FinishMs is { } f ? (racer.Place > 0 ? $"P{racer.Place} " : "") + RacePanel.Clock(f)
+					: racer.State switch { "Ready" => "ready", "Entered" => "not ready", "Racing" => $"{racer.Passed}/{race!.Gates}", "DidNotStart" => "DNS", _ => racer.State.ToLowerInvariant() };
+			else
+			{
+				double? km = m.Uuid == shell.Core.Uuid ? null : shell.Nav.Targets.FirstOrDefault(t => t.Point.Id == PartyMembers.Prefix + m.Uuid)?.StraightKm;
+				right = km is double k ? RouteFormat.ShortDistance(k) : null;
+			}
+			string colour = shell.PartyLocal.ColourFor(m.Uuid, m.Colour);
+			rows.Add(new StatusRow(m.Name + (m.Uuid == shell.Core.Uuid ? " (you)" : ""), string.Join(" · ", new[] { m.Role, m.IsHost ? "host" : null }.Where(x => x != null)), right, colour, m.Online, m.IsHost));
+		}
+		return rows;
 	}
 
 	private AppShell? _appShell;
@@ -273,6 +411,8 @@ public class MainWindow : Window
 		{
 			sh.Core.TransponderTick(sh.ReaderRunning);
 			SyncRallyCards(sh);
+			SyncGroupPanels(sh);
+			ReportPanelSizes();
 			if (sh.Core.TransponderLocked != _wasTransponder)
 			{
 				_wasTransponder = sh.Core.TransponderLocked;
@@ -610,7 +750,7 @@ public class MainWindow : Window
 		if (shell != null)
 		{
 			shell.RememberWindow(RememberedWindow.Main, WindowMemory.Take(this, shell.PlacementOf(RememberedWindow.Main)));
-			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn && w != _navMap && w != _raceHud).ToList())
+			foreach (Window item in OwnedWindows.Where((Window w) => w != _hud && w != _overlay && w != _turn && w != _navMap && w != _raceHud && w != _partyStatus && w != _teamStatus).ToList())
 			{
 				item.Close();
 			}
@@ -621,6 +761,8 @@ public class MainWindow : Window
 		_overlay?.Close();
 		_hud?.Close();
 		_rallyCards?.Close();
+		_partyStatus?.Close();
+		_teamStatus?.Close();
 		Shell?.Dispose();
 	}
 

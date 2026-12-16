@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -41,11 +42,11 @@ public sealed class FeedCheckView : UserControl
 		public DateTime SentUtc;
 	}
 
-	private static readonly IBrush Accent = new SolidColorBrush(Color.FromRgb(3, 180, 201));
-	private static readonly IBrush Muted = new SolidColorBrush(Color.FromArgb(190, 207, 233, 245));
-	private static readonly IBrush Green = new SolidColorBrush(Color.FromRgb(95, 224, 160));
-	private static readonly IBrush Yellow = new SolidColorBrush(Color.FromRgb(255, 214, 102));
-	private static readonly IBrush Grey = new SolidColorBrush(Color.FromRgb(144, 140, 128));
+	private static readonly IBrush Accent = UiTheme.Brush(0xFF03B4C9u);
+	private static readonly IBrush Muted = UiTheme.Brush(0xBECFE9F5u);
+	private static readonly IBrush Green = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Yellow = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush Grey = UiTheme.Brush(0xFF908C80u);
 
 	private readonly IEventDeskSource _desk;
 	private readonly Func<DeskEvent?> _event;
@@ -151,7 +152,7 @@ public sealed class FeedCheckView : UserControl
 			c.Margin = new Thickness(0.0, 0.0, 8.0, 4.0);
 			row.Children.Add(c);
 		}
-		return new Border { Padding = new Thickness(10.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = new SolidColorBrush(Color.FromRgb(10, 22, 24)), Child = row, Tag = x.Name };
+		return new Border { Padding = new Thickness(10.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0xFF0A1618u), Child = row, Tag = x.Name };
 	}
 
 	private void Calibrate(Watch w)
@@ -223,7 +224,7 @@ public sealed class FeedCheckView : UserControl
 public sealed class RegionPicker : Window
 {
 	private readonly TaskCompletionSource<PixelRect?> _done = new();
-	private readonly Rectangle _rect = new Rectangle { Stroke = new SolidColorBrush(Color.FromRgb(255, 145, 77)), StrokeThickness = 2, Fill = new SolidColorBrush(Color.FromArgb(40, 255, 145, 77)), IsVisible = false };
+	private readonly Rectangle _rect = new Rectangle { Stroke = UiTheme.Brush(0xFFFF914Du), StrokeThickness = 2, Fill = UiTheme.Brush(0x28FF914Du), IsVisible = false };
 	private Point? _from;
 
 	private RegionPicker(string hint, Screen? screen)
@@ -232,7 +233,7 @@ public sealed class RegionPicker : Window
 		Topmost = true;
 		ShowInTaskbar = false;
 		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
-		Background = new SolidColorBrush(Color.FromArgb(70, 0, 0, 0));
+		Background = UiTheme.Brush(0x46000000u);
 		Cursor = new Cursor(StandardCursorType.Cross);
 		if (screen != null)
 		{
@@ -244,7 +245,7 @@ public sealed class RegionPicker : Window
 		else WindowState = WindowState.FullScreen;
 		Canvas canvas = new Canvas();
 		canvas.Children.Add(_rect);
-		Border tip = new Border { Background = new SolidColorBrush(Color.FromRgb(10, 22, 24)), Padding = new Thickness(12.0, 6.0), CornerRadius = new CornerRadius(6.0), Child = new TextBlock { Text = hint, Foreground = Brushes.White } };
+		Border tip = new Border { Background = UiTheme.Brush(0xFF0A1618u), Padding = new Thickness(12.0, 6.0), CornerRadius = new CornerRadius(6.0), Child = new TextBlock { Text = hint, Foreground = UiTheme.Text } };
 		Canvas.SetLeft(tip, 20);
 		Canvas.SetTop(tip, 20);
 		canvas.Children.Add(tip);

@@ -1083,6 +1083,9 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	public event Action<PositionFrame>? PartyFrame;
 
 	/// <summary>Asks the server to make, join or change a party.</summary>
+	/// <summary>When the last party state arrived (its ServerUtc lines the party race clock up with the server's).</summary>
+	public DateTime PartyReceivedUtc { get; private set; }
+
 	public Task<PartyReply> PartyAsync(PartyRequest request)
 	{
 		if (_link == null)
@@ -1491,6 +1494,9 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 			Dispatcher.UIThread.Post(() =>
 			{
 				Party = state;
+				PartyReceivedUtc = DateTime.UtcNow;
+				if (state.InParty) PartyMemory.Remember(true);
+				else if (IsConnected) PartyMemory.Remember(false);
 				PartyUpdated?.Invoke();
 			});
 		};

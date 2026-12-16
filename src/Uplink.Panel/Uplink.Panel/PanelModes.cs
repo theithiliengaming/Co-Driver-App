@@ -35,7 +35,7 @@ public static class PanelModes
 			PanelMode.Nav => "Navigation and route building: distances and headings to places and your routes, on the Game HUD and Game Overlay. Doesn't connect to the server; nothing is sent anywhere.", 
 			PanelMode.Race => "Practice: race the clock on your own. The key starts a countdown and the run, and crossing the finish gate stops the clock. Doesn't connect to the server.", 
 			PanelMode.Remote => "Organized events: link with your event key; race control runs the start and times you. Connects to the server.", 
-			PanelMode.Lobby => "Race with friends: make or join a lobby, invite people by their RSI handle, and run its race. Connects to the server.", 
+			PanelMode.Lobby => "Race your party: the host sets a course from one of their routes, calls a ready check and starts the countdown; the server times everyone through the checkpoints. Connects to the server.", 
 		};
 	}
 
@@ -56,7 +56,7 @@ public static class PanelModes
 		{
 			PanelMode.Nav => "Navigation and route building. Offline.", 
 			PanelMode.Race => "Race the clock on your own. Offline.", 
-			PanelMode.Lobby => "Race with friends: make or join a lobby. Online.", 
+			PanelMode.Lobby => "Race your party on a shared course. Online.", 
 			PanelMode.Remote => "Organized events with an event key. Online.", 
 		};
 	}

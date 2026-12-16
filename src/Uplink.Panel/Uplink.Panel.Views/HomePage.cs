@@ -44,8 +44,6 @@ public sealed class HomePage : UserControl
 		_server = Tile("SERVER");
 		_mode = Tile("MODE");
 
-		_big.Content = new StackPanel { Spacing = 3.0, Children = { _bigText, _bigDetail } };
-		_big.Click += (object? _, RoutedEventArgs _) => _shell.PressBigButtonCommand.Execute(null);
 
 		Grid tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
 		Border[] cards = { _game.Card, _reader.Card, _server.Card, _mode.Card };
@@ -58,7 +56,7 @@ public sealed class HomePage : UserControl
 
 		StackPanel body = new StackPanel { Spacing = 14.0, MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
 		body.Children.Add(UpdatePanel.StartLine(desk.ServerAddress));
-		body.Children.Add(_big);
+		body.Children.Add(GoRace());
 		body.Children.Add(tiles);
 		body.Children.Add(Switches());
 		body.Children.Add(EventsCard());
@@ -68,6 +66,27 @@ public sealed class HomePage : UserControl
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
 		Refresh();
+	}
+
+	/// <summary>The start button lives on the Race page now (v1.1.1): Home says which mode is on and takes you there.</summary>
+	private Control GoRace()
+	{
+		Border card = RouteBarLook.Panel(Orange);
+		Button go = new Button { Padding = new Thickness(16.0, 8.0), MinWidth = 220.0, HorizontalContentAlignment = HorizontalAlignment.Left, Content = new StackPanel { Spacing = 3.0, Children = { _bigText, _bigDetail } } };
+		go.Classes.Add("primary");
+		go.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("race");
+		_bigText.Text = "Go to Race";
+		card.Child = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "RACE", Classes = { "section" } },
+				new TextBlock { Text = "Start, practise, race your party or an event from the Race page: one tab per mode, each with its own start button.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.5 },
+				go
+			}
+		};
+		return card;
 	}
 
 	private static (TextBlock, TextBlock, Border) Tile(string label)
@@ -117,7 +136,7 @@ public sealed class HomePage : UserControl
 	private Control EventsCard()
 	{
 		Border card = RouteBarLook.Panel(Orange);
-		Button open = new Button { Content = "Go to Race ▸ Event" };
+		Button open = new Button { Content = "Go to my events (Race ▸ Race)" };
 		open.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("race", "event");
 		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "YOUR EVENTS", Classes = { "section" } }, _events, open } };
 		return card;
@@ -125,12 +144,8 @@ public sealed class HomePage : UserControl
 
 	private void Refresh()
 	{
-		_bigText.Text = _shell.StartText;
-		_bigDetail.Text = _shell.StartDetail;
-		_big.IsEnabled = !_shell.StartIsBusy;
-		_big.Classes.Set("stop", _shell.StartIsStop);
-		_big.Classes.Set("accent", _shell.StartIsConnect);
-		_big.Classes.Set("primary", !_shell.StartIsStop && !_shell.StartIsConnect);
+		_bigText.Text = "Go to Race ▸ " + PanelModes.Name(_shell.CurrentMode);
+		_bigDetail.Text = _shell.StartText + " is on that tab";
 
 		ControlViewModel c = _shell.Control;
 		_game.Value.Text = c.GameStatus;

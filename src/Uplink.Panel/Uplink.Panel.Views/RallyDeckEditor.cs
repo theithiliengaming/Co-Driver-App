@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -29,9 +30,9 @@ public sealed class RallyDeckEditor : UserControl
 	private enum Tool { Select, Text, Pen, Marker, Eraser, Icon }
 
 	private static readonly string[] Palette = { "#111111", "#E0262F", "#FF7A00", "#F2C200", "#1FA35B", "#1F6FE0", "#8A3FD1" };
-	private static readonly IBrush Accent = new SolidColorBrush(Color.FromRgb(3, 180, 201));
-	private static readonly IBrush Muted = new SolidColorBrush(Color.FromArgb(190, 207, 233, 245));
-	private static readonly IBrush Orange = new SolidColorBrush(Color.FromRgb(255, 145, 77));
+	private static readonly IBrush Accent = UiTheme.Brush(0xFF03B4C9u);
+	private static readonly IBrush Muted = UiTheme.Brush(0xBECFE9F5u);
+	private static readonly IBrush Orange = UiTheme.Brush(0xFFFF914Du);
 
 	private readonly Func<string?> _lockReason;
 	private readonly Action<bool> _showRaceWindow;
@@ -56,7 +57,7 @@ public sealed class RallyDeckEditor : UserControl
 	private readonly RallyCardCanvas _canvas = new RallyCardCanvas { Grid = true };
 	private readonly Canvas _overlay = new Canvas();
 	private readonly TextBlock _status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
-	private readonly Border _lockNote = new Border { Padding = new Thickness(10.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = new SolidColorBrush(Color.FromArgb(60, 255, 145, 77)), IsVisible = false };
+	private readonly Border _lockNote = new Border { Padding = new Thickness(10.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0x3CFF914Du), IsVisible = false };
 	private readonly TextBlock _lockText = new TextBlock { TextWrapping = TextWrapping.Wrap };
 	private readonly StackPanel _tools = new StackPanel { Spacing = 10.0 };
 	private readonly Dictionary<Tool, Button> _toolButtons = new();
@@ -219,7 +220,7 @@ public sealed class RallyDeckEditor : UserControl
 		foreach (RallyIcons.Icon icon in RallyIcons.All)
 		{
 			string id = icon.Id;
-			Shape glyph = new Shape { Data = Geometry.Parse(icon.Path), Stroke = Brushes.White, StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 24.0, Height = 24.0, Stretch = Stretch.None };
+			Shape glyph = new Shape { Data = Geometry.Parse(icon.Path), Stroke = UiTheme.Text, StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 24.0, Height = 24.0, Stretch = Stretch.None };
 			if (icon.Mirror) glyph.RenderTransform = new ScaleTransform(-1, 1);
 			Button b = new Button { Content = glyph, Padding = new Thickness(5.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
 			ToolTip.SetTip(b, icon.Label);
@@ -575,7 +576,7 @@ public sealed class RallyDeckEditor : UserControl
 			FontSize = CardItem.FontUnits(item.Size) * s,
 			FontWeight = item.Bold ? FontWeight.Bold : FontWeight.Normal,
 			Foreground = new SolidColorBrush(Color.Parse(item.Color)),
-			Background = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)),
+			Background = UiTheme.Brush(0xEBFFFFFFu),
 			BorderBrush = Accent,
 			MaxLength = RallyDeckStore.MaxWords,
 			Tag = (item, isNew)
@@ -639,7 +640,7 @@ public sealed class RallyDeckEditor : UserControl
 				CornerRadius = new CornerRadius(6.0),
 				Padding = new Thickness(2.0),
 				Cursor = new Cursor(StandardCursorType.Hand),
-				Child = new Grid { Children = { thumb, new Border { Background = new SolidColorBrush(Color.FromArgb(200, 10, 22, 24)), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = Brushes.White } } } }
+				Child = new Grid { Children = { thumb, new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = UiTheme.Text } } } }
 			};
 			frame.PointerPressed += (object? _, PointerPressedEventArgs _) => { Commit(); _card = at; _selected = null; RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at }); Redraw(); };
 			_strip.Children.Add(frame);

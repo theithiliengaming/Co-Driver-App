@@ -67,7 +67,7 @@ public sealed partial class CoreHub
 	/// <summary>The racer's own run, from the race they follow now (null when they are in none).</summary>
 	private Outbound? RunFor(string uuid)
 	{
-		foreach (var lobby in _lobbies.Of(uuid).Where(l => !l.Party))
+		foreach (var lobby in _lobbies.Of(uuid))
 		{
 			var who = RacerIdFor(lobby, uuid); // a team member gets the team's run (sent to every member)
 			if (_races.TryGetValue(lobby.GroupFor(who), out var race) && race.Phase != RacePhase.Idle && race.Field.Contains(who))

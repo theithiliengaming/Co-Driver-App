@@ -230,6 +230,10 @@ public sealed class EventRequest
 	public const string TeamDrive = "teamdrive";
 	/// <summary>Race control (staff, marshals) sets who is driving a team: <see cref="Name"/> (the team on the board) and <see cref="Uuid"/> (the member).</summary>
 	public const string TeamSetDriver = "teamsetdriver";
+	/// <summary>Settings ▸ Support: ask Interstellar for help (<see cref="Status"/> = the topic, <see cref="Note"/> = what happened).</summary>
+	public const string Support = "support";
+	/// <summary>Moderators and the owner: mark a support request handled (<see cref="TicketId"/>).</summary>
+	public const string SupportClose = "supportclose";
 	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
 	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
@@ -289,6 +293,9 @@ public sealed class EventRequest
 	/// <summary>Report: which status (<see cref="RacerStatuses"/>) and an optional short note.</summary>
 	public string? Status { get; set; }
 	public string? Note { get; set; }
+
+	/// <summary>SupportClose: which request.</summary>
+	public string? TicketId { get; set; }
 
 	/// <summary>Save: "full" or "transponder" (<see cref="EventModes"/>). Watch: whether Co-Driver's screen check is running.</summary>
 	public string? EventMode { get; set; }
@@ -701,6 +708,24 @@ public static class DeskRoles
 }
 
 /// <summary>What the event desk shows this person: their events to run (coordinators) and the events they are linked to.</summary>
+/// <summary>A request for help sent from Co-Driver (Settings ▸ Support); moderators and the owner see it when they sign in.</summary>
+public sealed class SupportTicket
+{
+	public const int MaxMessage = 2000;
+	public static readonly string[] Subjects = { "Can't connect or sign in", "Timing or results", "An event or my entry", "Teams or party", "Something else" };
+
+	public string Id { get; set; } = "";
+	public string Uuid { get; set; } = "";
+	public string Name { get; set; } = "";
+	public string RsiHandle { get; set; } = "";
+	public string Topic { get; set; } = "";
+	public string Message { get; set; } = "";
+	public DateTime CreatedUtc { get; set; }
+	public bool Open { get; set; } = true;
+	public string? ClosedBy { get; set; }
+	public DateTime? ClosedUtc { get; set; }
+}
+
 public sealed class EventDeskState
 {
 	public bool IsCoordinator { get; set; }
@@ -721,6 +746,10 @@ public sealed class EventDeskState
 	public List<LinkedEvent> Linked { get; set; } = new();
 	/// <summary>My teams (Account ▸ Teams).</summary>
 	public List<RacingTeamInfo> Teams { get; set; } = new();
+	/// <summary>Moderators and the owner: open support requests (newest first).</summary>
+	public List<SupportTicket> Support { get; set; } = new();
+	/// <summary>This person's own support requests, recent first.</summary>
+	public List<SupportTicket> MySupport { get; set; } = new();
 	public DateTime ServerUtc { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);

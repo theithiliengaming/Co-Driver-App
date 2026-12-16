@@ -47,7 +47,7 @@ if [ ! -f /etc/uplink-core.env ]; then
   chmod 600 /etc/uplink-core.env
 else
   # Upgrade: add settings that newer Cores know about, keep everything already set.
-  for key in Core__OverlayKey Core__SheetsWebhookUrl Core__SheetsWebhookSecret Core__DiscordWebhookUrl Core__DiscordMention Core__WebsiteUrl; do
+  for key in Core__OverlayKey Core__SheetsWebhookUrl Core__SheetsWebhookSecret Core__DiscordWebhookUrl Core__DiscordMention Core__DiscordSupportWebhookUrl Core__DiscordSupportMention Core__WebsiteUrl; do
     grep -q "^$key=" /etc/uplink-core.env || grep "^$key=" "$KIT/deploy/uplink-core.env.example" \
       | sed -e "s#OVERLAY-KEY#$(openssl rand -hex 16)#" -e "s#SHEET-SECRET#$(openssl rand -hex 24)#" >> /etc/uplink-core.env
   done

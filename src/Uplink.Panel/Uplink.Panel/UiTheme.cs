@@ -36,6 +36,9 @@ public static class UiTheme
 		}
 	}
 
+	/// <summary>Main text: white on the dark look, near-black on the light one.</summary>
+	public static ImmutableSolidColorBrush Text { get; } = Brush(0xFFFFFFFFu);
+
 	public static ImmutableSolidColorBrush Brush(uint argb)
 	{
 		return new ImmutableSolidColorBrush(ColorOf(argb));

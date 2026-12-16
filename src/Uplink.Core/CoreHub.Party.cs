@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Uplink.Core.Events;
 using Uplink.Core.Lobbies;
+using Uplink.Core.Maps;
 using Uplink.Core.Racers;
 using Uplink.Protocol;
 
@@ -118,6 +119,15 @@ public sealed partial class CoreHub
 				_lobbies.Save();
 				PartyChanged(party, outbound);
 				return Done("Colour saved.");
+			case PartyRequest.Ready:
+			{
+				var race = RaceOf(party.Id, party.Id);
+				if (race.Phase is not (RacePhase.Preparing or RacePhase.CountingDown)) return Fail("there is no ready check right now");
+				var problem = race.Ready(uuid, race.Generation, r.IsReady ?? true);
+				if (problem != null) return Fail(problem);
+				PartyRaceChanged(party, race, outbound);
+				return Done(r.IsReady ?? true ? "Ready - the host starts the countdown." : "Not ready.");
+			}
 		}
 
 		if (!isHost) return Fail("only the party's host can do that");
@@ -155,6 +165,64 @@ public sealed partial class CoreHub
 				var name = MemberName(party, r.Uuid);
 				LeaveParty(r.Uuid, party, outbound);
 				return Done($"{name} removed.");
+			}
+			case PartyRequest.SetCourse:
+			{
+				var race = RaceOf(party.Id, party.Id);
+				if (race.Phase is RacePhase.Preparing or RacePhase.CountingDown or RacePhase.Running) return Fail("a party race is on - end or reset it first");
+				if (r.Course == null)
+				{
+					party.PartyCourse = null;
+					_partyMaps.Remove(party.Id);
+					_lobbies.Save();
+					PartyChanged(party, outbound);
+					return Done("Course cleared.");
+				}
+				var (map, problem) = PartyMap(party.Id, r.Course);
+				if (map == null) return Fail(problem ?? "the course could not be used");
+				party.PartyCourse = r.Course;
+				_lobbies.Save();
+				PartyChanged(party, outbound);
+				int cps = r.Course.Checkpoints;
+				return Done($"Course set: {cps} checkpoint{(cps == 1 ? "" : "s")} and the finish. Everyone can add it to their routes.");
+			}
+			case PartyRequest.Prepare:
+			{
+				if (party.PartyCourse == null) return Fail("set a course first (one of your routes)");
+				var (map, problem) = PartyMap(party.Id, party.PartyCourse);
+				if (map == null) return Fail(problem ?? "the course could not be used");
+				var field = PartyField(party);
+				if (field.Count == 0) return Fail("nobody online can race (drivers, or members with no role)");
+				var race = RaceOf(party.Id, party.Id);
+				problem = race.Prepare(field, string.IsNullOrWhiteSpace(r.Text) ? party.PartyCourse.RouteName is { Length: > 0 } rn ? rn : party.Name : r.Text, map, Now);
+				if (problem != null) return Fail(problem);
+				PartyRaceChanged(party, race, outbound);
+				return Done($"Ready check: {field.Count} racer{(field.Count == 1 ? "" : "s")} - go to the start and press ready.");
+			}
+			case PartyRequest.Go:
+			{
+				var race = RaceOf(party.Id, party.Id);
+				var problem = race.Countdown(r.Seconds ?? 10, Now);
+				if (problem != null) return Fail(problem);
+				PartyRaceChanged(party, race, outbound);
+				return Done($"Countdown started: {race.Field.Count(u => race.States[u] == RacerRaceState.Ready)} racing.");
+			}
+			case PartyRequest.Finish:
+			{
+				var race = RaceOf(party.Id, party.Id);
+				if (race.Phase is not (RacePhase.Running or RacePhase.CountingDown)) return Fail("no party race is running");
+				outbound.AddRange(EndRace(party, race));
+				PartyRaceChanged(party, race, outbound);
+				return Done("Race ended and logged.");
+			}
+			case PartyRequest.Reset:
+			{
+				var race = RaceOf(party.Id, party.Id);
+				var field = race.Field.ToList();
+				race.Reset();
+				foreach (var u in field) outbound.Add(new Outbound(Topics.Run(u), new RacerRun { EventName = party.Name, GroupId = race.GroupId, Phase = "Idle", State = "Entered", ServerUtc = Now }.ToBytes(), Retain: true, Reliable: true));
+				PartyChanged(party, outbound);
+				return Done("Race cleared.");
 			}
 		}
 		return Fail("Co-Driver sent a party request this server does not know: " + r.Action);
@@ -272,6 +340,8 @@ public sealed partial class CoreHub
 			Hidden = hidden,
 			HiddenReason = reason,
 			Revision = ++_partyRevision,
+			Course = party.PartyCourse,
+			Race = PartyRaceFor(party),
 			Members = party.Everyone().Select(u => new PartyMemberInfo
 			{
 				Uuid = u,
@@ -347,6 +417,73 @@ public sealed partial class CoreHub
 			foreach (var guest in _racers.All.Where(x => x.Guest && !_lobbies.Of(x.Uuid).Any() && (now - x.CreatedUtc).TotalMinutes > 10).ToList())
 				_racers.RemoveGuest(guest.Uuid);
 		}
+	}
+
+	// ================================================================ party races
+
+	/// <summary>Party courses made into tracks the Core can time, by party id (kept in memory; rebuilt from the saved course).</summary>
+	private readonly Dictionary<string, (string Hash, HeldMap Map)> _partyMaps = new(StringComparer.Ordinal);
+
+	private (HeldMap? Map, string? Problem) PartyMap(string partyId, EventCourse course)
+	{
+		var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(course, PartyJson.Options)))[..16];
+		if (_partyMaps.TryGetValue(partyId, out var held) && held.Hash == hash) return (held.Map, null);
+		var id = new Guid(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes("party:" + partyId + ":" + hash)));
+		var name = string.IsNullOrWhiteSpace(course.RouteName) ? "Party course" : course.RouteName.Trim();
+		var (json, problem) = EventCourseMap.Build(course, id, name.Length > 60 ? name[..60] : name);
+		if (json == null) return (null, problem);
+		if (!Uplink.Contracts.MapFile.TryParse(json, "", out var map, out var why) || map == null) return (null, "the course could not be made into a track: " + why);
+		var made = new HeldMap(map, Uplink.Contracts.MapPackage.Pack(json, new Dictionary<string, byte[]>()), hash, "party", "party", partyId);
+		_partyMaps[partyId] = (hash, made);
+		return (made, null);
+	}
+
+	/// <summary>Who races in a party race: members online now whose role is Driver or none (co-drivers, support and spectators watch).</summary>
+	private List<string> PartyField(Lobby party) => party.Everyone()
+		.Where(u => _online.ContainsKey(u))
+		.Where(u => party.Member(u)?.Role is null or PartyRoles.Driver)
+		.ToList();
+
+	/// <summary>The party race as everyone in the party sees it, or null when there is none.</summary>
+	private PartyRace? PartyRaceFor(Lobby party)
+	{
+		if (!_races.TryGetValue(party.Id, out var race) || race.Phase == RacePhase.Idle) return null;
+		var start = race.StartsUtc;
+		var racers = race.Field.Select(u =>
+		{
+			var splits = race.Splits.GetValueOrDefault(u) ?? [];
+			var state = race.States.GetValueOrDefault(u);
+			long? Ms(DateTime t) => start is { } s ? (long)(t - s).TotalMilliseconds : null;
+			return new PartyRacer
+			{
+				Uuid = u,
+				Name = MemberName(party, u),
+				State = state.ToString(),
+				Passed = splits.Count,
+				LastSplitMs = splits.Count > 0 ? Ms(splits[^1]) : null,
+				FinishMs = state == RacerRaceState.Finished && splits.Count > 0 ? Ms(splits[^1]) : null
+			};
+		}).ToList();
+		int place = 0;
+		foreach (var f in racers.Where(x => x.FinishMs != null).OrderBy(x => x.FinishMs)) f.Place = ++place;
+		return new PartyRace
+		{
+			Phase = race.Phase.ToString(),
+			Generation = race.Generation,
+			Name = race.MatchName ?? "Party race",
+			StartUtc = start,
+			ServerUtc = Now,
+			Gates = race.Gates.Count,
+			Racers = racers.OrderBy(x => x.Place == 0 ? int.MaxValue : x.Place).ThenByDescending(x => x.Passed).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList()
+		};
+	}
+
+	/// <summary>A party race changed: the race panel of everyone in it, and the party's own view.</summary>
+	private void PartyRaceChanged(Lobby party, Uplink.Core.Races.Race race, List<Outbound> outbound)
+	{
+		outbound.Add(RaceStateMessage(party, race));
+		foreach (var who in race.Field) if (RunMessage(party, race, who) is { } run) outbound.Add(run);
+		PartyChanged(party, outbound);
 	}
 
 	private static string Trim(string text, int max) => text.Length <= max ? text : text[..max];

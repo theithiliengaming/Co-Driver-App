@@ -88,6 +88,13 @@ var suffix = Random.Shared.Next(1000, 9999);
 var leadCred = await Register($"Lead_{suffix}");
 var guestCred = await Register($"Guest_{suffix}");
 var spyCred = await Register($"Spy_{suffix}");
+{
+	var twin = new HttpRequestMessage(HttpMethod.Post, "api/admin/racers") { Content = JsonContent.Create(new { rsiHandle = $"lead_{suffix}".ToUpperInvariant(), displayName = "Twin" }) };
+	twin.Headers.Add("X-Api-Key", adminKey);
+	var twinAnswer = await http.SendAsync(twin);
+	Check(!twinAnswer.IsSuccessStatusCode, "an RSI handle can only be registered once, whatever its case (one account per RSI name)");
+	Check(new[] { leadCred.Key, guestCred.Key, spyCred.Key }.Distinct().Count() == 3 && new[] { leadCred.Uuid, guestCred.Uuid, spyCred.Uuid }.Distinct().Count() == 3, "every account has its own id and key");
+}
 
 Console.WriteLine("== connect over pinned TLS");
 RacerLink Connect(RacerCredential credential, string name) => new(new LinkOptions
@@ -430,6 +437,51 @@ Console.WriteLine("== Co-Driver party");
 	await Task.Delay(800);
 	Check(pLeadSaw > 1 && pWrenSaw > 1, $"party members see each other move (host got {pLeadSaw} frames with the guest, guest got {pWrenSaw} with the host)");
 
+	// A party race: the host sets a course from a route, calls a ready check, and starts the countdown; the server times both.
+	CoursePoint PartyAt(double km, string role, string name) { var v = Vec(gate.CentreKm, gate.Normal, km); return new CoursePoint { Name = name, Role = role, X = v.X, Y = v.Y, Z = v.Z }; }
+	var pCourse = new EventCourse
+	{
+		Container = "OOC_Stanton_2b_Daymar", ContainerId = 2, Location = "Persistent Universe", RangeKm = 320, GateWidthM = 150, GateHeightM = 200, RouteName = "Flats dash",
+		Points = [PartyAt(-0.5, CoursePointRoles.Start, "Line"), PartyAt(0, CoursePointRoles.Checkpoint, "Flats"), PartyAt(0.5, CoursePointRoles.Finish, "Beyond")]
+	};
+	var pCourseByGuest = await pWren.PartyAsync(new PartyRequest { Action = PartyRequest.SetCourse, Course = pCourse });
+	Check(!pCourseByGuest.Ok, $"only the host sets the party's course ({pCourseByGuest.Error})");
+	var pCourseSet = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.SetCourse, Course = pCourse });
+	Check(pCourseSet.Ok, $"the host sets the party's course from a route ({pCourseSet.Detail ?? pCourseSet.Error})");
+	await Eventually(() => pWren.Party?.Course is { Points.Count: 3, RouteName: "Flats dash" } ? "y" : null, "everyone in the party gets the course (to add to their routes)");
+	var pNoDriver = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Prepare });
+	Check(pNoDriver.Ok, $"the host calls a ready check ({pNoDriver.Detail ?? pNoDriver.Error})");
+	var pField = await Eventually(() => lead.Party?.Race is { Phase: "Preparing" } r ? r : null, "the ready check in the party state");
+	Check(pField.Racers.Count == 1 && pField.Racers[0].Uuid == lead.Uuid, "a co-driver watches: only drivers (or members with no role) race");
+	await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Reset });
+	await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Role, Uuid = pWren.Uuid, RoleName = PartyRoles.Driver });
+	var pPrep = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Prepare });
+	Check(pPrep.Ok, $"a new ready check with two drivers ({pPrep.Detail ?? pPrep.Error})");
+	await Eventually(() => pWren.Party?.Race is { Phase: "Preparing", Racers.Count: 2 } ? "y" : null, "both drivers are in the ready check");
+	var pGoEarly = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Go, Seconds = 3 });
+	Check(!pGoEarly.Ok, $"no countdown before anyone is ready ({pGoEarly.Error})");
+	Check((await pWren.PartyAsync(new PartyRequest { Action = PartyRequest.Ready, IsReady = true })).Ok, "the guest is ready");
+	Check((await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Ready, IsReady = true })).Ok, "the host is ready");
+	var pGo = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Go, Seconds = 3 });
+	Check(pGo.Ok, $"the host starts the countdown ({pGo.Detail ?? pGo.Error})");
+	await Eventually(() => pWren.Party?.Race is { Phase: "CountingDown" } ? "y" : null, "the guest sees the countdown");
+	await Task.Delay(3600);
+	for (var pi = 0; pi <= 30; pi++)
+	{
+		foreach (var pWho in new[] { lead, pWren })
+		{
+			var v = Vec(gate.CentreKm, gate.Normal, -0.6 + 1.2 * pi / 30 + (pWho == lead ? 0.02 : 0));
+			pWho.Offer(new PositionUpdate { Uuid = pWho.Uuid, TUtcMicros = ProtocolTime.ToMicros(DateTime.UtcNow), Set = CoordinateSet.Local, X = v.X, Y = v.Y, Z = v.Z, Container = "Stanton2b Daymar", Clock = ClockQuality.Synchronised });
+		}
+		await Task.Delay(120);
+	}
+	var pDone = await Eventually(() => lead.Party?.Race is { Phase: "Ended" } r ? r : null, "the party race ends when both have finished");
+	Check(pDone.Racers.Count == 2 && pDone.Racers.All(x => x.State == "Finished" && x.FinishMs > 0 && x.Passed == 2), $"both are timed through the checkpoint and the finish ({string.Join(", ", pDone.Racers.Select(x => $"{x.Name} {x.State} {x.Passed} {x.FinishMs}"))})");
+	Check(pDone.Racers.Select(x => x.Place).OrderBy(x => x).SequenceEqual([1, 2]) && pDone.Racers[0].Place == 1, "places are given in finishing order");
+	var pReset = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Reset });
+	Check(pReset.Ok, "the host clears the race");
+	await Eventually(() => pWren.Party is { Race: null, Course: not null } ? "y" : null, "the race is gone and the course stays");
+
 	var pSmaller = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Size, MaxSize = 2 });
 	Check(pSmaller.Ok, "the host sets the party size");
 	var pFull = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = pHostView.Key, Name = "Late" });
@@ -462,6 +514,21 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var deskClaim = await lead.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskKey.ToLowerInvariant() });
 	Check(deskClaim.Ok, $"the key makes the racer a coordinator ({deskClaim.Detail ?? deskClaim.Error})");
 	await Eventually(() => lead.EventDesk is { IsCoordinator: true, IsLead: true } ? "y" : null, "the coordinator's desk");
+
+	// Settings ▸ Support: a racer asks for help; moderators see it (and are pinged), and mark it handled.
+	var supShort = await guest.EventAsync(new EventRequest { Action = EventRequest.Support, Status = "Timing or results", Note = "help" });
+	Check(!supShort.Ok, $"a support request needs a few words ({supShort.Error})");
+	var supSent = await guest.EventAsync(new EventRequest { Action = EventRequest.Support, Status = "Timing or results", Note = "My split at CP2 looks 10 s too long @everyone" });
+	Check(supSent.Ok, $"a racer sends a support request ({supSent.Detail ?? supSent.Error})");
+	var supSeen = await Eventually(() => lead.EventDesk?.Support.FirstOrDefault(t => t.Uuid == guest.Uuid), "the moderator sees the request on their desk");
+	Check(supSeen.Topic == "Timing or results" && supSeen.RsiHandle == $"Guest_{suffix}" && supSeen.Open, "with who sent it and the topic");
+	await Eventually(() => guest.EventDesk?.MySupport.FirstOrDefault(t => t.Id == supSeen.Id && t.Open), "the racer sees their own open request");
+	var supNotStaff = await guest.EventAsync(new EventRequest { Action = EventRequest.SupportClose, TicketId = supSeen.Id });
+	Check(!supNotStaff.Ok, "a racer can't mark requests handled");
+	var supClosed = await lead.EventAsync(new EventRequest { Action = EventRequest.SupportClose, TicketId = supSeen.Id });
+	Check(supClosed.Ok, $"the moderator marks it handled ({supClosed.Detail ?? supClosed.Error})");
+	await Eventually(() => guest.EventDesk?.MySupport.FirstOrDefault(t => t.Id == supSeen.Id && !t.Open && t.ClosedBy != null), "the racer sees it handled, and by whom");
+	await Eventually(() => lead.EventDesk?.Support.All(t => t.Id != supSeen.Id) == true ? "y" : null, "it leaves the moderator's open list");
 	var deskNoName = await guest.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskKey });
 	Check(!deskNoName.Ok, $"someone else's key needs their name too ({deskNoName.Error})");
 	var deskAgain = await guest.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = deskKey, Name = lead.EventDesk!.Name.ToUpperInvariant() });

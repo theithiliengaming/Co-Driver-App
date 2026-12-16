@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -64,7 +65,7 @@ public sealed class RoutesView : UserControl
 
 	private static readonly IBrush WarnBrush = UiTheme.Brush(0xFFFF7700u);
 
-	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
+	private static readonly IBrush EdgeBrush = UiTheme.Brush(0xE6040A10u);
 
 	private readonly RoutesViewModel _vm;
 
@@ -130,38 +131,44 @@ public sealed class RoutesView : UserControl
 	{
 		Grid grid = new Grid
 		{
-			ColumnDefinitions = new ColumnDefinitions("290,*")
+			ColumnDefinitions = new ColumnDefinitions("310,*")
 		};
 		StackPanel left = new StackPanel
 		{
-			Spacing = 8.0,
+			Spacing = 12.0,
 			Margin = new Thickness(14.0, 10.0, 6.0, 14.0)
 		};
-		left.Children.Add(Heading("MY ROUTES"));
-		left.Children.Add(Hint("Your own points on top of a track: your line, hazards, notes. The track itself is never changed."));
+		StackPanel mine = new StackPanel { Spacing = 8.0 };
+		mine.Children.Add(Heading("MY ROUTES"));
+		mine.Children.Add(Hint("Your own points on top of a track: your line, hazards, notes. The track itself is never changed."));
 		_routes.MinHeight = 200.0;
 		_routes.MaxHeight = 300.0;
-		left.Children.Add(_routes);
-		StackPanel buttons = Row();
-		buttons.Children.Add(MakeButton("New route", (object? _, RoutedEventArgs _) =>
+		mine.Children.Add(_routes);
+		Grid buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*") };
+		Button newRoute = MakeButton("New route", (object? _, RoutedEventArgs _) =>
 		{
 			RouteLayer layer = _vm.NewRoute();
 			_selected = layer.Id;
 			Say("'" + layer.Name + "' made - drive to a spot and press the mark key, or Mark here now.");
 			Redraw();
-		}));
-		buttons.Children.Add(MakeButton("Import…", (object? _, RoutedEventArgs _) =>
+		});
+		newRoute.HorizontalAlignment = HorizontalAlignment.Stretch;
+		buttons.Children.Add(newRoute);
+		Button import = MakeButton("Import…", (object? _, RoutedEventArgs _) =>
 		{
 			_ = ImportAsync();
-		}));
-		left.Children.Add(buttons);
+		});
+		import.HorizontalAlignment = HorizontalAlignment.Stretch;
+		Grid.SetColumn(import, 2);
+		buttons.Children.Add(import);
+		mine.Children.Add(buttons);
 		Button fromPlaces = MakeButton("New route from places…", (object? _, RoutedEventArgs _) =>
 		{
 			OpenFromPlaces(null);
 		});
 		fromPlaces.HorizontalAlignment = HorizontalAlignment.Stretch;
 		ToolTip.SetTip(fromPlaces, "Make a route from your saved places, or from a places file (PathFinder's nav-points.json): pick the track, tick the places, set their order.");
-		left.Children.Add(fromPlaces);
+		mine.Children.Add(fromPlaces);
 		Button record = MakeButton("Record a route…", (object? _, RoutedEventArgs _) =>
 		{
 			new RouteRecorderWindow(_vm, (RouteLayer made) =>
@@ -173,11 +180,15 @@ public sealed class RoutesView : UserControl
 		});
 		record.HorizontalAlignment = HorizontalAlignment.Stretch;
 		ToolTip.SetTip(record, "Fly the route and let Co-Driver keep a point every N metres or seconds, plus wherever you press the mark key.");
-		left.Children.Add(record);
+		mine.Children.Add(record);
+		Border mineCard = RouteBarLook.Panel();
+		mineCard.Child = mine;
+		left.Children.Add(mineCard);
 		left.Children.Add(_status);
-		left.Children.Add(Heading("WHILE DRIVING"));
-		left.Children.Add(Hint("Bright points stand out; the rest of the route is drawn fainter. Marker brightness:"));
-		left.Children.Add(RouteSettingsPanels.Brightness(_vm.Store));
+		StackPanel driving = new StackPanel { Spacing = 8.0 };
+		driving.Children.Add(Heading("WHILE DRIVING"));
+		driving.Children.Add(Hint("Bright points stand out; the rest of the route is drawn fainter. Marker brightness:"));
+		driving.Children.Add(RouteSettingsPanels.Brightness(_vm.Store));
 		CheckBox shortLabels = new CheckBox
 		{
 			Content = "Short marker labels",
@@ -188,9 +199,12 @@ public sealed class RoutesView : UserControl
 		{
 			_vm.Store.SetShortLabels(shortLabels.IsChecked == true);
 		};
-		left.Children.Add(shortLabels);
-		left.Children.Add(Hint("Route bar panels (Position, Notes, Turn), keys to step to the next / previous point (keyboard, mouse thumb buttons or joystick / HOSAS buttons) and where the bar sits: Settings ▸ ROUTES."));
-		left.Children.Add(Hint("A point's note shows in large type in the route bar's Notes panel from 1.5 km out."));
+		driving.Children.Add(shortLabels);
+		driving.Children.Add(Hint("Route bar panels (Position, Notes, Turn), keys to step to the next / previous point (keyboard, mouse thumb buttons or joystick / HOSAS buttons) and where the bar sits: Settings ▸ ROUTES."));
+		driving.Children.Add(Hint("A point's note shows in large type in the route bar's Notes panel from 1.5 km out."));
+		Border drivingCard = RouteBarLook.Panel();
+		drivingCard.Child = driving;
+		left.Children.Add(drivingCard);
 		ScrollViewer leftScroll = new ScrollViewer
 		{
 			Content = left,
@@ -263,7 +277,7 @@ public sealed class RoutesView : UserControl
 			if (selected == null)
 			{
 				_detail.Children.Add(Heading("NO ROUTE YET"));
-				_detail.Children.Add(Hint("Choose the track on SETUP, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and colour, reordered, hidden or deleted here."));
+				_detail.Children.Add(Hint("Pick the map under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and colour, reordered, hidden or deleted here."));
 			}
 			else
 			{
@@ -279,6 +293,10 @@ public sealed class RoutesView : UserControl
 	private void Detail(RouteLayer layer)
 	{
 		bool active = _vm.Store.ActiveId == layer.Id;
+		StackPanel routeBox = Card("ROUTE");
+		StackPanel useBox = Card("USE");
+		StackPanel addBox = Card("ADD POINTS");
+		StackPanel toolsBox = Card("ROUTE TOOLS");
 		TextBox name = new TextBox
 		{
 			Text = layer.Name,
@@ -307,19 +325,19 @@ public sealed class RoutesView : UserControl
 			Foreground = DimBrush,
 			VerticalAlignment = VerticalAlignment.Center
 		});
-		_detail.Children.Add(top);
-		_detail.Children.Add(SaveRow(layer));
+		routeBox.Children.Add(top);
+		routeBox.Children.Add(SaveRow(layer));
 		string warning = _vm.TrackWarning(layer);
 		if (warning.Length > 0)
 		{
-			_detail.Children.Add(new TextBlock
+			routeBox.Children.Add(new TextBlock
 			{
 				Text = warning,
 				Foreground = WarnBrush,
 				TextWrapping = TextWrapping.Wrap
 			});
 		}
-		StackPanel switches = Row();
+		StackPanel switches = new StackPanel { Spacing = 6.0 };
 		switches.Children.Add(Toggle("Use as my overlay layer", active, (bool on) =>
 		{
 			_vm.Store.SetActive(on ? new Guid?(layer.Id) : null);
@@ -342,8 +360,9 @@ public sealed class RoutesView : UserControl
 		});
 		ToolTip.SetTip(markInto, "On: the mark key adds your position to the route in use as your overlay layer. Off: it saves a place as before (Saved places).");
 		switches.Children.Add(markInto);
-		_detail.Children.Add(switches);
-		StackPanel actions = Row();
+		useBox.Children.Add(switches);
+		WrapPanel actions = new WrapPanel { Orientation = Orientation.Horizontal };
+		WrapPanel tools = new WrapPanel { Orientation = Orientation.Horizontal };
 		TextBox newName = new TextBox
 		{
 			Watermark = "name for the next point (optional)",
@@ -359,11 +378,11 @@ public sealed class RoutesView : UserControl
 		{
 			OpenFromPlaces(layer);
 		}));
-		actions.Children.Add(MakeButton("Show all", (object? _, RoutedEventArgs _) =>
+		tools.Children.Add(MakeButton("Show all", (object? _, RoutedEventArgs _) =>
 		{
 			SetAllShown(layer, shown: true);
 		}));
-		actions.Children.Add(MakeButton("Hide all", (object? _, RoutedEventArgs _) =>
+		tools.Children.Add(MakeButton("Hide all", (object? _, RoutedEventArgs _) =>
 		{
 			SetAllShown(layer, shown: false);
 		}));
@@ -373,12 +392,12 @@ public sealed class RoutesView : UserControl
 			Say("following the route from point 1 again");
 		});
 		ToolTip.SetTip(restart, "The overlay's NEXT banner follows you along the route; this starts it again at the first point. Driving through point 1 does the same.");
-		actions.Children.Add(restart);
-		actions.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
+		tools.Children.Add(restart);
+		tools.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
 		{
 			_ = ExportAsync(layer);
 		}));
-		actions.Children.Add(MakeButton(_confirmDelete ? "Really delete?" : "Delete route", (object? _, RoutedEventArgs _) =>
+		tools.Children.Add(MakeButton(_confirmDelete ? "Really delete?" : "Delete route", (object? _, RoutedEventArgs _) =>
 		{
 			if (!_confirmDelete)
 			{
@@ -389,21 +408,36 @@ public sealed class RoutesView : UserControl
 			_confirmDelete = false;
 			Say(_vm.Store.Delete(layer.Id, out string problem) ? ("'" + layer.Name + "' deleted") : problem);
 		}));
-		_detail.Children.Add(actions);
-		_detail.Children.Add(Heading("POINTS · " + layer.Points.Count));
+		foreach (Control c in actions.Children.Concat(tools.Children)) c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0);
+		addBox.Children.Add(actions);
+		addBox.Children.Add(Hint("The mark key adds your position to the route in use; Mark here now does it from here. New points go where \"Insert\" says."));
+		toolsBox.Children.Add(tools);
+		StackPanel pointsBox = Card("POINTS · " + layer.Points.Count);
 		if (layer.Points.Count == 0)
 		{
-			_detail.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
+			pointsBox.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
 			return;
 		}
-		_detail.Children.Add(Hint("In driving order. On the game each point is labelled with its own name. While you drive, the next point is drawn bright with a ring, and the route bar's Notes panel shows its note from 1.5 km out. " + (_vm.Store.AutoSave ? "Changes save at once" : "Changes are kept until you press Save route") + "; the track's own points stay as they are." + (layer.ObstaclesAreWaypoints ? "" : " Obstacles are not waypoints: they are not numbered, and each shows with the waypoint(s) chosen under it.")));
+		pointsBox.Children.Add(Hint("In driving order. On the game each point is labelled with its own name. While you drive, the next point is drawn bright with a ring, and the route bar's Notes panel shows its note from 1.5 km out. " + (_vm.Store.AutoSave ? "Changes save at once" : "Changes are kept until you press Save route") + "; the track's own points stay as they are." + (layer.ObstaclesAreWaypoints ? "" : " Obstacles are not waypoints: they are not numbered, and each shows with the waypoint(s) chosen under it.")));
 		int waypointNumber = 0;
 		for (int i = 0; i < layer.Points.Count; i++)
 		{
 			RoutePoint p = layer.Points[i];
 			bool waypoint = RouteTies.IsWaypoint(layer, p);
-			_detail.Children.Add(PointRow(layer, p, i, waypoint ? ++waypointNumber : 0));
+			pointsBox.Children.Add(PointRow(layer, p, i, waypoint ? ++waypointNumber : 0));
 		}
+		}
+
+	/// <summary>A card on the route's page with its title; returns the stack to fill.</summary>
+	private StackPanel Card(string title)
+	{
+		StackPanel inner = new StackPanel { Spacing = 8.0 };
+		inner.Children.Add(Heading(title));
+		Border card = RouteBarLook.Panel();
+		card.Margin = new Thickness(0.0, 0.0, 0.0, 12.0);
+		card.Child = inner;
+		_detail.Children.Add(card);
+		return inner;
 	}
 
 	private Control PointRow(RouteLayer layer, RoutePoint point, int index, int number)

@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -71,13 +72,13 @@ public sealed class RaceControlWindow : Window
 /// </summary>
 public sealed class RaceControlView : UserControl
 {
-	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(170, 230, 228, 222));
-	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
-	private static readonly IBrush Bad = new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107));
-	private static readonly IBrush Warn = new ImmutableSolidColorBrush(Color.FromRgb(255, 214, 102));
-	private static readonly IBrush Accent = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
-	private static readonly IBrush Panel = new ImmutableSolidColorBrush(Color.FromArgb(16, 255, 255, 255));
-	private static readonly IBrush Line = new ImmutableSolidColorBrush(Color.FromArgb(45, 255, 255, 255));
+	private static readonly IBrush Dim = UiTheme.Brush(0xAAE6E4DEu);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush Accent = UiTheme.Brush(0xFFFF8A3Du);
+	private static readonly IBrush Panel = UiTheme.Brush(0x10FFFFFFu);
+	private static readonly IBrush Line = UiTheme.Brush(0x2DFFFFFFu);
 	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
 
 	private readonly IEventDeskSource _source;
@@ -147,7 +148,7 @@ public sealed class RaceControlView : UserControl
 		_kitInRight = kitInRightColumn;
 		KitPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } };
 		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
-		mapTab.Children.Add(new Border { Background = new ImmutableSolidColorBrush(Color.FromArgb(30, 0, 0, 0)), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
+		mapTab.Children.Add(new Border { Background = UiTheme.Brush(0x1E000000u), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);
 		MapPanel = new ScrollViewer { Content = mapTab };
 		LogPanel = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } };
@@ -312,7 +313,7 @@ public sealed class RaceControlView : UserControl
 		_myKey.Text = SavedCoordinatorKey.Get() is { } saved ? "Key: CO-••••-••••-" + saved[^4..] : "No key saved on this PC";
 		_ownerButton.IsVisible = me?.IsOwner == true;
 		DrawPassphrase(me);
-		_login.Foreground = me?.IsOwner == true ? Accent : Brushes.White;
+		_login.Foreground = me?.IsOwner == true ? Accent : UiTheme.Text;
 		DeskEvent? e = Current;
 		DrawLog(e);
 		if (e != null && _kitFor != e.Id + e.Entrants.Count + e.BroadcastDelaySeconds + _realTime)

@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -125,6 +126,7 @@ public sealed class AppShell : UserControl
 
 		AddItem(_rail, "home", "Home", Icons.Home);
 		AddItem(_rail, "race", "Race", Icons.Race);
+		AddItem(_rail, "teams", "Teams & Party", Icons.Team);
 		AddItem(_rail, "hud", "Panels / HUD", Icons.Hud);
 		AddItem(_rail, "routes", "Routes", Icons.Routes);
 		AddItem(_rail, "maps", "Maps", Icons.Maps);
@@ -152,7 +154,7 @@ public sealed class AppShell : UserControl
 		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 34.0, Height = 34.0, VerticalAlignment = VerticalAlignment.Center });
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
 		words.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 22.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.2 });
-		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Brushes.White });
+		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
 		brand.Children.Add(words);
 		TextBlock version = new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6.0, 0.0, 0.0, 9.0) };
 		brand.Children.Add(version);
@@ -272,7 +274,7 @@ public sealed class AppShell : UserControl
 			item.BorderBrush = on ? SelectedEdge : Brushes.Transparent;
 			(Path glyph, TextBlock text) = ((Path, TextBlock))item.Tag!;
 			glyph.Stroke = on ? Orange : Muted;
-			text.Foreground = on ? Brushes.White : Muted;
+			text.Foreground = on ? UiTheme.Text : Muted;
 			text.FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 		}
 	}
@@ -329,7 +331,7 @@ public sealed class AppShell : UserControl
 		_sheetShape = shape;
 		if (!open) { _sheet.Child = null; return; }
 		StackPanel body = new StackPanel { Spacing = 10.0 };
-		body.Children.Add(new TextBlock { Text = _shell.SheetTitle, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = _shell.IsDisableSheet ? Orange : Brushes.White, TextWrapping = TextWrapping.Wrap });
+		body.Children.Add(new TextBlock { Text = _shell.SheetTitle, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = _shell.IsDisableSheet ? Orange : UiTheme.Text, TextWrapping = TextWrapping.Wrap });
 		foreach (string point in _shell.SheetPoints)
 			body.Children.Add(new TextBlock { Text = "• " + point, TextWrapping = TextWrapping.Wrap, Foreground = Muted });
 		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
@@ -371,6 +373,7 @@ public sealed class AppShell : UserControl
 	{
 		"home" => new HomePage(_shell, _desk),
 		"race" => RacePage(),
+		"teams" => TeamsPartyPage.Build(_shell, _desk),
 		"hud" => HudPage(),
 		"routes" => RoutesPage(),
 		"maps" => Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies.", new MapsView { DataContext = _shell.MapsPage }, scroll: false),
@@ -391,7 +394,7 @@ public sealed class AppShell : UserControl
 			Spacing = 3.0,
 			Children =
 			{
-				new TextBlock { Text = title, FontSize = 24.0, FontWeight = FontWeight.Bold, Foreground = Brushes.White },
+				new TextBlock { Text = title, FontSize = 24.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text },
 				new TextBlock { Text = description, FontSize = 12.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
 			}
 		});
@@ -411,49 +414,87 @@ public sealed class AppShell : UserControl
 
 	private Control RacePage()
 	{
-		PageTabs strip = new PageTabs();
-		strip.Add("event", "Event", () => new EventDeskView(_desk, racerOnly: true));
-		strip.Add("timing", "Timing", () => new ControlView { DataContext = _shell.Control });
-		strip.Add("rally", "Rally", () => new RallyView { DataContext = _shell.Rally }, () => _shell.RallyVisible);
-		strip.Add("lobby", "Lobby", () => new LobbyControlView { DataContext = _shell.LobbyControl }, () => _shell.LobbyVisible);
-		strip.Add("party", "Party", () => PartyCard());
+		PageTabs strip = RaceModesPage.Build(_shell, _desk);
 		_tabs["race"] = strip;
-		return Page("Race", "Link into an event, practise, and time your runs.", strip, scroll: false);
-	}
-
-	private Control PartyCard()
-	{
-		Border card = RouteBarLook.Panel();
-		card.Margin = new Thickness(12.0);
-		card.VerticalAlignment = VerticalAlignment.Top;
-		Button open = new Button { Content = "Open Party…" };
-		open.Classes.Add("accent");
-		open.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(open);
-		card.Child = new StackPanel
-		{
-			Spacing = 10.0,
-			Children =
-			{
-				new TextBlock { Text = "PARTY", Classes = { "section" } },
-				new TextBlock { Text = "See your friends on your overlay and Nav Map, and they see you: names, roles and colours, on any moon or planet. Host a party and share its key, or join one with a key.", TextWrapping = TextWrapping.Wrap, Foreground = Muted },
-				open
-			}
-		};
-		return card;
+		strip.Select(RaceModesPage.TabOf(_shell.CurrentMode));
+		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one Co-Driver runs.", strip, scroll: false);
 	}
 
 	private Control HudPage()
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		view.ShowSections(SettingsView.HudSections);
+
+		Button configure = new Button { Content = "Configure Screen Overlay…", Padding = new Thickness(14.0, 6.0) };
+		configure.Classes.Add("accent");
+		configure.Click += (object? _, RoutedEventArgs _) => OverlayLayoutWindow.Open(configure, _shell);
+
+		Border panels = RouteBarLook.Panel();
+		panels.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		panels.Child = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "PANELS ON THE GAME", Classes = { "section" } },
+				new TextBlock { Text = "✓ working · ⚠ missing something (hover it to see what) · ↻ refresh a panel that looks stuck. Configure Screen Overlay places, sizes and joins them.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				PanelList.Build(_shell, compact: false)
+			}
+		};
+
+		Border rally = RouteBarLook.Panel();
+		rally.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		rally.Child = RallyCardsHud();
+
 		Border lockNote = RouteBarLook.Panel(Orange, 12.0);
 		lockNote.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
-		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
-		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-		g.Children.Add(lockNote);
-		Grid.SetRow(view, 1);
-		g.Children.Add(view);
-		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, the overlay markers, the route bar, the Nav Map and the race panel.", g, scroll: false);
+		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints, or transponder events). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
+
+		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, rally, lockNote } };
+		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
+		StackPanel all = new StackPanel { Children = { top, view } };
+		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, and party and team status.", scroller, scroll: false, headerRight: configure);
+	}
+
+	/// <summary>Panels / HUD ▸ Rally Cards: the window on the game (on/off, size, opacity, keys).</summary>
+	private Control RallyCardsHud()
+	{
+		RallyCards.RallyCardsSettings s = RallyCards.RallyCardsSettings.Current;
+		CheckBox shown = new CheckBox { Content = "Show the Rally Cards window on the game", IsChecked = s.WindowShown };
+		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = shown.IsChecked == true });
+		Slider size = new Slider { Minimum = 160, Maximum = 960, Value = s.WindowSize, Width = 260 };
+		TextBlock sizeText = new TextBlock { Text = $"{s.WindowSize:0} px", VerticalAlignment = VerticalAlignment.Center, Width = 60 };
+		size.PropertyChanged += (object? _, AvaloniaPropertyChangedEventArgs e) =>
+		{
+			if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty) return;
+			sizeText.Text = $"{size.Value:0} px";
+			RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowSize = Math.Round(size.Value) });
+		};
+		Slider opacity = new Slider { Minimum = 30, Maximum = 100, Value = s.Opacity * 100, Width = 260 };
+		TextBlock opacityText = new TextBlock { Text = $"{s.Opacity * 100:0}%", VerticalAlignment = VerticalAlignment.Center, Width = 60 };
+		opacity.PropertyChanged += (object? _, AvaloniaPropertyChangedEventArgs e) =>
+		{
+			if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty) return;
+			opacityText.Text = $"{opacity.Value:0}%";
+			RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { Opacity = Math.Round(opacity.Value / 100.0, 2) });
+		};
+		Button decks = new Button { Content = "Edit my decks (Routes ▸ Rally Cards)" };
+		decks.Click += (object? _, RoutedEventArgs _) => Show("routes", "rallycards");
+		StackPanel Row(string label, Control a, Control b) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = label, Width = 70, VerticalAlignment = VerticalAlignment.Center }, a, b } };
+		return new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "RALLY CARDS", Classes = { "section" } },
+				new TextBlock { Text = $"Your own pace-note cards in a window on the game: {s.NextKey} next, {s.PreviousKey} back, {s.FirstKey} first card. Events can turn them off.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				shown,
+				Row("Size", size, sizeText),
+				Row("Opacity", opacity, opacityText),
+				decks
+			}
+		};
 	}
 
 	private Control RoutesPage()
@@ -489,9 +530,13 @@ public sealed class AppShell : UserControl
 		privacy.ShowSections(SettingsView.AccountSections);
 		privacy.Margin = new Thickness(-14.0, 0.0);
 		body.Children.Add(privacy);
-		body.Children.Add(new TeamsCard(_desk));
 		body.Children.Add(StaffCard());
-		return Page("Account", "Your server login, what you share, your teams, and your event staff identity.", body);
+		Border moved = RouteBarLook.Panel();
+		Button teams = new Button { Content = "Open Teams & Party" };
+		teams.Click += (object? _, RoutedEventArgs _) => Show("teams");
+		moved.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "TEAMS & PARTY", Classes = { "section" } }, new TextBlock { Text = "Your racer ID, party and teams have their own page now.", Foreground = Muted }, teams } };
+		body.Children.Add(moved);
+		return Page("Account", "Your server login, what you share, and your event staff identity.", body);
 	}
 
 	private Control StaffCard()
@@ -519,14 +564,16 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Support", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
+		Control support = new SupportPanel(_desk);
 		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
 		List<Border> rows = new List<Border>();
 		void Pick(int i)
 		{
 			if (i == 0) host.Content = server;
+			else if (groups[i].Name == "Support") host.Content = support;
 			else
 			{
 				view.ShowSections(groups[i].Sections);
@@ -535,7 +582,7 @@ public sealed class AppShell : UserControl
 			for (int k = 0; k < rows.Count; k++)
 			{
 				rows[k].Background = k == i ? Selected : Brushes.Transparent;
-				((TextBlock)rows[k].Child!).Foreground = k == i ? Brushes.White : Muted;
+				((TextBlock)rows[k].Child!).Foreground = k == i ? UiTheme.Text : Muted;
 			}
 		}
 		for (int i = 0; i < groups.Length; i++)
@@ -644,6 +691,7 @@ public sealed class AppShell : UserControl
 		public const string Maps = "M3,6 L9,4 L15,6 L21,4 L21,18 L15,20 L9,18 L3,20 Z M9,4 L9,18 M15,6 L15,20";
 		public const string Activity = "M3,12 L7,12 L10,5 L14,19 L17,12 L21,12";
 		public const string Shield = "M12,3 L20,6 L20,12 C20,16.5 16.6,20 12,21 C7.4,20 4,16.5 4,12 L4,6 Z M9,12 L11,14 L15,10";
+		public const string Team = "M8,11 A3,3 0 1,0 8,5 A3,3 0 1,0 8,11 M16,11 A3,3 0 1,0 16,5 A3,3 0 1,0 16,11 M2.5,20 C2.5,16 5,14 8,14 C11,14 13.5,16 13.5,20 M13,14.3 C13.9,14.1 14.9,14 16,14 C19,14 21.5,16 21.5,20";
 		public const string Account = "M12,12 A4,4 0 1,0 12,4 A4,4 0 1,0 12,12 M4.5,21 C4.5,16.5 8,15 12,15 C16,15 19.5,16.5 19.5,21";
 		public const string Settings = "M4,6 L20,6 M4,12 L20,12 M4,18 L20,18 M9,4 L9,8 M15,10 L15,14 M7,16 L7,20";
 	}
@@ -713,7 +761,7 @@ public sealed class PageTabs : UserControl
 		{
 			bool on = t.Id == id;
 			t.Tab.BorderBrush = on ? Edge : Brushes.Transparent;
-			((TextBlock)t.Tab.Child!).Foreground = on ? Brushes.White : Muted;
+			((TextBlock)t.Tab.Child!).Foreground = on ? UiTheme.Text : Muted;
 			((TextBlock)t.Tab.Child!).FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 		}
 	}

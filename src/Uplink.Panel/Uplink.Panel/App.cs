@@ -981,6 +981,12 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
+			if (array.Contains("--layout-preview"))
+			{
+				// Configure Screen Overlay over the main window (CI screenshot).
+				MainWindow main = (MainWindow)classicDesktopStyleApplicationLifetime.MainWindow;
+				main.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => OverlayLayoutWindow.Open(main, shell), DispatcherPriority.Background);
+			}
 			if (array.Contains("--owner-preview"))
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowOwnerDashboard(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);
