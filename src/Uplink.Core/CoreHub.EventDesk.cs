@@ -949,7 +949,7 @@ public sealed partial class CoreHub
 			Mode = ev.Mode
 		};
 		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)
-			desk.Stations = anyRace.Gates.Select((g, k) => k == anyRace.Gates.Count - 1 ? "Finish" : $"CP{k + 1}" + (string.IsNullOrWhiteSpace(g.Name) ? "" : " · " + g.Name)).ToList();
+			desk.Stations = anyRace.Gates.Select((g, k) => k == anyRace.Gates.Count - 1 ? "Finish" : (g.Name.StartsWith("CP", StringComparison.OrdinalIgnoreCase) ? g.Name : $"CP{k + 1}" + (string.IsNullOrWhiteSpace(g.Name) ? "" : " · " + g.Name))).ToList();
 		int typeCount = desk.PenaltyTypes.Count;
 		// The coordinator's order (the list as they wrote it); the start list is the linked drivers in this order.
 		var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
