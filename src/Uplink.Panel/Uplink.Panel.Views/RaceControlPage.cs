@@ -74,6 +74,7 @@ public sealed class RaceControlPage : UserControl
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
 		tabs.Add("checks", "Checks & files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
+		tabs.Add("feed", "Feed check", () => new FeedCheckView(_desk, () => _control!.SelectedEvent));
 		tabs.Add("server", "Server & you", () => _control!.ServerPanel);
 		return new Border { Padding = new Thickness(12.0, 8.0, 12.0, 6.0), Child = tabs };
 	}

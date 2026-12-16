@@ -59,6 +59,8 @@ public sealed class EventEntry
 	/// <summary>The DisplayInfo light (WatchLights), since when, and the totals spent yellow and grey.</summary>
 	public string? Light { get; set; }
 	public DateTime? LightSinceUtc { get; set; }
+	/// <summary>What the light comes from: "co-driver" (the driver's own app) or "feed" (race control's check on their VDO.Ninja feed).</summary>
+	public string? LightSource { get; set; }
 	public long YellowMs { get; set; }
 	public long GreyMs { get; set; }
 	/// <summary>The Rally Cards deck the driver said they use (name only).</summary>

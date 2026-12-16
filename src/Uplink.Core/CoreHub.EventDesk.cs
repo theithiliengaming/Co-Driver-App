@@ -326,7 +326,7 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady))
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady))
 			return Fail("marshals can mark stations, adjust times, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
@@ -363,6 +363,18 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
 				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.FeedLight:
+			{
+				var one = EntryNamed(ev, r.Name);
+				if (one == null) return Fail("no such driver");
+				if (ev.Status != EventStatus.Live || ev.Stopped) return Fail("the feed check runs from the ready check until the event stops");
+				one.DisplayInfo = r.On == true;
+				one.Watching = r.Watching != false;
+				one.WatchUtc = Now;
+				one.LightSource = "feed";
+				if (SetLight(ev, one, WatchLights.Of(one.DisplayInfo, one.Watching, Now, Now))) _events.Save();
+				return Done("noted", ev.Id);
 			}
 			case EventRequest.Mark:
 			{
@@ -736,6 +748,7 @@ public sealed partial class CoreHub
 		entry.DisplayInfo = displayInfo;
 		entry.Watching = watching;
 		entry.WatchUtc = Now;
+		entry.LightSource = "co-driver";
 		if (SetLight(ev, entry, WatchLights.Of(displayInfo, watching, Now, Now))) _events.Save();
 		return null;
 	}
@@ -778,7 +791,9 @@ public sealed partial class CoreHub
 					data: new { from = was, to = light, ms, sinceUtc = since });
 		}
 		if (light != WatchLights.Green)
-			LogEvent(ev, "light", light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo is showing over their game" : "GREY - no signal from their Co-Driver's check",
+			LogEvent(ev, "light", entry.LightSource == "feed"
+					? (light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo seen on their VDO.Ninja feed (race control's feed check)" : "GREY - the feed check has no usable picture of them")
+					: (light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo is showing over their game" : "GREY - no signal from their Co-Driver's check"),
 				entry.Uuid, by: by, data: new { to = light });
 		else if (entry.Light == null) LogEvent(ev, "light", "GREEN - Co-Driver's check is running, no r_DisplayInfo", entry.Uuid, by: by, data: new { to = light });
 		entry.Light = light;
@@ -797,7 +812,7 @@ public sealed partial class CoreHub
 				foreach (var entry in ev.Entries.Where(x => x.Light == null && !x.Withdrawn && !x.Disconnected && x.Uuid.Length > 0 && !x.Uuid.StartsWith("dc-", StringComparison.Ordinal)))
 					any |= SetLight(ev, entry, WatchLights.Of(entry.DisplayInfo, entry.Watching, entry.WatchUtc, Now));
 		}
-		foreach (var ev in _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Transponder && e.Entries.Any(x => x.Light != null)))
+		foreach (var ev in _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Entries.Any(x => x.Light != null)))
 			foreach (var entry in ev.Entries.Where(x => x.Light != null))
 			{
 				if (ev.Stopped || ev.Status != EventStatus.Live || entry.Withdrawn) any |= CloseLight(ev, entry);
@@ -1221,6 +1236,7 @@ public sealed partial class CoreHub
 				WatchUtc = e.WatchUtc,
 				Light = e.Light,
 				LightSinceUtc = e.LightSinceUtc,
+				LightSource = e.LightSource,
 				YellowMs = e.YellowMs + (e.Light == WatchLights.Yellow && e.LightSinceUtc is { } ys ? (long)(Now - ys).TotalMilliseconds : 0),
 				GreyMs = e.GreyMs + (e.Light == WatchLights.Grey && e.LightSinceUtc is { } gs ? (long)(Now - gs).TotalMilliseconds : 0),
 				Marked = e.MarkedBy.Keys.OrderBy(k => k).ToList(),

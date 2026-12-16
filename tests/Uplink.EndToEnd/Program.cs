@@ -670,6 +670,16 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var tpLight = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == WatchLights.Green ? e : null, "back to green");
 	Check(tpLight.Entrants[0].YellowMs >= 1000 && tpLight.Entrants[0].GreyMs > 0 && tpLight.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("YELLOW for 0:01")),
 		$"the yellow is logged with how long it lasted (yellow {tpLight.Entrants[0].YellowMs} ms, grey {tpLight.Entrants[0].GreyMs} ms in all)");
+	// Race control's feed check moves the same light (for drivers without Co-Driver; here on a Co-Driver driver for the test).
+	var feedByRacer = await guest.EventAsync(new EventRequest { Action = EventRequest.FeedLight, EventId = tpEvent.Id, Name = $"Guest_{suffix}", On = true, Watching = true });
+	Check(!feedByRacer.Ok, "a driver can't set a feed-check light");
+	var feedYellow = await lead.EventAsync(new EventRequest { Action = EventRequest.FeedLight, EventId = tpEvent.Id, Name = $"Guest_{suffix}", On = true, Watching = true });
+	Check(feedYellow.Ok, $"race control's feed check reports r_DisplayInfo on the driver's feed ({feedYellow.Detail ?? feedYellow.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0] is { Light: WatchLights.Yellow, LightSource: "feed" } && e.Log.Any(l => l.Kind == "light" && l.Text.Contains("VDO.Ninja feed")) ? "y" : null, "feed yellow");
+	Check(true, "the feed check turns the light yellow, and the log says it came from the feed");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.FeedLight, EventId = tpEvent.Id, Name = $"Guest_{suffix}", On = false, Watching = true });
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { Light: WatchLights.Green } ? "y" : null, "feed green");
+	Check(true, "and back to green when it clears");
 	var tpByRacer = await guest.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1 });
 	Check(!tpByRacer.Ok, $"a driver cannot mark themselves ({tpByRacer.Error})");
 	var tpFinishFirst = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = tpEvent.Id, Name = $"Guest_{suffix}", Index = 1, On = true });
