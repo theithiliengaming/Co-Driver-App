@@ -69,8 +69,9 @@ public sealed class OverlayLayoutWindow : Window
 	{
 		_shell = shell;
 		Title = "Co-Driver · Configure Screen Overlay";
-		Width = 1180.0;
-		Height = 760.0;
+		// Fits small screens too (the preview scales; the side column stays readable).
+		Width = Math.Min(1180.0, Math.Max(900.0, screen.W * 0.92));
+		Height = Math.Min(760.0, Math.Max(560.0, screen.H * 0.9));
 		MinWidth = 900.0;
 		MinHeight = 560.0;
 		_game = OverlayPanels.Game(shell, screen);
@@ -114,7 +115,7 @@ public sealed class OverlayLayoutWindow : Window
 		right.Children.Add(Card("PANEL LIBRARY", _library));
 		ScrollViewer rightScroll = new ScrollViewer { Content = right, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 
-		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,330") };
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,300") };
 		root.Children.Add(leftGrid);
 		Grid.SetColumn(rightScroll, 1);
 		root.Children.Add(rightScroll);
