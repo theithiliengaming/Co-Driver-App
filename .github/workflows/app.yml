@@ -344,7 +344,7 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("NSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
-      - name: Smoke test - events (voice-call grid)
+      - name: Smoke test - events (checkpoint boxes for disconnected drivers)
         shell: pwsh
         run: |
           $exe = Resolve-Path release/Co-Driver/Co-Driver.exe

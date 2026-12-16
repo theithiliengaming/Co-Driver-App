@@ -618,7 +618,7 @@ public static class RoutesPreview
 			// The setup event's lineup: who races disconnected (voice calls).
 			window.ShowEditor("e2");
 		}
-		if (voiceGrid) Avalonia.Threading.DispatcherTimer.RunOnce(() => window.ShowVoiceGrid(), TimeSpan.FromSeconds(3));
+		if (voiceGrid) Avalonia.Threading.DispatcherTimer.RunOnce(() => { window.ScrollTo(380.0); window.ScrollTableRight(); }, TimeSpan.FromSeconds(3));
 		if (lineup) Avalonia.Threading.DispatcherTimer.RunOnce(() => window.ScrollTo(470.0), TimeSpan.FromSeconds(3));
 	}
 

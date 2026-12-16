@@ -442,9 +442,6 @@ public sealed partial class EventDeskView : UserControl
 		if (_source.Desk?.Events.FirstOrDefault(x => x.Id == eventId) is { } e) OpenEditor(e);
 	}
 
-	/// <summary>Previews: show the voice-call grid.</summary>
-	public void ShowVoiceGrid() => _voiceGrid.BringIntoView();
-
 	/// <summary>Previews: scroll down to a point (the editor's driver list).</summary>
 	public void ScrollTo(double y) => _scroller.Offset = new Avalonia.Vector(0.0, y);
 
@@ -998,9 +995,9 @@ public sealed class EventsWindow : Window
 
 	public void ShowEditor(string eventId) => _view.ShowEditor(eventId);
 
-	public void ShowVoiceGrid() => _view.ShowVoiceGrid();
-
 	public void ScrollTo(double y) => _view.ScrollTo(y);
+
+	public void ScrollTableRight() => _view.ScrollTableRight();
 }
 
 /// <summary>What the Events window needs (the real panel, or made-up data for the preview).</summary>
