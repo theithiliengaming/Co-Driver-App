@@ -388,7 +388,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		get
 		{
 			// Staff with a saved race-control key connect whatever the racer mode (v1.1).
-			return ConnectPolicy.AtStartup(CoreVisible, Core.HasKey, SavedCoordinatorKey.Get() != null);
+			return ConnectPolicy.AtStartup(CoreVisible, Core.HasKey, SavedCoordinatorKey.Get() != null, PartyMemory.WasInParty);
 		}
 	}
 

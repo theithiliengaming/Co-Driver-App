@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -152,7 +153,7 @@ public sealed class AppShell : UserControl
 		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 34.0, Height = 34.0, VerticalAlignment = VerticalAlignment.Center });
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
 		words.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 22.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.2 });
-		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Brushes.White });
+		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
 		brand.Children.Add(words);
 		TextBlock version = new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6.0, 0.0, 0.0, 9.0) };
 		brand.Children.Add(version);
@@ -272,7 +273,7 @@ public sealed class AppShell : UserControl
 			item.BorderBrush = on ? SelectedEdge : Brushes.Transparent;
 			(Path glyph, TextBlock text) = ((Path, TextBlock))item.Tag!;
 			glyph.Stroke = on ? Orange : Muted;
-			text.Foreground = on ? Brushes.White : Muted;
+			text.Foreground = on ? UiTheme.Text : Muted;
 			text.FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 		}
 	}
@@ -329,7 +330,7 @@ public sealed class AppShell : UserControl
 		_sheetShape = shape;
 		if (!open) { _sheet.Child = null; return; }
 		StackPanel body = new StackPanel { Spacing = 10.0 };
-		body.Children.Add(new TextBlock { Text = _shell.SheetTitle, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = _shell.IsDisableSheet ? Orange : Brushes.White, TextWrapping = TextWrapping.Wrap });
+		body.Children.Add(new TextBlock { Text = _shell.SheetTitle, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = _shell.IsDisableSheet ? Orange : UiTheme.Text, TextWrapping = TextWrapping.Wrap });
 		foreach (string point in _shell.SheetPoints)
 			body.Children.Add(new TextBlock { Text = "• " + point, TextWrapping = TextWrapping.Wrap, Foreground = Muted });
 		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
@@ -391,7 +392,7 @@ public sealed class AppShell : UserControl
 			Spacing = 3.0,
 			Children =
 			{
-				new TextBlock { Text = title, FontSize = 24.0, FontWeight = FontWeight.Bold, Foreground = Brushes.White },
+				new TextBlock { Text = title, FontSize = 24.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text },
 				new TextBlock { Text = description, FontSize = 12.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
 			}
 		});
@@ -535,7 +536,7 @@ public sealed class AppShell : UserControl
 			for (int k = 0; k < rows.Count; k++)
 			{
 				rows[k].Background = k == i ? Selected : Brushes.Transparent;
-				((TextBlock)rows[k].Child!).Foreground = k == i ? Brushes.White : Muted;
+				((TextBlock)rows[k].Child!).Foreground = k == i ? UiTheme.Text : Muted;
 			}
 		}
 		for (int i = 0; i < groups.Length; i++)
@@ -713,7 +714,7 @@ public sealed class PageTabs : UserControl
 		{
 			bool on = t.Id == id;
 			t.Tab.BorderBrush = on ? Edge : Brushes.Transparent;
-			((TextBlock)t.Tab.Child!).Foreground = on ? Brushes.White : Muted;
+			((TextBlock)t.Tab.Child!).Foreground = on ? UiTheme.Text : Muted;
 			((TextBlock)t.Tab.Child!).FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 		}
 	}

@@ -166,7 +166,7 @@ public sealed partial class CoreHub
 				LeaveParty(r.Uuid, party, outbound);
 				return Done($"{name} removed.");
 			}
-			case PartyRequest.Course:
+			case PartyRequest.SetCourse:
 			{
 				var race = RaceOf(party.Id, party.Id);
 				if (race.Phase is RacePhase.Preparing or RacePhase.CountingDown or RacePhase.Running) return Fail("a party race is on - end or reset it first");

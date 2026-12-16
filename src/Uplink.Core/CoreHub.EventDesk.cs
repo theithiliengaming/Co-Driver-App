@@ -203,6 +203,8 @@ public sealed partial class CoreHub
 				var deckProblem = SetDeck(uuid, r.EventId, r.Name);
 				return deckProblem != null ? Fail(deckProblem) : Done(string.IsNullOrWhiteSpace(r.Name) ? "no deck" : "deck noted");
 			}
+			case EventRequest.Support:
+				return SupportIn(racer, r, outbound);
 			case EventRequest.Report:
 			{
 				var (error, logged) = ReportStatus(uuid, r.EventId, r.Status, r.Note);
@@ -282,6 +284,20 @@ public sealed partial class CoreHub
 					_deskSent.Remove(holder.Uuid);
 				}
 				return Done(holder == null ? $"The key ending {key.Ends} no longer works." : $"{holder.DisplayName}'s key (…{key.Ends}) is revoked - they are no longer staff.");
+			}
+			case EventRequest.SupportClose:
+			{
+				if (!lead) return Fail("only moderators and the owner handle support requests");
+				var ticket = _support.Find(r.TicketId);
+				if (ticket == null) return Fail("no such support request");
+				if (!ticket.Open) return Done("Already handled.");
+				ticket.Open = false;
+				ticket.ClosedBy = racer.DisplayName;
+				ticket.ClosedUtc = Now;
+				_support.Save();
+				_log.LogInformation("{Racer} handled support request {Id} from {From}", Name(uuid), ticket.Id, ticket.RsiHandle);
+				SupportChanged(ticket.Uuid);
+				return Done($"Marked handled - {ticket.Name} sees it as handled by you.");
 			}
 			case EventRequest.TakeOwnership:
 			{
@@ -1113,6 +1129,7 @@ public sealed partial class CoreHub
 	private void DeskPresence(string uuid, List<Outbound> outbound)
 	{
 		_deskSent.Remove(uuid);
+		SupportOnSignIn(uuid, outbound);
 		if (DeskFor(uuid) is { } state) outbound.Add(new Outbound(Topics.EventDesk(uuid), state.ToBytes(), Retain: true, Reliable: true));
 		else outbound.Add(new Outbound(Topics.EventDesk(uuid), new EventDeskState { ServerUtc = Now }.ToBytes(), Retain: true, Reliable: true));
 	}
@@ -1131,8 +1148,10 @@ public sealed partial class CoreHub
 			NeedsPassphrase = racer.LeadCoordinator && !racer.HasPassphrase,
 			Uuid = racer.Uuid,
 			Name = racer.DisplayName,
-			ServerUtc = Now
+			ServerUtc = Now,
+			MySupport = _support.Of(uuid).ToList()
 		};
+		if (racer.LeadCoordinator || racer.Owner) state.Support = _support.Open.ToList();
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;
@@ -1198,7 +1217,7 @@ public sealed partial class CoreHub
 				Expired = k.UsedBy == null && Now - k.MadeUtc > CoordinatorKeyStore.Lifetime
 			}).ToList();
 		state.Teams = TeamsOf(uuid);
-		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0) return null;
+		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0) return null;
 		return state;
 	}
 
@@ -1334,5 +1353,50 @@ public sealed partial class CoreHub
 			if (next != null) next.Next = true;
 		}
 		return desk;
+	}
+
+	// ================================================================ support requests (Settings ▸ Support)
+
+	private readonly Uplink.Core.Support.SupportStore _support;
+
+	/// <summary>Raised for each new support request (the Discord notifier posts it to the staff channel).</summary>
+	public event Action<SupportTicket>? SupportRequested;
+
+	private EventReply SupportIn(Racer racer, EventRequest r, List<Outbound> outbound)
+	{
+		var message = new string((r.Note ?? "").Where(c => c == '\n' || !char.IsControl(c)).ToArray()).Trim();
+		if (message.Length < 10) return new EventReply { Ok = false, Error = "say a little more about what happened (at least 10 characters)" };
+		if (message.Length > SupportTicket.MaxMessage) message = message[..SupportTicket.MaxMessage];
+		if (_support.Of(racer.Uuid).Count(t => t.Open) >= Uplink.Core.Support.SupportStore.MaxOpenPerRacer)
+			return new EventReply { Ok = false, Error = "you have 3 open requests already - staff will get back to you; ask in the Interstellar Discord if it's urgent" };
+		var topic = SupportTicket.Subjects.FirstOrDefault(t => string.Equals(t, r.Status, StringComparison.OrdinalIgnoreCase)) ?? "Something else";
+		var ticket = _support.Add(new SupportTicket { Uuid = racer.Uuid, Name = racer.DisplayName, RsiHandle = racer.RsiHandle, Topic = topic, Message = message, CreatedUtc = Now });
+		_log.LogInformation("support request {Id} from {Racer}: {Topic}", ticket.Id, racer.RsiHandle, topic);
+		SupportRequested?.Invoke(ticket);
+		// Every moderator and the owner online now gets a notice and the request on their desk; the rest see it when they sign in.
+		foreach (var staff in _racers.All.Where(x => (x.LeadCoordinator || x.Owner) && _online.ContainsKey(x.Uuid)))
+			outbound.AddRange(Notice(staff.Uuid, "support-" + ticket.Id, $"Support request from {racer.RsiHandle}: {topic} - see Settings ▸ Support", Now));
+		SupportChanged(racer.Uuid);
+		return new EventReply { Ok = true, Detail = "Sent. Interstellar's moderators are told now (and in Discord); you'll see here when it's handled." };
+	}
+
+	/// <summary>The sender's and every moderator's desk show the change.</summary>
+	private void SupportChanged(string sender)
+	{
+		_deskSent.Remove(sender);
+		foreach (var staff in _racers.All.Where(x => x.LeadCoordinator || x.Owner)) _deskSent.Remove(staff.Uuid);
+	}
+
+	/// <summary>A moderator or the owner signs in with support requests waiting: tell them.</summary>
+	private void SupportOnSignIn(string uuid, List<Outbound> outbound)
+	{
+		var racer = _racers.Find(uuid);
+		if (racer is not ({ LeadCoordinator: true } or { Owner: true })) return;
+		var open = _support.Open;
+		if (open.Count == 0) return;
+		var newest = open[0];
+		outbound.AddRange(Notice(uuid, "support-waiting", open.Count == 1
+			? $"1 open support request: {newest.RsiHandle} - {newest.Topic} (Settings ▸ Support)"
+			: $"{open.Count} open support requests, newest from {newest.RsiHandle} (Settings ▸ Support)", Now));
 	}
 }

@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -64,7 +65,7 @@ public sealed class RoutesView : UserControl
 
 	private static readonly IBrush WarnBrush = UiTheme.Brush(0xFFFF7700u);
 
-	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(230, 4, 10, 16));
+	private static readonly IBrush EdgeBrush = UiTheme.Brush(0xE6040A10u);
 
 	private readonly RoutesViewModel _vm;
 

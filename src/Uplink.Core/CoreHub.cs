@@ -58,8 +58,9 @@ public sealed partial class CoreHub
 	private readonly CoordinatorKeyStore _coordinatorKeys;
 	private readonly EventFiles _files;
 
-	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, ILogger<CoreHub> log, TimeProvider? time = null)
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, Uplink.Core.Support.SupportStore support, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
+		_support = support;
 		_teams = teams;
 		_files = files;
 		_coordinatorKeys = coordinatorKeys;

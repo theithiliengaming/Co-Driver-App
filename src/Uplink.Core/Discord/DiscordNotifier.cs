@@ -1,3 +1,4 @@
+using Uplink.Protocol;
 using System.Net.Http.Json;
 using System.Threading.Channels;
 using Uplink.Core.Broadcast;
@@ -33,6 +34,8 @@ public sealed class DiscordNotifier : BackgroundService
 		_results = results;
 		_maps = maps;
 		_log = log;
+		if (!string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl))
+			hub.SupportRequested += t => _queue.Writer.TryWrite(new SupportPost(t));
 		if (!Enabled) return;
 		hub.RaceFinished += r => { if (r.EventId != null && r.Public) _queue.Writer.TryWrite(r); };
 		hub.EventStarted += e => _queue.Writer.TryWrite(Started(e));
@@ -40,7 +43,7 @@ public sealed class DiscordNotifier : BackgroundService
 
 	protected override async Task ExecuteAsync(CancellationToken token)
 	{
-		if (!Enabled) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
+		if (!Enabled && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl)) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
 		await foreach (var item in _queue.Reader.ReadAllAsync(token))
 		{
 			try
@@ -50,6 +53,7 @@ public sealed class DiscordNotifier : BackgroundService
 					await Post(ResultsMessage(result), token);
 					if (result.SeriesId != null) await Post(SeasonMessage(result.SeriesId), token);
 				}
+				else if (item is SupportPost support) await Post(SupportMessage(support.Ticket), token, _options.DiscordSupportWebhookUrl);
 				else await Post(item, token);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
@@ -60,9 +64,29 @@ public sealed class DiscordNotifier : BackgroundService
 		}
 	}
 
-	private async Task Post(object message, CancellationToken token)
+	private sealed record SupportPost(SupportTicket Ticket);
+
+	/// <summary>A support request, for the staff channel: who, the topic, and what they wrote (mentions in it can't ping anyone).</summary>
+	private object SupportMessage(SupportTicket t) => new
 	{
-		using var response = await _http.PostAsJsonAsync(_options.DiscordWebhookUrl, message, token);
+		content = string.IsNullOrWhiteSpace(_options.DiscordSupportMention) ? null : _options.DiscordSupportMention,
+		allowed_mentions = new { parse = new[] { "roles" } },
+		embeds = new[]
+		{
+			new
+			{
+				title = $"🆘 Support request · {t.Topic}",
+				description = (t.Message.Length > 1800 ? t.Message[..1800] + "…" : t.Message).Replace("@", "@\u200b"),
+				color = Orange,
+				fields = new[] { new { name = "From", value = $"{t.RsiHandle} ({t.Name})", inline = true }, new { name = "Request", value = t.Id, inline = true } },
+				footer = Footer
+			}
+		}
+	};
+
+	private async Task Post(object message, CancellationToken token, string? url = null)
+	{
+		using var response = await _http.PostAsJsonAsync(url ?? _options.DiscordWebhookUrl, message, token);
 		if (!response.IsSuccessStatusCode)
 			_log.LogWarning("Discord answered {Status}: {Body}", (int)response.StatusCode, await response.Content.ReadAsStringAsync(token));
 	}

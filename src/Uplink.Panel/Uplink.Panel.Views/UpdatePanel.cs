@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -19,10 +20,10 @@ namespace Uplink.Panel.Views;
 /// </summary>
 public static class UpdatePanel
 {
-	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(170, 230, 228, 222));
-	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
-	private static readonly IBrush Bad = new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107));
-	private static readonly IBrush Accent = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
+	private static readonly IBrush Dim = UiTheme.Brush(0xAAE6E4DEu);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+	private static readonly IBrush Accent = UiTheme.Brush(0xFFFF8A3Du);
 
 	/// <summary>The server's web address, from the running panel.</summary>
 	public static string? ServerAddress =>
@@ -102,7 +103,7 @@ public static class UpdatePanel
 		Border box = new Border
 		{
 			IsVisible = false,
-			Background = new ImmutableSolidColorBrush(Color.FromArgb(40, 255, 138, 61)),
+			Background = UiTheme.Brush(0x28FF8A3Du),
 			BorderBrush = Accent,
 			BorderThickness = new Thickness(1.0),
 			CornerRadius = new CornerRadius(6.0),

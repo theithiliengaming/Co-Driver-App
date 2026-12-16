@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -18,10 +19,10 @@ namespace Uplink.Panel.Views;
 /// </summary>
 public sealed class TeamsCard : UserControl
 {
-	private static readonly IBrush Accent = new SolidColorBrush(Color.FromRgb(3, 180, 201));
-	private static readonly IBrush Muted = new SolidColorBrush(Color.FromArgb(190, 207, 233, 245));
-	private static readonly IBrush Orange = new SolidColorBrush(Color.FromRgb(255, 145, 77));
-	private static readonly IBrush Good = new SolidColorBrush(Color.FromRgb(95, 224, 160));
+	private static readonly IBrush Accent = UiTheme.Brush(0xFF03B4C9u);
+	private static readonly IBrush Muted = UiTheme.Brush(0xBECFE9F5u);
+	private static readonly IBrush Orange = UiTheme.Brush(0xFFFF914Du);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
 
 	private readonly IEventDeskSource _desk;
 	private readonly StackPanel _teams = new StackPanel { Spacing = 10.0 };
@@ -75,7 +76,7 @@ public sealed class TeamsCard : UserControl
 		StackPanel box = new StackPanel { Spacing = 6.0 };
 		StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0 };
 		head.Children.Add(new TextBlock { Text = t.Name, FontSize = 16.0, FontWeight = FontWeight.Bold });
-		if (t.IAmCaptain) head.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(60, 255, 145, 77)), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 1.0), Child = new TextBlock { Text = "CAPTAIN", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = Orange }, VerticalAlignment = VerticalAlignment.Center });
+		if (t.IAmCaptain) head.Children.Add(new Border { Background = UiTheme.Brush(0x3CFF914Du), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 1.0), Child = new TextBlock { Text = "CAPTAIN", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = Orange }, VerticalAlignment = VerticalAlignment.Center });
 		box.Children.Add(head);
 		WrapPanel members = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (RacingTeamMember m in t.Members)
@@ -127,7 +128,7 @@ public sealed class TeamsCard : UserControl
 		leave.Click += async (object? _, RoutedEventArgs _) => await Act(new EventRequest { Action = EventRequest.TeamLeave, TeamId = t.Id });
 		actions.Children.Add(Spaced(leave));
 		box.Children.Add(actions);
-		return new Border { Padding = new Thickness(10.0, 8.0), CornerRadius = new CornerRadius(6.0), Background = new SolidColorBrush(Color.FromArgb(40, 3, 180, 201)), Child = box };
+		return new Border { Padding = new Thickness(10.0, 8.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0x2803B4C9u), Child = box };
 	}
 
 	private async Task Act(EventRequest request)

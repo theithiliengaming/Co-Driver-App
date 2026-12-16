@@ -72,7 +72,7 @@ public sealed class PartyRequest
 	public const string Name = "name";
 	public const string Colour = "colour";
 	/// <summary>Host: the party's course (the checkpoints of one of their routes), or null to clear it.</summary>
-	public const string Course = "course";
+	public const string SetCourse = "course";
 	/// <summary>Host: a ready check for a party race on the course.</summary>
 	public const string Prepare = "prepare";
 	/// <summary>Anyone in the race: ready (or not).</summary>

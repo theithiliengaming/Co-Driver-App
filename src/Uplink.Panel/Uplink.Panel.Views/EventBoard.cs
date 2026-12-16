@@ -1,4 +1,5 @@
 using System;
+using Uplink.Panel;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -23,12 +24,12 @@ namespace Uplink.Panel.Views;
 /// </summary>
 public sealed partial class EventDeskView
 {
-	private static readonly IBrush Teal = new ImmutableSolidColorBrush(Color.FromRgb(92, 225, 230));
-	private static readonly IBrush Red = new ImmutableSolidColorBrush(Color.FromRgb(255, 95, 109));
-	private static readonly IBrush White = Brushes.White;
-	private static readonly IBrush RedFill = new ImmutableSolidColorBrush(Color.FromRgb(160, 32, 44));
+	private static readonly IBrush Teal = UiTheme.Brush(0xFF5CE1E6u);
+	private static readonly IBrush Red = UiTheme.Brush(0xFFFF5F6Du);
+	private static readonly IBrush White = UiTheme.Text;
+	private static readonly IBrush RedFill = UiTheme.Brush(0xFFA0202Cu);
 	/// <summary>A disconnected driver's row: lightly shaded, so the hand-logged rows stand out.</summary>
-	private static readonly IBrush DisconnectedRow = new ImmutableSolidColorBrush(Color.FromArgb(34, 160, 175, 190));
+	private static readonly IBrush DisconnectedRow = UiTheme.Brush(0x22A0AFBEu);
 
 	private string _sort = "order";
 	private ScrollViewer? _tableScroll;
@@ -704,9 +705,9 @@ public sealed partial class EventDeskView
 		return ready ? ("WAITING - READY", White, false) : ("WAITING - NOT READY", Warn, false);
 	}
 
-	private static readonly IBrush LightGreen = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
-	private static readonly IBrush LightYellow = new ImmutableSolidColorBrush(Color.FromRgb(255, 214, 102));
-	private static readonly IBrush LightGrey = new ImmutableSolidColorBrush(Color.FromRgb(144, 140, 128));
+	private static readonly IBrush LightGreen = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush LightYellow = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush LightGrey = UiTheme.Brush(0xFF908C80u);
 
 	/// <summary>The DisplayInfo light under a driver's status: a dot, the light and how long it has been on (yellow and grey).</summary>
 	private static Control LightLine(DeskEntrant x, DateTime now)
