@@ -29,6 +29,19 @@ public sealed class EventFiles
 
 	private string Dir(string eventId) => Path.Combine(_root, Safe(eventId));
 	private string LogPath(string eventId) => Path.Combine(Dir(eventId), "log.jsonl");
+	/// <summary>The event's official Rally Cards deck, kept beside (not inside) its files so a prune never removes it.</summary>
+	private string DeckPath(string eventId) => Path.Combine(_root, "..", "official-decks", Safe(eventId) + ".rallydeck");
+
+	public void SaveDeck(string eventId, string? json)
+	{
+		var path = DeckPath(eventId);
+		if (json == null) { if (File.Exists(path)) File.Delete(path); return; }
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		File.WriteAllText(path + ".tmp", json);
+		File.Move(path + ".tmp", path, overwrite: true);
+	}
+
+	public string? LoadDeck(string eventId) => File.Exists(DeckPath(eventId)) ? File.ReadAllText(DeckPath(eventId)) : null;
 	private string TrailPath(string eventId, string uuid) => Path.Combine(Dir(eventId), "trails", Safe(uuid) + ".csv");
 
 	private static string Safe(string id) => new(id.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').ToArray());

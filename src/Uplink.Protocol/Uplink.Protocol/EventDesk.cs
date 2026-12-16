@@ -230,6 +230,10 @@ public sealed class EventRequest
 	public const string TeamDrive = "teamdrive";
 	/// <summary>Race control (staff, marshals) sets who is driving a team: <see cref="Name"/> (the team on the board) and <see cref="Uuid"/> (the member).</summary>
 	public const string TeamSetDriver = "teamsetdriver";
+	/// <summary>Race control publishes the event's official Rally Cards deck (<see cref="DeckJson"/>; empty removes it).</summary>
+	public const string PublishDeck = "publishdeck";
+	/// <summary>A linked racer (or staff) fetches the event's official deck: reply <see cref="EventReply.DeckJson"/>.</summary>
+	public const string GetDeck = "getdeck";
 	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
 	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
@@ -294,6 +298,8 @@ public sealed class EventRequest
 	public string? EventMode { get; set; }
 	/// <summary>Teams.</summary>
 	public string? TeamId { get; set; }
+	/// <summary>PublishDeck: the deck as JSON (a .rallydeck).</summary>
+	public string? DeckJson { get; set; }
 	public List<TeamSeat>? Seats { get; set; }
 	public string? Class { get; set; }
 	/// <summary>Save: the event's team rules (null: not a team event; send with <see cref="TeamEvent"/> false to switch teams off).</summary>
@@ -326,6 +332,9 @@ public sealed class EventReply
 	/// <summary>TeamLookup: the event's name and team rules.</summary>
 	public TeamRules? Rules { get; set; }
 	public string? EventName { get; set; }
+	/// <summary>GetDeck: the official deck (JSON) and its version.</summary>
+	public string? DeckJson { get; set; }
+	public int DeckVersion { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventReply? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventReply>(bytes);
@@ -459,6 +468,10 @@ public sealed class DeskEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Team events: the rules (null for a solo event).</summary>
 	public TeamRules? TeamRules { get; set; }
+	/// <summary>The event's official Rally Cards deck, if race control published one: its name, cards and version.</summary>
+	public string? OfficialDeckName { get; set; }
+	public int OfficialDeckCards { get; set; }
+	public int OfficialDeckVersion { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
 	public List<PenaltyType> PenaltyTypes { get; set; } = new();
@@ -536,6 +549,10 @@ public sealed class LinkedEvent
 	public string? MyRole { get; set; }
 	public bool MayDrive { get; set; }
 	public string? Class { get; set; }
+	/// <summary>The event's official Rally Cards deck, if race control published one.</summary>
+	public string? OfficialDeckName { get; set; }
+	public int OfficialDeckCards { get; set; }
+	public int OfficialDeckVersion { get; set; }
 }
 
 /// <summary>
