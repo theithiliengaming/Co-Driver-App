@@ -48,9 +48,9 @@ public static class AppUpdate
 	public static readonly string[] KeepFiles =
 	{
 		"panel-settings.json", "appearance.json", "nav-points.json", "nav-corrections.json", "pending-arrivals.json",
-		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key"
+		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key", "rally-cards.json"
 	};
-	public static readonly string[] KeepFolders = { "routes", "runs" };
+	public static readonly string[] KeepFolders = { "routes", "runs", "rally-decks" };
 
 	public static string AppFolder => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 

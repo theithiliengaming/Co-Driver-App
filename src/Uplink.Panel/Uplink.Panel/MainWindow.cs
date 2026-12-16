@@ -244,6 +244,27 @@ public class MainWindow : Window
 	}
 
 	private bool _wasTransponder;
+	private Views.RallyCardsWindow? _rallyCards;
+
+	/// <summary>
+	/// The Rally Cards window: shown when the racer switched it on (Routes ▸ Rally Cards), except in a transponder event that
+	/// doesn't allow Rally Cards. Flipped with the Rally Cards keys.
+	/// </summary>
+	private void SyncRallyCards(ShellViewModel shell)
+	{
+		bool want = RallyCards.RallyCardsSettings.Current.WindowShown && IsVisible
+			&& !(shell.Core.TransponderLocked && shell.Core.TransponderEvent is { RallyCards: false });
+		if (want)
+		{
+			if (_rallyCards == null)
+			{
+				_rallyCards = new Views.RallyCardsWindow();
+				_rallyCards.Closed += (object? _, EventArgs _) => _rallyCards = null;
+			}
+			if (!_rallyCards.IsVisible) _rallyCards.Show();
+		}
+		else if (_rallyCards is { IsVisible: true }) _rallyCards.Hide();
+	}
 
 	private void Tick()
 	{
@@ -251,6 +272,7 @@ public class MainWindow : Window
 		if (Shell is { } sh)
 		{
 			sh.Core.TransponderTick(sh.ReaderRunning);
+			SyncRallyCards(sh);
 			if (sh.Core.TransponderLocked != _wasTransponder)
 			{
 				_wasTransponder = sh.Core.TransponderLocked;
@@ -598,6 +620,7 @@ public class MainWindow : Window
 		_raceHud?.Close();
 		_overlay?.Close();
 		_hud?.Close();
+		_rallyCards?.Close();
 		Shell?.Dispose();
 	}
 

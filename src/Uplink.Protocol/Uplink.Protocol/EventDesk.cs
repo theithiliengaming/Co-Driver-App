@@ -207,6 +207,8 @@ public sealed class EventRequest
 	public const string Mark = "mark";
 	/// <summary>Transponder events: the driver's Co-Driver reports whether r_DisplayInfo is showing over the game (<see cref="On"/>) and whether it is watching (<see cref="Watching"/>).</summary>
 	public const string Watch = "watch";
+	/// <summary>A driver says which Rally Cards deck they use (<see cref="Name"/>; empty clears it). Locked once they are ready.</summary>
+	public const string Deck = "deck";
 	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
 	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
@@ -269,6 +271,8 @@ public sealed class EventRequest
 
 	/// <summary>Save: "full" or "transponder" (<see cref="EventModes"/>). Watch: whether Co-Driver's screen check is running.</summary>
 	public string? EventMode { get; set; }
+	/// <summary>Save: whether Rally Cards may be used in this event.</summary>
+	public bool? RallyCards { get; set; }
 	public bool? Watching { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
@@ -364,6 +368,8 @@ public sealed class DeskEntrant
 	public DateTime? LightSinceUtc { get; set; }
 	public long YellowMs { get; set; }
 	public long GreyMs { get; set; }
+	/// <summary>The Rally Cards deck the driver said they use (name only; race control never sees its cards).</summary>
+	public string? DeckName { get; set; }
 	/// <summary>Transponder events: which stations (0-based; the last is the finish) a marshal has marked, and who marked each.</summary>
 	public List<int> Marked { get; set; } = new();
 	public List<string> MarkedBy { get; set; } = new();
@@ -411,6 +417,8 @@ public sealed class DeskEvent
 	/// <summary>The event's penalty types; each is a column on the board.</summary>
 	/// <summary>"full" or "transponder" (<see cref="EventModes"/>).</summary>
 	public string Mode { get; set; } = EventModes.Full;
+	/// <summary>Rally Cards may be used (set per event; on by default).</summary>
+	public bool RallyCards { get; set; } = true;
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
 	public List<PenaltyType> PenaltyTypes { get; set; } = new();
@@ -475,6 +483,12 @@ public sealed class LinkedEvent
 	public DateTime? ReportUtc { get; set; }
 	/// <summary>"full" or "transponder": in a transponder event Co-Driver shows only STANDBY/GO and the clock, sends no positions, and marshals time the stations.</summary>
 	public string Mode { get; set; } = EventModes.Full;
+	/// <summary>Rally Cards may be used in this event (transponder events: the one aid allowed, if the coordinator allows it).</summary>
+	public bool RallyCards { get; set; } = true;
+	/// <summary>This driver is marked ready (or past it): their Rally Cards deck is locked until the event is over.</summary>
+	public bool Ready { get; set; }
+	/// <summary>The Rally Cards deck this driver said they use (its name only).</summary>
+	public string? DeckName { get; set; }
 }
 
 /// <summary>

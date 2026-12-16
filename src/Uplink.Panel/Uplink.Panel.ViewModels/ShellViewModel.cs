@@ -1389,6 +1389,43 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RegisterMapKey("map-zoom-out", Routes.NavMap.ZoomOutKey, 1);
 	}
 
+	private string _rallyKeysApplied = "";
+	private bool _rallyHooked;
+
+	private string RallyKeysNow() => RallyCards.RallyCardsSettings.Current.NextKey + "|" + RallyCards.RallyCardsSettings.Current.PreviousKey + "|" + RallyCards.RallyCardsSettings.Current.FirstKey;
+
+	/// <summary>Rally Cards: next / previous / first card in the race window (Routes ▸ Rally Cards ▸ IN THE RACE).</summary>
+	private void ApplyRallyHotkeys()
+	{
+		_rallyKeysApplied = RallyKeysNow();
+		RallyCards.RallyCardsSettings s = RallyCards.RallyCardsSettings.Current;
+		RegisterRallyKey("rally-next", s.NextKey, 1);
+		RegisterRallyKey("rally-previous", s.PreviousKey, -1);
+		RegisterRallyKey("rally-first", s.FirstKey, 0);
+	}
+
+	private void RegisterRallyKey(string id, string hotkey, int by)
+	{
+		if (hotkey.Length == 0)
+		{
+			_hotkeys.Register(id, HotkeyService.Parse("F24", "Control,Alt,Shift,Windows"), () => { });
+			return;
+		}
+		(string key, string modifiers) = RouteHotkeys.Split(hotkey);
+		_hotkeys.Register(id, HotkeyService.Parse(key, modifiers), () => Dispatcher.UIThread.Post(() => FlipRallyCard(by)));
+	}
+
+	/// <summary>Next (+1), previous (−1) or first (0) Rally Card of the chosen deck.</summary>
+	public void FlipRallyCard(int by)
+	{
+		RallyCards.RallyCardsSettings s = RallyCards.RallyCardsSettings.Current;
+		int count = RallyCards.RallyDeckStore.Find(s.DeckId)?.Cards.Count ?? 0;
+		if (count == 0) return;
+		int card = by == 0 ? 0 : Math.Clamp(s.Card + by, 0, count - 1);
+		if (card != s.Card) RallyCards.RallyCardsSettings.Set(s with { Card = card });
+		Hud.Acted = "card " + (card + 1) + " / " + count;
+	}
+
 	private string RouteKeysNow() => Routes.NextKey + "|" + Routes.PreviousKey + "|" + Routes.TurnKey + "|" + Routes.NavMap.ZoomInKey + "|" + Routes.NavMap.ZoomOutKey;
 
 	private void RegisterMapKey(string id, string hotkey, int by)
@@ -2612,6 +2649,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			});
 		});
 		ApplyRouteHotkeys();
+		ApplyRallyHotkeys();
+		if (!_rallyHooked)
+		{
+			_rallyHooked = true;
+			RallyCards.RallyCardsSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (RallyKeysNow() != _rallyKeysApplied) ApplyRallyHotkeys(); });
+		}
 		Hud.Scale = _settings.HudScale;
 		Hud.ShowsPosition = _settings.HudShowsPosition;
 		Hud.ShowsKeys = _settings.HudShowsKeys;

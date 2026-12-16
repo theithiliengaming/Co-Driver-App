@@ -190,7 +190,7 @@ public static class RouteSettingsPanels
 		_ => "px (+ right, − left of centre)"
 	};
 
-	private static Control KeyRow(string label, Func<string> current, Func<string, (bool Ok, string? Problem)> save, TextBlock status)
+	internal static Control KeyRow(string label, Func<string> current, Func<string, (bool Ok, string? Problem)> save, TextBlock status)
 	{
 		TextBlock shown = new TextBlock
 		{

@@ -372,7 +372,7 @@ public sealed class AppShell : UserControl
 		"home" => new HomePage(_shell, _desk),
 		"race" => RacePage(),
 		"hud" => HudPage(),
-		"routes" => Page("Routes", "Your own routes on top of a track: waypoints, cautions, notes and the turn calls the route bar shows.", RoutesView = new RoutesView(_shell.CreateRoutesViewModel()), scroll: false),
+		"routes" => RoutesPage(),
 		"maps" => Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies.", new MapsView { DataContext = _shell.MapsPage }, scroll: false),
 		"activity" => ActivityPage(),
 		"racecontrol" => new RaceControlPage(_window, _desk),
@@ -454,6 +454,22 @@ public sealed class AppShell : UserControl
 		Grid.SetRow(view, 1);
 		g.Children.Add(view);
 		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, the overlay markers, the route bar, the Nav Map and the race panel.", g, scroll: false);
+	}
+
+	private Control RoutesPage()
+	{
+		PageTabs strip = new PageTabs();
+		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
+		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
+		_tabs["routes"] = strip;
+		return Page("Routes", "Your own routes on top of a track (waypoints, cautions, notes, turn calls), and your Rally Cards: hand-made pace-note cards for a race.", strip, scroll: false);
+	}
+
+	/// <summary>Rally Cards editing is locked from the moment the racer is ready for an event until it is over.</summary>
+	private string? RallyLockReason()
+	{
+		LinkedEvent? busy = _shell.Core.EventDesk?.Linked.FirstOrDefault(l => l.Ready && l.Phase is EventPhases.ReadyCheck or EventPhases.Started);
+		return busy == null ? null : $"Locked: you are ready for {busy.EventName}. Your decks can be flipped through (Rally Cards window) but not edited until the event is over.";
 	}
 
 	private Control ActivityPage()

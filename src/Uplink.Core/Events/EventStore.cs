@@ -61,6 +61,8 @@ public sealed class EventEntry
 	public DateTime? LightSinceUtc { get; set; }
 	public long YellowMs { get; set; }
 	public long GreyMs { get; set; }
+	/// <summary>The Rally Cards deck the driver said they use (name only).</summary>
+	public string? DeckName { get; set; }
 	/// <summary>Transponder events and disconnected drivers: station index → marshal who marked it.</summary>
 	public Dictionary<int, string> MarkedBy { get; set; } = new();
 	/// <summary>
@@ -130,6 +132,8 @@ public sealed class RaceEvent
 	public List<Uplink.Protocol.PenaltyType> PenaltyTypes { get; set; } = [];
 	/// <summary>"full" or "transponder" (Uplink.Protocol.EventModes): transponder events are timed by marshals, with no positions.</summary>
 	public string Mode { get; set; } = Uplink.Protocol.EventModes.Full;
+	/// <summary>Rally Cards may be used in this event (on by default).</summary>
+	public bool RallyCards { get; set; } = true;
 	public bool Transponder => Mode == Uplink.Protocol.EventModes.Transponder;
 	/// <summary>Paused by race control: "hold" or "freeze" (null: running normally).</summary>
 	public string? Paused { get; set; }
