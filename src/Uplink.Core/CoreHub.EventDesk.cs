@@ -378,7 +378,7 @@ public sealed partial class CoreHub
 				_events.Save();
 				LogEvent(ev, "connection", off ? $"{who} races disconnected: no Co-Driver, marked from voice calls" : $"{who} races connected: links with the event key");
 				if (ev.Status == EventStatus.Live) PrepareEvent(ev.Id);
-				return Done(off ? $"{who} races disconnected: they need no app. Tick their checkpoints when they call them." : $"{who} races connected: they link in Co-Driver with the event key and their name.", ev.Id);
+				return Done(off ? $"{who} races disconnected: they need no app. Click their checkpoint boxes as they call them." : $"{who} races connected: they link in Co-Driver with the event key and their name.", ev.Id);
 			}
 			case EventRequest.PenaltyCount:
 			{

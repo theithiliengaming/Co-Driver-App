@@ -525,7 +525,7 @@ public sealed partial class EventDeskView : UserControl
 		Dictionary<string, string?> streamIds = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 		foreach (DeskEntrant x in e?.Entrants ?? new List<DeskEntrant>()) streamIds[x.Name] = x.StreamId;
 		Dictionary<string, bool> linkedNow = e?.Entrants.ToDictionary(x => x.Name, x => x.Linked && !x.Disconnected, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-		// Who races disconnected: no Co-Driver; race control ticks their checkpoints from their voice calls.
+		// Who races disconnected: no Co-Driver; race control clicks their checkpoint boxes from their voice calls.
 		Dictionary<string, bool> disconnected = e?.Entrants.ToDictionary(x => x.Name, x => x.Disconnected, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 		StackPanel rosterRows = new StackPanel { Spacing = 2.0 };
 		TextBlock rosterCount = new TextBlock { Foreground = Dim, FontSize = 12.0 };
@@ -562,7 +562,7 @@ public sealed partial class EventDeskView : UserControl
 				bool isLinked = linkedNow.TryGetValue(roster[i], out bool l) && l;
 				bool isOff = disconnected.TryGetValue(roster[i], out bool d) && d;
 				CheckBox off = new CheckBox { Content = "Disconnected", IsChecked = isOff, FontSize = 12.0 };
-				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key, they are ready on their own, and race control ticks each checkpoint when they call it in voice."
+				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key, they are ready on their own, and race control clicks each checkpoint box on the board when they call it in voice."
 					+ (isLinked ? " They are linked now: saving unlinks their Co-Driver." : ""));
 				off.IsCheckedChanged += (object? _, RoutedEventArgs _) => { disconnected[roster[at]] = off.IsChecked == true; DrawRoster(); };
 				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, vdo, off, up, down, remove,
@@ -638,7 +638,7 @@ public sealed partial class EventDeskView : UserControl
 		ToolTip.SetTip(allOn, "Every driver links with Co-Driver.");
 		allOn.Click += (object? _, RoutedEventArgs _) => { foreach (string n in roster) disconnected[n] = false; DrawRoster(); };
 		Button allOff = new Button { Content = "All disconnected" };
-		ToolTip.SetTip(allOff, "Nobody needs Co-Driver: race control ticks every driver's checkpoints from their voice calls.");
+		ToolTip.SetTip(allOff, "Nobody needs Co-Driver: race control clicks every driver's checkpoint boxes from their voice calls.");
 		allOff.Click += (object? _, RoutedEventArgs _) => { foreach (string n in roster) disconnected[n] = true; DrawRoster(); };
 		Button clear = new Button { Content = "Clear list…" };
 		clear.Click += async (object? _, RoutedEventArgs _) =>
@@ -656,7 +656,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(addName, addOne));
 		box.Children.Add(Row(fromFile, shuffle, clear));
 		box.Children.Add(Row(Label("Drivers race"), allOn, allOff));
-		box.Children.Add(Note("Connected drivers link with the event key and exactly their name here (case and spaces don't matter). Disconnected drivers need no app: they go on their start time and call each checkpoint in voice, and race control ticks it on the board. You can switch anyone until the race starts. Press Save to update the event on the server."));
+		box.Children.Add(Note("Connected drivers link with the event key and exactly their name here (case and spaces don't matter). Disconnected drivers need no app: they go on their start time and call each checkpoint in voice, and race control clicks its box in the CHECKPOINTS column. You can switch anyone until the race starts. Press Save to update the event on the server."));
 
 		CheckBox see = new CheckBox { Content = "Drivers see each other on their overlay", IsChecked = e?.SeeEachOther ?? false, IsEnabled = !listOnly };
 		CheckBox party = new CheckBox { Content = "Party markers stay on during the event", IsChecked = e?.PartyMarkers ?? false, IsEnabled = !listOnly };

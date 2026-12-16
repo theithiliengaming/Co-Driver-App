@@ -589,11 +589,11 @@ public sealed partial class EventDeskView
 		if (e.Phase is not (EventPhases.Setup or EventPhases.ReadyCheck)) return Cell(text, ink, size: 12.5);
 		Button b = PillButton(text + " ⇄", ink, filled: false);
 		ToolTip.SetTip(b, x.Disconnected
-			? $"{x.Name} races disconnected: no app; you tick their checkpoints when they call them. Click to make them connected (they link with the event key)."
-			: $"{x.Name} races with Co-Driver. Click to make them disconnected: no app needed; you tick their checkpoints from their voice calls.");
+			? $"{x.Name} races disconnected: no app; you click their checkpoint boxes when they call them. Click to make them connected (they link with the event key)."
+			: $"{x.Name} races with Co-Driver. Click to make them disconnected: no app needed; you click their checkpoint boxes from their voice calls.");
 		b.Click += async (object? _, RoutedEventArgs _) =>
 		{
-			if (!x.Disconnected && x.Linked && !await AreYouSure($"{x.Name} is linked with Co-Driver. Make them disconnected? Their Co-Driver is unlinked, and you tick their checkpoints from their voice calls.")) return;
+			if (!x.Disconnected && x.Linked && !await AreYouSure($"{x.Name} is linked with Co-Driver. Make them disconnected? Their Co-Driver is unlinked, and you click their checkpoint boxes from their voice calls.")) return;
 			await Ask(new EventRequest { Action = EventRequest.Connection, EventId = e.Id, Name = x.Name, On = !x.Disconnected });
 		};
 		return b;
