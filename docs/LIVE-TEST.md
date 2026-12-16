@@ -1,6 +1,6 @@
 # Live test: DigitalOcean server, Wix page, Google Sheet, Discord, OBS
 
-About an hour. Steps marked **(Claude)** are ones Claude does once you send the droplet's IP address.
+About an hour.
 
 ## 1. Create the droplet (DigitalOcean)
 
@@ -56,10 +56,10 @@ sudo bash Uplink-kit/deploy/selftest.sh
 
 It should end with `ALL CHECKS PASSED`.
 
-## 4. Send Claude the droplet's IP address (Claude)
+## 4. Point the website at the server
 
-Claude checks the server from outside, puts the address into the website code (`tools/set-core-url.sh`),
-pushes it, and confirms the racers' page and download work.
+Put the droplet's address into the website code with `tools/set-core-url.sh`, push it, and check from
+outside that the racers' page and download work.
 
 Check yourself: open `https://<ip-with-dashes>.sslip.io/` — the racers' page with the **Download Co-Driver**
 button. The download is already set up for this server.

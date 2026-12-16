@@ -2,7 +2,7 @@
 
 ## Done
 
-* PathFinder 1.3.0 recovered to C# source, renamed to Co-Driver, Interstellar Reference palette applied.
+* Co-Driver source set up, Interstellar Reference palette applied.
 * All 14 projects build. The Windows app builds in CI against the real Avalonia packages, starts, and
   shows its main window (CI takes a screenshot of it on every build).
 * **Uplink Core**: broker, sign-in, permissions, lobbies, races with gate timing, tracks and map sharing,
@@ -32,18 +32,18 @@
    not 8883), so the Windows build points at the Interstellar Core.
 3. Run the end-to-end test against the live server from any PC.
 
-### 2. Website (you, or Claude through the Wix connection)
+### 2. Website
 1. Secrets Manager: `UPLINK_ADMIN_KEY`. Backend module `backend/uplink.web.js`.
 2. Pages: Connect to Co-Driver (members), Results, Leaderboards, Events (with registration), Event
    Control (officials), Season standings, Live radar embed.
 
-### 3. Branding assets (you supply, Claude wires in)
+### 3. Branding assets
 Co-Driver app icon (`.ico`), and website/GitHub images — see `docs/BRAND-ASSETS.md`.
 
 ### 4. First release
 1. Tag `v0.1.0`; CI attaches the Windows zip to a GitHub Release.
 2. Two-person lobby race on Daymar end to end in the real game; check timing against a stopwatch.
-3. Co-Driver racer's guide (in the style of PathFinder's).
+3. Co-Driver racer's guide.
 
 ### 5. Nyx for 5.0
 1. When 5.0 is live: measure Nyx I's radius, rotation speed and rotation offset; replace the placeholder
