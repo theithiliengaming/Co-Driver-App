@@ -20,6 +20,20 @@ public sealed class RallyCardCanvas : Control
 	public CardItem? Drawing { get; set; }
 
 	private static readonly Dictionary<string, Geometry> IconCache = new();
+	private static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> ImageCache = new();
+
+	private static Avalonia.Media.Imaging.Bitmap? Picture(RallyCard card)
+	{
+		if (card.Image == null) return null;
+		string key = card.Id + ":" + card.Image.Length;
+		if (ImageCache.TryGetValue(key, out var cached)) return cached;
+		Avalonia.Media.Imaging.Bitmap? bitmap = null;
+		try { bitmap = new Avalonia.Media.Imaging.Bitmap(new System.IO.MemoryStream(Convert.FromBase64String(card.Image))); }
+		catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException or System.IO.IOException or NotSupportedException) { }
+		if (ImageCache.Count > 200) ImageCache.Clear();
+		ImageCache[key] = bitmap;
+		return bitmap;
+	}
 
 	public double Scale => Math.Min(Bounds.Width, Bounds.Height) / 1000.0;
 
@@ -40,8 +54,17 @@ public sealed class RallyCardCanvas : Control
 		}
 		using (ctx.PushClip(card))
 		{
+			if (Card != null && Picture(Card) is { } picture) ctx.DrawImage(picture, card);
 			if (Card != null) foreach (CardItem item in Card.Items) Draw(ctx, item, s);
 			if (Drawing != null) Draw(ctx, Drawing, s);
+		}
+		if (Card is { Official: true })
+		{
+			// The official badge: a small orange tag in the corner.
+			Rect tag = new Rect(1000 * s - 150 * s, 0, 150 * s, 48 * s);
+			ctx.FillRectangle(new SolidColorBrush(Color.FromRgb(255, 145, 77)), tag, (float)(6 * s));
+			FormattedText t = new FormattedText("OFFICIAL", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), Math.Max(1, 26 * s), Brushes.White);
+			ctx.DrawText(t, new Point(tag.X + (tag.Width - t.Width) / 2, tag.Y + (tag.Height - t.Height) / 2));
 		}
 		if (Selected != null)
 		{
