@@ -775,5 +775,33 @@ await Task.Delay(500);
 Check(lead.Race?.Phase == RacePhase.Ended, "a racer cannot fake the race state or publish as someone else");
 await spy.DisconnectAsync();
 
+Console.WriteLine("== staff close Co-Driver and open it again (v1.1)");
+{
+	var staffCred = await Register($"Staff_{suffix}");
+	var first = Connect(staffCred, "StaffPC");
+	first.Start();
+	await Eventually(() => first.Membership, "staff connected");
+	var staffKey = await lead.EventAsync(new EventRequest { Action = EventRequest.MakeCoordinatorKey });
+	var claimed = await first.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = staffKey.Key, Name = $"Staff_{suffix}" });
+	Check(claimed.Ok, $"staff sign in with a key ({claimed.Detail ?? claimed.Error})");
+	await Eventually(() => first.EventDesk is { IsCoordinator: true } ? "y" : null, "staff on the desk");
+	await Eventually(() => lead.EventDesk?.Coordinators.FirstOrDefault(c => c.Uuid == staffCred.Uuid) is { Online: true } ? "y" : null, "staff online for the owner");
+	await first.DisposeAsync(); // closing Co-Driver: an Offline status, then a clean disconnect
+	await Eventually(() => lead.EventDesk?.Coordinators.FirstOrDefault(c => c.Uuid == staffCred.Uuid) is { Online: false } ? "y" : null, "staff shown offline", 15);
+	Check(true, "closing Co-Driver tells the server (staff shown offline)");
+	var again = Connect(staffCred, "StaffPC");
+	again.Start();
+	var back = await Eventually(() => again.EventDesk is { IsCoordinator: true } d ? d : null, "staff back after reopening", 20);
+	Check(back.IsCoordinator, "reopening connects with the saved login, and the server still knows them as staff - no key or passphrase again");
+	var removed = await lead.EventAsync(new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = staffCred.Uuid });
+	Check(removed.Ok, "the owner removes them");
+	await Task.Delay(500);
+	var afterRemoval = await again.EventAsync(new EventRequest { Action = EventRequest.Save, Name = "Not allowed", Names = ["A"] });
+	Check(!afterRemoval.Ok, $"a saved login keeps no staff rights once removed ({afterRemoval.Error})");
+	var reuse = await again.EventAsync(new EventRequest { Action = EventRequest.Claim, Key = staffKey.Key, Name = $"Staff_{suffix}" });
+	Check(!reuse.Ok, "their old key doesn't bring them back (removing revokes it)");
+	await again.DisposeAsync();
+}
+
 Console.WriteLine(failures == 0 ? "\nALL CHECKS PASSED" : $"\n{failures} CHECK(S) FAILED");
 return failures == 0 ? 0 : 1;

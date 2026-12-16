@@ -132,4 +132,4 @@ Each file lists the element IDs to add in the Wix editor at the top.
 ## Notes
 
 * Race state lives in the Core's memory: avoid restarting the Core during an event.
-* For practice, racers use Co-Driver's **Race the clock** mode on any track (no event needed).
+* For practice, racers use Co-Driver's **Practice** mode on any track (no event needed).

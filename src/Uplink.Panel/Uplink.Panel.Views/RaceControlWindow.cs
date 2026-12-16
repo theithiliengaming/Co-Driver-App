@@ -203,6 +203,8 @@ public sealed class RaceControlView : UserControl
 		_source.Changed += Refresh;
 		_tick.Start();
 		Refresh();
+		// Opening Race Control connects with the saved login, whatever the racer mode (v1.1).
+		if (ConnectPolicy.ForRaceControl(_source.HasAccount, _source.Connected)) _ = _source.EnsureConnectedAsync();
 	}
 
 	public void StopUpdates()

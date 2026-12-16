@@ -362,7 +362,8 @@ jobs:
             @('RCMAP', @('--page','racecontrol','log','--page-demo')),
             @('RCNO', @('--page','racecontrol','--page-demo-restricted')),
             @('ACCT', @('--page','account')),
-            @('SETT', @('--page','settings'))
+            @('SETT', @('--page','settings')),
+            @('SETSRV', @('--page','settings','server'))
           )
           foreach ($pg in $pages) {
             $name = $pg[0]

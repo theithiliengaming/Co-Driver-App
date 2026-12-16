@@ -387,11 +387,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	{
 		get
 		{
-			if (CoreVisible)
-			{
-				return Core.HasKey;
-			}
-			return false;
+			// Staff with a saved race-control key connect whatever the racer mode (v1.1).
+			return ConnectPolicy.AtStartup(CoreVisible, Core.HasKey, SavedCoordinatorKey.Get() != null);
 		}
 	}
 
@@ -448,6 +445,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public TimeSpan HudLookEvery { get; } = TimeSpan.FromSeconds(10L);
 
 	private PanelMode Mode => PanelModes.Effective(_settings.Mode, Core.EventMatch.Length > 0);
+
+	/// <summary>The racer mode in effect (Settings ▸ Server shows it).</summary>
+	public PanelMode CurrentMode => Mode;
 
 	public ContainerIndex Containers { get; private set; } = ContainerIndex.Empty;
 

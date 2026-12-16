@@ -318,10 +318,7 @@ public sealed partial class EventDeskView : UserControl
 	/// </summary>
 	private async Task<(bool, string)> SignInWithKeyAsync(string key, string? name, string? passphrase = null)
 	{
-		if (_source.HasAccount && !_source.Connected)
-		{
-			for (int i = 0; i < 20 && !_source.Connected; i++) await Task.Delay(500);
-		}
+		if (ConnectPolicy.ForRaceControl(_source.HasAccount, _source.Connected)) await _source.EnsureConnectedAsync();
 		if (_source.Connected)
 		{
 			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.Claim, Key = key, Name = name, Passphrase = passphrase });
@@ -334,13 +331,14 @@ public sealed partial class EventDeskView : UserControl
 			}
 			return (true, reply.Detail ?? "Done.");
 		}
-		if (_source.HasAccount) return (false, "Co-Driver can't reach the server - press Check Server Uplink in Race Control, or look at SETUP.");
+		if (_source.HasAccount) return (false, "Co-Driver can't reach the server - press Check Server Uplink in Race Control to see why.");
 		(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key, name ?? "", passphrase);
 		if (ok) SavedCoordinatorKey.Set(key, name);
 		return (ok, message);
 	}
 
 	private bool _autoTried;
+	private bool _connectTried;
 
 	/// <summary>Once a window opens with a saved key and this login isn't staff: sign in with the key.</summary>
 	private async Task AutoSignInAsync()
@@ -348,6 +346,13 @@ public sealed partial class EventDeskView : UserControl
 		if (_autoTried || SavedCoordinatorKey.Get() is not { } saved) return;
 		EventDeskState? desk = _source.Desk;
 		if (desk is { IsCoordinator: true }) { _autoTried = true; return; }
+		if (ConnectPolicy.ForRaceControl(_source.HasAccount, _source.Connected) && !_connectTried)
+		{
+			// v1.1: open the link ourselves (the racer mode may be one that doesn't connect at startup).
+			_connectTried = true;
+			await _source.EnsureConnectedAsync();
+			return; // the desk arrives with the connection, and this runs again
+		}
 		if (_source.HasAccount && (!_source.Connected || desk == null)) return; // wait for the connection and the desk
 		_autoTried = true;
 		(bool ok, string message) = await SignInWithKeyAsync(saved, SavedCoordinatorKey.Name());
@@ -985,6 +990,8 @@ public interface IEventDeskSource
 	string? LoginKey { get; }
 	/// <summary>Signs in with a login key (a pairing string) from another Co-Driver.</summary>
 	Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing);
+	/// <summary>Opens the live link with the saved login if it is down (whatever the racer mode); true once connected.</summary>
+	Task<bool> EnsureConnectedAsync();
 }
 
 /// <summary>The real panel behind the Events window.</summary>
@@ -1027,6 +1034,7 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 	public IReadOnlyList<MapDefinition> Tracks => _shell.TracksForEvents;
 	public event Action? Changed;
 	public Task<EventReply> AskAsync(EventRequest request) => _shell.Core.EventAsync(request);
+	public Task<bool> EnsureConnectedAsync() => _shell.Core.EnsureConnectedAsync();
 	public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => _shell.Core.LinkEventWithoutAccountAsync(key, name);
 	public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name, string? passphrase = null) => _shell.Core.ClaimCoordinatorWithoutAccountAsync(key, name, passphrase);
 	public Task ConfirmReadyAsync() => _shell.ConfirmReadyAsync();
@@ -1045,6 +1053,22 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
 		{
 			return null;
+		}
+	}
+
+	/// <summary>A plain TCP connect to the live link's port (nothing is sent), to tell a blocked port from a refused login.</summary>
+	private static async Task<bool> PortAnswersAsync(string host, int port)
+	{
+		try
+		{
+			using var tcp = new System.Net.Sockets.TcpClient();
+			using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(4));
+			await tcp.ConnectAsync(host, port, cts.Token);
+			return tcp.Connected;
+		}
+		catch (Exception ex) when (ex is System.Net.Sockets.SocketException or OperationCanceledException or ArgumentException)
+		{
+			return false;
 		}
 	}
 
@@ -1084,7 +1108,11 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 			lines.Add((false, "Login: none yet - unlock with a coordinator key, or link to an event"));
 			return lines;
 		}
-		lines.Add((Connected, Connected ? "Live link (MQTT, port 8883): connected" : "Live link (MQTT, port 8883): not connected - check port 8883 isn't blocked"));
+		// Race Control connects on its own, whatever the racer mode (v1.1); then say why if it still isn't up.
+		if (!Connected) await EnsureConnectedAsync();
+		(string liveHost, int livePort) = _shell.Core.LiveEndpoint;
+		bool portOpen = Connected || await PortAnswersAsync(liveHost, livePort);
+		lines.Add(ConnectPolicy.LiveLink(livePort, portOpen, Connected, _shell.Core.IsRejected));
 		if (Connected)
 		{
 			watch.Restart();

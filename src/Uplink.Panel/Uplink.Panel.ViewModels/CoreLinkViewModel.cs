@@ -1204,6 +1204,30 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		return (true, answer.Detail ?? "Done.");
 	}
 
+	/// <summary>The live link is being opened (or re-opened).</summary>
+	public bool LinkConnecting { get; private set; }
+
+	/// <summary>The server's name for people ("Interstellar Core").</summary>
+	public string CoreDisplayName => ConnectPolicy.CoreName(_link?.Where.Label ?? (FixedCores.Count > 0 ? FixedCores[0].Label : null));
+
+	/// <summary>The live link's address: the server this build is locked to, or the one set on SETUP.</summary>
+	public (string Host, int Port) LiveEndpoint =>
+		FixedCores.Count > 0 ? (FixedCores[0].Host, FixedCores[0].Port)
+		: (string.IsNullOrWhiteSpace(Host) ? "127.0.0.1" : Host.Trim(), int.TryParse(Port, NumberStyles.Integer, CultureInfo.InvariantCulture, out int p) && p > 0 && p < 65536 ? p : 1883);
+
+	/// <summary>
+	/// Opens the live link with the saved login if it is down, whatever the racer mode, and waits up to
+	/// <paramref name="waitSeconds"/> for it. True once connected.
+	/// </summary>
+	public async Task<bool> EnsureConnectedAsync(double waitSeconds = 10.0)
+	{
+		if (IsConnected) return true;
+		if (!HasKey && Pairing.Trim().Length == 0) return false;
+		if (_link == null || IsRejected) await ConnectCommand.ExecuteAsync(null).ConfigureAwait(continueOnCapturedContext: true);
+		for (int i = 0; i < waitSeconds * 4 && !IsConnected; i++) await Task.Delay(250).ConfigureAwait(continueOnCapturedContext: true);
+		return IsConnected;
+	}
+
 	public void Offer(PositionUpdate update)
 	{
 		if (TransponderLocked)
@@ -1669,7 +1693,8 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		}
 		IsConnected = false;
 		IsRejected = false;
-		LinkText = "not connected";
+		LinkText = "Not connected";
+		LinkConnecting = false;
 		Phase = "no race";
 		PhaseDetail = "connect to a Core to take part";
 		Countdown = "";
@@ -1690,14 +1715,10 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		IsConnected = state == LinkState.Connected;
 		IsRejected = state == LinkState.Rejected;
 		RacerLink link = _link;
-		string text = ((link != null) ? Named(link.Where) : (Host + ":" + Port));
-		LinkText = state switch
-		{
-			LinkState.Connected => "connected to " + text, 
-			LinkState.Connecting => "connecting to " + text + "…", 
-			LinkState.Rejected => text + " refused this pairing string - ask for a new one", 
-			_ => "not connected", 
-		};
+		// v1.1: people see "Connected to Interstellar Core"; the address is under Settings ▸ Server ▸ Details.
+		string? label = link?.Where.Label ?? (FixedCores.Count > 0 ? FixedCores[0].Label : null);
+		LinkText = ConnectPolicy.LinkLine(label, state == LinkState.Connected, state == LinkState.Connecting, state == LinkState.Rejected);
+		LinkConnecting = state == LinkState.Connecting;
 		if (state == LinkState.Connected)
 		{
 			OfferedRuns = CountOffered();
