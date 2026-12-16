@@ -194,8 +194,8 @@ public sealed partial class CoreHub
 				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
 			case EventRequest.Watch:
 			{
-				var problem = WatchReport(uuid, r.EventId, r.On == true, r.Watching != false);
-				return problem != null ? Fail(problem) : Done("noted");
+				var watchProblem = WatchReport(uuid, r.EventId, r.On == true, r.Watching != false);
+				return watchProblem != null ? Fail(watchProblem) : Done("noted");
 			}
 			case EventRequest.Report:
 			{
