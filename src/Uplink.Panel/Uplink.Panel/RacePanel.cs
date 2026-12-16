@@ -41,7 +41,8 @@ public static class RacePanel
 	public static RacePanelView? For(RacerRun? run, DateTime now, DateTime lastStandby, string readyKey = "Ctrl+F6")
 	{
 		if (run == null) return null;
-		string name = run.EventName;
+		// A team: the team's name, and who is driving now (the rest of the members are on the Race ▸ Event card).
+		string name = run.TeamName != null ? $"{run.EventName} · {run.TeamName}" + (run.DriverName != null ? $" · {run.DriverName} driving" : "") : run.EventName;
 		string startNo = run.Order > 0 && run.Of > 1 ? $"START #{run.Order} OF {run.Of}" : "";
 		var last = run.Passed.LastOrDefault();
 		switch (run.State)

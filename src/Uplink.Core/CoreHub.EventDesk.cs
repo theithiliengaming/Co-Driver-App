@@ -185,6 +185,7 @@ public sealed partial class CoreHub
 		static EventReply Done(string detail, string? eventId = null) => new() { Ok = true, Detail = detail, EventId = eventId };
 		var racer = _racers.Find(uuid);
 		if (racer == null) return Fail("no account");
+		if (TeamRequest(uuid, r, outbound) is { } teamReply) return teamReply;
 
 		switch (r.Action)
 		{
@@ -589,6 +590,13 @@ public sealed partial class CoreHub
 		if (r.BroadcastDelaySeconds is { } delay) ev.BroadcastDelaySeconds = Math.Clamp(delay, 0, 600);
 		if (r.EventMode is { } mode) ev.Mode = mode == EventModes.Transponder ? EventModes.Transponder : EventModes.Full;
 		if (r.RallyCards is { } cards) ev.RallyCards = cards;
+		if (r.TeamEvent == false) ev.TeamRules = null;
+		else if (r.Rules != null)
+		{
+			var (rules, rulesProblem) = TeamRules.Clean(r.Rules);
+			if (rules == null) return "team rules: " + rulesProblem;
+			ev.TeamRules = rules;
+		}
 		if (r.PenaltyTypes is { } types)
 		{
 			var cleanTypes = types.Where(t => t != null && t.Seconds > 0).Take(6)
@@ -742,9 +750,9 @@ public sealed partial class CoreHub
 	private string? WatchReport(string uuid, string? eventId, bool displayInfo, bool watching)
 	{
 		var ev = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Transponder && e.Status == EventStatus.Live && (eventId == null || e.Id == eventId))
-			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
+			.FirstOrDefault(e => EntryOf(e, uuid) != null);
 		if (ev == null) return "not in a transponder event";
-		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
+		var entry = EntryOf(ev, uuid)!;
 		entry.DisplayInfo = displayInfo;
 		entry.Watching = watching;
 		entry.WatchUtc = Now;
@@ -757,12 +765,12 @@ public sealed partial class CoreHub
 	private string? SetDeck(string uuid, string? eventId, string? name)
 	{
 		var ev = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Status != EventStatus.Finished && (eventId == null || e.Id == eventId))
-			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
+			.FirstOrDefault(e => EntryOf(e, uuid) != null);
 		if (ev == null) return "not linked to that event";
 		if (!ev.RallyCards) return "Rally Cards are not allowed in this event";
-		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
+		var entry = EntryOf(ev, uuid)!;
 		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
-		if (lobby != null && lobby.Has(uuid) && _races.TryGetValue(lobby.GroupFor(uuid), out var race) && race.States.TryGetValue(uuid, out var st) && st != RacerRaceState.Entered)
+		if (lobby != null && lobby.Has(entry.Uuid) && _races.TryGetValue(lobby.GroupFor(entry.Uuid), out var race) && race.States.TryGetValue(entry.Uuid, out var st) && st != RacerRaceState.Entered)
 			return "your deck is locked once you are ready";
 		string? clean = string.IsNullOrWhiteSpace(name) ? null : new string(name.Trim().Where(c => !char.IsControl(c)).Take(60).ToArray());
 		if (entry.DeckName == clean) return null;
@@ -847,9 +855,9 @@ public sealed partial class CoreHub
 		string? label = RacerStatuses.Label(status);
 		if (label == null) return ("unknown status", null);
 		var ev = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Status == EventStatus.Live && e.FirstStartUtc != null && (eventId == null || e.Id == eventId))
-			.FirstOrDefault(e => e.Entries.Any(x => x.Uuid == uuid && !x.Withdrawn));
+			.FirstOrDefault(e => EntryOf(e, uuid) != null);
 		if (ev == null) return ("you are not in a race that has started", null);
-		var entry = ev.Entries.First(x => x.Uuid == uuid && !x.Withdrawn);
+		var entry = EntryOf(ev, uuid)!;
 		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
 		string clock = "-";
 		if (lobby != null && _races.TryGetValue(lobby.GroupFor(uuid), out var race) && race.StartsUtc is { } s)
@@ -888,7 +896,9 @@ public sealed partial class CoreHub
 		if (entry.Disconnected) return $"{entry.GivenName} races disconnected (no Co-Driver) in {ev.Name} - ask race control to switch them to connected first";
 		if (entry.Uuid == uuid) return null;
 		if (entry.Uuid.Length > 0) return $"{entry.GivenName} is already linked to someone else - ask the coordinator to unlink it";
-		if (ev.Entries.FirstOrDefault(e => e.Uuid == uuid && !e.Withdrawn) is { } other) return $"you are already linked to {ev.Name} as {other.GivenName}";
+		if (EntryOf(ev, uuid) is { } other) return $"you are already in {ev.Name} as {other.GivenName}";
+		if (entry.TeamId != null || ev.TeamRules != null && entry.Uuid.Length == 0 && _teams.All.Any(t => EventNames.Same(t.Name, entry.GivenName)))
+			return $"{entry.GivenName} is a team - its captain enters it under Race ▸ Event ▸ Enter a team";
 		if (ev.FirstStartUtc != null) return $"{ev.Name} has already started";
 		entry.Uuid = uuid;
 		var lobby = EventLobby(ev);
@@ -959,15 +969,21 @@ public sealed partial class CoreHub
 	private void UnlinkEntry(RaceEvent ev, EventEntry entry, List<Outbound> outbound)
 	{
 		var who = entry.Uuid;
+		var seats = entry.Seats.Select(s => s.Uuid).ToList();
 		entry.Uuid = "";
+		// A team: its members leave the event too; the name stays on the list for the captain to enter again.
+		entry.Seats = [];
+		entry.TeamId = null;
+		entry.DriverUuid = null;
 		if (ev.LobbyId != null && _lobbies.Find(ev.LobbyId) is { } lobby)
 		{
-			lobby.Members.RemoveAll(m => m.Uuid == who);
+			lobby.Members.RemoveAll(m => m.Uuid == who || seats.Contains(m.Uuid) && !ev.Entries.Any(x => x.Uuid == m.Uuid));
 			lobby.Slots.RemoveAll(s => s.Uuid == who);
 			_lobbies.Save();
 		}
 		_events.Save();
-		outbound.AddRange(RefreshMembership([who]));
+		outbound.AddRange(RefreshMembership(seats.Prepend(who)));
+		foreach (var seat in seats) _deskSent.Remove(seat);
 		_deskSent.Remove(who);
 		if (ev.Status == EventStatus.Live && ev.FirstStartUtc == null) PrepareEvent(ev.Id);
 	}
@@ -1121,12 +1137,13 @@ public sealed partial class CoreHub
 				desk.Role = role;
 				state.Events.Add(desk);
 			}
-			var entry = ev.Entries.FirstOrDefault(e => e.Uuid == uuid && !e.Withdrawn);
+			var entry = EntryOf(ev, uuid);
 			if (entry != null && recent)
 			{
 				var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
 				var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
-				var slot = lobby?.Slots.FirstOrDefault(s => s.Uuid == uuid);
+				var slot = lobby?.Slots.FirstOrDefault(s => s.Uuid == entry.Uuid);
+				var mySeat = entry.Seats.FirstOrDefault(s => s.Uuid == uuid);
 				state.Linked.Add(new LinkedEvent
 				{
 					EventId = ev.Id,
@@ -1143,7 +1160,13 @@ public sealed partial class CoreHub
 					Mode = ev.Mode,
 					RallyCards = ev.RallyCards,
 					DeckName = entry.DeckName,
-					Ready = lobby != null && lobby.Has(uuid) && _races.TryGetValue(lobby.GroupFor(uuid), out var myRace) && myRace.States.TryGetValue(uuid, out var mySt) && mySt != RacerRaceState.Entered,
+					Ready = lobby != null && lobby.Has(entry.Uuid) && _races.TryGetValue(lobby.GroupFor(entry.Uuid), out var myRace) && myRace.States.TryGetValue(entry.Uuid, out var mySt) && mySt != RacerRaceState.Entered,
+					TeamName = entry.TeamId != null ? entry.GivenName : null,
+					Seats = entry.Seats,
+					DriverUuid = entry.DriverUuid,
+					MyRole = mySeat?.Role,
+					MayDrive = mySeat != null && ev.TeamRules?.MayDrive(mySeat.Role) == true,
+					Class = entry.Class,
 					PushUrl = entry.StreamId != null && ev.VdoPassword != null ? StreamLinks.Push(entry.StreamId, ev.VdoPassword, entry.GivenName ?? entry.RsiHandle) : null
 				});
 			}
@@ -1167,7 +1190,8 @@ public sealed partial class CoreHub
 				Revoked = k.RevokedUtc != null,
 				Expired = k.UsedBy == null && Now - k.MadeUtc > CoordinatorKeyStore.Lifetime
 			}).ToList();
-		if (!racer.Coordinator && state.Linked.Count == 0) return null;
+		state.Teams = TeamsOf(uuid);
+		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0) return null;
 		return state;
 	}
 
@@ -1205,7 +1229,8 @@ public sealed partial class CoreHub
 			PausedUtc = ev.PausedUtc,
 			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null,
 			Mode = ev.Mode,
-			RallyCards = ev.RallyCards
+			RallyCards = ev.RallyCards,
+			TeamRules = ev.TeamRules
 		};
 		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)
 			desk.Stations = anyRace.Gates.Select((g, k) => k == anyRace.Gates.Count - 1 ? "Finish" : (g.Name.StartsWith("CP", StringComparison.OrdinalIgnoreCase) ? g.Name : $"CP{k + 1}" + (string.IsNullOrWhiteSpace(g.Name) ? "" : " · " + g.Name))).ToList();
@@ -1222,7 +1247,7 @@ public sealed partial class CoreHub
 				Name = e.GivenName ?? e.RsiHandle,
 				Order = i + 1,
 				Linked = e.Uuid.Length > 0,
-				Online = e.Uuid.Length > 0 && _online.ContainsKey(e.Uuid),
+				Online = e.Uuid.Length > 0 && (_online.ContainsKey(e.Uuid) || e.Seats.Any(t => _online.ContainsKey(t.Uuid))),
 				State = e.Uuid.Length > 0 ? "Entered" : "Unlinked",
 				PenaltyMs = e.PenaltyMs,
 				StreamId = e.StreamId,
@@ -1243,6 +1268,10 @@ public sealed partial class CoreHub
 				MarkedBy = e.MarkedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList(),
 				Disconnected = e.Disconnected,
 				DeckName = e.DeckName,
+				Team = e.TeamId != null,
+				Seats = e.Seats,
+				DriverName = e.Seats.FirstOrDefault(s => s.Uuid == e.DriverUuid)?.Name,
+				Class = e.Class,
 				Adjusted = e.AdjustedBy.Keys.OrderBy(k => k).ToList(),
 				AdjustedBy = e.AdjustedBy.OrderBy(k => k.Key).Select(k => k.Value).ToList()
 			};

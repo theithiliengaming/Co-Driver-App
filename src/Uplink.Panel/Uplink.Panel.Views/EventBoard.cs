@@ -54,6 +54,93 @@ public sealed partial class EventDeskView
 		("finished", "Only finished")
 	};
 
+	// ───────────────────────── teams (racer side)
+
+	private EventReply? _teamLookup;
+	private string? _teamKey;
+	private readonly Dictionary<string, string> _teamRoles = new();
+	private string? _teamPick;
+	private string? _teamClass;
+
+	/// <summary>On a team's linked event: the team, its seats, who is driving, and "I'm driving" for members whose role may drive.</summary>
+	private Control TeamBlock(LinkedEvent l)
+	{
+		StackPanel box = new StackPanel { Spacing = 3.0, Margin = new Thickness(0.0, 4.0, 0.0, 4.0) };
+		box.Children.Add(new TextBlock { Text = $"TEAM {l.TeamName}" + (l.Class != null ? $" · class {l.Class}" : "") + (l.MyRole != null ? $" · you: {l.MyRole}" : ""), FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		foreach (TeamSeat s in l.Seats)
+			box.Children.Add(new TextBlock { Text = (s.Uuid == l.DriverUuid ? "▶ " : "   ") + $"{s.Name} · {s.Role}" + (s.Uuid == l.DriverUuid ? " - driving" : ""), FontSize = 12.0, Foreground = s.Uuid == l.DriverUuid ? Good : Dim });
+		string me = _source.Desk?.Uuid ?? "";
+		if (l.MayDrive && l.DriverUuid != me && l.Phase is EventPhases.ReadyCheck or EventPhases.Started)
+		{
+			Button drive = new Button { Content = "I'm driving" };
+			drive.Classes.Add("accent");
+			ToolTip.SetTip(drive, "You take over the team's race vehicle: from now on your positions time the team. Logged with the time and place.");
+			drive.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.TeamDrive, EventId = l.EventId });
+			box.Children.Add(Row(drive, Note("Driver swap: press it as you take the wheel. The clock keeps running.")));
+		}
+		box.Children.Add(Note("Every member's position is logged; the team is timed from whoever is driving. Any member can mark the team ready and send status reports."));
+		return box;
+	}
+
+	/// <summary>ENTER A TEAM (captains): look up a team event by its key, seat members in its roles, pick a class, enter or withdraw.</summary>
+	private Control TeamEntryForm(EventDeskState desk)
+	{
+		StackPanel box = new StackPanel { Spacing = 6.0, Margin = new Thickness(0.0, 12.0, 0.0, 0.0) };
+		box.Children.Add(new TextBlock { Text = "ENTER A TEAM (captains)", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-XXXX-XXXX", FontFamily = Mono, Text = _teamKey };
+		Button look = new Button { Content = "Look up" };
+		look.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			_teamKey = key.Text;
+			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.TeamLookup, Key = key.Text });
+			if (!reply.Ok) { Say(reply.Error ?? "Not found.", bad: true); _teamLookup = null; }
+			else _teamLookup = reply;
+			Redraw(force: true);
+		};
+		box.Children.Add(Row(Label("Event key"), key, look));
+		if (_teamLookup is not { Rules: { } rules } found) return box;
+		List<RacingTeamInfo> mine = desk.Teams.Where(t => t.IAmCaptain).ToList();
+		RacingTeamInfo team = mine.FirstOrDefault(t => t.Id == _teamPick) ?? mine[0];
+		_teamPick = team.Id;
+		box.Children.Add(new TextBlock { Text = $"{found.EventName}: teams of {rules.MinMembers}-{rules.MaxMembers}. Roles: " + string.Join(", ", rules.Roles.Select(r => $"{r.Name}{(r.Count > 0 ? $" ×{r.Count}" : " (optional)")}{(r.MayDrive ? ", may drive" : "")}"))
+			+ (rules.Vehicles.Count > 0 ? ". Vehicles: " + string.Join(", ", rules.Vehicles) : "") + (rules.RolesLocked ? ". Roles lock at the ready check." : ""), TextWrapping = TextWrapping.Wrap, FontSize = 12.0 });
+		ComboBox pick = new ComboBox { MinWidth = 220.0 };
+		foreach (RacingTeamInfo t in mine) pick.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
+		pick.SelectedIndex = mine.IndexOf(team);
+		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { _teamPick = (pick.SelectedItem as ComboBoxItem)?.Tag as string; _teamRoles.Clear(); Redraw(force: true); };
+		box.Children.Add(Row(Label("Team"), pick));
+		foreach (RacingTeamMember m in team.Members)
+		{
+			ComboBox role = new ComboBox { MinWidth = 180.0 };
+			role.Items.Add(new ComboBoxItem { Content = "- not seated -", Tag = "" });
+			foreach (TeamRole r in rules.Roles) role.Items.Add(new ComboBoxItem { Content = r.Name + (r.MayDrive ? " (may drive)" : ""), Tag = r.Name });
+			string current = _teamRoles.GetValueOrDefault(m.Uuid, "");
+			role.SelectedIndex = Math.Max(0, rules.Roles.FindIndex(r => r.Name == current) + 1);
+			string uuid = m.Uuid;
+			role.SelectionChanged += (object? _, SelectionChangedEventArgs _) => _teamRoles[uuid] = (role.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+			box.Children.Add(Row(new TextBlock { Text = (m.Captain ? "★ " : "") + m.Name, Width = 160.0, VerticalAlignment = VerticalAlignment.Center }, role));
+		}
+		if (rules.Classes.Count > 0)
+		{
+			ComboBox cls = new ComboBox { MinWidth = 180.0, PlaceholderText = "Race class" };
+			foreach (string c in rules.Classes) cls.Items.Add(new ComboBoxItem { Content = c, Tag = c });
+			cls.SelectedIndex = rules.Classes.IndexOf(_teamClass ?? "");
+			cls.SelectionChanged += (object? _, SelectionChangedEventArgs _) => _teamClass = (cls.SelectedItem as ComboBoxItem)?.Tag as string;
+			box.Children.Add(Row(Label("Class"), cls));
+		}
+		Button enter = new Button { Content = "Enter team" };
+		enter.Classes.Add("accent");
+		enter.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			List<TeamSeat> seats = team.Members.Where(m => _teamRoles.GetValueOrDefault(m.Uuid, "").Length > 0).Select(m => new TeamSeat { Uuid = m.Uuid, Name = m.Name, Role = _teamRoles[m.Uuid] }).ToList();
+			await Ask(new EventRequest { Action = EventRequest.TeamRegister, Key = _teamKey, TeamId = team.Id, Seats = seats, Class = _teamClass });
+		};
+		Button withdraw = new Button { Content = "Withdraw team" };
+		withdraw.Click += async (object? _, RoutedEventArgs _) => await Confirm($"Withdraw {team.Name} from {found.EventName}?", new EventRequest { Action = EventRequest.TeamRegister, Key = _teamKey, TeamId = team.Id, Seats = new List<TeamSeat>() });
+		box.Children.Add(Row(enter, withdraw, Note("Seat each member in a role. Members see the event under Race ▸ Event once entered.")));
+		return box;
+	}
+
 	// ───────────────────────── Rally Cards deck (racer side)
 
 	/// <summary>RALLY CARDS DECK: which of their decks the driver uses (race control sees its name only). Locked once ready.</summary>
@@ -476,7 +563,16 @@ public sealed partial class EventDeskView
 			who.Children.Add(dot);
 			TextBlock nameText = new TextBlock { Text = x.Name, FontSize = 15.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 };
 			if (x.DeckName != null) ToolTip.SetTip(nameText, "Rally Cards deck: " + x.DeckName);
-			who.Children.Add(x.DeckName == null ? nameText : new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center, Children = { nameText, new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 } } });
+			StackPanel nameStack = new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center, Children = { nameText } };
+			if (x.Team)
+			{
+				// A team: its members small under the name, the one driving first.
+				foreach (TeamSeat seat in x.Seats.OrderBy(t => t.Name != x.DriverName))
+					nameStack.Children.Add(new TextBlock { Text = (seat.Name == x.DriverName ? "▶ " : "· ") + seat.Name + " · " + seat.Role, FontSize = 10.0, Foreground = seat.Name == x.DriverName ? Teal : Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170.0 });
+				if (x.Class != null) nameStack.Children.Add(new TextBlock { Text = "class " + x.Class, FontSize = 10.0, Foreground = Dim });
+			}
+			if (x.DeckName != null) nameStack.Children.Add(new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
+			who.Children.Add(nameStack);
 			Place(g, who, 1);
 			Place(g, TimedByCell(e, x), 2);
 			if (x.Disconnected) g.Background = DisconnectedRow;

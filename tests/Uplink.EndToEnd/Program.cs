@@ -702,6 +702,69 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var tpClosed = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == null && e.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("Check over")) ? e : null, "the check closes at the end");
 	Check(tpClosed.Entrants[0].YellowMs >= 1000, "the check closes when the event stops, with the totals kept and logged");
 
+	// Teams: made and qJoined with a key; the captain enters the team; one clock; any member readies; "I'm driving" swaps who times it.
+	var qCapCred = await Register($"Cap_{suffix}");
+	var qMateCred = await Register($"Mate_{suffix}");
+	await using var qCap = Connect(qCapCred, "CapPC");
+	await using var qMate = Connect(qMateCred, "MatePC");
+	qCap.Start();
+	qMate.Start();
+	await Eventually(() => qCap.Membership, "captain connected");
+	await Eventually(() => qMate.Membership, "mate connected");
+	qCap.LiveHz = 20;
+	qMate.LiveHz = 20;
+	var qTeamMade = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamCreate, Name = "Dust Devils " + suffix });
+	Check(qTeamMade.Ok && qTeamMade.Key != null, $"Account ▸ Teams: a captain makes a team and gets its invite key ({qTeamMade.Key})");
+	var qBadJoin = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamJoin, Key = "TM-AAAA-AAAA" });
+	Check(!qBadJoin.Ok, "a wrong team key is refused");
+	var qJoined = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamJoin, Key = qTeamMade.Key });
+	Check(qJoined.Ok, $"a teammate joins with the key ({qJoined.Detail ?? qJoined.Error})");
+	var qCapTeams = await Eventually(() => qCap.EventDesk?.Teams.FirstOrDefault(t => t.Members.Count == 2), "the team on the captain's desk");
+	Check(qCapTeams.IAmCaptain && qCapTeams.Key != null && qMate.EventDesk?.Teams.FirstOrDefault()?.Key == null, "the captain sees the key; members don't");
+	var qTeamRules = new TeamRules { MinMembers = 2, MaxMembers = 3, RolesLocked = true, Classes = ["Ground"], Roles = [new TeamRole { Name = "Driver", Count = 1, MayDrive = true }, new TeamRole { Name = "Navigator", Count = 1, MayDrive = true }] };
+	var qTeamEvent = await lead.EventAsync(new EventRequest { Action = EventRequest.Save, Name = "Team Trial " + suffix, Format = EventFormats.Together, CountdownSeconds = 5, Names = [], Course = deskCourse, TeamEvent = true, Rules = qTeamRules });
+	Check(qTeamEvent.Ok, $"a team event is made with roles and a class ({qTeamEvent.Error ?? "ok"})");
+	var qTeamDesk = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == qTeamEvent.EventId && e.TeamRules != null), "team event on the desk");
+	var qLookup = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamLookup, Key = qTeamDesk.Key });
+	Check(qLookup.Ok && qLookup.Rules?.Roles.Count == 2, "the captain looks the event up by its key and sees its roles");
+	var qNotCaptain = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamRegister, Key = qTeamDesk.Key, TeamId = qCapTeams.Id, Seats = [new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }], Class = "Ground" });
+	Check(!qNotCaptain.Ok, "only the captain can enter the team");
+	var qShortTeam = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamRegister, Key = qTeamDesk.Key, TeamId = qCapTeams.Id, Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Driver" }], Class = "Ground" });
+	Check(!qShortTeam.Ok, $"a seating that breaks the rules is refused ({qShortTeam.Error})");
+	var qEntered = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamRegister, Key = qTeamDesk.Key, TeamId = qCapTeams.Id, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Driver" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Navigator" }] });
+	Check(qEntered.Ok, $"the captain enters the team, seating each member in a role ({qEntered.Detail ?? qEntered.Error})");
+	var qTeamRow = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).Entrants.FirstOrDefault(x => x.Team && x.Seats.Count == 2), "the team on the board");
+	Check(qTeamRow.Name.StartsWith("Dust Devils") && qTeamRow.DriverName == $"Cap_{suffix}" && qTeamRow.Class == "Ground", "race control sees the team, its members and roles, its driver and class");
+	await Eventually(() => qMate.EventDesk?.Linked.FirstOrDefault(l => l.EventId == qTeamDesk.Id && l.TeamName != null && l.MyRole == "Navigator" && l.MayDrive), "the teammate sees the event, their role, and that they may drive");
+	Check(true, "every member sees the team event under Race ▸ Event");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = qTeamDesk.Id });
+	await Eventually(() => qMate.Membership?.EventMatch == qTeamDesk.Name && qMate.Race?.Phase == RacePhase.Preparing ? "y" : null, "teammate in the ready check");
+	await qMate.ConfirmReadyAsync(true);
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id) is { ReadyCount: 1 } ? "y" : null, "team ready");
+	Check(true, "any member marks the team ready");
+	var qReseat = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamRegister, Key = qTeamDesk.Key, TeamId = qCapTeams.Id, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(!qReseat.Ok, $"roles are locked from the ready check ({qReseat.Error})");
+	var qTeamStart = await lead.EventAsync(new EventRequest { Action = EventRequest.Start, EventId = qTeamDesk.Id });
+	Check(qTeamStart.Ok, $"Start ({qTeamStart.Detail ?? qTeamStart.Error})");
+	var qTeamRun = await Eventually(() => qMate.Run is { TeamName: not null, State: "Racing" } r ? r : null, "the team's run reaches every member", 15);
+	Check(qTeamRun.DriverName == $"Cap_{suffix}" && qTeamRun.TeamMembers?.Count == 2 && qCap.Run?.TeamName != null, "both members get the team's run: team name, members, who is driving");
+	var qSwap = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamDrive, EventId = qTeamDesk.Id });
+	Check(qSwap.Ok, $"\"I'm driving\": the navigator takes the wheel ({qSwap.Detail ?? qSwap.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id) is { } e && e.Entrants.First(x => x.Team).DriverName == $"Mate_{suffix}" && e.Log.Any(l => l.Kind == "driver" && l.Text.Contains("driver swap")) ? "y" : null, "driver swap logged");
+	Check(true, "the swap is logged with the time and place, and the board shows the new driver");
+	await DeskFly(qCap);
+	await Task.Delay(600);
+	var qNotTimed = lead.EventDesk!.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team);
+	Check(qNotTimed.State == "Racing" && qNotTimed.Gates == 0, "the old driver's positions are logged but don't time the team");
+	await DeskFly(qMate);
+	var qTeamDone = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).Entrants.FirstOrDefault(x => x.Team && x.State == "Finished"), "team finished", 20);
+	Check(qTeamDone.ElapsedMs > 0, $"the team's time stops when its current driver finishes ({qTeamDone.ElapsedMs} ms)");
+	var qLeaveBusy = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamLeave, TeamId = qCapTeams.Id });
+	Check(!qLeaveBusy.Ok, "a member seated in an event that isn't finished can't just leave");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = qTeamDesk.Id });
+
 	// Disconnected drivers: no Co-Driver at all. They are ready on their own and race control ticks their checkpoints from voice calls.
 	var dcSaved = await lead.EventAsync(new EventRequest
 	{

@@ -891,6 +891,25 @@ Console.WriteLine("== feed check (v1.1)");
 	Check(showing && streak == 0, "two in a row do");
 }
 
+Console.WriteLine("== team rules (v1.1)");
+{
+	var (bad1, tp1) = Uplink.Protocol.TeamRules.Clean(new Uplink.Protocol.TeamRules { Roles = [new Uplink.Protocol.TeamRole { Name = "Navigator", Count = 1, MayDrive = false }] });
+	Check(bad1 == null && tp1!.Contains("drive"), "a team event needs a role that may drive");
+	var (bad2, tp2) = Uplink.Protocol.TeamRules.Clean(new Uplink.Protocol.TeamRules { MaxMembers = 2, Roles = [new Uplink.Protocol.TeamRole { Name = "Driver", Count = 2, MayDrive = true }, new Uplink.Protocol.TeamRole { Name = "Engineer", Count = 1 }] });
+	Check(bad2 == null && tp2!.Contains("more than"), "roles can't need more people than the largest team");
+	var (rules, _) = Uplink.Protocol.TeamRules.Clean(new Uplink.Protocol.TeamRules { MinMembers = 2, MaxMembers = 3, Classes = ["Ground", "ground", " "], Roles = [new Uplink.Protocol.TeamRole { Name = " Driver ", Count = 1, MayDrive = true }, new Uplink.Protocol.TeamRole { Name = "Support", Count = 0 }] });
+	Check(rules != null && rules.Classes.Count == 1 && rules.Roles[0].Name == "Driver", "rules are cleaned (names trimmed, classes de-duplicated)");
+	var seatA = new Uplink.Protocol.TeamSeat { Uuid = "a", Role = "Driver" };
+	var seatB = new Uplink.Protocol.TeamSeat { Uuid = "b", Role = "Support" };
+	Check(rules!.Check([seatA, seatB], "Ground") == null, "a seating that meets the rules is accepted");
+	Check(rules.Check([seatB, new Uplink.Protocol.TeamSeat { Uuid = "c", Role = "Support" }], "Ground") is { } need && need.Contains("Driver"), "a missing required role is refused");
+	Check(rules.Check([seatA, seatB], "Air") != null && rules.Check([seatA], "Ground") != null && rules.Check([seatA, seatA], "Ground") != null, "wrong class, too few members, or someone seated twice are refused");
+	Check(Uplink.Protocol.TeamKeys.Normalise("tm-7kq4 m2xf") == "7KQ4M2XF" && Uplink.Protocol.TeamKeys.Normalise("TM-0000-1111") == null, "team keys read like party keys (no 0/1/O/I/L)");
+	var teamRun = new Uplink.Protocol.RacerRun { EventName = "Team Trial", TeamName = "Dust Devils", DriverName = "Mate", State = "Racing", StartUtc = DateTime.UtcNow.AddSeconds(-30), Phase = "Running", GateCount = 2 };
+	var teamView = Uplink.Panel.RacePanel.For(teamRun, DateTime.UtcNow, DateTime.MinValue);
+	Check(teamView?.Top.Contains("Dust Devils") == true && teamView.Top.Contains("Mate driving"), $"the race panel names the team and who is driving ({teamView?.Top})");
+}
+
 Console.WriteLine("== connecting to the server (v1.1)");
 {
 	Check(Uplink.Panel.ConnectPolicy.AtStartup(modeUsesServer: false, hasLogin: true, hasStaffKey: true), "staff with a saved key connect at startup on a Navigate / Race-the-clock install");

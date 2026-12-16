@@ -23,6 +23,8 @@ public sealed class StartSlot
 	public string GroupId { get; set; } = "";
 	public int Order { get; set; }
 	public DateTime? StartUtc { get; set; }
+	/// <summary>Team events: the team's members (Uuid is the team's stand-in), so they follow this start group.</summary>
+	public List<string> Members { get; set; } = [];
 }
 
 public sealed class Lobby
@@ -47,7 +49,7 @@ public sealed class Lobby
 	public int MaxSize { get; set; } = 8;
 
 	/// <summary>The race group this racer follows in this lobby.</summary>
-	public string GroupFor(string uuid) => Slots.FirstOrDefault(s => s.Uuid == uuid)?.GroupId ?? Id;
+	public string GroupFor(string uuid) => Slots.FirstOrDefault(s => s.Uuid == uuid || s.Members.Contains(uuid))?.GroupId ?? Id;
 
 	public IEnumerable<string> Groups() => Slots.Count > 0 ? Slots.Select(s => s.GroupId) : [Id];
 

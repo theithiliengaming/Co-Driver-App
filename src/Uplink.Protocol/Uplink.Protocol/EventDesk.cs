@@ -214,6 +214,20 @@ public sealed class EventRequest
 	/// check is running for them (<see cref="Watching"/>). Moves the same green / yellow / grey light as Co-Driver's own check.
 	/// </summary>
 	public const string FeedLight = "feedlight";
+	/// <summary>Teams (Account ▸ Teams): make one (<see cref="Name"/>), join with its key, leave, remove a member (<see cref="Uuid"/>), new key, rename, disband.</summary>
+	public const string TeamCreate = "teamcreate";
+	public const string TeamJoin = "teamjoin";
+	public const string TeamLeave = "teamleave";
+	public const string TeamRemove = "teamremove";
+	public const string TeamNewKey = "teamnewkey";
+	public const string TeamRename = "teamrename";
+	public const string TeamDisband = "teamdisband";
+	/// <summary>A team event's rules by its event key (before registering): reply <see cref="EventReply.Rules"/>.</summary>
+	public const string TeamLookup = "teamlookup";
+	/// <summary>The captain registers their team for a team event: <see cref="Key"/> (event key), <see cref="TeamId"/>, <see cref="Seats"/>, <see cref="Class"/>.</summary>
+	public const string TeamRegister = "teamregister";
+	/// <summary>"I'm driving": a team member whose role may drive takes over the race vehicle.</summary>
+	public const string TeamDrive = "teamdrive";
 	/// <summary>
 	/// Before the start: how a driver races (<see cref="Name"/>). <see cref="On"/> true: disconnected - no Co-Driver; they don't link,
 	/// race control sets them ready when they confirm in voice and marks their checkpoints from their voice calls. False: connected (they link with the key).
@@ -276,6 +290,13 @@ public sealed class EventRequest
 
 	/// <summary>Save: "full" or "transponder" (<see cref="EventModes"/>). Watch: whether Co-Driver's screen check is running.</summary>
 	public string? EventMode { get; set; }
+	/// <summary>Teams.</summary>
+	public string? TeamId { get; set; }
+	public List<TeamSeat>? Seats { get; set; }
+	public string? Class { get; set; }
+	/// <summary>Save: the event's team rules (null: not a team event; send with <see cref="TeamEvent"/> false to switch teams off).</summary>
+	public TeamRules? Rules { get; set; }
+	public bool? TeamEvent { get; set; }
 	/// <summary>Save: whether Rally Cards may be used in this event.</summary>
 	public bool? RallyCards { get; set; }
 	public bool? Watching { get; set; }
@@ -300,6 +321,9 @@ public sealed class EventReply
 	public string? Pairing { get; set; }
 	/// <summary>Verify: one check per linked driver.</summary>
 	public List<DriverCheck>? Checks { get; set; }
+	/// <summary>TeamLookup: the event's name and team rules.</summary>
+	public TeamRules? Rules { get; set; }
+	public string? EventName { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventReply? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventReply>(bytes);
@@ -377,6 +401,11 @@ public sealed class DeskEntrant
 	public long GreyMs { get; set; }
 	/// <summary>The Rally Cards deck the driver said they use (name only; race control never sees its cards).</summary>
 	public string? DeckName { get; set; }
+	/// <summary>Team events: the row is a team; its members with their roles, and who is driving.</summary>
+	public bool Team { get; set; }
+	public List<TeamSeat> Seats { get; set; } = new();
+	public string? DriverName { get; set; }
+	public string? Class { get; set; }
 	/// <summary>Transponder events: which stations (0-based; the last is the finish) a marshal has marked, and who marked each.</summary>
 	public List<int> Marked { get; set; } = new();
 	public List<string> MarkedBy { get; set; } = new();
@@ -426,6 +455,8 @@ public sealed class DeskEvent
 	public string Mode { get; set; } = EventModes.Full;
 	/// <summary>Rally Cards may be used (set per event; on by default).</summary>
 	public bool RallyCards { get; set; } = true;
+	/// <summary>Team events: the rules (null for a solo event).</summary>
+	public TeamRules? TeamRules { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
 	public List<PenaltyType> PenaltyTypes { get; set; } = new();
@@ -496,6 +527,13 @@ public sealed class LinkedEvent
 	public bool Ready { get; set; }
 	/// <summary>The Rally Cards deck this driver said they use (its name only).</summary>
 	public string? DeckName { get; set; }
+	/// <summary>Team events: the team's name, everyone's seat, who is driving now, my role and whether it may drive, the race class.</summary>
+	public string? TeamName { get; set; }
+	public List<TeamSeat> Seats { get; set; } = new();
+	public string? DriverUuid { get; set; }
+	public string? MyRole { get; set; }
+	public bool MayDrive { get; set; }
+	public string? Class { get; set; }
 }
 
 /// <summary>
@@ -619,6 +657,10 @@ public sealed class RacerRun
 	public DateTime? MovingUtc { get; set; }
 	/// <summary>A transponder event: show only STANDBY/GO and the clock; send no positions.</summary>
 	public bool Transponder { get; set; }
+	/// <summary>Team events: the team's name, its members ("Name · Role") and who is driving now.</summary>
+	public string? TeamName { get; set; }
+	public List<string>? TeamMembers { get; set; }
+	public string? DriverName { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static RacerRun? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<RacerRun>(bytes);
@@ -675,6 +717,8 @@ public sealed class EventDeskState
 	public List<DeskEvent> Events { get; set; } = new();
 	public List<DeskCoordinator> Coordinators { get; set; } = new();
 	public List<LinkedEvent> Linked { get; set; } = new();
+	/// <summary>My teams (Account ▸ Teams).</summary>
+	public List<RacingTeamInfo> Teams { get; set; } = new();
 	public DateTime ServerUtc { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);

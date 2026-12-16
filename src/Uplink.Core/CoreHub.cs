@@ -58,8 +58,9 @@ public sealed partial class CoreHub
 	private readonly CoordinatorKeyStore _coordinatorKeys;
 	private readonly EventFiles _files;
 
-	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, ILogger<CoreHub> log, TimeProvider? time = null)
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
+		_teams = teams;
 		_files = files;
 		_coordinatorKeys = coordinatorKeys;
 		_racers = racers;
@@ -198,23 +199,33 @@ public sealed partial class CoreHub
 				if (!_latest.TryGetValue(lobby.Id, out var latest)) _latest[lobby.Id] = latest = new(StringComparer.Ordinal);
 				latest[uuid] = update;
 				if (lobby.Party) continue; // a party only shares positions (see CoreHub.Party), it has no race
-				var race = RaceOf(lobby.GroupFor(uuid), lobby.Id);
+				// A team member: every member's positions go into the event files; only the current driver's time the team.
+				var team = TeamEntryOfMember(lobby, uuid);
+				var racerId = team?.Uuid ?? uuid;
+				var observed = update;
+				var race = RaceOf(lobby.GroupFor(racerId), lobby.Id);
 				var ev = EventOfLobby(lobby);
 				if (ev is { Status: EventStatus.Live } && race.Phase is RacePhase.CountingDown or RacePhase.Running
-					&& race.States.TryGetValue(uuid, out var standing) && standing is RacerRaceState.Racing or RacerRaceState.Ready)
+					&& race.States.TryGetValue(racerId, out var standing) && standing is RacerRaceState.Racing or RacerRaceState.Ready)
 					_files.Trail(ev.Id, uuid, EntryName(ev, uuid), ProtocolTime.FromMicros(update.TUtcMicros), update.X, update.Y, update.Z, update.SpeedMps, update.Container);
-				if (!race.Observe(update, Now)) { }
+				if (team != null)
+				{
+					if (team.DriverUuid != uuid) continue;
+					observed = As(update, racerId);
+					latest[racerId] = observed;
+				}
+				if (!race.Observe(observed, Now)) { }
 				else if (race.FrozenUtc != null)
 				{
 					// Red flag: moving when they should be stopped.
 					if (ev != null)
-						LogEvent(ev, "moving", $"moving under the red flag ({race.MovedUnderFreeze.GetValueOrDefault(uuid) * 1000:0} m from where they stopped)", uuid);
-					if (RunMessage(lobby, race, uuid) is { } warn) outbound.Add(warn);
+						LogEvent(ev, "moving", $"moving under the red flag ({race.MovedUnderFreeze.GetValueOrDefault(racerId) * 1000:0} m from where they stopped)", racerId);
+					if (RunMessage(lobby, race, racerId) is { } warn) outbound.Add(warn);
 				}
 				else
 				{
-					_log.LogInformation("{Racer} passed a gate in {Lobby}: {State}", Name(uuid), lobby.Name, race.States[uuid]);
-					CheckpointPassed(lobby, race, uuid, ev, outbound);
+					_log.LogInformation("{Racer} passed a gate in {Lobby}: {State}", Name(uuid), lobby.Name, race.States[racerId]);
+					CheckpointPassed(lobby, race, racerId, ev, outbound);
 					outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
 				}
 			}
@@ -229,12 +240,14 @@ public sealed partial class CoreHub
 		{
 			foreach (var lobby in _lobbies.Of(uuid))
 			{
-				var race = RaceOf(lobby.GroupFor(uuid), lobby.Id);
+				var who = RacerIdFor(lobby, uuid); // any team member marks the team ready
+				var race = RaceOf(lobby.GroupFor(who), lobby.Id);
 				if (race.Generation != ready.Generation) continue;
-				var problem = race.Ready(uuid, ready.Generation, ready.Ready);
+				var problem = race.Ready(who, ready.Generation, ready.Ready);
 				if (problem == null) outbound.Add(RaceStateMessage(lobby, race));
+				if (problem == null && who != uuid && RunMessage(lobby, race, who) is { } teamRun) outbound.Add(teamRun);
 				if (problem == null && EventOfLobby(lobby) is { } readyEvent)
-					LogEvent(readyEvent, ready.Ready ? "ready" : "not-ready", ready.Ready ? "marked ready" : "took back ready", uuid);
+					LogEvent(readyEvent, ready.Ready ? "ready" : "not-ready", (ready.Ready ? "marked ready" : "took back ready") + (who != uuid ? $" (by {EntryName(readyEvent, uuid)})" : ""), who);
 				else _log.LogDebug("ready from {Racer} ignored: {Problem}", Name(uuid), problem);
 			}
 		}
@@ -663,9 +676,11 @@ public sealed partial class CoreHub
 		if (startList.Count == 0) return AdminOutcome.Fail("nobody is entered");
 
 		var lobby = EventLobby(ev);
-		lobby.Members.RemoveAll(m => startList.All(e => e.Uuid != m.Uuid));
+		lobby.Members.RemoveAll(m => startList.All(e => e.Uuid != m.Uuid && e.Seats.All(t => t.Uuid != m.Uuid)));
 		foreach (var e in startList.Where(e => !lobby.Has(e.Uuid)))
-			lobby.Members.Add(new LobbyMemberRecord { Uuid = e.Uuid, MayPublish = true, JoinedUtc = Now });
+			lobby.Members.Add(new LobbyMemberRecord { Uuid = e.Uuid, MayPublish = !IsTeamStandIn(e.Uuid), JoinedUtc = Now });
+		foreach (var seat in startList.SelectMany(e => e.Seats).Where(t => !lobby.Has(t.Uuid)))
+			lobby.Members.Add(new LobbyMemberRecord { Uuid = seat.Uuid, MayPublish = true, JoinedUtc = Now });
 		lobby.LiveView = ev.RacersSeeEachOther ? LobbyLiveView.Everyone : LobbyLiveView.Nobody;
 		lobby.PublishConsent = true;
 		// Prepared again (someone linked late, or the list changed): whoever had confirmed ready stays ready.
@@ -683,7 +698,7 @@ public sealed partial class CoreHub
 		{
 			for (var i = 0; i < startList.Count; i++)
 			{
-				var slot = new StartSlot { Uuid = startList[i].Uuid, GroupId = $"{lobby.Id}-s{i + 1:000}", Order = i + 1 };
+				var slot = new StartSlot { Uuid = startList[i].Uuid, GroupId = $"{lobby.Id}-s{i + 1:000}", Order = i + 1, Members = startList[i].Seats.Select(t => t.Uuid).ToList() };
 				lobby.Slots.Add(slot);
 				startList[i].StartOrder = i + 1;
 				RaceOf(slot.GroupId, lobby.Id).Prepare([slot.Uuid], ev.Name, map, Now, readyAnyTime: true, raceId: raceId);
@@ -1181,6 +1196,8 @@ public sealed partial class CoreHub
 
 	private void Send(IReadOnlyList<Outbound> outbound)
 	{
+		// A team's stand-in: everything goes to each of its members.
+		if (outbound.Any(o => o.Topic.StartsWith("racer/" + TeamPrefix, StringComparison.Ordinal))) outbound = FanOutTeams(outbound);
 		// Nothing goes to a disconnected driver's stand-in: there is no app behind it.
 		if (outbound.Any(o => o.Topic.StartsWith("racer/" + StandInPrefix, StringComparison.Ordinal)))
 			outbound = outbound.Where(o => !o.Topic.StartsWith("racer/" + StandInPrefix, StringComparison.Ordinal)).ToList();
