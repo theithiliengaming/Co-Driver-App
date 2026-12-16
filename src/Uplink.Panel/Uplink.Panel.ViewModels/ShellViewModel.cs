@@ -1612,6 +1612,15 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public async Task ConfirmReadyAsync()
 	{
+		// A party race's ready check works in any mode: the key marks you ready (or not) for the host's countdown.
+		if (Core.IsConnected && Core.Party?.Race is { Phase: "Preparing" or "CountingDown" } partyRace
+			&& partyRace.Racers.FirstOrDefault(r => r.Uuid == Core.Uuid) is { State: "Entered" or "Ready" } me)
+		{
+			bool ready = me.State != "Ready";
+			PartyReply reply = await Core.PartyAsync(new PartyRequest { Action = PartyRequest.Ready, IsReady = ready }).ConfigureAwait(continueOnCapturedContext: true);
+			Hud.Acted = reply.Ok ? (ready ? "ready for the party race" : "not ready") : (reply.Error ?? "not ready yet");
+			return;
+		}
 		if (!PanelModes.FollowsTheCore(Mode))
 		{
 			Hud.Acted = "this panel is not following a Core";
