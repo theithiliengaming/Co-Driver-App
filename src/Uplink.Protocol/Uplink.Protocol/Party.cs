@@ -71,6 +71,18 @@ public sealed class PartyRequest
 	public const string Kick = "kick";
 	public const string Name = "name";
 	public const string Colour = "colour";
+	/// <summary>Host: the party's course (the checkpoints of one of their routes), or null to clear it.</summary>
+	public const string Course = "course";
+	/// <summary>Host: a ready check for a party race on the course.</summary>
+	public const string Prepare = "prepare";
+	/// <summary>Anyone in the race: ready (or not).</summary>
+	public const string Ready = "ready";
+	/// <summary>Host: start the countdown (everyone ready starts together).</summary>
+	public const string Go = "go";
+	/// <summary>Host: end the race now and log it.</summary>
+	public const string Finish = "finish";
+	/// <summary>Host: clear the race (back to no race).</summary>
+	public const string Reset = "reset";
 
 	public string RequestId { get; set; } = "";
 
@@ -90,6 +102,15 @@ public sealed class PartyRequest
 
 	/// <summary>Colour: "#RRGGBB" (null = the default).</summary>
 	public string? ColourHex { get; set; }
+
+	/// <summary>Course: the course (start, checkpoints, finish) made from the host's route.</summary>
+	public EventCourse? Course { get; set; }
+
+	/// <summary>Ready: true = ready.</summary>
+	public bool? IsReady { get; set; }
+
+	/// <summary>Go: the countdown in seconds (default 10).</summary>
+	public int? Seconds { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 
@@ -158,11 +179,63 @@ public sealed class PartyState
 
 	public long Revision { get; set; }
 
+	/// <summary>The course the host set for party races (everyone can add it to their own routes), or null.</summary>
+	public EventCourse? Course { get; set; }
+
+	/// <summary>The party race, when one is being prepared, run or has just ended; null = none.</summary>
+	public PartyRace? Race { get; set; }
+
 	public bool InParty => PartyId.Length > 0;
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 
 	public static PartyState? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<PartyState>(bytes);
+}
+
+/// <summary>
+/// A party race: the host sets a course, calls a ready check, and starts a countdown; everyone ready starts together and
+/// the server times each of them through the course's checkpoints and finish, like an event. The run is logged.
+/// </summary>
+public sealed class PartyRace
+{
+	/// <summary>Preparing (ready check), CountingDown, Running or Ended.</summary>
+	public string Phase { get; set; } = "";
+
+	public long Generation { get; set; }
+
+	public string Name { get; set; } = "";
+
+	public DateTime? StartUtc { get; set; }
+
+	public DateTime ServerUtc { get; set; }
+
+	/// <summary>Checkpoints and the finish (the finish is the last).</summary>
+	public int Gates { get; set; }
+
+	public List<PartyRacer> Racers { get; set; } = new();
+}
+
+/// <summary>One racer in a party race.</summary>
+public sealed class PartyRacer
+{
+	public string Uuid { get; set; } = "";
+
+	public string Name { get; set; } = "";
+
+	/// <summary>Entered, Ready, Racing, Finished, DidNotStart, Withdrawn, Stranded...</summary>
+	public string State { get; set; } = "";
+
+	/// <summary>Checkpoints passed so far (the finish included).</summary>
+	public int Passed { get; set; }
+
+	/// <summary>Time at the last checkpoint passed, from the start.</summary>
+	public long? LastSplitMs { get; set; }
+
+	/// <summary>Finish time, from the start.</summary>
+	public long? FinishMs { get; set; }
+
+	/// <summary>Place among the finishers (1 = first), or 0.</summary>
+	public int Place { get; set; }
 }
 
 /// <summary>POST /api/party/join: someone without an account joins a party with its key.</summary>

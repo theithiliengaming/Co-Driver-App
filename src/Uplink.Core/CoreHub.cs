@@ -198,7 +198,8 @@ public sealed partial class CoreHub
 				if (!lobby.Party && EventOfLobby(lobby) is { Transponder: true }) continue; // transponder events take no positions (Co-Driver should not send any)
 				if (!_latest.TryGetValue(lobby.Id, out var latest)) _latest[lobby.Id] = latest = new(StringComparer.Ordinal);
 				latest[uuid] = update;
-				if (lobby.Party) continue; // a party only shares positions (see CoreHub.Party), it has no race
+				// A party shares positions (see CoreHub.Party); it is timed only while a party race is on.
+				if (lobby.Party && (!_races.TryGetValue(lobby.Id, out var partyRace) || partyRace.Phase is not (RacePhase.CountingDown or RacePhase.Running))) continue;
 				// A team member: every member's positions go into the event files; only the current driver's time the team.
 				var team = TeamEntryOfMember(lobby, uuid);
 				var racerId = team?.Uuid ?? uuid;
@@ -227,6 +228,7 @@ public sealed partial class CoreHub
 					_log.LogInformation("{Racer} passed a gate in {Lobby}: {State}", Name(uuid), lobby.Name, race.States[racerId]);
 					CheckpointPassed(lobby, race, racerId, ev, outbound);
 					outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+					if (lobby.Party) PartyChanged(lobby, outbound);
 				}
 			}
 		}
@@ -515,7 +517,7 @@ public sealed partial class CoreHub
 			RaceId = race.RaceId,
 			LobbyId = lobby.Id,
 			LobbyName = lobby.Name,
-			Format = "Lobby",
+			Format = lobby.Party ? "Party" : "Lobby",
 			Name = race.MatchName ?? "Race",
 			MapId = race.Map?.Map.Id,
 			MapName = race.Map?.Map.Name,
@@ -967,6 +969,7 @@ public sealed partial class CoreHub
 					}
 				}
 				outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+				if (lobby.Party) PartyChanged(lobby, outbound);
 			}
 			outbound.AddRange(EventNotices(now));
 			foreach (var lobby in _lobbies.All)
