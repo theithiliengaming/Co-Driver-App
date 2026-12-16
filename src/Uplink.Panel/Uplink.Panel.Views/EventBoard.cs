@@ -28,6 +28,8 @@ public sealed partial class EventDeskView
 	private static readonly IBrush RedFill = new ImmutableSolidColorBrush(Color.FromRgb(160, 32, 44));
 
 	private string _sort = "order";
+	/// <summary>Transponder events: the station this marshal is at (-1: none, marks off).</summary>
+	private int _station = -1;
 
 	private static readonly (string Id, string Text)[] Sorts =
 	{
@@ -119,6 +121,7 @@ public sealed partial class EventDeskView
 		WrapPanel groups = new WrapPanel { Orientation = Orientation.Horizontal };
 		groups.Children.Add(Group(e.Name.ToUpperInvariant(), EventButtons(e, marshal)));
 		if (!marshal) groups.Children.Add(Group("LINE UP / RACERS", LineupButtons(e)));
+		if (e.Mode == EventModes.Transponder) groups.Children.Add(Group("MY STATION", StationPicker(e)));
 		groups.Children.Add(Group("SORT LIST BELOW", SortPicker()));
 		groups.Children.Add(Group("", KeyBox(e, marshal)));
 		box.Children.Add(groups);
@@ -256,6 +259,20 @@ public sealed partial class EventDeskView
 		return row;
 	}
 
+	/// <summary>Transponder events: which checkpoint (or the finish) this marshal is at; the board then shows MARK per driver.</summary>
+	private Control StationPicker(DeskEvent e)
+	{
+		ComboBox pick = new ComboBox { MinWidth = 220.0, PlaceholderText = "Pick your station" };
+		pick.Items.Add(new ComboBoxItem { Content = "Not marking (watch only)", Tag = -1 });
+		for (int i = 0; i < e.Stations.Count; i++) pick.Items.Add(new ComboBoxItem { Content = e.Stations[i], Tag = i });
+		pick.SelectedIndex = _station < e.Stations.Count ? _station + 1 : 0;
+		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if ((pick.SelectedItem as ComboBoxItem)?.Tag is int i) { _station = i; DrawTable(); }
+		};
+		return new StackPanel { Spacing = 3.0, Children = { pick, new TextBlock { Text = e.Stations.Count == 0 ? "stations appear at the ready check" : "press MARK as each driver passes you", FontSize = 9.5, Foreground = Dim } } };
+	}
+
 	private Control SortPicker()
 	{
 		ComboBox sort = new ComboBox { MinWidth = 240.0 };
@@ -320,6 +337,7 @@ public sealed partial class EventDeskView
 			EventPhases.Started when e.Paused == PauseModes.Freeze => ("RED FLAG", Red),
 			EventPhases.Started when e.Paused == PauseModes.Hold => ("ON HOLD", Warn),
 			EventPhases.Started when e.ResumeUtc != null => ("CONTINUING", Warn),
+			EventPhases.Started when e.Mode == EventModes.Transponder => ("RACING · TRANSPONDER", Accent),
 			EventPhases.Started => ("RACING", Accent),
 			EventPhases.Stopped => ("STOPPED", Warn),
 			_ => ("FINISHED", Good)
@@ -412,6 +430,20 @@ public sealed partial class EventDeskView
 
 			(string status, IBrush colour, bool filled) = Pill(e, x, now);
 			Control pill = PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0);
+			if (e.Mode == EventModes.Transponder && x.Linked && timed && x.State is "Racing" or "Ready" or "Entered" or "Finished")
+			{
+				string? watchText = null;
+				IBrush watchInk = Warn;
+				if (x.DisplayInfo) { watchText = "DISPLAYINFO ON!"; watchInk = Red; }
+				else if (x.WatchUtc is not { } heard || now - heard > TimeSpan.FromSeconds(60)) watchText = "NO WATCH SIGNAL";
+				else if (!x.Watching) watchText = "SCREEN CHECK OFF";
+				if (watchText != null && (x.State != "Finished" || x.DisplayInfo))
+				{
+					TextBlock line = new TextBlock { Text = watchText, FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = watchInk, Opacity = x.DisplayInfo && now.Second % 2 == 0 ? 0.35 : 1.0, Margin = new Thickness(2.0, 2.0, 0.0, 3.0) };
+					ToolTip.SetTip(line, x.DisplayInfo ? "Their Co-Driver reads r_DisplayInfo over the game: this event is self-navigated." : "Their Co-Driver is not confirming the r_DisplayInfo check (screen reader off, or not connected).");
+					pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, line } };
+				}
+			}
 			// The driver's own report: shown until they report "back racing" (which itself shows for 2 minutes).
 			if (timed && x.Report != null && x.ReportUtc is { } reported && (x.Report != RacerStatuses.Racing || now - reported < TimeSpan.FromMinutes(2)))
 			{
@@ -422,7 +454,10 @@ public sealed partial class EventDeskView
 			}
 			Place(g, pill, 2);
 			Place(g, Cell(x.Position is { } p ? $"P{p}" : "-", x.Position == 1 ? Good : White, bold: true), 3);
-			Place(g, Cell(x.GateCount > 0 ? $"{x.Gates}/{Math.Max(0, x.GateCount)}" : "-", out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White, bold: true, mono: true), 4);
+			Control gatesCell = Cell(x.GateCount > 0 ? $"{x.Gates}/{Math.Max(0, x.GateCount)}" : "-", out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White, bold: true, mono: true);
+			if (e.Mode == EventModes.Transponder && _station >= 0 && _station < e.Stations.Count && x.State is "Racing" or "Finished")
+				gatesCell = MarkButton(e, x, _station);
+			Place(g, gatesCell, 4);
 			string start = "";
 			if (x.StartUtc is { } s)
 			{
@@ -511,6 +546,24 @@ public sealed partial class EventDeskView
 		return ready ? ("WAITING - READY", White, false) : ("WAITING - NOT READY", Warn, false);
 	}
 
+	/// <summary>Transponder events: MARK this driver through the marshal's station, or take the mark back.</summary>
+	private Control MarkButton(DeskEvent e, DeskEntrant x, int station)
+	{
+		int at = x.Marked.IndexOf(station);
+		if (at >= 0)
+		{
+			Button undo = new Button { Content = "✓ undo", FontSize = 11.0, Padding = new Thickness(6.0, 1.0), Foreground = Good, VerticalAlignment = VerticalAlignment.Center };
+			ToolTip.SetTip(undo, $"Marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}. Click to take the mark back.");
+			undo.Click += async (object? _, RoutedEventArgs _) => await Confirm($"Take back {x.Name}'s mark at {e.Stations[station]}?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = station, On = false });
+			return undo;
+		}
+		Button mark = new Button { Content = "MARK", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(10.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
+		mark.Classes.Add("accent");
+		ToolTip.SetTip(mark, $"{x.Name} passes {e.Stations[station]} now");
+		mark.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = station });
+		return mark;
+	}
+
 	/// <summary>A − n + counter for one penalty type.</summary>
 	private static Control Stepper(int n, PenaltyType type, Func<int, Task> set)
 	{
@@ -576,7 +629,8 @@ public sealed partial class EventDeskView
 	/// <summary>Checks one driver's run, shows what was found, and lets the coordinator confirm it.</summary>
 	private async Task VerifyOne(DeskEvent e, DeskEntrant x)
 	{
-		EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.VerifyDriver, EventId = e.Id, Name = x.Name });
+		bool transponder = e.Mode == EventModes.Transponder;
+		EventReply reply = transponder ? new EventReply { Ok = true } : await _source.AskAsync(new EventRequest { Action = EventRequest.VerifyDriver, EventId = e.Id, Name = x.Name });
 		if (!reply.Ok)
 		{
 			Say(reply.Error ?? "The server said no.", bad: true);
@@ -585,7 +639,19 @@ public sealed partial class EventDeskView
 		DriverCheck? c = reply.Checks?.FirstOrDefault();
 		StackPanel p = new StackPanel { Margin = new Thickness(18.0), Spacing = 8.0 };
 		p.Children.Add(new TextBlock { Text = $"{x.Name} · {x.State}" + (x.ElapsedMs is { } ms ? " · " + Elapsed(ms) : ""), FontSize = 16.0, FontWeight = FontWeight.Bold });
-		if (c == null)
+		if (transponder)
+		{
+			// Transponder: the marshals' marks are the record; there is no position track to check.
+			int missing = e.Stations.Count - x.Marked.Count;
+			p.Children.Add(new TextBlock { Text = missing == 0 ? "Every station marked" : $"{missing} station(s) not marked", FontWeight = FontWeight.Bold, Foreground = missing == 0 ? Good : Warn });
+			for (int i = 0; i < e.Stations.Count; i++)
+			{
+				int at = x.Marked.IndexOf(i);
+				p.Children.Add(Note(at >= 0 ? $"✓ {e.Stations[i]} - marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}" : $"✗ {e.Stations[i]} - not marked"));
+			}
+			p.Children.Add(Note(x.DisplayInfo ? "⚠ r_DisplayInfo was reported on their screen - see the Log tab." : "Screen check: see the Log tab for any r_DisplayInfo reports."));
+		}
+		else if (c == null)
 		{
 			p.Children.Add(Note("No run recorded for this driver yet - nothing to check against the course."));
 		}

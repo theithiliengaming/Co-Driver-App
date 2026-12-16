@@ -52,6 +52,12 @@ public sealed class EventEntry
 	/// <summary>The driver's last status report (RacerStatuses id) and when; every report is also in the event log.</summary>
 	public string? Report { get; set; }
 	public DateTime? ReportUtc { get; set; }
+	/// <summary>Transponder events: r_DisplayInfo seen over the game; the driver's Co-Driver is watching; when it last said so.</summary>
+	public bool DisplayInfo { get; set; }
+	public bool Watching { get; set; }
+	public DateTime? WatchUtc { get; set; }
+	/// <summary>Transponder events: station index → marshal who marked it.</summary>
+	public Dictionary<int, string> MarkedBy { get; set; } = new();
 }
 
 /// <summary>An Interstellar eSports event: one timed stage on one track.</summary>
@@ -110,6 +116,9 @@ public sealed class RaceEvent
 	public string? VdoPassword { get; set; }
 	/// <summary>Events made in Co-Driver: the penalty types (name and seconds); empty means the defaults (5, 30, 60 s).</summary>
 	public List<Uplink.Protocol.PenaltyType> PenaltyTypes { get; set; } = [];
+	/// <summary>"full" or "transponder" (Uplink.Protocol.EventModes): transponder events are timed by marshals, with no positions.</summary>
+	public string Mode { get; set; } = Uplink.Protocol.EventModes.Full;
+	public bool Transponder => Mode == Uplink.Protocol.EventModes.Transponder;
 	/// <summary>Paused by race control: "hold" or "freeze" (null: running normally).</summary>
 	public string? Paused { get; set; }
 	public DateTime? PausedUtc { get; set; }

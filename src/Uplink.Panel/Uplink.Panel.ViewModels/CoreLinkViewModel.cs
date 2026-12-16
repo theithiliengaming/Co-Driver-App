@@ -1206,7 +1206,48 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 
 	public void Offer(PositionUpdate update)
 	{
+		if (TransponderLocked)
+		{
+			// A transponder event: no positions leave this PC. A position read at all means r_DisplayInfo is on the game screen.
+			_displayInfoSeenUtc = DateTime.UtcNow;
+			return;
+		}
 		_link?.Offer(update);
+	}
+
+	/// <summary>The linked transponder event from its ready check until it is over, or null.</summary>
+	public LinkedEvent? TransponderEvent => EventDesk?.Linked.FirstOrDefault(l => l.Mode == EventModes.Transponder && l.Phase is EventPhases.ReadyCheck or EventPhases.Started or EventPhases.Stopped);
+
+	/// <summary>
+	/// In a transponder event Co-Driver shows only STANDBY/GO and the race clock, sends no positions, and tells race control
+	/// whether r_DisplayInfo is showing over the game (the event is self-navigated).
+	/// </summary>
+	public bool TransponderLocked => IsConnected && TransponderEvent != null;
+
+	private DateTime _displayInfoSeenUtc;
+	private bool? _sentShowing;
+	private bool? _sentWatching;
+	private DateTime _sentWatchUtc;
+
+	/// <summary>r_DisplayInfo was read on the game screen in the last 3 seconds.</summary>
+	public bool DisplayInfoShowing => DateTime.UtcNow - _displayInfoSeenUtc < TimeSpan.FromSeconds(3);
+
+	/// <summary>Once a second: tells race control when r_DisplayInfo appears or goes, or the screen check stops (and every 20 s anyway).</summary>
+	public void TransponderTick(bool readerRunning)
+	{
+		if (!TransponderLocked || TransponderEvent is not { } linked)
+		{
+			_sentShowing = null;
+			_sentWatching = null;
+			return;
+		}
+		bool showing = readerRunning && DisplayInfoShowing;
+		DateTime now = DateTime.UtcNow;
+		if (showing == _sentShowing && readerRunning == _sentWatching && now - _sentWatchUtc < TimeSpan.FromSeconds(20)) return;
+		_sentShowing = showing;
+		_sentWatching = readerRunning;
+		_sentWatchUtc = now;
+		_ = EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = linked.EventId, On = showing, Watching = readerRunning });
 	}
 
 	public Task WatchPartitionsAsync(bool watching)

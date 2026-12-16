@@ -242,9 +242,20 @@ public class MainWindow : Window
 		Shell?.ConnectAtStartupAsync();
 	}
 
+	private bool _wasTransponder;
+
 	private void Tick()
 	{
 		Shell?.Refresh();
+		if (Shell is { } sh)
+		{
+			sh.Core.TransponderTick(sh.ReaderRunning);
+			if (sh.Core.TransponderLocked != _wasTransponder)
+			{
+				_wasTransponder = sh.Core.TransponderLocked;
+				SyncHud();
+			}
+		}
 		SyncNavOverlay();
 		SyncTurn();
 		SyncNavMap();
@@ -295,6 +306,12 @@ public class MainWindow : Window
 		ShellViewModel shell = Shell;
 		if (shell == null || !IsVisible)
 		{
+			return;
+		}
+		if (shell.Core.TransponderLocked)
+		{
+			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			_navMap?.Hide();
 			return;
 		}
 		NavMapSettings settings = shell.Routes.NavMap;
@@ -367,6 +384,12 @@ public class MainWindow : Window
 		ShellViewModel shell = Shell;
 		if (shell == null || !IsVisible)
 		{
+			return;
+		}
+		if (shell.Core.TransponderLocked)
+		{
+			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			_turn?.Hide();
 			return;
 		}
 		RouteNext next = shell.Nav.RouteNext;
@@ -473,6 +496,12 @@ public class MainWindow : Window
 		{
 			return;
 		}
+		if (shell.Core.TransponderLocked)
+		{
+			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			_hud?.Hide();
+			return;
+		}
 		PanelSettings currentSettings = shell.CurrentSettings;
 		if (!currentSettings.HudVisible)
 		{
@@ -508,6 +537,12 @@ public class MainWindow : Window
 		ShellViewModel shell = Shell;
 		if (shell == null || !IsVisible)
 		{
+			return;
+		}
+		if (shell.Core.TransponderLocked)
+		{
+			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			_overlay?.Hide();
 			return;
 		}
 		if (!shell.NavOverlayWanted)

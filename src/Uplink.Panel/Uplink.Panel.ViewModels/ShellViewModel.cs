@@ -218,6 +218,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public PartyMembers PartyPositions => _partyMembers;
 
 	/// <summary>Your position goes to the party: in a party, party markers on, and not hidden by a live event.</summary>
+	/// <summary>The screen reader is running (in a transponder event it only watches for r_DisplayInfo).</summary>
+	public bool ReaderRunning => _session.State == SessionState.Running;
+
 	public bool SharesWithParty => Core.InParty && PartyLocal.Shown && Core.Party?.Hidden != true;
 
 	/// <summary>How a party member is drawn here: your colour for them, else theirs; their name and role.</summary>

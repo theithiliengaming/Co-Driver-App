@@ -250,6 +250,8 @@ public sealed partial class EventDeskView : UserControl
 		inner.Children.Add(new TextBlock { Text = l.EventName, FontWeight = FontWeight.Bold, FontSize = 14.0 });
 		string format = l.Format == EventFormats.Together ? "everyone starts together" : "staggered start";
 		inner.Children.Add(Note($"You are \"{l.Name}\" · {format} · run by {l.Coordinator}"));
+		if (l.Mode == EventModes.Transponder)
+			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Co-Driver shows only STANDBY/GO and your clock, sends no position and hides routes and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
 		string where = l.Phase switch
 		{
 			EventPhases.Setup => $"Linked. On the list: #{l.Order} of {l.Of}. Wait for the coordinator's ready check.",
@@ -453,6 +455,12 @@ public sealed partial class EventDeskView : UserControl
 		format.Items.Add(new ComboBoxItem { Content = "Everyone together", Tag = EventFormats.Together });
 		format.SelectedIndex = e?.Format == EventFormats.Together ? 1 : 0;
 		box.Children.Add(Row(Label("Start"), format));
+		ComboBox timing = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
+		timing.Items.Add(new ComboBoxItem { Content = "Co-Driver - times each driver's gates", Tag = EventModes.Full });
+		timing.Items.Add(new ComboBoxItem { Content = "Transponder - marshals mark the stations", Tag = EventModes.Transponder });
+		timing.SelectedIndex = e?.Mode == EventModes.Transponder ? 1 : 0;
+		box.Children.Add(Row(Label("Timing"), timing));
+		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		box.Children.Add(Row(Label("Gap"), gap, Note("s between starts (staggered)"), countdown, Note("s countdown")));
@@ -686,6 +694,7 @@ public sealed partial class EventDeskView : UserControl
 				Name = name.Text,
 				Names = list,
 				Format = (format.SelectedItem as ComboBoxItem)?.Tag as string,
+				EventMode = listOnly ? null : (timing.SelectedItem as ComboBoxItem)?.Tag as string,
 				GapSeconds = (int)(gap.Value ?? 60),
 				CountdownSeconds = (int)(countdown.Value ?? 30),
 				SeeEachOther = see.IsChecked == true,

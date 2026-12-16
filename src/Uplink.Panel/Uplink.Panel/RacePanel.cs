@@ -106,6 +106,8 @@ public static class RacePanel
 				if (elapsed < TimeSpan.Zero) return new RacePanelView(name, "GET READY", "", RaceTone.Count);
 				if (elapsed < GoFor && run.Passed.Count == 0) return new RacePanelView(name, "GO", "stage clock running", RaceTone.Go);
 				string clock = Clock((long)Math.Round(elapsed.TotalMilliseconds));
+				// Transponder events: the clock only - marshals time the stations, Co-Driver gives no course information.
+				if (run.Transponder) return new RacePanelView(name, clock, "transponder · self-navigated", RaceTone.Running);
 				int checkpoints = Math.Max(0, run.GateCount - 1);
 				if (last != null && now - last.AtUtc < ConfirmFor)
 					return new RacePanelView($"CP{last.Number}/{checkpoints} ✓ LOGGED · {Clock(last.SplitMs)}", clock, last.Name, RaceTone.Confirmed, true);

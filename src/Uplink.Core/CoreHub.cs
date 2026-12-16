@@ -194,6 +194,7 @@ public sealed partial class CoreHub
 			foreach (var lobby in _lobbies.Of(uuid).ToList())
 			{
 				if (!MayPublish(lobby, uuid)) continue;
+				if (!lobby.Party && EventOfLobby(lobby) is { Transponder: true }) continue; // transponder events take no positions (Co-Driver should not send any)
 				if (!_latest.TryGetValue(lobby.Id, out var latest)) _latest[lobby.Id] = latest = new(StringComparer.Ordinal);
 				latest[uuid] = update;
 				if (lobby.Party) continue; // a party only shares positions (see CoreHub.Party), it has no race
