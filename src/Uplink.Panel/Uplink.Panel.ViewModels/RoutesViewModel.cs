@@ -201,6 +201,7 @@ public sealed class RoutesViewModel
 		}
 		// Where it goes: at the end, unless My Routes ▸ "New points go" picked a place in the list.
 		string? after = Store.InsertAfter(layer.Id);
+		Store.StyleLikeLast(layer, point);
 		Store.PlaceMarked(layer, point);
 		if (!Store.Save(layer, out string saveProblem))
 		{

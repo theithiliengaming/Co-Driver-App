@@ -394,6 +394,37 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
+	/// <summary>
+	/// On (the default): a newly marked point takes the icon and colour of the point marked last on that route. The
+	/// first point of a route is still a blue waypoint.
+	/// </summary>
+	public bool CopyLastStyle { get; private set; } = true;
+
+	public void SetCopyLastStyle(bool on)
+	{
+		lock (_gate)
+		{
+			CopyLastStyle = on;
+			WriteSettings();
+		}
+		Changed?.Invoke();
+	}
+
+	/// <summary>Gives a just-marked point the icon and colour of the route's last marked point (when <see cref="CopyLastStyle"/> is on).</summary>
+	public void StyleLikeLast(RouteLayer layer, RoutePoint point)
+	{
+		if (!CopyLastStyle) return;
+		RoutePoint? last = null;
+		foreach (var p in layer.Points)
+		{
+			if (p.Id == point.Id) continue;
+			if (last == null || p.MarkedUtc >= last.MarkedUtc) last = p;
+		}
+		if (last == null) return;
+		point.Icon = last.Icon;
+		point.Colour = last.Colour;
+	}
+
 	public void SetMarkIntoActive(bool on)
 	{
 		lock (_gate)
@@ -559,6 +590,7 @@ public sealed class RouteStore
 			var root = doc.RootElement;
 			ActiveId = root.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.String && Guid.TryParse(a.GetString(), out var g) ? g : null;
 			MarkIntoActive = !root.TryGetProperty("markIntoActive", out var m) || m.ValueKind != JsonValueKind.False;
+			CopyLastStyle = !root.TryGetProperty("copyLastStyle", out var cl) || cl.ValueKind != JsonValueKind.False;
 			if (root.TryGetProperty("focus", out var f) && f.ValueKind == JsonValueKind.String && Enum.TryParse<RouteFocus>(f.GetString(), ignoreCase: true, out var focus))
 				Focus = focus;
 			if (root.TryGetProperty("focusKm", out var fk) && fk.TryGetDouble(out var km) && double.IsFinite(km))
@@ -654,6 +686,7 @@ public sealed class RouteStore
 				if (ActiveId is { } id) w.WriteString("active", id.ToString());
 				else w.WriteNull("active");
 				w.WriteBoolean("markIntoActive", MarkIntoActive);
+				w.WriteBoolean("copyLastStyle", CopyLastStyle);
 				w.WriteString("focus", Focus.ToString());
 				w.WriteNumber("focusKm", FocusKm);
 				w.WriteBoolean("shortLabels", ShortLabels);

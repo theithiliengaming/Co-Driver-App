@@ -28,6 +28,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Notes save as you type (after a short pause) and show on the route bar without leaving the box; clicking elsewhere no
   longer loses what you typed.
 - **While driving** brightness settings lined up in two columns.
+- **New points copy the last one:** a newly marked point takes the icon and colour of the point you marked last (the
+  first point is still a blue waypoint). On by default; turn it off in **Settings ▸ Routes**.
 - **Move to after…** lists just the point names (no list numbers, which got confusing when names are numbers).
 - **Which route is on the game** is chosen at the top of While driving: **the route in the editor** (so you see it on
   the game as you build it), **a route from my list**, or none. It replaces "Use as my overlay layer" and "Show this

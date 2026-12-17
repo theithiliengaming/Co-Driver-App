@@ -586,11 +586,12 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
 		Control gameCheck = GameCheckPanel();
+		Control routes = RoutesSettingsPanel();
 		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
 		List<Border> rows = new List<Border>();
@@ -598,6 +599,7 @@ public sealed class AppShell : UserControl
 		{
 			if (i == 0) host.Content = server;
 			else if (groups[i].Name == "Game check") host.Content = gameCheck;
+			else if (groups[i].Name == "Routes") host.Content = routes;
 			else if (groups[i].Name == "Support") host.Content = support;
 			else if (groups[i].Name == "About") host.Content = about;
 			else
@@ -626,6 +628,19 @@ public sealed class AppShell : UserControl
 		Pick(1);
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
+	}
+
+	/// <summary>Settings ▸ Routes: how new points are made while building a route.</summary>
+	private Control RoutesSettingsPanel()
+	{
+		var store = _shell.Routes;
+		StackPanel p = new StackPanel { Spacing = 10.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
+		p.Children.Add(new TextBlock { Text = "NEW POINTS", Classes = { "section" } });
+		CheckBox copy = new CheckBox { Content = "New points copy the icon and colour of the last point I marked", IsChecked = store.CopyLastStyle };
+		copy.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetCopyLastStyle(copy.IsChecked == true);
+		p.Children.Add(copy);
+		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		return p;
 	}
 
 	/// <summary>
