@@ -536,6 +536,10 @@ public sealed class DeskEvent
 	/// <summary>Panels this event switches off (null: the defaults for its mode, <see cref="EventPanels"/>).</summary>
 	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Team events: the rules (null for a solo event).</summary>
+	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>
+	public int? ClockStartGate { get; set; }
+	/// <summary>How runs end (<see cref="EventClock"/>).</summary>
+	public string FinishBy { get; set; } = EventClock.EndGate;
 	public TeamRules? TeamRules { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();

@@ -98,7 +98,7 @@ public sealed partial class CoreHub
 			Pause = race.FrozenUtc != null ? PauseModes.Freeze : race.Held ? PauseModes.Hold : null,
 			Transponder = ev?.Transponder == true,
 			ClockStartUtc = race.ClockStartOf(uuid),
-			ClockStartsAt = race.ClockStartGate is int k && k < race.Gates.Count ? $"CP{k + 1} {race.Gates[k].Name}".Trim() : null,
+			ClockStartsAt = race.ClockStartGate is int csk && csk < race.Gates.Count ? $"CP{csk + 1} {race.Gates[csk].Name}".Trim() : null,
 			FinishBy = race.FinishBy,
 			Heat = ev?.HeatStart == true ? ev.Entries.FirstOrDefault(e => e.Uuid == uuid)?.Heat ?? 0 : 0
 		};

@@ -230,8 +230,8 @@ public sealed partial class CoreHub
 					.FirstOrDefault(e => EntryOf(e, uuid) != null);
 				if (mine == null) return Fail("you are not in a race that has started");
 				if (mine.FinishBy != EventClock.EndRacer) return Fail("in this event your run ends at the finish" + (mine.FinishBy == EventClock.EndStaff ? " when race control ends it" : " gate"));
-				var problem = FinishRun(mine, EntryOf(mine, uuid)!, "the driver", outbound);
-				return problem != null ? Fail(problem) : Done("Finish logged.");
+				var finishProblem = FinishRun(mine, EntryOf(mine, uuid)!, "the driver", outbound);
+				return finishProblem != null ? Fail(finishProblem) : Done("Finish logged.");
 			}
 			case EventRequest.Report:
 			{
