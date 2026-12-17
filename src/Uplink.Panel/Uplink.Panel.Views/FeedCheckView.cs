@@ -40,6 +40,7 @@ public sealed class FeedCheckView : UserControl
 		public bool? SentShowing;
 		public bool? SentWatching;
 		public DateTime SentUtc;
+		public string? LastStill;
 	}
 
 	private static readonly IBrush Accent = UiTheme.Brush(0xFF03B4C9u);
@@ -68,11 +69,28 @@ public sealed class FeedCheckView : UserControl
 		page.Children.Add(_title);
 		page.Children.Add(new TextBlock
 		{
-			Text = "BETA. For drivers racing without Co-Driver: race control checks their VDO.Ninja feed for r_DisplayInfo. 1) Open feed (keep the window visible). "
+			Text = "For drivers racing without Co-Driver (or any driver, on request): race control checks their VDO.Ninja feed for r_DisplayInfo. 1) Open feed (keep the window visible). "
 				+ "2) Set box… round the top-right corner where r_DisplayInfo draws. 3) In voice, ask the driver for r_DisplayInfo off: press Off. Then on for 5 s: press On. "
-				+ "4) Switch Check on. If On isn't clearly different from Off, the feed is too poor to check (grey) - the driver raises their share quality or crops less.",
+				+ "4) Switch Check on. If On isn't clearly different from Off, the feed is too poor to check (grey) - the driver raises their share quality or crops less. "
+				+ "Calibrate… walks you through step 3. Boxes and calibrations are kept for the event, and a still of the feed is saved each time a light turns yellow (Stills). "
+				+ "Not yet proven on real feeds: test with a few drivers first (resolutions, snowy backgrounds, share quality).",
 			Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap
 		});
+		Button openAll = new Button { Content = "Open all feeds" };
+		openAll.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (_event() is not { VdoPassword: { } pw } ev || TopLevel.GetTopLevel(this) is not { } top) return;
+			foreach (DeskEntrant x in ev.Entrants.Where(x => x.StreamId != null)) await top.Launcher.LaunchUriAsync(new Uri(StreamLinks.View(x.StreamId!, pw)));
+		};
+		Button checkAll = new Button { Content = "Check every calibrated feed" };
+		checkAll.Click += (object? _, RoutedEventArgs _) =>
+		{
+			int n = 0;
+			foreach (Watch w in _watches.Values.Where(w => w.Threshold != null && !w.Enabled)) { w.Enabled = true; w.Streak = 0; n++; }
+			_status.Text = n == 0 ? "No calibrated feeds waiting." : $"Checking {n} more feed{(n == 1 ? "" : "s")}.";
+			Rebuild(force: true);
+		};
+		page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { openAll, checkAll } });
 		page.Children.Add(_rows);
 		page.Children.Add(_status);
 		Content = new ScrollViewer { Content = page };
@@ -81,7 +99,96 @@ public sealed class FeedCheckView : UserControl
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
 	}
 
-	private Watch Of(string name) => _watches.TryGetValue(name, out Watch? w) ? w : _watches[name] = new Watch();
+	private Watch Of(string name)
+	{
+		if (_watches.TryGetValue(name, out Watch? w)) return w;
+		w = new Watch();
+		// A box and calibration saved for this event and driver come back after a restart.
+		if (_event() is { } e && FeedCheckMemory.Find(e.Id, name) is { } saved)
+		{
+			w.Box = new PixelRect(saved.X, saved.Y, saved.W, saved.H);
+			w.Off = saved.Off;
+			w.On = saved.On;
+			w.Threshold = saved.Off is { } o && saved.On is { } n ? FeedDetector.Threshold(o, n) : null;
+		}
+		return _watches[name] = w;
+	}
+
+	private void Remember(string name, Watch w)
+	{
+		if (_event() is { } e && w.Box is { } b) FeedCheckMemory.Save(e.Id, name, new FeedCheckMemory.Setup(b.X, b.Y, b.Width, b.Height, w.Off, w.On));
+	}
+
+	/// <summary>
+	/// Evidence for a dispute: when a driver's light turns yellow, a still of their feed's box (and a wider frame round it)
+	/// is saved on this PC, in feed-check-stills beside the app. It's their own broadcast.
+	/// </summary>
+	private void SaveStill(DeskEvent e, string name, Watch w)
+	{
+		if (w.Box is not { } b) return;
+		try
+		{
+			int pad = Math.Max(b.Width, b.Height);
+			int x = b.X - pad, y = b.Y - pad / 2, width = b.Width + pad * 2, height = b.Height + pad;
+			byte[]? pixels = ScreenGrab.Grab(x, y, width, height) ?? ScreenGrab.Grab(b.X, b.Y, b.Width, b.Height);
+			if (pixels == null) return;
+			if (pixels.Length < width * height * 4) { width = b.Width; height = b.Height; }
+			string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "feed-check-stills", Safe(e.Name));
+			System.IO.Directory.CreateDirectory(folder);
+			string file = System.IO.Path.Combine(folder, $"{Safe(name)} {DateTime.Now:yyyy-MM-dd HHmmss}.png");
+			var bitmap = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque);
+			using (var fb = bitmap.Lock())
+				System.Runtime.InteropServices.Marshal.Copy(pixels, 0, fb.Address, Math.Min(pixels.Length, fb.RowBytes * height));
+			bitmap.Save(file);
+			w.LastStill = file;
+			_status.Text = $"{name}: yellow - a still of their feed is saved ({System.IO.Path.GetFileName(file)}).";
+		}
+		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { }
+	}
+
+	private static string Safe(string text) => new string(text.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '_').ToArray()).Trim();
+
+	/// <summary>
+	/// Calibrate with the driver, guided: the steps show on screen to read out in voice; each takes a few samples a second
+	/// apart and keeps the steadiest. Off for 4 s, then on for 5 s.
+	/// </summary>
+	private async Task GuidedCalibrate(string name, Watch w, Action paint)
+	{
+		if (w.Box == null) { _status.Text = "Set the box first."; return; }
+		async Task<double?> Steady(string say, int seconds)
+		{
+			var samples = new List<double>();
+			for (int i = seconds; i > 0; i--)
+			{
+				_status.Text = $"{name}: {say} - {i}…";
+				await Task.Delay(1000);
+				if (Sample(w) is { } s) samples.Add(s);
+			}
+			if (samples.Count == 0) return null;
+			samples.Sort();
+			return samples[samples.Count / 2];
+		}
+		_status.Text = $"Ask {name} in voice: \"r_DisplayInfo OFF, please.\"";
+		await Task.Delay(2500);
+		w.Off = await Steady("r_DisplayInfo OFF", 4);
+		_status.Text = $"Ask {name} in voice: \"r_DisplayInfo ON for five seconds.\"";
+		await Task.Delay(2500);
+		w.On = await Steady("r_DisplayInfo ON", 5);
+		Calibrate(w);
+		Remember(name, w);
+		_status.Text = w.Threshold != null
+			? $"{name}: calibrated ({Quality(w)}). Ask them to turn r_DisplayInfo off again, then switch Check on."
+			: $"{name}: on and off look the same in that box - check the box sits on r_DisplayInfo, and ask them to raise their share quality (or race grey, marshal's call).";
+		paint();
+	}
+
+	/// <summary>How clearly on and off differ: clear, fair or weak.</summary>
+	private static string Quality(Watch w)
+	{
+		if (w.Off is not { } off || w.On is not { } on) return "-";
+		double ratio = on / Math.Max(off, 0.001);
+		return ratio >= 4 ? "clear" : ratio >= 2.4 ? "fair" : "weak - watch it";
+	}
 
 	private void Rebuild(bool force)
 	{
@@ -117,13 +224,16 @@ public sealed class FeedCheckView : UserControl
 			w.Box = picked;
 			w.Off = w.On = w.Threshold = null;
 			box.Content = "Box ✓";
+			Remember(x.Name, w);
 		};
 		Button off = new Button { Content = "Off" };
 		ToolTip.SetTip(off, "Sample now, with the driver's r_DisplayInfo OFF.");
-		off.Click += (object? _, RoutedEventArgs _) => { if (Sample(w) is { } s) { w.Off = s; Calibrate(w); } };
+		off.Click += (object? _, RoutedEventArgs _) => { if (Sample(w) is { } s) { w.Off = s; Calibrate(w); Remember(x.Name, w); } };
 		Button on = new Button { Content = "On" };
 		ToolTip.SetTip(on, "Sample now, while the driver has r_DisplayInfo ON (ask them for about 5 seconds).");
-		on.Click += (object? _, RoutedEventArgs _) => { if (Sample(w) is { } s) { w.On = s; Calibrate(w); } };
+		on.Click += (object? _, RoutedEventArgs _) => { if (Sample(w) is { } s) { w.On = s; Calibrate(w); Remember(x.Name, w); } };
+		Button guided = new Button { Content = "Calibrate…" };
+		ToolTip.SetTip(guided, "Guided: shows what to ask the driver in voice (off, then on for 5 s) and samples each step for you.");
 		CheckBox check = new CheckBox { Content = "Check", IsChecked = w.Enabled };
 		check.IsCheckedChanged += async (object? _, RoutedEventArgs _) =>
 		{
@@ -140,14 +250,24 @@ public sealed class FeedCheckView : UserControl
 			state.Foreground = ink;
 			state.Text = w.Box == null ? "no box yet"
 				: w.Threshold == null ? (w.Off == null || w.On == null ? $"calibrate: off {(w.Off is { } o ? o.ToString("0.000") : "-")}, on {(w.On is { } n ? n.ToString("0.000") : "-")}" : "on and off look the same - feed too poor (grey)")
-				: !w.Enabled ? $"ready · line {w.Threshold:0.000}"
+				: !w.Enabled ? $"ready · {Quality(w)} · line {w.Threshold:0.000}"
 				: !w.LastOk ? "GREY · can't read the box (window hidden or moved?)"
 				: (w.Showing ? "YELLOW · r_DisplayInfo seen" : "GREEN") + $" · {w.LastScore:0.000} / {w.Threshold:0.000}";
 		}
 		_painters.Add(Paint);
 		Paint();
+		guided.Click += async (object? _, RoutedEventArgs _) => await GuidedCalibrate(x.Name, w, Paint);
+		Button still = new Button { Content = "Stills", IsVisible = true };
+		ToolTip.SetTip(still, "Open the folder of stills saved when this event's lights turned yellow");
+		still.Click += (object? _, RoutedEventArgs _) =>
+		{
+			string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "feed-check-stills", Safe(e.Name));
+			System.IO.Directory.CreateDirectory(folder);
+			try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true }); }
+			catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+		};
 		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Control c in new Control[] { dot, new TextBlock { Text = x.Name, FontWeight = FontWeight.SemiBold, Width = 170.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, open, box, off, on, check, state })
+		foreach (Control c in new Control[] { dot, new TextBlock { Text = x.Name, FontWeight = FontWeight.SemiBold, Width = 170.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, open, box, guided, off, on, check, still, state })
 		{
 			c.Margin = new Thickness(0.0, 0.0, 8.0, 4.0);
 			row.Children.Add(c);
@@ -194,7 +314,9 @@ public sealed class FeedCheckView : UserControl
 			if (score is { } s)
 			{
 				w.LastScore = s;
+				bool was = w.Showing;
 				(w.Showing, w.Streak) = FeedDetector.Step(w.Showing, w.Streak, s >= w.Threshold!.Value);
+				if (w.Showing && !was) SaveStill(e, name, w);
 			}
 			await Report(e, name, w, force: false);
 		}

@@ -82,6 +82,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   can't be changed (Panels / HUD, Configure Screen Overlay, the ⚙ on panels, the route overlay key).
 - **Video of your run:** drivers can paste a link (an unlisted YouTube link is fine) under Race ▸ Event once the event
   has started, even after it's over. Event staff are told, and it shows on the driver's line in Race Control.
+- **Race Control ▸ Feed check** grows up:
+  - **Calibrate…** walks you through it: it shows what to ask the driver in voice (r_DisplayInfo off, then on for 5 s)
+    and samples each step for you, and rates the feed clear, fair or weak.
+  - Boxes and calibrations are kept per event and driver, so a restart doesn't lose them.
+  - When a light turns yellow, a still of that driver's feed is saved on your PC as evidence (**Stills** opens the
+    folder).
+  - **Open all feeds** and **Check every calibrated feed** buttons.
 - **Ctrl+Shift+F8** now hides or shows the route overlay (the route on the game). An event that doesn't allow the
   overlay keeps it off.
 
