@@ -991,6 +991,32 @@ Console.WriteLine("== flight courses (figure-8 with laps, spheres, height limits
 	Check(bad.Problem() != null, "the same gate twice in a row is refused");
 }
 
+Console.WriteLine("== team relay (figure-8 relay rules)");
+{
+	var rt = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+	var relay = new Uplink.Navigation.Flight.RelayQueue(new[] { "Ann", "Ben", "Cat" }, sets: 2, lapsPerSet: 6);
+	Check(relay.Queue.Count == 6 && relay.Current!.Pilot == "Ann" && relay.Queue[3].Pilot == "Ann" && relay.Queue[3].Set == 2, "turns go set 1 for each pilot in order, then set 2");
+	relay.LapDone(rt);
+	relay.Died(rt);
+	Check(relay.Current!.Pilot == "Ben", "a death sends the next pilot at once");
+	Check(relay.Queue[^1] is { Pilot: "Ann", Laps: 5, MakeUp: true }, $"dying during lap 2 of 6 (1 done): the unfinished lap doesn't count, 5 owed at the back ({relay.Queue[^1].Laps})");
+	Check(relay.Queue.Count(q => q.Pilot == "Ann") == 2 && relay.Queue.First(q => q.Pilot == "Ann").Set == 2, "Ann's next regular turn is her next set; the make-up comes last");
+	Check(!relay.Tag(rt), "tagging out with laps still owed is refused");
+	for (int i = 0; i < 6; i++) relay.LapDone(rt);
+	relay.LapDone(rt);
+	Check(relay.LapsDone == 6, "laps beyond the turn don't count");
+	Check(relay.Tag(rt) && relay.Current!.Pilot == "Cat", "after the turn's laps, tagging out sends the next pilot");
+	var penalty = new Uplink.Navigation.Flight.RelayQueue(new[] { "Ann", "Ben" }, sets: 1, lapsPerSet: 6, deathPenaltyLaps: 2);
+	penalty.LapDone(rt);
+	penalty.Died(rt);
+	Check(penalty.Queue[^1].Laps == 7, $"with a 2-lap penalty per death she owes 7 ({penalty.Queue[^1].Laps})");
+	// Fly the rest out: the team finishes when the queue is empty.
+	int guard = 0;
+	while (!relay.Finished && guard++ < 100) { while (!relay.TurnLapsDone) relay.LapDone(rt); relay.Tag(rt); }
+	Check(relay.Finished && relay.LapsByPilot["Ann"] == 12 && relay.LapsByPilot["Ben"] == 12 && relay.LapsByPilot["Cat"] == 12, $"every pilot ends with all 12 laps ({string.Join(", ", relay.LapsByPilot.Select(k => k.Key + " " + k.Value))})");
+	Check(relay.DeathsByPilot["Ann"] == 1 && relay.Log.Count > 0, "deaths and every lap are in the relay log");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

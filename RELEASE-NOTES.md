@@ -80,6 +80,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
 
+### Co-Driver and Co-Pilot
+- One app, two faces: the switch next to the name at the top flips between **Co-Driver** (ground racing) and
+  **Co-Pilot** (ship racing). Both use the same position reading, routes, server, party and panels; Co-Pilot opens
+  Maps on Flight Course. Your choice is remembered.
+
 ### Flight courses (new: Maps ▸ Flight Course, first part)
 - Build a 3D course for ship races and see it in a 3D view: drag to turn it, right-drag to move it, wheel to zoom,
   click a gate to select it.
@@ -92,8 +97,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   is logged only when it lasts longer than the grace time (3 s by default), so a brief touch doesn't count.
 - **Check a run:** pick a saved run (fly it in Race ▸ Practice and save it, or import one) and see its path in 3D with
   every pass, lap times, and each breach with its lap, length and depth, and the total time outside per lap.
-- Still to come: flight events on the server (timing every pass, breaches for marshals, the HUD's TOO HIGH / TOO LOW
-  warning) and team relays.
+- Team relay rules are in (not yet on the server): each pilot owes sets of laps, taken in turn; a pilot who dies presses
+  GO next, the lap they were on doesn't count, and the laps still owed (plus the event's death penalty) go to the back of
+  the team's queue.
+- Still to come: flight events on the server (timing every pass, the relay, breaches for marshals) and the HUD's
+  TOO HIGH / TOO LOW warning.
 
 ### Saved runs
 - **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish

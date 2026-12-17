@@ -945,6 +945,7 @@ public class App : Application
 				AppShell.StartPage = array[pageAt + 1];
 				if (pageAt + 2 < array.Length && !array[pageAt + 2].StartsWith("--", StringComparison.Ordinal)) AppShell.StartTab = array[pageAt + 2];
 			}
+			if (array.Contains("--copilot")) AppFlavour.Set(AppFlavour.Pilot);
 			if (array.Contains("--page-demo")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: true);
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
 			classicDesktopStyleApplicationLifetime.MainWindow = new MainWindow
