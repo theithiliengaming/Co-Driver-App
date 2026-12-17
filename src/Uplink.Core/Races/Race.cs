@@ -117,6 +117,48 @@ public sealed class Race(string groupId, string lobbyId)
 	public IReadOnlyList<string> Field => _field;
 	public IReadOnlyDictionary<string, List<DateTime>> Splits => _splits;
 
+	/// <summary>
+	/// The racer's clock starts when they pass this gate (0-based), not at GO. Null: at GO. Lets an event say "GO" while
+	/// each driver's time only starts at the first checkpoint or gate.
+	/// </summary>
+	public int? ClockStartGate { get; set; }
+
+	/// <summary>How a run ends: <see cref="Uplink.Protocol.EventClock.EndGate"/> (passing the finish gate), staff (race control's Finish button) or racer (the driver's own Finish button).</summary>
+	public string FinishBy { get; set; } = Uplink.Protocol.EventClock.EndGate;
+
+	/// <summary>When this racer's clock started: GO, or their pass of <see cref="ClockStartGate"/> (null until they pass it).</summary>
+	public DateTime? ClockStartOf(string uuid)
+	{
+		if (ClockStartGate is not int k) return StartsUtc;
+		if (_marks.TryGetValue(uuid, out var marks) && marks.Count > 0) return marks.TryGetValue(k, out var m) ? m : null;
+		return _splits.TryGetValue(uuid, out var l) && l.Count > k ? l[k] : null;
+	}
+
+	/// <summary>
+	/// Ends a racer's run now (race control's Finish button, or the driver's own): the finish is logged at this time and
+	/// they are finished, whatever checkpoints they passed.
+	/// </summary>
+	public string? FinishNow(string uuid, DateTime atUtc)
+	{
+		if (Phase != RacePhase.Running) return "the race isn't running";
+		if (!_states.TryGetValue(uuid, out var state)) return "not in this race";
+		if (state != RacerRaceState.Racing) return state == RacerRaceState.Finished ? "already finished" : "not on the course";
+		if (StartsUtc is not { } start || atUtc <= start) return "before their start";
+		if (Gates.Count == 0) return "the course has no stations";
+		if (!_marks.TryGetValue(uuid, out var marks))
+		{
+			marks = new SortedDictionary<int, DateTime>();
+			var have = _splits.GetValueOrDefault(uuid) ?? [];
+			for (int i = 0; i < have.Count && i < Gates.Count - 1; i++) marks[i] = have[i];
+			_marks[uuid] = marks;
+		}
+		marks[Gates.Count - 1] = FrozenUtc is { } f && f < atUtc ? f : atUtc;
+		_splits[uuid] = marks.Values.ToList();
+		_nextGate[uuid] = Gates.Count;
+		_states[uuid] = RacerRaceState.Finished;
+		return null;
+	}
+
 	public string? Prepare(IEnumerable<string> racers, string? matchName, HeldMap? map, DateTime nowUtc, bool readyAnyTime = false, string? raceId = null)
 	{
 		if (Phase is RacePhase.CountingDown or RacePhase.Running) return "a race is under way - finish or reset it first";
@@ -275,6 +317,9 @@ public sealed class Race(string groupId, string lobbyId)
 		if (!had || at <= previous.Utc || (at - previous.Utc).TotalSeconds > 10) return false;
 
 		var index = _nextGate[update.Uuid];
+		// Ended by a button, not the finish gate: the finish gate doesn't end the run.
+		if (index >= Gates.Count - 1 && FinishBy != Uplink.Protocol.EventClock.EndGate) return false;
+		if (index >= Gates.Count) return false;
 		var crossed = Gates[index].Crossed(previous.Km, previous.Utc, here, at);
 		if (crossed is not { } crossing || crossing.Utc < start) return false;
 

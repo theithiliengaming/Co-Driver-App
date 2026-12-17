@@ -88,7 +88,7 @@ public sealed partial class CoreHub
 			State = state.ToString(),
 			StartUtc = race.StartsUtc ?? race.PlannedStartUtc,
 			GateCount = race.Gates.Count,
-			Order = lobby.Slots.FirstOrDefault(sl => sl.Uuid == uuid)?.Order ?? ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.StartOrder ?? 0,
+			Order = lobby.Slots.FirstOrDefault(sl => sl.Uuid == uuid || sl.Members.Contains(uuid))?.Order ?? ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.StartOrder ?? 0,
 			Of = lobby.Slots.Count > 0 ? lobby.Slots.Count : race.Field.Count,
 			PenaltyMs = ev?.Entries.FirstOrDefault(e => e.Uuid == uuid)?.PenaltyMs ?? 0,
 			ServerUtc = Now,
@@ -96,7 +96,11 @@ public sealed partial class CoreHub
 			ResumeUtc = race.ResumeUtc ?? (ev?.ResumeUtc is { } resumeAt && resumeAt > Now ? resumeAt : null),
 			MovingUtc = race.MovingSeenUtc(uuid),
 			Pause = race.FrozenUtc != null ? PauseModes.Freeze : race.Held ? PauseModes.Hold : null,
-			Transponder = ev?.Transponder == true
+			Transponder = ev?.Transponder == true,
+			ClockStartUtc = race.ClockStartOf(uuid),
+			ClockStartsAt = race.ClockStartGate is int k && k < race.Gates.Count ? $"CP{k + 1} {race.Gates[k].Name}".Trim() : null,
+			FinishBy = race.FinishBy,
+			Heat = ev?.HeatStart == true ? ev.Entries.FirstOrDefault(e => e.Uuid == uuid)?.Heat ?? 0 : 0
 		};
 		if (ev?.Entries.FirstOrDefault(e => e.Uuid == uuid && e.TeamId != null) is { } team)
 		{
@@ -115,7 +119,7 @@ public sealed partial class CoreHub
 				Number = i + 1,
 				Name = race.Gates[i].Name,
 				AtUtc = splits[k],
-				SplitMs = race.StartsUtc is { } s ? (long)(splits[k] - s).TotalMilliseconds : 0,
+				SplitMs = (race.ClockStartOf(uuid) ?? race.StartsUtc) is { } s ? Math.Max(0, (long)(splits[k] - s).TotalMilliseconds) : 0,
 				Finish = i == race.Gates.Count - 1
 			});
 		}

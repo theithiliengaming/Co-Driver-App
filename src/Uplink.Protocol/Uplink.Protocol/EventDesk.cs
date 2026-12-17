@@ -62,8 +62,28 @@ public static class EventFormats
 	public const string Staggered = "staggered";
 	/// <summary>Everyone starts together on one countdown.</summary>
 	public const string Together = "together";
+	/// <summary>Heats: one heat (a group of drivers) starts together, then the next heat a gap later (STANDBY for the next).</summary>
+	public const string Heats = "heats";
 
-	public static string Normalise(string? text) => string.Equals(text, Together, StringComparison.OrdinalIgnoreCase) ? Together : Staggered;
+	public static string Normalise(string? text) =>
+		string.Equals(text, Together, StringComparison.OrdinalIgnoreCase) ? Together
+		: string.Equals(text, Heats, StringComparison.OrdinalIgnoreCase) ? Heats
+		: Staggered;
+}
+
+/// <summary>When each driver's clock starts and how their run ends (event settings, ground and flight).</summary>
+public static class EventClock
+{
+	/// <summary>Clock starts at 3·2·1 GO.</summary>
+	public const int StartAtGo = -1;
+	/// <summary>The run ends passing the finish gate.</summary>
+	public const string EndGate = "gate";
+	/// <summary>Race control ends each run with a Finish button on the driver's line.</summary>
+	public const string EndStaff = "staff";
+	/// <summary>The driver ends their own run with a Finish button.</summary>
+	public const string EndRacer = "racer";
+
+	public static string Normalise(string? text) => text is EndStaff or EndRacer ? text : EndGate;
 }
 
 /// <summary>Where an event stands, as the coordinator sees it.</summary>
@@ -237,6 +257,10 @@ public sealed class EventRequest
 	public const string Report = "report";
 	/// <summary>Transponder events: a marshal marks a driver through a station (<see cref="Index"/>: 0-based checkpoint, the last is the finish; <see cref="On"/> false takes it back).</summary>
 	public const string Mark = "mark";
+	/// <summary>A driver ends their own run (events whose runs end by the driver's Finish button).</summary>
+	public const string FinishMe = "finishme";
+	/// <summary>A driver attaches a video of their run (<see cref="Note"/>: an https link, e.g. unlisted YouTube); event staff are told.</summary>
+	public const string VideoLink = "videolink";
 	/// <summary>Transponder events: the driver's Co-Driver reports whether r_DisplayInfo is showing over the game (<see cref="On"/>) and whether it is watching (<see cref="Watching"/>).</summary>
 	public const string Watch = "watch";
 	/// <summary>A driver says which Rally Cards deck they use (<see cref="Name"/>; empty clears it). Locked once they are ready.</summary>
@@ -340,6 +364,12 @@ public sealed class EventRequest
 	public bool? TeamEvent { get; set; }
 	/// <summary>Save: whether Rally Cards may be used in this event.</summary>
 	public bool? RallyCards { get; set; }
+	/// <summary>Save: each driver's heat (1, 2, ...), in the same order as <see cref="Names"/> (heats events).</summary>
+	public List<int>? HeatOf { get; set; }
+	/// <summary>Save: the station (0-based) whose pass starts each driver's clock; <see cref="EventClock.StartAtGo"/> for GO.</summary>
+	public int? ClockStartGate { get; set; }
+	/// <summary>Save: how runs end (<see cref="EventClock"/>).</summary>
+	public string? FinishBy { get; set; }
 	/// <summary>Save: the panels this event switches off on the drivers' screens (<see cref="EventPanels"/> ids).</summary>
 	public List<string>? HiddenPanels { get; set; }
 	public bool? Watching { get; set; }
@@ -398,6 +428,11 @@ public static class PauseModes
 
 public sealed class DeskEntrant
 {
+	/// <summary>The video of their run they sent (https link), and when.</summary>
+	public string? VideoUrl { get; set; }
+	public DateTime? VideoUtc { get; set; }
+	/// <summary>Heats events: the driver's heat (1, 2, ...).</summary>
+	public int Heat { get; set; } = 1;
 	public string Name { get; set; } = "";
 	public int Order { get; set; }
 	public bool Linked { get; set; }
@@ -570,6 +605,15 @@ public sealed class LinkedEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Panels this event switches off on this driver's screen (null: the defaults for its mode, <see cref="EventPanels"/>).</summary>
 	public List<string>? HiddenPanels { get; set; }
+	/// <summary>The video of their run this driver sent (https link), if any.</summary>
+	public string? VideoUrl { get; set; }
+	/// <summary>Heats events: this driver's heat and how many heats there are (0 when not a heats event).</summary>
+	public int Heat { get; set; }
+	public int HeatCount { get; set; }
+	/// <summary>Where the driver's clock starts (a station's name), or null: at GO.</summary>
+	public string? ClockStartsAt { get; set; }
+	/// <summary>How runs end (<see cref="EventClock"/>): the finish gate, race control's Finish button or the driver's own.</summary>
+	public string FinishBy { get; set; } = EventClock.EndGate;
 	/// <summary>This driver is marked ready (or past it): their Rally Cards deck is locked until the event is over.</summary>
 	public bool Ready { get; set; }
 	/// <summary>The Rally Cards deck this driver said they use (its name only).</summary>
@@ -681,6 +725,14 @@ public sealed class DriverCheck
 /// <summary>A driver's own run, from the server: every checkpoint it has timed them through. Retained on racer/&lt;uuid&gt;/run.</summary>
 public sealed class RacerRun
 {
+	/// <summary>When this driver's clock started (GO, or their pass of the clock-start station); null while waiting for that pass.</summary>
+	public DateTime? ClockStartUtc { get; set; }
+	/// <summary>The station whose pass starts the clock (null: GO).</summary>
+	public string? ClockStartsAt { get; set; }
+	/// <summary>How the run ends (<see cref="EventClock"/>).</summary>
+	public string FinishBy { get; set; } = EventClock.EndGate;
+	/// <summary>Heats events: the driver's heat (0 otherwise).</summary>
+	public int Heat { get; set; }
 	public string EventName { get; set; } = "";
 	public string GroupId { get; set; } = "";
 	public string Phase { get; set; } = "";

@@ -70,6 +70,21 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
   list.
 
+### Events: heats, the clock, and run videos
+- **Heats** (new start format): put drivers in heats in the event editor; a heat starts together, then the next heat a
+  gap later (with STANDBY). Change heats and Save at any time before the start - same key; drivers see their heat and
+  start time in their app straight away.
+- **When the clock starts:** at 3·2·1 GO, or when each driver passes a checkpoint you pick (GO is still called; their
+  time starts at that checkpoint).
+- **How a run ends:** passing the finish, race control's **FINISH** button on the driver's line, or the driver's own
+  **FINISH** button (Race ▸ Event).
+- **Locked when ready:** from "I'm ready" until you turn ready off or your run is done, panels and their settings
+  can't be changed (Panels / HUD, Configure Screen Overlay, the ⚙ on panels, the route overlay key).
+- **Video of your run:** drivers can paste a link (an unlisted YouTube link is fine) under Race ▸ Event once the event
+  has started, even after it's over. Event staff are told, and it shows on the driver's line in Race Control.
+- **Ctrl+Shift+F8** now hides or shows the route overlay (the route on the game). An event that doesn't allow the
+  overlay keeps it off.
+
 ### Examples to try
 - Co-Driver now comes with examples, put in on first start:
   - **Example · Shubin loop** (Routes): a 9-point ground loop just north of Shubin Mining Facility SCD-1 on Daymar.

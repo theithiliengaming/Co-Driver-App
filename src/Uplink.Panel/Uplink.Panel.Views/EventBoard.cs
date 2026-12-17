@@ -556,7 +556,7 @@ public sealed partial class EventDeskView
 			g.Children.Add(rule);
 			bool out_ = x.State is "Withdrawn" or "Dead" or "Stranded" or "DidNotStart";
 			IBrush rowInk = out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White;
-			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture), White, bold: true, size: 15.0), 0);
+			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture) + (e.Format == EventFormats.Heats ? " · H" + x.Heat.ToString(CultureInfo.InvariantCulture) : ""), White, bold: true, size: e.Format == EventFormats.Heats ? 12.0 : 15.0), 0);
 
 			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7.0, VerticalAlignment = VerticalAlignment.Center };
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Disconnected ? Accent : x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
@@ -589,6 +589,18 @@ public sealed partial class EventDeskView
 				if (x.Class != null) nameStack.Children.Add(new TextBlock { Text = "class " + x.Class, FontSize = 10.0, Foreground = Dim });
 			}
 			if (x.DeckName != null) nameStack.Children.Add(new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
+			if (x.VideoUrl is { } video)
+			{
+				// The driver sent a video of their run: click to open it.
+				TextBlock vid = new TextBlock { Text = "▶ video" + (x.VideoUtc is { } vt ? " · " + vt.ToLocalTime().ToString("MMM d HH:mm", CultureInfo.InvariantCulture) : ""), FontSize = 10.0, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+				ToolTip.SetTip(vid, video);
+				vid.PointerPressed += (object? _, Avalonia.Input.PointerPressedEventArgs _) =>
+				{
+					try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = video, UseShellExecute = true }); }
+					catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+				};
+				nameStack.Children.Add(vid);
+			}
 			who.Children.Add(nameStack);
 			Place(g, who, 1);
 			Place(g, TimedByCell(e, x), 2);
@@ -783,6 +795,15 @@ public sealed partial class EventDeskView
 	{
 		bool byHand = x.Disconnected || e.Mode == EventModes.Transponder;
 		bool raced = e.Phase is EventPhases.Started or EventPhases.Stopped or EventPhases.Finished;
+		if (!byHand && e.FinishBy == EventClock.EndStaff && x.State == "Racing" && e.Phase == EventPhases.Started)
+		{
+			// Runs ended by race control: a Finish button on the driver's line.
+			Button fin = new Button { Content = "FINISH", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(10.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
+			fin.Classes.Add("accent");
+			ToolTip.SetTip(fin, $"End {x.Name}'s run now: their time stops at this moment (checkpoints are still logged by their Co-Driver).");
+			fin.Click += async (object? _, RoutedEventArgs _) => await Confirm($"End {x.Name}'s run now?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = Math.Max(0, e.Stations.Count - 1) });
+			return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { Cell($"AUTO · {x.Gates}/{Math.Max(0, x.GateCount - 1)} CP", Dim, size: 10.0), fin } };
+		}
 		if (!byHand)
 		{
 			string text = x.Linked ? "AUTO LOGGED - CONNECTED" : "AUTO LOGGED - NOT LINKED YET";

@@ -1245,6 +1245,14 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	/// <summary>The linked transponder event from its ready check until it is over, or null.</summary>
 	public LinkedEvent? TransponderEvent => EventDesk?.Linked.FirstOrDefault(l => l.Mode == EventModes.Transponder && l.Phase is EventPhases.ReadyCheck or EventPhases.Started or EventPhases.Stopped);
 
+	/// <summary>
+	/// The event that locks the panels and their settings now (its name), or null: from "I'm ready" until ready is
+	/// turned off or this driver's run is done. Nothing on the game can be switched or moved in that time.
+	/// </summary>
+	public string? ConfigLockedBy =>
+		!IsConnected || Run?.State is "Finished" or "DidNotStart" or "Withdrawn" or "Dead" or "Stranded" ? null
+		: EventDesk?.Linked.FirstOrDefault(l => l.Ready && l.Phase is EventPhases.ReadyCheck or EventPhases.Started)?.EventName;
+
 	/// <summary>The linked event (any mode) from its ready check until it is over: its panel rules apply to this screen.</summary>
 	public LinkedEvent? EventInForce => !IsConnected ? null : EventDesk?.Linked.FirstOrDefault(l => l.Phase is EventPhases.ReadyCheck or EventPhases.Started or EventPhases.Stopped);
 

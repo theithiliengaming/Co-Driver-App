@@ -39,6 +39,11 @@ public sealed class EventEntry
 	public DateTime RegisteredUtc { get; set; }
 	/// <summary>1-based start position; null until the start list is set (registration order is used).</summary>
 	public int? StartOrder { get; set; }
+	/// <summary>Heats events: which heat (1, 2, ...).</summary>
+	public int Heat { get; set; } = 1;
+	/// <summary>The video of their run the driver sent (https link), and when.</summary>
+	public string? VideoUrl { get; set; }
+	public DateTime? VideoUtc { get; set; }
 	public bool Withdrawn { get; set; }
 	/// <summary>Time added by officials.</summary>
 	public long PenaltyMs { get; set; }
@@ -146,6 +151,12 @@ public sealed class RaceEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Panels this event switches off on drivers' screens (null: the defaults for its mode).</summary>
 	public List<string>? HiddenPanels { get; set; }
+	/// <summary>Heats: drivers start a heat at a time (each entry's <see cref="EventEntry.Heat"/>), a gap apart.</summary>
+	public bool HeatStart { get; set; }
+	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>
+	public int? ClockStartGate { get; set; }
+	/// <summary>How runs end (Uplink.Protocol.EventClock).</summary>
+	public string FinishBy { get; set; } = Uplink.Protocol.EventClock.EndGate;
 	/// <summary>Team events: the coordinator's rules (null for a solo event).</summary>
 	public Uplink.Protocol.TeamRules? TeamRules { get; set; }
 	public bool Transponder => Mode == Uplink.Protocol.EventModes.Transponder;

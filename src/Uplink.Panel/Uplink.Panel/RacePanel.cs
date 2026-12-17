@@ -102,17 +102,27 @@ public static class RacePanel
 			}
 			case "Running":
 			{
-				if (run.StartUtc is not { } s) return null;
+				if (run.StartUtc is not { } go) return null;
+				if (now < go) return new RacePanelView(name, "GET READY", "", RaceTone.Count);
+				// The clock starts at a checkpoint, not at GO: say GO, then where the clock starts.
+				if (run.ClockStartsAt != null && run.ClockStartUtc == null && run.State == "Racing")
+					return now - go < GoFor
+						? new RacePanelView(name, "GO", "your clock starts at " + run.ClockStartsAt, RaceTone.Go)
+						: new RacePanelView(name, Clock(0), "clock starts at " + run.ClockStartsAt, RaceTone.Running);
+				var s = run.ClockStartUtc ?? go;
 				var elapsed = now - s;
-				if (elapsed < TimeSpan.Zero) return new RacePanelView(name, "GET READY", "", RaceTone.Count);
-				if (elapsed < GoFor && run.Passed.Count == 0) return new RacePanelView(name, "GO", "stage clock running", RaceTone.Go);
+				if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+				if (now - go < GoFor && run.Passed.Count == 0) return new RacePanelView(name, "GO", "stage clock running", RaceTone.Go);
 				string clock = Clock((long)Math.Round(elapsed.TotalMilliseconds));
 				// Transponder events: the clock only - marshals time the stations, Co-Driver gives no course information.
 				if (run.Transponder) return new RacePanelView(name, clock, "transponder · self-navigated", RaceTone.Running);
 				int checkpoints = Math.Max(0, run.GateCount - 1);
 				if (last != null && now - last.AtUtc < ConfirmFor)
 					return new RacePanelView($"CP{last.Number}/{checkpoints} ✓ LOGGED · {Clock(last.SplitMs)}", clock, last.Name, RaceTone.Confirmed, true);
-				string next = run.Passed.Count < checkpoints ? $"next: CP{run.Passed.Count + 1} of {checkpoints}" : "next: FINISH";
+				string next = run.Passed.Count < checkpoints ? $"next: CP{run.Passed.Count + 1} of {checkpoints}"
+					: run.FinishBy == EventClock.EndRacer ? "press FINISH when you're done (Race ▸ Event)"
+					: run.FinishBy == EventClock.EndStaff ? "race control ends your run"
+					: "next: FINISH";
 				string done = last != null ? $"CP{last.Number} ✓ {Clock(last.SplitMs)} · " : "";
 				return new RacePanelView(name, clock, done + next, RaceTone.Running);
 			}

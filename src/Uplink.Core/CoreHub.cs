@@ -540,6 +540,8 @@ public sealed partial class CoreHub
 		var racer = _racers.Find(uuid);
 		var state = race.States.TryGetValue(uuid, out var s) ? s : RacerRaceState.DidNotStart;
 		var splits = race.Splits.GetValueOrDefault(uuid) ?? [];
+		// The clock: GO, or their pass of the clock-start station.
+		var clock = race.ClockStartGate != null ? race.ClockStartOf(uuid) ?? start : start;
 		return new RaceEntry
 		{
 			Uuid = uuid,
@@ -554,8 +556,8 @@ public sealed partial class CoreHub
 				_ => state.ToString()
 			},
 			StartUtc = race.StartsUtc,
-			ElapsedMs = state == RacerRaceState.Finished && splits.Count > 0 ? (long)(splits[^1] - start).TotalMilliseconds + penaltyMs : null,
-			SplitsMs = splits.Select(x => (long)(x - start).TotalMilliseconds).ToList(),
+			ElapsedMs = state == RacerRaceState.Finished && splits.Count > 0 ? (long)(splits[^1] - clock).TotalMilliseconds + penaltyMs : null,
+			SplitsMs = splits.Select(x => Math.Max(0, (long)(x - clock).TotalMilliseconds)).ToList(),
 			PenaltyMs = penaltyMs,
 			PenaltyReason = penaltyReason
 		};
@@ -697,7 +699,27 @@ public sealed partial class CoreHub
 		lobby.Slots.Clear();
 
 		var raceId = $"{ev.Id}-{Now:yyyyMMdd}";
-		if (ev.Type == EventType.Staggered)
+		if (ev.HeatStart)
+		{
+			// Heats: one race group per heat, in heat order; each heat starts together, the next a gap later.
+			int order = 0;
+			foreach (var heat in startList.GroupBy(e => Math.Max(1, e.Heat)).OrderBy(g => g.Key))
+			{
+				var drivers = heat.ToList();
+				order++;
+				var slot = new StartSlot
+				{
+					Uuid = drivers[0].Uuid,
+					GroupId = $"{lobby.Id}-h{heat.Key:00}",
+					Order = order,
+					Members = drivers.Skip(1).Select(d => d.Uuid).Concat(drivers.SelectMany(d => d.Seats.Select(t => t.Uuid))).ToList()
+				};
+				lobby.Slots.Add(slot);
+				RaceOf(slot.GroupId, lobby.Id).Prepare(drivers.Select(d => d.Uuid), $"{ev.Name} · heat {heat.Key}", map, Now, readyAnyTime: true, raceId: raceId);
+			}
+			for (var i = 0; i < startList.Count; i++) startList[i].StartOrder = i + 1;
+		}
+		else if (ev.Type == EventType.Staggered)
 		{
 			for (var i = 0; i < startList.Count; i++)
 			{
@@ -711,6 +733,13 @@ public sealed partial class CoreHub
 		{
 			for (var i = 0; i < startList.Count; i++) startList[i].StartOrder = i + 1;
 			RaceOf(lobby.Id, lobby.Id).Prepare(startList.Select(e => e.Uuid), ev.Name, map, Now, readyAnyTime: true, raceId: raceId);
+		}
+		// When each driver's clock starts, and how runs end: the event's settings, on every race group.
+		foreach (var group in lobby.Groups())
+		{
+			var r = RaceOf(group, lobby.Id);
+			r.ClockStartGate = ev.ClockStartGate is int k && k < r.Gates.Count - 1 ? k : null;
+			r.FinishBy = ev.Transponder ? EventClock.EndGate : ev.FinishBy;
 		}
 		foreach (var who in wasReady.Where(u => startList.Any(e => e.Uuid == u)))
 		{

@@ -96,6 +96,7 @@ public sealed class AppShell : UserControl
 		_shell = shell;
 		_desk = desk;
 		PanelSettingsUi.Builder = PanelSettingsFor;
+		PanelSettingsUi.LockedBy = () => _shell.Core.ConfigLockedBy;
 		PanelSettingsUi.OpenMain = id =>
 		{
 			_window.Show();
@@ -478,7 +479,11 @@ public sealed class AppShell : UserControl
 
 		Button configure = new Button { Content = "Configure Screen Overlay…", Padding = new Thickness(14.0, 6.0) };
 		configure.Classes.Add("accent");
-		configure.Click += (object? _, RoutedEventArgs _) => OverlayLayoutWindow.Open(configure, _shell);
+		configure.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (_shell.Core.ConfigLockedBy is { } ev) return;
+			OverlayLayoutWindow.Open(configure, _shell);
+		};
 
 		Border panels = RouteBarLook.Panel();
 		panels.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
@@ -516,9 +521,28 @@ public sealed class AppShell : UserControl
 		lockNote.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints, or transponder events). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
 
+		// Ready for an event: the panels and their settings are locked until ready is off or the run is done.
+		Border readyLock = RouteBarLook.Panel(Orange, 12.0);
+		readyLock.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		TextBlock readyLockText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0, FontWeight = FontWeight.SemiBold };
+		readyLock.Child = readyLockText;
 		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, gears, navTo, heading, trip, rally, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
-		StackPanel all = new StackPanel { Children = { top, view } };
+		StackPanel settingsPart = new StackPanel { Children = { top, view } };
+		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
+		void PaintLock()
+		{
+			string? by = _shell.Core.ConfigLockedBy;
+			readyLock.IsVisible = by != null;
+			readyLockText.Text = by == null ? "" : $"LOCKED - you're ready for {by}. Panels and their settings can't be changed until you turn ready off or your run is done.";
+			settingsPart.IsEnabled = by == null;
+			configure.IsEnabled = by == null;
+		}
+		PaintLock();
+		DispatcherTimer lockTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+		lockTick.Tick += (object? _, EventArgs _) => PaintLock();
+		all.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Start();
+		all.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Stop();
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status.", scroller, scroll: false, headerRight: configure);
 	}

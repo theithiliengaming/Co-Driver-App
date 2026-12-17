@@ -1543,8 +1543,14 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			{
 				if (by == 0)
 				{
-					Routes.SetBarShown(!Routes.BarShown);
-					Hud.Acted = Routes.BarShown ? "route bar on" : "route bar off";
+					// Hide or show the route overlay (the route on the game). An event that doesn't allow it keeps it off.
+					if (Core.PanelBlockedBy("overlay") is { } ev) { Hud.Acted = "the route overlay is off for " + ev; return; }
+					if (Core.ConfigLockedBy is { } readyFor) { Hud.Acted = "locked while you're ready for " + readyFor; return; }
+					if (Routes.Active is not { } overlay) { Hud.Acted = "no route on the game - pick one in Routes ▸ While driving"; return; }
+					overlay.Shown = !overlay.Shown;
+					Routes.Save(overlay, out string _);
+					Routes.RebuildActive();
+					Hud.Acted = overlay.Shown ? "route overlay on" : "route overlay hidden";
 				}
 				else
 				{
