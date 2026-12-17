@@ -144,20 +144,30 @@ public static class RaceModesPage
 		}
 
 		ComboBox route = new ComboBox { MinWidth = 300.0, PlaceholderText = "no route" };
+		bool filling = false;
 		void FillRoutes()
 		{
-			route.Items.Clear();
-			route.Items.Add(new ComboBoxItem { Content = "No route", Tag = null });
-			foreach (RouteLayer r in shell.Routes.All) route.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.ForMapName}  ·  {r.Points.Count} points", Tag = r.Id });
-			int at = shell.Routes.ActiveId is { } id ? shell.Routes.All.ToList().FindIndex(r => r.Id == id) + 1 : 0;
-			route.SelectedIndex = Math.Max(0, at);
+			filling = true;
+			try
+			{
+				route.Items.Clear();
+				route.Items.Add(new ComboBoxItem { Content = "No route", Tag = null });
+				foreach (RouteLayer r in shell.Routes.All) route.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.ForMapName}  ·  {r.Points.Count} points", Tag = r.Id });
+				int at = shell.Routes.ActiveId is { } id ? shell.Routes.All.ToList().FindIndex(r => r.Id == id) + 1 : 0;
+				route.SelectedIndex = Math.Max(0, at);
+			}
+			finally { filling = false; }
 		}
-		FillRoutes();
 		route.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
+			if (filling) return;
 			Guid? chosen = (route.SelectedItem as ComboBoxItem)?.Tag as Guid?;
 			if (chosen != shell.Routes.ActiveId) shell.Routes.SetActive(chosen);
 		};
+		// Routes made, imported, renamed or deleted on the Routes page show here at once (and whenever the tab is opened).
+		void OnRoutes() => Dispatcher.UIThread.Post(() => { if (!route.IsDropDownOpen) FillRoutes(); });
+		route.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { shell.Routes.Changed += OnRoutes; FillRoutes(); };
+		route.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => shell.Routes.Changed -= OnRoutes;
 		Button open = new Button { Content = "My Routes…" };
 		open.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("routes", "myroutes");
 		StackPanel routeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { route, open } };

@@ -890,6 +890,12 @@ public class App : Application
 
 	public override void OnFrameworkInitializationCompleted()
 	{
+		// A fault in a window's code is written to crash.log and the app carries on, rather than closing mid-race.
+		Dispatcher.UIThread.UnhandledException += (object? _, DispatcherUnhandledExceptionEventArgs e) =>
+		{
+			CrashLog.Write("ui", e.Exception);
+			e.Handled = true;
+		};
 		Action<HudFound> whenFound;
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime classicDesktopStyleApplicationLifetime)
 		{

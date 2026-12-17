@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -941,6 +942,23 @@ public static class RoutesPreview
 		store.SetAutoSave(false);
 		layer.Points[5].Name = "Hard left at the ridge (edited)";
 		store.Edited(layer, out string _);
+		// A second route, so CI can click from one to the other (the v1.1.1 crash).
+		RouteLayer second = store.Create("Shubin sprint", track?.Id, track?.Name ?? "Daymar", "OOC_Stanton_2b_Daymar");
+		second.Points.Add(new RoutePoint { Id = second.NewPointId(), Name = "Start", Icon = "start", X = 126, Y = -149, Z = 221, MarkedUtc = DateTime.UtcNow });
+		second.Points.Add(new RoutePoint { Id = second.NewPointId(), Name = "Finish", Icon = "finish", X = 127, Y = -150, Z = 222, MarkedUtc = DateTime.UtcNow });
+		store.Save(second, out string _);
+		if (Environment.GetCommandLineArgs().Contains("--select-route"))
+		{
+			int clicks = 0;
+			DispatcherTimer click = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.0) };
+			click.Tick += (object? _, EventArgs _) =>
+			{
+				// Click the other route in the list, back and forth, as a racer would.
+				RoutesView.LastMade?.SelectForTest(clicks % 2 == 0 ? 1 : 0);
+				if (++clicks >= 4) click.Stop();
+			};
+			click.Start();
+		}
 		RoutesWindow window = new RoutesWindow(new RoutesViewModel(store, () => track, () => null, (string _) =>
 		{
 		}));

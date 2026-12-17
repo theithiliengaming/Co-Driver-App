@@ -92,6 +92,8 @@ public sealed class RallyCardsWindow : Window
 			if (reload || _deck?.Id != s.DeckId) _deck = RallyDeckStore.Find(s.DeckId);
 			Width = s.WindowSize;
 			Height = s.WindowSize + 26.0 + 7.0;
+			// Moved from Configure Screen Overlay (or settings): go there.
+			if (s.WindowX is { } x && s.WindowY is { } y && (Position.X != x || Position.Y != y)) Position = new PixelPoint(x, y);
 			Opacity = s.Opacity;
 			int count = _deck?.Cards.Count ?? 0;
 			int at = Math.Clamp(s.Card, 0, Math.Max(0, count - 1));

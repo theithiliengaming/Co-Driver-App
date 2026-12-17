@@ -82,7 +82,7 @@ public sealed class OverlayLayoutWindow : Window
 		_frame.Child = _canvas;
 		_frame.SizeChanged += (object? _, SizeChangedEventArgs _) => Draw();
 
-		Button apply = new Button { Content = "Apply to the game", Padding = new Thickness(16.0, 6.0) };
+		Button apply = new Button { Content = "Update Screen", Padding = new Thickness(16.0, 6.0) };
 		apply.Classes.Add("accent");
 		apply.Click += (object? _, RoutedEventArgs _) => Apply();
 		Button revert = new Button { Content = "Undo changes" };
@@ -317,7 +317,7 @@ public sealed class OverlayLayoutWindow : Window
 			string joinedTo = SnapAndJoin(it);
 			Draw();
 			Say(joinedTo.Length > 0 ? $"{it.Panel.Name} snapped to {joinedTo} and joined it - they move together now. Hover the joint for ✂ Split."
-				: resize ? $"{it.Panel.Name}: {it.Scale * 100:0}% ({it.W:0} × {it.H:0} px)." : $"{it.Panel.Name} moved. Press Apply to put it there on the game.");
+				: resize ? $"{it.Panel.Name}: {it.Scale * 100:0}% ({it.W:0} × {it.H:0} px)." : $"{it.Panel.Name} moved. Press Update Screen to put it there on the game.");
 		};
 	}
 
@@ -400,8 +400,8 @@ public sealed class OverlayLayoutWindow : Window
 			_selected.Children.Add(new TextBlock { Text = it.Panel.Name, FontSize = 15.0, FontWeight = FontWeight.Bold });
 			_selected.Children.Add(new TextBlock { Text = it.Panel.What, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
 			if (it.Panel.Problem() is { } problem) _selected.Children.Add(new TextBlock { Text = "⚠ " + problem, FontSize = 12.0, Foreground = Warn, TextWrapping = TextWrapping.Wrap });
-			Slider size = new Slider { Minimum = it.Panel.MinScale * 100, Maximum = it.Panel.MaxScale * 100, Value = it.Scale * 100, Width = 200 };
-			TextBlock sizeText = new TextBlock { Text = $"{it.Scale * 100:0}%", VerticalAlignment = VerticalAlignment.Center, Width = 50 };
+			Slider size = new Slider { Minimum = it.Panel.MinScale * 100, Maximum = it.Panel.MaxScale * 100, Value = it.Scale * 100, HorizontalAlignment = HorizontalAlignment.Stretch };
+			TextBlock sizeText = new TextBlock { Text = $"{it.Scale * 100:0}%", VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, Width = 46 };
 			size.PropertyChanged += (object? _, AvaloniaPropertyChangedEventArgs e) =>
 			{
 				if (e.Property != RangeBase.ValueProperty) return;
@@ -412,7 +412,14 @@ public sealed class OverlayLayoutWindow : Window
 				sizeText.Text = $"{it.Scale * 100:0}%";
 				Place();
 			};
-			_selected.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Size", VerticalAlignment = VerticalAlignment.Center, Width = 40 }, size, sizeText } });
+			// Label, slider, value: the slider takes what's left, so the % always stays inside the panel.
+			Grid sizeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("40,*,Auto") };
+			sizeRow.Children.Add(new TextBlock { Text = "Size", VerticalAlignment = VerticalAlignment.Center });
+			Grid.SetColumn(size, 1);
+			sizeRow.Children.Add(size);
+			Grid.SetColumn(sizeText, 2);
+			sizeRow.Children.Add(sizeText);
+			_selected.Children.Add(sizeRow);
 			var joinedWith = _joins.Where(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id).Select(j => j.Item1 == it.Panel.Id ? j.Item2 : j.Item1).Where(_items.ContainsKey).Select(id => _items[id].Panel.Name).ToList();
 			if (joinedWith.Count > 0) _selected.Children.Add(new TextBlock { Text = "Joined with " + string.Join(", ", joinedWith), FontSize = 12.0, Foreground = Accent, TextWrapping = TextWrapping.Wrap });
 			WrapPanel acts = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -461,7 +468,7 @@ public sealed class OverlayLayoutWindow : Window
 				Clamp(item);
 				_pick = item.Panel.Id;
 				Draw();
-				Say($"{item.Panel.Name} added - drag it where you want it, then Apply.");
+				Say($"{item.Panel.Name} added - drag it where you want it, then Update Screen.");
 			};
 			Grid.SetColumn(b, 1);
 			row.Children.Add(b);
