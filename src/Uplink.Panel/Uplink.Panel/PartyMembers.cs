@@ -7,6 +7,9 @@ using Uplink.Protocol;
 namespace Uplink.Panel;
 
 /// <summary>How a party member is drawn on this screen: their colour (yours for them, else theirs), role and name.</summary>
+/// <summary>A party member's position now, on a planet or moon (local kilometres, like route points).</summary>
+public sealed record PartySpot(string Uuid, string Name, string Container, double X, double Y, double Z);
+
 public sealed record PartyLook(string Uuid, string Name, string Colour, string? Role, bool IsHost);
 
 /// <summary>
@@ -56,6 +59,26 @@ public sealed class PartyMembers
 		{
 			return _latest.TryGetValue(uuid, out PositionUpdate? u) ? ProtocolTime.FromMicros(u.TUtcMicros) : null;
 		}
+	}
+
+	/// <summary>Where each party member is now (fresh positions only, never yourself): to add their spot to a route.</summary>
+	public IReadOnlyList<PartySpot> Spots(DateTime nowUtc, string selfUuid, PartyState? party, Func<string?, string?> classificationOf)
+	{
+		List<PartySpot> list = new List<PartySpot>();
+		if (party == null || !party.InParty) return list;
+		Dictionary<string, PartyMemberInfo> members = party.Members.ToDictionary((PartyMemberInfo m) => m.Uuid, StringComparer.OrdinalIgnoreCase);
+		long fresh = ProtocolTime.ToMicros(nowUtc - TimeSpan.FromSeconds(30));
+		lock (_gate)
+		{
+			foreach (PositionUpdate u in _latest.Values)
+			{
+				if (u.TUtcMicros < fresh || string.Equals(u.Uuid, selfUuid, StringComparison.OrdinalIgnoreCase) || u.Set != CoordinateSet.Local || !members.TryGetValue(u.Uuid, out PartyMemberInfo? m)) continue;
+				string? container = classificationOf(u.Container) ?? u.Container;
+				if (string.IsNullOrEmpty(container)) continue;
+				list.Add(new PartySpot(u.Uuid, m.Name, container, u.X, u.Y, u.Z));
+			}
+		}
+		return list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
 	}
 
 	/// <summary>The party's members with a fresh position, as targets; never yourself, never someone who left.</summary>

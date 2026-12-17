@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using Uplink.Contracts;
@@ -123,6 +124,126 @@ public sealed class RoutesViewModel
 	}
 
 	/// <summary>Adds the current position to <paramref name="layer"/>. Returns what happened, for the status line.</summary>
+	/// <summary>Where your party members are now (set by the shell; empty when you're not in a party).</summary>
+	public Func<IReadOnlyList<PartySpot>> PartySpots { get; set; } = () => Array.Empty<PartySpot>();
+
+	/// <summary>Adds a party member's spot to a route, like the mark key does for yours.</summary>
+	public string AddSpot(RouteLayer layer, PartySpot spot, string? name)
+	{
+		if (layer.Points.Count >= RouteLayer.MaxPoints) return $"a route holds at most {RouteLayer.MaxPoints} points";
+		if (layer.Container.Length > 0 && !string.Equals(layer.Container, spot.Container, StringComparison.Ordinal))
+			return $"this route is on {layer.Container}; {spot.Name} is on {spot.Container}";
+		layer.Container = spot.Container;
+		RoutePoint point = new RoutePoint
+		{
+			Id = layer.NewPointId(),
+			Name = RouteLayer.Trimmed(string.IsNullOrWhiteSpace(name) ? spot.Name + "'s spot" : name.Trim()),
+			Icon = "flag",
+			X = spot.X,
+			Y = spot.Y,
+			Z = spot.Z,
+			MarkedUtc = DateTime.UtcNow
+		};
+		layer.Points.Add(point);
+		Store.PlaceMarked(layer, point);
+		if (!Store.Save(layer, out string? problem))
+		{
+			layer.Remove(point.Id);
+			return problem ?? "could not save the route";
+		}
+		return $"added {point.Name} to {layer.Name}";
+	}
+
+	/// <summary>
+	/// A new route made of this route's points followed by the others' (in that order), with their names, notes, icons,
+	/// colours and ties. Points on another moon or planet than the first are left out.
+	/// </summary>
+	public (RouteLayer? Made, string Message) Merge(RouteLayer first, IReadOnlyList<RouteLayer> others, string name)
+	{
+		RouteLayer made = Store.Create(RouteLayer.Trimmed(string.IsNullOrWhiteSpace(name) ? first.Name + " (merged)" : name), first.ForMapId, first.ForMapName, first.Container);
+		made.ObstaclesAreWaypoints = first.ObstaclesAreWaypoints;
+		int skipped = 0, added = 0;
+		foreach (RouteLayer from in new[] { first }.Concat(others))
+		{
+			if (made.Container.Length > 0 && from.Container.Length > 0 && !string.Equals(made.Container, from.Container, StringComparison.Ordinal))
+			{
+				skipped += from.Points.Count;
+				continue;
+			}
+			if (made.Container.Length == 0) made.Container = from.Container;
+			Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.Ordinal);
+			List<RoutePoint> copies = new List<RoutePoint>();
+			foreach (RoutePoint p in from.Points)
+			{
+				if (made.Points.Count + copies.Count >= RouteLayer.MaxPoints) { skipped++; continue; }
+				RoutePoint c = p.Clone();
+				c.Id = made.NewPointId();
+				ids[p.Id] = c.Id;
+				copies.Add(c);
+				made.Points.Add(c);
+			}
+			foreach (RoutePoint c in copies)
+			{
+				c.TieFrom = ids.GetValueOrDefault(c.TieFrom, "");
+				c.TieTo = ids.GetValueOrDefault(c.TieTo, "");
+			}
+			added += copies.Count;
+		}
+		if (!Store.Save(made, out string? problem)) return (null, problem ?? "could not save the merged route");
+		return (made, $"'{made.Name}' made from {1 + others.Count} routes: {added} points" + (skipped > 0 ? $" ({skipped} on another moon or planet, or over {RouteLayer.MaxPoints}, left out)" : "") + ". Reorder and edit them below.");
+	}
+
+	/// <summary>
+	/// Copies the picked points of another route onto the end of this one (in the other route's order). Ties between
+	/// copied points come along; ties to points left behind are dropped. Points on another moon or planet are skipped.
+	/// </summary>
+	public string CopyPoints(RouteLayer into, RouteLayer from, IReadOnlyList<RoutePoint> picked)
+	{
+		if (into.Container.Length > 0 && from.Container.Length > 0 && !string.Equals(into.Container, from.Container, StringComparison.Ordinal))
+			return $"'{from.Name}' is on another moon or planet - nothing copied";
+		if (into.Container.Length == 0) into.Container = from.Container;
+		Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.Ordinal);
+		List<RoutePoint> copies = new List<RoutePoint>();
+		int skipped = 0;
+		HashSet<string> wanted = new HashSet<string>(picked.Select(p => p.Id), StringComparer.Ordinal);
+		foreach (RoutePoint p in from.Points.Where(p => wanted.Contains(p.Id)))
+		{
+			if (into.Points.Count >= RouteLayer.MaxPoints) { skipped++; continue; }
+			RoutePoint c = p.Clone();
+			c.Id = into.NewPointId();
+			ids[p.Id] = c.Id;
+			copies.Add(c);
+			into.Points.Add(c);
+		}
+		foreach (RoutePoint c in copies)
+		{
+			c.TieFrom = ids.GetValueOrDefault(c.TieFrom, "");
+			c.TieTo = ids.GetValueOrDefault(c.TieTo, "");
+		}
+		Save(into);
+		return $"copied {copies.Count} point{(copies.Count == 1 ? "" : "s")} from '{from.Name}' to the end of '{into.Name}'" + (skipped > 0 ? $" ({skipped} over the {RouteLayer.MaxPoints}-point limit left out)" : "");
+	}
+
+	/// <summary>A stand-alone route (not saved here) holding just the picked points, for exporting.</summary>
+	public static RouteLayer Subset(RouteLayer from, IReadOnlyList<RoutePoint> picked, string name)
+	{
+		RouteLayer part = new RouteLayer
+		{
+			Name = RouteLayer.Trimmed(string.IsNullOrWhiteSpace(name) ? from.Name + " (part)" : name),
+			ForMapId = from.ForMapId, ForMapName = from.ForMapName, Container = from.Container,
+			ObstaclesAreWaypoints = from.ObstaclesAreWaypoints
+		};
+		HashSet<string> kept = new HashSet<string>(picked.Select(p => p.Id), StringComparer.Ordinal);
+		foreach (RoutePoint p in from.Points.Where(p => kept.Contains(p.Id)))
+		{
+			RoutePoint c = p.Clone();
+			if (!kept.Contains(c.TieFrom)) c.TieFrom = "";
+			if (!kept.Contains(c.TieTo)) c.TieTo = "";
+			part.Points.Add(c);
+		}
+		return part;
+	}
+
 	public string MarkInto(RouteLayer layer, string? name)
 	{
 		if (!layer.TryMark(_latest(), name, out RoutePoint point, out string problem))
@@ -131,6 +252,7 @@ public sealed class RoutesViewModel
 		}
 		// Where it goes: at the end, unless My Routes ▸ "New points go" picked a place in the list.
 		string? after = Store.InsertAfter(layer.Id);
+		Store.StyleLikeLast(layer, point);
 		Store.PlaceMarked(layer, point);
 		if (!Store.Save(layer, out string saveProblem))
 		{

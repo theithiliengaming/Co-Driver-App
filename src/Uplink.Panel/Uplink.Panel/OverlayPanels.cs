@@ -84,7 +84,7 @@ public sealed class OverlayPanel
 	/// <summary>Its width and height in pixels at scale 1.</summary>
 	public required Func<(double W, double H)> BaseSize { get; init; }
 	/// <summary>What it needs to show anything, or null when it has it all.</summary>
-	public required Func<string?> Problem { get; init; }
+	public required Func<string?> Problem { get; set; }
 	/// <summary>False for the full-screen marker overlay: it is on or off, but not placed.</summary>
 	public bool Placeable { get; init; } = true;
 }
@@ -238,6 +238,30 @@ public static class OverlayPanels
 				: NoReader())
 		});
 
+		// The route bar's three sections, each on or off by itself (they sit in the route bar, so they move with it).
+		foreach (var (id, name, what, get, set) in new (string, string, string, Func<bool>, Action<bool>)[]
+		{
+			("position", "Route bar · Position", "Your place: P1 of 1 on your own, against a saved run, in a party race or an event", () => routes.PlaceShown, on => routes.SetPlace(on)),
+			("notes", "Route bar · Notes", "The next point's note, in large type, from 1.5 km out", () => routes.NotesShown, on => routes.SetNotes(on)),
+			("turn", "Route bar · Turn card", "The next point's turn card: direction and distance", () => routes.TurnShown, on => routes.SetTurn(on))
+		})
+		{
+			list.Add(new OverlayPanel
+			{
+				Id = id,
+				Name = name,
+				What = what,
+				GetShown = get,
+				SetShown = set,
+				BaseSize = () => (0, 0),
+				GetScale = () => 1.0,
+				GetRect = () => new OverlayRect(0, 0, 0, 0),
+				Place = (_, _, _) => { },
+				Placeable = false,
+				Problem = () => !routes.BarShown ? "The route bar is off - switch Route bar on" : NoGame() ?? (id != "position" && routes.Active == null ? "No route chosen - pick one under Race ▸ Navigate" : null)
+			});
+		}
+
 		list.Add(new OverlayPanel
 		{
 			Id = "navmap",
@@ -324,6 +348,32 @@ public static class OverlayPanels
 			}
 		});
 
+		list.Add(new OverlayPanel
+		{
+			Id = "tripmeter",
+			Name = "Trip meter",
+			What = "Trip A and Trip B: distance driven, each reset to 0 when you like (allowed in blind and transponder events)",
+			GetShown = () => TripMeterSettings.Current.Shown,
+			SetShown = on => TripMeterSettings.Set(TripMeterSettings.Current with { Shown = on }),
+			BaseSize = () => (Views.TripMeterWindow.BaseW, Views.TripMeterWindow.BaseH),
+			GetScale = () => TripMeterSettings.Current.Scale,
+			MinScale = 0.6,
+			MaxScale = 3.0,
+			GetRect = () =>
+			{
+				var t = TripMeterSettings.Current;
+				var size = SizeOf("tripmeter", t.Scale, (Views.TripMeterWindow.BaseW, Views.TripMeterWindow.BaseH));
+				return new OverlayRect((t.WindowX ?? (int)(game.X + 40)) - game.X, (t.WindowY ?? (int)(game.Y + game.H - 200)) - game.Y, size.W, size.H);
+			},
+			Place = (left, top, scale) => TripMeterSettings.Set(TripMeterSettings.Current with
+			{
+				Scale = Math.Round(Math.Clamp(scale, 0.6, 3.0), 2),
+				WindowX = (int)Math.Round(game.X + left),
+				WindowY = (int)Math.Round(game.Y + top)
+			}),
+			Problem = () => NoGame() ?? NoReader()
+		});
+
 		list.Add(GroupPanel(shell, "party", "Party status", "Your party: who's online, roles, distance, and party race standings",
 			() => GroupPanelsSettings.Current.Party, p => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = p }), game,
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
@@ -334,8 +384,31 @@ public static class OverlayPanels
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
 				: (shell.Core.EventDesk?.Teams.Count ?? 0) == 0 ? "You're not in a team - make or join one under Teams & Party" : null));
 
+		// No panel may sit over the debug text Co-Driver reads: it would hide the numbers from the reader.
+		foreach (OverlayPanel p in list.Where(p => p.Placeable))
+		{
+			Func<string?> own = p.Problem;
+			OverlayPanel panel = p;
+			p.Problem = () => own() ?? (panel.GetShown() && CaptureZone(shell, game.W) is { } zone && Overlaps(panel.GetRect(), zone)
+				? "It covers the debug text Co-Driver reads - move it (Configure Screen Overlay keeps panels off it)" : null);
+		}
 		return list;
 	}
+
+	/// <summary>
+	/// Where the game's debug text (r_DisplayInfo) is read, relative to the game window, with a small margin - or null if
+	/// it hasn't been found yet. Panels must stay off it.
+	/// </summary>
+	public static OverlayRect? CaptureZone(ShellViewModel shell, double gameW)
+	{
+		var s = shell.CurrentSettings;
+		if (s.CaptureWidth <= 0 || s.CaptureHeight <= 0) return null;
+		const double margin = 8.0;
+		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, s.CaptureHeight + 2 * margin);
+	}
+
+	public static bool Overlaps(OverlayRect a, OverlayRect b) =>
+		a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
 
 	private static OverlayPanel GroupPanel(ShellViewModel shell, string id, string name, string what, Func<GroupPanelPlace> get, Action<GroupPanelPlace> set,
 		(double X, double Y, double W, double H, bool Found) game, Func<string?> problem) => new()

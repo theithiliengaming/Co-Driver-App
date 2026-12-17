@@ -9,6 +9,72 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.1.2
 
+### Race against a saved run (Practice)
+- Every practice race is recorded. **Save run** keeps it (in `runs/ghosts`, a file you can share).
+- **Race against:** pick a saved run (or **Load file…**). Its **^** marker drives along with your clock on the game and
+  the Nav Map, the route bar's **Position** shows P1 or P2 with the gap, and each checkpoint you both pass is paired
+  (^ saved time, your time, ±) on the Practice tab and the race panel. Checkpoints are your route's waypoints.
+- The **race panel** shows your practice clock in Practice too.
+
+### Party and Lobby
+- **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
+- Picking a colour no longer loses the name you typed.
+
+### Routes
+- **Add their spot:** add where a party member is right now to your route (Add points).
+- **Refresh on game** (Route tools): shows your latest edits on the game straight away.
+- **Merge…** (Route tools): makes a new route from this one and others you tick, in order, with names, notes, icons
+  and colours, ready to reorder and edit.
+- Notes save as you type (after a short pause) and show on the route bar without leaving the box; clicking elsewhere no
+  longer loses what you typed.
+- **While driving** brightness settings lined up in two columns.
+- **New points copy the last one:** a newly marked point takes the icon and colour of the point you marked last (the
+  first point is still a blue waypoint). On by default; turn it off in **Settings ▸ Routes**.
+- **Copy points from…** (Route tools): pick another route, tick the points you want, and they're added to the end of the
+  route in the editor.
+- **Export points…** (Route tools): tick some points and save just those as a route file to share.
+- **Move to after…** lists just the point names (no list numbers, which got confusing when names are numbers).
+- **Which route is on the game** is chosen at the top of While driving: **the route in the editor** (so you see it on
+  the game as you build it), **a route from my list**, or none. It replaces "Use as my overlay layer" and "Show this
+  layer"; While driving's settings are for that route.
+- The points list is now the **Current route editor**; **New route**, **New route from places** and **Record a route**
+  moved into **Route tools** (My Routes keeps Import).
+
+### Panels
+- The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
+  every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
+- **Trip meter** (new panel): Trip A and Trip B count the distance you drive, like a rally car's trip computer. Reset
+  each to 0 from Panels / HUD ▸ Trip meter, with its own keys, or right-click it on the game. It shows no route or race
+  data, so it stays on in blind and transponder events.
+- **Settings match the overlay editor:** moving or sizing a panel in Configure Screen Overlay now updates the numbers in
+  Panels / HUD (Nav Map place, padding and size; route bar; Rally Cards size).
+- **Nav Map opacity** (Panels / HUD ▸ Nav Map), 20-100%.
+- **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
+  red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
+  list.
+
+### Saved runs
+- **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
+  times decide it - a quick way to test which route is faster.
+- **Activity ▸ Saved runs:** every run you saved plus run files friends share with you. **Import run…** (several at
+  once), **Race it in Practice**, or delete. Practice's **Import run…** puts files here too.
+
+### Rally Cards
+- **Drag a card** in the strip to reorder the deck.
+- **Save deck** and **Show on game** in the deck bar: pick any of your decks, edit, save, and put it on the game.
+- **Route marker icons** can go on cards too, so a card matches what you see on the route.
+- **See it before you place it:** the chosen icon follows the mouse, see-through, until you click.
+- **Turn and flip icons:** ⟲ / ⟳ turn by 45°, ⇋ and ⇵ flip (keys R, Shift+R and F). Works on the next icon or the selected one.
+- The Rally Cards window's on/off, size, opacity and keys moved to **Panels / HUD ▸ Rally Cards**.
+- Rally Cards still work in transponder events, unless the event turns them off.
+
+### Settings
+- **Settings ▸ My files:** choose where routes, Rally Card decks and saved runs are kept (beside the app by default).
+  Your files are copied to the new folder; nothing is overwritten or deleted. Exports still ask where to save.
+- **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test
+  it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server
+  login.
+
 ### Fixes
 - **Routes page:** clicking a different route in the list no longer closes Co-Driver.
 - **Crash log:** if something goes wrong in a window, Co-Driver writes it to `crash.log` beside the app and keeps running

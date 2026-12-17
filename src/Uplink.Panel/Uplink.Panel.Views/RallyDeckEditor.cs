@@ -44,6 +44,10 @@ public sealed class RallyDeckEditor : UserControl
 	private bool _bold = true;
 	private double _penWidth = 8.0;
 	private string _icon = RallyIcons.All[0].Id;
+	/// <summary>Turn and flips for the next icon placed (and the see-through preview).</summary>
+	private double _iconTurn;
+	private bool _iconFlipX;
+	private bool _iconFlipY;
 	private double _iconSize = 220.0;
 	private CardItem? _selected;
 	private Point? _dragFrom;
@@ -54,6 +58,7 @@ public sealed class RallyDeckEditor : UserControl
 	private readonly TextBox _name = new TextBox { Width = 220.0, Watermark = "Deck name" };
 	private readonly TextBox _for = new TextBox { Width = 220.0, Watermark = "For (track, route or event)" };
 	private readonly StackPanel _strip = new StackPanel { Spacing = 6.0 };
+	private int _cardDragFrom = -1;
 	private readonly RallyCardCanvas _canvas = new RallyCardCanvas { Grid = true };
 	private readonly Canvas _overlay = new Canvas();
 	private readonly TextBlock _status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
@@ -88,6 +93,19 @@ public sealed class RallyDeckEditor : UserControl
 		Button del = Btn("Delete…", async () => await DeleteDeck());
 		Button imp = Btn("Import…", async () => await ImportDeck());
 		Button exp = Btn("Export…", async () => await ExportDeck());
+		// Edit any of your decks (pick it above), save it, then show it on the game.
+		Button save = Btn("Save deck", () => { Commit(); if (_deck == null) return; RallyDeckStore.Save(_deck); Say($"'{_deck.Name}' saved ({_deck.Cards.Count} cards)."); });
+		Button use = Btn("Show on game", () =>
+		{
+			Commit();
+			if (_deck == null) return;
+			RallyDeckStore.Save(_deck);
+			RallyCardsSettings.Set(RallyCardsSettings.Current with { DeckId = _deck.Id, Card = Math.Clamp(_card, 0, Math.Max(0, _deck.Cards.Count - 1)), WindowShown = true });
+			_raceWindow.IsChecked = true;
+			Say($"'{_deck.Name}' is on the game now, at card {_card + 1}.");
+		});
+		use.Classes.Add("accent");
+		ToolTip.SetTip(use, "Saves this deck and shows it in the Rally Cards window on the game.");
 		_decks.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if ((_decks.SelectedItem as ComboBoxItem)?.Tag is string id && id != _deck?.Id) Open(RallyDeckStore.Find(id));
@@ -97,7 +115,7 @@ public sealed class RallyDeckEditor : UserControl
 		_raceWindow.IsChecked = RallyCardsSettings.Current.WindowShown;
 		_raceWindow.IsCheckedChanged += (object? _, RoutedEventArgs _) => _showRaceWindow(_raceWindow.IsChecked == true);
 		WrapPanel deckBar = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Control c in new Control[] { Label("DECK"), _decks, add, dup, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
+		foreach (Control c in new Control[] { Label("DECK"), _decks, save, use, add, dup, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
 		WrapPanel nameBar = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control c in new Control[] { _name, _for }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); nameBar.Children.Add(c); }
 
@@ -124,6 +142,7 @@ public sealed class RallyDeckEditor : UserControl
 		_overlay.Background = Brushes.Transparent;
 		_overlay.PointerPressed += OnPress;
 		_overlay.PointerMoved += OnMove;
+		_overlay.PointerExited += (object? _, PointerEventArgs _) => { _previewAt = null; RefreshPreview(); };
 		_overlay.PointerReleased += OnRelease;
 		_overlay.DoubleTapped += OnDoubleTap;
 		_overlay.Cursor = new Cursor(StandardCursorType.Cross);
@@ -228,6 +247,31 @@ public sealed class RallyDeckEditor : UserControl
 			icons.Children.Add(b);
 		}
 		_tools.Children.Add(icons);
+		_tools.Children.Add(new TextBlock { Text = "Route marker icons", Foreground = Muted, FontSize = 12.0 });
+		WrapPanel markers = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach (Uplink.Navigation.RouteIcon marker in Uplink.Navigation.RouteIcons.All)
+		{
+			string id = RallyIcons.MarkerPrefix + marker.Id;
+			Button b = new Button { Content = RouteIconControl.Create(marker, new SolidColorBrush(Color.FromRgb(235, 235, 235)), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 22.0), Padding = new Thickness(5.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
+			ToolTip.SetTip(b, marker.Name + " (the same icon as on your route markers)");
+			b.Click += (object? _, RoutedEventArgs _) => { _icon = id; _tool = Tool.Icon; _selected = null; PaintTools(); };
+			markers.Children.Add(b);
+		}
+		_tools.Children.Add(markers);
+		WrapPanel turn = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach (Button b in new[]
+		{
+			Btn("⟲ Turn left", () => TurnIcon(-45)),
+			Btn("⟳ Turn right", () => TurnIcon(45)),
+			Btn("⇋ Flip", () => FlipIcon(x: true)),
+			Btn("⇵ Flip up/down", () => FlipIcon(x: false))
+		})
+		{
+			b.Margin = new Thickness(0.0, 0.0, 4.0, 4.0);
+			turn.Children.Add(b);
+		}
+		ToolTip.SetTip(turn, "Turns or flips the selected icon, or the next one you place (you see it under the mouse before you click). Keys while placing: R turns, F flips.");
+		_tools.Children.Add(turn);
 		WrapPanel iconSize = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach ((string text, double size) in new[] { ("Small", 140.0), ("Medium", 220.0), ("Large", 340.0) })
 		{
@@ -255,27 +299,56 @@ public sealed class RallyDeckEditor : UserControl
 		_tools.Children.Add(edit);
 		_tools.Children.Add(grid);
 
-		_tools.Children.Add(Label("IN THE RACE"));
-		_tools.Children.Add(_raceWindow);
-		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap };
-		_tools.Children.Add(RouteSettingsPanels.KeyRow("Next card", () => RallyCardsSettings.Current.NextKey, k => SetKey(k, (s, n) => s with { NextKey = n }), keyStatus));
-		_tools.Children.Add(RouteSettingsPanels.KeyRow("Previous card", () => RallyCardsSettings.Current.PreviousKey, k => SetKey(k, (s, n) => s with { PreviousKey = n }), keyStatus));
-		_tools.Children.Add(RouteSettingsPanels.KeyRow("First card", () => RallyCardsSettings.Current.FirstKey, k => SetKey(k, (s, n) => s with { FirstKey = n }), keyStatus));
-		_tools.Children.Add(keyStatus);
-		Slider opacity = new Slider { Minimum = 0.3, Maximum = 1.0, Value = RallyCardsSettings.Current.Opacity, Width = 200.0 };
-		opacity.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) => RallyCardsSettings.Set(RallyCardsSettings.Current with { Opacity = e.NewValue });
-		_tools.Children.Add(new StackPanel { Children = { new TextBlock { Text = "Window opacity", Foreground = Muted, FontSize = 12.0 }, opacity } });
-		_tools.Children.Add(new TextBlock { Text = "The window shows one card at a time with no live data. Drag its bottom bar to move it; Ctrl + mouse wheel resizes it; the wheel flips cards.", Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap });
+		_tools.Children.Add(Label("ON THE GAME"));
+		_tools.Children.Add(new TextBlock { Text = "\"Show on game\" (top bar) puts this deck in the Rally Cards window. The window's on/off, size, opacity and flip keys are under Panels / HUD ▸ Rally Cards.", Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap });
 		PaintTools();
 	}
 
-	private static (bool Ok, string? Problem) SetKey(string key, Func<RallyCardsSettings, string, RallyCardsSettings> change)
+	internal static (bool Ok, string? Problem) SetKey(string key, Func<RallyCardsSettings, string, RallyCardsSettings> change)
 	{
 		string normalised = "";
 		if (key.Length > 0 && !RouteHotkeys.TryNormalise(key, out normalised, out string? problem)) return (false, problem);
 		RallyCardsSettings.Set(change(RallyCardsSettings.Current, normalised));
 		return (true, null);
 	}
+
+	private void TurnIcon(double by)
+	{
+		if (_selected is { Kind: CardItem.Icon })
+		{
+			ApplyToSelected(i => i.Rotate = (((i.Rotate + by) % 360) + 360) % 360);
+			return;
+		}
+		_iconTurn = (((_iconTurn + by) % 360) + 360) % 360;
+		RefreshPreview();
+	}
+
+	private void FlipIcon(bool x)
+	{
+		if (_selected is { Kind: CardItem.Icon })
+		{
+			ApplyToSelected(i => { if (x) i.FlipX = !i.FlipX; else i.FlipY = !i.FlipY; });
+			return;
+		}
+		if (x) _iconFlipX = !_iconFlipX; else _iconFlipY = !_iconFlipY;
+		RefreshPreview();
+	}
+
+	private Point? _previewAt;
+
+	/// <summary>The see-through icon under the mouse while the Icon tool is on.</summary>
+	private void RefreshPreview()
+	{
+		_canvas.Preview = _tool == Tool.Icon && _previewAt is Point p && !_locked ? NewIcon(p) : null;
+		_canvas.InvalidateVisual();
+	}
+
+	private CardItem NewIcon(Point p) => new CardItem
+	{
+		Kind = CardItem.Icon, IconId = _icon, Color = _color, W = _iconSize,
+		X = p.X - _iconSize / 2, Y = p.Y - _iconSize / 2,
+		Rotate = _iconTurn, FlipX = _iconFlipX, FlipY = _iconFlipY
+	};
 
 	private void PaintTools()
 	{
@@ -484,7 +557,7 @@ public sealed class RallyDeckEditor : UserControl
 				break;
 			case Tool.Icon:
 			{
-				CardItem icon = new CardItem { Kind = CardItem.Icon, IconId = _icon, Color = _color, W = _iconSize, X = p.X - _iconSize / 2, Y = p.Y - _iconSize / 2 };
+				CardItem icon = NewIcon(p);
 				Change(_ => card.Items.Add(icon));
 				break;
 			}
@@ -514,6 +587,8 @@ public sealed class RallyDeckEditor : UserControl
 	private void OnMove(object? sender, PointerEventArgs e)
 	{
 		Point p = e.GetPosition(_overlay);
+		if (_tool == Tool.Icon) { _previewAt = p; RefreshPreview(); }
+		else if (_canvas.Preview != null) { _previewAt = null; RefreshPreview(); }
 		if (_canvas.Drawing is { } stroke)
 		{
 			int n = stroke.Points.Count;
@@ -617,6 +692,9 @@ public sealed class RallyDeckEditor : UserControl
 		if (e.Key is Key.Delete or Key.Back && _selected != null) { CardItem target = _selected; _selected = null; Change(d => Current(d)?.Items.Remove(target)); e.Handled = true; }
 		else if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { Undo(); e.Handled = true; }
 		else if (e.Key == Key.Y && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { Redo(); e.Handled = true; }
+		else if (e.Key == Key.R && e.KeyModifiers == KeyModifiers.None && (_tool == Tool.Icon || _selected is { Kind: CardItem.Icon })) { TurnIcon(45); e.Handled = true; }
+		else if (e.Key == Key.R && e.KeyModifiers == KeyModifiers.Shift && (_tool == Tool.Icon || _selected is { Kind: CardItem.Icon })) { TurnIcon(-45); e.Handled = true; }
+		else if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.None && (_tool == Tool.Icon || _selected is { Kind: CardItem.Icon })) { FlipIcon(x: true); e.Handled = true; }
 	}
 
 	// ───────────────────────── drawing the page
@@ -642,7 +720,41 @@ public sealed class RallyDeckEditor : UserControl
 				Cursor = new Cursor(StandardCursorType.Hand),
 				Child = new Grid { Children = { thumb, new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = UiTheme.Text } } } }
 			};
-			frame.PointerPressed += (object? _, PointerPressedEventArgs _) => { Commit(); _card = at; _selected = null; RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at }); Redraw(); };
+			ToolTip.SetTip(frame, "Click to edit · drag up or down to reorder");
+			frame.PointerPressed += (object? _, PointerPressedEventArgs e) =>
+			{
+				Commit();
+				_card = at;
+				_selected = null;
+				_cardDragFrom = at;
+				e.Pointer.Capture(frame);
+				RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at });
+				// Selection is drawn on release (redrawing now would drop the drag).
+				foreach (Control c in _strip.Children) if (c is Border b) b.BorderBrush = b == frame ? Orange : Brushes.Transparent;
+				_canvas.Card = Current(_deck);
+				_canvas.InvalidateVisual();
+			};
+			frame.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
+			{
+				e.Pointer.Capture(null);
+				int from = _cardDragFrom;
+				_cardDragFrom = -1;
+				double y = e.GetPosition(_strip).Y;
+				int to = from;
+				for (int k = 0; k < _strip.Children.Count; k++)
+				{
+					Rect r = _strip.Children[k].Bounds;
+					if (y >= r.Top - 3 && y <= r.Bottom + 3) { to = k; break; }
+					if (k == _strip.Children.Count - 1 && y > r.Bottom) to = k;
+					if (k == 0 && y < r.Top) to = 0;
+				}
+				if (from >= 0 && to != from && _deck != null && to < _deck.Cards.Count)
+				{
+					Change(d => { RallyCard moved = d.Cards[from]; d.Cards.RemoveAt(from); d.Cards.Insert(to, moved); _card = to; });
+					Say($"Card {from + 1} moved to {to + 1}.");
+				}
+				else Redraw();
+			};
 			_strip.Children.Add(frame);
 		}
 		Say($"{_deck.Name}: card {_card + 1} of {_deck.Cards.Count}. Saved automatically.");
