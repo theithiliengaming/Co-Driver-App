@@ -396,7 +396,7 @@ public class MainWindow : Window
 	{
 		var wanted = new System.Collections.Generic.HashSet<string>();
 		GameWindowState game = shell.GameRect;
-		if (IsVisible && game.Found && !shell.GameForeground && OverlayExtras.Current.PanelGears)
+		if (IsVisible && game.Found && !shell.GameForeground && OverlayExtras.Current.PanelGears && shell.Core.ConfigLockedBy == null)
 		{
 			var screen = Screens.Primary?.Bounds is { } sb ? ((double)sb.Width, (double)sb.Height) : (1920.0, 1080.0);
 			foreach (OverlayPanel p in OverlayPanels.All(shell, screen))

@@ -781,6 +781,62 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var tpClosed = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == null && e.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("Check over")) ? e : null, "the check closes at the end");
 	Check(tpClosed.Entrants[0].YellowMs >= 1000, "the check closes when the event stops, with the totals kept and logged");
 
+	// Heats, a clock that starts at CP1, and runs the driver ends with their own Finish button.
+	var htSaved = await lead.EventAsync(new EventRequest
+	{
+		Action = EventRequest.Save, Name = "Heat Trial " + suffix, Format = EventFormats.Heats, GapSeconds = 6, CountdownSeconds = 5,
+		Names = [$"Guest_{suffix}", "Wren Vale"], HeatOf = [1, 2], Course = deskCourse, ClockStartGate = 0, FinishBy = EventClock.EndRacer
+	});
+	Check(htSaved.Ok, $"a heats event is made: two heats, clock from CP1, the driver ends their run ({htSaved.Error ?? "ok"})");
+	var htEvent = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == htSaved.EventId), "the heats event on the desk");
+	Check(htEvent.Format == EventFormats.Heats && htEvent.ClockStartGate == 0 && htEvent.FinishBy == EventClock.EndRacer && htEvent.Entrants.Select(x => x.Heat).SequenceEqual(new[] { 1, 2 }),
+		$"the desk shows heats, the clock start and how runs end ({htEvent.Format}, {string.Join(",", htEvent.Entrants.Select(x => x.Heat))})");
+	await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = htEvent.Key, Name = $"Guest_{suffix}" });
+	await deskWren.EventAsync(new EventRequest { Action = EventRequest.Link, Key = htEvent.Key, Name = "Wren Vale" });
+	var htLinked = await Eventually(() => deskWren.EventDesk?.Linked.FirstOrDefault(l => l.EventId == htEvent.Id && l.Heat == 2), "the second driver sees they're in heat 2");
+	Check(htLinked.HeatCount == 2 && htLinked.ClockStartsAt != null && htLinked.FinishBy == EventClock.EndRacer, $"drivers see their heat, where the clock starts and how runs end ({htLinked.ClockStartsAt})");
+	// Moving a driver to another heat updates their app live, same key.
+	await lead.EventAsync(new EventRequest { Action = EventRequest.Save, EventId = htEvent.Id, Name = "Heat Trial " + suffix, Names = [$"Guest_{suffix}", "Wren Vale"], HeatOf = [1, 1] });
+	await Eventually(() => deskWren.EventDesk?.Linked.FirstOrDefault(l => l.EventId == htEvent.Id && l.Heat == 1), "the change reaches the driver");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.Save, EventId = htEvent.Id, Name = "Heat Trial " + suffix, Names = [$"Guest_{suffix}", "Wren Vale"], HeatOf = [1, 2] });
+	await Eventually(() => deskWren.EventDesk?.Linked.FirstOrDefault(l => l.EventId == htEvent.Id && l.Heat == 2), "and back to heat 2");
+	Check(true, "a heat change while set up reaches the driver's app without a reload");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = htEvent.Id });
+	await Eventually(() => guest.Membership?.EventMatch?.StartsWith("Heat Trial") == true && deskWren.Race?.Phase == RacePhase.Preparing && guest.Race?.Phase == RacePhase.Preparing ? "y" : null, "both drivers' apps switch to the heats event");
+	await guest.ConfirmReadyAsync(true);
+	await deskWren.ConfirmReadyAsync(true);
+	await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == htEvent.Id) is { ReadyCount: 2 } ? "y" : null, "both ready");
+	var htStart = await lead.EventAsync(new EventRequest { Action = EventRequest.Start, EventId = htEvent.Id });
+	Check(htStart.Ok, $"Start: heat 1, then heat 2 a gap later ({htStart.Detail ?? htStart.Error})");
+	var htBoard = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == htEvent.Id) is { Phase: EventPhases.Started } e && e.Entrants.All(x => x.StartUtc != null) ? e : null, "start times on the board");
+	Check(Math.Abs((htBoard.Entrants[1].StartUtc!.Value - htBoard.Entrants[0].StartUtc!.Value).TotalSeconds - 6) < 0.01, "heat 2 starts one gap after heat 1");
+	await Eventually(() => guest.Race is { Phase: RacePhase.Running } ? "y" : null, "heat 1 starts", 15);
+	var waiting = await Eventually(() => guest.Run is { State: "Racing", ClockStartsAt: not null } r ? r : null, "the driver's run before CP1");
+	Check(waiting.ClockStartUtc == null, "the clock doesn't run until they pass CP1");
+	await Task.Delay(1500);
+	await DeskFly(guest);
+	var htAfterFly = await Eventually(() => guest.Run is { ClockStartUtc: not null, Passed.Count: >= 1 } r ? r : null, "the clock starts at CP1");
+	Check(htAfterFly.State == "Racing" && htAfterFly.ClockStartUtc > htAfterFly.StartUtc, "passing the finish gate doesn't end the run - the driver ends it; the clock started at CP1, after GO");
+	var staffNo = await lead.EventAsync(new EventRequest { Action = EventRequest.Mark, EventId = htEvent.Id, Name = $"Guest_{suffix}", Index = 1 });
+	Check(!staffNo.Ok, $"race control can't end a run the driver ends ({staffNo.Error})");
+	var finishMe = await guest.EventAsync(new EventRequest { Action = EventRequest.FinishMe, EventId = htEvent.Id });
+	Check(finishMe.Ok, $"the driver presses Finish ({finishMe.Detail ?? finishMe.Error})");
+	var htGuest = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == htEvent.Id).Entrants[0] is { State: "Finished", ElapsedMs: { } } x ? x : null, "finished by the driver");
+	var sinceGo = (long)(DateTime.UtcNow - htBoard.Entrants[0].StartUtc!.Value).TotalMilliseconds;
+	Check(htGuest.ElapsedMs < sinceGo - 1000, $"their time runs from CP1, not GO ({htGuest.ElapsedMs} ms; {sinceGo} ms since GO)");
+	await Eventually(() => deskWren.Race is { Phase: RacePhase.Running } ? "y" : null, "heat 2 starts", 20);
+	await DeskFly(deskWren);
+	await deskWren.EventAsync(new EventRequest { Action = EventRequest.FinishMe, EventId = htEvent.Id });
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == htEvent.Id) is { Phase: EventPhases.Stopped } ? "y" : null, "the heats event stops after the last run", 20);
+	Check(true, "the event stops by itself after the last driver finishes");
+	var badVideo = await guest.EventAsync(new EventRequest { Action = EventRequest.VideoLink, EventId = htEvent.Id, Note = "not a link" });
+	Check(!badVideo.Ok, "a video link must be an https link");
+	var video = await guest.EventAsync(new EventRequest { Action = EventRequest.VideoLink, EventId = htEvent.Id, Note = "https://youtu.be/abc123" });
+	Check(video.Ok, $"the driver sends a video of their run ({video.Detail ?? video.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == htEvent.Id) is { } e && e.Entrants[0].VideoUrl == "https://youtu.be/abc123" && e.Log.Any(l => l.Kind == "video") ? "y" : null, "race control sees the video link");
+	Check(true, "race control sees the link on the driver's line, and it's in the log");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.Finish, EventId = htEvent.Id });
+
 	// Teams: made and qJoined with a key; the captain enters the team; one clock; any member readies; "I'm driving" swaps who times it.
 	var qCapCred = await Register($"Cap_{suffix}");
 	var qMateCred = await Register($"Mate_{suffix}");
@@ -817,6 +873,27 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(qTeamRow.Name.StartsWith("Dust Devils") && qTeamRow.DriverName == $"Cap_{suffix}" && qTeamRow.Class == "Ground", "race control sees the team, its members and roles, its driver and class");
 	await Eventually(() => qMate.EventDesk?.Linked.FirstOrDefault(l => l.EventId == qTeamDesk.Id && l.TeamName != null && l.MyRole == "Navigator" && l.MayDrive), "the teammate sees the event, their role, and that they may drive");
 	Check(true, "every member sees the team event under Race ▸ Event");
+	// Entries close: the captain can't change the team after, race control still can (Edit team on the board).
+	var qClose = await lead.EventAsync(new EventRequest { Action = EventRequest.Save, EventId = qTeamDesk.Id, Name = qTeamDesk.Name, RegistrationClosesUtc = DateTime.UtcNow.AddMinutes(-1) });
+	Check(qClose.Ok, $"the coordinator sets when entries close ({qClose.Error ?? "ok"})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).RegistrationClosesUtc != null ? "y" : null, "close time on the desk");
+	var qLate = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamRegister, Key = qTeamDesk.Key, TeamId = qCapTeams.Id, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(!qLate.Ok, $"after entries close the captain can't change the team ({qLate.Error})");
+	var qMembersRow = lead.EventDesk!.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team);
+	Check(qMembersRow.TeamMembers.Count == 2, "race control sees everyone in the team, to re-seat them");
+	var qBadStaff = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(!qBadStaff.Ok, "a driver can't use race control's Edit team");
+	var qStaffSeat = await lead.EventAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(qStaffSeat.Ok, $"race control re-seats the team after entries close ({qStaffSeat.Detail ?? qStaffSeat.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id) is { } e && e.Entrants.First(x => x.Team).Seats.Any(t => t.Uuid == qCapCred.Uuid && t.Role == "Navigator")
+		&& e.Log.Any(l => l.Kind == "team" && l.Text.Contains("re-seated") && (l.By ?? "").Contains("race control")) ? "y" : null, "staff re-seat on the board and logged");
+	Check(true, "the board shows the new roles, logged as changed by race control");
+	var qBack = await lead.EventAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Driver" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Navigator" }] });
+	Check(qBack.Ok, "and back again");
 	await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = qTeamDesk.Id });
 	await Eventually(() => qMate.Membership?.EventMatch == qTeamDesk.Name && qMate.Race?.Phase == RacePhase.Preparing ? "y" : null, "teammate in the ready check");
 	await qMate.ConfirmReadyAsync(true);

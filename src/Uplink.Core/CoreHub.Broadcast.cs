@@ -117,10 +117,11 @@ public sealed partial class CoreHub
 		{
 			var race = RaceOf(lobby.GroupFor(e.Uuid), lobby.Id);
 			var state = race.States.TryGetValue(e.Uuid, out var st) ? st : RacerRaceState.Entered;
-			var start = race.StartsUtc ?? race.PlannedStartUtc ?? lobby.Slots.FirstOrDefault(s => s.Uuid == e.Uuid)?.StartUtc;
+			var start = race.StartsUtc ?? race.PlannedStartUtc ?? lobby.Slots.FirstOrDefault(s => s.Uuid == e.Uuid || s.Members.Contains(e.Uuid))?.StartUtc;
+			var clockFrom = race.ClockStartOf(e.Uuid);
 			var splits = race.Splits.GetValueOrDefault(e.Uuid) ?? [];
 			var progress = race.ProgressOf(e.Uuid);
-			var finished = state == RacerRaceState.Finished && splits.Count > 0 && race.StartsUtc is { } s0;
+			var finished = state == RacerRaceState.Finished && splits.Count > 0 && clockFrom != null;
 			var d = new BroadcastDriver
 			{
 				StartOrder = e.StartOrder ?? i + 1,
@@ -136,9 +137,9 @@ public sealed partial class CoreHub
 				PenaltyMs = e.PenaltyMs,
 				Checkpoints = race.Gates.Count,
 				CheckpointsPassed = splits.Count,
-				SplitsMs = race.StartsUtc is { } s2 ? splits.Select(x => (long)(x - s2).TotalMilliseconds).ToList() : [],
-				ElapsedMs = finished ? (long)(splits[^1] - race.StartsUtc!.Value).TotalMilliseconds + e.PenaltyMs
-					: state == RacerRaceState.Racing && race.StartsUtc is { } s3 && now > s3 ? (long)(now - s3).TotalMilliseconds : null,
+				SplitsMs = clockFrom is { } s2 ? splits.Select(x => Math.Max(0, (long)(x - s2).TotalMilliseconds)).ToList() : [],
+				ElapsedMs = finished ? (long)(splits[^1] - clockFrom!.Value).TotalMilliseconds + e.PenaltyMs
+					: state == RacerRaceState.Racing && clockFrom is { } s3 && now > s3 ? (long)(now - s3).TotalMilliseconds : null,
 				ToNextKm = Round(progress.ToNextKm),
 				RemainingKm = Round(progress.RemainingKm),
 				Progress = progress.CourseKm is > 0 && progress.RemainingKm is { } rem ? Math.Round(Math.Clamp(1 - rem / progress.CourseKm.Value, 0, 1), 4) : finished ? 1 : null,

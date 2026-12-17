@@ -247,21 +247,42 @@ public sealed partial class EventDeskView : UserControl
 		return box;
 	}
 
+	/// <summary>
+	/// VIDEO OF YOUR RUN: record your whole screen (the game and any Co-Driver panels). If race control asks - or the event
+	/// wants it by a date - paste the link (an unlisted YouTube link is fine); staff are told and see it on your line.
+	/// </summary>
+	private Control VideoBox(LinkedEvent l)
+	{
+		StackPanel box = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
+		box.Children.Add(new TextBlock { Text = "VIDEO OF YOUR RUN", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		TextBox url = new TextBox { Text = l.VideoUrl ?? "", Watermark = "https://youtu.be/... (unlisted is fine)", Width = 330.0, MaxLength = 300 };
+		Button send = new Button { Content = l.VideoUrl == null ? "Send link" : "Update link" };
+		send.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.VideoLink, EventId = l.EventId, Note = url.Text });
+		box.Children.Add(Row(url, send));
+		box.Children.Add(Note("Record your whole screen for the run (the game and any Co-Driver panels), so r_DisplayInfo being off can be confirmed if there's a dispute. Sending a link is encouraged; staff may ask for it, or want it by a date. They're told when you send it."));
+		return box;
+	}
+
 	private Control LinkedCard(LinkedEvent l)
 	{
 		Border card = Card();
 		StackPanel inner = new StackPanel { Spacing = 4.0 };
 		inner.Children.Add(new TextBlock { Text = l.EventName, FontWeight = FontWeight.Bold, FontSize = 14.0 });
-		string format = l.Format == EventFormats.Together ? "everyone starts together" : "staggered start";
+		string format = l.Format == EventFormats.Together ? "everyone starts together" : l.Format == EventFormats.Heats ? $"heats · you're in heat {l.Heat} of {l.HeatCount}" : "staggered start";
 		inner.Children.Add(Note($"You are \"{l.Name}\" · {format} · run by {l.Coordinator}"));
+		string clockRule = (l.ClockStartsAt != null ? $"Your clock starts when you pass {l.ClockStartsAt} (GO is still called)." : "Your clock starts at GO.")
+			+ (l.FinishBy == EventClock.EndRacer ? " Your run ends when you press FINISH (below)." : l.FinishBy == EventClock.EndStaff ? " Race control ends your run." : " Your run ends at the finish.");
+		inner.Children.Add(Note(clockRule));
 		if (l.TeamName != null) inner.Children.Add(TeamBlock(l));
 		if (l.Mode == EventModes.Transponder)
 			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Co-Driver shows only STANDBY/GO and your clock, sends no position and hides routes and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
 		string where = l.Phase switch
 		{
 			EventPhases.Setup => $"Linked. On the list: #{l.Order} of {l.Of}. Wait for the coordinator's ready check.",
-			EventPhases.ReadyCheck => l.Format == EventFormats.Together ? "READY CHECK - mark yourself ready." : $"READY CHECK - you start #{l.Order} of {l.Of}. Mark yourself ready.",
-			EventPhases.Started => l.StartUtc is { } s ? $"Started. Your start: {s.ToLocalTime():HH:mm:ss} (#{l.Order} of {l.Of}) - watch the HUD for STANDBY and your countdown." : "Started - watch the HUD.",
+			EventPhases.ReadyCheck => l.Format == EventFormats.Together ? "READY CHECK - mark yourself ready."
+				: l.Format == EventFormats.Heats ? $"READY CHECK - you're in heat {l.Heat} of {l.HeatCount}. Mark yourself ready."
+				: $"READY CHECK - you start #{l.Order} of {l.Of}. Mark yourself ready.",
+			EventPhases.Started => l.StartUtc is { } s ? $"Started. Your start: {s.ToLocalTime():HH:mm:ss} ({(l.Format == EventFormats.Heats ? $"heat {l.Heat} of {l.HeatCount}" : $"#{l.Order} of {l.Of}")}) - watch the HUD for STANDBY and your countdown." : "Started - watch the HUD.",
 			_ => "Finished - results are on the server's site."
 		};
 		TextBlock state = new TextBlock { Text = where, TextWrapping = TextWrapping.Wrap, Foreground = l.Phase == EventPhases.ReadyCheck ? Warn : Dim };
@@ -279,7 +300,20 @@ public sealed partial class EventDeskView : UserControl
 			inner.Children.Add(Row(ready, Note("Be at the start (or on your way) - the coordinator sees you ready.")));
 		}
 		if (l.RallyCards && l.Phase is not EventPhases.Finished) inner.Children.Add(DeckPicker(l));
+		if (l.Phase == EventPhases.Started && l.FinishBy == EventClock.EndRacer)
+		{
+			Button finish = new Button { Content = "FINISH - end my run", FontWeight = FontWeight.Bold };
+			finish.Classes.Add("accent");
+			ToolTip.SetTip(finish, "In this event you end your own run: press when you're done. Your time stops now.");
+			finish.Click += async (object? _, RoutedEventArgs _) =>
+			{
+				if (!await AreYouSure("End your run now? Your time stops and you can't take it back.")) return;
+				await Ask(new EventRequest { Action = EventRequest.FinishMe, EventId = l.EventId });
+			};
+			inner.Children.Add(Row(finish, Note("Ends your run now - only you can, in this event.")));
+		}
 		if (l.Phase == EventPhases.Started) inner.Children.Add(ReportBox(l));
+		if (l.Phase is EventPhases.Started or EventPhases.Stopped or EventPhases.Finished) inner.Children.Add(VideoBox(l));
 		card.Child = inner;
 		return card;
 	}
@@ -481,8 +515,24 @@ public sealed partial class EventDeskView : UserControl
 		ComboBox format = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
 		format.Items.Add(new ComboBoxItem { Content = "Staggered - one at a time", Tag = EventFormats.Staggered });
 		format.Items.Add(new ComboBoxItem { Content = "Everyone together", Tag = EventFormats.Together });
-		format.SelectedIndex = e?.Format == EventFormats.Together ? 1 : 0;
+		format.Items.Add(new ComboBoxItem { Content = "Heats - one heat at a time (next heat on STANDBY)", Tag = EventFormats.Heats });
+		format.SelectedIndex = e?.Format == EventFormats.Together ? 1 : e?.Format == EventFormats.Heats ? 2 : 0;
 		box.Children.Add(Row(Label("Start"), format));
+		// When each driver's clock starts and how their run ends.
+		ComboBox clockStart = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
+		clockStart.Items.Add(new ComboBoxItem { Content = "At 3·2·1 GO", Tag = EventClock.StartAtGo });
+		int stationCount = Math.Max(e?.Stations.Count ?? 0, e?.Course?.Checkpoints ?? 0);
+		for (int k = 0; k < Math.Max(stationCount, 3); k++)
+			clockStart.Items.Add(new ComboBoxItem { Content = $"When they pass checkpoint {k + 1}" + (e != null && k < e.Stations.Count ? $" ({e.Stations[k]})" : ""), Tag = k });
+		clockStart.SelectedIndex = e?.ClockStartGate is int csg ? Math.Min(csg + 1, clockStart.Items.Count - 1) : 0;
+		ToolTip.SetTip(clockStart, "GO is still called; with a checkpoint, each driver's time only starts when they pass it.");
+		box.Children.Add(Row(Label("Clock starts"), clockStart));
+		ComboBox finishBy = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
+		finishBy.Items.Add(new ComboBoxItem { Content = "Passing the finish", Tag = EventClock.EndGate });
+		finishBy.Items.Add(new ComboBoxItem { Content = "Race control presses Finish on their line", Tag = EventClock.EndStaff });
+		finishBy.Items.Add(new ComboBoxItem { Content = "The driver presses their own Finish", Tag = EventClock.EndRacer });
+		finishBy.SelectedIndex = e?.FinishBy == EventClock.EndStaff ? 1 : e?.FinishBy == EventClock.EndRacer ? 2 : 0;
+		box.Children.Add(Row(Label("Run ends"), finishBy));
 		ComboBox timing = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
 		timing.Items.Add(new ComboBoxItem { Content = "Co-Driver - times each driver's gates", Tag = EventModes.Full });
 		timing.Items.Add(new ComboBoxItem { Content = "Transponder - marshals mark the stations", Tag = EventModes.Transponder });
@@ -556,6 +606,13 @@ public sealed partial class EventDeskView : UserControl
 		TextBox classes = new TextBox { Text = string.Join(", ", teamRules.Classes), Watermark = "Race classes, comma separated (empty: one class)", Width = 420.0, IsEnabled = !listOnly };
 		teamBox.Children.Add(vehicles);
 		teamBox.Children.Add(classes);
+		// When captains can no longer enter or change their team (race control still can, until the start).
+		CheckBox closesOn = new CheckBox { Content = "Entries close at (your time)", IsChecked = e?.RegistrationClosesUtc != null, IsEnabled = !listOnly };
+		DateTime closesLocal = (e?.RegistrationClosesUtc ?? DateTime.UtcNow.AddDays(1)).ToLocalTime();
+		CalendarDatePicker closesDate = new CalendarDatePicker { SelectedDate = closesLocal.Date, IsEnabled = !listOnly, Width = 150.0 };
+		TimePicker closesTime = new TimePicker { SelectedTime = closesLocal.TimeOfDay, ClockIdentifier = "24HourClock", IsEnabled = !listOnly };
+		teamBox.Children.Add(Row(closesOn, closesDate, closesTime));
+		teamBox.Children.Add(Note("Until then captains can enter their team and change who's in it (Race ▸ Race ▸ Enter a team). After that, race control can still change a team on the board (Edit team…) until it starts."));
 		box.Children.Add(teamOn);
 		box.Children.Add(teamBox);
 		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
@@ -608,6 +665,9 @@ public sealed partial class EventDeskView : UserControl
 		Dictionary<string, bool> linkedNow = e?.Entrants.ToDictionary(x => x.Name, x => x.Linked && !x.Disconnected, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 		// Who races disconnected: no Co-Driver; race control clicks their checkpoint boxes from their voice calls.
 		Dictionary<string, bool> disconnected = e?.Entrants.ToDictionary(x => x.Name, x => x.Disconnected, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+		// Heats events: each driver's heat.
+		Dictionary<string, int> heatOf = e?.Entrants.ToDictionary(x => x.Name, x => Math.Max(1, x.Heat), StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+		bool Heats() => (format.SelectedItem as ComboBoxItem)?.Tag as string == EventFormats.Heats;
 		StackPanel rosterRows = new StackPanel { Spacing = 2.0 };
 		TextBlock rosterCount = new TextBlock { Foreground = Dim, FontSize = 12.0 };
 		TextBox addName = new TextBox { Width = 260.0, Watermark = "a driver's name, as they gave it to you" };
@@ -646,10 +706,14 @@ public sealed partial class EventDeskView : UserControl
 				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key; race control sets them ready when they confirm in voice and clicks each checkpoint box on the board when they call it in voice."
 					+ (isLinked ? " They are linked now: saving unlinks their Co-Driver." : ""));
 				off.IsCheckedChanged += (object? _, RoutedEventArgs _) => { disconnected[roster[at]] = off.IsChecked == true; DrawRoster(); };
-				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, vdo, off, up, down, remove,
+				NumericUpDown heat = new NumericUpDown { Minimum = 1, Maximum = 50, Value = heatOf.GetValueOrDefault(roster[i], 1), Increment = 1, FormatString = "0", Width = 105.0, FontSize = 12.0, IsVisible = Heats() };
+				ToolTip.SetTip(heat, "Heat: drivers in a heat start together; heats go one at a time, a gap apart.");
+				heat.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs ev2) => heatOf[roster[at]] = (int)(ev2.NewValue ?? 1);
+				rosterRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, nameBox, heat, vdo, off, up, down, remove,
 					new TextBlock { Text = isOff ? "voice calls" : isLinked ? "linked" : "", Foreground = isOff ? Accent : Good, FontSize = 11.0 }));
 			}
 		}
+		format.SelectionChanged += (object? _, SelectionChangedEventArgs _) => DrawRoster();
 		void AddNames(IEnumerable<string> names, out int added, out int skipped)
 		{
 			added = 0;
@@ -809,8 +873,14 @@ public sealed partial class EventDeskView : UserControl
 				Format = (format.SelectedItem as ComboBoxItem)?.Tag as string,
 				EventMode = listOnly ? null : (timing.SelectedItem as ComboBoxItem)?.Tag as string,
 				RallyCards = listOnly ? null : rallyCards.IsChecked == true,
+				HeatOf = list.Select(n => heatOf.GetValueOrDefault(n, 1)).ToList(),
+				ClockStartGate = listOnly ? null : (clockStart.SelectedItem as ComboBoxItem)?.Tag as int?,
+				FinishBy = listOnly ? null : (finishBy.SelectedItem as ComboBoxItem)?.Tag as string,
 				HiddenPanels = panelBoxes.Where(p => p.Box.IsChecked != true).Select(p => p.Id).ToList(),
 				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
+				RegistrationClosesUtc = listOnly || teamOn.IsChecked != true ? null
+					: closesOn.IsChecked == true && closesDate.SelectedDate is { } cd ? (cd.Date + (closesTime.SelectedTime ?? TimeSpan.Zero)).ToUniversalTime()
+					: DateTime.MinValue,
 				Rules = listOnly || teamOn.IsChecked != true ? null : new TeamRules
 				{
 					MinMembers = teamRules.MinMembers, MaxMembers = teamRules.MaxMembers, RolesLocked = teamRules.RolesLocked, Roles = teamRules.Roles,

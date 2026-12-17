@@ -205,6 +205,34 @@ public sealed partial class CoreHub
 			}
 			case EventRequest.Support:
 				return SupportIn(racer, r, outbound);
+			case EventRequest.VideoLink:
+			{
+				string url = (r.Note ?? "").Trim();
+				if (url.Length > 300 || !Uri.TryCreate(url, UriKind.Absolute, out var link) || link.Scheme != Uri.UriSchemeHttps) return Fail("paste the video's https link (an unlisted YouTube link is fine)");
+				var withVideo = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && (r.EventId == null || e.Id == r.EventId) && e.FirstStartUtc != null)
+					.FirstOrDefault(e => EntryOf(e, uuid) != null);
+				if (withVideo == null) return Fail("you are not in an event that has started");
+				var mine = EntryOf(withVideo, uuid)!;
+				mine.VideoUrl = link.ToString();
+				mine.VideoUtc = Now;
+				_events.Save();
+				LogEvent(withVideo, "video", $"{mine.GivenName ?? mine.RsiHandle} sent a video of their run: {mine.VideoUrl}", uuid);
+				// The event's staff online now are told.
+				var staff = withVideo.Staff.Append(withVideo.CoordinatorUuid).Concat(_racers.All.Where(x => x.LeadCoordinator || x.Owner).Select(x => x.Uuid)).Distinct();
+				foreach (var who in staff.Where(_online.ContainsKey))
+					outbound.AddRange(Notice(who, "video-" + withVideo.Id + "-" + uuid, $"{withVideo.Name}: {mine.GivenName ?? mine.RsiHandle} sent a video of their run (Race Control ▸ the driver's line)", Now));
+				DeskChanged(outbound);
+				return Done("Video link sent - race control can see it on your line.");
+			}
+			case EventRequest.FinishMe:
+			{
+				var mine = _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Status == EventStatus.Live && e.FirstStartUtc != null && (r.EventId == null || e.Id == r.EventId))
+					.FirstOrDefault(e => EntryOf(e, uuid) != null);
+				if (mine == null) return Fail("you are not in a race that has started");
+				if (mine.FinishBy != EventClock.EndRacer) return Fail("in this event your run ends at the finish" + (mine.FinishBy == EventClock.EndStaff ? " when race control ends it" : " gate"));
+				var finishProblem = FinishRun(mine, EntryOf(mine, uuid)!, "the driver", outbound);
+				return finishProblem != null ? Fail(finishProblem) : Done("Finish logged.");
+			}
 			case EventRequest.Report:
 			{
 				var (error, logged) = ReportStatus(uuid, r.EventId, r.Status, r.Note);
@@ -343,7 +371,7 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady or EventRequest.TeamSetDriver))
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady or EventRequest.TeamSetDriver or EventRequest.TeamStaffSeat))
 			return Fail("marshals can mark stations, adjust times, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
@@ -380,6 +408,14 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
 				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.TeamStaffSeat:
+			{
+				var teamEntry = EntryNamed(ev, r.Name);
+				if (teamEntry?.TeamId == null || _teams.Find(teamEntry.TeamId) is not { } staffTeam) return Fail("no such team");
+				if (r.Seats is not { Count: > 0 }) return Fail("seat at least one member (to take a team out, use the list)");
+				var seatProblem = SeatTeam(ev, staffTeam, teamEntry, r.Seats, r.Class, racer.DisplayName + " (race control)", outbound, out var seatDetail);
+				return seatProblem != null ? Fail(seatProblem) : Done(seatDetail!, ev.Id);
 			}
 			case EventRequest.TeamSetDriver:
 			{
@@ -605,7 +641,15 @@ public sealed partial class CoreHub
 		id = ev.Id;
 		bool readyCheck = ev.Status == EventStatus.Live;
 		ev.Name = name;
-		if (r.Format != null) ev.Type = EventFormats.Normalise(r.Format) == EventFormats.Together ? EventType.PointToPoint : EventType.Staggered;
+		if (r.Format != null)
+		{
+			string format = EventFormats.Normalise(r.Format);
+			ev.Type = format == EventFormats.Together ? EventType.PointToPoint : EventType.Staggered;
+			ev.HeatStart = format == EventFormats.Heats;
+		}
+		if (r.ClockStartGate is int csg) ev.ClockStartGate = csg < 0 ? null : Math.Min(csg, EventCourse.MaxPoints);
+		if (r.FinishBy != null) ev.FinishBy = EventClock.Normalise(r.FinishBy);
+		if (r.RegistrationClosesUtc is { } closes) ev.RegistrationClosesUtc = closes == DateTime.MinValue ? null : DateTime.SpecifyKind(closes, DateTimeKind.Utc);
 		if (r.GapSeconds is { } gap) ev.StartGapSeconds = Math.Clamp(gap, 5, 3600);
 		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
 		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
@@ -662,6 +706,7 @@ public sealed partial class CoreHub
 				entry.RsiHandle = clean[i];
 				entry.DisplayName = clean[i];
 				entry.StartOrder = i + 1;
+				if (r.HeatOf is { } heats && i < heats.Count) entry.Heat = Math.Clamp(heats[i], 1, 50);
 				if (r.StreamIds is { } ids && i < ids.Count && ids[i] is { } sid && !string.IsNullOrWhiteSpace(sid))
 				{
 					var streamId = sid.Trim();
@@ -694,9 +739,30 @@ public sealed partial class CoreHub
 	/// Transponder events: a marshal marks a driver through a station (or takes the mark back). The time is the server's
 	/// clock when the mark arrives. Marking the finish finishes the driver; the event stops by itself after the last one.
 	/// </summary>
+	/// <summary>Ends a driver's run now (race control's Finish button, or the driver's own): logged with who ended it.</summary>
+	private string? FinishRun(RaceEvent ev, EventEntry entry, string by, List<Outbound> outbound)
+	{
+		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
+		if (lobby == null || !lobby.Has(entry.Uuid) || !_races.TryGetValue(lobby.GroupFor(entry.Uuid), out var race)) return "the race has not started";
+		var problem = race.FinishNow(entry.Uuid, Now);
+		if (problem != null) return problem;
+		var clock = race.ClockStartOf(entry.Uuid) ?? race.StartsUtc;
+		long ms = clock is { } c ? (long)(Now - c).TotalMilliseconds : 0;
+		LogEvent(ev, "finish", $"FINISH at {Elapsed(ms)} (ended by {by})", entry.Uuid, by: by, data: new { finishMs = ms, by });
+		if (RunMessage(lobby, race, entry.Uuid) is { } run) outbound.Add(run);
+		outbound.AddRange(race.EveryoneDone ? EndRace(lobby, race) : [RaceStateMessage(lobby, race)]);
+		DeskChanged(outbound);
+		return null;
+	}
+
 	private string? MarkStation(RaceEvent ev, EventEntry entry, int index, bool on, string by, List<Outbound> outbound)
 	{
-		if (!ev.Transponder && !entry.Disconnected) return "this driver is timed by their Co-Driver - only transponder events and disconnected drivers are marked by hand";
+		if (!ev.Transponder && !entry.Disconnected)
+		{
+			// Runs ended by race control: the Finish button on a Co-Driver-timed driver's line.
+			if (ev.FinishBy == EventClock.EndStaff && on) return FinishRun(ev, entry, "race control (" + by + ")", outbound);
+			return "this driver is timed by their Co-Driver - only transponder events and disconnected drivers are marked by hand";
+		}
 		var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
 		if (lobby == null || !lobby.Has(entry.Uuid) || !_races.TryGetValue(lobby.GroupFor(entry.Uuid), out var race)) return "the race has not started";
 		var problem = race.Mark(entry.Uuid, index, on, Now);
@@ -1071,6 +1137,16 @@ public sealed partial class CoreHub
 		return list;
 	}
 
+	private static string FormatOf(RaceEvent ev) => ev.HeatStart ? EventFormats.Heats : ev.Type == EventType.PointToPoint ? EventFormats.Together : EventFormats.Staggered;
+
+	/// <summary>The name of the station whose pass starts the clock (null: GO).</summary>
+	private static string? ClockStartName(RaceEvent ev)
+	{
+		if (ev.ClockStartGate is not int k || ev.Course == null) return null;
+		var stations = StationsOf(ev.Course);
+		return k < stations.Count ? stations[k] : $"station {k + 1}";
+	}
+
 	/// <summary>Ends a ready check: the race groups go, the event is back in setup, drivers stay linked.</summary>
 	private void EndReadyCheck(RaceEvent ev, List<Outbound> outbound)
 	{
@@ -1169,15 +1245,20 @@ public sealed partial class CoreHub
 			{
 				var list = ev.Entries.Where(e => !e.Withdrawn).ToList();
 				var lobby = ev.LobbyId == null ? null : _lobbies.Find(ev.LobbyId);
-				var slot = lobby?.Slots.FirstOrDefault(s => s.Uuid == entry.Uuid);
+				var slot = lobby?.Slots.FirstOrDefault(s => s.Uuid == entry.Uuid || s.Members.Contains(entry.Uuid));
 				var mySeat = entry.Seats.FirstOrDefault(s => s.Uuid == uuid);
 				state.Linked.Add(new LinkedEvent
 				{
 					EventId = ev.Id,
 					EventName = ev.Name,
 					Name = entry.GivenName ?? entry.RsiHandle,
-					Format = ev.Type == EventType.PointToPoint ? EventFormats.Together : EventFormats.Staggered,
+					Format = FormatOf(ev),
 					Phase = PhaseOf(ev),
+					Heat = ev.HeatStart ? entry.Heat : 0,
+					HeatCount = ev.HeatStart ? list.Select(x => x.Heat).Distinct().Count() : 0,
+					ClockStartsAt = ClockStartName(ev),
+					VideoUrl = entry.VideoUrl,
+					FinishBy = ev.FinishBy,
 					Order = slot?.Order ?? list.IndexOf(entry) + 1,
 					Of = slot != null ? lobby!.Slots.Count : list.Count,
 					Coordinator = _racers.Find(ev.CoordinatorUuid)?.DisplayName ?? "",
@@ -1233,7 +1314,10 @@ public sealed partial class CoreHub
 			Id = ev.Id,
 			Name = ev.Name,
 			Key = ev.EventKey == null ? "" : EventKeys.Format(ev.EventKey),
-			Format = ev.Type == EventType.PointToPoint ? EventFormats.Together : EventFormats.Staggered,
+			Format = FormatOf(ev),
+			ClockStartGate = ev.ClockStartGate,
+			FinishBy = ev.FinishBy,
+			RegistrationClosesUtc = ev.RegistrationClosesUtc,
 			GapSeconds = ev.StartGapSeconds,
 			CountdownSeconds = ev.CountdownSeconds,
 			SeeEachOther = ev.RacersSeeEachOther,
@@ -1275,6 +1359,9 @@ public sealed partial class CoreHub
 			{
 				Name = e.GivenName ?? e.RsiHandle,
 				Order = i + 1,
+				Heat = e.Heat,
+				VideoUrl = e.VideoUrl,
+				VideoUtc = e.VideoUtc,
 				Linked = e.Uuid.Length > 0,
 				Online = e.Uuid.Length > 0 && (_online.ContainsKey(e.Uuid) || e.Seats.Any(t => _online.ContainsKey(t.Uuid))),
 				State = e.Uuid.Length > 0 ? "Entered" : "Unlinked",
@@ -1299,6 +1386,9 @@ public sealed partial class CoreHub
 				DeckName = e.DeckName,
 				Team = e.TeamId != null,
 				Seats = e.Seats,
+				TeamMembers = e.TeamId != null && _teams.Find(e.TeamId) is { } tm
+					? tm.Everyone().Select(m => new TeamSeat { Uuid = m, Name = _racers.Find(m)?.DisplayName ?? Name(m), Role = e.Seats.FirstOrDefault(s => s.Uuid == m)?.Role ?? "" }).ToList()
+					: new List<TeamSeat>(),
 				DriverName = e.Seats.FirstOrDefault(s => s.Uuid == e.DriverUuid)?.Name,
 				Class = e.Class,
 				Adjusted = e.AdjustedBy.Keys.OrderBy(k => k).ToList(),
@@ -1311,11 +1401,11 @@ public sealed partial class CoreHub
 			{
 				row.State = st.ToString();
 				row.Phase = race.Phase.ToString();
-				row.StartUtc = lobby.Slots.FirstOrDefault(s => s.Uuid == e.Uuid)?.StartUtc ?? race.StartsUtc ?? race.PlannedStartUtc;
+				row.StartUtc = lobby.Slots.FirstOrDefault(s => s.Uuid == e.Uuid || s.Members.Contains(e.Uuid))?.StartUtc ?? race.StartsUtc ?? race.PlannedStartUtc;
 				var splits = race.Splits.GetValueOrDefault(e.Uuid);
 				row.Gates = splits?.Count ?? 0;
 				row.GateCount = race.Gates.Count;
-				var start = race.StartsUtc;
+				var start = race.ClockStartOf(e.Uuid);
 				var marks = race.MarksOf(e.Uuid);
 				row.MarkedMs = row.Marked.Select(k => marks.TryGetValue(k, out var markedAt) && start is { } m0 ? (long?)(long)(markedAt - m0).TotalMilliseconds : null).ToList();
 				row.StationMs = Enumerable.Range(0, stationCount).Select(k =>

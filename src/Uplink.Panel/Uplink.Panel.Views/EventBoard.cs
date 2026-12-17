@@ -556,7 +556,7 @@ public sealed partial class EventDeskView
 			g.Children.Add(rule);
 			bool out_ = x.State is "Withdrawn" or "Dead" or "Stranded" or "DidNotStart";
 			IBrush rowInk = out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White;
-			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture), White, bold: true, size: 15.0), 0);
+			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture) + (e.Format == EventFormats.Heats ? " · H" + x.Heat.ToString(CultureInfo.InvariantCulture) : ""), White, bold: true, size: e.Format == EventFormats.Heats ? 12.0 : 15.0), 0);
 
 			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7.0, VerticalAlignment = VerticalAlignment.Center };
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Disconnected ? Accent : x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
@@ -587,8 +587,27 @@ public sealed partial class EventDeskView
 					nameStack.Children.Add(line);
 				}
 				if (x.Class != null) nameStack.Children.Add(new TextBlock { Text = "class " + x.Class, FontSize = 10.0, Foreground = Dim });
+				if (e.Phase is EventPhases.Setup or EventPhases.ReadyCheck && x.TeamMembers.Count > 0 && e.TeamRules != null)
+				{
+					// Race control changes who is in the team and their roles (before the team starts).
+					TextBlock edit = new TextBlock { Text = "✎ Edit team…", FontSize = 10.0, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+					edit.PointerPressed += (object? _, Avalonia.Input.PointerPressedEventArgs _) => EditTeam(e, x);
+					nameStack.Children.Add(edit);
+				}
 			}
 			if (x.DeckName != null) nameStack.Children.Add(new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
+			if (x.VideoUrl is { } video)
+			{
+				// The driver sent a video of their run: click to open it.
+				TextBlock vid = new TextBlock { Text = "▶ video" + (x.VideoUtc is { } vt ? " · " + vt.ToLocalTime().ToString("MMM d HH:mm", CultureInfo.InvariantCulture) : ""), FontSize = 10.0, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+				ToolTip.SetTip(vid, video);
+				vid.PointerPressed += (object? _, Avalonia.Input.PointerPressedEventArgs _) =>
+				{
+					try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = video, UseShellExecute = true }); }
+					catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+				};
+				nameStack.Children.Add(vid);
+			}
 			who.Children.Add(nameStack);
 			Place(g, who, 1);
 			Place(g, TimedByCell(e, x), 2);
@@ -738,6 +757,49 @@ public sealed partial class EventDeskView
 		return line;
 	}
 
+	/// <summary>
+	/// Race control ▸ Edit team: put each member in a role (or leave them out) and the class, then Save. Checked against the
+	/// event's team rules; logged with who changed it. Works up to the team's start, after entries have closed too.
+	/// </summary>
+	private void EditTeam(DeskEvent e, DeskEntrant x)
+	{
+		if (e.TeamRules is not { } rules) return;
+		Window dialog = new Window { Title = "Co-Driver · Edit team " + x.Name, Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
+		body.Children.Add(new TextBlock { Text = "EDIT TEAM · " + x.Name.ToUpperInvariant(), FontWeight = FontWeight.Bold, Foreground = Teal });
+		Dictionary<string, ComboBox> roles = new Dictionary<string, ComboBox>();
+		foreach (TeamSeat m in x.TeamMembers)
+		{
+			ComboBox role = new ComboBox { MinWidth = 180.0 };
+			role.Items.Add(new ComboBoxItem { Content = "(not in this event)", Tag = "" });
+			foreach (TeamRole r in rules.Roles) role.Items.Add(new ComboBoxItem { Content = r.Name, Tag = r.Name });
+			role.SelectedItem = role.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == m.Role) ?? role.Items[0];
+			roles[m.Uuid] = role;
+			body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = m.Name, Width = 170.0, VerticalAlignment = VerticalAlignment.Center }, role } });
+		}
+		ComboBox cls = new ComboBox { MinWidth = 180.0, IsVisible = rules.Classes.Count > 0, PlaceholderText = "Race class" };
+		foreach (string c in rules.Classes) cls.Items.Add(new ComboBoxItem { Content = c, Tag = c });
+		cls.SelectedIndex = rules.Classes.IndexOf(x.Class ?? "");
+		body.Children.Add(cls);
+		TextBlock said = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Warn };
+		Button save = new Button { Content = "Save changes" };
+		save.Classes.Add("accent");
+		save.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			List<TeamSeat> seats = x.TeamMembers.Where(m => (roles[m.Uuid].SelectedItem as ComboBoxItem)?.Tag is string r && r.Length > 0)
+				.Select(m => new TeamSeat { Uuid = m.Uuid, Name = m.Name, Role = (string)((ComboBoxItem)roles[m.Uuid].SelectedItem!).Tag! }).ToList();
+			EventReply reply = await _source.AskAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = e.Id, Name = x.Name, Seats = seats, Class = (cls.SelectedItem as ComboBoxItem)?.Tag as string });
+			if (reply.Ok) dialog.Close();
+			else said.Text = reply.Error ?? "the server said no";
+		};
+		Button cancel = new Button { Content = "Cancel" };
+		cancel.Click += (object? _, RoutedEventArgs _) => dialog.Close();
+		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { save, cancel } });
+		body.Children.Add(said);
+		dialog.Content = body;
+		if (TopLevel.GetTopLevel(this) is Window owner) dialog.ShowDialog(owner); else dialog.Show();
+	}
+
 	/// <summary>Transponder events: MARK this driver through the marshal's station, or take the mark back.</summary>
 	private Control MarkButton(DeskEvent e, DeskEntrant x, int station)
 	{
@@ -783,6 +845,15 @@ public sealed partial class EventDeskView
 	{
 		bool byHand = x.Disconnected || e.Mode == EventModes.Transponder;
 		bool raced = e.Phase is EventPhases.Started or EventPhases.Stopped or EventPhases.Finished;
+		if (!byHand && e.FinishBy == EventClock.EndStaff && x.State == "Racing" && e.Phase == EventPhases.Started)
+		{
+			// Runs ended by race control: a Finish button on the driver's line.
+			Button fin = new Button { Content = "FINISH", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(10.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
+			fin.Classes.Add("accent");
+			ToolTip.SetTip(fin, $"End {x.Name}'s run now: their time stops at this moment (checkpoints are still logged by their Co-Driver).");
+			fin.Click += async (object? _, RoutedEventArgs _) => await Confirm($"End {x.Name}'s run now?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = Math.Max(0, e.Stations.Count - 1) });
+			return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { Cell($"AUTO · {x.Gates}/{Math.Max(0, x.GateCount - 1)} CP", Dim, size: 10.0), fin } };
+		}
 		if (!byHand)
 		{
 			string text = x.Linked ? "AUTO LOGGED - CONNECTED" : "AUTO LOGGED - NOT LINKED YET";

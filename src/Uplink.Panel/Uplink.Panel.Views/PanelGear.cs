@@ -22,8 +22,12 @@ public static class PanelSettingsUi
 
 	private static readonly Dictionary<string, Window> Open = new();
 
+	/// <summary>Set by the main window: why panel settings are locked now (ready for an event), or null.</summary>
+	public static Func<string?>? LockedBy { get; set; }
+
 	public static void Show(string id, string name)
 	{
+		if (LockedBy?.Invoke() != null) return;
 		if (Open.TryGetValue(id, out Window? had))
 		{
 			had.Activate();

@@ -77,7 +77,7 @@ public static class RouteSettingsPanels
 		panel.Children.Add(Note("Step the NEXT point of whichever route is your overlay layer (it also moves on by itself as you pass each point). Press Set…, then the key, mouse button or joystick / HOSAS button you want. Mouse and joystick buttons need no Ctrl or Alt."));
 		panel.Children.Add(KeyRow("Next point", () => store.NextKey, (string key) => (store.SetKeys(key, store.PreviousKey, out string problem), problem), status));
 		panel.Children.Add(KeyRow("Previous point", () => store.PreviousKey, (string key) => (store.SetKeys(store.NextKey, key, out string problem), problem), status));
-		panel.Children.Add(KeyRow("Show/hide route bar", () => store.TurnKey, (string key) => (store.SetTurnKey(key, out string problem), problem), status));
+		panel.Children.Add(KeyRow("Hide or show the route overlay", () => store.TurnKey, (string key) => (store.SetTurnKey(key, out string problem), problem), status));
 		panel.Children.Add(status);
 
 		panel.Children.Add(Sub("ROUTE BAR ON THE GAME"));
