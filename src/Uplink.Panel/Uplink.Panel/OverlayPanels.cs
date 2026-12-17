@@ -238,6 +238,30 @@ public static class OverlayPanels
 				: NoReader())
 		});
 
+		// The route bar's three sections, each on or off by itself (they sit in the route bar, so they move with it).
+		foreach (var (id, name, what, get, set) in new (string, string, string, Func<bool>, Action<bool>)[]
+		{
+			("position", "Route bar · Position", "Your place: P1 of 1 on your own, against a saved run, in a party race or an event", () => routes.PlaceShown, on => routes.SetPlace(on)),
+			("notes", "Route bar · Notes", "The next point's note, in large type, from 1.5 km out", () => routes.NotesShown, on => routes.SetNotes(on)),
+			("turn", "Route bar · Turn card", "The next point's turn card: direction and distance", () => routes.TurnShown, on => routes.SetTurn(on))
+		})
+		{
+			list.Add(new OverlayPanel
+			{
+				Id = id,
+				Name = name,
+				What = what,
+				GetShown = get,
+				SetShown = set,
+				BaseSize = () => (0, 0),
+				GetScale = () => 1.0,
+				GetRect = () => new OverlayRect(0, 0, 0, 0),
+				Place = (_, _, _) => { },
+				Placeable = false,
+				Problem = () => !routes.BarShown ? "The route bar is off - switch Route bar on" : NoGame() ?? (id != "position" && routes.Active == null ? "No route chosen - pick one under Race ▸ Navigate" : null)
+			});
+		}
+
 		list.Add(new OverlayPanel
 		{
 			Id = "navmap",

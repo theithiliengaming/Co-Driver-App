@@ -9,6 +9,34 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.1.2
 
+### Race against a saved run (Practice)
+- Every practice race is recorded. **Save run** keeps it (in `runs/ghosts`, a file you can share).
+- **Race against:** pick a saved run (or **Load file…**). Its **^** marker drives along with your clock on the game and
+  the Nav Map, the route bar's **Position** shows P1 or P2 with the gap, and each checkpoint you both pass is paired
+  (^ saved time, your time, ±) on the Practice tab and the race panel. Checkpoints are your route's waypoints.
+- The **race panel** shows your practice clock in Practice too.
+
+### Party and Lobby
+- **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
+- Picking a colour no longer loses the name you typed.
+
+### Routes
+- **Add their spot:** add where a party member is right now to your route (Add points).
+- **Refresh on game** (Route tools): shows your latest edits on the game straight away.
+- **Merge…** (Route tools): makes a new route from this one and others you tick, in order, with names, notes, icons
+  and colours, ready to reorder and edit.
+- Notes save as you type (after a short pause) and show on the route bar without leaving the box; clicking elsewhere no
+  longer loses what you typed.
+- **While driving** brightness settings lined up in two columns.
+
+### Panels
+- The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
+  every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
+
+### Rally Cards
+- **Drag a card** in the strip to reorder the deck.
+- **Save deck** and **Show on game** in the deck bar: pick any of your decks, edit, save, and put it on the game.
+
 ### Fixes
 - **Routes page:** clicking a different route in the list no longer closes Co-Driver.
 - **Crash log:** if something goes wrong in a window, Co-Driver writes it to `crash.log` beside the app and keeps running

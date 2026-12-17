@@ -253,7 +253,7 @@ public static class RouteSettingsPanels
 		focus.Items.Add(new ComboBoxItem { Content = "Next + points within a distance" });
 		focus.SelectedIndex = store.Focus switch { RouteFocus.All => 0, RouteFocus.NextOnly => 1, _ => 2 };
 		TextBox within = NumberBox(store.FocusKm.ToString("0.#", C), 50.0);
-		WrapPanel withinRow = Wrap(Unit("within"), within, Unit("km"));
+		Control withinRow = Aligned(Unit("Within"), within, Unit("km"));
 		withinRow.IsVisible = focus.SelectedIndex == 2;
 		void SaveFocus()
 		{
@@ -278,7 +278,7 @@ public static class RouteSettingsPanels
 			next.Text = store.Brightness.BrightNext.ToString(C);
 		});
 		ToolTip.SetTip(next, "How many points from the next one on are drawn full (1 = only the next point).");
-		panel.Children.Add(Wrap(Unit("Bright: the next"), next, Unit("points")));
+		panel.Children.Add(Aligned(Unit("Bright next"), next, Unit("points")));
 
 		panel.Children.Add(PercentRule(null, "Other points at", () => store.Brightness.OtherOpacity, (MarkerBrightness m, double v) => m with { OtherOpacity = v }, store, "Points no rule below covers."));
 
@@ -289,9 +289,9 @@ public static class RouteSettingsPanels
 		OnCommit(farKm, () => { if (double.TryParse(farKm.Text, NumberStyles.Float, C, out double v)) Save((MarkerBrightness m) => m with { FarKm = v }); farKm.Text = store.Brightness.FarKm.ToString("0.#", C); });
 		OnCommit(farPct, () => { if (TryPct(farPct.Text, out double v)) Save((MarkerBrightness m) => m with { FarOpacity = v }); farPct.Text = Pct(store.Brightness.FarOpacity); });
 		ToolTip.SetTip(farOn, "Far points drawn fainter (default: beyond 50 km at 20%).");
-		panel.Children.Add(Wrap(farOn, farKm, Unit("km at"), farPct, Unit("%")));
+		panel.Children.Add(Aligned(farOn, farKm, Unit("km, at"), farPct, Unit("%")));
 
-		CheckBox midOn = new CheckBox { Content = "From", IsChecked = b.MidOn };
+		CheckBox midOn = new CheckBox { Content = "Middle", IsChecked = b.MidOn };
 		TextBox midFrom = NumberBox(b.MidFromKm.ToString("0.#", C), 40.0);
 		TextBox midTo = NumberBox(b.MidToKm.ToString("0.#", C), 40.0);
 		TextBox midPct = NumberBox(Pct(b.MidOpacity), 40.0);
@@ -308,7 +308,8 @@ public static class RouteSettingsPanels
 		OnCommit(midTo, SaveMid);
 		OnCommit(midPct, () => { if (TryPct(midPct.Text, out double v)) Save((MarkerBrightness m) => m with { MidOpacity = v }); midPct.Text = Pct(store.Brightness.MidOpacity); });
 		ToolTip.SetTip(midOn, "Points at middle distance (default 10 to 50 km) drawn brighter (or fainter) than other points.");
-		panel.Children.Add(Wrap(midOn, midFrom, Unit("to"), midTo, Unit("km at"), midPct, Unit("%")));
+		panel.Children.Add(Aligned(midOn, midFrom, Unit("to"), midTo, Unit("km")));
+		panel.Children.Add(Aligned(Unit(""), Unit("at"), midPct, Unit("%")));
 
 		panel.Children.Add(PercentRule((MarkerBrightness m) => m.CheckpointsOn, "Checkpoints at", () => store.Brightness.CheckpointOpacity, (MarkerBrightness m, double v) => m with { CheckpointOpacity = v }, store,
 			"CP, C, N, Start and Finish points at their own brightness, whatever the distance.", (MarkerBrightness m, bool on) => m with { CheckpointsOn = on }));
@@ -338,7 +339,7 @@ public static class RouteSettingsPanels
 			lead = Unit(text);
 		}
 		ToolTip.SetTip(lead, tip);
-		return Wrap(lead, pct, Unit("%"));
+		return Aligned(lead, pct, Unit("%"));
 	}
 
 	private static string Pct(double opacity) => Math.Round(opacity * 100.0).ToString(C);
@@ -378,6 +379,24 @@ public static class RouteSettingsPanels
 	}
 
 	private static TextBlock Sub(string text) => new TextBlock { Text = text, FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
+
+	/// <summary>A brightness row: its switch or label in a fixed first column, then its boxes, so every row's boxes line up.</summary>
+	private static Control Aligned(Control lead, params Control[] items)
+	{
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("118,*"), Margin = new Thickness(0.0, 1.0) };
+		lead.VerticalAlignment = VerticalAlignment.Center;
+		lead.Margin = new Thickness(0.0, 0.0, 10.0, 0.0);
+		row.Children.Add(lead);
+		StackPanel boxes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, VerticalAlignment = VerticalAlignment.Center };
+		foreach (Control item in items)
+		{
+			item.VerticalAlignment = VerticalAlignment.Center;
+			boxes.Children.Add(item);
+		}
+		Grid.SetColumn(boxes, 1);
+		row.Children.Add(boxes);
+		return row;
+	}
 
 	private static WrapPanel Wrap(params Control[] items)
 	{

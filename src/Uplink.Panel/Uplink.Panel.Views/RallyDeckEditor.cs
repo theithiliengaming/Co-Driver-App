@@ -54,6 +54,7 @@ public sealed class RallyDeckEditor : UserControl
 	private readonly TextBox _name = new TextBox { Width = 220.0, Watermark = "Deck name" };
 	private readonly TextBox _for = new TextBox { Width = 220.0, Watermark = "For (track, route or event)" };
 	private readonly StackPanel _strip = new StackPanel { Spacing = 6.0 };
+	private int _dragFrom = -1;
 	private readonly RallyCardCanvas _canvas = new RallyCardCanvas { Grid = true };
 	private readonly Canvas _overlay = new Canvas();
 	private readonly TextBlock _status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
@@ -88,6 +89,19 @@ public sealed class RallyDeckEditor : UserControl
 		Button del = Btn("Delete…", async () => await DeleteDeck());
 		Button imp = Btn("Import…", async () => await ImportDeck());
 		Button exp = Btn("Export…", async () => await ExportDeck());
+		// Edit any of your decks (pick it above), save it, then show it on the game.
+		Button save = Btn("Save deck", () => { Commit(); if (_deck == null) return; RallyDeckStore.Save(_deck); Say($"'{_deck.Name}' saved ({_deck.Cards.Count} cards)."); });
+		Button use = Btn("Show on game", () =>
+		{
+			Commit();
+			if (_deck == null) return;
+			RallyDeckStore.Save(_deck);
+			RallyCardsSettings.Set(RallyCardsSettings.Current with { DeckId = _deck.Id, Card = Math.Clamp(_card, 0, Math.Max(0, _deck.Cards.Count - 1)), WindowShown = true });
+			_raceWindow.IsChecked = true;
+			Say($"'{_deck.Name}' is on the game now, at card {_card + 1}.");
+		});
+		use.Classes.Add("accent");
+		ToolTip.SetTip(use, "Saves this deck and shows it in the Rally Cards window on the game.");
 		_decks.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if ((_decks.SelectedItem as ComboBoxItem)?.Tag is string id && id != _deck?.Id) Open(RallyDeckStore.Find(id));
@@ -97,7 +111,7 @@ public sealed class RallyDeckEditor : UserControl
 		_raceWindow.IsChecked = RallyCardsSettings.Current.WindowShown;
 		_raceWindow.IsCheckedChanged += (object? _, RoutedEventArgs _) => _showRaceWindow(_raceWindow.IsChecked == true);
 		WrapPanel deckBar = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Control c in new Control[] { Label("DECK"), _decks, add, dup, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
+		foreach (Control c in new Control[] { Label("DECK"), _decks, save, use, add, dup, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
 		WrapPanel nameBar = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control c in new Control[] { _name, _for }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); nameBar.Children.Add(c); }
 
@@ -642,7 +656,41 @@ public sealed class RallyDeckEditor : UserControl
 				Cursor = new Cursor(StandardCursorType.Hand),
 				Child = new Grid { Children = { thumb, new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = UiTheme.Text } } } }
 			};
-			frame.PointerPressed += (object? _, PointerPressedEventArgs _) => { Commit(); _card = at; _selected = null; RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at }); Redraw(); };
+			ToolTip.SetTip(frame, "Click to edit · drag up or down to reorder");
+			frame.PointerPressed += (object? _, PointerPressedEventArgs e) =>
+			{
+				Commit();
+				_card = at;
+				_selected = null;
+				_dragFrom = at;
+				e.Pointer.Capture(frame);
+				RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at });
+				// Selection is drawn on release (redrawing now would drop the drag).
+				foreach (Control c in _strip.Children) if (c is Border b) b.BorderBrush = b == frame ? Orange : Brushes.Transparent;
+				_canvas.Card = Current(_deck);
+				_canvas.InvalidateVisual();
+			};
+			frame.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
+			{
+				e.Pointer.Capture(null);
+				int from = _dragFrom;
+				_dragFrom = -1;
+				double y = e.GetPosition(_strip).Y;
+				int to = from;
+				for (int k = 0; k < _strip.Children.Count; k++)
+				{
+					Rect r = _strip.Children[k].Bounds;
+					if (y >= r.Top - 3 && y <= r.Bottom + 3) { to = k; break; }
+					if (k == _strip.Children.Count - 1 && y > r.Bottom) to = k;
+					if (k == 0 && y < r.Top) to = 0;
+				}
+				if (from >= 0 && to != from && _deck != null && to < _deck.Cards.Count)
+				{
+					Change(d => { RallyCard moved = d.Cards[from]; d.Cards.RemoveAt(from); d.Cards.Insert(to, moved); _card = to; });
+					Say($"Card {from + 1} moved to {to + 1}.");
+				}
+				else Redraw();
+			};
 			_strip.Children.Add(frame);
 		}
 		Say($"{_deck.Name}: card {_card + 1} of {_deck.Cards.Count}. Saved automatically.");

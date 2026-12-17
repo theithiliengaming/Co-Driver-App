@@ -234,6 +234,44 @@ public sealed class RoutesView : UserControl
 		return grid;
 	}
 
+	/// <summary>Merge: pick other routes to follow this one, name the new route, and it opens here to reorder and edit.</summary>
+	private void OpenMerge(RouteLayer first)
+	{
+		List<RouteLayer> others = _vm.Store.All.Where(l => l.Id != first.Id).ToList();
+		if (others.Count == 0) { Say("make or import another route first - merging needs two or more"); return; }
+		Window dialog = new Window { Title = "Co-Driver · Merge routes", Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
+		body.Children.Add(Heading("MERGE ROUTES"));
+		body.Children.Add(Hint("A new route: '" + first.Name + "' first, then the routes you tick, in the order shown. Names, notes, icons and colours come along; the original routes stay as they are. Points on another moon or planet are left out."));
+		List<(CheckBox Box, RouteLayer Layer)> picks = new();
+		foreach (RouteLayer other in others)
+		{
+			CheckBox pick = new CheckBox { Content = $"{other.Name}  ·  {other.Points.Count} points" + (other.Container.Length > 0 && first.Container.Length > 0 && other.Container != first.Container ? "  ·  another moon/planet" : "") };
+			picks.Add((pick, other));
+			body.Children.Add(pick);
+		}
+		TextBox name = new TextBox { Text = first.Name + " (merged)", Watermark = "name of the new route" };
+		body.Children.Add(name);
+		TextBlock said = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = WarnBrush };
+		Button merge = MakeButton("Merge", (object? _, RoutedEventArgs _) =>
+		{
+			List<RouteLayer> chosen = picks.Where(p => p.Box.IsChecked == true).Select(p => p.Layer).ToList();
+			if (chosen.Count == 0) { said.Text = "tick at least one route to merge with"; return; }
+			FlushPending();
+			var (made, message) = _vm.Merge(first, chosen, name.Text ?? "");
+			if (made == null) { said.Text = message; return; }
+			_selected = made.Id;
+			Say(message);
+			dialog.Close();
+			Redraw();
+		});
+		merge.Classes.Add("accent");
+		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { merge, MakeButton("Cancel", (object? _, RoutedEventArgs _) => dialog.Close()) } });
+		body.Children.Add(said);
+		dialog.Content = body;
+		if (Host is { } host) dialog.ShowDialog(host);
+	}
+
 	private void OpenFromPlaces(RouteLayer? into)
 	{
 		RouteFromPlacesWindow window = new RouteFromPlacesWindow(_vm, into, (RouteLayer made) =>
@@ -245,8 +283,12 @@ public sealed class RoutesView : UserControl
 		if (Host is { } host) window.ShowDialog(host);
 	}
 
+	private bool _fullRedrawWanted;
+
 	private void OnStoreChanged()
 	{
+		// A change typed on this page only needs the list (names, counts, unsaved); anything else redraws the page.
+		if (_quiet == 0) _fullRedrawWanted = true;
 		if (_redrawQueued)
 		{
 			return;
@@ -255,11 +297,46 @@ public sealed class RoutesView : UserControl
 		Dispatcher.UIThread.Post(() =>
 		{
 			_redrawQueued = false;
-			Redraw();
+			bool full = _fullRedrawWanted;
+			_fullRedrawWanted = false;
+			if (full) Redraw();
+			else RedrawList();
 		});
 	}
 
+	/// <summary>Only the route list on the left (after an edit typed on this page).</summary>
+	private void RedrawList()
+	{
+		_building = true;
+		try { FillList(_vm.Store.All); }
+		finally { _building = false; }
+	}
+
 	private string _listShape = "";
+
+	private void FillList(IReadOnlyList<RouteLayer> all)
+	{
+			string listShape = string.Join("|", all.Select(l => $"{l.Id}:{l.Name}:{l.Points.Count}:{_vm.Store.ActiveId == l.Id}:{_vm.Store.HasUnsaved(l.Id)}"));
+		if (listShape != _listShape)
+		{
+			_listShape = listShape;
+			_routeIds.Clear();
+			_routes.Items.Clear();
+			foreach (RouteLayer layer in all)
+			{
+				_routeIds.Add(layer.Id);
+				bool active = _vm.Store.ActiveId == layer.Id;
+				_routes.Items.Add(new TextBlock
+				{
+					Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count + (_vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
+					FontWeight = (active ? FontWeight.DemiBold : FontWeight.Normal),
+					TextTrimming = TextTrimming.CharacterEllipsis
+				});
+			}
+		}
+		int want = (_selected is Guid sel) ? _routeIds.IndexOf(sel) : (-1);
+		if (_routes.SelectedIndex != want) _routes.SelectedIndex = want;
+	}
 
 	private void Redraw()
 	{
@@ -272,26 +349,7 @@ public sealed class RoutesView : UserControl
 			{
 				_selected = all.FirstOrDefault()?.Id;
 			}
-			string listShape = string.Join("|", all.Select(l => $"{l.Id}:{l.Name}:{l.Points.Count}:{_vm.Store.ActiveId == l.Id}:{_vm.Store.HasUnsaved(l.Id)}"));
-			if (listShape != _listShape)
-			{
-				_listShape = listShape;
-				_routeIds.Clear();
-				_routes.Items.Clear();
-				foreach (RouteLayer layer in all)
-				{
-					_routeIds.Add(layer.Id);
-					bool active = _vm.Store.ActiveId == layer.Id;
-					_routes.Items.Add(new TextBlock
-					{
-						Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count + (_vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
-						FontWeight = (active ? FontWeight.DemiBold : FontWeight.Normal),
-						TextTrimming = TextTrimming.CharacterEllipsis
-					});
-				}
-			}
-			int want = (_selected is Guid sel) ? _routeIds.IndexOf(sel) : (-1);
-			if (_routes.SelectedIndex != want) _routes.SelectedIndex = want;
+			FillList(all);
 			_detail.Children.Clear();
 			RouteLayer selected = (_selected is Guid s) ? _vm.Store.Find(s) : null;
 			if (selected == null)
@@ -398,6 +456,20 @@ public sealed class RoutesView : UserControl
 		{
 			OpenFromPlaces(layer);
 		}));
+		// A party member's spot: where they are now, as a point on this route.
+		IReadOnlyList<PartySpot> spots = _vm.PartySpots();
+		ComboBox who = new ComboBox { MinWidth = 160.0, PlaceholderText = spots.Count == 0 ? "no party members nearby" : "a party member", IsEnabled = spots.Count > 0 };
+		foreach (PartySpot spot in spots) who.Items.Add(new ComboBoxItem { Content = spot.Name, Tag = spot });
+		Button addSpot = MakeButton("Add their spot", (object? _, RoutedEventArgs _) =>
+		{
+			if ((who.SelectedItem as ComboBoxItem)?.Tag is not PartySpot chosen) { Say("pick a party member first"); return; }
+			PartySpot? now = _vm.PartySpots().FirstOrDefault(p => p.Uuid == chosen.Uuid) ?? chosen;
+			Say(_vm.AddSpot(layer, now, newName.Text));
+		});
+		addSpot.IsEnabled = spots.Count > 0;
+		ToolTip.SetTip(addSpot, "Adds where that party member is right now to this route (named after them unless you typed a name). They must be in your party, on the same moon or planet, with Party markers on.");
+		actions.Children.Add(who);
+		actions.Children.Add(addSpot);
 		tools.Children.Add(MakeButton("Show all", (object? _, RoutedEventArgs _) =>
 		{
 			SetAllShown(layer, shown: true);
@@ -413,6 +485,20 @@ public sealed class RoutesView : UserControl
 		});
 		ToolTip.SetTip(restart, "The overlay's NEXT banner follows you along the route; this starts it again at the first point. Driving through point 1 does the same.");
 		tools.Children.Add(restart);
+		Button refresh = MakeButton("Refresh on game", (object? _, RoutedEventArgs _) =>
+		{
+			FlushPending();
+			_vm.Store.RebuildActive();
+			OverlayPanels.Refresh("routebar");
+			OverlayPanels.Refresh("navmap");
+			Say(active ? "the route bar, Nav Map and markers now show '" + layer.Name + "' as edited" : "refreshed - use this route as your overlay layer to see it on the game");
+		});
+		ToolTip.SetTip(refresh, "Shows your latest edits (names, notes, icons, order) on the game now.");
+		tools.Children.Add(refresh);
+		tools.Children.Add(MakeButton("Merge…", (object? _, RoutedEventArgs _) =>
+		{
+			OpenMerge(layer);
+		}));
 		tools.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
 		{
 			_ = ExportAsync(layer);
@@ -532,7 +618,7 @@ public sealed class RoutesView : UserControl
 				point.Note = trimmed;
 				_vm.Save(layer);
 			}
-		});
+		}, live: true);
 		texts.Children.Add(name);
 		texts.Children.Add(note);
 		texts.Children.Add(MoveAfterChoice(layer, point, index));
@@ -896,30 +982,42 @@ public sealed class RoutesView : UserControl
 	}
 
 	/// <summary>Saves a text box's text when it loses focus or Enter is pressed.</summary>
-	private void Commit(TextBox box, Action<string> save)
+	/// <summary>Edits typed here are saved without redrawing the page (the page already shows them), so a box being typed in
+	/// is never rebuilt under you, and nothing you typed is lost when you click elsewhere.</summary>
+	private int _quiet;
+
+	private void Quietly(Action act)
 	{
+		_quiet++;
+		try { act(); }
+		finally { _quiet--; }
+	}
+
+	/// <param name="live">Also save while typing (after a short pause), so the route bar shows it straight away.</param>
+	private void Commit(TextBox box, Action<string> save, bool live = false)
+	{
+		void Do() { _pending.Remove(box); Quietly(() => save(box.Text ?? "")); }
+		DispatcherTimer? pause = live ? new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700.0) } : null;
+		if (pause != null) pause.Tick += (object? _, EventArgs _) => { pause.Stop(); if (!_building) Do(); };
 		box.TextChanged += (object? _, TextChangedEventArgs _) =>
 		{
 			if (!_building)
 			{
-				_pending[box] = save;
+				_pending[box] = (string text) => Quietly(() => save(text));
+				if (pause != null) { pause.Stop(); pause.Start(); }
 			}
 		};
 		box.LostFocus += (object? _, RoutedEventArgs _) =>
 		{
-			if (!_building)
-			{
-				_pending.Remove(box);
-				save(box.Text ?? "");
-			}
+			if (!_building) { pause?.Stop(); Do(); }
 		};
 		box.KeyDown += (object? _, KeyEventArgs e) =>
 		{
-			if (e.Key == Key.Enter && !_building)
+			if (e.Key == Key.Enter && !_building && !box.AcceptsReturn)
 			{
 				e.Handled = true;
-				_pending.Remove(box);
-				save(box.Text ?? "");
+				pause?.Stop();
+				Do();
 			}
 		};
 	}

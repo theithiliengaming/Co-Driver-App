@@ -42,6 +42,8 @@ public sealed class PartyPanel : UserControl
 
 	private readonly StackPanel _body = new StackPanel { Spacing = 10.0 };
 
+	private string? _typedName;
+
 	private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
 
 	private readonly DispatcherTimer _tick;
@@ -105,7 +107,9 @@ public sealed class PartyPanel : UserControl
 	{
 		StackPanel box = Section("YOU");
 		PartyMemberInfo? me = party?.Members.FirstOrDefault((PartyMemberInfo m) => m.Uuid == _source.SelfUuid);
-		TextBox name = new TextBox { Text = me?.Name ?? _source.Local.MyName, Width = 220.0, Watermark = "your name (2-24 characters)" };
+		// What you've typed survives a redraw (picking a colour redraws the panel), until it is saved or you leave the page.
+		TextBox name = new TextBox { Text = _typedName ?? me?.Name ?? _source.Local.MyName, Width = 220.0, Watermark = "your name (2-24 characters)" };
+		name.TextChanged += (object? _, TextChangedEventArgs _) => _typedName = name.Text;
 		Button saveName = new Button { Content = "Save name" };
 		saveName.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -116,6 +120,7 @@ public sealed class PartyPanel : UserControl
 				return;
 			}
 			_source.Local.SetMe(n, null);
+			_typedName = null;
 			if (party is { InParty: true })
 			{
 				await Ask(new PartyRequest { Action = PartyRequest.Name, Text = n });
@@ -130,11 +135,16 @@ public sealed class PartyPanel : UserControl
 		colour.SelectionChanged += async (object? _, SelectionChangedEventArgs _) =>
 		{
 			string? hex = ChosenColour(colour);
-			_source.Local.SetMe(_source.Local.MyName, hex);
+			// Keep the name: a typed (valid) name is saved with the colour, so picking a colour never loses it.
+			string? typed = PartyJson.Name(name.Text);
+			string keep = typed ?? me?.Name ?? _source.Local.MyName;
+			_source.Local.SetMe(keep, hex);
 			if (party is { InParty: true })
 			{
+				if (typed != null && typed != me?.Name) await Ask(new PartyRequest { Action = PartyRequest.Name, Text = typed });
 				await Ask(new PartyRequest { Action = PartyRequest.Colour, ColourHex = hex });
 			}
+			_typedName = null;
 		};
 		box.Children.Add(Row(Label("My colour"), colour, Note("how your party sees you, unless they change it")));
 		CheckBox shown = new CheckBox { Content = "Party markers on", IsChecked = _source.Local.Shown };

@@ -987,6 +987,23 @@ public class App : Application
 			{
 				Console.Error.WriteLine($"the routes window could not be constructed: {value3}");
 			}
+			if (array.Contains("--cycle-modes"))
+			{
+				// CI: race panel on, then switch modes every 2 s as a racer would with "Race this mode" (v1.1.1 crash report).
+				RaceHudSettings.Set(RaceHudSettings.Current with { Shown = true });
+				PanelMode[] order = { PanelMode.Race, PanelMode.Lobby, PanelMode.Nav, PanelMode.Remote, PanelMode.Race, PanelMode.Nav, PanelMode.Lobby, PanelMode.Race };
+				int step = 0;
+				DispatcherTimer cycle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.0) };
+				cycle.Tick += (object? _, EventArgs _) =>
+				{
+					ModeChoice? choice = shell.Settings.Modes.FirstOrDefault(c => c.Mode == order[step % order.Length]);
+					if (choice != null) shell.Settings.SelectedMode = choice;
+					foreach (string tab in new[] { "navigate", "practice", "lobby", "event" }) AppNavigator.Go("race", tab);
+					AppNavigator.Go("race", RaceModesPage.TabOf(shell.CurrentMode));
+					if (++step >= order.Length * 2) cycle.Stop();
+				};
+				cycle.Start();
+			}
 			if (array.Contains("--layout-preview"))
 			{
 				// Configure Screen Overlay over the main window (CI screenshot).

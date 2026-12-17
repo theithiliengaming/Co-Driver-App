@@ -74,8 +74,12 @@ public sealed class PartyRaceCard : UserControl
 		}
 		if (p is not { InParty: true })
 		{
+			WrapPanel start = new WrapPanel { Orientation = Orientation.Horizontal };
+			start.Children.Add(Spaced(Btn("Race on my own (test)", () => Ask(new PartyRequest { Action = PartyRequest.Create, Text = "Solo test", MaxSize = 2 }), accent: true)));
+			start.Children.Add(Spaced(Btn("Open Teams & Party", () => { AppNavigator.Go("teams"); return Task.CompletedTask; })));
 			_body.Children.Add(Card("PARTY RACE", Note("Race your friends: join or host a party under Teams & Party, then the host sets a course from one of their routes and starts the race here. Everyone ready starts together on a countdown, and the server times each driver through the checkpoints."),
-				Btn("Open Teams & Party", () => { AppNavigator.Go("teams"); return Task.CompletedTask; }, accent: true)));
+				Note("On your own? \"Race on my own\" hosts a party just for you, so you can try the whole thing - course, ready check, countdown, timing - alone. Leave it under Teams & Party when you're done."),
+				start));
 			_body.Children.Add(_status);
 			return;
 		}

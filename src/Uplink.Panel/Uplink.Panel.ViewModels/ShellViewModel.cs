@@ -203,6 +203,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private readonly SoloRace _race;
 
+	/// <summary>Practice: your run is recorded to save, and you can race a saved run (Race ▸ Practice).</summary>
+	public GhostRacer Ghost { get; } = new GhostRacer();
+
+	/// <summary>The practice clock as the Race tab shows it (for the race panel on the game in Practice).</summary>
+	public RaceReadout PracticeReadout { get; private set; }
+
 	private readonly RallyGates _rallyGates;
 
 	private readonly LobbyRacers _lobbyRacers = new LobbyRacers();
@@ -1327,6 +1333,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				{
 					others.AddRange(_lobbyRacers.Targets(Core.Time.UtcNow, Core.Uuid, Core.LobbyMemberNames(), ClassificationOf));
 				}
+				// A saved run you're racing in Practice.
+				if (Ghost.Target() is { } ghost)
+				{
+					others.Add(ghost);
+				}
 				// The Co-Driver party, in every mode, while party markers are on.
 				if (PartyLocal.Shown && Core.InParty)
 				{
@@ -1557,6 +1568,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			_session.Messages.Add(MessageLevel.Warning, what);
 		})
 		{
+			PartySpots = () => _partyMembers.Spots(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf),
 			Recorder = Recorder,
 			ResetProgress = Nav.ResetRouteProgress,
 			SavedPlaces = () => Points.All,
@@ -1608,6 +1620,22 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}
 		Nav.SaveHereCommand.Execute(null);
 		Hud.Acted = Nav.Status ?? "marked";
+	}
+
+	/// <summary>
+	/// Your place for the route bar's Position section when no event sends one: against a saved run in Practice, in a party
+	/// race, or P1 of 1 when you're on your own.
+	/// </summary>
+	public RacerPlace LocalPlace()
+	{
+		if (Mode == PanelMode.Race && Ghost.Place() is { } vsGhost) return vsGhost;
+		if (Core.IsConnected && Core.Party?.Race is { Phase: "Running" or "Ended" } race && race.Racers.FirstOrDefault(r => r.Uuid == Core.Uuid) is { } me)
+		{
+			var order = race.Racers.OrderBy(r => r.Place > 0 ? r.Place : int.MaxValue).ThenByDescending(r => r.Passed).ThenBy(r => r.LastSplitMs ?? long.MaxValue).ToList();
+			return new RacerPlace { EventName = race.Name, Type = "Staggered", State = me.State, Position = order.FindIndex(r => r.Uuid == me.Uuid) + 1, Field = race.Racers.Count, AtCheckpoint = me.Passed, Checkpoints = race.Gates };
+		}
+		int field = Core.IsConnected && Core.Party is { InParty: true } p ? Math.Max(1, p.Members.Count(m => m.Online)) : 1;
+		return new RacerPlace { EventName = PanelModes.Name(Mode), Type = "PointToPoint", State = "Racing", Position = 1, Field = field };
 	}
 
 	public async Task ConfirmReadyAsync()
@@ -2139,6 +2167,17 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			}
 		}
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
+		if (Mode == PanelMode.Race)
+		{
+			PracticeReadout = raceReadout;
+			PositionSample? ghostSample = _session.TryGetLatest(out PositionSample gs) ? Nav.WithLocal(gs, out bool _) : null;
+			Ghost.Tick(utcNow, _race.StartUtc, _race.FinishUtc, _race.Stopped, ghostSample, Routes.Active, Core.SignedInAs ?? PartyLocal.MyName);
+		}
+		else
+		{
+			PracticeReadout = default;
+			Ghost.Tick(utcNow, null, null, false, null, null, "");
+		}
 		_rallyGates.Arm(PanelModes.FollowsTheCore(Mode) ? RallyCourse.For(Core.LinkRace, Core.Brief, Core.HasConfirmedReady, _library.Find(Core.RaceMapId ?? Guid.Empty, Core.RaceGroup)) : null);
 		_session.TryGetLatest(out PositionSample sample2);
 		MapDefinition mapDefinition = _library.Find(Core.RaceMapId ?? Guid.Empty, Core.RaceGroup);

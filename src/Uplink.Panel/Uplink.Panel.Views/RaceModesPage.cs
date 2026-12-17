@@ -29,7 +29,7 @@ public static class RaceModesPage
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("navigate", "Navigate", () => Scroll(Header(shell, PanelMode.Nav), MapAndRoute(shell, finish: false), OnTheGame(shell), Readout(shell)));
-		strip.Add("practice", "Practice", () => Scroll(Header(shell, PanelMode.Race), MapAndRoute(shell, finish: true), new ControlView { DataContext = shell.Control }));
+		strip.Add("practice", "Practice", () => Scroll(Header(shell, PanelMode.Race), MapAndRoute(shell, finish: true), new GhostCard(shell), new ControlView { DataContext = shell.Control }));
 		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new PartyRaceCard(shell), MapAndRoute(shell, finish: false), new ControlView { DataContext = shell.Control }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
 		return strip;

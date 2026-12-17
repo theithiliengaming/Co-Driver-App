@@ -92,6 +92,21 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("SHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
+      - name: Smoke test - switching modes with the race panel on (v1.1.1 crash)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
+          $dir = Split-Path $exe
+          Remove-Item (Join-Path $dir 'crash.log') -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath $exe -ArgumentList '--page','race','--cycle-modes' -WorkingDirectory $dir -PassThru
+          Start-Sleep -Seconds 40
+          $p.Refresh()
+          $log = Join-Path $dir 'crash.log'
+          if (Test-Path $log) { Write-Host "--- crash.log"; Get-Content $log }
+          if ($p.HasExited) { Write-Host "Co-Driver exited while switching modes (code $($p.ExitCode))"; exit 1 }
+          if (Test-Path $log) { Write-Host "Switching modes logged a fault"; Stop-Process -Id $p.Id -Force; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Remove-Item (Join-Path $dir 'race-hud.json'),(Join-Path $dir 'panel-settings.json') -ErrorAction SilentlyContinue
       - name: Smoke test - clicking between routes (v1.1.1 crash)
         shell: pwsh
         run: |

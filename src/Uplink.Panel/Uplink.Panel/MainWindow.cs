@@ -440,6 +440,17 @@ public class MainWindow : Window
 		RacerRun? run = shell.Core.IsConnected ? shell.Core.Run : null;
 		DateTime now = DateTime.UtcNow + (run != null && run.ServerUtc != default ? run.ServerUtc - shell.Core.RunReceivedUtc : TimeSpan.Zero);
 		RacePanelView? view = RacePanel.For(run, now, shell.Core.LastStandbyUtc, "Ctrl+" + shell.CurrentSettings.ReadyHotkey);
+		// Practice: the race panel shows your practice clock (and the saved run you're racing, with ^ at each checkpoint).
+		RaceReadout pr = shell.PracticeReadout;
+		if (view == null && shell.CurrentMode == PanelMode.Race && (!string.IsNullOrEmpty(pr.Countdown) || !string.IsNullOrEmpty(pr.Text)))
+		{
+			var pairs = shell.Ghost.Pairs();
+			string vs = shell.Ghost.Opponent is { } g ? "vs ^ " + (g.Driver.Length > 0 ? g.Driver : "saved run") : "PRACTICE";
+			string last = pairs.Count > 0 && pairs[^1] is var lp
+				? $"{lp.Name}  ^ {(lp.Ghost is { } gm ? RacePanel.Clock(gm) : "—")}  you {(lp.You is { } ym ? RacePanel.Clock(ym) : "—")}" + (lp.Ghost is { } a && lp.You is { } b ? $"  {(b - a >= 0 ? "+" : "−")}{Math.Abs(b - a) / 1000.0:0.0} s" : "")
+				: pr.Text ?? "";
+			view = new RacePanelView(vs, string.IsNullOrEmpty(pr.Countdown) ? "0:00.0" : pr.Countdown, last, pr.Urgent ? RaceTone.Count : RaceTone.Running);
+		}
 		if (!settings.Shown || !game.Found || view == null)
 		{
 			_raceHud?.Hide();
@@ -562,7 +573,8 @@ public class MainWindow : Window
 		bool notes = routes.BarShown && routes.NotesShown && next != null;
 		bool turnCard = routes.BarShown && routes.TurnShown && next != null;
 		bool route = notes || turnCard;
-		RacerPlace place = (routes.BarShown && routes.PlaceShown) ? shell.Core.LivePlace : null;
+		// Position: the event's word when there is one; otherwise against a saved run, in a party race, or P1 on your own.
+		RacerPlace place = (routes.BarShown && routes.PlaceShown) ? (shell.Core.LivePlace ?? shell.LocalPlace()) : null;
 		if ((!route && place == null) || !game.Found)
 		{
 			RouteBarShown = false;

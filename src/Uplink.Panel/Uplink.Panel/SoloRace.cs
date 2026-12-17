@@ -50,6 +50,18 @@ public sealed class SoloRace
 		}
 	}
 
+	/// <summary>When the finish gate was crossed, or null.</summary>
+	public DateTime? FinishUtc
+	{
+		get { lock (_gate) return _crossing?.Utc; }
+	}
+
+	/// <summary>Stopped by hand (or before the finish).</summary>
+	public bool Stopped
+	{
+		get { lock (_gate) return _stopped; }
+	}
+
 	public SoloRace(Action<string> note)
 	{
 		_note = note;
