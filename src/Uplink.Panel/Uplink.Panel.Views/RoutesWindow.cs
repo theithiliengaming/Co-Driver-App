@@ -813,7 +813,7 @@ public sealed class RoutesView : UserControl
 		return new TextBlock
 		{
 			Text = text,
-			FontSize = 12.0,
+			FontSize = TypeScale.Section,
 			FontWeight = FontWeight.Bold,
 			Foreground = DimBrush,
 			Margin = new Thickness(0.0, 6.0, 0.0, 0.0)

@@ -50,6 +50,8 @@ public static class RouteBarLook
 		foreach (var type in new[] { typeof(Button), typeof(ToggleButton), typeof(TextBox), typeof(ComboBox), typeof(NumericUpDown), typeof(AutoCompleteBox), typeof(CalendarDatePicker), typeof(TimePicker) })
 		{
 			Add(styles, Sel.OfType(type), (TemplatedControl.CornerRadiusProperty, radius));
+			// Body size: below page titles, tabs and section headings (see TypeScale).
+			Add(styles, Sel.OfType(type), (TemplatedControl.FontSizeProperty, Uplink.Panel.Views.TypeScale.Body));
 		}
 
 		Add(styles, Sel.OfType(typeof(TextBlock)).Class("label"), (TextBlock.ForegroundProperty, UiTheme.Brush(LabelArgb)));

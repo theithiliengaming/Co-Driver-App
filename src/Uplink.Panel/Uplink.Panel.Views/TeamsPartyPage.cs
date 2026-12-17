@@ -22,7 +22,6 @@ public static class TeamsPartyPage
 	private static readonly IBrush Accent = UiTheme.Brush(0xFF03B4C9u);
 	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
 
-	public const string DiscordInvite = "https://discord.gg/ADH2KP4Akp";
 
 	public static Control Build(ShellViewModel shell, IEventDeskSource desk)
 	{
@@ -66,32 +65,11 @@ public static class TeamsPartyPage
 				: shell.Core.HasKey ? "Not connected to the server right now - your ID shows once you are." : "No login on this PC yet: sign in under Account (or join a party with its key - no account needed).";
 		}
 		StackPanel line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Children = { handle, copy, connect } };
-		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "YOUR RACER ID", Classes = { "section" } }, line, detail, DiscordLine() } };
+		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "YOUR RACER ID", Classes = { "section" } }, line, detail, DiscordInvite.Compact("Find people to race with, our events, and help.") } };
 		DispatcherTimer tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Fill());
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Fill(); tick.Start(); };
 		card.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();
 		return card;
-	}
-
-	/// <summary>"Find people to race with": the Interstellar Discord invite.</summary>
-	public static Control DiscordLine()
-	{
-		Button join = new Button { Content = "Join the Interstellar Discord" };
-		ToolTip.SetTip(join, DiscordInvite);
-		join.Click += (object? _, RoutedEventArgs _) => OpenLink(DiscordInvite);
-		return new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 10.0,
-			Margin = new Thickness(0.0, 4.0, 0.0, 0.0),
-			Children = { join, new TextBlock { Text = "Find people to race with, events, and help.", Foreground = Muted, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center } }
-		};
-	}
-
-	public static void OpenLink(string url)
-	{
-		try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-		catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
 	}
 
 	/// <summary>The Party status and Team status panels on the game.</summary>
