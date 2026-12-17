@@ -169,6 +169,8 @@ public sealed class AppShell : UserControl
 			driver.IsChecked = !AppFlavour.IsPilot;
 			pilot.IsChecked = AppFlavour.IsPilot;
 			brandName.Text = AppFlavour.Name.ToUpperInvariant();
+			if (_brandLogo != null) _brandLogo.Source = Logo();
+			if (Logo() is { } icon) _window.Icon = new WindowIcon(icon);
 			_window.Title = AppFlavour.Name;
 		}
 		driver.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Driver); Paint(); FlavourChanged(); };
@@ -188,7 +190,9 @@ public sealed class AppShell : UserControl
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
 		// The Interstellar badge, CO-DRIVER and "Interstellar eSports" under it.
 		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9.0, Margin = new Thickness(18.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center });
+		Image brandLogo = new Image { Source = Logo(), Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center };
+		_brandLogo = brandLogo;
+		brand.Children.Add(brandLogo);
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
 		TextBlock brandName = new TextBlock { Text = AppFlavour.Name.ToUpperInvariant(), FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 };
 		words.Children.Add(brandName);
@@ -244,7 +248,9 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>The Co-Driver logo (the app's own badge).</summary>
-	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand("co-driver-logo");
+	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand(AppFlavour.IsPilot ? "co-pilot-logo" : "co-driver-logo");
+
+	private Image? _brandLogo;
 
 	private static Button Chrome(string text, string tip, Action click)
 	{
