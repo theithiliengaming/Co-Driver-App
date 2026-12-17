@@ -117,11 +117,12 @@ public sealed class AboutPanel : UserControl
 	/// <summary>The message (paragraphs). Edit here to change what About says.</summary>
 	public static readonly (string? Heading, string Text)[] Message =
 	{
-		("WHO WE ARE", "Interstellar eSports is a community racing organisation for Star Citizen. We run grassroots events - the Enduro Rally, the Industrial Sprint Series, the Exoterra Ultra and more - where what counts is the driver, the vehicle, the terrain and the clock."),
-		("OUR MISSION", "Keep racing in the 'verse open, fair and fun. Anyone can enter, every result is timed the same way, and our events are run by volunteers from the community: race control, marshals, and the media and security crews."),
-		("WHAT CO-DRIVER IS FOR", "Co-Driver is a companion, not an autopilot. It's a stopwatch, a timing tower and a pit wall in one: it times your runs, helps you learn a route with your own notes and Rally Cards, lets you race your friends, and gives race control what they need to keep results honest."),
-		(null, "It has no AI: it reads the game's own on-screen text by matching its font, never touches the game's memory or inputs, and never drives or navigates for you. People make every call. Each event decides how much Co-Driver may do - from full navigation, to a bare clock, to no app at all."),
-		("MADE BY THE COMMUNITY", "Co-Driver is made by Interstellar eSports for everyone who races, and its code is public. Ideas, bug reports and help are always welcome - come and find us on Discord.")
+		("WHO WE ARE", "Interstellar eSports is a community racing organisation for Star Citizen. We run events like the Enduro Rally, the Industrial Sprint Series and the Exoterra Ultra, where what counts is the driver, the vehicle, the terrain and the clock."),
+		("OUR GOAL", "The most grassroots style of racing we can pull off - without pushing away anyone who doesn't want to run a tool, or anyone who's happy to. Nobody has to install anything to race: you can race with Co-Driver, or without it, timed from your voice calls and your stream."),
+		(null, "We want to make the best quality events for the Star Citizen community, and we know Co-Driver may not be the perfect tool for that goal. For now it is developed by Ithi1ien, purposefully for Interstellar eSports alone."),
+		("WHAT CO-DRIVER IS FOR", "Co-Driver is a companion, not an autopilot: a stopwatch, a timing tower and a pit wall in one. It times your runs, helps you learn a route with your own notes and Rally Cards, lets you race your friends, and gives race control what they need to keep results honest."),
+		(null, "It has no AI: it reads the game's own on-screen text by matching its font, never touches the game's memory or inputs, and never drives or navigates for you. People make every call, and each event decides how much Co-Driver may do."),
+		("HONESTY, TRUST, FAIRNESS, COMMUNITY", "These come first in everything we build. We always appreciate feedback from the community - tell us what works, what doesn't, and what you'd like to see, in our Discord or under Settings ▸ Support.")
 	};
 
 	public AboutPanel()
@@ -129,7 +130,7 @@ public sealed class AboutPanel : UserControl
 		StackPanel body = new StackPanel { Spacing = 12.0, MaxWidth = 860.0, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0.0, 0.0, 12.0, 16.0) };
 
 		StackPanel badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14.0 };
-		foreach (string name in new[] { "made-by-community", "interstellar-rounded" })
+		foreach (string name in new[] { "made-by-community", "interstellar-square" })
 			if (AppShell.Brand(name) is { } b) badges.Children.Add(new Image { Source = b, Width = 76.0, Height = 76.0, Stretch = Stretch.Uniform });
 		body.Children.Add(badges);
 
