@@ -484,6 +484,18 @@ public sealed class AppShell : UserControl
 			opacityText.Text = $"{opacity.Value:0}%";
 			RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { Opacity = Math.Round(opacity.Value / 100.0, 2) });
 		};
+		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap };
+		Control keys = new StackPanel
+		{
+			Spacing = 4.0,
+			Children =
+			{
+				RouteSettingsPanels.KeyRow("Next card", () => RallyCards.RallyCardsSettings.Current.NextKey, k => RallyDeckEditor.SetKey(k, (r, n) => r with { NextKey = n }), keyStatus),
+				RouteSettingsPanels.KeyRow("Previous card", () => RallyCards.RallyCardsSettings.Current.PreviousKey, k => RallyDeckEditor.SetKey(k, (r, n) => r with { PreviousKey = n }), keyStatus),
+				RouteSettingsPanels.KeyRow("First card", () => RallyCards.RallyCardsSettings.Current.FirstKey, k => RallyDeckEditor.SetKey(k, (r, n) => r with { FirstKey = n }), keyStatus),
+				keyStatus
+			}
+		};
 		Button decks = new Button { Content = "Edit my decks (Routes ▸ Rally Cards)" };
 		decks.Click += (object? _, RoutedEventArgs _) => Show("routes", "rallycards");
 		StackPanel Row(string label, Control a, Control b) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = label, Width = 70, VerticalAlignment = VerticalAlignment.Center }, a, b } };
@@ -493,10 +505,12 @@ public sealed class AppShell : UserControl
 			Children =
 			{
 				new TextBlock { Text = "RALLY CARDS", Classes = { "section" } },
-				new TextBlock { Text = $"Your own pace-note cards in a window on the game: {s.NextKey} next, {s.PreviousKey} back, {s.FirstKey} first card. Events can turn them off.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Your own pace-note cards in a window on the game, one card at a time with no live data. Drag its bottom bar to move it, Ctrl + wheel resizes, the wheel flips cards. They work in transponder events too, unless the event turns them off.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				Row("Size", size, sizeText),
 				Row("Opacity", opacity, opacityText),
+				new TextBlock { Text = "KEYS", Foreground = Muted, FontSize = 12.0, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) },
+				keys,
 				decks
 			}
 		};
@@ -530,7 +544,10 @@ public sealed class AppShell : UserControl
 	private Control AccountPage()
 	{
 		StackPanel body = new StackPanel { Spacing = 12.0 };
-		body.Children.Add(new SetupView { DataContext = _shell.Settings });
+		// The server login. Reading the game (Star Citizen running, debug text, OCR test) is under Settings ▸ Game check.
+		CoreSettingsView login = new CoreSettingsView { DataContext = _shell.Core };
+		login.Bind(Visual.IsVisibleProperty, new Binding(nameof(ShellViewModel.CoreVisible)) { Source = _shell });
+		body.Children.Add(login);
 		SettingsView privacy = new SettingsView { DataContext = _shell.Settings };
 		privacy.ShowSections(SettingsView.AccountSections);
 		privacy.Margin = new Thickness(-14.0, 0.0);
@@ -569,16 +586,18 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
+		Control gameCheck = GameCheckPanel();
 		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
 		List<Border> rows = new List<Border>();
 		void Pick(int i)
 		{
 			if (i == 0) host.Content = server;
+			else if (groups[i].Name == "Game check") host.Content = gameCheck;
 			else if (groups[i].Name == "Support") host.Content = support;
 			else if (groups[i].Name == "About") host.Content = about;
 			else
@@ -607,6 +626,74 @@ public sealed class AppShell : UserControl
 		Pick(1);
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
+	}
+
+	/// <summary>
+	/// Settings ▸ Game check: is Star Citizen running, can Co-Driver see the debug text (r_DisplayInfo), and a test
+	/// (start / stop reading). The map is picked under Maps and the mode on the Race tabs, so they aren't here.
+	/// </summary>
+	private Control GameCheckPanel()
+	{
+		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
+		p.Children.Add(new TextBlock { Text = "GAME CHECK", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "Co-Driver reads your position from the game's debug text. These three checks are all it needs.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+
+		Control Check(Control lead, string title, Control detail, Control? action)
+		{
+			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+			lead.VerticalAlignment = VerticalAlignment.Top;
+			lead.Margin = new Thickness(0.0, 5.0, 0.0, 0.0);
+			g.Children.Add(lead);
+			StackPanel text = new StackPanel { Spacing = 2.0, Children = { new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 13.0 }, detail } };
+			Grid.SetColumn(text, 1);
+			g.Children.Add(text);
+			if (action != null)
+			{
+				action.VerticalAlignment = VerticalAlignment.Top;
+				action.Margin = new Thickness(8.0, 2.0, 0.0, 0.0);
+				Grid.SetColumn(action, 2);
+				g.Children.Add(action);
+			}
+			Border card = RouteBarLook.Panel();
+			card.Child = g;
+			return card;
+		}
+		TextBlock Detail(string? bind, string? text = null)
+		{
+			TextBlock t = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap, Text = text };
+			if (bind != null) t.Bind(TextBlock.TextProperty, new Binding(bind) { Source = _shell });
+			return t;
+		}
+
+		// 1. Star Citizen running.
+		Ellipse game = new Ellipse { Width = 11.0, Height = 11.0 };
+		game.Bind(Shape.FillProperty, new Binding("Control.GameStatusBrush") { Source = _shell });
+		p.Children.Add(Check(game, "Star Citizen is running", Detail("Control.GameStatus"), null));
+
+		// 2. The debug text.
+		Button find = new Button { Content = "Find it…" };
+		ToolTip.SetTip(find, "Find the debug text, or fine-tune its box");
+		find.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (TopLevel.GetTopLevel(this) is not Window window) return;
+			CaptureAreaWindow area = new CaptureAreaWindow { DataContext = _shell.Settings.CreateCaptureAreaViewModel() };
+			WindowMemory.Track(area, _shell, RememberedWindow.CaptureArea);
+			area.Show(window);
+		};
+		p.Children.Add(Check(new TextBlock { Text = "◎", Foreground = Muted }, "Debug text on, and Co-Driver knows where it is",
+			Detail(null, "Type r_DisplayInfo 3 in the game console (windowed or borderless). Co-Driver finds the text on the first start and keeps the box; look again after changing resolution."), find));
+
+		// 3. Test it.
+		Button test = new Button { Content = "Start / Stop OCR" };
+		test.Classes.Add("accent");
+		test.Bind(Button.CommandProperty, new Binding(nameof(ShellViewModel.TestOcrCommand)) { Source = _shell });
+		Ellipse reading = new Ellipse { Width = 11.0, Height = 11.0 };
+		void Paint() => reading.Fill = _shell.Control.IsEngineRunning ? Good : (_shell.EngineFailed ? Bad : Muted);
+		_shell.Control.PropertyChanged += (object? _, PropertyChangedEventArgs e) => { if (e.PropertyName == nameof(ControlViewModel.IsEngineRunning)) Dispatcher.UIThread.Post(Paint); };
+		_shell.PropertyChanged += (object? _, PropertyChangedEventArgs e) => { if (e.PropertyName == nameof(ShellViewModel.EngineFailed)) Dispatcher.UIThread.Post(Paint); };
+		Paint();
+		p.Children.Add(Check(reading, "Test it", Detail(nameof(ShellViewModel.SetupTestHint)), test));
+		return new ScrollViewer { Content = p, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 	}
 
 	/// <summary>

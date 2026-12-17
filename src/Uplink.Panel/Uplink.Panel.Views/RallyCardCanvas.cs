@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Uplink.Navigation;
 using Uplink.Panel.RallyCards;
 
 namespace Uplink.Panel.Views;
@@ -18,6 +19,8 @@ public sealed class RallyCardCanvas : Control
 	public CardItem? Selected { get; set; }
 	/// <summary>Editor only: a stroke being drawn.</summary>
 	public CardItem? Drawing { get; set; }
+	/// <summary>Editor only: the icon about to be placed, drawn see-through under the mouse.</summary>
+	public CardItem? Preview { get; set; }
 
 	private static readonly Dictionary<string, Geometry> IconCache = new();
 
@@ -42,6 +45,9 @@ public sealed class RallyCardCanvas : Control
 		{
 			if (Card != null) foreach (CardItem item in Card.Items) Draw(ctx, item, s);
 			if (Drawing != null) Draw(ctx, Drawing, s);
+			if (Preview != null)
+				using (ctx.PushOpacity(0.4))
+					Draw(ctx, Preview, s);
 		}
 		if (Selected != null)
 		{
@@ -86,19 +92,68 @@ public sealed class RallyCardCanvas : Control
 			}
 			case CardItem.Icon:
 			{
+				if (RallyIcons.MarkerId(item.IconId) is string markerId)
+				{
+					using (ctx.PushTransform(IconMatrix(item, s, 16.0, false)))
+						DrawMarker(ctx, RouteIcons.Find(markerId), color);
+					break;
+				}
 				RallyIcons.Icon icon = RallyIcons.Get(item.IconId);
 				if (!IconCache.TryGetValue(icon.Id, out Geometry? geometry))
 				{
 					geometry = Geometry.Parse(icon.Path);
 					IconCache[icon.Id] = geometry;
 				}
-				double size = Math.Max(20, item.W) * s;
-				Matrix m = Matrix.CreateScale(size / 24.0, size / 24.0) * Matrix.CreateTranslation(item.X * s, item.Y * s);
-				if (icon.Mirror) m = Matrix.CreateScale(-1, 1) * Matrix.CreateTranslation(24, 0) * m;
-				using (ctx.PushTransform(m))
+				using (ctx.PushTransform(IconMatrix(item, s, 24.0, icon.Mirror)))
 					ctx.DrawGeometry(null, new Pen(new SolidColorBrush(color), 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), geometry);
 				break;
 			}
+		}
+	}
+
+	/// <summary>From the icon's own box (0..box) to the card: flip and turn about the middle, then scale and place.</summary>
+	private static Matrix IconMatrix(CardItem item, double s, double box, bool mirror)
+	{
+		double size = Math.Max(20, item.W) * s;
+		double h = box / 2.0;
+		bool fx = item.FlipX ^ mirror;
+		Matrix m = Matrix.CreateTranslation(-h, -h)
+			* Matrix.CreateScale(fx ? -1 : 1, item.FlipY ? -1 : 1)
+			* Matrix.CreateRotation(item.Rotate * Math.PI / 180.0)
+			* Matrix.CreateTranslation(h, h)
+			* Matrix.CreateScale(size / box, size / box)
+			* Matrix.CreateTranslation(item.X * s, item.Y * s);
+		return m;
+	}
+
+	private static Geometry Cached(string path)
+	{
+		if (!IconCache.TryGetValue(path, out Geometry? g)) IconCache[path] = g = Geometry.Parse(path);
+		return g;
+	}
+
+	/// <summary>A route marker icon (16 × 16) the way the overlay draws it: shape in the colour, dark edge and symbol.</summary>
+	private static void DrawMarker(DrawingContext ctx, RouteIcon icon, Color color)
+	{
+		IBrush fill = new SolidColorBrush(color);
+		IBrush edge = new SolidColorBrush(Color.FromRgb(17, 17, 17));
+		if (icon.Shape != null) ctx.DrawGeometry(fill, new Pen(edge, 1.1, lineJoin: PenLineJoin.Round), Cached(icon.Shape));
+		if (icon.Dark != null) ctx.DrawGeometry(edge, null, Cached(icon.Dark));
+		if (icon.Line != null)
+		{
+			ctx.DrawGeometry(null, new Pen(edge, 3.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Cached(icon.Line));
+			ctx.DrawGeometry(null, new Pen(fill, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Cached(icon.Line));
+		}
+		if (icon.Symbol != null)
+		{
+			if (!icon.SymbolOnShape) ctx.DrawGeometry(null, new Pen(edge, 3.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Cached(icon.Symbol));
+			ctx.DrawGeometry(null, new Pen(icon.SymbolOnShape ? edge : fill, 1.7, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Cached(icon.Symbol));
+		}
+		if (icon.Text != null)
+		{
+			FormattedText t = new FormattedText(icon.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+				new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Black), icon.TextSize, edge);
+			ctx.DrawText(t, new Point((16.0 - t.Width) / 2.0, (16.0 - t.Height) / 2.0));
 		}
 	}
 

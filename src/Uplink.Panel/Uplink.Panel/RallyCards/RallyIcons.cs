@@ -44,6 +44,13 @@ public static class RallyIcons
 		new Icon("quantum", "Quantum point", "M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 M12,2 L12,6 M12,18 L12,22 M2,12 L6,12 M18,12 L22,12 M5,5 L7.5,7.5 M16.5,16.5 L19,19 M19,5 L16.5,7.5 M7.5,16.5 L5,19")
 	};
 
-	public static bool Has(string? id) => id != null && All.Any(i => i.Id == id);
+	/// <summary>Route marker icons on a card are stored as "marker:" + the marker icon's id.</summary>
+	public const string MarkerPrefix = "marker:";
+
+	public static bool IsMarker(string? id) => id != null && id.StartsWith(MarkerPrefix, System.StringComparison.Ordinal);
+
+	public static string? MarkerId(string? id) => IsMarker(id) ? id![MarkerPrefix.Length..] : null;
+
+	public static bool Has(string? id) => id != null && (All.Any(i => i.Id == id) || IsMarker(id) && Uplink.Navigation.RouteIcons.IsKnown(MarkerId(id)));
 	public static Icon Get(string? id) => All.FirstOrDefault(i => i.Id == id) ?? All[0];
 }

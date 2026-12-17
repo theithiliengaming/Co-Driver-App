@@ -58,8 +58,14 @@ public sealed class CardItem
 	public double Width { get; set; } = 8.0;
 	/// <summary>Pen and marker: x, y, x, y… in card units.</summary>
 	public List<double> Points { get; set; } = new();
-	/// <summary>Icon: its id in <see cref="RallyIcons"/>.</summary>
+	/// <summary>Icon: its id in <see cref="RallyIcons"/>, or "marker:" + a route marker icon id.</summary>
 	public string? IconId { get; set; }
+	/// <summary>Icon: turned clockwise, in degrees.</summary>
+	public double Rotate { get; set; }
+	/// <summary>Icon: mirrored left-right.</summary>
+	public bool FlipX { get; set; }
+	/// <summary>Icon: mirrored top-bottom.</summary>
+	public bool FlipY { get; set; }
 
 	public CardItem Clone()
 	{
@@ -190,6 +196,7 @@ public static class RallyDeckStore
 				i.Points = (i.Points ?? new()).Take(MaxPoints * 2).Select(p => Clamp(p, -200, 1200)).ToList();
 				if (i.Points.Count % 2 == 1) i.Points.RemoveAt(i.Points.Count - 1);
 				if (i.Kind == CardItem.Icon && !RallyIcons.Has(i.IconId)) i.IconId = RallyIcons.All[0].Id;
+				i.Rotate = double.IsFinite(i.Rotate) ? ((i.Rotate % 360) + 360) % 360 : 0;
 			}
 		}
 	}

@@ -1186,6 +1186,9 @@ public sealed class RoutesView : UserControl
 	}
 
 	/// <summary>Label for a point in the order menus: its place in the list and name.</summary>
+	/// <summary>Just the point's name (names can be numbers, so no list number in front). Unnamed points show their icon.</summary>
+	private static string NameOnly(RoutePoint p) => (p.Name.Length > 0) ? p.Name : "(no name · " + p.Icon + ")";
+
 	private static string OrderLabel(RouteLayer layer, RoutePoint p) => (layer.IndexOf(p.Id) + 1) + ". " + ((p.Name.Length > 0) ? p.Name : "(no name)");
 
 	/// <summary>
@@ -1220,6 +1223,7 @@ public sealed class RoutesView : UserControl
 	private Control MoveAfterChoice(RouteLayer layer, RoutePoint point, int index)
 	{
 		ComboBox box = new ComboBox { MinWidth = 220.0, FontSize = 11.0, PlaceholderText = "Move to after…", HorizontalAlignment = HorizontalAlignment.Left };
+		ToolTip.SetTip(box, "Pick the point this one should come after.");
 		List<string> values = new List<string>();
 		bool filling = false;
 		box.DropDownOpened += (object? _, EventArgs _) =>
@@ -1245,7 +1249,7 @@ public sealed class RoutesView : UserControl
 						continue;
 					}
 					values.Add(p.Id);
-					box.Items.Add(new ComboBoxItem { Content = "Move to after " + OrderLabel(layer, p) });
+					box.Items.Add(new ComboBoxItem { Content = NameOnly(p) });
 				}
 			}
 			finally

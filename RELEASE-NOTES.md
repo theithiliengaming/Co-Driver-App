@@ -28,6 +28,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Notes save as you type (after a short pause) and show on the route bar without leaving the box; clicking elsewhere no
   longer loses what you typed.
 - **While driving** brightness settings lined up in two columns.
+- **Move to after…** lists just the point names (no list numbers, which got confusing when names are numbers).
 - **Which route is on the game** is chosen at the top of While driving: **the route in the editor** (so you see it on
   the game as you build it), **a route from my list**, or none. It replaces "Use as my overlay layer" and "Show this
   layer"; While driving's settings are for that route.
@@ -41,6 +42,16 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Rally Cards
 - **Drag a card** in the strip to reorder the deck.
 - **Save deck** and **Show on game** in the deck bar: pick any of your decks, edit, save, and put it on the game.
+- **Route marker icons** can go on cards too, so a card matches what you see on the route.
+- **See it before you place it:** the chosen icon follows the mouse, see-through, until you click.
+- **Turn and flip icons:** ⟲ / ⟳ turn by 45°, ⇋ and ⇵ flip (keys R, Shift+R and F). Works on the next icon or the selected one.
+- The Rally Cards window's on/off, size, opacity and keys moved to **Panels / HUD ▸ Rally Cards**.
+- Rally Cards still work in transponder events, unless the event turns them off.
+
+### Settings
+- **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test
+  it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server
+  login.
 
 ### Fixes
 - **Routes page:** clicking a different route in the list no longer closes Co-Driver.
