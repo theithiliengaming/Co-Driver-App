@@ -883,6 +883,46 @@ public static class RoutesPreview
 		}
 	}
 
+	/// <summary>CI: a figure-8 flight course in 3D, with a flown run checked against it (one breach in lap 2).</summary>
+	public static void ShowFlight(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell)
+	{
+		var c0 = new Uplink.Contracts.Vec3(200, -105, 190);
+		double r0 = Vec.Length(c0);
+		Uplink.Contracts.Vec3 At(double e, double n, double upM) => NavMapProjection.Unproject(c0, e, n, r0 + upM / 1000.0);
+		Uplink.Navigation.Flight.FlightGate G(string id, string name, double e, double n, double up = 50) { var p = At(e, n, up); return new Uplink.Navigation.Flight.FlightGate { Id = id, Name = name, X = p.X, Y = p.Y, Z = p.Z, RadiusM = 80 }; }
+		var course = new Uplink.Navigation.Flight.FlightCourse
+		{
+			Name = "Figure 8 preview", Container = "OOC_Stanton_2b_Daymar",
+			Gates = { G("S", "Start", 0, -3), G("M", "Crossover", 0, 0), G("A", "Loop 1", -2, 0, 120), G("B", "Loop 2", 2, 0, 20) },
+			Steps = { "S", "M", "A", "M", "B", "M", "S" },
+			Laps = new Uplink.Navigation.Flight.FlightLaps { From = 2, To = 5, Count = 3 }
+		};
+		course.Gates[0].Shape = "plane"; course.Gates[0].WidthM = 300; course.Gates[0].HeightM = 150;
+		var ceiling = At(0, 0, 0);
+		course.Limits.Add(new Uplink.Navigation.Flight.HeightLimit { Id = "h1", Name = "Ceiling", Kind = "ceiling", X = ceiling.X, Y = ceiling.Y, Z = ceiling.Z, OffsetM = 150, RadiusM = 2600 });
+		course.Limits.Add(new Uplink.Navigation.Flight.HeightLimit { Id = "h2", Name = "Floor", Kind = "floor", X = ceiling.X, Y = ceiling.Y, Z = ceiling.Z, OffsetM = 0, RadiusM = 2600 });
+		var (path, _) = FlightCourseStore.Save(course);
+		var run = new GhostRun { Name = "Figure 8 test run", Container = course.Container, Driver = "Preview", CreatedUtc = DateTime.UtcNow };
+		var pts = new List<(double E, double N)>();
+		void Ln(double e0, double n0, double e1, double n1) { int k = 60; for (int i = 0; i < k; i++) pts.Add((e0 + (e1 - e0) * i / k, n0 + (n1 - n0) * i / k)); }
+		void Lp(double ce, bool left) { int k = 84; for (int i = 0; i < k; i++) { double a = 2 * Math.PI * i / k; pts.Add(left ? (ce + Math.Cos(a), Math.Sin(a)) : (ce - Math.Cos(a), Math.Sin(a))); } }
+		Ln(0, -4, 0, 0);
+		int lap2 = 0;
+		for (int lap = 0; lap < 3; lap++) { if (lap == 1) lap2 = pts.Count; Lp(-1, true); Lp(1, false); }
+		Ln(0, 0, 0, -4);
+		for (int i = 0; i < pts.Count; i++)
+		{
+			double up = 60 + 40 * Math.Sin(i / 15.0) + (i >= lap2 + 20 && i < lap2 + 32 ? 140 : 0);
+			var p = At(pts[i].E, pts[i].N, up);
+			run.Samples.Add(new[] { i * 500.0, p.X, p.Y, p.Z });
+		}
+		run.FinishMs = (pts.Count - 1) * 500;
+		var view = new FlightCourseView(shell);
+		Window window = new Window { Title = "Co-Driver · Flight Course preview", Width = 1280, Height = 800, Content = view };
+		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);
+		if (owner != null) window.Show(owner); else window.Show();
+	}
+
 	/// <summary>CI: the Route Map with two demo routes as layers, editing on and a point selected.</summary>
 	public static void ShowRouteMap(Window? owner)
 	{

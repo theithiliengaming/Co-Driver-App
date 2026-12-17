@@ -708,6 +708,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = new PageTabs();
 		strip.Add("tracks", "Tracks", () => new MapsView { DataContext = _shell.MapsPage });
 		strip.Add("routemap", "Route Map", () => new RouteMapView(_shell.CreateRoutesViewModel()));
+		strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
 		_tabs["maps"] = strip;
 		return Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies - and the Route Map, a big map of your routes in layers that you can edit.", strip, scroll: false);
 	}
@@ -892,6 +893,7 @@ public sealed class AppShell : UserControl
 		p.Children.Add(Row("Routes", "Your routes and their settings. Takes effect when Co-Driver next starts.", () => StorageFolders.RoutesFolder, StorageFolders.DefaultRoutes, (f, to) => f with { Routes = to }, needsRestart: true));
 		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
 		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
+		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Maps ▸ Flight Course).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
 		p.Children.Add(status);
 		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		return new ScrollViewer { Content = p, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };

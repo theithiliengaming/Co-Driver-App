@@ -1,0 +1,740 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Navigation.Flight;
+using Uplink.Panel.ViewModels;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// Maps ▸ Flight Course: build a 3D course for ship races and see it in 3D. Sphere and plane gates, the order they're
+/// passed (a gate may come up more than once), a lap block, and ceiling / floor limits (level disks at a point's
+/// height). Check a saved run against it: passes, lap times and breaches. Everything saves as you go.
+/// </summary>
+public sealed class FlightCourseView : UserControl
+{
+	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5BE37Du);
+
+	private readonly ShellViewModel _shell;
+	private readonly Viewport _view;
+	private readonly ComboBox _pick = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a course" };
+	private readonly StackPanel _side = new StackPanel { Spacing = 10 };
+	private readonly TextBlock _status = new TextBlock { FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+	private FlightCourse? _course;
+	private string? _path;
+	private bool _filling;
+	private GhostRun? _run;
+	private FlightProgress? _check;
+	internal string? Selected;
+
+	public FlightCourseView(ShellViewModel shell)
+	{
+		_shell = shell;
+		_view = new Viewport(this);
+		_pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_filling || (_pick.SelectedItem as ComboBoxItem)?.Tag is not string path) return;
+			Dispatcher.UIThread.Post(() => Open(path));
+		};
+		Button fromRoute = new Button { Content = "New from a route…" };
+		ToolTip.SetTip(fromRoute, "Every point of the route becomes a sphere gate, in the route's order");
+		fromRoute.Click += (object? _, RoutedEventArgs _) => NewFromRoute();
+		Button blank = new Button { Content = "New (empty)" };
+		blank.Click += (object? _, RoutedEventArgs _) => NewBlank();
+		Button reset = new Button { Content = "Reset view" };
+		reset.Click += (object? _, RoutedEventArgs _) => _view.ResetCamera();
+
+		StackPanel top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 6), Children = { reset } };
+		DockPanel left = new DockPanel();
+		DockPanel.SetDock(top, Dock.Top);
+		left.Children.Add(top);
+		DockPanel.SetDock(_status, Dock.Bottom);
+		_status.Margin = new Thickness(0, 6, 0, 0);
+		left.Children.Add(_status);
+		left.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _view });
+
+		Border pickCard = RouteBarLook.Panel();
+		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "FLIGHT COURSE", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } } } };
+		ScrollViewer side = new ScrollViewer { Content = new StackPanel { Spacing = 10, Children = { pickCard, _side } }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), Margin = new Thickness(14, 0, 14, 14) };
+		root.Children.Add(left);
+		Grid.SetColumn(side, 2);
+		root.Children.Add(side);
+		Content = root;
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			FillPicker();
+			if (_course == null && FlightCourseStore.All().FirstOrDefault() is { Path: { } p }) Open(p);
+			else DrawSide();
+			Say("Drag to turn the view, right-drag to move it, wheel to zoom. Click a gate to select it.");
+		};
+	}
+
+	private static Control Spaced(Control c) { c.Margin = new Thickness(0, 0, 8, 6); return c; }
+
+	internal FlightCourse? Course => _course;
+
+	/// <summary>CI preview: open a course and check a run against it.</summary>
+	public void PreviewOpen(string path, GhostRun run, string selectGate)
+	{
+		Open(path);
+		_run = run;
+		Selected = selectGate;
+		Recheck();
+		DrawSide();
+	}
+	internal GhostRun? Run => _run;
+	internal FlightProgress? Check => _check;
+
+	internal void Say(string text, bool bad = false)
+	{
+		_status.Text = text;
+		_status.Foreground = bad ? Bad : Muted;
+	}
+
+	private void FillPicker()
+	{
+		_filling = true;
+		try
+		{
+			_pick.Items.Clear();
+			foreach (var (path, c) in FlightCourseStore.All())
+				_pick.Items.Add(new ComboBoxItem { Content = c.Name + "  ·  " + c.Gates.Count + " gates", Tag = path });
+			_pick.SelectedItem = _pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == _path);
+		}
+		finally { _filling = false; }
+	}
+
+	private void Open(string path)
+	{
+		_course = FlightCourseStore.Load(path);
+		_path = _course == null ? null : path;
+		Selected = null;
+		_run = null;
+		_check = null;
+		if (_course == null) Say("That file isn't a flight course.", bad: true);
+		FillPicker();
+		DrawSide();
+		_view.ResetCamera();
+	}
+
+	/// <summary>Saves now (every edit does).</summary>
+	private void Save(bool redrawSide = true)
+	{
+		if (_course == null) return;
+		var (path, problem) = FlightCourseStore.Save(_course, _path);
+		if (path == null) { Say("Couldn't save: " + problem, bad: true); return; }
+		bool renamed = path != _path;
+		_path = path;
+		if (renamed) FillPicker();
+		Recheck();
+		string? issue = _course.Problem();
+		Say(issue == null ? "Saved." : "Saved. Still to sort: " + issue, bad: issue != null);
+		if (redrawSide) DrawSide();
+		_view.InvalidateVisual();
+	}
+
+	private void NewBlank()
+	{
+		var here = _shell.Nav.HereLocal;
+		_course = new FlightCourse { Name = UniqueName("Flight course"), Container = _shell.Nav.HereContainer ?? "" };
+		_path = null;
+		Save();
+		Say(here == null ? "New course. Add gates where you are in the game (Add a gate here), or start from a route." : "New course on " + NavMapNotes.BodyName(_course.Container) + ".");
+	}
+
+	private static string UniqueName(string stem)
+	{
+		var used = FlightCourseStore.All().Select(c => c.Course.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		if (!used.Contains(stem)) return stem;
+		for (int i = 2; ; i++) if (!used.Contains(stem + " " + i)) return stem + " " + i;
+	}
+
+	private void NewFromRoute()
+	{
+		var routes = _shell.Routes.All.Where(r => r.Points.Count >= 2).ToList();
+		if (routes.Count == 0) { Say("No route with two or more points yet.", bad: true); return; }
+		ContextMenu menu = new ContextMenu();
+		foreach (RouteLayer r in routes)
+		{
+			MenuItem item = new MenuItem { Header = r.Name + "  ·  " + r.Points.Count + " points" };
+			RouteLayer route = r;
+			item.Click += (object? _, RoutedEventArgs _) =>
+			{
+				var c = new FlightCourse { Name = UniqueName(route.Name + " (flight)"), Container = route.Container };
+				foreach (RoutePoint p in route.Points.Where(p => p.Shown))
+				{
+					string id = c.NewId("g");
+					c.Gates.Add(new FlightGate { Id = id, Name = p.Name.Length > 0 ? p.Name : id, X = p.X, Y = p.Y, Z = p.Z });
+					if (c.Steps.Count == 0 || c.Steps[^1] != id) c.Steps.Add(id);
+				}
+				_course = c;
+				_path = null;
+				Selected = null;
+				Save();
+				_view.ResetCamera();
+			};
+			menu.Items.Add(item);
+		}
+		menu.Open(this);
+	}
+
+	// ───────────────────────── the side panel
+
+	private static Border Card(string title, params Control[] items)
+	{
+		StackPanel s = new StackPanel { Spacing = 6 };
+		s.Children.Add(new TextBlock { Text = title, Classes = { "section" } });
+		foreach (Control c in items) s.Children.Add(c);
+		Border b = RouteBarLook.Panel();
+		b.Child = s;
+		return b;
+	}
+
+	private static TextBlock Note(string text) => new TextBlock { Text = text, Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+
+	private static Button Small(string text, string tip, bool enabled, Action click)
+	{
+		Button b = new Button { Content = text, Padding = new Thickness(6, 1), IsEnabled = enabled, FontSize = 11 };
+		ToolTip.SetTip(b, tip);
+		b.Click += (object? _, RoutedEventArgs _) => click();
+		return b;
+	}
+
+	/// <summary>A number box that saves when you click away or press Enter.</summary>
+	private NumericUpDown Number(double value, double min, double max, double step, string format, Action<double> set)
+	{
+		NumericUpDown n = new NumericUpDown { Value = (decimal)Math.Clamp(value, min, max), Minimum = (decimal)min, Maximum = (decimal)max, Increment = (decimal)step, FormatString = format, Width = 120 };
+		n.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs e) => { if (e.NewValue is decimal v) { set((double)v); Save(redrawSide: false); } };
+		return n;
+	}
+
+	private static StackPanel Row(string label, params Control[] items)
+	{
+		StackPanel r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+		r.Children.Add(new TextBlock { Text = label, Width = 80, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
+		foreach (Control c in items) r.Children.Add(c);
+		return r;
+	}
+
+	private void DrawSide()
+	{
+		_side.Children.Clear();
+		FlightCourse? c = _course;
+		if (c == null)
+		{
+			_side.Children.Add(Card("NO COURSE", Note("Start from a route (each point becomes a sphere gate), or make an empty course and add gates where you are in the game.")));
+			_view.InvalidateVisual();
+			return;
+		}
+
+		// Course: name, where, grace.
+		TextBox name = new TextBox { Text = c.Name, MaxLength = 60 };
+		name.LostFocus += (object? _, RoutedEventArgs _) => { string n = (name.Text ?? "").Trim(); if (n.Length > 0 && n != c.Name) { c.Name = n; Save(); } };
+		Button delete = new Button { Content = "Delete course" };
+		delete.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (!Equals(delete.Tag, "sure")) { delete.Tag = "sure"; delete.Content = "Really delete?"; return; }
+			if (_path != null) FlightCourseStore.Delete(_path);
+			_course = null; _path = null; FillPicker(); DrawSide();
+		};
+		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? NavMapNotes.BodyName(c.Container) : "(no moon or planet yet)") : "In space (global)";
+		_side.Children.Add(Card("COURSE", name, Note(where), Row("Grace", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s outside a limit before it's logged")), delete));
+
+		// Gates.
+		StackPanel gates = new StackPanel { Spacing = 4 };
+		foreach (FlightGate g in c.Gates)
+		{
+			FlightGate gate = g;
+			bool sel = g.Id == Selected;
+			Button pick = new Button { Content = (g.Shape == GateShapes.Sphere ? "◯ " : "▭ ") + g.Name, FontWeight = sel ? FontWeight.Bold : FontWeight.Normal, Background = Brushes.Transparent, Padding = new Thickness(4, 2) };
+			pick.Click += (object? _, RoutedEventArgs _) => { Selected = sel ? null : gate.Id; DrawSide(); };
+			Button rm = Small("✕", "Delete this gate (and its steps)", true, () => { c.Gates.Remove(gate); c.Steps.RemoveAll(s => s == gate.Id); if (Selected == gate.Id) Selected = null; FixLaps(c); Save(); });
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+			row.Children.Add(pick);
+			Grid.SetColumn(rm, 1);
+			row.Children.Add(rm);
+			gates.Children.Add(row);
+			if (sel) gates.Children.Add(GateEditor(c, gate));
+		}
+		Button addHere = new Button { Content = "Add a gate where I am" };
+		ToolTip.SetTip(addHere, "A sphere gate at your position in the game now");
+		addHere.Click += (object? _, RoutedEventArgs _) => AddGateHere(c);
+		_side.Children.Add(Card("GATES · " + c.Gates.Count, Note("Spheres count anywhere through them; planes are upright rectangles you fly through. Click one to edit it."), gates, addHere));
+
+		// Steps: the order, a gate may come up again.
+		StackPanel steps = new StackPanel { Spacing = 2 };
+		for (int i = 0; i < c.Steps.Count; i++)
+		{
+			int at = i;
+			string label = (i + 1) + ". " + (c.Gate(c.Steps[i])?.Name ?? "?") + (i == 0 ? "  (start)" : i == c.Steps.Count - 1 ? "  (finish)" : "");
+			if (c.Laps is { } lp && i >= lp.From && i <= lp.To) label += i == lp.From ? "  ⟲ lap starts" : i == lp.To ? "  ⟲ lap ends" : "  ⟲";
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+			row.Children.Add(new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children =
+			{
+				Small("▲", "Earlier", at > 0, () => { (c.Steps[at - 1], c.Steps[at]) = (c.Steps[at], c.Steps[at - 1]); Save(); }),
+				Small("▼", "Later", at < c.Steps.Count - 1, () => { (c.Steps[at + 1], c.Steps[at]) = (c.Steps[at], c.Steps[at + 1]); Save(); }),
+				Small("✕", "Take this step out", true, () => { c.Steps.RemoveAt(at); FixLaps(c); Save(); })
+			} };
+			Grid.SetColumn(tools, 1);
+			row.Children.Add(tools);
+			steps.Children.Add(row);
+		}
+		ComboBox addStep = new ComboBox { PlaceholderText = "+ Add a step (pick a gate)", HorizontalAlignment = HorizontalAlignment.Stretch };
+		foreach (FlightGate g in c.Gates) addStep.Items.Add(new ComboBoxItem { Content = g.Name, Tag = g.Id });
+		addStep.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((addStep.SelectedItem as ComboBoxItem)?.Tag is string id) Dispatcher.UIThread.Post(() => { c.Steps.Add(id); Save(); }); };
+		_side.Children.Add(Card("ORDER · " + c.Steps.Count + " STEPS", Note("The order gates are passed in: the first is the start, the last the finish. A gate can come up more than once (a crossover), but not twice in a row. Only the next gate in the order counts."), steps, addStep));
+
+		// Laps.
+		CheckBox lapsOn = new CheckBox { Content = "Laps", IsChecked = c.Laps != null };
+		lapsOn.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			c.Laps = lapsOn.IsChecked == true ? new FlightLaps { From = Math.Min(1, Math.Max(0, c.Steps.Count - 1)), To = Math.Max(0, c.Steps.Count - 2), Count = 3 } : null;
+			Save();
+		};
+		Control lapRows = c.Laps is { } laps
+			? new StackPanel { Spacing = 4, Children =
+				{
+					Row("From step", Number(laps.From + 1, 1, Math.Max(1, c.Steps.Count), 1, "0", v => laps.From = (int)v - 1)),
+					Row("To step", Number(laps.To + 1, 1, Math.Max(1, c.Steps.Count), 1, "0", v => laps.To = (int)v - 1)),
+					Row("Laps", Number(laps.Count, 1, 100, 1, "0", v => laps.Count = (int)v))
+				} }
+			: new StackPanel();
+		_side.Children.Add(Card("LAPS", Note("Steps 'from' to 'to' repeat as laps. A lap ends at 'to' and the next starts right after, so a figure-8 is: Start, Cross (enter), [Loop 1, Cross, Loop 2, Cross] x laps, then out to the finish."), lapsOn, lapRows));
+
+		// Height limits.
+		StackPanel limits = new StackPanel { Spacing = 6 };
+		foreach (HeightLimit l in c.Limits) limits.Children.Add(LimitEditor(c, l));
+		ComboBox addLimit = new ComboBox { PlaceholderText = "+ Add a limit at a gate's height", HorizontalAlignment = HorizontalAlignment.Stretch };
+		foreach (FlightGate g in c.Gates)
+		{
+			addLimit.Items.Add(new ComboBoxItem { Content = "Ceiling at " + g.Name, Tag = (LimitKinds.Ceiling, g.Id) });
+			addLimit.Items.Add(new ComboBoxItem { Content = "Floor at " + g.Name, Tag = (LimitKinds.Floor, g.Id) });
+		}
+		addLimit.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if ((addLimit.SelectedItem as ComboBoxItem)?.Tag is not ValueTuple<string, string> t || c.Gate(t.Item2) is not { } g) return;
+			Dispatcher.UIThread.Post(() =>
+			{
+				c.Limits.Add(new HeightLimit { Id = c.NewId("h"), Name = (t.Item1 == LimitKinds.Ceiling ? "Ceiling" : "Floor") + " at " + g.Name, Kind = t.Item1, X = g.X, Y = g.Y, Z = g.Z, OffsetM = t.Item1 == LimitKinds.Ceiling ? 100 : -50, RadiusM = 1500 });
+				Save();
+			});
+		};
+		Button limitHere = new Button { Content = "Add a ceiling where I am" };
+		limitHere.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (Here(c) is not { } p) return;
+			c.Limits.Add(new HeightLimit { Id = c.NewId("h"), Name = "Ceiling", Kind = LimitKinds.Ceiling, X = p.X, Y = p.Y, Z = p.Z, OffsetM = 0, RadiusM = 1500 });
+			Save();
+		};
+		_side.Children.Add(Card("CEILING AND FLOOR · " + c.Limits.Count,
+			Note("A limit is a level disk at a point's height (plus the offset), reaching out its radius. Over the disk, a ceiling can't be flown above and a floor can't be flown below. A breach is logged only when it lasts longer than the grace time."),
+			limits, addLimit, limitHere));
+
+		// Check a saved run.
+		ComboBox runs = new ComboBox { PlaceholderText = "pick a saved run", HorizontalAlignment = HorizontalAlignment.Stretch };
+		foreach (var (_, r) in GhostStore.All()) runs.Items.Add(new ComboBoxItem { Content = r.Name + (r.Driver.Length > 0 ? " · " + r.Driver : ""), Tag = r });
+		runs.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if ((runs.SelectedItem as ComboBoxItem)?.Tag is not GhostRun r) return;
+			Dispatcher.UIThread.Post(() => { _run = r; Recheck(); DrawSide(); _view.InvalidateVisual(); });
+		};
+		_side.Children.Add(Card("CHECK A RUN", Note("Fly the course in Race ▸ Practice and save the run (or import one), then check it here: its path is drawn in the view, with each pass, lap time and breach."), runs, Results()));
+		_view.InvalidateVisual();
+	}
+
+	private static void FixLaps(FlightCourse c)
+	{
+		if (c.Laps is { } l && (l.To >= c.Steps.Count || l.From > l.To)) c.Laps = null;
+	}
+
+	private Vec3? Here(FlightCourse c)
+	{
+		if (_shell.Nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(_shell.Nav.HereContainer)) { Say("No position on a moon or planet right now (r_DisplayInfo 3 in the game).", bad: true); return null; }
+		if (c.Container.Length > 0 && c.Container != _shell.Nav.HereContainer) { Say("You're on " + NavMapNotes.BodyName(_shell.Nav.HereContainer) + "; this course is on " + NavMapNotes.BodyName(c.Container) + ".", bad: true); return null; }
+		if (c.Container.Length == 0) c.Container = _shell.Nav.HereContainer!;
+		return here;
+	}
+
+	private void AddGateHere(FlightCourse c)
+	{
+		if (Here(c) is not { } p) return;
+		string id = c.NewId("g");
+		c.Gates.Add(new FlightGate { Id = id, Name = "Gate " + (c.Gates.Count + 1).ToString(CultureInfo.InvariantCulture), X = p.X, Y = p.Y, Z = p.Z });
+		c.Steps.Add(id);
+		Selected = id;
+		Save();
+	}
+
+	private Control GateEditor(FlightCourse c, FlightGate g)
+	{
+		TextBox name = new TextBox { Text = g.Name, MaxLength = 40 };
+		name.LostFocus += (object? _, RoutedEventArgs _) => { string n = (name.Text ?? "").Trim(); if (n.Length > 0 && n != g.Name) { g.Name = n; Save(); } };
+		ComboBox shape = new ComboBox { Width = 140 };
+		shape.Items.Add(new ComboBoxItem { Content = "Sphere", Tag = GateShapes.Sphere });
+		shape.Items.Add(new ComboBoxItem { Content = "Plane", Tag = GateShapes.Plane });
+		shape.SelectedIndex = g.Shape == GateShapes.Plane ? 1 : 0;
+		shape.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((shape.SelectedItem as ComboBoxItem)?.Tag is string s && s != g.Shape) { g.Shape = s; Dispatcher.UIThread.Post(() => Save()); } };
+		StackPanel box = new StackPanel { Spacing = 4, Margin = new Thickness(18, 2, 0, 8), Children = { name, Row("Shape", shape) } };
+		if (g.Shape == GateShapes.Sphere)
+			box.Children.Add(Row("Radius", Number(g.RadiusM, 5, 5000, 5, "0", v => g.RadiusM = v), Note("m")));
+		else
+		{
+			box.Children.Add(Row("Faces", Number(g.HeadingDeg, 0, 359, 5, "0", v => g.HeadingDeg = v), Note("° (way through)")));
+			box.Children.Add(Row("Width", Number(g.WidthM, 10, 5000, 10, "0", v => g.WidthM = v), Note("m")));
+			box.Children.Add(Row("Height", Number(g.HeightM, 10, 5000, 10, "0", v => g.HeightM = v), Note("m")));
+			CheckBox either = new CheckBox { Content = "Counts from either side", IsChecked = g.EitherWay };
+			either.IsCheckedChanged += (object? _, RoutedEventArgs _) => { g.EitherWay = either.IsChecked == true; Save(redrawSide: false); };
+			box.Children.Add(either);
+		}
+		Button move = new Button { Content = "Move it to where I am" };
+		move.Click += (object? _, RoutedEventArgs _) => { if (Here(c) is { } p) { g.X = p.X; g.Y = p.Y; g.Z = p.Z; Save(); } };
+		box.Children.Add(move);
+		return box;
+	}
+
+	private Control LimitEditor(FlightCourse c, HeightLimit l)
+	{
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		head.Children.Add(new TextBlock { Text = (l.Kind == LimitKinds.Ceiling ? "▔ " : "▁ ") + l.Name, FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+		Button rm = Small("✕", "Delete this limit", true, () => { c.Limits.Remove(l); Save(); });
+		Grid.SetColumn(rm, 1);
+		head.Children.Add(rm);
+		return new StackPanel
+		{
+			Spacing = 4,
+			Children =
+			{
+				head,
+				Row("Offset", Number(l.OffsetM, -5000, 5000, 10, "0", v => l.OffsetM = v), Note("m from the point's height")),
+				Row("Reach", Number(l.RadiusM, 50, 50000, 50, "0", v => l.RadiusM = v), Note("m out from it"))
+			}
+		};
+	}
+
+	private void Recheck()
+	{
+		if (_course == null || _run == null || _run.Samples.Count < 2) { _check = null; return; }
+		var p = new FlightProgress(_course);
+		DateTime t0 = _run.CreatedUtc == default ? new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) : _run.CreatedUtc;
+		foreach (double[] s in _run.Samples) if (s.Length >= 4) p.Feed(new Vec3(s[1], s[2], s[3]), t0.AddMilliseconds(s[0]));
+		p.End(t0.AddMilliseconds(_run.Samples[^1][0]));
+		_check = p;
+	}
+
+	private Control Results()
+	{
+		if (_run == null) return new StackPanel();
+		if (_course != null && _course.IsLocal && _run.Container != _course.Container)
+			return Note("That run was on " + NavMapNotes.BodyName(_run.Container) + "; this course is on " + NavMapNotes.BodyName(_course.Container) + ".");
+		if (_check is not { } p) return Note("The run has no path to check.");
+		StackPanel s = new StackPanel { Spacing = 2 };
+		s.Children.Add(new TextBlock { Text = p.Finished ? "Complete: every gate in order." : $"Not complete: {p.Passes.Count} of {p.Sequence.Count} passes; next was {(_course?.Gate(p.Sequence[p.Next].GateId)?.Name ?? "?")}.", Foreground = p.Finished ? Good : Bad, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+		var laps = p.LapTimes();
+		for (int i = 0; i < laps.Count; i++) s.Children.Add(new TextBlock { Text = $"Lap {i + 1}: {RacePanel.Clock(laps[i])}", FontSize = 12 });
+		var byLap = p.BreachSecondsByLap();
+		foreach (FlightBreach b in p.Breaches)
+			s.Children.Add(new TextBlock { Text = $"{(b.Kind == LimitKinds.Ceiling ? "Above" : "Below")} {b.LimitName}: {b.Seconds:0.0} s, up to {b.WorstM:0} m{(b.Lap > 0 ? $" (lap {b.Lap})" : "")}", Foreground = Bad, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+		if (p.Breaches.Count > 0)
+			s.Children.Add(new TextBlock { Text = "Total outside: " + string.Join(", ", byLap.OrderBy(k => k.Key).Select(k => (k.Key == 0 ? "outside laps" : "lap " + k.Key) + $" {k.Value:0.0} s")), FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+		else s.Children.Add(new TextBlock { Text = "No height breaches.", FontSize = 12, Foreground = Muted });
+		return s;
+	}
+
+	/// <summary>
+	/// The 3D view: the course in metres around its middle (east, north, up), seen by an orbiting camera. Drawn with
+	/// plain 2D drawing; spheres as rings, planes as rectangles, limits as see-through disks, the run's path as a line.
+	/// </summary>
+	private sealed class Viewport : Control
+	{
+		private readonly FlightCourseView _owner;
+		private double _yaw = -30, _pitch = 30, _dist = 4000;
+		private Vec3 _target = new Vec3(0, 0, 0);
+		private Point? _press;
+		private Point _last;
+		private bool _right;
+		private bool _moved;
+
+		private static readonly IBrush Sky = new SolidColorBrush(Color.FromRgb(12, 20, 24));
+		private static readonly Color Cyan = Color.FromRgb(3, 180, 201);
+		private static readonly Color Orange = Color.FromRgb(255, 138, 61);
+		private static readonly Typeface Face = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
+
+		public Viewport(FlightCourseView owner)
+		{
+			_owner = owner;
+			ClipToBounds = true;
+			Focusable = true;
+		}
+
+		/// <summary>The course's middle and its local axes; everything is drawn in metres from there.</summary>
+		private (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up)? Frame()
+		{
+			FlightCourse? c = _owner.Course;
+			if (c == null || c.Gates.Count == 0) return null;
+			Vec3 o = new Vec3(c.Gates.Average(g => g.X), c.Gates.Average(g => g.Y), c.Gates.Average(g => g.Z));
+			if (!c.IsLocal) return (o, new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
+			Vec3 up = Vec.Normalise(o);
+			Vec3 east = Vec.Normalise(new Vec3(-up.Y, up.X, 0));
+			if (Vec.Length(east) < 1e-9) east = new Vec3(1, 0, 0);
+			Vec3 north = new Vec3(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+			return (o, east, north, up);
+		}
+
+		private static Vec3 Local((Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f, Vec3 km)
+		{
+			Vec3 d = Vec.Scale(Vec.Sub(km, f.Origin), 1000);
+			return new Vec3(Vec.Dot(d, f.East), Vec.Dot(d, f.North), Vec.Dot(d, f.Up));
+		}
+
+		public void ResetCamera()
+		{
+			_yaw = -30; _pitch = 30; _target = new Vec3(0, 0, 0);
+			if (Frame() is { } f && _owner.Course is { } c)
+			{
+				double span = c.Gates.Select(g => Local(f, g.At)).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
+				_dist = Math.Clamp(span * 3, 400, 200000);
+			}
+			InvalidateVisual();
+		}
+
+		/// <summary>World metres → screen, or null when behind the camera. Also the depth (for sizes).</summary>
+		private (Point P, double Depth)? Screen(Vec3 w)
+		{
+			double y = _yaw * Math.PI / 180, p = _pitch * Math.PI / 180;
+			Vec3 forward = new Vec3(Math.Cos(p) * Math.Sin(y), Math.Cos(p) * Math.Cos(y), -Math.Sin(p));
+			Vec3 cam = Vec.Sub(_target, Vec.Scale(forward, _dist));
+			Vec3 right = Vec.Normalise(new Vec3(forward.Y, -forward.X, 0));
+			Vec3 up = new Vec3(right.Y * forward.Z - right.Z * forward.Y, right.Z * forward.X - right.X * forward.Z, right.X * forward.Y - right.Y * forward.X);
+			Vec3 d = Vec.Sub(w, cam);
+			double z = Vec.Dot(d, forward);
+			if (z < 1) return null;
+			double f = Math.Min(Bounds.Width, Bounds.Height) * 0.9;
+			return (new Point(Bounds.Width / 2 + Vec.Dot(d, right) / z * f, Bounds.Height / 2 - Vec.Dot(d, up) / z * f), z);
+		}
+
+		private double PixelsPerMetre(double depth) => Math.Min(Bounds.Width, Bounds.Height) * 0.9 / depth;
+
+		public override void Render(DrawingContext ctx)
+		{
+			double w = Bounds.Width, h = Bounds.Height;
+			ctx.FillRectangle(Sky, new Rect(0, 0, w, h));
+			FlightCourse? c = _owner.Course;
+			if (c == null || Frame() is not { } f)
+			{
+				Text(ctx, "No gates yet. Pick or make a course on the right.", 16, h / 2 - 8, 13, Brushes.White);
+				return;
+			}
+			var gates = c.Gates.ToDictionary(g => g.Id, g => Local(f, g.At));
+			double floorZ = gates.Values.Min(p => p.Z) - 50;
+			double span = gates.Values.Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max() * 1.4 + 200;
+
+			// Ground grid under the course.
+			double step = Nice(span / 5);
+			IPen grid = new Pen(new SolidColorBrush(Color.FromArgb(45, 200, 220, 230)), 1);
+			for (double v = -Math.Ceiling(span / step) * step; v <= span; v += step)
+			{
+				Seg(ctx, grid, new Vec3(v, -span, floorZ), new Vec3(v, span, floorZ));
+				Seg(ctx, grid, new Vec3(-span, v, floorZ), new Vec3(span, v, floorZ));
+			}
+			if (Screen(new Vec3(0, span, floorZ)) is { } nPt) Text(ctx, "N", nPt.P.X, nPt.P.Y - 16, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+
+			// Height limits: level disks, ceilings red, floors blue.
+			foreach (HeightLimit l in c.Limits)
+			{
+				Vec3 at = Local(f, l.At);
+				double z = at.Z + l.OffsetM;
+				var ring = Enumerable.Range(0, 48).Select(i => { double a = i * Math.PI * 2 / 48; return Screen(new Vec3(at.X + Math.Cos(a) * l.RadiusM, at.Y + Math.Sin(a) * l.RadiusM, z)); }).ToList();
+				if (ring.Any(r => r == null)) continue;
+				Color col = l.Kind == LimitKinds.Ceiling ? Color.FromRgb(255, 77, 77) : Color.FromRgb(77, 139, 255);
+				var geo = new StreamGeometry();
+				using (var g = geo.Open())
+				{
+					g.BeginFigure(ring[0]!.Value.P, true);
+					foreach (var r in ring.Skip(1)) g.LineTo(r!.Value.P);
+					g.EndFigure(true);
+				}
+				ctx.DrawGeometry(new SolidColorBrush(Color.FromArgb(40, col.R, col.G, col.B)), new Pen(new SolidColorBrush(Color.FromArgb(160, col.R, col.G, col.B)), 1.5), geo);
+				if (ring[0] is { } lp) Text(ctx, l.Name + (l.OffsetM != 0 ? $" ({l.OffsetM:+0;-0} m)" : ""), lp.P.X + 4, lp.P.Y - 14, 11, new SolidColorBrush(col));
+			}
+
+			// The order: a line from step to step, laps in orange.
+			for (int i = 1; i < c.Steps.Count; i++)
+			{
+				if (!gates.TryGetValue(c.Steps[i - 1], out var a) || !gates.TryGetValue(c.Steps[i], out var b)) continue;
+				bool lap = c.Laps is { } lp && i > lp.From && i <= lp.To;
+				Seg(ctx, new Pen(new SolidColorBrush(lap ? Orange : Color.FromArgb(200, 230, 228, 222)), lap ? 2.5 : 2, new DashStyle(new double[] { 4, 3 }, 0)), a, b);
+			}
+			if (c.Laps is { } lb && lb.To + 1 <= c.Steps.Count && gates.TryGetValue(c.Steps[lb.To], out var le) && gates.TryGetValue(c.Steps[lb.From], out var ls))
+				Seg(ctx, new Pen(new SolidColorBrush(Orange), 1.5, new DashStyle(new double[] { 1, 4 }, 0)), le, ls);
+
+			// The saved run being checked.
+			if (_owner.Run is { } run && (!c.IsLocal || run.Container == c.Container))
+			{
+				IPen pen = new Pen(new SolidColorBrush(Color.FromRgb(91, 227, 125)), 2);
+				Point? prev = null;
+				for (int i = 0; i < run.Samples.Count; i += Math.Max(1, run.Samples.Count / 1500))
+				{
+					double[] s = run.Samples[i];
+					if (s.Length < 4) continue;
+					var sp = Screen(Local(f, new Vec3(s[1], s[2], s[3])));
+					if (sp is { } q && prev is { } pp) ctx.DrawLine(pen, pp, q.P);
+					prev = sp?.P;
+				}
+			}
+
+			// Gates, far ones first; a drop line to the grid shows their height.
+			foreach (FlightGate g in c.Gates.OrderByDescending(g => Screen(gates[g.Id])?.Depth ?? 0))
+			{
+				Vec3 p = gates[g.Id];
+				bool sel = g.Id == _owner.Selected;
+				Color col = sel ? Orange : Cyan;
+				Seg(ctx, new Pen(new SolidColorBrush(Color.FromArgb(70, 200, 220, 230)), 1), p, new Vec3(p.X, p.Y, floorZ));
+				if (Screen(p) is not { } sp) continue;
+				if (g.Shape == GateShapes.Sphere)
+				{
+					double r = g.RadiusM * PixelsPerMetre(sp.Depth);
+					ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(35, col.R, col.G, col.B)), new Pen(new SolidColorBrush(col), sel ? 2.5 : 1.8), sp.P, Math.Max(r, 3), Math.Max(r, 3));
+					Ring(ctx, p, g.RadiusM, new Pen(new SolidColorBrush(Color.FromArgb(150, col.R, col.G, col.B)), 1));
+				}
+				else
+				{
+					double hd = g.HeadingDeg * Math.PI / 180;
+					Vec3 across = new Vec3(Math.Cos(hd), -Math.Sin(hd), 0);
+					Vec3 Corner(double a, double u) => new Vec3(p.X + across.X * a, p.Y + across.Y * a, p.Z + u);
+					var pts = new[] { Corner(-g.WidthM / 2, -g.HeightM / 2), Corner(g.WidthM / 2, -g.HeightM / 2), Corner(g.WidthM / 2, g.HeightM / 2), Corner(-g.WidthM / 2, g.HeightM / 2) }.Select(Screen).ToList();
+					if (pts.All(q => q != null))
+					{
+						var geo = new StreamGeometry();
+						using (var gc = geo.Open())
+						{
+							gc.BeginFigure(pts[0]!.Value.P, true);
+							foreach (var q in pts.Skip(1)) gc.LineTo(q!.Value.P);
+							gc.EndFigure(true);
+						}
+						ctx.DrawGeometry(new SolidColorBrush(Color.FromArgb(45, col.R, col.G, col.B)), new Pen(new SolidColorBrush(col), sel ? 2.5 : 1.8), geo);
+					}
+					// The way through.
+					Vec3 through = new Vec3(Math.Sin(hd), Math.Cos(hd), 0);
+					Seg(ctx, new Pen(new SolidColorBrush(col), 1.5), p, Vec.Add(p, Vec.Scale(through, Math.Max(g.WidthM, 60) * 0.6)));
+				}
+				int[] at = c.Steps.Select((s, i) => (s, i)).Where(x => x.s == g.Id).Select(x => x.i + 1).ToArray();
+				Text(ctx, g.Name + (at.Length > 0 ? "  #" + string.Join(",", at) : ""), sp.P.X + 8, sp.P.Y - 8, 11, Brushes.White);
+			}
+
+			// You, live.
+			if (_owner._shell.Nav.HereLocal is Vec3 here && (!c.IsLocal || _owner._shell.Nav.HereContainer == c.Container) && Screen(Local(f, here)) is { } me)
+				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), me.P, 6, 6);
+
+			Text(ctx, $"{RouteFormat.ShortDistance(step / 1000)} grid · {_dist / 1000:0.0} km away", 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
+		}
+
+		private void Ring(DrawingContext ctx, Vec3 c, double r, IPen pen)
+		{
+			Point? prev = null;
+			for (int i = 0; i <= 36; i++)
+			{
+				double a = i * Math.PI * 2 / 36;
+				var s = Screen(new Vec3(c.X + Math.Cos(a) * r, c.Y + Math.Sin(a) * r, c.Z));
+				if (s is { } q && prev is { } pp) ctx.DrawLine(pen, pp, q.P);
+				prev = s?.P;
+			}
+		}
+
+		private void Seg(DrawingContext ctx, IPen pen, Vec3 a, Vec3 b)
+		{
+			if (Screen(a) is { } p && Screen(b) is { } q) ctx.DrawLine(pen, p.P, q.P);
+		}
+
+		private static double Nice(double m)
+		{
+			double p = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(m, 1e-6))));
+			foreach (double k in new[] { 1, 2, 5, 10 }) if (k * p >= m) return k * p;
+			return 10 * p;
+		}
+
+		private static void Text(DrawingContext ctx, string s, double x, double y, double size, IBrush brush)
+		{
+			FormattedText t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, size, brush);
+			ctx.DrawText(t, new Point(x, y));
+		}
+
+		protected override void OnPointerPressed(PointerPressedEventArgs e)
+		{
+			base.OnPointerPressed(e);
+			_press = _last = e.GetPosition(this);
+			_right = e.GetCurrentPoint(this).Properties.IsRightButtonPressed;
+			_moved = false;
+			e.Pointer.Capture(this);
+		}
+
+		protected override void OnPointerMoved(PointerEventArgs e)
+		{
+			base.OnPointerMoved(e);
+			if (_press == null) return;
+			Point p = e.GetPosition(this);
+			double dx = p.X - _last.X, dy = p.Y - _last.Y;
+			if (Math.Abs(p.X - _press.Value.X) + Math.Abs(p.Y - _press.Value.Y) > 3) _moved = true;
+			if (_right)
+			{
+				double y = _yaw * Math.PI / 180;
+				double k = _dist / Math.Max(200, Math.Min(Bounds.Width, Bounds.Height));
+				Vec3 right = new Vec3(Math.Cos(y), -Math.Sin(y), 0), fwd = new Vec3(Math.Sin(y), Math.Cos(y), 0);
+				_target = Vec.Add(_target, Vec.Add(Vec.Scale(right, -dx * k), Vec.Scale(fwd, dy * k)));
+			}
+			else
+			{
+				_yaw += dx * 0.4;
+				_pitch = Math.Clamp(_pitch + dy * 0.3, -10, 89);
+			}
+			_last = p;
+			InvalidateVisual();
+		}
+
+		protected override void OnPointerReleased(PointerReleasedEventArgs e)
+		{
+			base.OnPointerReleased(e);
+			Point at = e.GetPosition(this);
+			bool click = _press != null && !_moved && !_right;
+			_press = null;
+			e.Pointer.Capture(null);
+			if (!click || _owner.Course is not { } c || Frame() is not { } f) return;
+			string? best = null;
+			double bestD = 20;
+			foreach (FlightGate g in c.Gates)
+				if (Screen(Local(f, g.At)) is { } s)
+				{
+					double d = Math.Sqrt((s.P.X - at.X) * (s.P.X - at.X) + (s.P.Y - at.Y) * (s.P.Y - at.Y));
+					if (d < bestD) { bestD = d; best = g.Id; }
+				}
+			if (best != _owner.Selected)
+			{
+				_owner.Selected = best;
+				_owner.DrawSide();
+			}
+		}
+
+		protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+		{
+			base.OnPointerWheelChanged(e);
+			_dist = Math.Clamp(_dist * (e.Delta.Y > 0 ? 0.85 : 1.18), 50, 500000);
+			e.Handled = true;
+			InvalidateVisual();
+		}
+	}
+}
