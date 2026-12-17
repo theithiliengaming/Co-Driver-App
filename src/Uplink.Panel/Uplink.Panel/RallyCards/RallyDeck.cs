@@ -224,6 +224,12 @@ public sealed record RallyCardsSettings
 	public int? WindowY { get; init; }
 	public double WindowSize { get; init; } = 320.0;
 	public double Opacity { get; init; } = 0.95;
+	/// <summary>Show the next card small, over a corner of the current one.</summary>
+	public bool NextPreview { get; init; } = true;
+	/// <summary>The next card's size against the main card (0.2 to 0.5).</summary>
+	public double NextPreviewSize { get; init; } = 0.33;
+	/// <summary>Which corner: "bottomleft" (default), "bottomright", "topleft", "topright".</summary>
+	public string NextPreviewCorner { get; init; } = "bottomleft";
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "rally-cards.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };

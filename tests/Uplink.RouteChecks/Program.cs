@@ -1017,6 +1017,28 @@ Console.WriteLine("== team relay (figure-8 relay rules)");
 	Check(relay.DeathsByPilot["Ann"] == 1 && relay.Log.Count > 0, "deaths and every lap are in the relay log");
 }
 
+Console.WriteLine("== example tracks");
+{
+	var f8 = Uplink.Panel.ExampleContent.Figure8();
+	var exRing = Uplink.Panel.ExampleContent.KareahRing();
+	Check(f8.Problem() == null, $"the example figure-8 is a valid course ({f8.Problem()})");
+	Check(exRing.Problem() == null, $"the Kareah exRing is a valid course ({exRing.Problem()})");
+	var exLayer = new Uplink.Navigation.RouteLayer { Name = "x", Container = Uplink.Panel.ExampleContent.Container };
+	Uplink.Panel.ExampleContent.AddGroundPoints(exLayer);
+	Check(exLayer.Points.Count == 9 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 9, "the example ground route has 9 points with their own ids");
+	double fromShubin = Uplink.Navigation.Vec.Distance(new Uplink.Contracts.Vec3(exLayer.Points[0].X, exLayer.Points[0].Y, exLayer.Points[0].Z), Uplink.Panel.ExampleContent.Shubin);
+	Check(fromShubin > 0.3 && fromShubin < 0.5, $"it starts just north of Shubin SCD-1 ({fromShubin:0.00} km)");
+	// Fly the example figure-8 as drawn: it all counts.
+	var exFp = new Uplink.Navigation.Flight.FlightProgress(f8);
+	var exGates = f8.Sequence().Select(s => f8.Gate(s.GateId)!.At).ToList();
+	var exT = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+	var exBefore = Uplink.Navigation.NavMapProjection.Unproject(exGates[0], 0, -0.5, Uplink.Navigation.Vec.Length(exGates[0]));
+	exFp.Feed(exBefore, exT);
+	int exMs = 0;
+	foreach (var exG in exGates) { exMs += 20000; exFp.Feed(exG, exT.AddMilliseconds(exMs)); }
+	Check(exFp.Finished && exFp.Breaches.Count == 0, $"flying gate to gate completes the example with no breaches ({exFp.Next}/{exFp.Sequence.Count}, {exFp.Breaches.Count})");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

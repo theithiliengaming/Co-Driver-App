@@ -273,6 +273,17 @@ public sealed class PartyPanel : UserControl
 		Button leave = new Button { Content = isHost ? "Leave party (hands it to the next person)" : "Leave party" };
 		leave.Click += async (object? _, RoutedEventArgs _) => await Ask(new PartyRequest { Action = PartyRequest.Leave });
 		box.Children.Add(leave);
+		if (isHost)
+		{
+			Button disband = new Button { Content = "Disband party (everyone leaves)" };
+			ToolTip.SetTip(disband, "End the party for everyone at once, instead of each person leaving");
+			disband.Click += async (object? _, RoutedEventArgs _) =>
+			{
+				if (!Equals(disband.Tag, "sure")) { disband.Tag = "sure"; disband.Content = "Really disband for everyone?"; return; }
+				await Ask(new PartyRequest { Action = PartyRequest.Disband });
+			};
+			box.Children.Add(disband);
+		}
 		if (_source.IsGuest)
 		{
 			box.Children.Add(Note("You are a guest: leaving the party also ends your guest login on this server."));

@@ -158,6 +158,14 @@ public sealed partial class CoreHub
 				PartyChanged(party, outbound);
 				return Done(role == null ? "Role cleared." : $"{MemberName(party, r.Uuid)} is {role}.");
 			}
+			case PartyRequest.Disband:
+			{
+				var everyone = party.Everyone().ToList();
+				var name = party.Name;
+				EndParty(party, everyone, outbound);
+				_lobbies.Save();
+				return Done($"{name} is disbanded - everyone has left.");
+			}
 			case PartyRequest.Kick:
 			{
 				if (r.Uuid == null || !party.Has(r.Uuid)) return Fail("they are not in your party");

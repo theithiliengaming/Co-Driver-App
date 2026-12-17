@@ -69,6 +69,8 @@ public sealed class PartyRequest
 	public const string Size = "size";
 	public const string Role = "role";
 	public const string Kick = "kick";
+	/// <summary>Host: end the party for everyone at once.</summary>
+	public const string Disband = "disband";
 	public const string Name = "name";
 	public const string Colour = "colour";
 	/// <summary>Host: the party's course (the checkpoints of one of their routes), or null to clear it.</summary>

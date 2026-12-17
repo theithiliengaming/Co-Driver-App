@@ -17,6 +17,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - The **race panel** shows your practice clock in Practice too.
 
 ### Party and Lobby
+- **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
 - **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
 - Picking a colour no longer loses the name you typed.
 
@@ -41,6 +42,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   moved into **Route tools** (My Routes keeps Import).
 
 ### Panels
+- **Rally Cards: see the next card.** The next card in the deck shows small over a corner of the current one (lower
+  left by default). Turn it off, size it and pick the corner in Panels / HUD ▸ Rally Cards.
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
   every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
 - **Heading tape** (new panel): a wide compass strip like the game's own, but bigger and always there - ground
@@ -66,6 +69,15 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
   red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
   list.
+
+### Examples to try
+- Co-Driver now comes with examples, put in on first start:
+  - **Example · Shubin loop** (Routes): a 9-point ground loop just north of Shubin Mining Facility SCD-1 on Daymar.
+    Heights are a guess until you re-log the points.
+  - **Example · Shubin figure 8** (Maps ▸ Flight Course): the figure-8 relay layout 4 km east of Shubin, 500 m up,
+    three laps, with a ceiling and a floor.
+  - **Example · Kareah ring** (Maps ▸ Flight Course): eight gates in a ring around Security Post Kareah, two laps.
+- Deleted one? Settings ▸ Routes ▸ **Put the examples back**.
 
 ### Route Map (new: Maps ▸ Route Map)
 - A big top-down map of your routes, drawn like the Nav Map. Drag to pan, wheel to zoom, **Fit** and **Me** to jump.
