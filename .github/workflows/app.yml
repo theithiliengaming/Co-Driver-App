@@ -541,6 +541,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Co-Driver $GITHUB_REF_NAME" --prerelease \
-            --notes "Uplink-kit.zip: copy it to the server, unzip, and run sudo bash Uplink-kit/deploy/install.sh (see docs/DIGITALOCEAN.md)." || true
+          # Release notes come from RELEASE-NOTES.md: the "## <tag>" section, up to the next "## v".
+          awk -v tag="## $GITHUB_REF_NAME" '$0==tag {on=1; next} on && /^## v/ {exit} on {print}' RELEASE-NOTES.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::warning::RELEASE-NOTES.md has no '## $GITHUB_REF_NAME' section - the release gets a placeholder. Add the section and re-run."
+            echo "Release notes for $GITHUB_REF_NAME are still to come." > notes.md
+          fi
+          printf '\n---\n**Server kit:** Uplink-kit.zip below. Copy it to the server, unzip, and run `sudo bash Uplink-kit/deploy/install.sh`, then `selftest.sh`.\n' >> notes.md
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Co-Driver $GITHUB_REF_NAME" --prerelease --notes-file notes.md || true
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
           gh release upload "$GITHUB_REF_NAME" out/Uplink-kit.zip --clobber

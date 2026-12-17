@@ -60,6 +60,13 @@ end-to-end test. The app's window (`Uplink.Panel`, `Uplink.MapEditor.Views`) is 
 code and has not yet been built — it needs the full Avalonia packages from NuGet, which were unavailable
 in the environment this kit was made in.
 
+## Releasing
+
+1. Add a `## vX.Y.Z` section at the top of [RELEASE-NOTES.md](RELEASE-NOTES.md) and merge it.
+2. Tag `vX.Y.Z` (a GitHub Release). The app-windows workflow builds the app and the server kit, attaches
+   `Uplink-kit.zip`, and copies that section into the release notes.
+3. Upgrade the server with the kit, then the apps update from Settings ▸ Updates.
+
 ## Credits
 
 Co-Driver and the Uplink Core are made by Interstellar eSports. See [NOTICE.md](NOTICE.md).
