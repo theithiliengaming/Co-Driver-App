@@ -806,6 +806,8 @@ public sealed partial class CoreHub
 		outbound.AddRange(lobby.Groups().Select(g => RaceStateMessage(lobby, RaceOf(g, lobby.Id))));
 		outbound.AddRange(Control(lobby.Everyone(), RacerCommand.StartPublishing, null));
 		var last = ev.Type == EventType.Staggered ? first + gap * (lobby.Slots.Count - 1) : first;
+		if (ev.HeatStart)
+			return new AdminOutcome(true, $"{lobby.Slots.Count} heats start from {first:HH:mm:ss} UTC, one every {gap.TotalSeconds:0} s; the last at {last:HH:mm:ss} UTC.", new { firstStartUtc = first, lastStartUtc = last });
 		return new AdminOutcome(true, ev.Type == EventType.Staggered
 			? $"{lobby.Slots.Count} drivers start from {first:HH:mm:ss} UTC, one every {gap.TotalSeconds:0} s; the last at {last:HH:mm:ss} UTC."
 			: $"Everyone starts at {first:HH:mm:ss} UTC.",
