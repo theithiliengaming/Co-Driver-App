@@ -1093,6 +1093,10 @@ public class App : Application
 					RoutesPreview.ShowIcons(classicDesktopStyleApplicationLifetime.MainWindow);
 				}, DispatcherPriority.Background);
 			}
+			if (array.Contains("--routemap-preview"))
+			{
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowRouteMap(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);
+			}
 			if (array.Contains("--routes-preview"))
 			{
 				Dispatcher.UIThread.Post(() =>

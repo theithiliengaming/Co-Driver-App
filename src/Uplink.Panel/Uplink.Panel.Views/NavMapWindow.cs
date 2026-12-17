@@ -41,6 +41,9 @@ public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, I
 	/// <summary>No heading yet: drawn with north up.</summary>
 	public bool NorthUp { get; init; }
 
+	/// <summary>Routes drawn underneath to compare (grey, faded): each route's points in order, and its opacity.</summary>
+	public IReadOnlyList<(IReadOnlyList<NavMapMark> Points, double Opacity)> Underlay { get; init; } = Array.Empty<(IReadOnlyList<NavMapMark>, double)>();
+
 	public static NavMapFrame Message(double rangeKm, bool auto, string note) => new NavMapFrame(rangeKm, auto, 0.0, Array.Empty<NavMapMark>(), null, null) { Note = note, NorthUp = true };
 }
 
@@ -58,6 +61,8 @@ public sealed class NavMapWindow : Window
 	private static readonly IBrush Label = new ImmutableSolidColorBrush(Color.FromRgb(230, 228, 222));
 
 	private static readonly IBrush Orange = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
+
+	private static readonly IBrush UnderlayInk = new ImmutableSolidColorBrush(Color.FromRgb(170, 176, 182));
 
 	private static readonly IBrush Passed = new ImmutableSolidColorBrush(Color.FromArgb(115, 144, 140, 128));
 
@@ -238,6 +243,24 @@ public sealed class NavMapWindow : Window
 			Data = Geometry.Parse(string.Format(CultureInfo.InvariantCulture, "M{0},{1} L{2},{3} L{4},{3} Z", cx, cy, cx - s, cy - s, cx + s)),
 			Fill = Cone
 		});
+
+		// Compare routes underneath: grey line and small grey icons, faded.
+		foreach (var (points, opacity) in frame.Underlay)
+		{
+			List<Point> line = points.Where(m => m.Waypoint).OrderBy(m => m.Order).Select(m => { (double x, double y) = Px(m.Right, m.Ahead); return new Point(x, y); }).ToList();
+			if (line.Count >= 2)
+				_canvas.Children.Add(new Polyline { Points = line, Stroke = UnderlayInk, StrokeThickness = 2.5, StrokeJoin = PenLineJoin.Round, StrokeDashArray = new AvaloniaList<double> { 4, 3 }, Opacity = opacity });
+			foreach (NavMapMark m in points)
+			{
+				(double x, double y) = Px(m.Right, m.Ahead);
+				if (!Inside(x, y)) continue;
+				Control icon = RouteIconControl.Create(RouteIcons.Find(m.Icon), UnderlayInk, Edge, 12.0);
+				icon.Opacity = opacity;
+				Canvas.SetLeft(icon, x - 6.0);
+				Canvas.SetTop(icon, y - 6.0);
+				_canvas.Children.Add(icon);
+			}
+		}
 
 		// The route line: passed (dim), the leg to the next waypoint (orange), the rest (light).
 		List<NavMapMark> waypoints = frame.Marks.Where((NavMapMark m) => m.IsRoute && m.Waypoint).OrderBy((NavMapMark m) => m.Order).ToList();

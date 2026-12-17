@@ -244,8 +244,46 @@ public sealed class RoutesViewModel
 		return part;
 	}
 
+	/// <summary>
+	/// A point placed on the Route Map: where you clicked, at a guessed height (the points around it), marked as a guess
+	/// until it's re-logged in the game. Styled like the last point; goes where new points go.
+	/// </summary>
+	public (RoutePoint? Point, string Message) AddOnMap(RouteLayer layer, Vec3 at)
+	{
+		if (layer.Points.Count >= RouteLayer.MaxPoints) return (null, $"a route holds at most {RouteLayer.MaxPoints} points");
+		if (layer.Container.Length == 0) return (null, "this route has no moon or planet yet - mark its first point in the game");
+		RoutePoint point = new RoutePoint
+		{
+			Id = layer.NewPointId(),
+			Name = "Map point " + (layer.Points.Count + 1),
+			X = at.X, Y = at.Y, Z = at.Z,
+			MarkedUtc = DateTime.UtcNow,
+			HeightGuessed = true
+		};
+		layer.Points.Add(point);
+		Store.StyleLikeLast(layer, point);
+		Store.PlaceMarked(layer, point);
+		Save(layer);
+		return (point, "added '" + point.Name + "' (height is a guess until you re-log it in the game)");
+	}
+
 	public string MarkInto(RouteLayer layer, string? name)
 	{
+		// Re-log waiting: move that point here instead of adding one.
+		if (Store.Relog is { } relog && Store.Find(relog.Layer) is { } relogLayer && relogLayer.Points.FirstOrDefault(p => p.Id == relog.Point) is { } moving)
+		{
+			if (_latest() is not { Local: { } here } sample || !string.Equals(sample.ContainerClassification, relogLayer.Container, StringComparison.Ordinal))
+				return "re-log: no position on " + (relogLayer.Container.Length > 0 ? relogLayer.Container : "the route's moon or planet") + " yet";
+			moving.X = here.X;
+			moving.Y = here.Y;
+			moving.Z = here.Z;
+			moving.HeightGuessed = false;
+			moving.MarkedUtc = sample.TimestampUtc;
+			Store.ClearRelog();
+			Save(relogLayer);
+			return "re-logged " + (moving.Name.Length > 0 ? moving.Name : "the point") + " where you are (height now exact)";
+		}
+
 		if (!layer.TryMark(_latest(), name, out RoutePoint point, out string problem))
 		{
 			return problem ?? "could not mark";

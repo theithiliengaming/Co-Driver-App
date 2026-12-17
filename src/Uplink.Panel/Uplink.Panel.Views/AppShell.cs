@@ -382,7 +382,7 @@ public sealed class AppShell : UserControl
 		"teams" => TeamsPartyPage.Build(_shell, _desk),
 		"hud" => HudPage(),
 		"routes" => RoutesPage(),
-		"maps" => Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies.", new MapsView { DataContext = _shell.MapsPage }, scroll: false),
+		"maps" => MapsPage(),
 		"activity" => ActivityPage(),
 		"racecontrol" => new RaceControlPage(_window, _desk),
 		"account" => AccountPage(),
@@ -630,6 +630,15 @@ public sealed class AppShell : UserControl
 				decks
 			}
 		};
+	}
+
+	private Control MapsPage()
+	{
+		PageTabs strip = new PageTabs();
+		strip.Add("tracks", "Tracks", () => new MapsView { DataContext = _shell.MapsPage });
+		strip.Add("routemap", "Route Map", () => new RouteMapView(_shell.CreateRoutesViewModel()));
+		_tabs["maps"] = strip;
+		return Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies - and the Route Map, a big map of your routes in layers that you can edit.", strip, scroll: false);
 	}
 
 	private Control RoutesPage()

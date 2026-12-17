@@ -116,6 +116,44 @@ public static class NavMapProjection
 		return (r * Math.Sin(az), r * Math.Cos(az));
 	}
 
+	/// <summary>
+	/// The other way: the point <paramref name="east"/> / <paramref name="north"/> km from <paramref name="centre"/> on the
+	/// map, at <paramref name="radiusKm"/> from the body's middle (its height, which a flat map doesn't know).
+	/// </summary>
+	public static Vec3 Unproject(Vec3 centre, double east, double north, double radiusKm)
+	{
+		double hl = Vec.Length(centre);
+		if (hl <= 0) return centre;
+		var up = new Vec3(centre.X / hl, centre.Y / hl, centre.Z / hl);
+		(Vec3 e, Vec3 n) = Axes(up);
+		double dist = Math.Sqrt(east * east + north * north);
+		double c = dist / hl;
+		if (dist < 1e-12) return new Vec3(up.X * radiusKm, up.Y * radiusKm, up.Z * radiusKm);
+		double se = east / dist, sn = north / dist;
+		var dir = new Vec3(se * e.X + sn * n.X, se * e.Y + sn * n.Y, se * e.Z + sn * n.Z);
+		double cc = Math.Cos(c), sc = Math.Sin(c);
+		return new Vec3((cc * up.X + sc * dir.X) * radiusKm, (cc * up.Y + sc * dir.Y) * radiusKm, (cc * up.Z + sc * dir.Z) * radiusKm);
+	}
+
+	/// <summary>
+	/// A best guess at the height (distance from the body's middle, km) of a spot: the nearby points' heights, nearer
+	/// ones counting more. Null when there are none.
+	/// </summary>
+	public static double? GuessRadius(Vec3 spot, IEnumerable<Vec3> known, int take = 4)
+	{
+		var near = known.Select(k => (k, d: Vec.Distance(k, spot))).OrderBy(x => x.d).Take(take).ToList();
+		if (near.Count == 0) return null;
+		if (near[0].d < 1e-6) return Vec.Length(near[0].k);
+		double w = 0, sum = 0;
+		foreach (var (k, d) in near)
+		{
+			double wi = 1.0 / (d * d);
+			w += wi;
+			sum += wi * Vec.Length(k);
+		}
+		return sum / w;
+	}
+
 	/// <summary>Compass bearing (degrees, 0 = north, 90 = east) from <paramref name="here"/> to <paramref name="point"/>.</summary>
 	public static double BearingDeg(Vec3 here, Vec3 point)
 	{

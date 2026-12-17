@@ -69,6 +69,7 @@ public static class RouteFile
 				if (p.Note.Length > 0) w.WriteString("note", p.Note);
 				if (p.TieFrom.Length > 0) w.WriteString("tieFrom", p.TieFrom);
 				if (p.TieTo.Length > 0) w.WriteString("tieTo", p.TieTo);
+				if (p.HeightGuessed) w.WriteBoolean("heightGuessed", true);
 				w.WriteStartArray("localKm");
 				w.WriteNumberValue(p.X);
 				w.WriteNumberValue(p.Y);
@@ -157,6 +158,7 @@ public static class RouteFile
 						TieFrom = Tie(Str(e, "tieFrom")),
 						TieTo = Tie(Str(e, "tieTo")),
 						X = xyz[0], Y = xyz[1], Z = xyz[2],
+						HeightGuessed = Bool(e, "heightGuessed") ?? false,
 					};
 					if (point.Note.Length > 500) point.Note = point.Note[..500];
 					if (DateTime.TryParse(Str(e, "markedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var marked))

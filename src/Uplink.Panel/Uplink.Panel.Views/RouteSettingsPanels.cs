@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Globalization;
 using System.Threading.Tasks;
 using Avalonia;
@@ -54,6 +55,19 @@ public static class RouteSettingsPanels
 
 	public static Control Live(RouteStore store, Func<object> state, Func<Control> build) =>
 		Live(a => store.Changed += a, a => store.Changed -= a, state, build);
+
+	/// <summary>A pick-list of what to compare against: nothing, the Route Map's layers, or one saved route. Saves on pick.</summary>
+	public static ComboBox CompareCombo(RouteStore store, Func<string> get, Action<string> set)
+	{
+		ComboBox box = new ComboBox { MinWidth = 240.0 };
+		box.Items.Add(new ComboBoxItem { Content = "Nothing", Tag = CompareSource.None });
+		box.Items.Add(new ComboBoxItem { Content = "The Route Map's layers (as set up there)", Tag = CompareSource.RouteMap });
+		foreach (RouteLayer l in store.All) box.Items.Add(new ComboBoxItem { Content = "Route: " + l.Name, Tag = l.Id.ToString() });
+		string now = get();
+		box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == now) ?? box.Items[0];
+		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (box.SelectedItem is ComboBoxItem { Tag: string tag }) set(tag); };
+		return box;
+	}
 
 	public static Control KeysAndBar(RouteStore store)
 	{
@@ -184,6 +198,9 @@ public static class RouteSettingsPanels
 			Save((NavMapSettings x) => x with { Opacity = Math.Round(e.NewValue / 100.0, 2) });
 		};
 		panel.Children.Add(Line("Opacity", opacity, opacityText));
+		ComboBox underlay = CompareCombo(store, () => RouteMapSettings.Current.NavMapUnderlay, v => RouteMapSettings.Set(RouteMapSettings.Current with { NavMapUnderlay = v }));
+		ToolTip.SetTip(underlay, "Draw another route faintly underneath, in grey, to compare lines. The Route Map's layers use their own opacities there.");
+		panel.Children.Add(Line("Underlay", underlay, Unit("grey, under your route")));
 
 		ComboBox range = new ComboBox { MinWidth = 120.0 };
 		foreach (double r in NavMapSettings.Ranges) range.Items.Add(new ComboBoxItem { Content = r.ToString("0.#", C) + " km" });

@@ -130,6 +130,16 @@ public sealed class PartyPanel : UserControl
 				Say("Saved - your party will see you as " + n + ".", bad: false);
 			}
 		};
+		// Saves when you click away too (a valid, changed name), like everything else.
+		name.LostFocus += async (object? _, RoutedEventArgs _) =>
+		{
+			string? n = PartyJson.Name(name.Text);
+			if (n == null || n == (me?.Name ?? _source.Local.MyName)) return;
+			_source.Local.SetMe(n, null);
+			_typedName = null;
+			if (party is { InParty: true }) await Ask(new PartyRequest { Action = PartyRequest.Name, Text = n });
+			else Say("Saved - your party will see you as " + n + ".", bad: false);
+		};
 		box.Children.Add(Row(Label("Name"), name, saveName));
 		ComboBox colour = ColourChoice(_source.Local.MyColour ?? me?.Colour, "No colour of my own");
 		colour.SelectionChanged += async (object? _, SelectionChangedEventArgs _) =>

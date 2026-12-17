@@ -60,6 +60,19 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
   list.
 
+### Route Map (new: Maps ▸ Route Map)
+- A big top-down map of your routes, drawn like the Nav Map. Drag to pan, wheel to zoom, **Fit** and **Me** to jump.
+- **Layers:** up to 5 routes. The selected layer is in colour and is the one you edit; the others are grey so they sit
+  back. Each layer has its own opacity, can be hidden, and moves up or down with ▲▼.
+- **Edit route:** click the map to add a point to the selected route, drag a point to move it, click one to edit its
+  name, icon, colour and note (or hide or delete it). The side list sets the order with ▲▼. Everything saves as you go.
+- **Heights:** a flat map doesn't know how high the ground is, so a point placed or moved on the map gets a height
+  guessed from the points around it and shows dashed ("~h" in the list). **Re-log in the game**, then go there and press
+  the mark key: the point moves to where you are, with its real height.
+- **One layer system everywhere:** Panels / HUD ▸ Nav Map ▸ **Underlay** draws the Route Map's layers (or any one
+  route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
+  game beside your overlay route.
+
 ### Saved runs
 - **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
   times decide it - a quick way to test which route is faster.
@@ -76,6 +89,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Rally Cards still work in transponder events, unless the event turns them off.
 
 ### Settings
+- **Saves as you go:** your party name now saves when you click away from it, like route notes, settings and decks.
 - **Settings ▸ My files:** choose where routes, Rally Card decks and saved runs are kept (beside the app by default).
   Your files are copied to the new folder; nothing is overwritten or deleted. Exports still ask where to save.
 - **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test

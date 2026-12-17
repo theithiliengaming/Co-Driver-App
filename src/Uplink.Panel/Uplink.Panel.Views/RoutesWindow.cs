@@ -297,7 +297,10 @@ public sealed class RoutesView : UserControl
 			WriteFollows(false);
 			MakeOverlay(id);
 		};
-		return new StackPanel { Spacing = 4.0, Children = { _overlayEditor, _overlayList, _overlayPick, _overlayNone, _overlayNow } };
+		ComboBox compare = RouteSettingsPanels.CompareCombo(_vm.Store, () => RouteMapSettings.Current.OverlayCompare, v => RouteMapSettings.Set(RouteMapSettings.Current with { OverlayCompare = v }));
+		compare.HorizontalAlignment = HorizontalAlignment.Stretch;
+		ToolTip.SetTip(compare, "Show another route's points on the game too (as plain markers with names), to see how two routes overlap. The Nav Map has its own Underlay setting.");
+		return new StackPanel { Spacing = 4.0, Children = { _overlayEditor, _overlayList, _overlayPick, _overlayNone, _overlayNow, new TextBlock { Text = "Compare with", FontSize = 12.0, Margin = new Thickness(0, 4, 0, 0) }, compare } };
 	}
 
 	private void MakeOverlay(Guid id)

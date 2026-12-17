@@ -443,6 +443,7 @@ jobs:
             @('HUD', @('--page','hud')),
             @('ROUTES', @('--page','routes')),
             @('MAPS', @('--page','maps')),
+            @('RMAP', @('--page','maps','routemap','--routemap-preview')),
             @('ACT', @('--page','activity')),
             @('RCEV', @('--page','racecontrol','events','--page-demo')),
             @('RCOV', @('--page','racecontrol','overlays','--page-demo')),

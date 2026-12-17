@@ -535,7 +535,7 @@ public class MainWindow : Window
 			_navMap?.Hide();
 			return;
 		}
-		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn, shell.NavigationMap);
+		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn, shell.NavigationMap, shell.Routes);
 		if (_navMap == null)
 		{
 			_navMap = new NavMapWindow();
@@ -561,7 +561,7 @@ public class MainWindow : Window
 	/// Everything the Nav Map draws, turned heading-up around the racer. With no position yet, or nothing on this body,
 	/// the frame carries a message instead; with no heading yet it is drawn north-up.
 	/// </summary>
-	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn, MapDefinition? track)
+	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn, MapDefinition? track, RouteStore? routes = null)
 	{
 		double rangeNow = settings.AutoZoom ? NavMapSettings.AutoRange(nav.RouteNext?.Km) : settings.RangeKm;
 		string? trackName = track?.Name;
@@ -577,6 +577,7 @@ public class MainWindow : Window
 		System.Collections.Generic.List<NavMapMark> marks = new System.Collections.Generic.List<NavMapMark>();
 		foreach (NavTargetViewModel t in nav.Targets)
 		{
+			if (t.Point.Id.StartsWith("cmp:", StringComparison.Ordinal)) continue; // the overlay's compare route: the Nav Map has its own underlay
 			if (t.Point.Frame != NavFrame.Local || !string.Equals(t.Point.Container, nav.HereContainer, StringComparison.OrdinalIgnoreCase) || (t.Route == null && t.Party == null && !settings.TrackPoints))
 			{
 				continue;
@@ -587,7 +588,27 @@ public class MainWindow : Window
 		}
 		double? nextKm = nav.RouteNext?.Km;
 		string message = NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: true, nav.HereContainer, marks.Count, northUp);
-		return new NavMapFrame(rangeNow, settings.AutoZoom, heading, marks, nextId, nextKm) { Note = message, NorthUp = northUp };
+		// Routes underneath to compare (Route Map layers, or one route: Panels / HUD ▸ Nav Map ▸ Underlay).
+		var underlay = new System.Collections.Generic.List<(System.Collections.Generic.IReadOnlyList<NavMapMark>, double)>();
+		if (routes != null)
+		{
+			RouteMapSettings rm = RouteMapSettings.Current;
+			foreach (var (routeId, opacity) in rm.RoutesFor(rm.NavMapUnderlay, routes.ActiveId))
+			{
+				if (routes.Find(routeId) is not { } layer || !string.Equals(layer.Container, nav.HereContainer, StringComparison.OrdinalIgnoreCase)) continue;
+				var pts = new System.Collections.Generic.List<NavMapMark>();
+				int order = 0;
+				foreach (RoutePoint p in layer.Points)
+				{
+					if (!p.Shown) continue;
+					(double east, double north) = NavMapProjection.Project(here, new Vec3(p.X, p.Y, p.Z));
+					(double right, double ahead) = NavMapProjection.HeadingUp(east, north, heading);
+					pts.Add(new NavMapMark("u:" + layer.Id + ":" + p.Id, p.Name, p.Icon, p.Colour, right, ahead, 1.0, false, RouteTies.IsWaypoint(layer, p), false, true, order++, false));
+				}
+				underlay.Add((pts, Math.Clamp(opacity * rm.UnderlayOpacity, 0.1, 1.0)));
+			}
+		}
+		return new NavMapFrame(rangeNow, settings.AutoZoom, heading, marks, nextId, nextKm) { Note = message, NorthUp = northUp, Underlay = underlay };
 	}
 
 	/// <summary>The route bar is showing the next route point (its Notes or Turn panel).</summary>

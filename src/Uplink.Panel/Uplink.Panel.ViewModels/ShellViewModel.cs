@@ -1338,6 +1338,27 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				{
 					others.Add(ghost);
 				}
+				// A second route to compare, shown beside the overlay route (Routes ▸ While driving ▸ Compare with).
+				RouteMapSettings rm = RouteMapSettings.Current;
+				foreach (var (routeId, _) in rm.RoutesFor(rm.OverlayCompare, Routes.ActiveId))
+				{
+					if (Routes.Find(routeId) is not { } cmp) continue;
+					foreach (RoutePoint p in cmp.Points.Where(p => p.Shown).Take(200))
+					{
+						others.Add(new NavPoint
+						{
+							Id = "cmp:" + cmp.Id.ToString("N") + ":" + p.Id,
+							Name = p.Name.Length > 0 ? p.Name : cmp.Name,
+							Comment = "compare · " + cmp.Name,
+							Kind = NavPointKind.Marked,
+							Frame = NavFrame.Local,
+							Container = cmp.Container,
+							X = p.X,
+							Y = p.Y,
+							Z = p.Z
+						});
+					}
+				}
 				// The Co-Driver party, in every mode, while party markers are on.
 				if (PartyLocal.Shown && Core.InParty)
 				{

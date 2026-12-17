@@ -200,6 +200,25 @@ public sealed class RouteStore
 	/// straight after that point. Kept while Uplink runs; after each mark it moves on to the new point, so marks in a
 	/// row stay in the order they were made.
 	/// </summary>
+	/// <summary>
+	/// "Re-log": the point the next mark key press moves to where you are (instead of adding a new point), to give a
+	/// point placed on the Route Map its real height. Null when nothing is waiting.
+	/// </summary>
+	public (Guid Layer, string Point)? Relog { get; private set; }
+
+	public void SetRelog(Guid layer, string pointId)
+	{
+		Relog = (layer, pointId);
+		Changed?.Invoke();
+	}
+
+	public void ClearRelog()
+	{
+		if (Relog == null) return;
+		Relog = null;
+		Changed?.Invoke();
+	}
+
 	public string? InsertAfter(Guid layerId)
 	{
 		lock (_gate)

@@ -1,0 +1,648 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Panel.ViewModels;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// Maps ▸ Route Map: a big top-down map of your routes in the Nav Map's style. Up to five layers (each a saved route),
+/// each with its own opacity and order; the selected layer is in colour and is the one you edit, the rest are grey.
+/// Edit mode: click the map to add a point, drag a point to move it, click one to edit it. Points placed here get a
+/// guessed height (from the points around them) until re-logged in the game. Everything saves as you go.
+/// </summary>
+public sealed class RouteMapView : UserControl
+{
+	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+
+	private readonly RoutesViewModel _vm;
+	private readonly MapCanvas _map;
+	private readonly StackPanel _layers = new StackPanel { Spacing = 6.0 };
+	private readonly StackPanel _points = new StackPanel { Spacing = 2.0 };
+	private readonly TextBlock _pointsTitle = new TextBlock { Classes = { "section" } };
+	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+	private readonly ContentControl _editor = new ContentControl();
+	private readonly ToggleButton _edit = new ToggleButton { Content = "Edit route" };
+	private bool _redrawPosted;
+
+	public RouteMapView(RoutesViewModel vm)
+	{
+		_vm = vm;
+		_map = new MapCanvas(this);
+
+		Button fit = new Button { Content = "Fit" };
+		ToolTip.SetTip(fit, "Zoom to show the shown layers");
+		fit.Click += (object? _, RoutedEventArgs _) => _map.Fit();
+		Button me = new Button { Content = "Me" };
+		ToolTip.SetTip(me, "Centre on where you are (when you're on this moon or planet)");
+		me.Click += (object? _, RoutedEventArgs _) => _map.CentreOnMe();
+		_edit.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			Say(_edit.IsChecked == true
+				? "Edit: click the map to add a point to the selected layer, drag a point to move it, click a point to edit it."
+				: "View: drag to pan, wheel to zoom, click a point to see it.");
+			_map.InvalidateVisual();
+		};
+		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0, 0, 0, 6), Children = { _edit, fit, me } };
+
+		Grid mapArea = new Grid();
+		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _map });
+		_editor.HorizontalAlignment = HorizontalAlignment.Right;
+		_editor.VerticalAlignment = VerticalAlignment.Top;
+		_editor.Margin = new Thickness(10);
+		mapArea.Children.Add(_editor);
+
+		DockPanel left = new DockPanel();
+		DockPanel.SetDock(bar, Dock.Top);
+		left.Children.Add(bar);
+		DockPanel.SetDock(_status, Dock.Bottom);
+		_status.Margin = new Thickness(0, 6, 0, 0);
+		left.Children.Add(_status);
+		left.Children.Add(mapArea);
+
+		Border layersCard = RouteBarLook.Panel();
+		layersCard.Child = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "LAYERS", Classes = { "section" } },
+				new TextBlock { Text = "Up to 5 routes. The selected one (●) is in colour and is the one you edit; the rest are grey so they sit back. ▲▼ change the order (top is drawn on top).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				_layers
+			}
+		};
+		Border pointsCard = RouteBarLook.Panel();
+		pointsCard.Child = new StackPanel { Spacing = 6.0, Children = { _pointsTitle, _points } };
+		ScrollViewer side = new ScrollViewer
+		{
+			Content = new StackPanel { Spacing = 10.0, Children = { layersCard, pointsCard } },
+			HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+		};
+
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,320"), Margin = new Thickness(14, 0, 14, 14) };
+		root.Children.Add(left);
+		Grid.SetColumn(side, 2);
+		root.Children.Add(side);
+		Content = root;
+
+		Action changed = () => PostRedraw();
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			_vm.Store.Changed += changed;
+			RouteMapSettings.Changed += changed;
+			EnsureLayer();
+			Redraw();
+			_map.Fit();
+			Say("View: drag to pan, wheel to zoom, click a point to see it. Turn on Edit route to add and move points.");
+		};
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			_vm.Store.Changed -= changed;
+			RouteMapSettings.Changed -= changed;
+		};
+		DispatcherTimer live = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+		live.Tick += (object? _, EventArgs _) => { if (IsVisible) _map.InvalidateVisual(); };
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => live.Start();
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => live.Stop();
+	}
+
+	internal bool Editing => _edit.IsChecked == true;
+
+	/// <summary>CI preview: edit mode on, a point selected.</summary>
+	public void PreviewSelect(string pointId)
+	{
+		_edit.IsChecked = true;
+		SelectedPoint = pointId;
+		Redraw();
+	}
+
+	internal void Say(string text, bool bad = false)
+	{
+		_status.Text = text;
+		_status.Foreground = bad ? Bad : Muted;
+	}
+
+	/// <summary>With no layers yet, start with the route on the game (or the first route).</summary>
+	private void EnsureLayer()
+	{
+		if (RouteMapSettings.Current.Layers.Count > 0) return;
+		RouteLayer? first = _vm.Store.Active ?? _vm.Store.All.FirstOrDefault();
+		if (first != null) RouteMapSettings.Set(RouteMapSettings.Current with { Layers = new List<RouteMapLayer> { new RouteMapLayer { RouteId = first.Id } }, Selected = 0 });
+	}
+
+	/// <summary>The layers that still have a route, top first, with their routes.</summary>
+	internal List<(RouteMapLayer Layer, RouteLayer Route, int Index)> Layers()
+	{
+		var rm = RouteMapSettings.Current;
+		var list = new List<(RouteMapLayer, RouteLayer, int)>();
+		for (int i = 0; i < rm.Layers.Count; i++)
+			if (_vm.Store.Find(rm.Layers[i].RouteId) is { } r) list.Add((rm.Layers[i], r, i));
+		return list;
+	}
+
+	internal RouteLayer? SelectedRoute => RouteMapSettings.Current.SelectedLayer is { } l ? _vm.Store.Find(l.RouteId) : null;
+
+	internal RoutesViewModel Vm => _vm;
+
+	internal string? SelectedPoint { get; set; }
+
+	private void PostRedraw()
+	{
+		if (_redrawPosted) return;
+		_redrawPosted = true;
+		Dispatcher.UIThread.Post(() => { _redrawPosted = false; Redraw(); });
+	}
+
+	internal void Redraw()
+	{
+		DrawLayers();
+		DrawPoints();
+		DrawEditor();
+		_map.InvalidateVisual();
+	}
+
+	private static void Change(Func<RouteMapSettings, RouteMapSettings> f) => RouteMapSettings.Set(f(RouteMapSettings.Current));
+
+	private void DrawLayers()
+	{
+		_layers.Children.Clear();
+		var rm = RouteMapSettings.Current;
+		for (int i = 0; i < rm.Layers.Count; i++)
+		{
+			int at = i;
+			RouteMapLayer l = rm.Layers[i];
+			RouteLayer? route = _vm.Store.Find(l.RouteId);
+			RadioButton pick = new RadioButton { GroupName = "rmlayer", IsChecked = i == rm.Selected, Content = route?.Name ?? "(route deleted)", FontWeight = i == rm.Selected ? FontWeight.SemiBold : FontWeight.Normal };
+			ToolTip.SetTip(pick, "Select: shown in colour, and the one you edit");
+			pick.IsCheckedChanged += (object? _, RoutedEventArgs _) => { if (pick.IsChecked == true && RouteMapSettings.Current.Selected != at) { SelectedPoint = null; Change(s => s with { Selected = at }); } };
+			CheckBox shown = new CheckBox { IsChecked = l.Shown, Content = "👁" };
+			ToolTip.SetTip(shown, "Show this layer");
+			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Shown = shown.IsChecked == true } : x).ToList() });
+			Slider opacity = new Slider { Minimum = 10, Maximum = 100, Value = l.Opacity * 100, Width = 110, VerticalAlignment = VerticalAlignment.Center };
+			ToolTip.SetTip(opacity, "Opacity");
+			opacity.ValueChanged += (object? _, RangeBaseValueChangedEventArgs e) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Opacity = Math.Round(e.NewValue) / 100.0 } : x).ToList() });
+			Button up = Small("▲", "Move up (drawn more on top)", at > 0, () => Change(s => Swap(s, at, at - 1)));
+			Button down = Small("▼", "Move down", at < rm.Layers.Count - 1, () => Change(s => Swap(s, at, at + 1)));
+			Button remove = Small("✕", "Take this layer off the map (the route isn't deleted)", true, () => Change(s => s with { Layers = s.Layers.Where((_, k) => k != at).ToList(), Selected = s.Selected > at ? s.Selected - 1 : s.Selected }));
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+			row.Children.Add(pick);
+			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, Children = { up, down, remove } };
+			Grid.SetColumn(tools, 1);
+			row.Children.Add(tools);
+			StackPanel second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(26, 0, 0, 0), Children = { shown, opacity } };
+			Border frame = new Border { Padding = new Thickness(6, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), BorderBrush = i == rm.Selected ? UiTheme.Brush(0xFF03B4C9u) : UiTheme.Brush(0x1FCFE9F5u), Child = new StackPanel { Spacing = 2, Children = { row, second } } };
+			_layers.Children.Add(frame);
+		}
+		if (rm.Layers.Count < RouteMapSettings.MaxLayers)
+		{
+			ComboBox add = new ComboBox { PlaceholderText = "+ Add a layer (pick a route)", HorizontalAlignment = HorizontalAlignment.Stretch };
+			foreach (RouteLayer r in _vm.Store.All.Where(r => rm.Layers.All(l => l.RouteId != r.Id)))
+				add.Items.Add(new ComboBoxItem { Content = r.Name + "  ·  " + r.Points.Count, Tag = r.Id });
+			add.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+			{
+				if ((add.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
+				Dispatcher.UIThread.Post(() => Change(s => s with { Layers = s.Layers.Append(new RouteMapLayer { RouteId = id }).ToList(), Selected = s.Layers.Count }));
+			};
+			_layers.Children.Add(add);
+		}
+		else _layers.Children.Add(new TextBlock { Text = "5 layers is the most.", Foreground = Muted, FontSize = 12.0 });
+	}
+
+	private static RouteMapSettings Swap(RouteMapSettings s, int a, int b)
+	{
+		var list = s.Layers.ToList();
+		(list[a], list[b]) = (list[b], list[a]);
+		int sel = s.Selected == a ? b : s.Selected == b ? a : s.Selected;
+		return s with { Layers = list, Selected = sel };
+	}
+
+	private static Button Small(string text, string tip, bool enabled, Action click)
+	{
+		Button b = new Button { Content = text, Padding = new Thickness(6, 1), IsEnabled = enabled, FontSize = 11 };
+		ToolTip.SetTip(b, tip);
+		b.Click += (object? _, RoutedEventArgs _) => click();
+		return b;
+	}
+
+	private void DrawPoints()
+	{
+		_points.Children.Clear();
+		RouteLayer? route = SelectedRoute;
+		_pointsTitle.Text = route == null ? "POINTS" : "POINTS · " + route.Name.ToUpperInvariant();
+		if (route == null)
+		{
+			_points.Children.Add(new TextBlock { Text = "Add a layer to see its points here.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+			return;
+		}
+		for (int i = 0; i < route.Points.Count; i++)
+		{
+			RoutePoint p = route.Points[i];
+			int at = i;
+			StackPanel label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0 };
+			label.Children.Add(RouteIconControl.Create(RouteIcons.Find(p.Icon), RouteIconBrush(p.Colour), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 16.0));
+			label.Children.Add(new TextBlock { Text = p.Name.Length > 0 ? p.Name : "(no name)", VerticalAlignment = VerticalAlignment.Center, FontWeight = p.Id == SelectedPoint ? FontWeight.Bold : FontWeight.Normal, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis });
+			if (p.HeightGuessed) label.Children.Add(new TextBlock { Text = "~h", Foreground = Muted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+			Button pick = new Button { Content = label, Background = Brushes.Transparent, Padding = new Thickness(4, 2), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+			if (p.HeightGuessed) ToolTip.SetTip(pick, "Height is a guess - re-log it in the game to make it exact");
+			pick.Click += (object? _, RoutedEventArgs _) => { SelectedPoint = p.Id; _map.CentreOn(p); Redraw(); };
+			Button up = Small("▲", "Earlier in the route", at > 0, () => { route.Move(p.Id, -1); _vm.Save(route); });
+			Button down = Small("▼", "Later in the route", at < route.Points.Count - 1, () => { route.Move(p.Id, 1); _vm.Save(route); });
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+			row.Children.Add(pick);
+			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Children = { up, down } };
+			Grid.SetColumn(tools, 1);
+			row.Children.Add(tools);
+			_points.Children.Add(row);
+		}
+		if (route.Points.Count == 0) _points.Children.Add(new TextBlock { Text = "No points yet.", Foreground = Muted, FontSize = 12.0 });
+	}
+
+	internal static IBrush RouteIconBrush(string colour)
+	{
+		(byte r, byte g, byte b) = RouteColours.Rgb(colour);
+		return new SolidColorBrush(Color.FromRgb(r, g, b));
+	}
+
+	/// <summary>The quick edit for the selected point: name, icon, colour, note, shown; re-log, delete.</summary>
+	private void DrawEditor()
+	{
+		RouteLayer? route = SelectedRoute;
+		RoutePoint? p = route?.Points.FirstOrDefault(x => x.Id == SelectedPoint);
+		if (route == null || p == null)
+		{
+			_editor.Content = null;
+			return;
+		}
+		bool edit = Editing;
+		StackPanel box = new StackPanel { Spacing = 6.0, Width = 260 };
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		head.Children.Add(new TextBlock { Text = edit ? "EDIT POINT" : "POINT", FontWeight = FontWeight.Bold, FontSize = 13 });
+		Button close = Small("✕", "Close", true, () => { SelectedPoint = null; Redraw(); });
+		Grid.SetColumn(close, 1);
+		head.Children.Add(close);
+		box.Children.Add(head);
+		TextBox name = new TextBox { Text = p.Name, IsReadOnly = !edit, MaxLength = RouteLayer.MaxNameLength, Watermark = "name" };
+		name.LostFocus += (object? _, RoutedEventArgs _) =>
+		{
+			string n = RouteLayer.Trimmed(name.Text ?? "");
+			if (n != p.Name) { p.Name = n; _vm.Save(route); }
+		};
+		box.Children.Add(name);
+		if (edit)
+		{
+			ComboBox icon = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, MaxDropDownHeight = 360 };
+			foreach (RouteIcon ic in RouteIcons.All)
+			{
+				StackPanel item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { RouteIconControl.Create(ic, RouteIconBrush(p.Colour), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 16.0), new TextBlock { Text = ic.Name } } };
+				icon.Items.Add(new ComboBoxItem { Content = item, Tag = ic.Id });
+			}
+			icon.SelectedIndex = RouteIcons.All.ToList().FindIndex(i => i.Id == p.Icon);
+			icon.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+			{
+				if ((icon.SelectedItem as ComboBoxItem)?.Tag is string id && id != p.Icon) { p.Icon = id; Dispatcher.UIThread.Post(() => _vm.Save(route)); }
+			};
+			box.Children.Add(icon);
+			WrapPanel colours = new WrapPanel();
+			foreach (string c in RouteColours.Presets.Select(x => x.Hex))
+			{
+				Border sw = new Border { Width = 20, Height = 20, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(4), Background = RouteIconBrush(c), BorderThickness = new Thickness(2), BorderBrush = string.Equals(c, p.Colour, StringComparison.OrdinalIgnoreCase) ? Brushes.White : Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand) };
+				string chosen = c;
+				sw.PointerPressed += (object? _, PointerPressedEventArgs _) => { p.Colour = chosen; _vm.Save(route); };
+				colours.Children.Add(sw);
+			}
+			box.Children.Add(colours);
+		}
+		TextBox note = new TextBox { Text = p.Note, IsReadOnly = !edit, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 90, Watermark = "note" };
+		note.LostFocus += (object? _, RoutedEventArgs _) =>
+		{
+			string n = (note.Text ?? "").Trim();
+			if (n.Length > 500) n = n[..500];
+			if (n != p.Note) { p.Note = n; _vm.Save(route); }
+		};
+		box.Children.Add(note);
+		double radius = Vec.Length(new Vec3(p.X, p.Y, p.Z));
+		box.Children.Add(new TextBlock
+		{
+			Text = (p.HeightGuessed ? "Height is a guess (from the points around it)." : "Height from the game.") + string.Format(CultureInfo.InvariantCulture, " {0:0.000} km from the middle of the body.", radius),
+			Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap
+		});
+		if (edit)
+		{
+			bool waiting = _vm.Store.Relog is { } rl && rl.Point == p.Id && rl.Layer == route.Id;
+			Button relog = new Button { Content = waiting ? "Waiting… press the mark key there" : "Re-log in the game" };
+			ToolTip.SetTip(relog, "Fly or drive to this point and press the mark key: the point moves to where you are, with its real height. Click again to cancel.");
+			relog.Click += (object? _, RoutedEventArgs _) =>
+			{
+				if (waiting) { _vm.Store.ClearRelog(); Say("Re-log cancelled."); }
+				else { _vm.Store.SetRelog(route.Id, p.Id); Say("Go to '" + p.Name + "' in the game and press the mark key: it will move there with its real height."); }
+			};
+			CheckBox shown = new CheckBox { Content = "Shown", IsChecked = p.Shown };
+			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => { p.Shown = shown.IsChecked == true; _vm.Save(route); };
+			Button delete = new Button { Content = "Delete" };
+			delete.Click += (object? _, RoutedEventArgs _) =>
+			{
+				if (!Equals(delete.Tag, "sure")) { delete.Tag = "sure"; delete.Content = "Really delete?"; return; }
+				route.Remove(p.Id);
+				SelectedPoint = null;
+				_vm.Save(route);
+				Say("Deleted.");
+			};
+			box.Children.Add(relog);
+			box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { shown, delete } });
+		}
+		_editor.Content = new Border { Background = UiTheme.Brush(0xF20A1618u), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), BorderThickness = new Thickness(1), BorderBrush = UiTheme.Brush(0x5503B4C9u), Child = box };
+	}
+
+	/// <summary>The map itself: drawn directly for speed, azimuthal projection about the view's middle, north up.</summary>
+	private sealed class MapCanvas : Control
+	{
+		private readonly RouteMapView _owner;
+		private Vec3? _centre;
+		private double _k = 60; // pixels per km
+		private Point? _press;
+		private Point _last;
+		private string? _dragPoint;
+		private bool _moved;
+
+		private static readonly IBrush Ground = new SolidColorBrush(Color.FromRgb(36, 33, 29));
+		private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.FromArgb(40, 230, 228, 222)), 1);
+		private static readonly IBrush Label = new SolidColorBrush(Color.FromRgb(230, 228, 222));
+		private static readonly IBrush Pill = new SolidColorBrush(Color.FromArgb(190, 5, 12, 13));
+		private static readonly Color Grey = Color.FromRgb(170, 176, 182);
+		private static readonly IBrush Orange = new SolidColorBrush(Color.FromRgb(255, 138, 61));
+		private static readonly Typeface Face = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
+
+		public MapCanvas(RouteMapView owner)
+		{
+			_owner = owner;
+			ClipToBounds = true;
+			Focusable = true;
+			Cursor = new Cursor(StandardCursorType.Cross);
+		}
+
+		private string? Container => _owner.SelectedRoute?.Container is { Length: > 0 } c ? c : _owner.Layers().Select(l => l.Route.Container).FirstOrDefault(c => c.Length > 0);
+
+		private IEnumerable<RoutePoint> AllPoints() =>
+			_owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == Container).SelectMany(l => l.Route.Points);
+
+		private (double X, double Y) Px(Vec3 p)
+		{
+			(double e, double n) = NavMapProjection.Project(_centre!.Value, p);
+			return (Bounds.Width / 2 + e * _k, Bounds.Height / 2 - n * _k);
+		}
+
+		private Vec3 At(Point screen, double radius)
+		{
+			double e = (screen.X - Bounds.Width / 2) / _k, n = -(screen.Y - Bounds.Height / 2) / _k;
+			return NavMapProjection.Unproject(_centre!.Value, e, n, radius);
+		}
+
+		private static Vec3 V(RoutePoint p) => new Vec3(p.X, p.Y, p.Z);
+
+		public void Fit()
+		{
+			var pts = AllPoints().Select(V).ToList();
+			if (pts.Count == 0)
+			{
+				if (_owner.Vm.Latest() is { Local: { } here }) { _centre = here; _k = 60; }
+				InvalidateVisual();
+				return;
+			}
+			double sx = pts.Average(p => p.X), sy = pts.Average(p => p.Y), sz = pts.Average(p => p.Z);
+			double r = pts.Average(p => Vec.Length(p));
+			double l = Math.Sqrt(sx * sx + sy * sy + sz * sz);
+			_centre = l > 0 ? new Vec3(sx / l * r, sy / l * r, sz / l * r) : pts[0];
+			double span = 0.2;
+			foreach (Vec3 p in pts)
+			{
+				(double e, double n) = NavMapProjection.Project(_centre.Value, p);
+				span = Math.Max(span, Math.Max(Math.Abs(e), Math.Abs(n)));
+			}
+			double size = Math.Max(200, Math.Min(Bounds.Width, Bounds.Height));
+			_k = Math.Clamp(size * 0.45 / span, 0.5, 20000);
+			InvalidateVisual();
+		}
+
+		public void CentreOnMe()
+		{
+			if (_owner.Vm.Latest() is { Local: { } here } s && (Container == null || s.ContainerClassification == Container)) { _centre = here; InvalidateVisual(); }
+			else _owner.Say("No position on this route's moon or planet right now.", bad: true);
+		}
+
+		public void CentreOn(RoutePoint p)
+		{
+			_centre = V(p);
+			InvalidateVisual();
+		}
+
+		public override void Render(DrawingContext ctx)
+		{
+			double w = Bounds.Width, h = Bounds.Height;
+			ctx.FillRectangle(Ground, new Rect(0, 0, w, h));
+			if (_centre == null) Fit();
+			if (_centre == null)
+			{
+				Text(ctx, "No points yet. Add a layer (a route with points), or mark a first point in the game.", 16, h / 2 - 8, 13, Label);
+				return;
+			}
+			// Grid: a "nice" step of about 120 px.
+			double stepKm = Nice(120 / _k);
+			double half = Math.Max(w, h) / 2 / _k;
+			for (double d = 0; d <= half + stepKm; d += stepKm)
+			{
+				foreach (double s in d == 0 ? new[] { 0.0 } : new[] { d, -d })
+				{
+					double x = w / 2 + s * _k, y = h / 2 - s * _k;
+					ctx.DrawLine(GridPen, new Point(x, 0), new Point(x, h));
+					ctx.DrawLine(GridPen, new Point(0, y), new Point(w, y));
+				}
+			}
+			string container = Container ?? "";
+			RouteLayer? selected = _owner.SelectedRoute;
+			// Bottom layers first; the selected layer last (on top) in colour.
+			var layers = _owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == container).ToList();
+			layers.Reverse();
+			foreach (var (layer, route, _) in layers.Where(l => l.Route.Id != selected?.Id).Concat(layers.Where(l => l.Route.Id == selected?.Id)))
+			{
+				bool sel = route.Id == selected?.Id;
+				using (ctx.PushOpacity(layer.Opacity))
+				{
+					var line = RouteTies.Waypoints(route).Select(p => { var (x, y) = Px(V(p)); return new Point(x, y); }).ToList();
+					IPen pen = new Pen(new SolidColorBrush(sel ? Color.FromRgb(230, 228, 222) : Grey), sel ? 3 : 2, sel ? null : new DashStyle(new double[] { 3, 2 }, 0), PenLineCap.Round, PenLineJoin.Round);
+					for (int i = 1; i < line.Count; i++) ctx.DrawLine(pen, line[i - 1], line[i]);
+					foreach (RoutePoint p in route.Points.Where(p => p.Shown))
+					{
+						var (x, y) = Px(V(p));
+						if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
+						double size = sel ? 20 : 14;
+						if (sel && p.Id == _owner.SelectedPoint)
+							ctx.DrawEllipse(null, new Pen(Orange, 2.5), new Point(x, y), size / 2 + 6, size / 2 + 6);
+						Color colour = sel ? ToColor(p.Colour) : Grey;
+						using (ctx.PushTransform(Matrix.CreateScale(size / 16, size / 16) * Matrix.CreateTranslation(x - size / 2, y - size / 2)))
+						using (ctx.PushOpacity(sel && p.HeightGuessed ? 0.55 : 1.0))
+							RallyCardCanvas.DrawMarker(ctx, RouteIcons.Find(p.Icon), colour);
+						if (sel && p.HeightGuessed)
+							ctx.DrawEllipse(null, new Pen(Label, 1, new DashStyle(new double[] { 2, 2 }, 0)), new Point(x, y), size / 2 + 3, size / 2 + 3);
+						if (sel && (_k > 40 || p.Id == _owner.SelectedPoint) && p.Name.Length > 0)
+						{
+							FormattedText t = new FormattedText(p.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 11, Label);
+							ctx.FillRectangle(Pill, new Rect(x + size / 2 + 3, y - 9, t.Width + 8, 17), 4);
+							ctx.DrawText(t, new Point(x + size / 2 + 7, y - 8));
+						}
+					}
+				}
+			}
+			// You, when on this body.
+			if (_owner.Vm.Latest() is { Local: { } here } s && s.ContainerClassification == container)
+			{
+				var (x, y) = Px(here);
+				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), new Point(x, y), 7, 7);
+			}
+			// North arrow and the scale.
+			Text(ctx, "N ↑", w - 40, 10, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+			ctx.FillRectangle(Label, new Rect(16, h - 22, stepKm * _k, 3));
+			Text(ctx, RouteFormat.ShortDistance(stepKm), 16, h - 40, 11, Label);
+			if (_owner.Editing) Text(ctx, "EDITING · " + (selected?.Name ?? ""), 16, 10, 12, Orange);
+		}
+
+		private static double Nice(double km)
+		{
+			double p = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(km, 1e-6))));
+			foreach (double m in new[] { 1, 2, 5, 10 }) if (m * p >= km) return m * p;
+			return 10 * p;
+		}
+
+		private static Color ToColor(string colour)
+		{
+			(byte r, byte g, byte b) = RouteColours.Rgb(colour);
+			return Color.FromRgb(r, g, b);
+		}
+
+		private static void Text(DrawingContext ctx, string s, double x, double y, double size, IBrush brush)
+		{
+			FormattedText t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, size, brush);
+			ctx.DrawText(t, new Point(x, y));
+		}
+
+		/// <summary>The selected layer's point under the mouse (within 12 px), if any.</summary>
+		private string? Hit(Point at)
+		{
+			if (_centre == null || _owner.SelectedRoute is not { } route) return null;
+			string? best = null;
+			double bestD = 12;
+			foreach (RoutePoint p in route.Points.Where(p => p.Shown))
+			{
+				var (x, y) = Px(V(p));
+				double d = Math.Sqrt((x - at.X) * (x - at.X) + (y - at.Y) * (y - at.Y));
+				if (d < bestD) { bestD = d; best = p.Id; }
+			}
+			return best;
+		}
+
+		protected override void OnPointerPressed(PointerPressedEventArgs e)
+		{
+			base.OnPointerPressed(e);
+			Focus();
+			Point p = e.GetPosition(this);
+			_press = p;
+			_last = p;
+			_moved = false;
+			_dragPoint = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && _owner.Editing ? Hit(p) : null;
+			e.Pointer.Capture(this);
+		}
+
+		protected override void OnPointerMoved(PointerEventArgs e)
+		{
+			base.OnPointerMoved(e);
+			if (_press is not { } press || _centre == null) return;
+			Point p = e.GetPosition(this);
+			if (!_moved && Math.Abs(p.X - press.X) + Math.Abs(p.Y - press.Y) < 4) return;
+			_moved = true;
+			if (_dragPoint != null && _owner.SelectedRoute is { } route && route.Points.FirstOrDefault(x => x.Id == _dragPoint) is { } pt)
+			{
+				// Move the point on the map, keeping its height (now a guess, as the ground there may differ).
+				Vec3 moved = At(p, Vec.Length(V(pt)));
+				pt.X = moved.X; pt.Y = moved.Y; pt.Z = moved.Z;
+				pt.HeightGuessed = true;
+			}
+			else
+			{
+				double r = Vec.Length(_centre.Value);
+				_centre = NavMapProjection.Unproject(_centre.Value, -(p.X - _last.X) / _k, (p.Y - _last.Y) / _k, r);
+			}
+			_last = p;
+			InvalidateVisual();
+		}
+
+		protected override void OnPointerReleased(PointerReleasedEventArgs e)
+		{
+			base.OnPointerReleased(e);
+			Point p = e.GetPosition(this);
+			bool wasPress = _press != null;
+			_press = null;
+			e.Pointer.Capture(null);
+			if (!wasPress || _centre == null) return;
+			if (_dragPoint != null && _moved && _owner.SelectedRoute is { } dragged)
+			{
+				_owner.SelectedPoint = _dragPoint;
+				_owner.Vm.Save(dragged);
+				_owner.Say("Moved. Its height is now a guess until you re-log it in the game.");
+				_dragPoint = null;
+				return;
+			}
+			_dragPoint = null;
+			if (_moved || e.InitialPressMouseButton != MouseButton.Left) return;
+			if (Hit(p) is { } hit)
+			{
+				_owner.SelectedPoint = hit;
+				_owner.Redraw();
+				return;
+			}
+			if (!_owner.Editing)
+			{
+				if (_owner.SelectedPoint != null) { _owner.SelectedPoint = null; _owner.Redraw(); }
+				return;
+			}
+			if (_owner.SelectedRoute is not { } route)
+			{
+				_owner.Say("Add a layer first: points go into the selected layer's route.", bad: true);
+				return;
+			}
+			// Add a point where clicked, its height guessed from the points around it.
+			Vec3 flat = At(p, Vec.Length(_centre.Value));
+			double radius = NavMapProjection.GuessRadius(flat, AllPoints().Select(V)) ?? Vec.Length(_centre.Value);
+			Vec3 spot = At(p, radius);
+			var (made, message) = _owner.Vm.AddOnMap(route, spot);
+			_owner.Say(message, bad: made == null);
+			if (made != null) _owner.SelectedPoint = made.Id;
+		}
+
+		protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+		{
+			base.OnPointerWheelChanged(e);
+			if (_centre == null) return;
+			Point p = e.GetPosition(this);
+			double factor = e.Delta.Y > 0 ? 1.25 : 0.8;
+			double newK = Math.Clamp(_k * factor, 0.5, 20000);
+			// Keep the spot under the mouse where it is.
+			double ex = (p.X - Bounds.Width / 2) / _k, ny = -(p.Y - Bounds.Height / 2) / _k;
+			double ex2 = (p.X - Bounds.Width / 2) / newK, ny2 = -(p.Y - Bounds.Height / 2) / newK;
+			_centre = NavMapProjection.Unproject(_centre.Value, ex - ex2, ny - ny2, Vec.Length(_centre.Value));
+			_k = newK;
+			e.Handled = true;
+			InvalidateVisual();
+		}
+	}
+}
