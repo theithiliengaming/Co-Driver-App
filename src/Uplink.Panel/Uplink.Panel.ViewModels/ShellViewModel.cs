@@ -206,6 +206,48 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>Practice: your run is recorded to save, and you can race a saved run (Race ▸ Practice).</summary>
 	public GhostRacer Ghost { get; } = new GhostRacer();
 
+	/// <summary>Live flight practice (Race ▸ Practice ▸ Flight course, Co-Pilot): gates timed as you fly through them.</summary>
+	public Uplink.Navigation.Flight.FlightPracticeRun Flight { get; } = new Uplink.Navigation.Flight.FlightPracticeRun();
+
+	private DateTime? _flightFinishedUtc;
+
+	/// <summary>A moon or planet's surface radius (km), when known: for altitude on the flight HUD.</summary>
+	public double? BodyRadiusKm(string? container) => container != null && _frames.TryGetValue(container, out ContainerFrame? f) ? f.RadiusKm : null;
+
+	/// <summary>Arms a flight course for practice (keeps your best on it to race against).</summary>
+	public void ArmFlight(Uplink.Navigation.Flight.FlightCourse course, string? path)
+	{
+		Flight.Arm(course, FlightBests.For(course.Name));
+		_flightFinishedUtc = null;
+		if (path != null && FlightHudSettings.Current.LastCourse != path) FlightHudSettings.Set(FlightHudSettings.Current with { LastCourse = path });
+	}
+
+	/// <summary>Restart key / button: the same course again, from the start gate.</summary>
+	public void RestartFlight()
+	{
+		if (Flight.Course is not { } c) return;
+		Flight.Arm(c, FlightBests.For(c.Name));
+		_flightFinishedUtc = null;
+		Hud.Acted = "Flight course armed - fly through the start gate";
+	}
+
+	private void TickFlight(DateTime utcNow)
+	{
+		if (Flight.State == Uplink.Navigation.Flight.FlightRunState.Off) return;
+		if (Flight.State != Uplink.Navigation.Flight.FlightRunState.Finished && _session.TryGetLatest(out PositionSample fs))
+		{
+			PositionSample withLocal = Nav.WithLocal(fs, out bool _);
+			Flight.Feed(withLocal.Local, withLocal.ContainerClassification, withLocal.Global, fs.TimestampUtc);
+		}
+		if (Flight.State == Uplink.Navigation.Flight.FlightRunState.Finished && _flightFinishedUtc == null)
+		{
+			_flightFinishedUtc = utcNow;
+			if (Flight.Course is { } c && Flight.AsBest() is { } run) FlightBests.Offer(c.Name, run);
+		}
+		// After a finish, arm the course again by itself so you can go straight round again.
+		if (_flightFinishedUtc is { } done && FlightHudSettings.Current.AutoRearm && (utcNow - done).TotalSeconds >= 10) RestartFlight();
+	}
+
 	/// <summary>The practice clock as the Race tab shows it (for the race panel on the game in Practice).</summary>
 	public RaceReadout PracticeReadout { get; private set; }
 
@@ -1453,6 +1495,16 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RegisterAction("trip-reset-b", TripMeterSettings.Current.ResetBKey, () => { TripMeter.ResetB(); Hud.Acted = "Trip B reset"; });
 	}
 
+	private string _flightKeyApplied = "";
+	private bool _flightHooked;
+
+	/// <summary>Flight HUD: the key that restarts the flight course (Panels / HUD ▸ Flight HUD).</summary>
+	private void ApplyFlightHotkey()
+	{
+		_flightKeyApplied = FlightHudSettings.Current.RestartKey;
+		RegisterAction("flight-restart", FlightHudSettings.Current.RestartKey, RestartFlight);
+	}
+
 	private void RegisterAction(string id, string hotkey, Action act)
 	{
 		if (hotkey.Length == 0)
@@ -2246,6 +2298,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
 		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool _));
+		TickFlight(utcNow);
 		if (Mode == PanelMode.Race)
 		{
 			PracticeReadout = raceReadout;
@@ -2787,6 +2840,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_tripHooked = true;
 			TripMeterSettings.Changed += () => { if (TripKeysNow() != _tripKeysApplied) Dispatcher.UIThread.Post(ApplyTripHotkeys); };
+		}
+		ApplyFlightHotkey();
+		if (!_flightHooked)
+		{
+			_flightHooked = true;
+			FlightHudSettings.Changed += () => { if (FlightHudSettings.Current.RestartKey != _flightKeyApplied) Dispatcher.UIThread.Post(ApplyFlightHotkey); };
 		}
 		Hud.Scale = _settings.HudScale;
 		Hud.ShowsPosition = _settings.HudShowsPosition;

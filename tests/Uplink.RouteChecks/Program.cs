@@ -1039,6 +1039,60 @@ Console.WriteLine("== example tracks");
 	Check(exFp.Finished && exFp.Breaches.Count == 0, $"flying gate to gate completes the example with no breaches ({exFp.Next}/{exFp.Sequence.Count}, {exFp.Breaches.Count})");
 }
 
+Console.WriteLine("== live flight practice (Co-Pilot)");
+{
+	var fpCourse = Uplink.Panel.ExampleContent.Figure8();
+	var fpGates = fpCourse.Sequence().Select(s => fpCourse.Gate(s.GateId)!.At).ToList();
+	var fpT = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+	var fpBefore = Uplink.Navigation.NavMapProjection.Unproject(fpGates[0], 0, -0.5, Uplink.Navigation.Vec.Length(fpGates[0]));
+	Uplink.Navigation.Flight.FlightBest? FlyPractice(Uplink.Navigation.Flight.FlightPracticeRun r, int stepMs, int upTo, out long? elapsedMid)
+	{
+		elapsedMid = null;
+		r.Feed(fpBefore, fpCourse.Container, null, fpT);
+		int ms = 0;
+		for (int i = 0; i < Math.Min(upTo, fpGates.Count); i++)
+		{
+			ms += stepMs;
+			r.Feed(fpGates[i], fpCourse.Container, null, fpT.AddMilliseconds(ms));
+			if (i == 2) elapsedMid = r.ElapsedMs(fpT.AddMilliseconds(ms + 500));
+		}
+		return r.AsBest();
+	}
+	var fpRun = new Uplink.Navigation.Flight.FlightPracticeRun();
+	Check(fpRun.State == Uplink.Navigation.Flight.FlightRunState.Off && fpRun.ElapsedMs(fpT) == null, "nothing armed: no clock");
+	fpRun.Arm(fpCourse, null);
+	fpRun.Feed(fpBefore, "OOC_Stanton_3a_Lyria", null, fpT);
+	Check(fpRun.State == Uplink.Navigation.Flight.FlightRunState.Armed && fpRun.Waiting != null && fpRun.Waiting.Contains("moon or planet"), $"armed on another moon: it says so and waits ({fpRun.Waiting})");
+	fpRun.Arm(fpCourse, null);
+	fpRun.Feed(fpBefore, fpCourse.Container, null, fpT);
+	Check(fpRun.State == Uplink.Navigation.Flight.FlightRunState.Armed && fpRun.Next() is { Number: 1 } fpN && fpN.DistanceM > 300 && fpN.BearingDeg is double, "armed: the next gate is the start, with its distance and bearing");
+	var fpBest = FlyPractice(fpRun, 20000, int.MaxValue, out var fpMid);
+	Check(fpRun.State == Uplink.Navigation.Flight.FlightRunState.Finished && fpRun.FinishMs is long fpFin && fpFin == (fpGates.Count - 1) * 20000L, $"through the start the clock runs; through the finish it stops ({fpRun.FinishMs} ms)");
+	Check(fpMid is long m && m > 40000 && m < 41000, $"the clock counts from the start gate ({fpMid} ms at the third gate)");
+	Check(fpRun.NewBest && fpBest != null && fpBest.Splits.Count == fpGates.Count && fpBest.Splits[0] == 0, "the first finish is a best, with a split at every gate");
+	Check(fpBest!.BestLapMs is long fpLap && fpLap > 0, $"with laps, the best lap is kept ({fpBest.BestLapMs} ms)");
+	var fpRun2 = new Uplink.Navigation.Flight.FlightPracticeRun();
+	fpRun2.Arm(fpCourse, fpBest);
+	FlyPractice(fpRun2, 19000, 4, out _);
+	Check(fpRun2.State == Uplink.Navigation.Flight.FlightRunState.Running && fpRun2.LastDeltaMs() is long fpD && fpD < -2700 && fpD > -3100, $"racing your best: each gate shows the gap (about -3 s at gate 4: {fpRun2.LastDeltaMs()})");
+	Check(Uplink.Navigation.Flight.FlightPracticeRun.Delta(-3000) == "-3.0" && Uplink.Navigation.Flight.FlightPracticeRun.Delta(1200) == "+1.2" && Uplink.Navigation.Flight.FlightPracticeRun.Clock(83400) == "1:23.4", "times read like 1:23.4, splits like -3.0 / +1.2");
+	// Height limits: near a ceiling the HUD warns; over it, TOO HIGH with how far and how long.
+	var hl = fpCourse.Limits.FirstOrDefault(l => l.Kind == Uplink.Navigation.Flight.LimitKinds.Ceiling);
+	if (hl != null)
+	{
+		var hlRun = new Uplink.Navigation.Flight.FlightPracticeRun();
+		hlRun.Arm(fpCourse, null);
+		double level = Uplink.Navigation.Vec.Length(hl.At) + hl.OffsetM / 1000.0;
+		var near = Uplink.Navigation.NavMapProjection.Unproject(hl.At, 0.01, 0, level - 0.03);
+		hlRun.Feed(near, fpCourse.Container, null, fpT);
+		Check(hlRun.HeightWarning(fpT) is { Outside: false } w1 && w1.Text.StartsWith("CEILING"), $"30 m under the ceiling: an amber warning ({hlRun.HeightWarning(fpT)?.Text})");
+		var over = Uplink.Navigation.NavMapProjection.Unproject(hl.At, 0.01, 0, level + 0.04);
+		hlRun.Feed(over, fpCourse.Container, null, fpT.AddSeconds(1));
+		Check(hlRun.HeightWarning(fpT.AddSeconds(3)) is { Outside: true, Text: "TOO HIGH" } w2 && Math.Abs(w2.ByM - 40) < 2 && Math.Abs(w2.Seconds - 2) < 0.01, $"40 m over: TOO HIGH, 40 m, for 2 s ({hlRun.HeightWarning(fpT.AddSeconds(3))})");
+	}
+	else Check(false, "the example figure-8 has a ceiling to test with");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

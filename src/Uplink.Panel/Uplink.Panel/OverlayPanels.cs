@@ -401,6 +401,28 @@ public static class OverlayPanels
 			Problem = () => NoGame() ?? NoReader() ?? (shell.Nav.MapHeadingDeg == null ? "No heading yet - it shows once you're on a moon or planet and moving (or near a known point)" : null)
 		});
 
+		list.Add(new OverlayPanel
+		{
+			Id = "flighthud",
+			Name = "Flight HUD",
+			What = "Co-Pilot: flight practice clock, next gate (distance, up or down, turn), splits, altitude, TOO HIGH / TOO LOW",
+			GetShown = () => FlightHudSettings.Current.Shown,
+			SetShown = on => FlightHudSettings.Set(FlightHudSettings.Current with { Shown = on }),
+			BaseSize = () => (FlightHudSettings.BaseWidth, FlightHudSettings.BaseHeight),
+			GetScale = () => FlightHudSettings.Current.Scale,
+			MinScale = 0.6,
+			MaxScale = 3.0,
+			GetRect = () =>
+			{
+				var f = FlightHudSettings.Current;
+				double fw = FlightHudSettings.BaseWidth * f.Scale, fh = FlightHudSettings.BaseHeight * f.Scale;
+				return new OverlayRect((f.WindowX ?? (int)(game.X + (game.W - fw) / 2)) - game.X, (f.WindowY ?? (int)(game.Y + game.H - fh - 140)) - game.Y, fw, fh);
+			},
+			Place = (left, top, scale) =>
+				FlightHudSettings.Set(FlightHudSettings.Current with { Scale = Math.Round(Math.Clamp(scale, 0.6, 3.0), 2), WindowX = (int)Math.Round(game.X + left), WindowY = (int)Math.Round(game.Y + top) }),
+			Problem = () => NoGame() ?? NoReader() ?? (shell.Flight.State == Uplink.Navigation.Flight.FlightRunState.Off ? "No flight course armed - Race ▸ Practice ▸ Flight course (it still shows altitude and heading)" : null)
+		});
+
 		list.Add(GroupPanel(shell, "party", "Party status", "Your party: who's online, roles, distance, and party race standings",
 			() => GroupPanelsSettings.Current.Party, p => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = p }), game,
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"

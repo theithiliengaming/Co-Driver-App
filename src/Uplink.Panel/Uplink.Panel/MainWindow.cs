@@ -229,6 +229,7 @@ public class MainWindow : Window
 			case "navmap": _navMap?.Close(); _navMap = null; break;
 			case "tripmeter": _tripMeter?.Close(); _tripMeter = null; break;
 			case "heading": _headingTape?.Close(); _headingTape = null; break;
+			case "flighthud": _flightHud?.Close(); _flightHud = null; break;
 			case "racepanel": _raceHud?.Close(); _raceHud = null; break;
 			case "rallycards": _rallyCards?.Close(); _rallyCards = null; break;
 			case "party": _partyStatus?.Close(); _partyStatus = null; break;
@@ -386,6 +387,25 @@ public class MainWindow : Window
 	private Views.RallyCardsWindow? _rallyCards;
 	private Views.TripMeterWindow? _tripMeter;
 	private Views.HeadingTapeWindow? _headingTape;
+	private Views.FlightHudWindow? _flightHud;
+
+	/// <summary>The flight HUD (Panels / HUD ▸ Flight HUD): flight practice clock, next gate, splits, altitude, TOO HIGH / TOO LOW.</summary>
+	private void SyncFlightHud(ShellViewModel shell)
+	{
+		bool want = FlightHudSettings.Current.Shown && IsVisible && shell.GameRect.Found && shell.Core.PanelBlockedBy("flighthud") == null;
+		if (want)
+		{
+			if (_flightHud == null)
+			{
+				_flightHud = new Views.FlightHudWindow();
+				_flightHud.RestartAsked += shell.RestartFlight;
+				_flightHud.Closed += (object? _, EventArgs _) => _flightHud = null;
+			}
+			if (!_flightHud.IsVisible) _flightHud.Show();
+			_flightHud.Display(FlightHudModel.Build(shell, DateTime.UtcNow));
+		}
+		else if (_flightHud is { IsVisible: true }) _flightHud.Hide();
+	}
 	private readonly System.Collections.Generic.Dictionary<string, Views.PanelGearWindow> _gears = new();
 
 	/// <summary>
@@ -505,6 +525,7 @@ public class MainWindow : Window
 			SyncRallyCards(sh);
 			SyncTripMeter(sh);
 			SyncHeadingTape(sh);
+			SyncFlightHud(sh);
 			SyncGears(sh);
 			SyncGroupPanels(sh);
 			ReportPanelSizes();

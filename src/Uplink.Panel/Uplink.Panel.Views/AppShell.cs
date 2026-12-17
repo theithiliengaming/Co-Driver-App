@@ -180,10 +180,25 @@ public sealed class AppShell : UserControl
 		return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14.0, 0.0, 0.0, 0.0), Children = { driver, pilot } };
 	}
 
-	/// <summary>After the switch: Maps opens on the face's own tab (Tracks or Flight Course).</summary>
+	/// <summary>
+	/// After the switch: Maps opens on the face's own tab (Tracks or Flight Course); Race and Panels / HUD are made again so
+	/// their order follows (Co-Pilot: flight practice and the Flight HUD first). The first time Co-Pilot is picked, the
+	/// Flight HUD and the heading tape are turned on.
+	/// </summary>
 	private void FlavourChanged()
 	{
 		if (_tabs.TryGetValue("maps", out PageTabs? maps)) maps.Select(AppFlavour.IsPilot ? "flight" : "tracks");
+		if (AppFlavour.IsPilot && !FlightHudSettings.Saved)
+		{
+			FlightHudSettings.Set(FlightHudSettings.Current with { Shown = true });
+			if (!HeadingTapeSettings.Current.Shown) HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Shown = true });
+		}
+		foreach (string id in new[] { "race", "hud" })
+		{
+			if (!_pages.Remove(id)) continue;
+			_tabs.Remove(id);
+			if (_page == id) Show(id, id == "race" ? "practice" : null);
+		}
 	}
 
 	private Control TitleBar()
@@ -526,7 +541,13 @@ public sealed class AppShell : UserControl
 		readyLock.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		TextBlock readyLockText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0, FontWeight = FontWeight.SemiBold };
 		readyLock.Child = readyLockText;
-		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, gears, navTo, heading, trip, rally, lockNote } };
+		Border flight = RouteBarLook.Panel();
+		flight.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		flight.Child = FlightHudLive();
+		// Co-Pilot puts the flight panels first; Co-Driver the ground ones (the flight HUD last).
+		StackPanel top = AppFlavour.IsPilot
+			? new StackPanel { Spacing = 12.0, Children = { panels, gears, flight, heading, navTo, trip, rally, lockNote } }
+			: new StackPanel { Spacing = 12.0, Children = { panels, gears, navTo, heading, trip, rally, flight, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { top, view } };
 		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
@@ -572,6 +593,7 @@ public sealed class AppShell : UserControl
 			"racepanel" => Section("RACE PANEL"),
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),
+			"flighthud" => Card(FlightHudLive()),
 			"heading" => Card(RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
 				() => (HeadingTapeSettings.Current.Shown, HeadingTapeSettings.Current.Width, HeadingTapeSettings.Current.Scale, HeadingTapeSettings.Current.SpanDeg), HeadingTapeHud)),
 			_ => null
@@ -602,6 +624,61 @@ public sealed class AppShell : UserControl
 		CheckBox c = new CheckBox { Content = "Show the route's points on the tape, at their bearing (the next one marked)", IsChecked = OverlayExtras.Current.HeadingMarkers };
 		c.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { HeadingMarkers = c.IsChecked == true });
 		return c;
+	}
+
+	private Control FlightHudLive() => RouteSettingsPanels.Live(a => FlightHudSettings.Changed += a, a => FlightHudSettings.Changed -= a,
+		() => (FlightHudSettings.Current.Shown, FlightHudSettings.Current.Scale, FlightHudSettings.Current.Opacity, FlightHudSettings.Current.RestartKey, FlightHudSettings.Current.AutoRearm), FlightHudHud);
+
+	/// <summary>Panels / HUD ▸ Flight HUD (Co-Pilot): on/off, size, opacity, the restart key, re-arm after the finish.</summary>
+	private Control FlightHudHud()
+	{
+		FlightHudSettings s = FlightHudSettings.Current;
+		CheckBox shown = new CheckBox { Content = "Show the Flight HUD on the game", IsChecked = s.Shown };
+		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => FlightHudSettings.Set(FlightHudSettings.Current with { Shown = shown.IsChecked == true });
+		CheckBox rearm = new CheckBox { Content = "After the finish, arm the course again by itself (10 s later)", IsChecked = s.AutoRearm };
+		rearm.IsCheckedChanged += (object? _, RoutedEventArgs _) => FlightHudSettings.Set(FlightHudSettings.Current with { AutoRearm = rearm.IsChecked == true });
+		(Slider, TextBlock) SliderRow(double min, double max, double value, Action<double> set)
+		{
+			Slider sl = new Slider { Minimum = min, Maximum = max, Value = value, Width = 260 };
+			TextBlock t = new TextBlock { Text = $"{value:0}%", VerticalAlignment = VerticalAlignment.Center, Width = 70 };
+			sl.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) => { t.Text = $"{e.NewValue:0}%"; set(e.NewValue); };
+			return (sl, t);
+		}
+		var (size, sizeText) = SliderRow(60, 300, s.Scale * 100, v => FlightHudSettings.Set(FlightHudSettings.Current with { Scale = Math.Round(v) / 100.0 }));
+		var (opacity, opacityText) = SliderRow(30, 100, s.Opacity * 100, v => FlightHudSettings.Set(FlightHudSettings.Current with { Opacity = Math.Round(v) / 100.0 }));
+		StackPanel Row(string label, params Control[] items)
+		{
+			StackPanel r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+			r.Children.Add(new TextBlock { Text = label, Width = 70, VerticalAlignment = VerticalAlignment.Center });
+			foreach (Control c in items) r.Children.Add(c);
+			return r;
+		}
+		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap };
+		(bool, string?) SetKey(string key)
+		{
+			string normal = "";
+			if (key.Length > 0 && !Uplink.Navigation.RouteHotkeys.TryNormalise(key, out normal, out string? problem)) return (false, problem);
+			FlightHudSettings.Set(FlightHudSettings.Current with { RestartKey = normal });
+			return (true, null);
+		}
+		Button practice = new Button { Content = "Fly a course: Race ▸ Practice" };
+		practice.Click += (object? _, RoutedEventArgs _) => Show("race", "practice");
+		return new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "FLIGHT HUD", Classes = { "section" } },
+				new TextBlock { Text = "For ship racing (Co-Pilot). With a flight course armed in Race ▸ Practice: the clock, the next gate (how far, how much higher or lower, which way to turn), your split against your best at each gate, and TOO HIGH / TOO LOW when you go past a ceiling or floor (amber when you're within 50 m of one). Without a course it shows your altitude and heading. On the game: drag to move, Ctrl + wheel for size, right-click to restart the course.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				shown,
+				rearm,
+				Row("Size", size, sizeText),
+				Row("Opacity", opacity, opacityText),
+				RouteSettingsPanels.KeyRow("Restart course", () => FlightHudSettings.Current.RestartKey, SetKey, keyStatus),
+				keyStatus,
+				practice
+			}
+		};
 	}
 
 	/// <summary>Panels / HUD ▸ Heading tape: on/off, width, size, how many degrees it shows, opacity.</summary>

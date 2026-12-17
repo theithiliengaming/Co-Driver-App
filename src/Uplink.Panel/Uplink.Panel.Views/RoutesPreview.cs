@@ -923,6 +923,53 @@ public static class RoutesPreview
 		if (owner != null) window.Show(owner); else window.Show();
 	}
 
+	/// <summary>
+	/// CI (Co-Pilot): flight practice on a figure 8 - one run flown in full (kept as the best), a second, faster one
+	/// part-way round with a ceiling breach going on. Race ▸ Practice shows the card; the Flight HUD shows on its own.
+	/// </summary>
+	public static void ShowFlightPractice(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell)
+	{
+		var c0 = new Uplink.Contracts.Vec3(200, -105, 190);
+		double r0 = Vec.Length(c0);
+		Uplink.Contracts.Vec3 At(double e, double n, double upM) => NavMapProjection.Unproject(c0, e, n, r0 + upM / 1000.0);
+		Uplink.Navigation.Flight.FlightGate G(string id, string name, double e, double n, double up = 50) { var p = At(e, n, up); return new Uplink.Navigation.Flight.FlightGate { Id = id, Name = name, X = p.X, Y = p.Y, Z = p.Z, RadiusM = 120 }; }
+		var course = new Uplink.Navigation.Flight.FlightCourse
+		{
+			Name = "Figure 8 practice preview", Container = "OOC_Stanton_2b_Daymar",
+			Gates = { G("S", "Start / finish", 0, -3), G("M", "Crossover", 0, 0), G("A", "West loop", -2, 0, 80), G("B", "East loop", 2, 0, 60) },
+			Steps = { "S", "M", "A", "M", "B", "M", "S" },
+			Laps = new Uplink.Navigation.Flight.FlightLaps { From = 1, To = 4, Count = 3 }
+		};
+		var mid = At(0, 0, 0);
+		course.Limits.Add(new Uplink.Navigation.Flight.HeightLimit { Id = "h1", Name = "Ceiling", Kind = "ceiling", X = mid.X, Y = mid.Y, Z = mid.Z, OffsetM = 150, RadiusM = 4000 });
+		var (path, _) = FlightCourseStore.Save(course);
+		var pts = new List<(double E, double N)>();
+		void Ln(double e0, double n0, double e1, double n1) { int k = 60; for (int i = 0; i < k; i++) pts.Add((e0 + (e1 - e0) * i / k, n0 + (n1 - n0) * i / k)); }
+		void Lp(double ce, bool left) { int k = 84; for (int i = 0; i < k; i++) { double a = 2 * Math.PI * i / k; pts.Add(left ? (ce + Math.Cos(a), Math.Sin(a)) : (ce - Math.Cos(a), Math.Sin(a))); } }
+		Ln(0, -4, 0, 0);
+		for (int lap = 0; lap < 3; lap++) { Lp(-1, true); Lp(1, false); }
+		pts.Add((0, 0));
+		Ln(0, 0, 0, -4);
+		int breachFrom = 60 + 168 + 40;
+		double Up(int i, bool breach) => 60 + 30 * Math.Sin(i / 15.0) + (breach && i >= breachFrom && i < breachFrom + 14 ? 160 : 0);
+		DateTime t0 = DateTime.UtcNow.AddMinutes(-10);
+		var run = shell.Flight;
+		shell.ArmFlight(course, path);
+		for (int i = 0; i < pts.Count; i++) { var p = At(pts[i].E, pts[i].N, Up(i, false)); run.Feed(p, course.Container, null, t0.AddMilliseconds(i * 500)); }
+		if (run.AsBest() is { } best) FlightBests.Offer(course.Name, best);
+		// The second run: 4% faster, stopped part-way round lap 2, above the ceiling right now.
+		int upTo = breachFrom + 8;
+		DateTime t1 = DateTime.UtcNow.AddMilliseconds(-upTo * 480);
+		shell.ArmFlight(course, path);
+		for (int i = 0; i <= upTo; i++) { var p = At(pts[i].E, pts[i].N, Up(i, true)); run.Feed(p, course.Container, null, t1.AddMilliseconds(i * 480)); }
+		AppNavigator.Go("race", "practice");
+		var hud = new FlightHudWindow { WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(980, 620) };
+		DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+		tick.Tick += (object? _, EventArgs _) => hud.Display(FlightHudModel.Build(run, DateTime.UtcNow, 245, Up(upTo, true)));
+		tick.Start();
+		hud.Show();
+	}
+
 	/// <summary>CI: the Route Map with two demo routes as layers, editing on and a point selected.</summary>
 	public static void ShowRouteMap(Window? owner)
 	{
