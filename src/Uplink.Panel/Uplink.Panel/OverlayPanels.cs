@@ -348,6 +348,32 @@ public static class OverlayPanels
 			}
 		});
 
+		list.Add(new OverlayPanel
+		{
+			Id = "tripmeter",
+			Name = "Trip meter",
+			What = "Trip A and Trip B: distance driven, each reset to 0 when you like (allowed in blind and transponder events)",
+			GetShown = () => TripMeterSettings.Current.Shown,
+			SetShown = on => TripMeterSettings.Set(TripMeterSettings.Current with { Shown = on }),
+			BaseSize = () => (Views.TripMeterWindow.BaseW, Views.TripMeterWindow.BaseH),
+			GetScale = () => TripMeterSettings.Current.Scale,
+			MinScale = 0.6,
+			MaxScale = 3.0,
+			GetRect = () =>
+			{
+				var t = TripMeterSettings.Current;
+				var size = SizeOf("tripmeter", t.Scale, (Views.TripMeterWindow.BaseW, Views.TripMeterWindow.BaseH));
+				return new OverlayRect((t.WindowX ?? (int)(game.X + 40)) - game.X, (t.WindowY ?? (int)(game.Y + game.H - 200)) - game.Y, size.W, size.H);
+			},
+			Place = (left, top, scale) => TripMeterSettings.Set(TripMeterSettings.Current with
+			{
+				Scale = Math.Round(Math.Clamp(scale, 0.6, 3.0), 2),
+				WindowX = (int)Math.Round(game.X + left),
+				WindowY = (int)Math.Round(game.Y + top)
+			}),
+			Problem = () => NoGame() ?? NoReader()
+		});
+
 		list.Add(GroupPanel(shell, "party", "Party status", "Your party: who's online, roles, distance, and party race standings",
 			() => GroupPanelsSettings.Current.Party, p => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = p }), game,
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"

@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Uplink.Capture;
 using Uplink.Navigation;
 
@@ -25,6 +26,35 @@ public static class RouteSettingsPanels
 	// ───────────────────────── Settings ▸ ROUTES ─────────────────────────
 
 	/// <summary>Route keys (keyboard, mouse or joystick buttons, set by pressing them) and where the route bar sits.</summary>
+	/// <summary>
+	/// A settings panel that redraws itself when its settings are changed somewhere else (Configure Screen Overlay, a
+	/// drag on the game), so the numbers shown always match where the panel is. Not while you're typing in it.
+	/// </summary>
+	public static Control Live(Action<Action> subscribe, Action<Action> unsubscribe, Func<object> state, Func<Control> build)
+	{
+		ContentControl host = new ContentControl { Content = build() };
+		object last = state();
+		void OnChanged() => Dispatcher.UIThread.Post(() =>
+		{
+			object now = state();
+			if (Equals(now, last)) return;
+			last = now;
+			if (host.IsKeyboardFocusWithin) return;
+			host.Content = build();
+		});
+		host.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
+		{
+			subscribe(OnChanged);
+			object now = state();
+			if (!Equals(now, last)) { last = now; host.Content = build(); }
+		};
+		host.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => unsubscribe(OnChanged);
+		return host;
+	}
+
+	public static Control Live(RouteStore store, Func<object> state, Func<Control> build) =>
+		Live(a => store.Changed += a, a => store.Changed -= a, state, build);
+
 	public static Control KeysAndBar(RouteStore store)
 	{
 		TextBlock status = Note("");

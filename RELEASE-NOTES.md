@@ -43,6 +43,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Panels
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
   every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
+- **Trip meter** (new panel): Trip A and Trip B count the distance you drive, like a rally car's trip computer. Reset
+  each to 0 from Panels / HUD ▸ Trip meter, with its own keys, or right-click it on the game. It shows no route or race
+  data, so it stays on in blind and transponder events.
+- **Settings match the overlay editor:** moving or sizing a panel in Configure Screen Overlay now updates the numbers in
+  Panels / HUD (Nav Map place, padding and size; route bar; Rally Cards size).
 - **Nav Map opacity** (Panels / HUD ▸ Nav Map), 20-100%.
 - **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
   red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
@@ -64,6 +69,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Rally Cards still work in transponder events, unless the event turns them off.
 
 ### Settings
+- **Settings ▸ My files:** choose where routes, Rally Card decks and saved runs are kept (beside the app by default).
+  Your files are copied to the new folder; nothing is overwritten or deleted. Exports still ask where to save.
 - **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test
   it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server
   login.

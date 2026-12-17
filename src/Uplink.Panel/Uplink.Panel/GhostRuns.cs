@@ -53,7 +53,7 @@ public sealed class GhostRun
 /// <summary>Saved runs in runs/ghosts (kept by updates).</summary>
 public static class GhostStore
 {
-	public static string Folder => Path.Combine(AppContext.BaseDirectory, "runs", "ghosts");
+	public static string Folder => StorageFolders.RunsFolder;
 
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false };
 

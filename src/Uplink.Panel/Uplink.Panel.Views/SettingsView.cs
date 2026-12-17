@@ -299,7 +299,7 @@ public class SettingsView : UserControl
 		{
 			if (card.Content == null && TopLevel.GetTopLevel(card)?.DataContext is ShellViewModel shell)
 			{
-				card.Content = RouteSettingsPanels.KeysAndBar(shell.Routes);
+				card.Content = RouteSettingsPanels.Live(shell.Routes, () => (shell.Routes.BarAnchor, shell.Routes.BarOffsetX, shell.Routes.BarPadTop, shell.Routes.TurnScale, shell.Routes.BarShown), () => RouteSettingsPanels.KeysAndBar(shell.Routes));
 			}
 		}
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
@@ -325,7 +325,7 @@ public class SettingsView : UserControl
 		{
 			if (card.Content == null && TopLevel.GetTopLevel(card)?.DataContext is ShellViewModel shell)
 			{
-				card.Content = RouteSettingsPanels.NavMap(shell.Routes, shell.RebuildNavMap);
+				card.Content = RouteSettingsPanels.Live(shell.Routes, () => shell.Routes.NavMap with { }, () => RouteSettingsPanels.NavMap(shell.Routes, shell.RebuildNavMap));
 			}
 		}
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();

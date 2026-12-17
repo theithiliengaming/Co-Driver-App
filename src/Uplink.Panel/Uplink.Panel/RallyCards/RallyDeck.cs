@@ -89,7 +89,7 @@ public static class RallyDeckStore
 
 	internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-	public static string Folder => Path.Combine(AppContext.BaseDirectory, "rally-decks");
+	public static string Folder => StorageFolders.DecksFolder;
 
 	public static event Action? Changed;
 

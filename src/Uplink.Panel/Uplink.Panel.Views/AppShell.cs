@@ -12,6 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Uplink.Panel.ViewModels;
 using Uplink.Protocol;
@@ -451,19 +452,86 @@ public sealed class AppShell : UserControl
 		rally.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		rally.Child = RallyCardsHud();
 
+		Border trip = RouteBarLook.Panel();
+		trip.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		trip.Child = TripMeterHud();
+
 		Border lockNote = RouteBarLook.Panel(Orange, 12.0);
 		lockNote.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints, or transponder events). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
 
-		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, rally, lockNote } };
+		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, rally, trip, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel all = new StackPanel { Children = { top, view } };
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, and party and team status.", scroller, scroll: false, headerRight: configure);
+		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status.", scroller, scroll: false, headerRight: configure);
+	}
+
+	/// <summary>Panels / HUD ▸ Trip meter: on/off, the two trips with Reset, size, opacity and reset keys.</summary>
+	private Control TripMeterHud()
+	{
+		TripMeterSettings s = TripMeterSettings.Current;
+		CheckBox shown = new CheckBox { Content = "Show the trip meter on the game", IsChecked = s.Shown };
+		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => TripMeterSettings.Set(TripMeterSettings.Current with { Shown = shown.IsChecked == true });
+		TextBlock a = new TextBlock { Width = 90, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Bold };
+		TextBlock b = new TextBlock { Width = 90, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Bold };
+		void ShowTrips() { a.Text = TripMeter.Format(TripMeterSettings.Current.TripAKm); b.Text = TripMeter.Format(TripMeterSettings.Current.TripBKm); }
+		ShowTrips();
+		Action changed = () => Dispatcher.UIThread.Post(ShowTrips);
+		Button resetA = new Button { Content = "Reset A" };
+		resetA.Click += (object? _, RoutedEventArgs _) => TripMeter.ResetA();
+		Button resetB = new Button { Content = "Reset B" };
+		resetB.Click += (object? _, RoutedEventArgs _) => TripMeter.ResetB();
+		Slider opacity = new Slider { Minimum = 30, Maximum = 100, Value = s.Opacity * 100, Width = 260 };
+		TextBlock opacityText = new TextBlock { Text = $"{s.Opacity * 100:0}%", VerticalAlignment = VerticalAlignment.Center, Width = 60 };
+		opacity.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) =>
+		{
+			opacityText.Text = $"{e.NewValue:0}%";
+			TripMeterSettings.Set(TripMeterSettings.Current with { Opacity = Math.Round(e.NewValue / 100.0, 2) });
+		};
+		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap };
+		(bool, string?) SetTripKey(string key, bool forA)
+		{
+			string normal = "";
+			if (key.Length > 0 && !Uplink.Navigation.RouteHotkeys.TryNormalise(key, out normal, out string? problem)) return (false, problem);
+			TripMeterSettings.Set(forA ? TripMeterSettings.Current with { ResetAKey = normal } : TripMeterSettings.Current with { ResetBKey = normal });
+			return (true, null);
+		}
+		StackPanel Row(string label, params Control[] items)
+		{
+			StackPanel r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+			r.Children.Add(new TextBlock { Text = label, Width = 70, VerticalAlignment = VerticalAlignment.Center });
+			foreach (Control c in items) r.Children.Add(c);
+			return r;
+		}
+		StackPanel panel = new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "TRIP METER", Classes = { "section" } },
+				new TextBlock { Text = "Like a rally car's trip computer: Trip A and Trip B count the distance you drive (from the position Co-Driver reads, on a moon or planet), and each resets to 0 when you like. It shows no route or race data, so events can allow it even when blind or transponder. On the game: drag to move, Ctrl + wheel to resize, right-click a trip to reset it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				shown,
+				Row("Trip A", a, resetA),
+				Row("Trip B", b, resetB),
+				Row("Opacity", opacity, opacityText),
+				RouteSettingsPanels.KeyRow("Reset Trip A", () => TripMeterSettings.Current.ResetAKey, k => SetTripKey(k, forA: true), keyStatus),
+				RouteSettingsPanels.KeyRow("Reset Trip B", () => TripMeterSettings.Current.ResetBKey, k => SetTripKey(k, forA: false), keyStatus),
+				keyStatus
+			}
+		};
+		panel.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { TripMeterSettings.Changed += changed; ShowTrips(); };
+		panel.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TripMeterSettings.Changed -= changed;
+		return panel;
 	}
 
 	/// <summary>Panels / HUD ▸ Rally Cards: the window on the game (on/off, size, opacity, keys).</summary>
-	private Control RallyCardsHud()
+	private Control RallyCardsHud() => RouteSettingsPanels.Live(
+		a => RallyCards.RallyCardsSettings.Changed += a, a => RallyCards.RallyCardsSettings.Changed -= a,
+		() => (RallyCards.RallyCardsSettings.Current.WindowShown, RallyCards.RallyCardsSettings.Current.WindowSize),
+		RallyCardsHudPanel);
+
+	private Control RallyCardsHudPanel()
 	{
 		RallyCards.RallyCardsSettings s = RallyCards.RallyCardsSettings.Current;
 		CheckBox shown = new CheckBox { Content = "Show the Rally Cards window on the game", IsChecked = s.WindowShown };
@@ -587,12 +655,13 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
 		Control gameCheck = GameCheckPanel();
 		Control routes = RoutesSettingsPanel();
+		Control myFiles = MyFilesPanel();
 		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
 		List<Border> rows = new List<Border>();
@@ -601,6 +670,7 @@ public sealed class AppShell : UserControl
 			if (i == 0) host.Content = server;
 			else if (groups[i].Name == "Game check") host.Content = gameCheck;
 			else if (groups[i].Name == "Routes") host.Content = routes;
+			else if (groups[i].Name == "My files") host.Content = myFiles;
 			else if (groups[i].Name == "Support") host.Content = support;
 			else if (groups[i].Name == "About") host.Content = about;
 			else
@@ -629,6 +699,74 @@ public sealed class AppShell : UserControl
 		Pick(1);
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
+	}
+
+	/// <summary>Settings ▸ My files: where routes, Rally Card decks and saved runs are kept (beside the app unless changed).</summary>
+	private Control MyFilesPanel()
+	{
+		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
+		p.Children.Add(new TextBlock { Text = "MY FILES", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Each starts in a folder beside the app (kept by updates). Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+
+		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart)
+		{
+			TextBlock path = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+			void ShowPath() => path.Text = now() + (now() == fallback ? "  (beside the app)" : "");
+			ShowPath();
+			async void Pick()
+			{
+				if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+				var folders = await storage.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Folder for " + title.ToLowerInvariant(), AllowMultiple = false });
+				if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } to) return;
+				Use(to);
+			}
+			void Use(string? to)
+			{
+				string from = now();
+				string target = to ?? fallback;
+				var (copied, problem) = StorageFolders.CopyAll(from, target);
+				if (problem != null) { status.Text = "Couldn't use that folder: " + problem; status.Foreground = Bad; return; }
+				StorageFolders.Set(change(StorageFolders.Current, to));
+				ShowPath();
+				status.Foreground = Muted;
+				status.Text = $"{title}: now in {target}" + (copied > 0 ? $" ({copied} file{(copied == 1 ? "" : "s")} copied)" : "") + (needsRestart ? ". Restart Co-Driver to use it." : ".");
+			}
+			Button changeButton = new Button { Content = "Change…" };
+			changeButton.Click += (object? _, RoutedEventArgs _) => Pick();
+			Button reset = new Button { Content = "Beside the app" };
+			reset.Click += (object? _, RoutedEventArgs _) => Use(null);
+			Button open = new Button { Content = "Open" };
+			open.Click += (object? _, RoutedEventArgs _) =>
+			{
+				try
+				{
+					System.IO.Directory.CreateDirectory(now());
+					System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = now(), UseShellExecute = true });
+				}
+				catch (Exception ex) { status.Text = "Couldn't open it: " + ex.Message; }
+			};
+			Border card = RouteBarLook.Panel();
+			card.Child = new StackPanel
+			{
+				Spacing = 6.0,
+				Children =
+				{
+					new TextBlock { Text = title, FontWeight = FontWeight.SemiBold },
+					new TextBlock { Text = note, Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+					path,
+					new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { changeButton, reset, open } }
+				}
+			};
+			return card;
+		}
+
+		p.Children.Add(Row("Routes", "Your routes and their settings. Takes effect when Co-Driver next starts.", () => StorageFolders.RoutesFolder, StorageFolders.DefaultRoutes, (f, to) => f with { Routes = to }, needsRestart: true));
+		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
+		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
+		p.Children.Add(status);
+		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		return new ScrollViewer { Content = p, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 	}
 
 	/// <summary>Settings ▸ Routes: how new points are made while building a route.</summary>

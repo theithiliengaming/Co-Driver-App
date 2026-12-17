@@ -227,6 +227,7 @@ public class MainWindow : Window
 			case "overlay": _overlay?.Close(); _overlay = null; break;
 			case "routebar": _turn?.Close(); _turn = null; break;
 			case "navmap": _navMap?.Close(); _navMap = null; break;
+			case "tripmeter": _tripMeter?.Close(); _tripMeter = null; break;
 			case "racepanel": _raceHud?.Close(); _raceHud = null; break;
 			case "rallycards": _rallyCards?.Close(); _rallyCards = null; break;
 			case "party": _partyStatus?.Close(); _partyStatus = null; break;
@@ -383,6 +384,23 @@ public class MainWindow : Window
 
 	private bool _wasTransponder;
 	private Views.RallyCardsWindow? _rallyCards;
+	private Views.TripMeterWindow? _tripMeter;
+
+	/// <summary>The trip meter (Panels / HUD ▸ Trip meter): shown when switched on, in every mode and in blind and transponder events.</summary>
+	private void SyncTripMeter(ShellViewModel shell)
+	{
+		bool want = TripMeterSettings.Current.Shown && IsVisible;
+		if (want)
+		{
+			if (_tripMeter == null)
+			{
+				_tripMeter = new Views.TripMeterWindow();
+				_tripMeter.Closed += (object? _, EventArgs _) => _tripMeter = null;
+			}
+			if (!_tripMeter.IsVisible) _tripMeter.Show();
+		}
+		else if (_tripMeter is { IsVisible: true }) _tripMeter.Hide();
+	}
 
 	/// <summary>
 	/// The Rally Cards window: shown when the racer switched it on (Routes ▸ Rally Cards), except in a transponder event that
@@ -411,6 +429,7 @@ public class MainWindow : Window
 		{
 			sh.Core.TransponderTick(sh.ReaderRunning);
 			SyncRallyCards(sh);
+			SyncTripMeter(sh);
 			SyncGroupPanels(sh);
 			ReportPanelSizes();
 			if (sh.Core.TransponderLocked != _wasTransponder)

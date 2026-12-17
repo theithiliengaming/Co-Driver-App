@@ -1303,7 +1303,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_navSession = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
 		Points = new SavedPointStore();
 		Points.Load();
-		Routes = new RouteStore();
+		Routes = new RouteStore(StorageFolders.RoutesAtStart);
 		Routes.Load();
 		Routes.Changed += () =>
 		{
@@ -1413,6 +1413,30 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RegisterRallyKey("rally-next", s.NextKey, 1);
 		RegisterRallyKey("rally-previous", s.PreviousKey, -1);
 		RegisterRallyKey("rally-first", s.FirstKey, 0);
+	}
+
+	private string _tripKeysApplied = "";
+	private bool _tripHooked;
+
+	private static string TripKeysNow() => TripMeterSettings.Current.ResetAKey + "|" + TripMeterSettings.Current.ResetBKey;
+
+	/// <summary>Trip meter: reset Trip A / Trip B keys (Panels / HUD ▸ Trip meter).</summary>
+	private void ApplyTripHotkeys()
+	{
+		_tripKeysApplied = TripKeysNow();
+		RegisterAction("trip-reset-a", TripMeterSettings.Current.ResetAKey, () => { TripMeter.ResetA(); Hud.Acted = "Trip A reset"; });
+		RegisterAction("trip-reset-b", TripMeterSettings.Current.ResetBKey, () => { TripMeter.ResetB(); Hud.Acted = "Trip B reset"; });
+	}
+
+	private void RegisterAction(string id, string hotkey, Action act)
+	{
+		if (hotkey.Length == 0)
+		{
+			_hotkeys.Register(id, HotkeyService.Parse("F24", "Control,Alt,Shift,Windows"), () => { });
+			return;
+		}
+		(string key, string modifiers) = RouteHotkeys.Split(hotkey);
+		_hotkeys.Register(id, HotkeyService.Parse(key, modifiers), () => Dispatcher.UIThread.Post(act));
 	}
 
 	private void RegisterRallyKey(string id, string hotkey, int by)
@@ -2167,6 +2191,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			}
 		}
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
+		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool _));
 		if (Mode == PanelMode.Race)
 		{
 			PracticeReadout = raceReadout;
@@ -2702,6 +2727,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_rallyHooked = true;
 			RallyCards.RallyCardsSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (RallyKeysNow() != _rallyKeysApplied) ApplyRallyHotkeys(); });
+		}
+		ApplyTripHotkeys();
+		if (!_tripHooked)
+		{
+			_tripHooked = true;
+			TripMeterSettings.Changed += () => { if (TripKeysNow() != _tripKeysApplied) Dispatcher.UIThread.Post(ApplyTripHotkeys); };
 		}
 		Hud.Scale = _settings.HudScale;
 		Hud.ShowsPosition = _settings.HudShowsPosition;
