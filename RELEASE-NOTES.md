@@ -7,6 +7,20 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.1.2
+
+### Fixes
+- **Race tabs:** routes you make or import on the Routes page now show in the Route list on Navigate, Practice and Lobby
+  straight away.
+- **Configure Screen Overlay:** the Rally Cards window now moves to where you put it, and its size in the preview
+  matches the real window.
+- **Configure Screen Overlay:** "Apply to the game" is now **Update Screen**, and the Size slider's % stays inside the
+  panel.
+
+### Updating
+- **Apps only:** Settings ▸ Updates ▸ Update now. The server doesn't need upgrading for this one (but upgrading it with
+  the attached kit does no harm).
+
 ## v1.1.1
 
 ### New look

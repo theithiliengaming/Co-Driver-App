@@ -294,14 +294,14 @@ public static class OverlayPanels
 			What = "Your own pace-note cards, flipped with hotkeys",
 			GetShown = () => RallyCardsSettings.Current.WindowShown,
 			SetShown = on => RallyCardsSettings.Set(RallyCardsSettings.Current with { WindowShown = on }),
-			BaseSize = () => (320, 230),
+			BaseSize = () => (320, 353),
 			GetScale = () => RallyCardsSettings.Current.WindowSize / 320.0,
 			MinScale = 0.5,
 			MaxScale = 3.0,
 			GetRect = () =>
 			{
 				var r = RallyCardsSettings.Current;
-				var size = SizeOf("rallycards", r.WindowSize / 320.0, (320, 230));
+				var size = SizeOf("rallycards", r.WindowSize / 320.0, (320, 353));
 				return new OverlayRect((r.WindowX ?? (int)(game.X + 40)) - game.X, (r.WindowY ?? (int)(game.Y + 120)) - game.Y, size.W, size.H);
 			},
 			Place = (left, top, scale) =>
