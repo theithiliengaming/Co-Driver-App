@@ -41,6 +41,12 @@ public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, I
 	/// <summary>No heading yet: drawn with north up.</summary>
 	public bool NorthUp { get; init; }
 
+	/// <summary>Nav to: a straight line from you to this (km right and ahead), with its name, distance and colour.</summary>
+	public (double Right, double Ahead, string Name, double Km, string Colour)? NavTo { get; init; }
+
+	/// <summary>Routes drawn underneath to compare (grey, faded): each route's points in order, and its opacity.</summary>
+	public IReadOnlyList<(IReadOnlyList<NavMapMark> Points, double Opacity)> Underlay { get; init; } = Array.Empty<(IReadOnlyList<NavMapMark>, double)>();
+
 	public static NavMapFrame Message(double rangeKm, bool auto, string note) => new NavMapFrame(rangeKm, auto, 0.0, Array.Empty<NavMapMark>(), null, null) { Note = note, NorthUp = true };
 }
 
@@ -58,6 +64,8 @@ public sealed class NavMapWindow : Window
 	private static readonly IBrush Label = new ImmutableSolidColorBrush(Color.FromRgb(230, 228, 222));
 
 	private static readonly IBrush Orange = new ImmutableSolidColorBrush(Color.FromRgb(255, 138, 61));
+
+	private static readonly IBrush UnderlayInk = new ImmutableSolidColorBrush(Color.FromRgb(170, 176, 182));
 
 	private static readonly IBrush Passed = new ImmutableSolidColorBrush(Color.FromArgb(115, 144, 140, 128));
 
@@ -239,6 +247,24 @@ public sealed class NavMapWindow : Window
 			Fill = Cone
 		});
 
+		// Compare routes underneath: grey line and small grey icons, faded.
+		foreach (var (points, opacity) in frame.Underlay)
+		{
+			List<Point> line = points.Where(m => m.Waypoint).OrderBy(m => m.Order).Select(m => { (double x, double y) = Px(m.Right, m.Ahead); return new Point(x, y); }).ToList();
+			if (line.Count >= 2)
+				_canvas.Children.Add(new Polyline { Points = line, Stroke = UnderlayInk, StrokeThickness = 2.5, StrokeJoin = PenLineJoin.Round, StrokeDashArray = new AvaloniaList<double> { 4, 3 }, Opacity = opacity });
+			foreach (NavMapMark m in points)
+			{
+				(double x, double y) = Px(m.Right, m.Ahead);
+				if (!Inside(x, y)) continue;
+				Control icon = RouteIconControl.Create(RouteIcons.Find(m.Icon), UnderlayInk, Edge, 12.0);
+				icon.Opacity = opacity;
+				Canvas.SetLeft(icon, x - 6.0);
+				Canvas.SetTop(icon, y - 6.0);
+				_canvas.Children.Add(icon);
+			}
+		}
+
 		// The route line: passed (dim), the leg to the next waypoint (orange), the rest (light).
 		List<NavMapMark> waypoints = frame.Marks.Where((NavMapMark m) => m.IsRoute && m.Waypoint).OrderBy((NavMapMark m) => m.Order).ToList();
 		int next = waypoints.FindIndex((NavMapMark m) => m.Id == frame.NextId);
@@ -298,6 +324,26 @@ public sealed class NavMapWindow : Window
 			{
 				AddLabel(m.Name, x + size / 2.0 + 4.0, y - 9.0, m.IsNext ? Orange : Label, icon.Opacity);
 			}
+		}
+
+		// Nav to: a straight dashed line to the chosen point or party member, and its distance.
+		if (frame.NavTo is { } nt)
+		{
+			(double tx, double ty) = Px(nt.Right, nt.Ahead);
+			IBrush ink = Brush(nt.Colour, 255);
+			bool on = Inside(tx, ty);
+			double ex = tx, ey = ty;
+			if (!on)
+			{
+				double dx = tx - cx, dy = ty - cy;
+				// From the racer towards it, up to the rim.
+				double lo = 0, hi = 1;
+				for (int i = 0; i < 24; i++) { double mid = (lo + hi) / 2; if (Inside(cx + dx * mid, cy + dy * mid)) lo = mid; else hi = mid; }
+				ex = cx + dx * lo; ey = cy + dy * lo;
+			}
+			_canvas.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = new Point(cx, cy), EndPoint = new Point(ex, ey), Stroke = ink, StrokeThickness = 3.0, StrokeDashArray = new AvaloniaList<double> { 2, 2 }, StrokeLineCap = PenLineCap.Round });
+			_canvas.Children.Add(Shape(new Ellipse { Width = 18, Height = 18, Stroke = ink, StrokeThickness = 3, Fill = on ? Brush(nt.Colour, 90) : Back }, ex - 9, ey - 9));
+			AddLabel("→ " + nt.Name + "  " + RouteFormat.ShortDistance(nt.Km), Math.Clamp(ex + 12, 6, s - 170), Math.Clamp(ey - 9, 6, s - 24), ink, 1.0);
 		}
 
 		// The racer: an arrow pointing up (the heading), the same size at every zoom.

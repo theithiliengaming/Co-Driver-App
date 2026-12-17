@@ -39,6 +39,11 @@ public sealed class RoutePoint
 	public double Z { get; set; }
 
 	public DateTime MarkedUtc { get; set; }
+	/// <summary>
+	/// Placed on the Route Map, not marked in the game: its height is a guess from the points around it. Re-log it (fly
+	/// there and press the mark key) to make it exact.
+	/// </summary>
+	public bool HeightGuessed { get; set; }
 
 	public RoutePoint Clone() => (RoutePoint)MemberwiseClone();
 }

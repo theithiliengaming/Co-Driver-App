@@ -883,6 +883,31 @@ public static class RoutesPreview
 		}
 	}
 
+	/// <summary>CI: the Route Map with two demo routes as layers, editing on and a point selected.</summary>
+	public static void ShowRouteMap(Window? owner)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "uplink-routemap-preview");
+		if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+		RouteStore store = new RouteStore(folder);
+		store.Load();
+		RouteLayer a = store.Create("Daymar line A", null, "Daymar", "OOC_Stanton_2b_Daymar");
+		RouteLayer b = store.Create("Daymar line B", null, "Daymar", "OOC_Stanton_2b_Daymar");
+		string[] icons = { "start", "caution-2", "crest", "left", "water", "right", "finish" };
+		for (int i = 0; i < icons.Length; i++)
+		{
+			double t = i * 0.6;
+			a.Points.Add(new RoutePoint { Id = a.NewPointId(), Name = "A" + (i + 1) + " " + icons[i], Icon = icons[i], Colour = i == 1 ? "#FF8A3D" : "#7FE3FF", X = 200.0 + t, Y = -105.0 - t * 0.6, Z = 190.0 - t * 0.9, MarkedUtc = DateTime.UtcNow, HeightGuessed = i == 3 });
+			b.Points.Add(new RoutePoint { Id = b.NewPointId(), Name = "B" + (i + 1), Icon = icons[i], X = 200.3 + t, Y = -105.2 - t * 0.5, Z = 189.8 - t * 0.95, MarkedUtc = DateTime.UtcNow });
+		}
+		store.Save(a, out string _);
+		store.Save(b, out string _);
+		RouteMapSettings.Set(new RouteMapSettings { Layers = new() { new RouteMapLayer { RouteId = a.Id }, new RouteMapLayer { RouteId = b.Id, Opacity = 0.7 } }, Selected = 0 });
+		RouteMapView view = new RouteMapView(new RoutesViewModel(store, () => null, () => null, (string _) => { }));
+		Window window = new Window { Title = "Co-Driver · Route Map preview", Width = 1280, Height = 800, Content = view };
+		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => view.PreviewSelect(a.Points[3].Id), DispatcherPriority.Background);
+		if (owner != null) window.Show(owner); else window.Show();
+	}
+
 	public static void Show(Window? owner)
 	{
 		string folder = Path.Combine(Path.GetTempPath(), "uplink-routes-preview");

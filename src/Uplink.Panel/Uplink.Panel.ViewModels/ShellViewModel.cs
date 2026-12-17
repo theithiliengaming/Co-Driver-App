@@ -329,6 +329,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>The track navigation uses (chosen on SETUP, or the race's), for the Nav Map's notes.</summary>
 	public MapDefinition? NavigationMap => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map;
 
+	/// <summary>The game has the keyboard (false when you've Alt+Tabbed out).</summary>
+	public bool GameForeground => _gameWindow.IsForeground;
+
 	public bool NavOverlayWanted => NavigationOverlay.Wanted(NavigationOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
 
 	public GameWindowState GameRect => _game;
@@ -1338,6 +1341,27 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				{
 					others.Add(ghost);
 				}
+				// A second route to compare, shown beside the overlay route (Routes ▸ While driving ▸ Compare with).
+				RouteMapSettings rm = RouteMapSettings.Current;
+				foreach (var (routeId, _) in rm.RoutesFor(rm.OverlayCompare, Routes.ActiveId))
+				{
+					if (Routes.Find(routeId) is not { } cmp) continue;
+					foreach (RoutePoint p in cmp.Points.Where(p => p.Shown).Take(200))
+					{
+						others.Add(new NavPoint
+						{
+							Id = "cmp:" + cmp.Id.ToString("N") + ":" + p.Id,
+							Name = p.Name.Length > 0 ? p.Name : cmp.Name,
+							Comment = "compare · " + cmp.Name,
+							Kind = NavPointKind.Marked,
+							Frame = NavFrame.Local,
+							Container = cmp.Container,
+							X = p.X,
+							Y = p.Y,
+							Z = p.Z
+						});
+					}
+				}
 				// The Co-Driver party, in every mode, while party markers are on.
 				if (PartyLocal.Shown && Core.InParty)
 				{
@@ -1650,6 +1674,29 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// Your place for the route bar's Position section when no event sends one: against a saved run in Practice, in a party
 	/// race, or P1 of 1 when you're on your own.
 	/// </summary>
+	/// <summary>Party members with a fresh position (for Nav to).</summary>
+	public IReadOnlyList<PartySpot> PartySpotsNow() => _partyMembers.Spots(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf);
+
+	/// <summary>Where Nav to points: the target's position, name and colour, when it can be found on this moon or planet.</summary>
+	public (Vec3 At, string Name, string Colour)? ResolveNavTo()
+	{
+		string? t = NavTo.Target;
+		if (t == null) return null;
+		if (t.StartsWith("route:", StringComparison.Ordinal) && Routes.Active is { } route)
+		{
+			string id = t["route:".Length..];
+			if (route.Points.FirstOrDefault(p => p.Id == id) is { } p && route.Container == Nav.HereContainer)
+				return (new Vec3(p.X, p.Y, p.Z), p.Name.Length > 0 ? p.Name : "route point", p.Colour);
+		}
+		else if (t.StartsWith("party:", StringComparison.Ordinal))
+		{
+			string uuid = t["party:".Length..];
+			if (PartySpotsNow().FirstOrDefault(s => s.Uuid == uuid) is { } s && s.Container == Nav.HereContainer)
+				return (new Vec3(s.X, s.Y, s.Z), s.Name, "#FF6BD6");
+		}
+		return null;
+	}
+
 	public RacerPlace LocalPlace()
 	{
 		if (Mode == PanelMode.Race && Ghost.Place() is { } vsGhost) return vsGhost;

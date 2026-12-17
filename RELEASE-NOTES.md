@@ -50,6 +50,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   bar, Nav Map, race panel, trip meter, heading tape, party and team status; Rally Cards keeps its own switch). Unticked
   panels switch off on every driver's screen from the ready check until the event is over, and the panel list says why.
   Transponder events start with only the race panel, trip meter and heading tape.
+- **⚙ on every panel:** Alt+Tab out of the game and each panel shows a gear; it opens just that panel's settings (the
+  same controls as in Panels / HUD, so a change in one shows in the other). Switch the gears off in Panels / HUD.
+- **Nav to:** pick any point of your route, or a party member on your moon or planet, and the Nav Map draws a straight
+  line to it with the distance (the heading tape shows it too). Turn on the **Nav to bar** to pick from just above the
+  Nav Map; the same pick is in Panels / HUD ▸ Nav to.
+- **Route points on the heading tape:** the route's points sit on the tape at their bearing; the next one is ringed
+  with its name and distance, or shown as an arrow at the edge when it's behind you.
 - **Trip meter** (new panel): Trip A and Trip B count the distance you drive, like a rally car's trip computer. Reset
   each to 0 from Panels / HUD ▸ Trip meter, with its own keys, or right-click it on the game. It shows no route or race
   data, so transponder events allow it by default.
@@ -59,6 +66,19 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
   red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
   list.
+
+### Route Map (new: Maps ▸ Route Map)
+- A big top-down map of your routes, drawn like the Nav Map. Drag to pan, wheel to zoom, **Fit** and **Me** to jump.
+- **Layers:** up to 5 routes. The selected layer is in colour and is the one you edit; the others are grey so they sit
+  back. Each layer has its own opacity, can be hidden, and moves up or down with ▲▼.
+- **Edit route:** click the map to add a point to the selected route, drag a point to move it, click one to edit its
+  name, icon, colour and note (or hide or delete it). The side list sets the order with ▲▼. Everything saves as you go.
+- **Heights:** a flat map doesn't know how high the ground is, so a point placed or moved on the map gets a height
+  guessed from the points around it and shows dashed ("~h" in the list). **Re-log in the game**, then go there and press
+  the mark key: the point moves to where you are, with its real height.
+- **One layer system everywhere:** Panels / HUD ▸ Nav Map ▸ **Underlay** draws the Route Map's layers (or any one
+  route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
+  game beside your overlay route.
 
 ### Saved runs
 - **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
@@ -76,6 +96,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Rally Cards still work in transponder events, unless the event turns them off.
 
 ### Settings
+- **Saves as you go:** your party name now saves when you click away from it, like route notes, settings and decks.
 - **Settings ▸ My files:** choose where routes, Rally Card decks and saved runs are kept (beside the app by default).
   Your files are copied to the new folder; nothing is overwritten or deleted. Exports still ask where to save.
 - **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test
