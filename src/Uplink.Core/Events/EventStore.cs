@@ -151,6 +151,8 @@ public sealed class RaceEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Panels this event switches off on drivers' screens (null: the defaults for its mode).</summary>
 	public List<string>? HiddenPanels { get; set; }
+	/// <summary>Team events: when captains can no longer enter or change their team (null: until the start). Staff can still.</summary>
+	public DateTime? RegistrationClosesUtc { get; set; }
 	/// <summary>Heats: drivers start a heat at a time (each entry's <see cref="EventEntry.Heat"/>), a gap apart.</summary>
 	public bool HeatStart { get; set; }
 	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>

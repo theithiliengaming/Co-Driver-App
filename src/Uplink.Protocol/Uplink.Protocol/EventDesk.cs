@@ -286,6 +286,8 @@ public sealed class EventRequest
 	public const string TeamDrive = "teamdrive";
 	/// <summary>Race control (staff, marshals) sets who is driving a team: <see cref="Name"/> (the team on the board) and <see cref="Uuid"/> (the member).</summary>
 	public const string TeamSetDriver = "teamsetdriver";
+	/// <summary>Race control re-seats a team (<see cref="Name"/>: the team on the list; <see cref="Seats"/>, <see cref="Class"/>), at any time before its start.</summary>
+	public const string TeamStaffSeat = "teamstaffseat";
 	/// <summary>Settings ▸ Support: ask Interstellar for help (<see cref="Status"/> = the topic, <see cref="Note"/> = what happened).</summary>
 	public const string Support = "support";
 	/// <summary>Moderators and the owner: mark a support request handled (<see cref="TicketId"/>).</summary>
@@ -370,6 +372,8 @@ public sealed class EventRequest
 	public int? ClockStartGate { get; set; }
 	/// <summary>Save: how runs end (<see cref="EventClock"/>).</summary>
 	public string? FinishBy { get; set; }
+	/// <summary>Save: when captains can no longer enter or change their team (null: keep; <see cref="DateTime.MinValue"/>: until the start).</summary>
+	public DateTime? RegistrationClosesUtc { get; set; }
 	/// <summary>Save: the panels this event switches off on the drivers' screens (<see cref="EventPanels"/> ids).</summary>
 	public List<string>? HiddenPanels { get; set; }
 	public bool? Watching { get; set; }
@@ -428,6 +432,8 @@ public static class PauseModes
 
 public sealed class DeskEntrant
 {
+	/// <summary>Team events: everyone in the team (seated or not), for race control to re-seat.</summary>
+	public List<TeamSeat> TeamMembers { get; set; } = new();
 	/// <summary>The video of their run they sent (https link), and when.</summary>
 	public string? VideoUrl { get; set; }
 	public DateTime? VideoUtc { get; set; }
@@ -540,6 +546,8 @@ public sealed class DeskEvent
 	public int? ClockStartGate { get; set; }
 	/// <summary>How runs end (<see cref="EventClock"/>).</summary>
 	public string FinishBy { get; set; } = EventClock.EndGate;
+	/// <summary>Team events: when captains can no longer enter or change their team (null: until the start).</summary>
+	public DateTime? RegistrationClosesUtc { get; set; }
 	public TeamRules? TeamRules { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();

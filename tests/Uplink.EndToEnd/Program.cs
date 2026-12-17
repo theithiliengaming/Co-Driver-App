@@ -873,6 +873,27 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(qTeamRow.Name.StartsWith("Dust Devils") && qTeamRow.DriverName == $"Cap_{suffix}" && qTeamRow.Class == "Ground", "race control sees the team, its members and roles, its driver and class");
 	await Eventually(() => qMate.EventDesk?.Linked.FirstOrDefault(l => l.EventId == qTeamDesk.Id && l.TeamName != null && l.MyRole == "Navigator" && l.MayDrive), "the teammate sees the event, their role, and that they may drive");
 	Check(true, "every member sees the team event under Race ▸ Event");
+	// Entries close: the captain can't change the team after, race control still can (Edit team on the board).
+	var qClose = await lead.EventAsync(new EventRequest { Action = EventRequest.Save, EventId = qTeamDesk.Id, Name = qTeamDesk.Name, RegistrationClosesUtc = DateTime.UtcNow.AddMinutes(-1) });
+	Check(qClose.Ok, $"the coordinator sets when entries close ({qClose.Error ?? "ok"})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id).RegistrationClosesUtc != null ? "y" : null, "close time on the desk");
+	var qLate = await qCap.EventAsync(new EventRequest { Action = EventRequest.TeamRegister, Key = qTeamDesk.Key, TeamId = qCapTeams.Id, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(!qLate.Ok, $"after entries close the captain can't change the team ({qLate.Error})");
+	var qMembersRow = lead.EventDesk!.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team);
+	Check(qMembersRow.TeamMembers.Count == 2, "race control sees everyone in the team, to re-seat them");
+	var qBadStaff = await qMate.EventAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(!qBadStaff.Ok, "a driver can't use race control's Edit team");
+	var qStaffSeat = await lead.EventAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Navigator" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Driver" }] });
+	Check(qStaffSeat.Ok, $"race control re-seats the team after entries close ({qStaffSeat.Detail ?? qStaffSeat.Error})");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id) is { } e && e.Entrants.First(x => x.Team).Seats.Any(t => t.Uuid == qCapCred.Uuid && t.Role == "Navigator")
+		&& e.Log.Any(l => l.Kind == "team" && l.Text.Contains("re-seated") && (l.By ?? "").Contains("race control")) ? "y" : null, "staff re-seat on the board and logged");
+	Check(true, "the board shows the new roles, logged as changed by race control");
+	var qBack = await lead.EventAsync(new EventRequest { Action = EventRequest.TeamStaffSeat, EventId = qTeamDesk.Id, Name = qTeamRow.Name, Class = "Ground",
+		Seats = [new TeamSeat { Uuid = qCapCred.Uuid, Role = "Driver" }, new TeamSeat { Uuid = qMateCred.Uuid, Role = "Navigator" }] });
+	Check(qBack.Ok, "and back again");
 	await lead.EventAsync(new EventRequest { Action = EventRequest.RequestReady, EventId = qTeamDesk.Id });
 	await Eventually(() => qMate.Membership?.EventMatch == qTeamDesk.Name && qMate.Race?.Phase == RacePhase.Preparing ? "y" : null, "teammate in the ready check");
 	await qMate.ConfirmReadyAsync(true);

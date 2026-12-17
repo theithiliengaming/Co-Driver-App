@@ -606,6 +606,13 @@ public sealed partial class EventDeskView : UserControl
 		TextBox classes = new TextBox { Text = string.Join(", ", teamRules.Classes), Watermark = "Race classes, comma separated (empty: one class)", Width = 420.0, IsEnabled = !listOnly };
 		teamBox.Children.Add(vehicles);
 		teamBox.Children.Add(classes);
+		// When captains can no longer enter or change their team (race control still can, until the start).
+		CheckBox closesOn = new CheckBox { Content = "Entries close at (your time)", IsChecked = e?.RegistrationClosesUtc != null, IsEnabled = !listOnly };
+		DateTime closesLocal = (e?.RegistrationClosesUtc ?? DateTime.UtcNow.AddDays(1)).ToLocalTime();
+		CalendarDatePicker closesDate = new CalendarDatePicker { SelectedDate = closesLocal.Date, IsEnabled = !listOnly, Width = 150.0 };
+		TimePicker closesTime = new TimePicker { SelectedTime = closesLocal.TimeOfDay, ClockIdentifier = "24HourClock", IsEnabled = !listOnly };
+		teamBox.Children.Add(Row(closesOn, closesDate, closesTime));
+		teamBox.Children.Add(Note("Until then captains can enter their team and change who's in it (Race ▸ Race ▸ Enter a team). After that, race control can still change a team on the board (Edit team…) until it starts."));
 		box.Children.Add(teamOn);
 		box.Children.Add(teamBox);
 		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
@@ -871,6 +878,9 @@ public sealed partial class EventDeskView : UserControl
 				FinishBy = listOnly ? null : (finishBy.SelectedItem as ComboBoxItem)?.Tag as string,
 				HiddenPanels = panelBoxes.Where(p => p.Box.IsChecked != true).Select(p => p.Id).ToList(),
 				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
+				RegistrationClosesUtc = listOnly || teamOn.IsChecked != true ? null
+					: closesOn.IsChecked == true && closesDate.SelectedDate is { } cd ? (cd.Date + (closesTime.SelectedTime ?? TimeSpan.Zero)).ToUniversalTime()
+					: DateTime.MinValue,
 				Rules = listOnly || teamOn.IsChecked != true ? null : new TeamRules
 				{
 					MinMembers = teamRules.MinMembers, MaxMembers = teamRules.MaxMembers, RolesLocked = teamRules.RolesLocked, Roles = teamRules.Roles,

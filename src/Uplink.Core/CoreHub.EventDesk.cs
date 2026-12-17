@@ -371,7 +371,7 @@ public sealed partial class CoreHub
 		if (role == null) return Fail("that event is run by another coordinator - ask them to add you as a marshal");
 		bool started = ev.FirstStartUtc != null || ev.Status == EventStatus.Finished;
 		if (role == DeskRoles.Marshal && r.Action is not (EventRequest.Unlink or EventRequest.Dnf or EventRequest.Penalty or EventRequest.Verify or EventRequest.Download
-			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady or EventRequest.TeamSetDriver))
+			or EventRequest.PenaltyCount or EventRequest.VerifyDriver or EventRequest.Confirm or EventRequest.Mark or EventRequest.FeedLight or EventRequest.Connection or EventRequest.Adjust or EventRequest.SetReady or EventRequest.TeamSetDriver or EventRequest.TeamStaffSeat))
 			return Fail("marshals can mark stations, adjust times, set who races disconnected, set penalties and DNFs, unlink, check courses and download files - the coordinator runs the rest");
 
 		switch (r.Action)
@@ -408,6 +408,14 @@ public sealed partial class CoreHub
 				if (one == null || one.Uuid.Length == 0) return Fail("no such linked driver");
 				var problem = ConfirmDriver(ev, one, r.On != false, racer?.DisplayName ?? "?");
 				return problem == null ? Done(r.On != false ? $"{one.GivenName}'s result is verified." : $"{one.GivenName}: verification taken back.", ev.Id) : Fail(problem);
+			}
+			case EventRequest.TeamStaffSeat:
+			{
+				var teamEntry = EntryNamed(ev, r.Name);
+				if (teamEntry?.TeamId == null || _teams.Find(teamEntry.TeamId) is not { } staffTeam) return Fail("no such team");
+				if (r.Seats is not { Count: > 0 }) return Fail("seat at least one member (to take a team out, use the list)");
+				var seatProblem = SeatTeam(ev, staffTeam, teamEntry, r.Seats, r.Class, racer.DisplayName + " (race control)", outbound, out var seatDetail);
+				return seatProblem != null ? Fail(seatProblem) : Done(seatDetail!, ev.Id);
 			}
 			case EventRequest.TeamSetDriver:
 			{
@@ -641,6 +649,7 @@ public sealed partial class CoreHub
 		}
 		if (r.ClockStartGate is int csg) ev.ClockStartGate = csg < 0 ? null : Math.Min(csg, EventCourse.MaxPoints);
 		if (r.FinishBy != null) ev.FinishBy = EventClock.Normalise(r.FinishBy);
+		if (r.RegistrationClosesUtc is { } closes) ev.RegistrationClosesUtc = closes == DateTime.MinValue ? null : DateTime.SpecifyKind(closes, DateTimeKind.Utc);
 		if (r.GapSeconds is { } gap) ev.StartGapSeconds = Math.Clamp(gap, 5, 3600);
 		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
 		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
@@ -1308,6 +1317,7 @@ public sealed partial class CoreHub
 			Format = FormatOf(ev),
 			ClockStartGate = ev.ClockStartGate,
 			FinishBy = ev.FinishBy,
+			RegistrationClosesUtc = ev.RegistrationClosesUtc,
 			GapSeconds = ev.StartGapSeconds,
 			CountdownSeconds = ev.CountdownSeconds,
 			SeeEachOther = ev.RacersSeeEachOther,
@@ -1376,6 +1386,9 @@ public sealed partial class CoreHub
 				DeckName = e.DeckName,
 				Team = e.TeamId != null,
 				Seats = e.Seats,
+				TeamMembers = e.TeamId != null && _teams.Find(e.TeamId) is { } tm
+					? tm.Everyone().Select(m => new TeamSeat { Uuid = m, Name = _racers.Find(m)?.DisplayName ?? Name(m), Role = e.Seats.FirstOrDefault(s => s.Uuid == m)?.Role ?? "" }).ToList()
+					: new List<TeamSeat>(),
 				DriverName = e.Seats.FirstOrDefault(s => s.Uuid == e.DriverUuid)?.Name,
 				Class = e.Class,
 				Adjusted = e.AdjustedBy.Keys.OrderBy(k => k).ToList(),

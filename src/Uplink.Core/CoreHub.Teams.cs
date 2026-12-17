@@ -211,10 +211,10 @@ public sealed partial class CoreHub
 		var team = _teams.Find(r.TeamId);
 		if (team == null || team.CaptainUuid != uuid) return "only the team's captain can enter it";
 		if (ev.FirstStartUtc != null) return $"{ev.Name} has already started";
+		if (ev.RegistrationClosesUtc is { } closed && Now > closed) return $"entries for {ev.Name} closed at {closed:yyyy-MM-dd HH:mm} UTC - ask race control to change your team";
 		// The team's entry, or its name on the coordinator's list (not linked yet).
 		var entry = ev.Entries.FirstOrDefault(e => e.TeamId == team.Id && !e.Withdrawn)
 			?? ev.Entries.FirstOrDefault(e => !e.Withdrawn && e.Uuid.Length == 0 && EventNames.Same(e.GivenName ?? e.RsiHandle, team.Name));
-		var lobby = EventLobby(ev);
 		if (r.Seats is not { Count: > 0 })
 		{
 			if (entry == null || entry.TeamId != team.Id) return $"{team.Name} is not entered in {ev.Name}";
@@ -224,6 +224,20 @@ public sealed partial class CoreHub
 			return null;
 		}
 		if (entry != null && ev.Status == EventStatus.Live && rules.RolesLocked) return "roles are locked once the ready check has started";
+		return SeatTeam(ev, team, entry, r.Seats, r.Class, Name(uuid), outbound, out detail);
+	}
+
+	/// <summary>
+	/// Seats a team for an event (new entry, or re-seated): by its captain, or by race control at any time before the
+	/// team's start. Checks the event's team rules; the members join the event's lobby.
+	/// </summary>
+	private string? SeatTeam(RaceEvent ev, Team team, EventEntry? entry, List<TeamSeat> seatsIn, string? cls, string byName, List<Outbound> outbound, out string? detail)
+	{
+		detail = null;
+		if (ev.TeamRules is not { } rules) return $"{ev.Name} is not a team event";
+		if (ev.FirstStartUtc != null) return $"{ev.Name} has already started";
+		var lobby = EventLobby(ev);
+		var r = new { Seats = seatsIn, Class = cls };
 		var seats = r.Seats.Where(s => s != null).Select(s => new TeamSeat { Uuid = s.Uuid, Role = (s.Role ?? "").Trim(), Name = _racers.Find(s.Uuid)?.DisplayName ?? Name(s.Uuid) }).ToList();
 		if (seats.Any(s => !team.Has(s.Uuid))) return "everyone seated must be in the team";
 		if (rules.Check(seats, r.Class) is { } problem) return problem;
@@ -258,7 +272,7 @@ public sealed partial class CoreHub
 		_lobbies.Save();
 		_events.Save();
 		outbound.AddRange(RefreshMembership(seats.Select(s => s.Uuid).Concat(before).Distinct()));
-		LogEvent(ev, "team", (fresh ? "entered: " : "re-seated: ") + string.Join(", ", seats.Select(s => $"{s.Name} ({s.Role})")) + (entry.Class != null ? $" · class {entry.Class}" : ""), entry.Uuid, by: Name(uuid));
+		LogEvent(ev, "team", (fresh ? "entered: " : "re-seated: ") + string.Join(", ", seats.Select(s => $"{s.Name} ({s.Role})")) + (entry.Class != null ? $" · class {entry.Class}" : ""), entry.Uuid, by: byName);
 		if (ev.Status == EventStatus.Live) PrepareEvent(ev.Id);
 		detail = fresh ? $"{team.Name} entered in {ev.Name}." : $"{team.Name} re-seated for {ev.Name}.";
 		return null;

@@ -82,6 +82,10 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   can't be changed (Panels / HUD, Configure Screen Overlay, the ⚙ on panels, the route overlay key).
 - **Video of your run:** drivers can paste a link (an unlisted YouTube link is fine) under Race ▸ Event once the event
   has started, even after it's over. Event staff are told, and it shows on the driver's line in Race Control.
+- **Team entries close when you say.** In the editor, *Entries close at* sets when captains can no longer enter or change
+  their team (left off: until the start). After that, race control can still change a team: **✎ Edit team…** under
+  the team's name on the board puts each member in a role (or leaves them out) and the class, then **Save changes**.
+  It's checked against the event's team rules and logged as changed by race control.
 - **Race Control ▸ Feed check** grows up:
   - **Calibrate…** walks you through it: it shows what to ask the driver in voice (r_DisplayInfo off, then on for 5 s)
     and samples each step for you, and rates the feed clear, fair or weak.
