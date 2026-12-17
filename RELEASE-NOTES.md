@@ -80,6 +80,21 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
 
+### Flight courses (new: Maps ▸ Flight Course, first part)
+- Build a 3D course for ship races and see it in a 3D view: drag to turn it, right-drag to move it, wheel to zoom,
+  click a gate to select it.
+- **Gates:** spheres (count anywhere through them) and planes (upright rectangles facing a heading; either side or
+  one way only). Start from a route (every point becomes a sphere gate) or add gates where you are in the game.
+- **Order and laps:** the order gates are passed in, where a gate can come up more than once (a crossover), and a lap
+  block that repeats. Only the next gate in the order counts, so passing one early or out of turn does nothing. A
+  figure-8 is: Start, Crossover, [Loop 1, Crossover, Loop 2, Crossover] x laps, then out to the finish.
+- **Ceiling and floor:** level disks at a gate's or your height (plus an offset), reaching out a set distance. A breach
+  is logged only when it lasts longer than the grace time (3 s by default), so a brief touch doesn't count.
+- **Check a run:** pick a saved run (fly it in Race ▸ Practice and save it, or import one) and see its path in 3D with
+  every pass, lap times, and each breach with its lap, length and depth, and the total time outside per lap.
+- Still to come: flight events on the server (timing every pass, breaches for marshals, the HUD's TOO HIGH / TOO LOW
+  warning) and team relays.
+
 ### Saved runs
 - **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
   times decide it - a quick way to test which route is faster.
@@ -97,7 +112,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ### Settings
 - **Saves as you go:** your party name now saves when you click away from it, like route notes, settings and decks.
-- **Settings ▸ My files:** choose where routes, Rally Card decks and saved runs are kept (beside the app by default).
+- **Settings ▸ My files:** choose where routes, Rally Card decks, saved runs and flight courses are kept (beside the app by default).
   Your files are copied to the new folder; nothing is overwritten or deleted. Exports still ask where to save.
 - **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test
   it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server

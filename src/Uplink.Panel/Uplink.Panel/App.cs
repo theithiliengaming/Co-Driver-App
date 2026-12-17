@@ -1093,6 +1093,10 @@ public class App : Application
 					RoutesPreview.ShowIcons(classicDesktopStyleApplicationLifetime.MainWindow);
 				}, DispatcherPriority.Background);
 			}
+			if (array.Contains("--flight-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel flightShell)
+			{
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell), DispatcherPriority.Background);
+			}
 			if (array.Contains("--routemap-preview"))
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowRouteMap(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);

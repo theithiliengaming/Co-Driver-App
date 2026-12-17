@@ -13,9 +13,12 @@ public sealed record StorageFolders
 	public string? Routes { get; init; }
 	public string? Decks { get; init; }
 	public string? Runs { get; init; }
+	public string? Flight { get; init; }
 
 	public static string DefaultRoutes => Path.Combine(AppContext.BaseDirectory, "routes");
 	public static string DefaultDecks => Path.Combine(AppContext.BaseDirectory, "rally-decks");
+	public static string DefaultFlight => Path.Combine(AppContext.BaseDirectory, "flight-courses");
+	public static string FlightFolder => Usable(Current.Flight) ?? DefaultFlight;
 	public static string DefaultRuns => Path.Combine(AppContext.BaseDirectory, "runs", "ghosts");
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "storage-folders.json");

@@ -927,6 +927,70 @@ Console.WriteLine("== Route Map (v1.1.2)");
 	try { Directory.Delete(rmFolder, true); } catch { }
 }
 
+Console.WriteLine("== flight courses (figure-8 with laps, spheres, height limits)");
+{
+	var fC = new Uplink.Contracts.Vec3(200, -105, 190);
+	double fR = Uplink.Navigation.Vec.Length(fC);
+	Uplink.Contracts.Vec3 FAt(double eastKm, double northKm, double upM) => Uplink.Navigation.NavMapProjection.Unproject(fC, eastKm, northKm, fR + upM / 1000.0);
+	Uplink.Navigation.Flight.FlightGate G(string id, double e, double n) { var p = FAt(e, n, 50); return new Uplink.Navigation.Flight.FlightGate { Id = id, Name = id, X = p.X, Y = p.Y, Z = p.Z, RadiusM = 80 }; }
+	var fCourse = new Uplink.Navigation.Flight.FlightCourse
+	{
+		Name = "Figure 8", Container = "OOC_Stanton_2b_Daymar",
+		Gates = { G("S", 0, -3), G("M", 0, 0), G("A", -2, 0), G("B", 2, 0) },
+		Steps = { "S", "M", "A", "M", "B", "M", "S" },
+		Laps = new Uplink.Navigation.Flight.FlightLaps { From = 2, To = 5, Count = 3 },
+		GraceSeconds = 3
+	};
+	var ceil = FAt(0, 0, 0);
+	fCourse.Limits.Add(new Uplink.Navigation.Flight.HeightLimit { Id = "c1", Name = "Ceiling", Kind = "ceiling", X = ceil.X, Y = ceil.Y, Z = ceil.Z, OffsetM = 100, RadiusM = 2500 });
+	Check(fCourse.Problem() == null, $"a figure-8 course with laps is valid ({fCourse.Problem()})");
+	Check(fCourse.Sequence().Count == 2 + 4 * 3 + 1, $"laps are written out: S, M, 3 x (A M B M), S ({fCourse.Sequence().Count})");
+
+	// Fly it: 150 m/s, a reading every 0.5 s, 50 m up; a 2 s climb to 130 m in lap 1 (under the grace), 5 s at 160 m in lap 2.
+	var path = new List<(double E, double N)>();
+	void FLine(double e0, double n0, double e1, double n1) { int k = (int)Math.Ceiling(Math.Sqrt((e1 - e0) * (e1 - e0) + (n1 - n0) * (n1 - n0)) / 0.075); for (int i = 0; i < k; i++) path.Add((e0 + (e1 - e0) * i / k, n0 + (n1 - n0) * i / k)); }
+	void FLoop(double ce, bool left) { int k = (int)Math.Ceiling(2 * Math.PI / 0.075); for (int i = 0; i < k; i++) { double a = 2 * Math.PI * i / k; path.Add(left ? (ce + Math.Cos(a), Math.Sin(a)) : (ce - Math.Cos(a), Math.Sin(a))); } }
+	FLine(0, -4, 0, 0);
+	var lapStarts = new List<int>();
+	for (int lap = 0; lap < 3; lap++) { lapStarts.Add(path.Count); FLoop(-1, left: true); FLoop(1, left: false); }
+	FLine(0, 0, 0, -4);
+	var prog = new Uplink.Navigation.Flight.FlightProgress(fCourse);
+	var ft0 = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+	for (int i = 0; i < path.Count; i++)
+	{
+		double up = 50;
+		if (i >= lapStarts[0] + 20 && i < lapStarts[0] + 24) up = 130;
+		if (i >= lapStarts[1] + 20 && i < lapStarts[1] + 30) up = 160;
+		prog.Feed(FAt(path[i].E, path[i].N, up), ft0.AddSeconds(i * 0.5));
+	}
+	prog.End(ft0.AddSeconds(path.Count * 0.5));
+	Check(prog.Finished, $"the whole figure-8 counts: every pass in order ({prog.Next} of {prog.Sequence.Count})");
+	Check(prog.Passes.Count(p => p.GateId == "M") == 7, $"the crossover is logged every time through it (7: entry, then mid and end of 3 laps) ({prog.Passes.Count(p => p.GateId == "M")})");
+	var laps = prog.LapTimes();
+	Check(laps.Count == 3 && laps.All(l => l > 60_000 && l < 120_000), $"three lap times ({string.Join(", ", laps.Select(l => l / 1000.0))} s)");
+	Check(prog.Breaches.Count == 1 && prog.Breaches[0].Lap == 2 && prog.Breaches[0].Seconds >= 4.5 && prog.Breaches[0].WorstM > 55, $"a long breach is logged with its lap, length and depth; a brief one isn't ({string.Join("; ", prog.Breaches.Select(b => $"lap {b.Lap} {b.Seconds:0.0}s {b.WorstM:0}m"))})");
+
+	// Passing a gate out of turn does nothing: the next gate is the only one watched.
+	var early = new Uplink.Navigation.Flight.FlightProgress(fCourse);
+	early.Feed(FAt(-2.5, 0, 50), ft0);
+	early.Feed(FAt(-1.5, 0, 50), ft0.AddSeconds(5));
+	Check(early.Passes.Count == 0, "flying through A before S and M counts for nothing");
+
+	// Plane gates: either way, or one way only.
+	var pg = new Uplink.Navigation.Flight.FlightGate { Shape = "plane", X = fC.X, Y = fC.Y, Z = fC.Z, HeadingDeg = 0, WidthM = 100, HeightM = 100 };
+	var south = Uplink.Navigation.NavMapProjection.Unproject(fC, 0, -0.1, fR);
+	var north = Uplink.Navigation.NavMapProjection.Unproject(fC, 0, 0.1, fR);
+	var wide = Uplink.Navigation.NavMapProjection.Unproject(fC, 0.2, 0.1, fR);
+	Check(Uplink.Navigation.Flight.FlightGeometry.PlaneCrossing(pg, south, north, true) is double pt && Math.Abs(pt - 0.5) < 0.01, "a plane gate counts flying through it, at the right moment");
+	Check(Uplink.Navigation.Flight.FlightGeometry.PlaneCrossing(pg, north, south, true) != null, "either way, by default");
+	pg.EitherWay = false;
+	Check(Uplink.Navigation.Flight.FlightGeometry.PlaneCrossing(pg, north, south, true) == null, "one way only when set");
+	Check(Uplink.Navigation.Flight.FlightGeometry.PlaneCrossing(pg, south, wide, true) == null, "passing beside a plane gate doesn't count");
+	Check(Uplink.Navigation.Flight.FlightGeometry.SphereCrossing(fC, 0.05, south, north) is double st && st > 0.2 && st < 0.3, "a sphere counts where the move first goes into it");
+	var bad = new Uplink.Navigation.Flight.FlightCourse { Container = "x", Gates = { G("S", 0, 0), G("M", 1, 0) }, Steps = { "S", "S", "M" } };
+	Check(bad.Problem() != null, "the same gate twice in a row is refused");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)
