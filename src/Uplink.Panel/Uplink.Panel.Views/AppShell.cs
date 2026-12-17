@@ -95,6 +95,13 @@ public sealed class AppShell : UserControl
 		_window = window;
 		_shell = shell;
 		_desk = desk;
+		PanelSettingsUi.Builder = PanelSettingsFor;
+		PanelSettingsUi.OpenMain = id =>
+		{
+			_window.Show();
+			_window.Activate();
+			if (id is "party" or "team") Show("teams"); else Show("hud");
+		};
 		Background = PageBack;
 
 		Grid root = new Grid { RowDefinitions = new RowDefinitions("58,*,30"), ColumnDefinitions = new ColumnDefinitions("80,*") };
@@ -452,6 +459,12 @@ public sealed class AppShell : UserControl
 		rally.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		rally.Child = RallyCardsHud();
 
+		Border navTo = RouteBarLook.Panel();
+		navTo.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		navTo.Child = NavToPanel();
+		CheckBox gears = new CheckBox { Content = "Put a ⚙ on each panel when I Alt+Tab out of the game (opens just that panel's settings)", IsChecked = OverlayExtras.Current.PanelGears, Margin = new Thickness(14.0, 0.0, 14.0, 0.0) };
+		gears.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { PanelGears = gears.IsChecked == true });
+
 		Border trip = RouteBarLook.Panel();
 		trip.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		trip.Child = TripMeterHud();
@@ -465,11 +478,68 @@ public sealed class AppShell : UserControl
 		lockNote.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints, or transponder events). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
 
-		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, heading, trip, rally, lockNote } };
+		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, gears, navTo, heading, trip, rally, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel all = new StackPanel { Children = { top, view } };
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status.", scroller, scroll: false, headerRight: configure);
+	}
+
+	/// <summary>One panel's settings on their own (the gear on the panel over the game): the same controls as Panels / HUD.</summary>
+	private Control? PanelSettingsFor(string id)
+	{
+		Control? Section(string title)
+		{
+			SettingsView v = new SettingsView { DataContext = _shell.Settings };
+			v.ShowSections(title);
+			return v;
+		}
+		Border Card(Control c)
+		{
+			Border b = RouteBarLook.Panel();
+			b.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+			b.Child = c;
+			return b;
+		}
+		return id switch
+		{
+			"hud" => Section("GAME HUD"),
+			"overlay" => Section("GAME OVERLAY"),
+			"routebar" or "position" or "notes" or "turn" => Section("ROUTES"),
+			"navmap" => new StackPanel { Spacing = 10, Children = { Section("NAV MAP")!, Card(NavToPanel()) } },
+			"racepanel" => Section("RACE PANEL"),
+			"rallycards" => Card(RallyCardsHud()),
+			"tripmeter" => Card(TripMeterHud()),
+			"heading" => Card(RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
+				() => (HeadingTapeSettings.Current.Shown, HeadingTapeSettings.Current.Width, HeadingTapeSettings.Current.Scale, HeadingTapeSettings.Current.SpanDeg), HeadingTapeHud)),
+			_ => null
+		};
+	}
+
+	/// <summary>Nav to: a straight line on the Nav Map to a route point or a party member. The bar on the game, and the same pick here.</summary>
+	private Control NavToPanel()
+	{
+		CheckBox bar = new CheckBox { Content = "Show the Nav to bar above the Nav Map", IsChecked = OverlayExtras.Current.NavToBar };
+		bar.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { NavToBar = bar.IsChecked == true });
+		ComboBox pick = NavToChoices.Combo(_shell);
+		return new StackPanel
+		{
+			Spacing = 8,
+			Children =
+			{
+				new TextBlock { Text = "NAV TO", Classes = { "section" } },
+				new TextBlock { Text = "Pick any point of the route on the game, or a party member on your moon or planet: the Nav Map draws a straight line to it with the distance. The bar puts the same pick on the game.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				bar,
+				pick
+			}
+		};
+	}
+
+	private static CheckBox MarkersToggle()
+	{
+		CheckBox c = new CheckBox { Content = "Show the route's points on the tape, at their bearing (the next one marked)", IsChecked = OverlayExtras.Current.HeadingMarkers };
+		c.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { HeadingMarkers = c.IsChecked == true });
+		return c;
 	}
 
 	/// <summary>Panels / HUD ▸ Heading tape: on/off, width, size, how many degrees it shows, opacity.</summary>
@@ -507,6 +577,7 @@ public sealed class AppShell : UserControl
 				new TextBlock { Text = "HEADING TAPE", Classes = { "section" } },
 				new TextBlock { Text = "A wide compass strip like the game's, but bigger and always there - ground vehicles lose the game's heading. It follows your direction of travel on a moon or planet (the camera's when you stand still). Put it across the top; on the game, drag to move, Ctrl + wheel for size, Shift + wheel for width.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
+				MarkersToggle(),
 				Row("Width", width, widthText),
 				Row("Size", size, sizeText),
 				Row("Shows", span, new TextBlock { Text = "from edge to edge", VerticalAlignment = VerticalAlignment.Center, Foreground = Muted }),

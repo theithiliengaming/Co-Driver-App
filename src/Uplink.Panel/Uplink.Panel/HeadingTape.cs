@@ -18,7 +18,7 @@ public sealed record HeadingTapeSettings
 	/// <summary>Degrees shown from edge to edge.</summary>
 	public double SpanDeg { get; init; } = 120.0;
 
-	public const double BaseHeight = 64.0;
+	public const double BaseHeight = 84.0;
 	public static readonly double[] Spans = { 60, 90, 120, 180, 240 };
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "heading-tape.json");

@@ -41,6 +41,9 @@ public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, I
 	/// <summary>No heading yet: drawn with north up.</summary>
 	public bool NorthUp { get; init; }
 
+	/// <summary>Nav to: a straight line from you to this (km right and ahead), with its name, distance and colour.</summary>
+	public (double Right, double Ahead, string Name, double Km, string Colour)? NavTo { get; init; }
+
 	/// <summary>Routes drawn underneath to compare (grey, faded): each route's points in order, and its opacity.</summary>
 	public IReadOnlyList<(IReadOnlyList<NavMapMark> Points, double Opacity)> Underlay { get; init; } = Array.Empty<(IReadOnlyList<NavMapMark>, double)>();
 
@@ -321,6 +324,26 @@ public sealed class NavMapWindow : Window
 			{
 				AddLabel(m.Name, x + size / 2.0 + 4.0, y - 9.0, m.IsNext ? Orange : Label, icon.Opacity);
 			}
+		}
+
+		// Nav to: a straight dashed line to the chosen point or party member, and its distance.
+		if (frame.NavTo is { } nt)
+		{
+			(double tx, double ty) = Px(nt.Right, nt.Ahead);
+			IBrush ink = Brush(nt.Colour, 255);
+			bool on = Inside(tx, ty);
+			double ex = tx, ey = ty;
+			if (!on)
+			{
+				double dx = tx - cx, dy = ty - cy;
+				// From the racer towards it, up to the rim.
+				double lo = 0, hi = 1;
+				for (int i = 0; i < 24; i++) { double mid = (lo + hi) / 2; if (Inside(cx + dx * mid, cy + dy * mid)) lo = mid; else hi = mid; }
+				ex = cx + dx * lo; ey = cy + dy * lo;
+			}
+			_canvas.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = new Point(cx, cy), EndPoint = new Point(ex, ey), Stroke = ink, StrokeThickness = 3.0, StrokeDashArray = new AvaloniaList<double> { 2, 2 }, StrokeLineCap = PenLineCap.Round });
+			_canvas.Children.Add(Shape(new Ellipse { Width = 18, Height = 18, Stroke = ink, StrokeThickness = 3, Fill = on ? Brush(nt.Colour, 90) : Back }, ex - 9, ey - 9));
+			AddLabel("→ " + nt.Name + "  " + RouteFormat.ShortDistance(nt.Km), Math.Clamp(ex + 12, 6, s - 170), Math.Clamp(ey - 9, 6, s - 24), ink, 1.0);
 		}
 
 		// The racer: an arrow pointing up (the heading), the same size at every zoom.

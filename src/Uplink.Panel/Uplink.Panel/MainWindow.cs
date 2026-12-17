@@ -386,6 +386,61 @@ public class MainWindow : Window
 	private Views.RallyCardsWindow? _rallyCards;
 	private Views.TripMeterWindow? _tripMeter;
 	private Views.HeadingTapeWindow? _headingTape;
+	private readonly System.Collections.Generic.Dictionary<string, Views.PanelGearWindow> _gears = new();
+
+	/// <summary>
+	/// A gear on each panel's top-right corner while you're out of the game (Alt+Tab): it opens that panel's settings.
+	/// Hidden while you play, so it never covers anything in the game.
+	/// </summary>
+	private void SyncGears(ShellViewModel shell)
+	{
+		var wanted = new System.Collections.Generic.HashSet<string>();
+		GameWindowState game = shell.GameRect;
+		if (IsVisible && game.Found && !shell.GameForeground && OverlayExtras.Current.PanelGears)
+		{
+			var screen = Screens.Primary?.Bounds is { } sb ? ((double)sb.Width, (double)sb.Height) : (1920.0, 1080.0);
+			foreach (OverlayPanel p in OverlayPanels.All(shell, screen))
+			{
+				if (!p.Placeable || !p.GetShown() || shell.Core.PanelBlockedBy(p.Id) != null) continue;
+				OverlayRect r = p.GetRect();
+				if (r.W < 30 || r.H < 20) continue;
+				wanted.Add(p.Id);
+				if (!_gears.TryGetValue(p.Id, out var gear))
+				{
+					gear = new Views.PanelGearWindow(p.Id, p.Name);
+					_gears[p.Id] = gear;
+				}
+				var at = new PixelPoint((int)Math.Round(game.X + r.X + r.W - 30), (int)Math.Round(game.Y + r.Y + 4));
+				if (gear.Position != at) gear.Position = at;
+				if (!gear.IsVisible) gear.Show();
+			}
+		}
+		foreach (var (id, gear) in _gears)
+			if (!wanted.Contains(id) && gear.IsVisible) gear.Hide();
+	}
+
+	/// <summary>The route's points at their bearing from you (the next one marked), and the Nav to target.</summary>
+	private static System.Collections.Generic.IReadOnlyList<Views.TapeMark> TapeMarks(ShellViewModel shell)
+	{
+		var list = new System.Collections.Generic.List<Views.TapeMark>();
+		if (shell.Nav.HereLocal is not Vec3 here) return list;
+		static Avalonia.Media.Color C(string hex) { (byte r, byte g, byte b) = RouteColours.Rgb(hex); return Avalonia.Media.Color.FromRgb(r, g, b); }
+		if (OverlayExtras.Current.HeadingMarkers)
+		{
+			string? next = shell.Nav.RouteNext?.Target.Point.Id;
+			foreach (NavTargetViewModel t in shell.Nav.Targets)
+			{
+				if (t.Route == null || t.Point.Frame != NavFrame.Local || !string.Equals(t.Point.Container, shell.Nav.HereContainer, StringComparison.OrdinalIgnoreCase)) continue;
+				var p = new Vec3(t.Point.X, t.Point.Y, t.Point.Z);
+				if (Vec.Distance(here, p) < 0.005) continue;
+				bool isNext = t.Point.Id == next;
+				list.Add(new Views.TapeMark(NavMapProjection.BearingDeg(here, p), t.Route.Icon, C(t.Route.Colour), isNext, isNext ? t.Point.Name + "  " + RouteFormat.ShortDistance(Vec.Distance(here, p)) : ""));
+			}
+		}
+		if (shell.ResolveNavTo() is { } nav && Vec.Distance(here, nav.At) > 0.005)
+			list.Add(new Views.TapeMark(NavMapProjection.BearingDeg(here, nav.At), "flag", C(nav.Colour), true, "→ " + nav.Name + "  " + RouteFormat.ShortDistance(Vec.Distance(here, nav.At))));
+		return list;
+	}
 
 	/// <summary>The heading tape (Panels / HUD ▸ Heading tape): your compass heading on a moon or planet.</summary>
 	private void SyncHeadingTape(ShellViewModel shell)
@@ -400,6 +455,7 @@ public class MainWindow : Window
 			}
 			if (!_headingTape.IsVisible) _headingTape.Show();
 			_headingTape.SetHeading(shell.Nav.MapHeadingDeg);
+			_headingTape.SetMarkers(TapeMarks(shell));
 		}
 		else if (_headingTape is { IsVisible: true }) _headingTape.Hide();
 	}
@@ -449,6 +505,7 @@ public class MainWindow : Window
 			SyncRallyCards(sh);
 			SyncTripMeter(sh);
 			SyncHeadingTape(sh);
+			SyncGears(sh);
 			SyncGroupPanels(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
@@ -525,6 +582,7 @@ public class MainWindow : Window
 		{
 			// The event switches this panel off (transponder events: only the race panel, Rally Cards, trip meter and heading tape by default).
 			_navMap?.Hide();
+			_navToBar?.Hide();
 			return;
 		}
 		NavMapSettings settings = shell.Routes.NavMap;
@@ -533,9 +591,16 @@ public class MainWindow : Window
 		if (!settings.Shown || !game.Found)
 		{
 			_navMap?.Hide();
+			_navToBar?.Hide();
 			return;
 		}
 		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn, shell.NavigationMap, shell.Routes);
+		if (shell.ResolveNavTo() is { } navTo && shell.Nav.HereLocal is Vec3 me)
+		{
+			(double east, double north) = NavMapProjection.Project(me, navTo.At);
+			(double right, double ahead) = NavMapProjection.HeadingUp(east, north, frame.HeadingDeg);
+			frame = frame with { NavTo = (right, ahead, navTo.Name, Vec.Distance(me, navTo.At), navTo.Colour) };
+		}
 		if (_navMap == null)
 		{
 			_navMap = new NavMapWindow();
@@ -555,6 +620,25 @@ public class MainWindow : Window
 			_navMap.Show(this);
 		}
 		_navMap.Draw(frame);
+		SyncNavToBar(shell);
+	}
+
+	private Views.NavToBarWindow? _navToBar;
+
+	/// <summary>The Nav to bar just above the Nav Map, when switched on.</summary>
+	private void SyncNavToBar(ShellViewModel shell)
+	{
+		if (!OverlayExtras.Current.NavToBar || _navMap is not { IsVisible: true } map)
+		{
+			if (_navToBar is { IsVisible: true }) _navToBar.Hide();
+			return;
+		}
+		_navToBar ??= new Views.NavToBarWindow(shell);
+		double w = Math.Max(200, map.Width);
+		if (Math.Abs(_navToBar.Width - w) > 0.5) _navToBar.Width = w;
+		var at = new PixelPoint(map.Position.X, map.Position.Y - 38);
+		if (_navToBar.Position != at) _navToBar.Position = at;
+		if (!_navToBar.IsVisible) _navToBar.Show();
 	}
 
 	/// <summary>

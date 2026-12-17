@@ -411,13 +411,16 @@ public sealed class RouteMapView : UserControl
 
 		private static Vec3 V(RoutePoint p) => new Vec3(p.X, p.Y, p.Z);
 
-		public void Fit()
+		public void Fit() => Fit(redraw: true);
+
+		/// <param name="redraw">False while drawing: asking for a redraw inside a redraw crashes Avalonia.</param>
+		private void Fit(bool redraw)
 		{
 			var pts = AllPoints().Select(V).ToList();
 			if (pts.Count == 0)
 			{
 				if (_owner.Vm.Latest() is { Local: { } here }) { _centre = here; _k = 60; }
-				InvalidateVisual();
+				if (redraw) InvalidateVisual();
 				return;
 			}
 			double sx = pts.Average(p => p.X), sy = pts.Average(p => p.Y), sz = pts.Average(p => p.Z);
@@ -432,7 +435,7 @@ public sealed class RouteMapView : UserControl
 			}
 			double size = Math.Max(200, Math.Min(Bounds.Width, Bounds.Height));
 			_k = Math.Clamp(size * 0.45 / span, 0.5, 20000);
-			InvalidateVisual();
+			if (redraw) InvalidateVisual();
 		}
 
 		public void CentreOnMe()
@@ -451,7 +454,7 @@ public sealed class RouteMapView : UserControl
 		{
 			double w = Bounds.Width, h = Bounds.Height;
 			ctx.FillRectangle(Ground, new Rect(0, 0, w, h));
-			if (_centre == null) Fit();
+			if (_centre == null) Fit(redraw: false);
 			if (_centre == null)
 			{
 				Text(ctx, "No points yet. Add a layer (a route with points), or mark a first point in the game.", 16, h / 2 - 8, 13, Label);

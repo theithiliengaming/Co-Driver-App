@@ -50,6 +50,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   bar, Nav Map, race panel, trip meter, heading tape, party and team status; Rally Cards keeps its own switch). Unticked
   panels switch off on every driver's screen from the ready check until the event is over, and the panel list says why.
   Transponder events start with only the race panel, trip meter and heading tape.
+- **⚙ on every panel:** Alt+Tab out of the game and each panel shows a gear; it opens just that panel's settings (the
+  same controls as in Panels / HUD, so a change in one shows in the other). Switch the gears off in Panels / HUD.
+- **Nav to:** pick any point of your route, or a party member on your moon or planet, and the Nav Map draws a straight
+  line to it with the distance (the heading tape shows it too). Turn on the **Nav to bar** to pick from just above the
+  Nav Map; the same pick is in Panels / HUD ▸ Nav to.
+- **Route points on the heading tape:** the route's points sit on the tape at their bearing; the next one is ringed
+  with its name and distance, or shown as an arrow at the edge when it's behind you.
 - **Trip meter** (new panel): Trip A and Trip B count the distance you drive, like a rally car's trip computer. Reset
   each to 0 from Panels / HUD ▸ Trip meter, with its own keys, or right-click it on the game. It shows no route or race
   data, so transponder events allow it by default.
