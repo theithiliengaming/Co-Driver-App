@@ -176,8 +176,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   panel.
 
 ### Updating
-- **Apps only:** Settings ▸ Updates ▸ Update now. The server doesn't need upgrading for this one (but upgrading it with
-  the attached kit does no harm).
+- **Server first:** upgrade it with the Uplink-kit.zip attached to this release (`sudo bash Uplink-kit/deploy/install.sh`).
+  Heats, the clock start and end, FINISH buttons, run video links, team entries closing, Edit team and Disband party
+  all need the new server. No new settings in `/etc/uplink-core.env`; events, teams and results are kept.
+- **Then the apps:** Settings ▸ Updates ▸ Update now. Settings, routes, runs, decks and saved keys are kept.
+  Drivers still on v1.1.1 can race on the new server, but won't see the new event features.
 
 ## v1.1.1
 
