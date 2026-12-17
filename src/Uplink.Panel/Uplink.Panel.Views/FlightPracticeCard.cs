@@ -132,6 +132,13 @@ public sealed class FlightPracticeCard : UserControl
 	private void Paint()
 	{
 		FlightPracticeRun run = _shell.Flight;
+		// The picker follows the course that's armed (from here, the restart key, or a preview).
+		if (run.Course is { } armed && Selected()?.Course.Name != armed.Name)
+		{
+			ComboBoxItem? match = _courses.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ValueTuple<string, FlightCourse> t && t.Item2.Name == armed.Name);
+			if (match == null && FlightCourseStore.All().Any(c => c.Course.Name == armed.Name)) { Fill(); match = _courses.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ValueTuple<string, FlightCourse> t && t.Item2.Name == armed.Name); }
+			if (match != null) { _filling = true; _courses.SelectedItem = match; _filling = false; ShowBest(); }
+		}
 		DateTime now = DateTime.UtcNow;
 		FlightHudView v = FlightHudModel.Build(_shell, now);
 		_clock.Text = v.Clock;

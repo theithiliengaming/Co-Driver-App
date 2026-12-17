@@ -193,7 +193,7 @@ public sealed class AppShell : UserControl
 			FlightHudSettings.Set(FlightHudSettings.Current with { Shown = true });
 			if (!HeadingTapeSettings.Current.Shown) HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Shown = true });
 		}
-		foreach (string id in new[] { "race", "hud" })
+		foreach (string id in new[] { "race", "hud", "home" })
 		{
 			if (!_pages.Remove(id)) continue;
 			_tabs.Remove(id);
@@ -484,7 +484,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = RaceModesPage.Build(_shell, _desk);
 		_tabs["race"] = strip;
 		strip.Select(RaceModesPage.TabOf(_shell.CurrentMode));
-		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one Co-Driver runs.", strip, scroll: false);
+		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one " + AppFlavour.Name + " runs.", strip, scroll: false);
 	}
 
 	private Control HudPage()
@@ -565,7 +565,9 @@ public sealed class AppShell : UserControl
 		all.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Start();
 		all.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Stop();
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status.", scroller, scroll: false, headerRight: configure);
+		return Page("Panels / HUD", AppFlavour.IsPilot
+			? "What Co-Pilot draws over the game: the Flight HUD and heading tape first, then the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status."
+			: "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, heading tape, Flight HUD, and party and team status.", scroller, scroll: false, headerRight: configure);
 	}
 
 	/// <summary>One panel's settings on their own (the gear on the panel over the game): the same controls as Panels / HUD.</summary>

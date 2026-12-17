@@ -963,7 +963,7 @@ public static class RoutesPreview
 		shell.ArmFlight(course, path);
 		for (int i = 0; i <= upTo; i++) { var p = At(pts[i].E, pts[i].N, Up(i, true)); run.Feed(p, course.Container, null, t1.AddMilliseconds(i * 480)); }
 		AppNavigator.Go("race", "practice");
-		var hud = new FlightHudWindow { WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(980, 620) };
+		var hud = new FlightHudWindow { WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(560, 520) };
 		DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
 		tick.Tick += (object? _, EventArgs _) => hud.Display(FlightHudModel.Build(run, DateTime.UtcNow, 245, Up(upTo, true)));
 		tick.Start();

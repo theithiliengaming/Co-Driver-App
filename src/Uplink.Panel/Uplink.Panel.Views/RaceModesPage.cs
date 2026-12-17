@@ -106,7 +106,7 @@ public static class RaceModesPage
 			bool current = shell.CurrentMode == mode || (mode == PanelMode.Lobby && shell.Settings.Mode == PanelMode.Lobby);
 			useIt.IsVisible = !current;
 			big.IsVisible = current;
-			state.Text = current ? "✓ Co-Driver is racing this mode" : "Co-Driver is racing " + PanelModes.Name(shell.CurrentMode) + " now - this tab only shows what " + PanelModes.Name(mode) + " offers";
+			state.Text = current ? $"✓ {AppFlavour.Name} is racing this mode" : AppFlavour.Name + " is racing " + PanelModes.Name(shell.CurrentMode) + " now - this tab only shows what " + PanelModes.Name(mode) + " offers";
 			state.Foreground = current ? Good : Muted;
 			if (current)
 			{
