@@ -146,6 +146,14 @@ public static class RouteSettingsPanels
 		panel.Children.Add(Line("Padding sideways", padX, Unit("px in from that side (centre: + right, − left)")));
 		panel.Children.Add(Line("Padding up / down", padY, Unit("px in from the top or bottom (middle: + down, − up)")));
 		panel.Children.Add(Line("Size", size, Unit("px wide and high (160-1200)")));
+		Slider opacity = new Slider { Minimum = 20, Maximum = 100, Value = m.Opacity * 100, Width = 200.0, VerticalAlignment = VerticalAlignment.Center };
+		TextBlock opacityText = Unit($"{m.Opacity * 100:0}%");
+		opacity.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) =>
+		{
+			opacityText.Text = $"{e.NewValue:0}%";
+			Save((NavMapSettings x) => x with { Opacity = Math.Round(e.NewValue / 100.0, 2) });
+		};
+		panel.Children.Add(Line("Opacity", opacity, opacityText));
 
 		ComboBox range = new ComboBox { MinWidth = 120.0 };
 		foreach (double r in NavMapSettings.Ranges) range.Items.Add(new ComboBoxItem { Content = r.ToString("0.#", C) + " km" });

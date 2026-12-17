@@ -646,6 +646,7 @@ public sealed class RouteStore
 			RangeKm = N("rangeKm", d.RangeKm),
 			AutoZoom = B("autoZoom", d.AutoZoom),
 			TrackPoints = B("trackPoints", d.TrackPoints),
+			Opacity = N("opacity", d.Opacity),
 			ZoomInKey = Key("zoomInKey"),
 			ZoomOutKey = Key("zoomOutKey")
 		}.Clamped();
@@ -709,6 +710,7 @@ public sealed class RouteStore
 				w.WriteNumber("rangeKm", m.RangeKm);
 				w.WriteBoolean("autoZoom", m.AutoZoom);
 				w.WriteBoolean("trackPoints", m.TrackPoints);
+				w.WriteNumber("opacity", m.Opacity);
 				w.WriteString("zoomInKey", m.ZoomInKey);
 				w.WriteString("zoomOutKey", m.ZoomOutKey);
 				w.WriteEndObject();

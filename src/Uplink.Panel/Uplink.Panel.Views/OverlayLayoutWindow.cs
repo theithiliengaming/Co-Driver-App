@@ -53,6 +53,8 @@ public sealed class OverlayLayoutWindow : Window
 	private readonly TextBlock _gameLine = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private (double X, double Y, double W, double H, bool Found) _game;
+	/// <summary>The debug text Co-Driver reads (game-relative): no panel may sit on it.</summary>
+	private OverlayRect? _zone;
 	private double _k = 0.4;
 	private string? _pick;
 
@@ -100,7 +102,7 @@ public sealed class OverlayLayoutWindow : Window
 		leftGrid.Children.Add(_frame);
 		TextBlock help = new TextBlock
 		{
-			Text = "Drag a panel to move it · drag its corner ◢ to size it · panels snap to each other and to the edges · panels that end up edge to edge join into one block (hover the joint and press ✂ to split) · click a panel to select it.",
+			Text = "Drag a panel to move it · drag its corner ◢ to size it · the red box is the debug text Co-Driver reads, so panels are kept off it · panels snap to each other and to the edges · panels that end up edge to edge join into one block (hover the joint and press ✂ to split) · click a panel to select it.",
 			FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap
 		};
 		Grid.SetRow(help, 2);
@@ -137,6 +139,7 @@ public sealed class OverlayLayoutWindow : Window
 	private void Load((double W, double H) screen)
 	{
 		_game = OverlayPanels.Game(_shell, screen);
+		_zone = OverlayPanels.CaptureZone(_shell, _game.W);
 		_items.Clear();
 		foreach (OverlayPanel p in OverlayPanels.All(_shell, screen).Where(p => p.Placeable))
 		{
@@ -199,6 +202,21 @@ public sealed class OverlayLayoutWindow : Window
 		{
 			_canvas.Children.Add(new Line { StartPoint = new Point(_canvas.Width * i / 3, 0), EndPoint = new Point(_canvas.Width * i / 3, _canvas.Height), Stroke = Fixed(0x22FFFFFFu), StrokeThickness = 1, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 4, 4 } });
 			_canvas.Children.Add(new Line { StartPoint = new Point(0, _canvas.Height * i / 3), EndPoint = new Point(_canvas.Width, _canvas.Height * i / 3), Stroke = Fixed(0x22FFFFFFu), StrokeThickness = 1, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 4, 4 } });
+		}
+		if (_zone is { } z)
+		{
+			Border zone = new Border
+			{
+				Width = z.W * _k, Height = z.H * _k,
+				Background = Fixed(0x33FF5F6Du),
+				BorderBrush = Fixed(0xFFFF5F6Du), BorderThickness = new Thickness(1.5),
+				Child = new TextBlock { Text = "DEBUG TEXT · keep clear", FontSize = 10.0, Foreground = Fixed(0xFFFFB3BAu), Margin = new Thickness(4.0, 2.0), TextTrimming = TextTrimming.CharacterEllipsis },
+				IsHitTestVisible = false
+			};
+			ToolTip.SetTip(zone, "Co-Driver reads your position from the game's debug text here. Panels can't go on it.");
+			Canvas.SetLeft(zone, z.X * _k);
+			Canvas.SetTop(zone, z.Y * _k);
+			_canvas.Children.Add(zone);
 		}
 		foreach (Item it in _items.Values.Where(i => i.Shown)) _canvas.Children.Add(BoxFor(it));
 		foreach (var (a, b) in _joins.ToList()) if (Joint(a, b) is { } joint) _canvas.Children.Add(joint);
@@ -315,10 +333,35 @@ public sealed class OverlayLayoutWindow : Window
 			down = false;
 			e.Pointer.Capture(null);
 			string joinedTo = SnapAndJoin(it);
+			bool pushed = KeepOffDebugText(it);
 			Draw();
+			if (pushed) { Say($"{it.Panel.Name} can't sit on the game's debug text (Co-Driver reads it), so it was moved just off it."); return; }
 			Say(joinedTo.Length > 0 ? $"{it.Panel.Name} snapped to {joinedTo} and joined it - they move together now. Hover the joint for ✂ Split."
 				: resize ? $"{it.Panel.Name}: {it.Scale * 100:0}% ({it.W:0} × {it.H:0} px)." : $"{it.Panel.Name} moved. Press Update Screen to put it there on the game.");
 		};
+	}
+
+	/// <summary>
+	/// If the dragged panel (and anything joined to it) ends up on the debug text, moves the block the shortest way off it
+	/// that stays on the screen. Returns true when it moved.
+	/// </summary>
+	private bool KeepOffDebugText(Item it)
+	{
+		if (_zone is not { } z) return false;
+		var group = GroupOf(it.Panel.Id).Select(id => _items[id]).Where(i => i.Shown).ToList();
+		if (group.Count == 0) return false;
+		double minX = group.Min(i => i.X), minY = group.Min(i => i.Y), maxX = group.Max(i => i.X + i.W), maxY = group.Max(i => i.Y + i.H);
+		if (!group.Any(i => OverlayPanels.Overlaps(new OverlayRect(i.X, i.Y, i.W, i.H), z))) return false;
+		var moves = new List<(double Dx, double Dy)>
+		{
+			(z.X - maxX, 0), (z.X + z.W - minX, 0), (0, z.Y - maxY), (0, z.Y + z.H - minY)
+		};
+		var fits = moves.Where(m => minX + m.Dx >= 0 && maxX + m.Dx <= _game.W && minY + m.Dy >= 0 && maxY + m.Dy <= _game.H)
+			.OrderBy(m => Math.Abs(m.Dx) + Math.Abs(m.Dy)).ToList();
+		if (fits.Count == 0) return false;
+		var (dx, dy) = fits[0];
+		foreach (Item i in group) { i.X += dx; i.Y += dy; }
+		return true;
 	}
 
 	/// <summary>Moves the boxes to their items' places during a drag (no full redraw).</summary>

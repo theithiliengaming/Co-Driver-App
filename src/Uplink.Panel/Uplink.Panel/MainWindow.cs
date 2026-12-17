@@ -509,6 +509,7 @@ public class MainWindow : Window
 		}
 		_navMap.SetClickThrough(shell.CurrentSettings.HudClickThrough);
 		_navMap.SetLook(settings.Size, settings.Shape);
+		if (Math.Abs(_navMap.Opacity - settings.Opacity) > 0.001) _navMap.Opacity = settings.Opacity;
 		_navMap.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, game.X, game.Y, game.Width, game.Height);
 		if (!_navMap.IsVisible)
 		{

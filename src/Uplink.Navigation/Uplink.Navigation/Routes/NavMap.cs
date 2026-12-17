@@ -51,6 +51,9 @@ public sealed record NavMapSettings
 	/// <summary>Also draw the track's own points (start, gates, landmarks), not only the route.</summary>
 	public bool TrackPoints { get; init; } = true;
 
+	/// <summary>How see-through the whole map is: 1 = solid, down to 0.2.</summary>
+	public double Opacity { get; init; } = 1.0;
+
 	public string ZoomInKey { get; init; } = "";
 
 	public string ZoomOutKey { get; init; } = "";
@@ -64,6 +67,7 @@ public sealed record NavMapSettings
 		PadX = Math.Clamp(PadX, 0, 5000),
 		PadY = Math.Clamp(PadY, 0, 5000),
 		Size = Math.Clamp(Size, 160, 1200),
+		Opacity = double.IsFinite(Opacity) ? Math.Clamp(Math.Round(Opacity, 2), 0.2, 1.0) : 1.0,
 		RangeKm = Nearest(RangeKm)
 	};
 

@@ -84,7 +84,7 @@ public sealed class OverlayPanel
 	/// <summary>Its width and height in pixels at scale 1.</summary>
 	public required Func<(double W, double H)> BaseSize { get; init; }
 	/// <summary>What it needs to show anything, or null when it has it all.</summary>
-	public required Func<string?> Problem { get; init; }
+	public required Func<string?> Problem { get; set; }
 	/// <summary>False for the full-screen marker overlay: it is on or off, but not placed.</summary>
 	public bool Placeable { get; init; } = true;
 }
@@ -358,8 +358,31 @@ public static class OverlayPanels
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
 				: (shell.Core.EventDesk?.Teams.Count ?? 0) == 0 ? "You're not in a team - make or join one under Teams & Party" : null));
 
+		// No panel may sit over the debug text Co-Driver reads: it would hide the numbers from the reader.
+		foreach (OverlayPanel p in list.Where(p => p.Placeable))
+		{
+			Func<string?> own = p.Problem;
+			OverlayPanel panel = p;
+			p.Problem = () => own() ?? (panel.GetShown() && CaptureZone(shell, game.W) is { } zone && Overlaps(panel.GetRect(), zone)
+				? "It covers the debug text Co-Driver reads - move it (Configure Screen Overlay keeps panels off it)" : null);
+		}
 		return list;
 	}
+
+	/// <summary>
+	/// Where the game's debug text (r_DisplayInfo) is read, relative to the game window, with a small margin - or null if
+	/// it hasn't been found yet. Panels must stay off it.
+	/// </summary>
+	public static OverlayRect? CaptureZone(ShellViewModel shell, double gameW)
+	{
+		var s = shell.CurrentSettings;
+		if (s.CaptureWidth <= 0 || s.CaptureHeight <= 0) return null;
+		const double margin = 8.0;
+		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, s.CaptureHeight + 2 * margin);
+	}
+
+	public static bool Overlaps(OverlayRect a, OverlayRect b) =>
+		a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
 
 	private static OverlayPanel GroupPanel(ShellViewModel shell, string id, string name, string what, Func<GroupPanelPlace> get, Action<GroupPanelPlace> set,
 		(double X, double Y, double W, double H, bool Found) game, Func<string?> problem) => new()

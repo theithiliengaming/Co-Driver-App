@@ -50,6 +50,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Activity ▸ Saved runs:** every run you saved plus run files friends share with you. **Import run…** (several at
   once), **Race it in Practice**, or delete. Practice's **Import run…** puts files here too.
 
+### Panels
+- **Nav Map opacity** (Panels / HUD ▸ Nav Map), 20-100%.
+- **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
+  red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
+  list.
+
 ### Rally Cards
 - **Drag a card** in the strip to reorder the deck.
 - **Save deck** and **Show on game** in the deck bar: pick any of your decks, edit, save, and put it on the game.
