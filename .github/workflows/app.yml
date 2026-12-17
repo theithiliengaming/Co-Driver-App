@@ -92,6 +92,28 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("SHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
+      - name: Smoke test - clicking between routes (v1.1.1 crash)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
+          $dir = Split-Path $exe
+          Remove-Item (Join-Path $dir 'crash.log') -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath $exe -ArgumentList '--routes-preview','--select-route' -WorkingDirectory $dir -PassThru
+          Start-Sleep -Seconds 26
+          $p.Refresh()
+          $log = Join-Path $dir 'crash.log'
+          if (Test-Path $log) { Write-Host "--- crash.log"; Get-Content $log }
+          if ($p.HasExited) { Write-Host "Co-Driver exited while clicking between routes (code $($p.ExitCode))"; exit 1 }
+          if (Test-Path $log) { Write-Host "Clicking between routes logged a fault"; Stop-Process -Id $p.Id -Force; exit 1 }
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:RUNNER_TEMP\select.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\select.png"))
+          for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("SELSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+          Stop-Process -Id $p.Id -Force
       - name: Smoke test - My Routes window (made-up route, temp folder)
         shell: pwsh
         run: |

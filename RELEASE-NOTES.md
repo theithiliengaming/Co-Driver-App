@@ -10,6 +10,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ## v1.1.2
 
 ### Fixes
+- **Routes page:** clicking a different route in the list no longer closes Co-Driver.
+- **Crash log:** if something goes wrong in a window, Co-Driver writes it to `crash.log` beside the app and keeps running
+  where it can. Send that file with Settings ▸ Support (or in Discord) so it can be fixed.
 - **Race tabs:** routes you make or import on the Routes page now show in the Route list on Navigate, Practice and Lobby
   straight away.
 - **Configure Screen Overlay:** the Rally Cards window now moves to where you put it, and its size in the preview

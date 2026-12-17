@@ -95,18 +95,30 @@ public sealed class RoutesView : UserControl
 	/// <summary>Routes with changes not yet saved.</summary>
 	public bool HasUnsaved => _vm.Store.Unsaved.Count > 0;
 
+	/// <summary>The last Routes view made (for the CI click test).</summary>
+	internal static RoutesView? LastMade { get; private set; }
+
+	/// <summary>CI: click a route in the list, as a racer would.</summary>
+	internal void SelectForTest(int index)
+	{
+		if (index >= 0 && index < _routes.ItemCount) _routes.SelectedIndex = index;
+	}
+
 	public RoutesView(RoutesViewModel vm)
 	{
+		LastMade = this;
 		_vm = vm;
 		_selected = vm.Store.ActiveId ?? vm.Store.All.FirstOrDefault()?.Id;
 		Content = Layout();
 		_routes.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
-			if (!_building && _routes.SelectedIndex >= 0 && _routes.SelectedIndex < _routeIds.Count)
+			if (!_building && _routes.SelectedIndex >= 0 && _routes.SelectedIndex < _routeIds.Count && _routeIds[_routes.SelectedIndex] != _selected)
 			{
 				_selected = _routeIds[_routes.SelectedIndex];
 				_confirmDelete = false;
-				Redraw();
+				// Redraw after the list has finished its own selection change: rebuilding the list's items from inside
+				// its SelectionChanged handler could crash (v1.1.1).
+				Dispatcher.UIThread.Post(Redraw);
 			}
 		};
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
@@ -247,6 +259,8 @@ public sealed class RoutesView : UserControl
 		});
 	}
 
+	private string _listShape = "";
+
 	private void Redraw()
 	{
 		FlushPending();
@@ -258,20 +272,26 @@ public sealed class RoutesView : UserControl
 			{
 				_selected = all.FirstOrDefault()?.Id;
 			}
-			_routeIds.Clear();
-			_routes.Items.Clear();
-			foreach (RouteLayer layer in all)
+			string listShape = string.Join("|", all.Select(l => $"{l.Id}:{l.Name}:{l.Points.Count}:{_vm.Store.ActiveId == l.Id}:{_vm.Store.HasUnsaved(l.Id)}"));
+			if (listShape != _listShape)
 			{
-				_routeIds.Add(layer.Id);
-				bool active = _vm.Store.ActiveId == layer.Id;
-				_routes.Items.Add(new TextBlock
+				_listShape = listShape;
+				_routeIds.Clear();
+				_routes.Items.Clear();
+				foreach (RouteLayer layer in all)
 				{
-					Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count + (_vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
-					FontWeight = (active ? FontWeight.DemiBold : FontWeight.Normal),
-					TextTrimming = TextTrimming.CharacterEllipsis
-				});
+					_routeIds.Add(layer.Id);
+					bool active = _vm.Store.ActiveId == layer.Id;
+					_routes.Items.Add(new TextBlock
+					{
+						Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count + (_vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
+						FontWeight = (active ? FontWeight.DemiBold : FontWeight.Normal),
+						TextTrimming = TextTrimming.CharacterEllipsis
+					});
+				}
 			}
-			_routes.SelectedIndex = (_selected is Guid sel) ? _routeIds.IndexOf(sel) : (-1);
+			int want = (_selected is Guid sel) ? _routeIds.IndexOf(sel) : (-1);
+			if (_routes.SelectedIndex != want) _routes.SelectedIndex = want;
 			_detail.Children.Clear();
 			RouteLayer selected = (_selected is Guid s) ? _vm.Store.Find(s) : null;
 			if (selected == null)
