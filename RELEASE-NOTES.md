@@ -1,0 +1,93 @@
+# Co-Driver release notes
+
+What each release brings, newest first. **Every release updates this file before it is tagged**: add a
+`## vX.Y.Z` section at the top (the same name as the tag). When the tag is pushed, the app-windows workflow copies that
+section into the GitHub Release, with the kit install line under it. A tag with no section here gets a placeholder and
+a warning in the build log.
+
+Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
+
+## v1.1.1
+
+### Race page
+- One tab per mode: **Navigate**, **Practice**, **Lobby** and **Race**. Tabs only change what you see; **Race this mode**
+  switches Co-Driver to that mode.
+- The start button now sits on your mode's tab (Start Race is on **Practice**), not on Home.
+- **Practice:** map, finish gate and route, then the race clock, live readout and session.
+- **Navigate:** map and route, the panels on the game, and the live readout.
+
+### Party races (Race ▸ Lobby)
+- Lobby is now party racing. The host turns one of their routes into the course; everyone can add it to their own routes.
+- **Ready check**, then **I'm ready** (or Ctrl+F6), then the host starts a 10-second countdown.
+- The server times each driver through the checkpoints and the finish, shows live standings, and logs the run.
+- Drivers (and members with no role) race; co-drivers, support and spectators watch.
+- Being in a party keeps you connected in Navigate or Practice, and Co-Driver reconnects to it when it starts.
+
+### Teams & Party
+- New page in the menu: your **racer ID** (your RSI handle, with Copy), your party, your teams, and the
+  **Party status** and **Team status** panels on the game.
+- **Join the Interstellar Discord** button.
+
+### Panels / HUD
+- Every panel has an on/off switch, a ✓ or ⚠ (hover to see what it's missing), and ↻ **Refresh**.
+- **Rally Cards** has its own section: on/off, size, opacity.
+- **Configure Screen Overlay:** your screen in miniature. Drag panels to move them, drag a corner to size them; panels
+  snap together and join into one block (✂ **Split** separates them). Hide panels or add them from the library, then
+  **Apply**.
+
+### Support
+- **Settings ▸ Support:** send a request to Interstellar from inside Co-Driver. Moderators are told straight away (or when
+  they next sign in) and mark it handled; you see when it has been.
+
+### Fixes and polish
+- **Light mode:** text across the app is now dark and readable (panels on the game stay dark on purpose).
+- **Routes page** reorganised into cards: Route, Use, Add points, Route tools, Points.
+- One account per RSI name is checked by the server's tests.
+
+### Updating
+- **Server first:** upgrade it with the Uplink-kit.zip attached to this release (`sudo bash Uplink-kit/deploy/install.sh`).
+  To post support requests to a staff Discord channel, add `Core__DiscordSupportWebhookUrl=` (and optionally
+  `Core__DiscordSupportMention=`) to `/etc/uplink-core.env`, then restart the server.
+- **Then the apps:** Settings ▸ Updates ▸ Update now. Settings, routes, runs, decks and saved keys are kept.
+
+## v1.1
+
+### New look
+- New layout with a menu on the left: Home, Race, Panels/HUD, Routes, Maps, Activity, Race Control, Account, Settings.
+- Interstellar title bar, on/off switches for settings, and dropdowns for picking events.
+- Server status in the title bar, plus a new **Settings ▸ Server** page (connect, disconnect, check connection).
+- Modes renamed: **Navigate**, **Practice**, **Lobby**, **Race**.
+
+### Race Control
+- New Events board: Ping Racers, Start/Stop, Pause, End Event, line-up tools, sorting, event key.
+- **Pause:** hold the next starts, or red flag (every clock stops; racers who keep moving are warned and logged), with a 10 s countdown to continue.
+- **Penalties:** the event sets its own penalty types (e.g. 5 / 30 / 60 s), with a −/+ column for each.
+- **Verify:** check each run, then confirm it.
+- **Disconnected drivers:** drivers racing without Co-Driver are timed from voice calls; race control clicks each checkpoint.
+- **Time adjustments** after video review.
+- **Feed check (beta):** watches drivers' VDO.Ninja feeds for r_DisplayInfo.
+
+### Transponder mode
+- Self-navigated events: Co-Driver shows only STANDBY/GO and the clock, and sends no position.
+- Marshals mark each checkpoint and the finish.
+- A green / yellow / grey light per driver shows whether r_DisplayInfo is on screen; every yellow and grey is logged with how long it lasted.
+
+### Racers
+- **Status reports:** stuck, vehicle destroyed, repairing, swapping vehicle, swapping driver, back racing, retiring. Each is logged with the time and place.
+- **Rally Cards:** draw your own pace-note cards (text, pen, marker, rally icons) and flip through them in a small window over the game with hotkeys. Decks stay on your own PC. Events can allow or block them.
+
+### Teams
+- **Account ▸ Teams:** make a team and invite people with a key.
+- **Team events:** roles (and which may drive), locked roles, allowed vehicles, race classes. The captain enters the team.
+- One clock per team. Every member's location is logged; only the current driver's crossings count.
+- **I'm driving** swaps the driver, and race control can change the driver from the board too.
+
+### Fixes
+- Race Control now reconnects after a restart, whatever the racer mode. Before, it worked once and then stopped connecting.
+- Check Server Uplink now says whether port 8883 is blocked or the login was refused.
+- Status lines no longer show the server's address.
+
+### Updating
+- **Server first:** upgrade it with the Uplink-kit.zip attached to this release (`sudo bash Uplink-kit/deploy/install.sh`).
+- **Then the apps:** Settings ▸ Updates ▸ Update now.
+- Settings, routes, runs and saved keys are kept.
