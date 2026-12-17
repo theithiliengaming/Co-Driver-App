@@ -1347,7 +1347,7 @@ public class App : Application
 		style11.Add(setter17);
 		Setter setter18 = new Setter();
 		setter18.Property = TextBlock.FontSizeProperty;
-		setter18.Value = 11.0;
+		setter18.Value = 13.0;
 		style11.Add(setter18);
 		Setter setter19 = new Setter();
 		setter19.Property = TextBlock.FontWeightProperty;

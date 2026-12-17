@@ -96,7 +96,7 @@ public sealed class AppShell : UserControl
 		_desk = desk;
 		Background = PageBack;
 
-		Grid root = new Grid { RowDefinitions = new RowDefinitions("58,*,30"), ColumnDefinitions = new ColumnDefinitions("96,*") };
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("58,*,30"), ColumnDefinitions = new ColumnDefinitions("80,*") };
 		Control title = TitleBar();
 		Grid.SetColumnSpan(title, 2);
 		root.Children.Add(title);
@@ -126,12 +126,12 @@ public sealed class AppShell : UserControl
 
 		AddItem(_rail, "home", "Home", Icons.Home);
 		AddItem(_rail, "race", "Race", Icons.Race);
-		AddItem(_rail, "teams", "Teams & Party", Icons.Team);
-		AddItem(_rail, "hud", "Panels / HUD", Icons.Hud);
+		AddItem(_rail, "teams", "Teams &\nParty", Icons.Team);
+		AddItem(_rail, "hud", "Panels /\nHUD", Icons.Hud);
 		AddItem(_rail, "routes", "Routes", Icons.Routes);
 		AddItem(_rail, "maps", "Maps", Icons.Maps);
 		AddItem(_rail, "activity", "Activity", Icons.Activity);
-		AddItem(_rail, "racecontrol", "Race Control", Icons.Shield);
+		AddItem(_rail, "racecontrol", "Race\nControl", Icons.Shield);
 		AddItem(_railBottom, "account", "Account", Icons.Account);
 		AddItem(_railBottom, "settings", "Settings", Icons.Settings);
 
@@ -150,11 +150,11 @@ public sealed class AppShell : UserControl
 	{
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
 		// The Interstellar badge, CO-DRIVER and "Interstellar eSports" under it.
-		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Margin = new Thickness(14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 34.0, Height = 34.0, VerticalAlignment = VerticalAlignment.Center });
+		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9.0, Margin = new Thickness(18.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
+		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center });
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
-		words.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 22.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.2 });
-		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
+		words.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 });
+		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
 		brand.Children.Add(words);
 		TextBlock version = new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6.0, 0.0, 0.0, 9.0) };
 		brand.Children.Add(version);
@@ -187,20 +187,25 @@ public sealed class AppShell : UserControl
 		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Child = bar };
 	}
 
-	private static Avalonia.Media.Imaging.Bitmap? _logo;
+	private static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> _brand = new(StringComparer.Ordinal);
 
-	/// <summary>The Interstellar eSports badge (embedded in the app).</summary>
-	public static Avalonia.Media.Imaging.Bitmap? Logo()
+	/// <summary>An image from Brand/ embedded in the app (co-driver-logo, interstellar-rounded, discord-white, made-by-community, invite-racer).</summary>
+	public static Avalonia.Media.Imaging.Bitmap? Brand(string name)
 	{
-		if (_logo != null) return _logo;
+		if (_brand.TryGetValue(name, out var have)) return have;
+		Avalonia.Media.Imaging.Bitmap? bitmap = null;
 		try
 		{
-			using var stream = typeof(AppShell).Assembly.GetManifestResourceStream("interstellar-logo.png");
-			if (stream != null) _logo = new Avalonia.Media.Imaging.Bitmap(stream);
+			using var stream = typeof(AppShell).Assembly.GetManifestResourceStream("brand/" + name + ".png");
+			if (stream != null) bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
 		}
 		catch (Exception) { }
-		return _logo;
+		_brand[name] = bitmap;
+		return bitmap;
 	}
+
+	/// <summary>The Co-Driver logo (the app's own badge).</summary>
+	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand("co-driver-logo");
 
 	private static Button Chrome(string text, string tip, Action click)
 	{
@@ -232,12 +237,12 @@ public sealed class AppShell : UserControl
 
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label, string icon)
 	{
-		Path glyph = new Path { Data = Geometry.Parse(icon), Stroke = Muted, StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 22.0, Height = 22.0, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
-		TextBlock text = new TextBlock { Text = label, FontSize = 10.5, Foreground = Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
+		Path glyph = new Path { Data = Geometry.Parse(icon), Stroke = Muted, StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 20.0, Height = 20.0, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
+		TextBlock text = new TextBlock { Text = label, FontSize = 10.0, LineHeight = 11.5, Foreground = Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 		Border item = new Border
 		{
 			CornerRadius = new CornerRadius(RouteBarLook.Radius),
-			Padding = new Thickness(4.0, 8.0, 4.0, 7.0),
+			Padding = new Thickness(3.0, 7.0, 3.0, 6.0),
 			Background = Brushes.Transparent,
 			BorderThickness = new Thickness(3.0, 0.0, 0.0, 0.0),
 			BorderBrush = Brushes.Transparent,
@@ -394,8 +399,8 @@ public sealed class AppShell : UserControl
 			Spacing = 3.0,
 			Children =
 			{
-				new TextBlock { Text = title, FontSize = 24.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text },
-				new TextBlock { Text = description, FontSize = 12.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+				new TextBlock { Text = title.ToUpperInvariant(), FontSize = TypeScale.Title, FontWeight = FontWeight.Black, LetterSpacing = 1.0, Foreground = UiTheme.Text },
+				new TextBlock { Text = description, FontSize = TypeScale.Note, Foreground = Muted, TextWrapping = TextWrapping.Wrap, IsVisible = description.Length > 0 }
 			}
 		});
 		if (headerRight != null)
@@ -564,9 +569,10 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Support", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
+		Control about = new AboutPanel();
 		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
 		List<Border> rows = new List<Border>();
@@ -574,6 +580,7 @@ public sealed class AppShell : UserControl
 		{
 			if (i == 0) host.Content = server;
 			else if (groups[i].Name == "Support") host.Content = support;
+			else if (groups[i].Name == "About") host.Content = about;
 			else
 			{
 				view.ShowSections(groups[i].Sections);
@@ -697,6 +704,20 @@ public sealed class AppShell : UserControl
 	}
 }
 
+/// <summary>
+/// The app's type sizes, biggest first: the page title (in capitals), then its tabs, then section headings, then body
+/// text and buttons, then notes. Every page follows it, so the page title is always the largest text in view.
+/// </summary>
+public static class TypeScale
+{
+	public const double Title = 26.0;
+	public const double Tab = 15.5;
+	public const double TabCompact = 13.5;
+	public const double Section = 13.0;
+	public const double Body = 13.0;
+	public const double Note = 12.0;
+}
+
 /// <summary>A row of tabs over one content area (the Race and Activity pages); tabs can come and go with the panel's mode.</summary>
 public sealed class PageTabs : UserControl
 {
@@ -728,17 +749,19 @@ public sealed class PageTabs : UserControl
 	}
 
 	/// <summary>A thin strip (smaller tabs) with a control at its right end, e.g. Race Control's Pop out: the page needs no title above it.</summary>
-	public void MakeCompact(Control? right)
+	public void MakeCompact(Control? right, string? title = null)
 	{
 		_compact = true;
+		if (title != null)
+			_row.Children.Insert(0, new TextBlock { Text = title.ToUpperInvariant(), FontSize = TypeScale.Title - 4, FontWeight = FontWeight.Black, LetterSpacing = 1.0, Foreground = UiTheme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 14.0, 2.0) });
 		_row.Margin = new Thickness(0.0, 0.0, 0.0, 2.0);
 		_right.Content = right;
 	}
 
 	public void Add(string id, string label, Func<Control> make, Func<bool>? shown = null)
 	{
-		TextBlock text = new TextBlock { Text = label, FontSize = _compact ? 12.5 : 13.0 };
-		Border tab = new Border { Padding = _compact ? new Thickness(10.0, 4.0) : new Thickness(12.0, 6.0), BorderThickness = new Thickness(0.0, 0.0, 0.0, 2.0), BorderBrush = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = text };
+		TextBlock text = new TextBlock { Text = label, FontSize = _compact ? TypeScale.TabCompact : TypeScale.Tab };
+		Border tab = new Border { Padding = _compact ? new Thickness(10.0, 4.0) : new Thickness(14.0, 6.0), BorderThickness = new Thickness(0.0, 0.0, 0.0, 2.0), BorderBrush = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = text };
 		tab.PointerPressed += (object? _, PointerPressedEventArgs _) => Select(id);
 		_tabs.Add((id, label, make, shown, tab));
 		_row.Children.Add(tab);

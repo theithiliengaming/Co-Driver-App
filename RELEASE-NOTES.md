@@ -9,6 +9,14 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.1.1
 
+### New look
+- The new **Co-Driver logo** in the title bar, on the taskbar and on the app's icon, with more room round it.
+- A narrower menu on the left (Teams & Party, Panels / HUD and Race Control on two lines).
+- Clearer sizes: every page's title is in capitals and the largest text, then its tabs, then section headings, then
+  buttons and text.
+- **Settings ▸ About:** what Interstellar eSports is about, our mission, and what Co-Driver is for, with the Discord
+  invite.
+
 ### Race page
 - One tab per mode: **Navigate**, **Practice**, **Lobby** and **Race**. Tabs only change what you see; **Race this mode**
   switches Co-Driver to that mode.
@@ -26,7 +34,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Teams & Party
 - New page in the menu: your **racer ID** (your RSI handle, with Copy), your party, your teams, and the
   **Party status** and **Team status** panels on the game.
-- **Join the Interstellar Discord** button.
+- **Interstellar Discord** button, with the Interstellar and Discord logos.
 
 ### Panels / HUD
 - Every panel has an on/off switch, a ✓ or ⚠ (hover to see what it's missing), and ↻ **Refresh**.
@@ -37,7 +45,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ### Support
 - **Settings ▸ Support:** send a request to Interstellar from inside Co-Driver. Moderators are told straight away (or when
-  they next sign in) and mark it handled; you see when it has been.
+  they next sign in) and mark it handled; you see when it has been. The Discord ticket system in our server works too.
 
 ### Fixes and polish
 - **Light mode:** text across the app is now dark and readable (panels on the game stay dark on purpose).

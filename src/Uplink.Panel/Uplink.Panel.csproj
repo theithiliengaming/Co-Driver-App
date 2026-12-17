@@ -23,6 +23,7 @@
     <None Remove="Uplink.Cores.json" />
     <EmbeddedResource Include="Uplink.Cores.json" LogicalName="Uplink.Cores.json" />
     <EmbeddedResource Include="interstellar-logo.png" LogicalName="interstellar-logo.png" />
+    <EmbeddedResource Include="Brand/*.png" LogicalName="brand/%(Filename)%(Extension)" />
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
   <ItemGroup>

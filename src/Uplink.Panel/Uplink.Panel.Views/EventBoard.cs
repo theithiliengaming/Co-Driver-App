@@ -205,7 +205,7 @@ public sealed partial class EventDeskView
 	{
 		// Wraps on a narrow window instead of running off its edge.
 		WrapPanel head = new WrapPanel { Orientation = Orientation.Horizontal };
-		head.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 26.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
+		head.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
 		ComboBox pick = new ComboBox { Width = 300.0, Margin = new Thickness(0.0, 0.0, 10.0, 4.0), VerticalAlignment = VerticalAlignment.Center, PlaceholderText = "Select from my events" };
 		foreach (DeskEvent e in desk.Events)
 		{

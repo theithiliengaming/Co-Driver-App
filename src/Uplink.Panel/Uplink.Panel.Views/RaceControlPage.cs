@@ -68,7 +68,7 @@ public sealed class RaceControlPage : UserControl
 		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
 		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);
 		// Minimal top: no page title, just a thin tab strip with Pop out at its right end; the board starts right under it.
-		tabs.MakeCompact(pop);
+		tabs.MakeCompact(pop, "Race Control");
 		tabs.Add("events", "Events", () => _control!);
 		tabs.Add("map", "Live map", () => Titled(_control!.MapPanel));
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
