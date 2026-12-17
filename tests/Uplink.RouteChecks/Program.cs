@@ -898,6 +898,35 @@ Console.WriteLine("== v1.1.2: card icons, event panels, copy-last style");
 	try { Directory.Delete(clFolder, true); } catch { }
 }
 
+Console.WriteLine("== Route Map (v1.1.2)");
+{
+	var rmC = new Uplink.Contracts.Vec3(200, -105, 190);
+	double rmR = Math.Sqrt(200 * 200 + 105 * 105 + 190 * 190);
+	var rmBack = Uplink.Navigation.NavMapProjection.Unproject(rmC, 1.2, -0.7, rmR);
+	var (rmE, rmN) = Uplink.Navigation.NavMapProjection.Project(rmC, rmBack);
+	Check(Math.Abs(rmE - 1.2) < 1e-6 && Math.Abs(rmN + 0.7) < 1e-6, $"a spot placed on the map lands where it was clicked ({rmE:0.000000}, {rmN:0.000000})");
+	var rmUp = Uplink.Navigation.NavMapProjection.Unproject(rmC, 0, 0, rmR + 0.5);
+	Check(Math.Abs(Uplink.Navigation.Vec.Length(rmUp) - (rmR + 0.5)) < 1e-9, "the height given is kept");
+	var rmKnown = new[] { new Uplink.Contracts.Vec3(rmC.X * 1.001, rmC.Y * 1.001, rmC.Z * 1.001), new Uplink.Contracts.Vec3(rmC.X * 0.999, rmC.Y * 0.999, rmC.Z * 0.999) };
+	double? rmG = Uplink.Navigation.NavMapProjection.GuessRadius(rmC, rmKnown);
+	Check(rmG is double gr && Math.Abs(gr - rmR) < 0.01, $"a height between two points' heights is guessed ({rmG:0.000} vs {rmR:0.000})");
+	Check(Uplink.Navigation.NavMapProjection.GuessRadius(rmC, Array.Empty<Uplink.Contracts.Vec3>()) == null, "no points around: no guess");
+
+	string rmFolder = Path.Combine(Path.GetTempPath(), "cd-rm-" + Guid.NewGuid().ToString("N"));
+	var rmStore = new Uplink.Navigation.RouteStore(rmFolder);
+	var rmLayer = rmStore.Create("Map test", null, "Daymar", "OOC_Stanton_2b_Daymar");
+	rmLayer.Points.Add(new Uplink.Navigation.RoutePoint { Id = "p1", Name = "guess", X = 200, Y = -105, Z = 190, HeightGuessed = true });
+	rmStore.Save(rmLayer, out string _);
+	var rmReread = new Uplink.Navigation.RouteStore(rmFolder);
+	rmReread.Load();
+	Check(rmReread.Find(rmLayer.Id)?.Points[0].HeightGuessed == true, "a guessed height is remembered in the route file");
+	rmStore.SetRelog(rmLayer.Id, "p1");
+	Check(rmStore.Relog is { } rl && rl.Point == "p1", "a re-log waits for the mark key");
+	rmStore.ClearRelog();
+	Check(rmStore.Relog == null, "a re-log can be cancelled");
+	try { Directory.Delete(rmFolder, true); } catch { }
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)
