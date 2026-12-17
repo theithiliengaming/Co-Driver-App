@@ -505,7 +505,7 @@ public sealed class RouteMapView : UserControl
 				}
 			}
 			// You, when on this body.
-			if (_owner.Vm.Latest() is { Local: { } here } s && s.ContainerClassification == container)
+			if (_owner.Vm.Latest() is { Local: { } here } meNow && meNow.ContainerClassification == container)
 			{
 				var (x, y) = Px(here);
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), new Point(x, y), 7, 7);
