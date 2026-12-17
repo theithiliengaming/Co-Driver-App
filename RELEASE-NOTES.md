@@ -28,6 +28,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Notes save as you type (after a short pause) and show on the route bar without leaving the box; clicking elsewhere no
   longer loses what you typed.
 - **While driving** brightness settings lined up in two columns.
+- **Which route is on the game** is chosen at the top of While driving: **the route in the editor** (so you see it on
+  the game as you build it), **a route from my list**, or none. It replaces "Use as my overlay layer" and "Show this
+  layer"; While driving's settings are for that route.
+- The points list is now the **Current route editor**; **New route**, **New route from places** and **Record a route**
+  moved into **Route tools** (My Routes keeps Import).
 
 ### Panels
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in

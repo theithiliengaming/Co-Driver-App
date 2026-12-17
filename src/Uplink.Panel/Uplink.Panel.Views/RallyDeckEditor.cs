@@ -54,7 +54,7 @@ public sealed class RallyDeckEditor : UserControl
 	private readonly TextBox _name = new TextBox { Width = 220.0, Watermark = "Deck name" };
 	private readonly TextBox _for = new TextBox { Width = 220.0, Watermark = "For (track, route or event)" };
 	private readonly StackPanel _strip = new StackPanel { Spacing = 6.0 };
-	private int _dragFrom = -1;
+	private int _cardDragFrom = -1;
 	private readonly RallyCardCanvas _canvas = new RallyCardCanvas { Grid = true };
 	private readonly Canvas _overlay = new Canvas();
 	private readonly TextBlock _status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
@@ -662,7 +662,7 @@ public sealed class RallyDeckEditor : UserControl
 				Commit();
 				_card = at;
 				_selected = null;
-				_dragFrom = at;
+				_cardDragFrom = at;
 				e.Pointer.Capture(frame);
 				RallyCardsSettings.Set(RallyCardsSettings.Current with { Card = at });
 				// Selection is drawn on release (redrawing now would drop the drag).
@@ -673,8 +673,8 @@ public sealed class RallyDeckEditor : UserControl
 			frame.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
 			{
 				e.Pointer.Capture(null);
-				int from = _dragFrom;
-				_dragFrom = -1;
+				int from = _cardDragFrom;
+				_cardDragFrom = -1;
 				double y = e.GetPosition(_strip).Y;
 				int to = from;
 				for (int k = 0; k < _strip.Children.Count; k++)

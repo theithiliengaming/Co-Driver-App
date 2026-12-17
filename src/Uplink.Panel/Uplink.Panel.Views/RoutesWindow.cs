@@ -156,50 +156,21 @@ public sealed class RoutesView : UserControl
 		_routes.MinHeight = 200.0;
 		_routes.MaxHeight = 300.0;
 		mine.Children.Add(_routes);
-		Grid buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*") };
-		Button newRoute = MakeButton("New route", (object? _, RoutedEventArgs _) =>
-		{
-			RouteLayer layer = _vm.NewRoute();
-			_selected = layer.Id;
-			Say("'" + layer.Name + "' made - drive to a spot and press the mark key, or Mark here now.");
-			Redraw();
-		});
-		newRoute.HorizontalAlignment = HorizontalAlignment.Stretch;
-		buttons.Children.Add(newRoute);
 		Button import = MakeButton("Import…", (object? _, RoutedEventArgs _) =>
 		{
 			_ = ImportAsync();
 		});
 		import.HorizontalAlignment = HorizontalAlignment.Stretch;
-		Grid.SetColumn(import, 2);
-		buttons.Children.Add(import);
-		mine.Children.Add(buttons);
-		Button fromPlaces = MakeButton("New route from places…", (object? _, RoutedEventArgs _) =>
-		{
-			OpenFromPlaces(null);
-		});
-		fromPlaces.HorizontalAlignment = HorizontalAlignment.Stretch;
-		ToolTip.SetTip(fromPlaces, "Make a route from your saved places, or from a places file (PathFinder's nav-points.json): pick the track, tick the places, set their order.");
-		mine.Children.Add(fromPlaces);
-		Button record = MakeButton("Record a route…", (object? _, RoutedEventArgs _) =>
-		{
-			new RouteRecorderWindow(_vm, (RouteLayer made) =>
-			{
-				_selected = made.Id;
-				Say("'" + made.Name + "' recorded - " + made.Points.Count + " points. Set icons, colours and notes below.");
-				Redraw();
-			}).Show(Host!);
-		});
-		record.HorizontalAlignment = HorizontalAlignment.Stretch;
-		ToolTip.SetTip(record, "Fly the route and let Co-Driver keep a point every N metres or seconds, plus wherever you press the mark key.");
-		mine.Children.Add(record);
+		mine.Children.Add(import);
+		mine.Children.Add(Hint("Pick a route to open it in the editor on the right. New route, routes from places and recording are under Route tools."));
 		Border mineCard = RouteBarLook.Panel();
 		mineCard.Child = mine;
 		left.Children.Add(mineCard);
 		left.Children.Add(_status);
 		StackPanel driving = new StackPanel { Spacing = 8.0 };
 		driving.Children.Add(Heading("WHILE DRIVING"));
-		driving.Children.Add(Hint("Bright points stand out; the rest of the route is drawn fainter. Marker brightness:"));
+		driving.Children.Add(OverlayChoice());
+		driving.Children.Add(Hint("Everything below is for the route on the game (the overlay). Bright points stand out; the rest of the route is drawn fainter. Marker brightness:"));
 		driving.Children.Add(RouteSettingsPanels.Brightness(_vm.Store));
 		CheckBox shortLabels = new CheckBox
 		{
@@ -232,6 +203,133 @@ public sealed class RoutesView : UserControl
 		Grid.SetColumn(right, 1);
 		grid.Children.Add(right);
 		return grid;
+	}
+
+	// ───────────────────────── making routes (Route tools)
+
+	private Button NewRouteButton() => MakeButton("New route", (object? _, RoutedEventArgs _) =>
+	{
+		RouteLayer layer = _vm.NewRoute();
+		_selected = layer.Id;
+		Say("'" + layer.Name + "' made - drive to a spot and press the mark key, or Mark here now.");
+		Redraw();
+	});
+
+	private Button FromPlacesButton()
+	{
+		Button b = MakeButton("New route from places…", (object? _, RoutedEventArgs _) => OpenFromPlaces(null));
+		ToolTip.SetTip(b, "Make a route from your saved places, or from a places file (PathFinder's nav-points.json): pick the track, tick the places, set their order.");
+		return b;
+	}
+
+	private Button RecordButton()
+	{
+		Button b = MakeButton("Record a route…", (object? _, RoutedEventArgs _) =>
+		{
+			new RouteRecorderWindow(_vm, (RouteLayer made) =>
+			{
+				_selected = made.Id;
+				Say("'" + made.Name + "' recorded - " + made.Points.Count + " points. Set icons, colours and notes below.");
+				Redraw();
+			}).Show(Host!);
+		});
+		ToolTip.SetTip(b, "Fly the route and let Co-Driver keep a point every N metres or seconds, plus wherever you press the mark key.");
+		return b;
+	}
+
+	// ───────────────────────── which route is on the game
+
+	private static string OverlayFile => Path.Combine(AppContext.BaseDirectory, "routes-overlay.json");
+
+	/// <summary>True: the route on the game is the one open in the editor (it follows what you pick). False: a route chosen from the list.</summary>
+	private bool _overlayFollowsEditor = ReadFollows();
+
+	private static bool ReadFollows()
+	{
+		try { return File.Exists(OverlayFile) && File.ReadAllText(OverlayFile).Contains("\"editor\""); }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+	}
+
+	private static void WriteFollows(bool follows)
+	{
+		try { File.WriteAllText(OverlayFile, follows ? "{ \"overlay\": \"editor\" }" : "{ \"overlay\": \"list\" }"); }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+	}
+
+	private readonly RadioButton _overlayEditor = new RadioButton { GroupName = "overlay", Content = "Overlay the route in the editor" };
+	private readonly RadioButton _overlayList = new RadioButton { GroupName = "overlay", Content = "Overlay a route from my list" };
+	private readonly RadioButton _overlayNone = new RadioButton { GroupName = "overlay", Content = "No route on the game" };
+	private readonly ComboBox _overlayPick = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a route" };
+	private readonly TextBlock _overlayNow = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+	private bool _overlayFilling;
+
+	/// <summary>Which route is drawn on the game: the one you're editing (so you see it as you build it), one from your list, or none.</summary>
+	private Control OverlayChoice()
+	{
+		_overlayEditor.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			if (_overlayFilling || _overlayEditor.IsChecked != true) return;
+			_overlayFollowsEditor = true;
+			WriteFollows(true);
+			if (_selected is Guid id) MakeOverlay(id);
+		};
+		_overlayList.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			if (_overlayFilling || _overlayList.IsChecked != true) return;
+			_overlayFollowsEditor = false;
+			WriteFollows(false);
+			if ((_overlayPick.SelectedItem as ComboBoxItem)?.Tag is Guid id) MakeOverlay(id);
+		};
+		_overlayNone.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			if (_overlayFilling || _overlayNone.IsChecked != true) return;
+			_overlayFollowsEditor = false;
+			WriteFollows(false);
+			_vm.Store.SetActive(null);
+		};
+		_overlayPick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_overlayFilling || (_overlayPick.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
+			_overlayFilling = true;
+			_overlayList.IsChecked = true;
+			_overlayFilling = false;
+			_overlayFollowsEditor = false;
+			WriteFollows(false);
+			MakeOverlay(id);
+		};
+		return new StackPanel { Spacing = 4.0, Children = { _overlayEditor, _overlayList, _overlayPick, _overlayNone, _overlayNow } };
+	}
+
+	private void MakeOverlay(Guid id)
+	{
+		if (_vm.Store.Find(id) is not { } layer) return;
+		if (!layer.Shown)
+		{
+			layer.Shown = true;
+			Quietly(() => _vm.Save(layer));
+		}
+		if (_vm.Store.ActiveId != id) _vm.Store.SetActive(id);
+	}
+
+	private void FillOverlay()
+	{
+		_overlayFilling = true;
+		try
+		{
+			var all = _vm.Store.All;
+			Guid? active = _vm.Store.ActiveId;
+			_overlayPick.Items.Clear();
+			foreach (RouteLayer l in all) _overlayPick.Items.Add(new ComboBoxItem { Content = l.Name + "  ·  " + l.Points.Count, Tag = l.Id });
+			_overlayPick.SelectedIndex = active is Guid a ? all.ToList().FindIndex(l => l.Id == a) : -1;
+			_overlayEditor.IsChecked = _overlayFollowsEditor;
+			_overlayList.IsChecked = !_overlayFollowsEditor && active != null;
+			_overlayNone.IsChecked = !_overlayFollowsEditor && active == null;
+			_overlayPick.IsEnabled = !_overlayFollowsEditor;
+			RouteLayer? on = active is Guid g ? _vm.Store.Find(g) : null;
+			_overlayNow.Text = on == null ? "Nothing on the game." : "On the game now: " + on.Name + (on.Id == _selected ? " (in the editor)" : "");
+			_overlayNow.Foreground = on == null ? WarnBrush : DimBrush;
+		}
+		finally { _overlayFilling = false; }
 	}
 
 	/// <summary>Merge: pick other routes to follow this one, name the new route, and it opens here to reorder and edit.</summary>
@@ -308,7 +406,7 @@ public sealed class RoutesView : UserControl
 	private void RedrawList()
 	{
 		_building = true;
-		try { FillList(_vm.Store.All); }
+		try { FillList(_vm.Store.All); FillOverlay(); }
 		finally { _building = false; }
 	}
 
@@ -350,12 +448,19 @@ public sealed class RoutesView : UserControl
 				_selected = all.FirstOrDefault()?.Id;
 			}
 			FillList(all);
+			// "Overlay the route in the editor": the route on the game follows what's open here.
+			if (_overlayFollowsEditor && _selected is Guid follow && _vm.Store.ActiveId != follow) MakeOverlay(follow);
+			FillOverlay();
 			_detail.Children.Clear();
 			RouteLayer selected = (_selected is Guid s) ? _vm.Store.Find(s) : null;
 			if (selected == null)
 			{
 				_detail.Children.Add(Heading("NO ROUTE YET"));
 				_detail.Children.Add(Hint("Pick the map under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and colour, reordered, hidden or deleted here."));
+				StackPanel startBox = Card("ROUTE TOOLS");
+				WrapPanel makers = new WrapPanel { Orientation = Orientation.Horizontal };
+				foreach (Control c in new Control[] { NewRouteButton(), FromPlacesButton(), RecordButton() }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); makers.Children.Add(c); }
+				startBox.Children.Add(makers);
 			}
 			else
 			{
@@ -416,15 +521,7 @@ public sealed class RoutesView : UserControl
 			});
 		}
 		StackPanel switches = new StackPanel { Spacing = 6.0 };
-		switches.Children.Add(Toggle("Use as my overlay layer", active, (bool on) =>
-		{
-			_vm.Store.SetActive(on ? new Guid?(layer.Id) : null);
-		}));
-		switches.Children.Add(Toggle("Show this layer", layer.Shown, (bool on) =>
-		{
-			layer.Shown = on;
-			_vm.Save(layer);
-		}));
+		switches.Children.Add(Hint(active ? "This route is on the game (While driving ▸ overlay)." : "Not on the game - choose it under While driving ▸ overlay, or pick \"Overlay the route in the editor\"."));
 		CheckBox obstacles = Toggle("Obstacles are waypoints", layer.ObstaclesAreWaypoints, (bool on) =>
 		{
 			layer.ObstaclesAreWaypoints = on;
@@ -470,6 +567,9 @@ public sealed class RoutesView : UserControl
 		ToolTip.SetTip(addSpot, "Adds where that party member is right now to this route (named after them unless you typed a name). They must be in your party, on the same moon or planet, with Party markers on.");
 		actions.Children.Add(who);
 		actions.Children.Add(addSpot);
+		tools.Children.Add(NewRouteButton());
+		tools.Children.Add(FromPlacesButton());
+		tools.Children.Add(RecordButton());
 		tools.Children.Add(MakeButton("Show all", (object? _, RoutedEventArgs _) =>
 		{
 			SetAllShown(layer, shown: true);
@@ -518,7 +618,7 @@ public sealed class RoutesView : UserControl
 		addBox.Children.Add(actions);
 		addBox.Children.Add(Hint("The mark key adds your position to the route in use; Mark here now does it from here. New points go where \"Insert\" says."));
 		toolsBox.Children.Add(tools);
-		StackPanel pointsBox = Card("POINTS · " + layer.Points.Count);
+		StackPanel pointsBox = Card("CURRENT ROUTE EDITOR · " + layer.Points.Count + " POINT" + (layer.Points.Count == 1 ? "" : "S"));
 		if (layer.Points.Count == 0)
 		{
 			pointsBox.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
