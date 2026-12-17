@@ -43,18 +43,16 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Panels
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
   every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
+- **Nav Map opacity** (Panels / HUD ▸ Nav Map), 20-100%.
+- **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
+  red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
+  list.
 
 ### Saved runs
 - **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
   times decide it - a quick way to test which route is faster.
 - **Activity ▸ Saved runs:** every run you saved plus run files friends share with you. **Import run…** (several at
   once), **Race it in Practice**, or delete. Practice's **Import run…** puts files here too.
-
-### Panels
-- **Nav Map opacity** (Panels / HUD ▸ Nav Map), 20-100%.
-- **Panels stay off the debug text:** Configure Screen Overlay shows the game's debug text (what Co-Driver reads) as a
-  red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
-  list.
 
 ### Rally Cards
 - **Drag a card** in the strip to reorder the deck.
