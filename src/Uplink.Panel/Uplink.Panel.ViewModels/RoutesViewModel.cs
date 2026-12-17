@@ -193,6 +193,57 @@ public sealed class RoutesViewModel
 		return (made, $"'{made.Name}' made from {1 + others.Count} routes: {added} points" + (skipped > 0 ? $" ({skipped} on another moon or planet, or over {RouteLayer.MaxPoints}, left out)" : "") + ". Reorder and edit them below.");
 	}
 
+	/// <summary>
+	/// Copies the picked points of another route onto the end of this one (in the other route's order). Ties between
+	/// copied points come along; ties to points left behind are dropped. Points on another moon or planet are skipped.
+	/// </summary>
+	public string CopyPoints(RouteLayer into, RouteLayer from, IReadOnlyList<RoutePoint> picked)
+	{
+		if (into.Container.Length > 0 && from.Container.Length > 0 && !string.Equals(into.Container, from.Container, StringComparison.Ordinal))
+			return $"'{from.Name}' is on another moon or planet - nothing copied";
+		if (into.Container.Length == 0) into.Container = from.Container;
+		Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.Ordinal);
+		List<RoutePoint> copies = new List<RoutePoint>();
+		int skipped = 0;
+		HashSet<string> wanted = new HashSet<string>(picked.Select(p => p.Id), StringComparer.Ordinal);
+		foreach (RoutePoint p in from.Points.Where(p => wanted.Contains(p.Id)))
+		{
+			if (into.Points.Count >= RouteLayer.MaxPoints) { skipped++; continue; }
+			RoutePoint c = p.Clone();
+			c.Id = into.NewPointId();
+			ids[p.Id] = c.Id;
+			copies.Add(c);
+			into.Points.Add(c);
+		}
+		foreach (RoutePoint c in copies)
+		{
+			c.TieFrom = ids.GetValueOrDefault(c.TieFrom, "");
+			c.TieTo = ids.GetValueOrDefault(c.TieTo, "");
+		}
+		Save(into);
+		return $"copied {copies.Count} point{(copies.Count == 1 ? "" : "s")} from '{from.Name}' to the end of '{into.Name}'" + (skipped > 0 ? $" ({skipped} over the {RouteLayer.MaxPoints}-point limit left out)" : "");
+	}
+
+	/// <summary>A stand-alone route (not saved here) holding just the picked points, for exporting.</summary>
+	public static RouteLayer Subset(RouteLayer from, IReadOnlyList<RoutePoint> picked, string name)
+	{
+		RouteLayer part = new RouteLayer
+		{
+			Name = RouteLayer.Trimmed(string.IsNullOrWhiteSpace(name) ? from.Name + " (part)" : name),
+			ForMapId = from.ForMapId, ForMapName = from.ForMapName, Container = from.Container,
+			ObstaclesAreWaypoints = from.ObstaclesAreWaypoints
+		};
+		HashSet<string> kept = new HashSet<string>(picked.Select(p => p.Id), StringComparer.Ordinal);
+		foreach (RoutePoint p in from.Points.Where(p => kept.Contains(p.Id)))
+		{
+			RoutePoint c = p.Clone();
+			if (!kept.Contains(c.TieFrom)) c.TieFrom = "";
+			if (!kept.Contains(c.TieTo)) c.TieTo = "";
+			part.Points.Add(c);
+		}
+		return part;
+	}
+
 	public string MarkInto(RouteLayer layer, string? name)
 	{
 		if (!layer.TryMark(_latest(), name, out RoutePoint point, out string problem))

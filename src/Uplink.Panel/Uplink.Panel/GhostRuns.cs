@@ -80,6 +80,32 @@ public static class GhostStore
 		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException) { return null; }
 	}
 
+	/// <summary>Raised when a run is saved, imported or deleted (any thread).</summary>
+	public static event Action? Changed;
+
+	/// <summary>Brings in a shared run file: kept with the saved runs (copied unless it's already there).</summary>
+	public static (GhostRun? Run, string? Problem) Import(string path)
+	{
+		GhostRun? run = Load(path);
+		if (run == null) return (null, "that file isn't a saved Co-Driver run");
+		if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase))
+		{
+			var (_, problem) = Save(run);
+			if (problem != null) return (null, problem);
+		}
+		return (run, null);
+	}
+
+	public static void Delete(string path)
+	{
+		try
+		{
+			if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase)) File.Delete(path);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+		Changed?.Invoke();
+	}
+
 	/// <summary>Saves a run under its name; returns the file, or null with why.</summary>
 	public static (string? Path, string? Problem) Save(GhostRun run)
 	{
@@ -91,6 +117,7 @@ public static class GhostStore
 			string path = Path.Combine(Folder, safe + ".ghost.json");
 			for (int i = 2; File.Exists(path); i++) path = Path.Combine(Folder, $"{safe} ({i}).ghost.json");
 			File.WriteAllText(path, JsonSerializer.Serialize(run, Json));
+			Changed?.Invoke();
 			return (path, null);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, ex.Message); }
@@ -113,6 +140,24 @@ public sealed class GhostRacer
 	private int _nextCheckpoint;
 	private long _lastSampleMs = -1000;
 	private List<(int Index, string Name, double X, double Y, double Z)> _checkpoints = new();
+	private string _routeName = "";
+
+	/// <summary>
+	/// True when the saved run was on a different route (or one with a different number of checkpoints): then position
+	/// goes by how far along each route you are, and the finish times decide it - for testing which route is faster.
+	/// </summary>
+	public bool OtherRoute
+	{
+		get
+		{
+			if (Opponent is not { } g) return false;
+			lock (_gate)
+				return !string.Equals(g.RouteName, _routeName, StringComparison.Ordinal) || (g.FinishMs != null && _checkpoints.Count > 0 && g.Splits.Count != _checkpoints.Count);
+		}
+	}
+
+	/// <summary>Your finish time in the run under way (or the last one), if you crossed the line.</summary>
+	public long? MyFinishMs { get { lock (_gate) return _recording != null ? null : LastRun?.FinishMs; } }
 
 	/// <summary>The run just finished (or stopped), ready to save.</summary>
 	public GhostRun? LastRun { get; private set; }
@@ -152,6 +197,7 @@ public sealed class GhostRacer
 				// A new practice race: start recording, with the active route's waypoints as checkpoints.
 				_recordingStart = start;
 				_recording = new GhostRun { CreatedUtc = DateTime.UtcNow, RouteName = route?.Name ?? "", Container = route?.Container ?? "", Driver = driver };
+				_routeName = route?.Name ?? "";
 				_checkpoints = route == null ? new() : route.Points.Where(p => RouteTies.IsWaypoint(route, p)).Select((p, i) => (i, p.Name, p.X, p.Y, p.Z)).ToList();
 				_nextCheckpoint = 0;
 				_lastSampleMs = -1000;
@@ -223,15 +269,42 @@ public sealed class GhostRacer
 		if (Opponent is not { } ghost || ElapsedMs is not { } ms || ms < 0) return null;
 		var mine = MySplits;
 		int ghostPassed = ghost.Splits.Count(s => s.Ms <= ms);
+		if (OtherRoute)
+		{
+			// Different routes: compare how far along each is (checkpoints passed ÷ checkpoints), then the finish.
+			int myTotal;
+			lock (_gate) myTotal = Math.Max(1, _checkpoints.Count);
+			int ghostTotal = Math.Max(1, ghost.Splits.Count);
+			long? myFinish = MyFinishMs;
+			bool ghostDone = ghost.FinishMs is { } gf && gf <= ms;
+			bool ahead;
+			long? gapMs = null;
+			if (myFinish is { } mf && ghost.FinishMs is { } gf2) { ahead = mf <= gf2; gapMs = Math.Abs(mf - gf2); }
+			else if (myFinish != null) ahead = true;
+			else if (ghostDone) { ahead = false; gapMs = ms - ghost.FinishMs!.Value; }
+			else ahead = (double)mine.Count / myTotal >= (double)ghostPassed / ghostTotal;
+			return new RacerPlace
+			{
+				EventName = "vs " + ghost.Name + " (other route)",
+				Type = "Staggered",
+				State = "Racing",
+				Position = ahead ? 1 : 2,
+				Field = 2,
+				AtCheckpoint = mine.Count,
+				Checkpoints = myTotal,
+				GapMs = gapMs,
+				RefName = "^ " + (ghost.RouteName.Length > 0 ? ghost.RouteName : "other route")
+			};
+		}
 		int common = Math.Min(mine.Count, ghostPassed);
 		long? gap = common > 0 ? mine[common - 1].Ms - ghost.Splits[common - 1].Ms : null;
-		bool ahead = mine.Count > ghostPassed || (mine.Count == ghostPassed && (gap ?? 0) <= 0);
+		bool aheadSame = mine.Count > ghostPassed || (mine.Count == ghostPassed && (gap ?? 0) <= 0);
 		return new RacerPlace
 		{
 			EventName = "vs " + ghost.Name,
 			Type = "Staggered",
 			State = "Racing",
-			Position = ahead ? 1 : 2,
+			Position = aheadSame ? 1 : 2,
 			Field = 2,
 			AtCheckpoint = mine.Count,
 			Checkpoints = Math.Max(ghost.Splits.Count, mine.Count),
@@ -245,6 +318,12 @@ public sealed class GhostRacer
 	{
 		var mine = MySplits;
 		var ghost = Opponent?.Splits ?? new List<GhostSplit>();
+		if (OtherRoute && Opponent is { } other)
+		{
+			// Different routes: checkpoints don't pair up, so compare progress and the finish.
+			long now = ElapsedMs ?? long.MaxValue;
+			return new List<(string, long?, long?)> { ("Finish", other.FinishMs is { } f && f <= now ? f : null, MyFinishMs) };
+		}
 		int n = Math.Max(mine.Count, ghost.Count(s => ElapsedMs is { } ms && s.Ms <= ms));
 		var list = new List<(string, long?, long?)>();
 		for (int i = 0; i < n; i++)

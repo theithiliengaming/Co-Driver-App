@@ -536,9 +536,10 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell });
+		strip.Add("savedruns", "Saved runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
 		strip.Add("replays", "Replays", () => new LobbyView { DataContext = _shell.Lobby }, () => _shell.ViewVisible);
 		_tabs["activity"] = strip;
-		return Page("Activity", "Your recorded runs, and races to watch back.", strip, scroll: false);
+		return Page("Activity", "Your recorded runs, saved and shared runs to race in Practice, and races to watch back.", strip, scroll: false);
 	}
 
 	private Control AccountPage()

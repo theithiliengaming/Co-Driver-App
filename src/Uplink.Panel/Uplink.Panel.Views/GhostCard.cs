@@ -36,7 +36,8 @@ public sealed class GhostCard : UserControl
 	public GhostCard(ShellViewModel shell)
 	{
 		_shell = shell;
-		Button load = new Button { Content = "Load file…" };
+		Button load = new Button { Content = "Import run…" };
+		ToolTip.SetTip(load, "Bring in a run file someone shared (.ghost.json). It's kept with your saved runs (Activity ▸ Saved runs).");
 		load.Click += async (object? _, RoutedEventArgs _) => await LoadFileAsync();
 		Button stop = new Button { Content = "Stop racing it" };
 		stop.Click += (object? _, RoutedEventArgs _) => { _shell.Ghost.RaceAgainst(null); _runs.SelectedIndex = -1; Say("Not racing a saved run."); };
@@ -54,7 +55,7 @@ public sealed class GhostCard : UserControl
 			Children =
 			{
 				new TextBlock { Text = "RACE AGAINST A RUN", Classes = { "section" } },
-				new TextBlock { Text = "Every practice race is recorded. Save one, then race against it: its ^ marker drives along with your clock, your Position shows P1 or P2, and each checkpoint you both pass is paired with the time gap. Checkpoints are the waypoints of the route you're using (pass within 120 m, in order).", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Every practice race is recorded. Save one, then race against it: its ^ marker drives along with your clock, your Position shows P1 or P2, and each checkpoint you both pass is paired with the time gap. Checkpoints are the waypoints of the route you're using (pass within 120 m, in order). A run from another route works too - see which route is faster.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
 				_last,
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Race against", VerticalAlignment = VerticalAlignment.Center, Width = 96.0 }, _runs, load, stop } },
 				_pairs,
@@ -63,8 +64,9 @@ public sealed class GhostCard : UserControl
 		};
 		Content = card;
 		DispatcherTimer tick = new DispatcherTimer(TimeSpan.FromMilliseconds(300.0), DispatcherPriority.Background, (object? _, EventArgs _) => Draw());
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillRuns(); Draw(); tick.Start(); };
-		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();
+		Action changed = () => Dispatcher.UIThread.Post(() => FillRuns());
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillRuns(); Draw(); tick.Start(); GhostStore.Changed += changed; };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { tick.Stop(); GhostStore.Changed -= changed; };
 	}
 
 	private void Say(string text, bool bad = false)
@@ -81,7 +83,9 @@ public sealed class GhostCard : UserControl
 			_runs.Items.Clear();
 			foreach (var (_, run) in GhostStore.All())
 			{
-				_runs.Items.Add(new ComboBoxItem { Content = run.Name + (run.FinishMs == null ? "  (stopped early)" : ""), Tag = run });
+				string route = run.RouteName.Length > 0 && !run.Name.StartsWith(run.RouteName, StringComparison.Ordinal) ? "  ·  " + run.RouteName : "";
+				string who = run.Driver.Length > 0 ? "  ·  " + run.Driver : "";
+				_runs.Items.Add(new ComboBoxItem { Content = run.Name + route + who + (run.FinishMs == null ? "  (stopped early)" : ""), Tag = run });
 				if (select != null && run.Name == select.Name) _runs.SelectedIndex = _runs.Items.Count - 1;
 			}
 			if (select == null && _shell.Ghost.Opponent is { } now)
@@ -127,8 +131,16 @@ public sealed class GhostCard : UserControl
 		_pairShape = pshape;
 		_pairs.Children.Clear();
 		_pairs.RowDefinitions.Clear();
-		if (_shell.Ghost.Opponent == null || pairs.Count == 0) return;
+		if (_shell.Ghost.Opponent is not { } opp || pairs.Count == 0) return;
 		int row = 0;
+		if (_shell.Ghost.OtherRoute)
+		{
+			TextBlock note = new TextBlock { Text = $"The saved run is on another route ({(opp.RouteName.Length > 0 ? opp.RouteName : "no route")}). Checkpoints don't pair up, so Position goes by how far along each route you both are, and the finish times decide it - a quick way to see which route is faster.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
+			Grid.SetColumnSpan(note, 4);
+			_pairs.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+			_pairs.Children.Add(note);
+			row++;
+		}
 		void Cell(string text, int col, IBrush? brush = null, bool bold = false)
 		{
 			TextBlock t = new TextBlock { Text = text, FontFamily = col > 0 ? Mono : FontFamily.Default, Foreground = brush ?? UiTheme.Text, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, Margin = new Thickness(0, 1) };
@@ -137,7 +149,7 @@ public sealed class GhostCard : UserControl
 			_pairs.Children.Add(t);
 		}
 		_pairs.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-		Cell("CHECKPOINT", 0, Muted, true);
+		Cell(_shell.Ghost.OtherRoute ? "" : "CHECKPOINT", 0, Muted, true);
 		Cell("^ SAVED", 1, Muted, true);
 		Cell("YOU", 2, Muted, true);
 		Cell("±", 3, Muted, true);
@@ -162,9 +174,8 @@ public sealed class GhostCard : UserControl
 			FileTypeFilter = new[] { new FilePickerFileType("Co-Driver runs") { Patterns = new[] { "*.ghost.json", "*.json" } } }
 		});
 		if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
-		GhostRun? run = GhostStore.Load(path);
-		if (run == null) { Say("That file isn't a saved Co-Driver run.", bad: true); return; }
-		if (!Path.GetDirectoryName(Path.GetFullPath(path))!.Equals(Path.GetFullPath(GhostStore.Folder), StringComparison.OrdinalIgnoreCase)) GhostStore.Save(run);
+		var (run, problem) = GhostStore.Import(path);
+		if (run == null) { Say("Couldn't import: " + problem, bad: true); return; }
 		FillRuns(run);
 		_shell.Ghost.RaceAgainst(run);
 		Say($"Loaded \"{run.Name}\" - start a practice race to race it.");

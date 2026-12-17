@@ -370,6 +370,105 @@ public sealed class RoutesView : UserControl
 		if (Host is { } host) dialog.ShowDialog(host);
 	}
 
+	/// <summary>A tick list of a route's points, with All / None. Shared by Copy points from… and Export points….</summary>
+	private static (Control View, Func<List<RoutePoint>> Picked) PointPicker(RouteLayer layer, bool startTicked)
+	{
+		StackPanel list = new StackPanel { Spacing = 2.0 };
+		List<(CheckBox Box, RoutePoint Point)> boxes = new();
+		foreach (RoutePoint p in layer.Points)
+		{
+			StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0 };
+			row.Children.Add(RouteIconControl.Create(RouteIcons.Find(p.Icon), Brush(p.Colour), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 16.0));
+			row.Children.Add(new TextBlock { Text = p.Name.Length > 0 ? p.Name : "(no name)", VerticalAlignment = VerticalAlignment.Center });
+			if (p.Note.Length > 0) row.Children.Add(new TextBlock { Text = "· " + (p.Note.Length > 40 ? p.Note[..40] + "…" : p.Note), Foreground = DimBrush, FontSize = 11.0, VerticalAlignment = VerticalAlignment.Center });
+			CheckBox box = new CheckBox { Content = row, IsChecked = startTicked };
+			boxes.Add((box, p));
+			list.Children.Add(box);
+		}
+		Button all = MakeButton("All", (object? _, RoutedEventArgs _) => { foreach (var b in boxes) b.Box.IsChecked = true; });
+		Button none = MakeButton("None", (object? _, RoutedEventArgs _) => { foreach (var b in boxes) b.Box.IsChecked = false; });
+		StackPanel view = new StackPanel
+		{
+			Spacing = 6.0,
+			Children =
+			{
+				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { all, none } },
+				new ScrollViewer { MaxHeight = 360.0, Content = list }
+			}
+		};
+		return (view, () => boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Point).ToList());
+	}
+
+	/// <summary>Copy points from…: pick another route, tick its points, and they go on the end of the route in the editor.</summary>
+	private void OpenCopyPoints(RouteLayer into)
+	{
+		List<RouteLayer> others = _vm.Store.All.Where(l => l.Id != into.Id && l.Points.Count > 0).ToList();
+		if (others.Count == 0) { Say("no other route with points to copy from"); return; }
+		Window dialog = new Window { Title = "Co-Driver · Copy points from another route", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
+		body.Children.Add(Heading("COPY POINTS FROM ANOTHER ROUTE"));
+		body.Children.Add(Hint("Pick a route, tick the points you want, and they're added to the end of '" + into.Name + "' (names, notes, icons and colours come along). The other route isn't changed."));
+		ComboBox from = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a route" };
+		foreach (RouteLayer o in others) from.Items.Add(new ComboBoxItem { Content = $"{o.Name}  ·  {o.Points.Count} points", Tag = o });
+		ContentControl pickerHost = new ContentControl();
+		Func<List<RoutePoint>> picked = () => new List<RoutePoint>();
+		RouteLayer? source = null;
+		from.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if ((from.SelectedItem as ComboBoxItem)?.Tag is not RouteLayer o) return;
+			source = o;
+			var (view, get) = PointPicker(o, startTicked: false);
+			pickerHost.Content = view;
+			picked = get;
+		};
+		body.Children.Add(from);
+		body.Children.Add(pickerHost);
+		TextBlock said = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = WarnBrush };
+		Button copy = MakeButton("Add to the end", (object? _, RoutedEventArgs _) =>
+		{
+			if (source == null) { said.Text = "pick a route first"; return; }
+			List<RoutePoint> chosen = picked();
+			if (chosen.Count == 0) { said.Text = "tick at least one point"; return; }
+			FlushPending();
+			Say(_vm.CopyPoints(into, source, chosen));
+			dialog.Close();
+			Redraw();
+		});
+		copy.Classes.Add("accent");
+		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { copy, MakeButton("Cancel", (object? _, RoutedEventArgs _) => dialog.Close()) } });
+		body.Children.Add(said);
+		dialog.Content = body;
+		if (Host is { } host) dialog.ShowDialog(host);
+	}
+
+	/// <summary>Export points…: tick some of the editor's points and save just those as a route file.</summary>
+	private void OpenExportPoints(RouteLayer layer)
+	{
+		if (layer.Points.Count == 0) { Say("this route has no points yet"); return; }
+		Window dialog = new Window { Title = "Co-Driver · Export points", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
+		body.Children.Add(Heading("EXPORT POINTS"));
+		body.Children.Add(Hint("Tick the points to export. They're saved as a route file of their own (in this order) that anyone can import; this route isn't changed."));
+		var (view, picked) = PointPicker(layer, startTicked: true);
+		body.Children.Add(view);
+		TextBox name = new TextBox { Text = layer.Name + " (part)", Watermark = "name of the exported route" };
+		body.Children.Add(name);
+		TextBlock said = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = WarnBrush };
+		Button export = MakeButton("Export…", (object? _, RoutedEventArgs _) =>
+		{
+			List<RoutePoint> chosen = picked();
+			if (chosen.Count == 0) { said.Text = "tick at least one point"; return; }
+			FlushPending();
+			dialog.Close();
+			_ = ExportAsync(RoutesViewModel.Subset(layer, chosen, name.Text ?? ""));
+		});
+		export.Classes.Add("accent");
+		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { export, MakeButton("Cancel", (object? _, RoutedEventArgs _) => dialog.Close()) } });
+		body.Children.Add(said);
+		dialog.Content = body;
+		if (Host is { } host) dialog.ShowDialog(host);
+	}
+
 	private void OpenFromPlaces(RouteLayer? into)
 	{
 		RouteFromPlacesWindow window = new RouteFromPlacesWindow(_vm, into, (RouteLayer made) =>
@@ -599,10 +698,12 @@ public sealed class RoutesView : UserControl
 		{
 			OpenMerge(layer);
 		}));
+		tools.Children.Add(MakeButton("Copy points from…", (object? _, RoutedEventArgs _) => OpenCopyPoints(layer)));
 		tools.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
 		{
 			_ = ExportAsync(layer);
 		}));
+		tools.Children.Add(MakeButton("Export points…", (object? _, RoutedEventArgs _) => OpenExportPoints(layer)));
 		tools.Children.Add(MakeButton(_confirmDelete ? "Really delete?" : "Delete route", (object? _, RoutedEventArgs _) =>
 		{
 			if (!_confirmDelete)

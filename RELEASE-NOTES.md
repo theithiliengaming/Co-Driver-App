@@ -30,6 +30,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **While driving** brightness settings lined up in two columns.
 - **New points copy the last one:** a newly marked point takes the icon and colour of the point you marked last (the
   first point is still a blue waypoint). On by default; turn it off in **Settings ▸ Routes**.
+- **Copy points from…** (Route tools): pick another route, tick the points you want, and they're added to the end of the
+  route in the editor.
+- **Export points…** (Route tools): tick some points and save just those as a route file to share.
 - **Move to after…** lists just the point names (no list numbers, which got confusing when names are numbers).
 - **Which route is on the game** is chosen at the top of While driving: **the route in the editor** (so you see it on
   the game as you build it), **a route from my list**, or none. It replaces "Use as my overlay layer" and "Show this
@@ -40,6 +43,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Panels
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
   every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
+
+### Saved runs
+- **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
+  times decide it - a quick way to test which route is faster.
+- **Activity ▸ Saved runs:** every run you saved plus run files friends share with you. **Import run…** (several at
+  once), **Race it in Practice**, or delete. Practice's **Import run…** puts files here too.
 
 ### Rally Cards
 - **Drag a card** in the strip to reorder the deck.
