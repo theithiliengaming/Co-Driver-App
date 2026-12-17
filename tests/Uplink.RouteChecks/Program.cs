@@ -991,6 +991,54 @@ Console.WriteLine("== flight courses (figure-8 with laps, spheres, height limits
 	Check(bad.Problem() != null, "the same gate twice in a row is refused");
 }
 
+Console.WriteLine("== team relay (figure-8 relay rules)");
+{
+	var rt = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+	var relay = new Uplink.Navigation.Flight.RelayQueue(new[] { "Ann", "Ben", "Cat" }, sets: 2, lapsPerSet: 6);
+	Check(relay.Queue.Count == 6 && relay.Current!.Pilot == "Ann" && relay.Queue[3].Pilot == "Ann" && relay.Queue[3].Set == 2, "turns go set 1 for each pilot in order, then set 2");
+	relay.LapDone(rt);
+	relay.Died(rt);
+	Check(relay.Current!.Pilot == "Ben", "a death sends the next pilot at once");
+	Check(relay.Queue[^1] is { Pilot: "Ann", Laps: 5, MakeUp: true }, $"dying during lap 2 of 6 (1 done): the unfinished lap doesn't count, 5 owed at the back ({relay.Queue[^1].Laps})");
+	Check(relay.Queue.Count(q => q.Pilot == "Ann") == 2 && relay.Queue.First(q => q.Pilot == "Ann").Set == 2, "Ann's next regular turn is her next set; the make-up comes last");
+	Check(!relay.Tag(rt), "tagging out with laps still owed is refused");
+	for (int i = 0; i < 6; i++) relay.LapDone(rt);
+	relay.LapDone(rt);
+	Check(relay.LapsDone == 6, "laps beyond the turn don't count");
+	Check(relay.Tag(rt) && relay.Current!.Pilot == "Cat", "after the turn's laps, tagging out sends the next pilot");
+	var penalty = new Uplink.Navigation.Flight.RelayQueue(new[] { "Ann", "Ben" }, sets: 1, lapsPerSet: 6, deathPenaltyLaps: 2);
+	penalty.LapDone(rt);
+	penalty.Died(rt);
+	Check(penalty.Queue[^1].Laps == 7, $"with a 2-lap penalty per death she owes 7 ({penalty.Queue[^1].Laps})");
+	// Fly the rest out: the team finishes when the queue is empty.
+	int guard = 0;
+	while (!relay.Finished && guard++ < 100) { while (!relay.TurnLapsDone) relay.LapDone(rt); relay.Tag(rt); }
+	Check(relay.Finished && relay.LapsByPilot["Ann"] == 12 && relay.LapsByPilot["Ben"] == 12 && relay.LapsByPilot["Cat"] == 12, $"every pilot ends with all 12 laps ({string.Join(", ", relay.LapsByPilot.Select(k => k.Key + " " + k.Value))})");
+	Check(relay.DeathsByPilot["Ann"] == 1 && relay.Log.Count > 0, "deaths and every lap are in the relay log");
+}
+
+Console.WriteLine("== example tracks");
+{
+	var f8 = Uplink.Panel.ExampleContent.Figure8();
+	var exRing = Uplink.Panel.ExampleContent.KareahRing();
+	Check(f8.Problem() == null, $"the example figure-8 is a valid course ({f8.Problem()})");
+	Check(exRing.Problem() == null, $"the Kareah exRing is a valid course ({exRing.Problem()})");
+	var exLayer = new Uplink.Navigation.RouteLayer { Name = "x", Container = Uplink.Panel.ExampleContent.Container };
+	Uplink.Panel.ExampleContent.AddGroundPoints(exLayer);
+	Check(exLayer.Points.Count == 9 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 9, "the example ground route has 9 points with their own ids");
+	double fromShubin = Uplink.Navigation.Vec.Distance(new Uplink.Contracts.Vec3(exLayer.Points[0].X, exLayer.Points[0].Y, exLayer.Points[0].Z), Uplink.Panel.ExampleContent.Shubin);
+	Check(fromShubin > 0.3 && fromShubin < 0.5, $"it starts just north of Shubin SCD-1 ({fromShubin:0.00} km)");
+	// Fly the example figure-8 as drawn: it all counts.
+	var exFp = new Uplink.Navigation.Flight.FlightProgress(f8);
+	var exGates = f8.Sequence().Select(s => f8.Gate(s.GateId)!.At).ToList();
+	var exT = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+	var exBefore = Uplink.Navigation.NavMapProjection.Unproject(exGates[0], 0, -0.5, Uplink.Navigation.Vec.Length(exGates[0]));
+	exFp.Feed(exBefore, exT);
+	int exMs = 0;
+	foreach (var exG in exGates) { exMs += 20000; exFp.Feed(exG, exT.AddMilliseconds(exMs)); }
+	Check(exFp.Finished && exFp.Breaches.Count == 0, $"flying gate to gate completes the example with no breaches ({exFp.Next}/{exFp.Sequence.Count}, {exFp.Breaches.Count})");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

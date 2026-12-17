@@ -502,6 +502,18 @@ Console.WriteLine("== Co-Driver party");
 	var pLeft = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Leave });
 	Check(pLeft.Ok, "the host leaves, and the empty party ends");
 	await Eventually(() => lead.Party is { InParty: false } ? "yes" : null, "the host is out of the party");
+
+	// Disband: the host ends the party for everyone at once.
+	await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Create, Text = "Short lived", MaxSize = 4 });
+	var dView = await Eventually(() => lead.Party is { InParty: true, Key: not null } p ? p : null, "a new party to disband");
+	var dJoin = await http.PostAsJsonAsync("api/party/join", new PartyJoinRequest { Key = dView.Key, Name = "Dropin" });
+	Check(dJoin.IsSuccessStatusCode, "a guest joins it");
+	await Eventually(() => lead.Party is { Members.Count: 2 } ? "y" : null, "two in the party");
+	var dDone = await lead.PartyAsync(new PartyRequest { Action = PartyRequest.Disband });
+	Check(dDone.Ok, $"the host disbands it ({dDone.Detail ?? dDone.Error})");
+	await Eventually(() => lead.Party is { InParty: false } ? "yes" : null, "the host is out");
+	var dRacers = await Admin(HttpMethod.Get, "racers");
+	Check(!dRacers.EnumerateArray().Any(r => r.ToString().Contains("Dropin")), "the guest's account is gone with the party");
 }
 
 Console.WriteLine("== event desk: an event made and run in Co-Driver");

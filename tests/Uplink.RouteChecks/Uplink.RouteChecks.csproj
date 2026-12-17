@@ -19,6 +19,8 @@
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/RallyCards/RallyDeck.cs" Link="RallyDeck.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/RallyCards/RallyIcons.cs" Link="RallyIcons.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/StorageFolders.cs" Link="StorageFolders.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/FlightCourseStore.cs" Link="FlightCourseStore.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/ExampleContent.cs" Link="ExampleContent.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/FeedCheck/FeedDetector.cs" Link="FeedDetector.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/DriverList.cs" Link="DriverList.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/AppUpdate.cs" Link="AppUpdate.cs" />

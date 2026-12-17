@@ -154,18 +154,53 @@ public sealed class AppShell : UserControl
 
 	// ───────────────────────── frame
 
+	/// <summary>
+	/// Co-Driver | Co-Pilot: one app, two faces. Same reading, routes, server and panels; the switch changes the name and
+	/// which tabs come first (Co-Pilot opens Maps on Flight Course).
+	/// </summary>
+	private Control FlavourSwitch(TextBlock brandName)
+	{
+		Avalonia.Controls.Primitives.ToggleButton driver = new Avalonia.Controls.Primitives.ToggleButton { Content = "Co-Driver", Padding = new Thickness(10.0, 2.0), FontSize = 12.0 };
+		Avalonia.Controls.Primitives.ToggleButton pilot = new Avalonia.Controls.Primitives.ToggleButton { Content = "Co-Pilot", Padding = new Thickness(10.0, 2.0), FontSize = 12.0 };
+		ToolTip.SetTip(driver, "Ground racing: routes, Nav Map, Rally Cards");
+		ToolTip.SetTip(pilot, "Ship racing: flight courses in 3D, gates, ceilings and floors, the heading tape");
+		void Paint()
+		{
+			driver.IsChecked = !AppFlavour.IsPilot;
+			pilot.IsChecked = AppFlavour.IsPilot;
+			brandName.Text = AppFlavour.Name.ToUpperInvariant();
+			if (_brandLogo != null) _brandLogo.Source = Logo();
+			if (Logo() is { } icon) _window.Icon = new WindowIcon(icon);
+			_window.Title = AppFlavour.Name;
+		}
+		driver.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Driver); Paint(); FlavourChanged(); };
+		pilot.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Pilot); Paint(); FlavourChanged(); };
+		Paint();
+		return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14.0, 0.0, 0.0, 0.0), Children = { driver, pilot } };
+	}
+
+	/// <summary>After the switch: Maps opens on the face's own tab (Tracks or Flight Course).</summary>
+	private void FlavourChanged()
+	{
+		if (_tabs.TryGetValue("maps", out PageTabs? maps)) maps.Select(AppFlavour.IsPilot ? "flight" : "tracks");
+	}
+
 	private Control TitleBar()
 	{
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
 		// The Interstellar badge, CO-DRIVER and "Interstellar eSports" under it.
 		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9.0, Margin = new Thickness(18.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		if (Logo() is { } logo) brand.Children.Add(new Image { Source = logo, Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center });
+		Image brandLogo = new Image { Source = Logo(), Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center };
+		_brandLogo = brandLogo;
+		brand.Children.Add(brandLogo);
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
-		words.Children.Add(new TextBlock { Text = "CO-DRIVER", FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 });
+		TextBlock brandName = new TextBlock { Text = AppFlavour.Name.ToUpperInvariant(), FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 };
+		words.Children.Add(brandName);
 		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
 		brand.Children.Add(words);
 		TextBlock version = new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6.0, 0.0, 0.0, 9.0) };
 		brand.Children.Add(version);
+		brand.Children.Add(FlavourSwitch(brandName));
 		bar.Children.Add(brand);
 
 		StackPanel chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 0.0) };
@@ -213,7 +248,9 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>The Co-Driver logo (the app's own badge).</summary>
-	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand("co-driver-logo");
+	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand(AppFlavour.IsPilot ? "co-pilot-logo" : "co-driver-logo");
+
+	private Image? _brandLogo;
 
 	private static Button Chrome(string text, string tip, Action click)
 	{
@@ -274,6 +311,7 @@ public sealed class AppShell : UserControl
 		{
 			page = Build(id);
 			_pages[id] = page;
+			if (id == "maps" && tab == null && AppFlavour.IsPilot) tab = "flight";
 		}
 		_page = id;
 		_host.Content = page;
@@ -686,6 +724,20 @@ public sealed class AppShell : UserControl
 		Button decks = new Button { Content = "Edit my decks (Routes ▸ Rally Cards)" };
 		decks.Click += (object? _, RoutedEventArgs _) => Show("routes", "rallycards");
 		StackPanel Row(string label, Control a, Control b) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = label, Width = 70, VerticalAlignment = VerticalAlignment.Center }, a, b } };
+		CheckBox next = new CheckBox { Content = "Show the next card, small, over a corner of the current one", IsChecked = s.NextPreview };
+		next.IsCheckedChanged += (object? _, RoutedEventArgs _) => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { NextPreview = next.IsChecked == true });
+		Slider nextSize = new Slider { Minimum = 20, Maximum = 50, Value = s.NextPreviewSize * 100, Width = 200 };
+		TextBlock nextSizeText = new TextBlock { Text = $"{s.NextPreviewSize * 100:0}% of the card", VerticalAlignment = VerticalAlignment.Center };
+		nextSize.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) =>
+		{
+			nextSizeText.Text = $"{e.NewValue:0}% of the card";
+			RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { NextPreviewSize = Math.Round(e.NewValue) / 100.0 });
+		};
+		ComboBox corner = new ComboBox { MinWidth = 160 };
+		(string Id, string Label)[] corners = { ("bottomleft", "Lower left"), ("bottomright", "Lower right"), ("topleft", "Upper left"), ("topright", "Upper right") };
+		foreach (var c in corners) corner.Items.Add(new ComboBoxItem { Content = c.Label, Tag = c.Id });
+		corner.SelectedIndex = Math.Max(0, Array.FindIndex(corners, c => c.Id == s.NextPreviewCorner));
+		corner.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((corner.SelectedItem as ComboBoxItem)?.Tag is string id) RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { NextPreviewCorner = id }); };
 		return new StackPanel
 		{
 			Spacing = 8.0,
@@ -696,6 +748,9 @@ public sealed class AppShell : UserControl
 				shown,
 				Row("Size", size, sizeText),
 				Row("Opacity", opacity, opacityText),
+				next,
+				Row("Next size", nextSize, nextSizeText),
+				Row("Corner", corner, new TextBlock()),
 				new TextBlock { Text = "KEYS", Foreground = Muted, FontSize = 12.0, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) },
 				keys,
 				decks
@@ -909,6 +964,13 @@ public sealed class AppShell : UserControl
 		copy.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetCopyLastStyle(copy.IsChecked == true);
 		p.Children.Add(copy);
 		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(new TextBlock { Text = "EXAMPLES", Classes = { "section" }, Margin = new Thickness(0, 10, 0, 0) });
+		p.Children.Add(new TextBlock { Text = "Co-Driver comes with examples to try the modes: '" + ExampleContent.GroundName + "' (a ground route by Shubin SCD-1 on Daymar), '" + ExampleContent.Figure8Name + "' (a figure-8 flight course with laps, a ceiling and a floor) and '" + ExampleContent.KareahName + "' (a ring of gates around Security Post Kareah). Deleted one? Put them back here.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		TextBlock exampleSaid = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+		Button examples = new Button { Content = "Put the examples back" };
+		examples.Click += (object? _, RoutedEventArgs _) => exampleSaid.Text = ExampleContent.Install(store) + ".";
+		p.Children.Add(examples);
+		p.Children.Add(exampleSaid);
 		return p;
 	}
 

@@ -1308,6 +1308,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Points.Load();
 		Routes = new RouteStore(StorageFolders.RoutesAtStart);
 		Routes.Load();
+		ExampleContent.InstallOnce(Routes);
 		Routes.Changed += () =>
 		{
 			Dispatcher.UIThread.Post(OnRoutesChanged);

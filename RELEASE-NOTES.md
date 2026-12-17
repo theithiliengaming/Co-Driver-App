@@ -17,6 +17,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - The **race panel** shows your practice clock in Practice too.
 
 ### Party and Lobby
+- **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
 - **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
 - Picking a colour no longer loses the name you typed.
 
@@ -41,6 +42,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   moved into **Route tools** (My Routes keeps Import).
 
 ### Panels
+- **Rally Cards: see the next card.** The next card in the deck shows small over a corner of the current one (lower
+  left by default). Turn it off, size it and pick the corner in Panels / HUD ▸ Rally Cards.
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
   every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
 - **Heading tape** (new panel): a wide compass strip like the game's own, but bigger and always there - ground
@@ -67,6 +70,15 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   red box and moves any panel dropped on it just off it. A panel placed over it some other way gets a ⚠ in the panel
   list.
 
+### Examples to try
+- Co-Driver now comes with examples, put in on first start:
+  - **Example · Shubin loop** (Routes): a 9-point ground loop just north of Shubin Mining Facility SCD-1 on Daymar.
+    Heights are a guess until you re-log the points.
+  - **Example · Shubin figure 8** (Maps ▸ Flight Course): the figure-8 relay layout 4 km east of Shubin, 500 m up,
+    three laps, with a ceiling and a floor.
+  - **Example · Kareah ring** (Maps ▸ Flight Course): eight gates in a ring around Security Post Kareah, two laps.
+- Deleted one? Settings ▸ Routes ▸ **Put the examples back**.
+
 ### Route Map (new: Maps ▸ Route Map)
 - A big top-down map of your routes, drawn like the Nav Map. Drag to pan, wheel to zoom, **Fit** and **Me** to jump.
 - **Layers:** up to 5 routes. The selected layer is in colour and is the one you edit; the others are grey so they sit
@@ -80,6 +92,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
 
+### Co-Driver and Co-Pilot
+- One app, two faces: the switch next to the name at the top flips between **Co-Driver** (ground racing) and
+  **Co-Pilot** (ship racing). Both use the same position reading, routes, server, party and panels; Co-Pilot opens
+  Maps on Flight Course. Your choice is remembered.
+
 ### Flight courses (new: Maps ▸ Flight Course, first part)
 - Build a 3D course for ship races and see it in a 3D view: drag to turn it, right-drag to move it, wheel to zoom,
   click a gate to select it.
@@ -92,8 +109,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   is logged only when it lasts longer than the grace time (3 s by default), so a brief touch doesn't count.
 - **Check a run:** pick a saved run (fly it in Race ▸ Practice and save it, or import one) and see its path in 3D with
   every pass, lap times, and each breach with its lap, length and depth, and the total time outside per lap.
-- Still to come: flight events on the server (timing every pass, breaches for marshals, the HUD's TOO HIGH / TOO LOW
-  warning) and team relays.
+- Team relay rules are in (not yet on the server): each pilot owes sets of laps, taken in turn; a pilot who dies presses
+  GO next, the lap they were on doesn't count, and the laps still owed (plus the event's death penalty) go to the back of
+  the team's queue.
+- Still to come: flight events on the server (timing every pass, the relay, breaches for marshals) and the HUD's
+  TOO HIGH / TOO LOW warning.
 
 ### Saved runs
 - **Race a run from another route** in Practice: Position goes by how far along each route you are, and the finish
