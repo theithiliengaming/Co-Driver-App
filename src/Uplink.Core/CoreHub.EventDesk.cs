@@ -613,6 +613,7 @@ public sealed partial class CoreHub
 		if (r.BroadcastDelaySeconds is { } delay) ev.BroadcastDelaySeconds = Math.Clamp(delay, 0, 600);
 		if (r.EventMode is { } mode) ev.Mode = mode == EventModes.Transponder ? EventModes.Transponder : EventModes.Full;
 		if (r.RallyCards is { } cards) ev.RallyCards = cards;
+		if (r.HiddenPanels is { } hidden) ev.HiddenPanels = Uplink.Protocol.EventPanels.Clean(hidden);
 		if (r.TeamEvent == false) ev.TeamRules = null;
 		else if (r.Rules != null)
 		{
@@ -1185,6 +1186,7 @@ public sealed partial class CoreHub
 					ReportUtc = entry.ReportUtc,
 					Mode = ev.Mode,
 					RallyCards = ev.RallyCards,
+					HiddenPanels = ev.HiddenPanels,
 					DeckName = entry.DeckName,
 					Ready = lobby != null && lobby.Has(entry.Uuid) && _races.TryGetValue(lobby.GroupFor(entry.Uuid), out var myRace) && myRace.States.TryGetValue(entry.Uuid, out var mySt) && mySt != RacerRaceState.Entered,
 					TeamName = entry.TeamId != null ? entry.GivenName : null,
@@ -1256,6 +1258,7 @@ public sealed partial class CoreHub
 			ResumeUtc = ev.ResumeUtc is { } resume && resume > Now ? resume : null,
 			Mode = ev.Mode,
 			RallyCards = ev.RallyCards,
+			HiddenPanels = ev.HiddenPanels,
 			TeamRules = ev.TeamRules
 		};
 		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)

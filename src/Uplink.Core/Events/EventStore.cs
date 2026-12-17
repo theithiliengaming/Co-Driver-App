@@ -144,6 +144,8 @@ public sealed class RaceEvent
 	public string Mode { get; set; } = Uplink.Protocol.EventModes.Full;
 	/// <summary>Rally Cards may be used in this event (on by default).</summary>
 	public bool RallyCards { get; set; } = true;
+	/// <summary>Panels this event switches off on drivers' screens (null: the defaults for its mode).</summary>
+	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Team events: the coordinator's rules (null for a solo event).</summary>
 	public Uplink.Protocol.TeamRules? TeamRules { get; set; }
 	public bool Transponder => Mode == Uplink.Protocol.EventModes.Transponder;

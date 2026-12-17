@@ -228,6 +228,7 @@ public class MainWindow : Window
 			case "routebar": _turn?.Close(); _turn = null; break;
 			case "navmap": _navMap?.Close(); _navMap = null; break;
 			case "tripmeter": _tripMeter?.Close(); _tripMeter = null; break;
+			case "heading": _headingTape?.Close(); _headingTape = null; break;
 			case "racepanel": _raceHud?.Close(); _raceHud = null; break;
 			case "rallycards": _rallyCards?.Close(); _rallyCards = null; break;
 			case "party": _partyStatus?.Close(); _partyStatus = null; break;
@@ -263,17 +264,16 @@ public class MainWindow : Window
 	{
 		GameWindowState game = shell.GameRect;
 		GroupPanelsSettings settings = GroupPanelsSettings.Current;
-		bool hiddenByEvent = shell.Core.TransponderLocked;
 
 		Uplink.Protocol.PartyState? party = shell.Core.IsConnected ? shell.Core.Party : null;
-		bool partyWanted = settings.Party.Shown && game.Found && !hiddenByEvent && party is { InParty: true };
+		bool partyWanted = settings.Party.Shown && game.Found && shell.Core.PanelBlockedBy("party") == null && party is { InParty: true };
 		_partyStatus = SyncGroup(_partyStatus, partyWanted, "Party status", settings.Party, game, shell,
 			(padX, padY) => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = GroupPanelsSettings.Current.Party with { PadX = padX, PadY = padY } }));
 		if (partyWanted && _partyStatus != null) _partyStatus.Show(party!.Name, PartyLine(party), PartyRows(shell, party));
 
 		var team = shell.Core.EventDesk?.Linked.FirstOrDefault(l => l.TeamName != null);
 		var teams = shell.Core.EventDesk?.Teams ?? new();
-		bool teamWanted = settings.Team.Shown && game.Found && !hiddenByEvent && shell.Core.IsConnected && (team != null || teams.Count > 0);
+		bool teamWanted = settings.Team.Shown && game.Found && shell.Core.PanelBlockedBy("team") == null && shell.Core.IsConnected && (team != null || teams.Count > 0);
 		_teamStatus = SyncGroup(_teamStatus, teamWanted, "Team status", settings.Team, game, shell,
 			(padX, padY) => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Team = GroupPanelsSettings.Current.Team with { PadX = padX, PadY = padY } }));
 		if (teamWanted && _teamStatus != null)
@@ -385,11 +385,29 @@ public class MainWindow : Window
 	private bool _wasTransponder;
 	private Views.RallyCardsWindow? _rallyCards;
 	private Views.TripMeterWindow? _tripMeter;
+	private Views.HeadingTapeWindow? _headingTape;
+
+	/// <summary>The heading tape (Panels / HUD ▸ Heading tape): your compass heading on a moon or planet.</summary>
+	private void SyncHeadingTape(ShellViewModel shell)
+	{
+		bool want = HeadingTapeSettings.Current.Shown && IsVisible && shell.GameRect.Found && shell.Core.PanelBlockedBy("heading") == null;
+		if (want)
+		{
+			if (_headingTape == null)
+			{
+				_headingTape = new Views.HeadingTapeWindow();
+				_headingTape.Closed += (object? _, EventArgs _) => _headingTape = null;
+			}
+			if (!_headingTape.IsVisible) _headingTape.Show();
+			_headingTape.SetHeading(shell.Nav.MapHeadingDeg);
+		}
+		else if (_headingTape is { IsVisible: true }) _headingTape.Hide();
+	}
 
 	/// <summary>The trip meter (Panels / HUD ▸ Trip meter): shown when switched on, in every mode and in blind and transponder events.</summary>
 	private void SyncTripMeter(ShellViewModel shell)
 	{
-		bool want = TripMeterSettings.Current.Shown && IsVisible;
+		bool want = TripMeterSettings.Current.Shown && IsVisible && shell.Core.PanelBlockedBy("tripmeter") == null;
 		if (want)
 		{
 			if (_tripMeter == null)
@@ -409,7 +427,7 @@ public class MainWindow : Window
 	private void SyncRallyCards(ShellViewModel shell)
 	{
 		bool want = RallyCards.RallyCardsSettings.Current.WindowShown && IsVisible
-			&& !(shell.Core.TransponderLocked && shell.Core.TransponderEvent is { RallyCards: false });
+			&& shell.Core.PanelBlockedBy("rallycards") == null;
 		if (want)
 		{
 			if (_rallyCards == null)
@@ -430,11 +448,13 @@ public class MainWindow : Window
 			sh.Core.TransponderTick(sh.ReaderRunning);
 			SyncRallyCards(sh);
 			SyncTripMeter(sh);
+			SyncHeadingTape(sh);
 			SyncGroupPanels(sh);
 			ReportPanelSizes();
-			if (sh.Core.TransponderLocked != _wasTransponder)
+			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
+			if (hudBlocked != _wasTransponder)
 			{
-				_wasTransponder = sh.Core.TransponderLocked;
+				_wasTransponder = hudBlocked;
 				SyncHud();
 			}
 		}
@@ -470,7 +490,7 @@ public class MainWindow : Window
 				: pr.Text ?? "";
 			view = new RacePanelView(vs, string.IsNullOrEmpty(pr.Countdown) ? "0:00.0" : pr.Countdown, last, pr.Urgent ? RaceTone.Count : RaceTone.Running);
 		}
-		if (!settings.Shown || !game.Found || view == null)
+		if (!settings.Shown || !game.Found || view == null || shell.Core.PanelBlockedBy("racepanel") != null)
 		{
 			_raceHud?.Hide();
 			return;
@@ -501,9 +521,9 @@ public class MainWindow : Window
 		{
 			return;
 		}
-		if (shell.Core.TransponderLocked)
+		if (shell.Core.PanelBlockedBy("navmap") != null)
 		{
-			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			// The event switches this panel off (transponder events: only the race panel, Rally Cards, trip meter and heading tape by default).
 			_navMap?.Hide();
 			return;
 		}
@@ -580,9 +600,9 @@ public class MainWindow : Window
 		{
 			return;
 		}
-		if (shell.Core.TransponderLocked)
+		if (shell.Core.PanelBlockedBy("routebar") != null)
 		{
-			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			// The event switches this panel off (transponder events: only the race panel, Rally Cards, trip meter and heading tape by default).
 			_turn?.Hide();
 			return;
 		}
@@ -590,8 +610,8 @@ public class MainWindow : Window
 		GameWindowState game = shell.GameRect;
 		// Three panels, each on or off by itself (Settings ▸ ROUTES), in one bar; the show/hide key hides the whole bar.
 		RouteStore routes = shell.Routes;
-		bool notes = routes.BarShown && routes.NotesShown && next != null;
-		bool turnCard = routes.BarShown && routes.TurnShown && next != null;
+		bool notes = routes.BarShown && routes.NotesShown && next != null && shell.Core.PanelBlockedBy("notes") == null;
+		bool turnCard = routes.BarShown && routes.TurnShown && next != null && shell.Core.PanelBlockedBy("turn") == null;
 		bool route = notes || turnCard;
 		// Position: the event's word when there is one; otherwise against a saved run, in a party race, or P1 on your own.
 		RacerPlace place = (routes.BarShown && routes.PlaceShown) ? (shell.Core.LivePlace ?? shell.LocalPlace()) : null;
@@ -691,9 +711,9 @@ public class MainWindow : Window
 		{
 			return;
 		}
-		if (shell.Core.TransponderLocked)
+		if (shell.Core.PanelBlockedBy("hud") != null)
 		{
-			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			// The event switches this panel off (transponder events: only the race panel, Rally Cards, trip meter and heading tape by default).
 			_hud?.Hide();
 			return;
 		}
@@ -734,9 +754,9 @@ public class MainWindow : Window
 		{
 			return;
 		}
-		if (shell.Core.TransponderLocked)
+		if (shell.Core.PanelBlockedBy("overlay") != null)
 		{
-			// Transponder event: nothing but the race panel (STANDBY/GO and the clock) is drawn on the game.
+			// The event switches this panel off (transponder events: only the race panel, Rally Cards, trip meter and heading tape by default).
 			_overlay?.Hide();
 			return;
 		}
