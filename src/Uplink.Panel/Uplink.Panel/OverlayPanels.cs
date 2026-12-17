@@ -374,6 +374,33 @@ public static class OverlayPanels
 			Problem = () => NoGame() ?? NoReader()
 		});
 
+		list.Add(new OverlayPanel
+		{
+			Id = "heading",
+			Name = "Heading tape",
+			What = "A wide compass strip with your heading - ground vehicles lose the game's own",
+			GetShown = () => HeadingTapeSettings.Current.Shown,
+			SetShown = on => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Shown = on }),
+			BaseSize = () => (HeadingTapeSettings.Current.Width / HeadingTapeSettings.Current.Scale, HeadingTapeSettings.BaseHeight),
+			GetScale = () => HeadingTapeSettings.Current.Scale,
+			MinScale = 0.6,
+			MaxScale = 3.0,
+			GetRect = () =>
+			{
+				var t = HeadingTapeSettings.Current;
+				double h = HeadingTapeSettings.BaseHeight * t.Scale;
+				return new OverlayRect((t.WindowX ?? (int)(game.X + (game.W - t.Width) / 2)) - game.X, (t.WindowY ?? (int)(game.Y + 12)) - game.Y, t.Width, h);
+			},
+			Place = (left, top, scale) =>
+			{
+				var t = HeadingTapeSettings.Current;
+				double s = Math.Round(Math.Clamp(scale, 0.6, 3.0), 2);
+				// Sizing in the editor keeps the tape's shape: width grows with the size.
+				HeadingTapeSettings.Set(t with { Scale = s, Width = Math.Round(t.Width / t.Scale * s), WindowX = (int)Math.Round(game.X + left), WindowY = (int)Math.Round(game.Y + top) });
+			},
+			Problem = () => NoGame() ?? NoReader() ?? (shell.Nav.MapHeadingDeg == null ? "No heading yet - it shows once you're on a moon or planet and moving (or near a known point)" : null)
+		});
+
 		list.Add(GroupPanel(shell, "party", "Party status", "Your party: who's online, roles, distance, and party race standings",
 			() => GroupPanelsSettings.Current.Party, p => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = p }), game,
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
@@ -384,6 +411,13 @@ public static class OverlayPanels
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
 				: (shell.Core.EventDesk?.Teams.Count ?? 0) == 0 ? "You're not in a team - make or join one under Teams & Party" : null));
 
+		// An event in force can switch panels off.
+		foreach (OverlayPanel p in list)
+		{
+			Func<string?> own = p.Problem;
+			string id = p.Id;
+			p.Problem = () => shell.Core.PanelBlockedBy(id) is { } ev ? $"Off for {ev} (the event's rules)" : own();
+		}
 		// No panel may sit over the debug text Co-Driver reads: it would hide the numbers from the reader.
 		foreach (OverlayPanel p in list.Where(p => p.Placeable))
 		{

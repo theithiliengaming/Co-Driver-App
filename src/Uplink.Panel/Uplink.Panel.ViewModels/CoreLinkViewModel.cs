@@ -1245,6 +1245,22 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	/// <summary>The linked transponder event from its ready check until it is over, or null.</summary>
 	public LinkedEvent? TransponderEvent => EventDesk?.Linked.FirstOrDefault(l => l.Mode == EventModes.Transponder && l.Phase is EventPhases.ReadyCheck or EventPhases.Started or EventPhases.Stopped);
 
+	/// <summary>The linked event (any mode) from its ready check until it is over: its panel rules apply to this screen.</summary>
+	public LinkedEvent? EventInForce => !IsConnected ? null : EventDesk?.Linked.FirstOrDefault(l => l.Phase is EventPhases.ReadyCheck or EventPhases.Started or EventPhases.Stopped);
+
+	/// <summary>
+	/// The event that switches this panel off right now (its name), or null. The route bar's parts (position, notes, turn)
+	/// go with the route bar.
+	/// </summary>
+	public string? PanelBlockedBy(string id)
+	{
+		if (EventInForce is not { } ev) return null;
+		var hidden = EventPanels.Hidden(ev.HiddenPanels, ev.Mode);
+		string owner = id is "position" or "notes" or "turn" ? "routebar" : id;
+		if (hidden.Contains(owner) || (owner == "rallycards" && !ev.RallyCards)) return ev.EventName;
+		return null;
+	}
+
 	/// <summary>
 	/// In a transponder event Co-Driver shows only STANDBY/GO and the race clock, sends no positions, and tells race control
 	/// whether r_DisplayInfo is showing over the game (the event is self-navigated).

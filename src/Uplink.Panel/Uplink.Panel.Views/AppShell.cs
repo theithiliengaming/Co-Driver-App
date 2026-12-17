@@ -456,15 +456,63 @@ public sealed class AppShell : UserControl
 		trip.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		trip.Child = TripMeterHud();
 
+		Border heading = RouteBarLook.Panel();
+		heading.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		heading.Child = RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
+			() => (HeadingTapeSettings.Current.Shown, HeadingTapeSettings.Current.Width, HeadingTapeSettings.Current.Scale, HeadingTapeSettings.Current.SpanDeg), HeadingTapeHud);
+
 		Border lockNote = RouteBarLook.Panel(Orange, 12.0);
 		lockNote.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		lockNote.Child = new TextBlock { Text = "During an event, the event's own settings decide what may be shown (for example blind checkpoints, or transponder events). Anything an event locks is marked here while you are linked to it.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
 
-		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, rally, trip, lockNote } };
+		StackPanel top = new StackPanel { Spacing = 12.0, Children = { panels, heading, trip, rally, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel all = new StackPanel { Children = { top, view } };
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 		return Page("Panels / HUD", "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status.", scroller, scroll: false, headerRight: configure);
+	}
+
+	/// <summary>Panels / HUD ▸ Heading tape: on/off, width, size, how many degrees it shows, opacity.</summary>
+	private Control HeadingTapeHud()
+	{
+		HeadingTapeSettings s = HeadingTapeSettings.Current;
+		CheckBox shown = new CheckBox { Content = "Show the heading tape on the game", IsChecked = s.Shown };
+		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Shown = shown.IsChecked == true });
+		(Slider, TextBlock) SliderRow(double min, double max, double value, string format, Action<double> set)
+		{
+			Slider sl = new Slider { Minimum = min, Maximum = max, Value = value, Width = 260 };
+			TextBlock t = new TextBlock { Text = string.Format(format, value), VerticalAlignment = VerticalAlignment.Center, Width = 70 };
+			sl.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) => { t.Text = string.Format(format, e.NewValue); set(e.NewValue); };
+			return (sl, t);
+		}
+		var (width, widthText) = SliderRow(240, 2400, s.Width, "{0:0} px", v => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Width = Math.Round(v / 10) * 10 }));
+		var (size, sizeText) = SliderRow(60, 300, s.Scale * 100, "{0:0}%", v => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Scale = Math.Round(v) / 100.0 }));
+		var (opacity, opacityText) = SliderRow(30, 100, s.Opacity * 100, "{0:0}%", v => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Opacity = Math.Round(v) / 100.0 }));
+		ComboBox span = new ComboBox { MinWidth = 120 };
+		foreach (double d in HeadingTapeSettings.Spans) span.Items.Add(new ComboBoxItem { Content = $"{d:0}°" });
+		span.SelectedIndex = Array.IndexOf(HeadingTapeSettings.Spans, s.SpanDeg);
+		span.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (span.SelectedIndex >= 0) HeadingTapeSettings.Set(HeadingTapeSettings.Current with { SpanDeg = HeadingTapeSettings.Spans[span.SelectedIndex] }); };
+		StackPanel Row(string label, params Control[] items)
+		{
+			StackPanel r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+			r.Children.Add(new TextBlock { Text = label, Width = 70, VerticalAlignment = VerticalAlignment.Center });
+			foreach (Control c in items) r.Children.Add(c);
+			return r;
+		}
+		return new StackPanel
+		{
+			Spacing = 8.0,
+			Children =
+			{
+				new TextBlock { Text = "HEADING TAPE", Classes = { "section" } },
+				new TextBlock { Text = "A wide compass strip like the game's, but bigger and always there - ground vehicles lose the game's heading. It follows your direction of travel on a moon or planet (the camera's when you stand still). Put it across the top; on the game, drag to move, Ctrl + wheel for size, Shift + wheel for width.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				shown,
+				Row("Width", width, widthText),
+				Row("Size", size, sizeText),
+				Row("Shows", span, new TextBlock { Text = "from edge to edge", VerticalAlignment = VerticalAlignment.Center, Foreground = Muted }),
+				Row("Opacity", opacity, opacityText)
+			}
+		};
 	}
 
 	/// <summary>Panels / HUD ▸ Trip meter: on/off, the two trips with Reset, size, opacity and reset keys.</summary>

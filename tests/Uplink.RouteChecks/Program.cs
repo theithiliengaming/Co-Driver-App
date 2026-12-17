@@ -862,6 +862,42 @@ Console.WriteLine("== Rally Cards decks (v1.1)");
 	Check(Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).Distinct().Count() == Uplink.Panel.RallyCards.RallyIcons.All.Count && Uplink.Panel.RallyCards.RallyIcons.All.Count >= 26, "26 built-in icons with unique ids");
 }
 
+Console.WriteLine("== v1.1.2: card icons, event panels, copy-last style");
+{
+	var deck = new Uplink.Panel.RallyCards.RallyDeck { Cards = { new Uplink.Panel.RallyCards.RallyCard { Items =
+	{
+		new Uplink.Panel.RallyCards.CardItem { Kind = "icon", IconId = "marker:hazard", Rotate = -90, FlipX = true },
+		new Uplink.Panel.RallyCards.CardItem { Kind = "icon", IconId = "marker:not-a-thing", Rotate = double.NaN }
+	} } } };
+	Uplink.Panel.RallyCards.RallyDeckStore.Clean(deck);
+	var it = deck.Cards[0].Items;
+	Check(Uplink.Navigation.RouteIcons.IsKnown("hazard") ? it[0].IconId == "marker:hazard" : true, $"route marker icons are kept on cards ({it[0].IconId})");
+	Check(it[0].Rotate == 270 && it[0].FlipX, $"turns are kept in 0-359 ({it[0].Rotate}) and flips kept");
+	Check(it[1].IconId == Uplink.Panel.RallyCards.RallyIcons.All[0].Id && it[1].Rotate == 0, "unknown marker icons and bad turns are fixed");
+
+	var full = Uplink.Protocol.EventPanels.Hidden(null, Uplink.Protocol.EventModes.Full);
+	var tr = Uplink.Protocol.EventPanels.Hidden(null, Uplink.Protocol.EventModes.Transponder);
+	Check(full.Count == 0, "a full event hides no panels unless it says so");
+	Check(tr.Contains("navmap") && tr.Contains("routebar") && !tr.Contains("tripmeter") && !tr.Contains("heading") && !tr.Contains("racepanel"), "a transponder event keeps the race panel, trip meter and heading tape by default");
+	Check(Uplink.Protocol.EventPanels.Hidden(new List<string>(), Uplink.Protocol.EventModes.Transponder).Count == 0, "an event's own list wins over the defaults");
+	Check(Uplink.Protocol.EventPanels.Clean(new[] { "navmap", "navmap", "evil" }).SequenceEqual(new[] { "navmap" }), "unknown panel ids are dropped, repeats removed");
+
+	string clFolder = Path.Combine(Path.GetTempPath(), "cd-copylast-" + Guid.NewGuid().ToString("N"));
+	var clStore = new Uplink.Navigation.RouteStore(clFolder);
+	var clLayer = new Uplink.Navigation.RouteLayer { Name = "t" };
+	clLayer.Points.Add(new Uplink.Navigation.RoutePoint { Id = "a", Icon = "hazard", Colour = "#FF8A3D", MarkedUtc = new DateTime(2026, 1, 1) });
+	var fresh = new Uplink.Navigation.RoutePoint { Id = "b", MarkedUtc = new DateTime(2026, 1, 2) };
+	clLayer.Points.Add(fresh);
+	clStore.StyleLikeLast(clLayer, fresh);
+	Check(fresh.Icon == "hazard" && fresh.Colour == "#FF8A3D", "a new point copies the last point's icon and colour");
+	clStore.SetCopyLastStyle(false);
+	var third = new Uplink.Navigation.RoutePoint { Id = "c" };
+	clLayer.Points.Add(third);
+	clStore.StyleLikeLast(clLayer, third);
+	Check(third.Icon == Uplink.Navigation.RouteIcons.Default, "with the setting off, new points stay waypoints");
+	try { Directory.Delete(clFolder, true); } catch { }
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

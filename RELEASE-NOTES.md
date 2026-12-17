@@ -43,9 +43,16 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Panels
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
   every mode. Position always shows: P1 of 1 on your own, against a saved run, in a party race, or your event place.
+- **Heading tape** (new panel): a wide compass strip like the game's own, but bigger and always there - ground
+  vehicles lose the game's heading. It follows your direction of travel on a moon or planet. Set its width, size, how many
+  degrees it shows and its opacity under Panels / HUD ▸ Heading tape.
+- **Events decide the panels:** whoever runs an event can tick which panels drivers may show (Game HUD, overlay, route
+  bar, Nav Map, race panel, trip meter, heading tape, party and team status; Rally Cards keeps its own switch). Unticked
+  panels switch off on every driver's screen from the ready check until the event is over, and the panel list says why.
+  Transponder events start with only the race panel, trip meter and heading tape.
 - **Trip meter** (new panel): Trip A and Trip B count the distance you drive, like a rally car's trip computer. Reset
   each to 0 from Panels / HUD ▸ Trip meter, with its own keys, or right-click it on the game. It shows no route or race
-  data, so it stays on in blind and transponder events.
+  data, so transponder events allow it by default.
 - **Settings match the overlay editor:** moving or sizing a panel in Configure Screen Overlay now updates the numbers in
   Panels / HUD (Nav Map place, padding and size; route bar; Rally Cards size).
 - **Nav Map opacity** (Panels / HUD ▸ Nav Map), 20-100%.

@@ -146,6 +146,38 @@ public sealed class EventCourse
 }
 
 /// <summary>Something asked of the server's event desk: by coordinators (make and run events) or by a driver (link to one).</summary>
+/// <summary>
+/// The panels Co-Driver can draw on the game, by id, for an event's "panels on the game" list. An event hides the ones
+/// it lists; with no list, a transponder event hides everything but the race panel, Rally Cards, the trip meter and the
+/// heading tape (no route or position aids).
+/// </summary>
+public static class EventPanels
+{
+	public static readonly (string Id, string Name)[] All =
+	{
+		("hud", "Game HUD"),
+		("overlay", "Game Overlay (markers over the game)"),
+		("routebar", "Route bar (turn card, notes, position)"),
+		("navmap", "Nav Map"),
+		("racepanel", "Race panel (STANDBY, GO, clock)"),
+		("rallycards", "Rally Cards"),
+		("tripmeter", "Trip meter"),
+		("heading", "Heading tape"),
+		("party", "Party status"),
+		("team", "Team status")
+	};
+
+	public static readonly string[] TransponderHidden = { "hud", "overlay", "routebar", "navmap", "party", "team" };
+
+	/// <summary>What an event hides: its own list, or the defaults for its mode.</summary>
+	public static IReadOnlyCollection<string> Hidden(List<string>? list, string mode) =>
+		list != null ? list : mode == EventModes.Transponder ? TransponderHidden : Array.Empty<string>();
+
+	/// <summary>Keeps only known ids, once each.</summary>
+	public static List<string> Clean(IEnumerable<string>? ids) =>
+		(ids ?? Array.Empty<string>()).Where(id => All.Any(p => p.Id == id)).Distinct(StringComparer.Ordinal).ToList();
+}
+
 public sealed class EventRequest
 {
 	// anyone
@@ -308,6 +340,8 @@ public sealed class EventRequest
 	public bool? TeamEvent { get; set; }
 	/// <summary>Save: whether Rally Cards may be used in this event.</summary>
 	public bool? RallyCards { get; set; }
+	/// <summary>Save: the panels this event switches off on the drivers' screens (<see cref="EventPanels"/> ids).</summary>
+	public List<string>? HiddenPanels { get; set; }
 	public bool? Watching { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
@@ -464,6 +498,8 @@ public sealed class DeskEvent
 	public string Mode { get; set; } = EventModes.Full;
 	/// <summary>Rally Cards may be used (set per event; on by default).</summary>
 	public bool RallyCards { get; set; } = true;
+	/// <summary>Panels this event switches off (null: the defaults for its mode, <see cref="EventPanels"/>).</summary>
+	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Team events: the rules (null for a solo event).</summary>
 	public TeamRules? TeamRules { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
@@ -532,6 +568,8 @@ public sealed class LinkedEvent
 	public string Mode { get; set; } = EventModes.Full;
 	/// <summary>Rally Cards may be used in this event (transponder events: the one aid allowed, if the coordinator allows it).</summary>
 	public bool RallyCards { get; set; } = true;
+	/// <summary>Panels this event switches off on this driver's screen (null: the defaults for its mode, <see cref="EventPanels"/>).</summary>
+	public List<string>? HiddenPanels { get; set; }
 	/// <summary>This driver is marked ready (or past it): their Rally Cards deck is locked until the event is over.</summary>
 	public bool Ready { get; set; }
 	/// <summary>The Rally Cards deck this driver said they use (its name only).</summary>

@@ -490,6 +490,30 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(Label("Timing"), timing));
 		CheckBox rallyCards = new CheckBox { Content = "Rally Cards allowed (drivers' own hand-made pace-note cards; no live data)", IsChecked = e?.RallyCards ?? true, IsEnabled = !listOnly };
 		box.Children.Add(rallyCards);
+		// Panels on the drivers' screens: tick what this event allows (transponder events start with only the race panel,
+		// Rally Cards, the trip meter and the heading tape).
+		bool panelsTouched = e?.HiddenPanels != null;
+		List<(string Id, CheckBox Box)> panelBoxes = new();
+		WrapPanel panelWrap = new WrapPanel { Orientation = Orientation.Horizontal };
+		void PanelDefaults()
+		{
+			string mode = (timing.SelectedItem as ComboBoxItem)?.Tag as string ?? EventModes.Full;
+			var hidden = EventPanels.Hidden(panelsTouched ? e?.HiddenPanels : null, mode);
+			foreach (var (id, b) in panelBoxes) b.IsChecked = !hidden.Contains(id);
+		}
+		foreach (var (id, label) in EventPanels.All)
+		{
+			if (id == "rallycards") continue; // its own switch above
+			CheckBox pb = new CheckBox { Content = label, Margin = new Thickness(0.0, 0.0, 14.0, 0.0) };
+			pb.Click += (object? _, RoutedEventArgs _) => panelsTouched = true;
+			panelBoxes.Add((id, pb));
+			panelWrap.Children.Add(pb);
+		}
+		PanelDefaults();
+		timing.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (!panelsTouched) PanelDefaults(); };
+		box.Children.Add(new TextBlock { Text = "Panels drivers may show on the game", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		box.Children.Add(Note("Unticked panels switch off on every driver's screen from the ready check until the event is over. Transponder events start with only the race panel, trip meter and heading tape (no route or position aids)."));
+		box.Children.Add(panelWrap);
 		// Team event: the rules teams must meet when their captain enters them.
 		TeamRules teamRules = e?.TeamRules is { } had0 ? new TeamRules { MinMembers = had0.MinMembers, MaxMembers = had0.MaxMembers, RolesLocked = had0.RolesLocked, Vehicles = had0.Vehicles.ToList(), Classes = had0.Classes.ToList(), Roles = had0.Roles.Select(x => new TeamRole { Name = x.Name, Count = x.Count, MayDrive = x.MayDrive }).ToList() } : TeamRules.Defaults();
 		CheckBox teamOn = new CheckBox { Content = "Team event (teams entered by their captain; one clock per team)", IsChecked = e?.TeamRules != null, IsEnabled = !listOnly };
@@ -785,6 +809,7 @@ public sealed partial class EventDeskView : UserControl
 				Format = (format.SelectedItem as ComboBoxItem)?.Tag as string,
 				EventMode = listOnly ? null : (timing.SelectedItem as ComboBoxItem)?.Tag as string,
 				RallyCards = listOnly ? null : rallyCards.IsChecked == true,
+				HiddenPanels = panelBoxes.Where(p => p.Box.IsChecked != true).Select(p => p.Id).ToList(),
 				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
 				Rules = listOnly || teamOn.IsChecked != true ? null : new TeamRules
 				{
