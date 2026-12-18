@@ -2304,7 +2304,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			}
 		}
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
-		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool _));
+		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool tripInferred), tripInferred);
 		TickFlight(utcNow);
 		if (Mode == PanelMode.Race)
 		{

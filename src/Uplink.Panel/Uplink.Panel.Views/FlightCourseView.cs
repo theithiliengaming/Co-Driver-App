@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.Platform.Storage;
 using Uplink.Contracts;
 using Uplink.Navigation;
 using Uplink.Navigation.Flight;
@@ -54,6 +55,24 @@ public sealed class FlightCourseView : UserControl
 		fromRoute.Click += (object? _, RoutedEventArgs _) => NewFromRoute();
 		Button blank = new Button { Content = "New (empty)" };
 		blank.Click += (object? _, RoutedEventArgs _) => NewBlank();
+		Button save = new Button { Content = "Save" };
+		save.Classes.Add("accent");
+		ToolTip.SetTip(save, "Every change is saved as you make it; this saves now and says where");
+		save.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (_course == null) { Say("Make or open a course first.", bad: true); return; }
+			Save();
+			if (_path != null) Say("Saved as " + System.IO.Path.GetFileName(_path) + " in your flight courses folder (Settings ▸ My files).");
+		};
+		Button copy = new Button { Content = "Save a copy" };
+		ToolTip.SetTip(copy, "A new course with the same gates, steps, laps and limits, to try changes on");
+		copy.Click += (object? _, RoutedEventArgs _) => SaveCopy();
+		Button export = new Button { Content = "Export…" };
+		ToolTip.SetTip(export, "Save the course as a file to share (.flight.json)");
+		export.Click += async (object? _, RoutedEventArgs _) => await ExportAsync();
+		Button import = new Button { Content = "Import…" };
+		ToolTip.SetTip(import, "Bring in a course file someone shared (.flight.json)");
+		import.Click += async (object? _, RoutedEventArgs _) => await ImportAsync();
 		Button reset = new Button { Content = "Reset view" };
 		reset.Click += (object? _, RoutedEventArgs _) => _view.ResetCamera();
 
@@ -67,7 +86,7 @@ public sealed class FlightCourseView : UserControl
 		left.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _view });
 
 		Border pickCard = RouteBarLook.Panel();
-		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "FLIGHT COURSE", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } } } };
+		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "FLIGHT COURSE", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } }, new WrapPanel { Children = { Spaced(save), Spaced(copy), Spaced(export), Spaced(import) } } } };
 		ScrollViewer side = new ScrollViewer { Content = new StackPanel { Spacing = 10, Children = { pickCard, _side } }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
 		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), Margin = new Thickness(14, 0, 14, 14) };
@@ -130,6 +149,65 @@ public sealed class FlightCourseView : UserControl
 		FillPicker();
 		DrawSide();
 		_view.ResetCamera();
+	}
+
+	private void SaveCopy()
+	{
+		if (_course == null) { Say("Open a course first.", bad: true); return; }
+		FlightCourse? c = System.Text.Json.JsonSerializer.Deserialize<FlightCourse>(FlightCourseStore.Serialise(_course), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+		if (c == null) return;
+		c.Name = UniqueName(_course.Name + " (copy)");
+		var (path, problem) = FlightCourseStore.Save(c);
+		if (path == null) { Say("Couldn't save the copy: " + problem, bad: true); return; }
+		Open(path);
+		Say($"Saved a copy: '{c.Name}'. You're editing the copy now.");
+	}
+
+	private async System.Threading.Tasks.Task ExportAsync()
+	{
+		if (_course == null || TopLevel.GetTopLevel(this) is not { } top) { Say("Open a course first.", bad: true); return; }
+		Save(redrawSide: false);
+		try
+		{
+			IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+			{
+				Title = "Export a flight course",
+				SuggestedFileName = System.IO.Path.GetFileName(FlightCourseStore.PathFor(_course.Name)),
+				DefaultExtension = ".json"
+			});
+			if (file == null) return;
+			await using System.IO.Stream stream = await file.OpenWriteAsync();
+			stream.SetLength(0L);
+			await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(FlightCourseStore.Serialise(_course)));
+			Say($"'{_course.Name}' exported as {file.Name}.");
+		}
+		catch (Exception ex) { Say("Could not export: " + ex.Message, bad: true); }
+	}
+
+	private async System.Threading.Tasks.Task ImportAsync()
+	{
+		if (TopLevel.GetTopLevel(this) is not { } top) return;
+		try
+		{
+			var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+			{
+				Title = "Import a flight course",
+				AllowMultiple = false,
+				FileTypeFilter = new[] { new FilePickerFileType("Flight course") { Patterns = new[] { "*.flight.json", "*.json" } } }
+			});
+			if (files.Count == 0) return;
+			await using System.IO.Stream stream = await files[0].OpenReadAsync();
+			using var reader = new System.IO.StreamReader(stream);
+			string json = await reader.ReadToEndAsync();
+			FlightCourse? c = System.Text.Json.JsonSerializer.Deserialize<FlightCourse>(json, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+			if (c == null || c.Gates.Count == 0) { Say("That file isn't a flight course.", bad: true); return; }
+			if (FlightCourseStore.All().Any(x => string.Equals(x.Course.Name, c.Name, StringComparison.OrdinalIgnoreCase))) c.Name = UniqueName(c.Name);
+			var (path, problem) = FlightCourseStore.Save(c);
+			if (path == null) { Say("Couldn't save it: " + problem, bad: true); return; }
+			Open(path);
+			Say($"Imported '{c.Name}' - {c.Gates.Count} gates.");
+		}
+		catch (Exception ex) when (ex is System.Text.Json.JsonException or System.IO.IOException or UnauthorizedAccessException or NotSupportedException) { Say("Could not import: " + ex.Message, bad: true); }
 	}
 
 	/// <summary>Saves now (every edit does).</summary>

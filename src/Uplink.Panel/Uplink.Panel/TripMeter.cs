@@ -75,23 +75,41 @@ public static class TripMeter
 	private static DateTime _savedUtc;
 	private static readonly object Gate = new();
 
-	public static void Tick(PositionSample? sample)
+	private static bool _lastInferred;
+
+	/// <summary>Slower than this (m/s) on a worked-out position counts as standing still (it drifts a little as the body turns).</summary>
+	private const double InferredMinMps = 1.0;
+
+	/// <param name="inferred">
+	/// The local position was worked out from the global one (the debug text's local line wasn't read). Those can sit
+	/// tens of metres from the read ones and drift slowly as the moon turns, so switching between the two never counts,
+	/// and slow drift on worked-out positions doesn't add up.
+	/// </param>
+	public static void Tick(PositionSample? sample, bool inferred = false)
 	{
 		if (sample?.Local is not { } local || string.IsNullOrEmpty(sample.ContainerClassification)) return;
 		double add = 0;
 		lock (Gate)
 		{
-			if (_container != sample.ContainerClassification || _last is not { } last)
+			if (_container != sample.ContainerClassification || _last is not { } last || inferred != _lastInferred)
 			{
 				_container = sample.ContainerClassification;
 				_last = (local.X, local.Y, local.Z);
 				_lastUtc = sample.TimestampUtc;
+				_lastInferred = inferred;
 				return;
 			}
 			if (sample.TimestampUtc <= _lastUtc) return;
 			double dx = local.X - last.X, dy = local.Y - last.Y, dz = local.Z - last.Z;
 			double d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
 			double seconds = (sample.TimestampUtc - _lastUtc).TotalSeconds;
+			if (inferred && d * 1000.0 / Math.Max(seconds, 0.05) < InferredMinMps)
+			{
+				// Drift, not driving: move the reference along without counting it.
+				_last = (local.X, local.Y, local.Z);
+				_lastUtc = sample.TimestampUtc;
+				return;
+			}
 			if (d < NoiseKm) return; // keep the old point so slow creeping still adds up
 			_last = (local.X, local.Y, local.Z);
 			_lastUtc = sample.TimestampUtc;
