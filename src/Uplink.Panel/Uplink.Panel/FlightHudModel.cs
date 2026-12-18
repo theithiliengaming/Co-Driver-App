@@ -16,7 +16,7 @@ public static class FlightHudModel
 	public static FlightHudView Build(ShellViewModel shell, DateTime utc)
 	{
 		FlightPracticeRun run = shell.Flight;
-		double? heading = shell.Nav.MapHeadingDeg;
+		double? heading = shell.Nav.TapeHeadingDeg(HeadingTapeSettings.Current.FollowCamera);
 		double? alt = null;
 		if (shell.Nav.HereLocal is Vec3 here && shell.BodyRadiusKm(shell.Nav.HereContainer) is double r && r > 0)
 			alt = (Vec.Length(here) - r) * 1000.0;

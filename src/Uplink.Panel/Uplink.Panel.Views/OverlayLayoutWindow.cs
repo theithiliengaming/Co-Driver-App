@@ -95,6 +95,36 @@ public sealed class OverlayLayoutWindow : Window
 		StackPanel left = new StackPanel { Spacing = 8.0 };
 		left.Children.Add(new TextBlock { Text = "YOUR SCREEN", Classes = { "section" } });
 		left.Children.Add(_gameLine);
+		// The screen size to lay out on while the game isn't running: your main display, or a common size.
+		ComboBox size = new ComboBox { MinWidth = 230.0 };
+		size.Items.Add(new ComboBoxItem { Content = $"My main display ({screen.W:0} × {screen.H:0})", Tag = "" });
+		foreach (var (cw, ch) in OverlayExtras.CommonSizes) size.Items.Add(new ComboBoxItem { Content = $"{cw} × {ch}", Tag = $"{cw}x{ch}" });
+		size.SelectedItem = size.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == OverlayExtras.Current.ScreenSize) ?? size.Items[0];
+		size.IsEnabled = !_game.Found;
+		ToolTip.SetTip(size, "While Star Citizen isn't running, panels are laid out on this size. Once it runs, its own window is used.");
+		size.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (size.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+			OverlayExtras.Set(OverlayExtras.Current with { ScreenSize = tag });
+			Load(screen);
+			Draw();
+			Say(tag.Length == 0 ? "Laying out on your main display." : $"Laying out on {tag.Replace("x", " × ")}.");
+		};
+		Button onScreen = new Button { Content = "Bring all panels onto the screen" };
+		ToolTip.SetTip(onScreen, "Moves any panel that's off the edge back on, keeping its size. Then Update Screen.");
+		onScreen.Click += (object? _, RoutedEventArgs _) =>
+		{
+			int moved = 0;
+			foreach (Item i in _items.Values.Where(i => i.Shown))
+			{
+				double nx = Math.Clamp(i.X, 0, Math.Max(0, _game.W - i.W)), ny = Math.Clamp(i.Y, 0, Math.Max(0, _game.H - i.H));
+				if (Math.Abs(nx - i.X) < 0.5 && Math.Abs(ny - i.Y) < 0.5) continue;
+				i.X = nx; i.Y = ny; moved++;
+			}
+			Draw();
+			Say(moved == 0 ? "Every panel is already on the screen." : $"{moved} panel{(moved == 1 ? "" : "s")} brought back on. Press Update Screen to put them there on the game.");
+		};
+		left.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Screen size", VerticalAlignment = VerticalAlignment.Center }, size, onScreen } });
 		Grid leftGrid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(16.0, 14.0, 8.0, 14.0) };
 		leftGrid.Children.Add(left);
 		Grid.SetRow(_frame, 1);

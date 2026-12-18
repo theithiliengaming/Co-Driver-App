@@ -121,16 +121,21 @@ public sealed class RoutesView : UserControl
 				Dispatcher.UIThread.Post(Redraw);
 			}
 		};
+		Action chose = () => _overlayFollowsEditor = false;
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
 			vm.Store.Changed -= OnStoreChanged;
 			vm.Store.Changed += OnStoreChanged;
+			ChoseElsewhere -= chose;
+			ChoseElsewhere += chose;
+			_overlayFollowsEditor = ReadFollows();
 			Redraw();
 		};
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
 			FlushPending();
 			vm.Store.Changed -= OnStoreChanged;
+			ChoseElsewhere -= chose;
 		};
 		Redraw();
 		if (vm.Store.LoadProblems.Count > 0)
@@ -240,6 +245,24 @@ public sealed class RoutesView : UserControl
 	// ───────────────────────── which route is on the game
 
 	private static string OverlayFile => Path.Combine(AppContext.BaseDirectory, "routes-overlay.json");
+
+	private static event Action? ChoseElsewhere;
+
+	/// <summary>
+	/// The route on the game picked somewhere else (the Nav Map's settings): it stays put, no longer following the editor.
+	/// Null: no route on the game.
+	/// </summary>
+	public static void PutOnGame(RouteStore store, Guid? id)
+	{
+		WriteFollows(false);
+		ChoseElsewhere?.Invoke();
+		if (id is Guid g && store.Find(g) is { } layer && !layer.Shown)
+		{
+			layer.Shown = true;
+			store.Save(layer, out _);
+		}
+		store.SetActive(id);
+	}
 
 	/// <summary>True: the route on the game is the one open in the editor (it follows what you pick). False: a route chosen from the list.</summary>
 	private bool _overlayFollowsEditor = ReadFollows();

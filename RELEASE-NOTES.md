@@ -42,6 +42,17 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   moved into **Route tools** (My Routes keeps Import).
 
 ### Panels
+- **Heading tape follows the camera:** it now turns the moment you do, like the overlay markers (it used to wait for
+  you to travel a few metres in the new direction), and glides between readings instead of jumping. Turn **Follow the
+  camera** off to go back to the direction of travel.
+- **Pick the route from the Nav Map's ⚙:** Panels / HUD ▸ ROUTE ON THE GAME chooses the route the Nav Map, overlay and
+  route bar show (the same choice as Routes ▸ While driving). Route Map layers are for looking and comparing.
+- **Nav to any route:** Nav to lists the points of your other routes on the same moon or planet too, under each
+  route's name.
+- **The Nav to bar keeps a set width** (centred over the Nav Map), and is narrower only when the Nav Map is.
+- **Panels off your screen?** **Bring all panels onto my screen** (Panels / HUD) moves any panel that's off the edge
+  back on. In Configure Screen Overlay you can also pick the **screen size** to lay out on while Star Citizen isn't
+  running (your main display, or a common size like 2560 × 1440), and bring everything back on there.
 - **Rally Cards: see the next card.** The next card in the deck shows small over a corner of the current one (lower
   left by default). Turn it off, size it and pick the corner in Panels / HUD ▸ Rally Cards.
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
@@ -160,6 +171,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   once), **Race it in Practice**, or delete. Practice's **Import run…** puts files here too.
 
 ### Rally Cards
+- **Wheel shortcuts for icons:** with an icon picked, over the card **Ctrl + wheel** sizes it before you place it (or
+  sizes the selected icon) and **Shift + wheel** steps through the icons in the order they're listed. Small / Medium
+  / Large are still there.
+- **Smoother pen:** lines are drawn as curves and evened out when you let go (**Smoothing**: Off, Some, Lots), and can
+  be **solid, dashed or dotted** (LINE). The line type also changes a selected line.
 - **Drag a card** in the strip to reorder the deck.
 - **Save deck** and **Show on game** in the deck bar: pick any of your decks, edit, save, and put it on the game.
 - **Route marker icons** can go on cards too, so a card matches what you see on the route.

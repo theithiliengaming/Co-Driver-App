@@ -43,6 +43,9 @@ public sealed class RallyDeckEditor : UserControl
 	private string _textSize = "L";
 	private bool _bold = true;
 	private double _penWidth = 8.0;
+	private string _line = CardItem.Solid;
+	/// <summary>How much a pen line is smoothed when you let go (0 = as drawn).</summary>
+	private int _smooth = 2;
 	private string _icon = RallyIcons.All[0].Id;
 	/// <summary>Turn and flips for the next icon placed (and the see-through preview).</summary>
 	private double _iconTurn;
@@ -144,6 +147,7 @@ public sealed class RallyDeckEditor : UserControl
 		_overlay.PointerMoved += OnMove;
 		_overlay.PointerExited += (object? _, PointerEventArgs _) => { _previewAt = null; RefreshPreview(); };
 		_overlay.PointerReleased += OnRelease;
+		_overlay.PointerWheelChanged += OnWheel;
 		_overlay.DoubleTapped += OnDoubleTap;
 		_overlay.Cursor = new Cursor(StandardCursorType.Cross);
 		stage.Children.Add(box);
@@ -180,10 +184,10 @@ public sealed class RallyDeckEditor : UserControl
 		{
 			(Tool.Select, "Select", "Click an item to select it; drag to move. Delete removes it; double-click a text box to edit it."),
 			(Tool.Text, "Text", "Click the card to add a text box."),
-			(Tool.Pen, "Pen", "Draw solid lines."),
+			(Tool.Pen, "Pen", "Draw lines - smoothed as you let go; solid, dashed or dotted (LINE, below)."),
 			(Tool.Marker, "Marker", "Wide, see-through highlighter."),
 			(Tool.Eraser, "Eraser", "Click or drag over items to remove them."),
-			(Tool.Icon, "Icon", "Pick an icon below, then click the card to place it.")
+			(Tool.Icon, "Icon", "Pick an icon below, then click the card to place it. Over the card: Ctrl + wheel sizes it, Shift + wheel steps through the icons.")
 		})
 		{
 			Tool t = tool;
@@ -233,6 +237,28 @@ public sealed class RallyDeckEditor : UserControl
 			widths.Children.Add(b);
 		}
 		_tools.Children.Add(widths);
+
+		_tools.Children.Add(Label("LINE"));
+		WrapPanel lines = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach ((string text, string line) in new[] { ("━ Solid", CardItem.Solid), ("╍ Dashed", CardItem.Dashed), ("┈ Dotted", CardItem.Dotted) })
+		{
+			string l = line;
+			Button b = new Button { Content = text, Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "line:" + line };
+			b.Click += (object? _, RoutedEventArgs _) => { _line = l; if (_tool != Tool.Pen) { Commit(); _tool = Tool.Pen; } ApplyToSelected(i => { if (i.Kind == CardItem.Pen) i.Line = l; }); PaintTools(); };
+			lines.Children.Add(b);
+		}
+		_tools.Children.Add(lines);
+		WrapPanel smooth = new WrapPanel { Orientation = Orientation.Horizontal };
+		smooth.Children.Add(new TextBlock { Text = "Smoothing", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 6.0, 4.0), Foreground = Muted, FontSize = 12.0 });
+		foreach ((string text, int level) in new[] { ("Off", 0), ("Some", 2), ("Lots", 5) })
+		{
+			int lv = level;
+			Button b = new Button { Content = text, Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "smooth:" + level };
+			ToolTip.SetTip(b, "How much a line is evened out when you let go of the mouse");
+			b.Click += (object? _, RoutedEventArgs _) => { _smooth = lv; PaintTools(); };
+			smooth.Children.Add(b);
+		}
+		_tools.Children.Add(smooth);
 
 		_tools.Children.Add(Label("ICONS"));
 		WrapPanel icons = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -357,7 +383,7 @@ public sealed class RallyDeckEditor : UserControl
 		{
 			if (c is Border { Tag: string color } swatch) swatch.BorderBrush = color == _color ? Accent : Brushes.Transparent;
 			if (c is Button { Tag: string tag } b)
-				b.Classes.Set("accent", tag == "size:" + _textSize || tag == "bold" && _bold || tag == "width:" + _penWidth || tag == "icon:" + _icon && _tool == Tool.Icon || tag == "iconsize:" + _iconSize);
+				b.Classes.Set("accent", tag == "size:" + _textSize || tag == "bold" && _bold || tag == "width:" + _penWidth || tag == "icon:" + _icon && _tool == Tool.Icon || tag == "iconsize:" + _iconSize || tag == "line:" + _line || tag == "smooth:" + _smooth);
 		}
 	}
 
@@ -547,7 +573,7 @@ public sealed class RallyDeckEditor : UserControl
 		{
 			case Tool.Pen:
 			case Tool.Marker:
-				_canvas.Drawing = new CardItem { Kind = _tool == Tool.Pen ? CardItem.Pen : CardItem.Marker, Color = _color, Width = _tool == Tool.Marker ? _penWidth * 4 : _penWidth, Points = { p.X, p.Y } };
+				_canvas.Drawing = new CardItem { Kind = _tool == Tool.Pen ? CardItem.Pen : CardItem.Marker, Color = _color, Width = _tool == Tool.Marker ? _penWidth * 4 : _penWidth, Line = _tool == Tool.Pen ? _line : CardItem.Solid, Points = { p.X, p.Y } };
 				e.Pointer.Capture(_overlay);
 				break;
 			case Tool.Eraser:
@@ -610,11 +636,59 @@ public sealed class RallyDeckEditor : UserControl
 		}
 	}
 
+	/// <summary>
+	/// Over the card with an icon: Ctrl + wheel sizes it (the one under the mouse before you place it, or the selected
+	/// icon), Shift + wheel steps through the icons in the order they're listed (top left to bottom right).
+	/// </summary>
+	private void OnWheel(object? sender, PointerWheelEventArgs e)
+	{
+		if (_locked) return;
+		double d = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;
+		if (d == 0) return;
+		bool placing = _tool == Tool.Icon;
+		bool iconSelected = _selected is { Kind: CardItem.Icon };
+		if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && (placing || iconSelected))
+		{
+			double factor = d > 0 ? 1.1 : 1 / 1.1;
+			if (iconSelected && !placing) ApplyToSelected(i => i.W = Math.Clamp(Math.Round(i.W * factor), 40, 900));
+			else
+			{
+				_iconSize = Math.Clamp(Math.Round(_iconSize * factor), 40, 900);
+				RefreshPreview();
+				PaintTools();
+			}
+			Say($"Icon size {(iconSelected && !placing ? _selected!.W : _iconSize):0}");
+			e.Handled = true;
+		}
+		else if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && (placing || iconSelected))
+		{
+			List<string> order = RallyIcons.All.Select(i => i.Id).Concat(Uplink.Navigation.RouteIcons.All.Select(m => RallyIcons.MarkerPrefix + m.Id)).ToList();
+			string now = iconSelected && !placing ? _selected!.IconId ?? _icon : _icon;
+			int at = Math.Max(0, order.IndexOf(now));
+			string next = order[((at + (d < 0 ? 1 : -1)) % order.Count + order.Count) % order.Count];
+			if (iconSelected && !placing) ApplyToSelected(i => i.IconId = next);
+			else
+			{
+				_icon = next;
+				RefreshPreview();
+				PaintTools();
+			}
+			Say("Icon: " + IconName(next));
+			e.Handled = true;
+		}
+	}
+
+	private static string IconName(string id) =>
+		RallyIcons.All.FirstOrDefault(i => i.Id == id)?.Label
+		?? Uplink.Navigation.RouteIcons.All.FirstOrDefault(m => RallyIcons.MarkerPrefix + m.Id == id)?.Name
+		?? id;
+
 	private void OnRelease(object? sender, PointerReleasedEventArgs e)
 	{
 		if (_canvas.Drawing is { } stroke)
 		{
 			_canvas.Drawing = null;
+			if (stroke.Kind == CardItem.Pen || stroke.Kind == CardItem.Marker) stroke.Points = CardItem.Smooth(stroke.Points, _smooth);
 			RallyCard? card = Current(_deck);
 			if (card != null && stroke.Points.Count >= 2) Change(_ => card.Items.Add(stroke));
 		}

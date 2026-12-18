@@ -1093,6 +1093,20 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 	else Check(false, "the example figure-8 has a ceiling to test with");
 }
 
+Console.WriteLine("== rally card pen: smoothing and line types");
+{
+	var zig = new List<double>();
+	for (int i = 0; i < 20; i++) { zig.Add(i * 10); zig.Add(i % 2 == 0 ? 0 : 20); }
+	var sm = Uplink.Panel.RallyCards.CardItem.Smooth(zig, 2);
+	double Wobble(List<double> pts) { double w = 0; for (int i = 3; i < pts.Count; i += 2) w += Math.Abs(pts[i] - pts[i - 2]); return w; }
+	Check(sm.Count == zig.Count && sm[0] == zig[0] && sm[1] == zig[1] && sm[^2] == zig[^2] && sm[^1] == zig[^1], "smoothing keeps every point and both ends where they were");
+	Check(Wobble(sm) < Wobble(zig) * 0.5, $"and evens out a zig-zag ({Wobble(zig):0} -> {Wobble(sm):0})");
+	Check(Uplink.Panel.RallyCards.CardItem.Smooth(zig, 0).SequenceEqual(zig), "smoothing off: the line as drawn");
+	var lineDeck = new Uplink.Panel.RallyCards.RallyDeck { Name = "d", Cards = { new Uplink.Panel.RallyCards.RallyCard { Items = { new Uplink.Panel.RallyCards.CardItem { Kind = "pen", Line = "dotted", Points = { 1, 2, 3, 4 } }, new Uplink.Panel.RallyCards.CardItem { Kind = "pen", Line = "wavy", Points = { 1, 2, 3, 4 } } } } } };
+	Uplink.Panel.RallyCards.RallyDeckStore.Clean(lineDeck);
+	Check(lineDeck.Cards[0].Items[0].Line == "dotted" && lineDeck.Cards[0].Items[1].Line == "solid", "dotted lines are kept; unknown line types become solid");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

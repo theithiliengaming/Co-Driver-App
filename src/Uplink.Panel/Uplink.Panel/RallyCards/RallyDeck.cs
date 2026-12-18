@@ -58,6 +58,34 @@ public sealed class CardItem
 	public double Width { get; set; } = 8.0;
 	/// <summary>Pen and marker: x, y, x, y… in card units.</summary>
 	public List<double> Points { get; set; } = new();
+	/// <summary>Pen: solid, dashed or dotted.</summary>
+	public string Line { get; set; } = Solid;
+
+	public const string Solid = "solid";
+	public const string Dashed = "dashed";
+	public const string Dotted = "dotted";
+
+	/// <summary>
+	/// Evens out the wobble of a hand-drawn line: each point moves toward the average of its neighbours (the ends stay
+	/// put). <paramref name="passes"/> = how smooth.
+	/// </summary>
+	public static List<double> Smooth(List<double> points, int passes = 2)
+	{
+		int n = points.Count / 2;
+		if (n < 4 || passes <= 0) return new List<double>(points);
+		double[] xy = points.Take(n * 2).ToArray();
+		for (int pass = 0; pass < passes; pass++)
+		{
+			double[] next = (double[])xy.Clone();
+			for (int i = 1; i < n - 1; i++)
+			{
+				next[i * 2] = (xy[(i - 1) * 2] + 2 * xy[i * 2] + xy[(i + 1) * 2]) / 4.0;
+				next[i * 2 + 1] = (xy[(i - 1) * 2 + 1] + 2 * xy[i * 2 + 1] + xy[(i + 1) * 2 + 1]) / 4.0;
+			}
+			xy = next;
+		}
+		return xy.ToList();
+	}
 	/// <summary>Icon: its id in <see cref="RallyIcons"/>, or "marker:" + a route marker icon id.</summary>
 	public string? IconId { get; set; }
 	/// <summary>Icon: turned clockwise, in degrees.</summary>
@@ -197,6 +225,7 @@ public static class RallyDeckStore
 				if (i.Points.Count % 2 == 1) i.Points.RemoveAt(i.Points.Count - 1);
 				if (i.Kind == CardItem.Icon && !RallyIcons.Has(i.IconId)) i.IconId = RallyIcons.All[0].Id;
 				i.Rotate = double.IsFinite(i.Rotate) ? ((i.Rotate % 360) + 360) % 360 : 0;
+				i.Line = i.Line is CardItem.Dashed or CardItem.Dotted ? i.Line : CardItem.Solid;
 			}
 		}
 	}

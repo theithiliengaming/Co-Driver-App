@@ -21,9 +21,18 @@ public static class NavToChoices
 			{
 				box.Items.Clear();
 				box.Items.Add(new ComboBoxItem { Content = "Nav to: nothing", Tag = "" });
-				if (shell.Routes.Active is { } route)
+				var active = shell.Routes.Active;
+				if (active is { } route)
 					foreach (var p in route.Points.Where(p => p.Shown))
 						box.Items.Add(new ComboBoxItem { Content = "▸ " + (p.Name.Length > 0 ? p.Name : "(no name)"), Tag = "route:" + p.Id });
+				// Any other route on this moon or planet (or the one the route on the game is on): its points, under its name.
+				string? body = shell.Nav.HereContainer ?? active?.Container;
+				foreach (var other in shell.Routes.All.Where(r => r.Id != active?.Id && body != null && string.Equals(r.Container, body, StringComparison.OrdinalIgnoreCase) && r.Points.Count > 0))
+				{
+					box.Items.Add(new ComboBoxItem { Content = "— " + other.Name + " —", IsEnabled = false, Tag = "-" });
+					foreach (var p in other.Points.Where(p => p.Shown))
+						box.Items.Add(new ComboBoxItem { Content = "   ▸ " + (p.Name.Length > 0 ? p.Name : "(no name)"), Tag = "route:" + other.Id + "/" + p.Id });
+				}
 				foreach (PartySpot s in shell.PartySpotsNow())
 					box.Items.Add(new ComboBoxItem { Content = "● " + s.Name + " (party)", Tag = "party:" + s.Uuid });
 				box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == (NavTo.Target ?? "")) ?? box.Items[0];
@@ -34,7 +43,7 @@ public static class NavToChoices
 		box.DropDownOpened += (object? _, EventArgs _) => Fill();
 		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
-			if (filling || box.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+			if (filling || box.SelectedItem is not ComboBoxItem { Tag: string tag } || tag == "-") return;
 			NavTo.Set(tag);
 		};
 		Action changed = () => Avalonia.Threading.Dispatcher.UIThread.Post(Fill);

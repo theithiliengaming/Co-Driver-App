@@ -645,15 +645,38 @@ public sealed class NavigationViewModel : ObservableObject
 	/// <summary>Which way is up on the Nav Map: compass degrees of travel, or of the camera when standing still.</summary>
 	public double? MapHeadingDeg { get; private set; }
 
+	/// <summary>
+	/// The camera's compass heading, worked out straight from this reading's camera angles (as the overlay markers are),
+	/// so it turns the moment you do. Null when the reading has no camera angles or the moon or planet isn't known.
+	/// </summary>
+	public double? CameraHeadingDeg { get; private set; }
+
+	/// <summary>The heading tape's heading: the camera's (instant) when chosen and known, else the direction of travel.</summary>
+	public double? TapeHeadingDeg(bool camera) => camera && CameraHeadingDeg is double c ? c : MapHeadingDeg;
+
+	private double? DirectCameraHeading(PositionSample here, Vec3 at)
+	{
+		if (here.Pitch is not double pitch || here.Yaw is not double yaw || here.ContainerClassification is not { } container) return null;
+		if (!Frames().TryGetValue(container, out ContainerFrame? frame) || Vec.Length(at) <= 0) return null;
+		// A point 1 km north of you, seen through the camera: how far right of the view it is gives the camera's heading.
+		Vec3 north = NavMapProjection.Unproject(at, 0.0, 1.0, Vec.Length(at));
+		Vec3 delta = Vec.Sub(frame.LocalToGlobal(north, here.TimestampUtc), frame.LocalToGlobal(at, here.TimestampUtc));
+		Vec3 cam = ScreenProjection.ToCameraAxes(delta, pitch, here.Roll.GetValueOrDefault(), yaw);
+		if (Math.Abs(cam.X) + Math.Abs(cam.Y) < 1e-9) return null;
+		return NavMapHeading.CameraHeading(at, north, Math.Atan2(cam.X, cam.Y) * 180.0 / Math.PI);
+	}
+
 	private void UpdateMapHeading()
 	{
 		PositionSample here = _hereSample;
 		if ((object)here == null || !here.Local.HasValue || string.IsNullOrEmpty(here.ContainerClassification))
 		{
 			MapHeadingDeg = null;
+			CameraHeadingDeg = null;
 			return;
 		}
 		Vec3 at = here.Local.Value;
+		CameraHeadingDeg = DirectCameraHeading(here, at);
 		// The camera's heading, from the nearest point on this body whose camera angle is known.
 		double? camera = null;
 		foreach (NavTargetViewModel t in Targets.Where((NavTargetViewModel t) => t.ViewAngleDeg.HasValue && t.Point.Container == here.ContainerClassification && t.Point.Frame == NavFrame.Local).OrderBy((NavTargetViewModel t) => t.StraightKm ?? double.MaxValue))

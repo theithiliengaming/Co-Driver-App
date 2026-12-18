@@ -113,7 +113,29 @@ public static class OverlayPanels
 	public static (double X, double Y, double W, double H, bool Found) Game(ShellViewModel shell, (double W, double H) screen)
 	{
 		var g = shell.GameRect;
-		return g.Found ? (g.X, g.Y, g.Width, g.Height, true) : (0, 0, screen.W, screen.H, false);
+		if (g.Found) return (g.X, g.Y, g.Width, g.Height, true);
+		var picked = OverlayExtras.Current.PickedSize() ?? screen;
+		return (0, 0, picked.W, picked.H, false);
+	}
+
+	/// <summary>
+	/// Moves every shown panel that is partly or wholly off the screen (or the game's window) back onto it, keeping its
+	/// size. Returns how many moved.
+	/// </summary>
+	public static int BringOnScreen(ShellViewModel shell, (double W, double H) screen)
+	{
+		var game = Game(shell, screen);
+		int moved = 0;
+		foreach (OverlayPanel p in All(shell, screen).Where(p => p.Placeable && p.GetShown()))
+		{
+			OverlayRect r = p.GetRect();
+			double left = Math.Clamp(r.X, 0, Math.Max(0, game.W - r.W));
+			double top = Math.Clamp(r.Y, 0, Math.Max(0, game.H - r.H));
+			if (Math.Abs(left - r.X) < 0.5 && Math.Abs(top - r.Y) < 0.5) continue;
+			p.Place(Math.Round(left), Math.Round(top), Math.Clamp(p.GetScale(), p.MinScale, p.MaxScale));
+			moved++;
+		}
+		return moved;
 	}
 
 	private static (double W, double H) SizeOf(string id, double scale, (double W, double H) at1)
