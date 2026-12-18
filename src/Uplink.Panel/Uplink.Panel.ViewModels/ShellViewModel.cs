@@ -282,6 +282,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		PartyMemberInfo? m = Core.Party?.Members.FirstOrDefault((PartyMemberInfo x) => string.Equals(x.Uuid, uuid, StringComparison.OrdinalIgnoreCase));
 		if (m == null)
 		{
+			// A teammate in a team event who isn't in your party.
+			if (Core.Run?.TeamSeats?.FirstOrDefault(s => string.Equals(s.Uuid, uuid, StringComparison.OrdinalIgnoreCase)) is { } seat)
+				return new PartyLook(seat.Uuid, seat.Name, PartyLocal.ColourFor(seat.Uuid, null), seat.Role.Length > 0 ? seat.Role : "team", false);
 			return null;
 		}
 		return new PartyLook(m.Uuid, m.Name, PartyLocal.ColourFor(m.Uuid, m.Colour), m.Role, m.IsHost);
@@ -1409,9 +1412,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 					}
 				}
 				// The Co-Driver party, in every mode, while party markers are on.
-				if (PartyLocal.Shown && Core.InParty)
+				// And teammates in a team event (team markers), even when they aren't in your party.
+				var team = Core.Run?.TeamSeats;
+				if (PartyLocal.Shown && (Core.InParty || team is { Count: > 1 }))
 				{
-					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf, PartyLocal.MarkerLiftM));
+					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf, PartyLocal.MarkerLiftM, team));
 				}
 				return others;
 			},

@@ -17,6 +17,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - The **race panel** shows your practice clock in Practice too.
 
 ### Party and Lobby
+- **Team markers:** in a team event your teammates show on the overlay and the Nav Map like party members (their
+  role under the name), even when they aren't in your party. Not in transponder events. Needs the new server.
 - **Marker height** (Teams & Party, under Party markers on): moves every party marker up or down on your screen, -10 to
   +10 m, if they sit a little low or high.
 - **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.

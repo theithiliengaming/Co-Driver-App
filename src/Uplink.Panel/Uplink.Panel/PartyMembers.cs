@@ -95,14 +95,20 @@ public sealed class PartyMembers
 
 	/// <summary>The party's members with a fresh position, as targets; never yourself, never someone who left.</summary>
 	/// <param name="liftM">Draw markers this many metres higher (minus: lower) than the positions say (on a moon or planet).</param>
-	public IReadOnlyList<NavPoint> Targets(DateTime nowUtc, string selfUuid, PartyState? party, Func<string?, string?> classificationOf, double liftM = 0)
+	/// <param name="team">Your teammates in a team event: shown too, even when not in your party.</param>
+	public IReadOnlyList<NavPoint> Targets(DateTime nowUtc, string selfUuid, PartyState? party, Func<string?, string?> classificationOf, double liftM = 0, IReadOnlyList<TeamSeat>? team = null)
 	{
 		List<NavPoint> list = new List<NavPoint>();
-		if (party == null || !party.InParty || party.Hidden)
+		Dictionary<string, PartyMemberInfo> members = new Dictionary<string, PartyMemberInfo>(StringComparer.OrdinalIgnoreCase);
+		if (party is { InParty: true, Hidden: false })
+			foreach (PartyMemberInfo pm in party.Members) members[pm.Uuid] = pm;
+		if (team != null)
+			foreach (TeamSeat seat in team)
+				if (!members.ContainsKey(seat.Uuid)) members[seat.Uuid] = new PartyMemberInfo { Uuid = seat.Uuid, Name = seat.Name, Role = seat.Role.Length > 0 ? seat.Role : "team" };
+		if (members.Count == 0)
 		{
 			return list;
 		}
-		Dictionary<string, PartyMemberInfo> members = party.Members.ToDictionary((PartyMemberInfo m) => m.Uuid, StringComparer.OrdinalIgnoreCase);
 		lock (_gate)
 		{
 			foreach (PositionUpdate u in _latest.Values)
