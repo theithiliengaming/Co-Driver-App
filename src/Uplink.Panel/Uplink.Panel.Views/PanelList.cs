@@ -40,7 +40,10 @@ public static class PanelList
 		{
 			list.Children.Clear();
 			rows.Clear();
-			foreach (OverlayPanel p in OverlayPanels.All(shell, ScreenOf(list)))
+			// Co-Pilot lists the flight panels first.
+			var panels = OverlayPanels.All(shell, ScreenOf(list));
+			if (AppFlavour.IsPilot) panels = panels.OrderBy(p => p.Id is "flighthud" or "heading" ? 0 : 1).ToList();
+			foreach (OverlayPanel p in panels)
 			{
 				TextBlock mark = new TextBlock { FontSize = 15.0, FontWeight = FontWeight.Bold, Width = 22.0, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
 				TextBlock detail = new TextBlock { FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap };

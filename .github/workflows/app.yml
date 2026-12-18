@@ -455,7 +455,9 @@ jobs:
             @('SETSRV', @('--page','settings','server')),
             @('RALLY', @('--page','routes','rallycards')),
             @('RCFEED', @('--page','racecontrol','feed','--page-demo')),
-            @('PILOT', @('--page','maps','--copilot'))
+            @('PILOT', @('--page','maps','--copilot')),
+            @('FLYPRAC', @('--page','race','practice','--copilot','--flight-practice-preview')),
+            @('FLYHUD', @('--page','hud','--copilot'))
           )
           foreach ($pg in $pages) {
             $name = $pg[0]

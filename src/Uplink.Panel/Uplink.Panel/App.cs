@@ -1098,6 +1098,10 @@ public class App : Application
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell), DispatcherPriority.Background);
 			}
+			if (array.Contains("--flight-practice-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel practiceShell)
+			{
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlightPractice(classicDesktopStyleApplicationLifetime.MainWindow, practiceShell), DispatcherPriority.Background);
+			}
 			if (array.Contains("--routemap-preview"))
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowRouteMap(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);

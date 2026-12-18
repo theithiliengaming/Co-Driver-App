@@ -117,11 +117,23 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **One layer system everywhere:** Panels / HUD ▸ Nav Map ▸ **Underlay** draws the Route Map's layers (or any one
   route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
+- Each point's name shows beside its icon (the **Names** button turns them off). Other layers' names show in grey
+  once you zoom in.
 
 ### Co-Driver and Co-Pilot
 - One app, two faces: the switch next to the name at the top flips between **Co-Driver** (ground racing) and
   **Co-Pilot** (ship racing). Both use the same position reading, routes, server, party and panels; Co-Pilot opens
   Maps on Flight Course. Your choice is remembered.
+- **Fly a course on the clock (Race ▸ Practice ▸ Flight course practice):** pick a flight course and **Arm** it. The
+  clock starts when you fly through the start gate and stops at the finish; gates count only in order, laps too. Each
+  gate shows your split against your best run on that course (kept on your PC), with lap times and any time spent
+  above a ceiling or below a floor. **Restart** (or a key you set) goes again; after a finish it re-arms by itself.
+- **Flight HUD on the game (Panels / HUD ▸ Flight HUD):** the clock, lap and gate, the next gate's distance, how far
+  above or below you it is and which way to turn, your split at each gate, altitude and heading, and **TOO HIGH /
+  TOO LOW** in red when you're past a ceiling or floor (amber within 50 m). Right-click it to restart. Events can hide
+  it like any other panel (transponder events do by default).
+- **Co-Pilot puts flight first:** in Co-Pilot, Race ▸ Practice opens with flight course practice and Panels / HUD
+  with the Flight HUD. The first time you switch to Co-Pilot, the Flight HUD and heading tape are turned on.
 
 ### Flight courses (new: Maps ▸ Flight Course, first part)
 - Build a 3D course for ship races and see it in a 3D view: drag to turn it, right-drag to move it, wheel to zoom,

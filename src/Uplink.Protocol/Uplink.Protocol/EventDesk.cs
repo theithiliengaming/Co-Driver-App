@@ -183,11 +183,12 @@ public static class EventPanels
 		("rallycards", "Rally Cards"),
 		("tripmeter", "Trip meter"),
 		("heading", "Heading tape"),
+		("flighthud", "Flight HUD (Co-Pilot: next gate, splits, ceiling and floor)"),
 		("party", "Party status"),
 		("team", "Team status")
 	};
 
-	public static readonly string[] TransponderHidden = { "hud", "overlay", "routebar", "navmap", "party", "team" };
+	public static readonly string[] TransponderHidden = { "hud", "overlay", "routebar", "navmap", "party", "team", "flighthud" };
 
 	/// <summary>What an event hides: its own list, or the defaults for its mode.</summary>
 	public static IReadOnlyCollection<string> Hidden(List<string>? list, string mode) =>

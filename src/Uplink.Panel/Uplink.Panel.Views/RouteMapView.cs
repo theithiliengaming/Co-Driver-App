@@ -55,7 +55,14 @@ public sealed class RouteMapView : UserControl
 				: "View: drag to pan, wheel to zoom, click a point to see it.");
 			_map.InvalidateVisual();
 		};
-		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0, 0, 0, 6), Children = { _edit, fit, me } };
+		ToggleButton names = new ToggleButton { Content = "Names", IsChecked = RouteMapSettings.Current.ShowNames };
+		ToolTip.SetTip(names, "Show each point's name beside its icon");
+		names.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			RouteMapSettings.Set(RouteMapSettings.Current with { ShowNames = names.IsChecked == true });
+			_map.InvalidateVisual();
+		};
+		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0, 0, 0, 6), Children = { _edit, fit, me, names } };
 
 		Grid mapArea = new Grid();
 		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _map });
@@ -498,9 +505,11 @@ public sealed class RouteMapView : UserControl
 							RallyCardCanvas.DrawMarker(ctx, RouteIcons.Find(p.Icon), colour);
 						if (sel && p.HeightGuessed)
 							ctx.DrawEllipse(null, new Pen(Label, 1, new DashStyle(new double[] { 2, 2 }, 0)), new Point(x, y), size / 2 + 3, size / 2 + 3);
-						if (sel && (_k > 40 || p.Id == _owner.SelectedPoint) && p.Name.Length > 0)
+						// Names beside the icons: the selected layer's always (Names on), other layers' in grey once zoomed in.
+						bool named = p.Name.Length > 0 && (p.Id == _owner.SelectedPoint || (RouteMapSettings.Current.ShowNames && (sel || _k > 40)));
+						if (named)
 						{
-							FormattedText t = new FormattedText(p.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 11, Label);
+							FormattedText t = new FormattedText(p.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, sel ? 11 : 10, sel ? Label : new SolidColorBrush(Grey));
 							ctx.FillRectangle(Pill, new Rect(x + size / 2 + 3, y - 9, t.Width + 8, 17), 4);
 							ctx.DrawText(t, new Point(x + size / 2 + 7, y - 8));
 						}

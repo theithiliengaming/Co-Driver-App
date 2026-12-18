@@ -60,7 +60,7 @@ public sealed class HomePage : UserControl
 		body.Children.Add(tiles);
 		body.Children.Add(Switches());
 		body.Children.Add(EventsCard());
-		Content = AppShell.Page("Home", "Start Co-Driver, see what it's doing, and jump to what you need.", body);
+		Content = AppShell.Page("Home", "Start " + AppFlavour.Name + ", see what it's doing, and jump to what you need.", body);
 
 		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
