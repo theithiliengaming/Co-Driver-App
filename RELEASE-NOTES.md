@@ -241,6 +241,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server
   login.
 
+### Updates
+- **At start-up Co-Driver / Co-Pilot first asks your server whether there's a newer version.** If there is, a window
+  says so - "A new version is available! Please download the latest version; not downloading may leave it
+  incompatible with the server's configuration" - with a link to the release notes and a **Download** button (it
+  downloads, checks, swaps the files and restarts, keeping your settings and routes). **Not now** keeps this version.
+
 ### Fixes
 - **No party or team marker for someone on foot** outside a ship or hab: the debug text has no local line there, so
   nothing was sent. Co-Driver now works their position out from the global one and sends that.
