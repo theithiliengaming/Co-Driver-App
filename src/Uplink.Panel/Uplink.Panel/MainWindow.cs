@@ -310,7 +310,8 @@ public class MainWindow : Window
 		}
 		window.SetClickThrough(shell.CurrentSettings.HudClickThrough);
 		window.SetScale(place.Scale);
-		window.PlaceIn(place.Anchor, place.PadX, place.PadY, game.X, game.Y, game.Width, game.Height);
+		ScreenBox gArea = PanelScreen.Area(game);
+		window.PlaceIn(place.Anchor, place.PadX, place.PadY, gArea.X, gArea.Y, gArea.W, gArea.H);
 		if (!window.IsVisible) window.Show(this);
 		return window;
 	}
@@ -571,6 +572,7 @@ public class MainWindow : Window
 			SyncFlightHud(sh);
 			SyncGears(sh);
 			KeepOnTop(sh);
+			if (Screens.Primary is { } primary) PanelScreen.MainDisplay = (primary.Bounds.Width, primary.Bounds.Height);
 			SyncGroupPanels(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
@@ -625,7 +627,8 @@ public class MainWindow : Window
 		}
 		_raceHud.SetClickThrough(shell.CurrentSettings.HudClickThrough);
 		_raceHud.SetScale(settings.Scale);
-		_raceHud.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, game.X, game.Y, game.Width, game.Height);
+		ScreenBox rArea = PanelScreen.Area(game);
+		_raceHud.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, rArea.X, rArea.Y, rArea.W, rArea.H);
 		if (!_raceHud.IsVisible)
 		{
 			_raceHud.Show(this);
@@ -679,7 +682,8 @@ public class MainWindow : Window
 		_navMap.SetClickThrough(shell.CurrentSettings.HudClickThrough);
 		_navMap.SetLook(settings.Size, settings.Shape);
 		if (Math.Abs(_navMap.Opacity - settings.Opacity) > 0.001) _navMap.Opacity = settings.Opacity;
-		_navMap.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, game.X, game.Y, game.Width, game.Height);
+		ScreenBox mArea = PanelScreen.Area(game);
+		_navMap.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, mArea.X, mArea.Y, mArea.W, mArea.H);
 		if (!_navMap.IsVisible)
 		{
 			_navMap.Show(this);
@@ -823,7 +827,8 @@ public class MainWindow : Window
 		{
 			_turn.SetScale(shell.Routes.TurnScale);
 		}
-		_turn.PlaceIn(game.X, game.Y, game.Width, shell.Routes.BarAnchor, shell.Routes.BarOffsetX, shell.Routes.BarPadTop);
+		ScreenBox tArea = PanelScreen.Area(game);
+		_turn.PlaceIn(tArea.X, tArea.Y, tArea.W, shell.Routes.BarAnchor, shell.Routes.BarOffsetX, shell.Routes.BarPadTop);
 		if (!_turn.IsVisible)
 		{
 			_turn.Show(this);
