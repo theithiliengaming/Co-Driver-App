@@ -1515,7 +1515,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	private string _tripKeysApplied = "";
 	private bool _tripHooked;
 
-	private static string TripKeysNow() => TripMeterSettings.Current.ResetAKey + "|" + TripMeterSettings.Current.ResetBKey;
+	private static string TripKeysNow() => TripMeterSettings.Current.ResetAKey + "|" + TripMeterSettings.Current.ResetBKey + "|" + TripMeterSettings.Current.ResetBothKey;
 
 	/// <summary>Trip meter: reset Trip A / Trip B keys (Panels / HUD ▸ Trip meter).</summary>
 	private void ApplyTripHotkeys()
@@ -1523,6 +1523,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_tripKeysApplied = TripKeysNow();
 		RegisterAction("trip-reset-a", TripMeterSettings.Current.ResetAKey, () => { TripMeter.ResetA(); Hud.Acted = "Trip A reset"; });
 		RegisterAction("trip-reset-b", TripMeterSettings.Current.ResetBKey, () => { TripMeter.ResetB(); Hud.Acted = "Trip B reset"; });
+		RegisterAction("trip-reset-both", TripMeterSettings.Current.ResetBothKey, () => { TripMeter.ResetA(); TripMeter.ResetB(); Hud.Acted = "Trip A and B reset"; });
 	}
 
 	private string _flightKeyApplied = "";

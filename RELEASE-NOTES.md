@@ -50,6 +50,7 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
 
 ### Panels
 
+- **Trip meter: Reset both key** (Panels / HUD ▸ Trip meter), beside the Reset Trip A and Reset Trip B keys.
 - **Monitor & screen area (Panels / HUD):**
   - **Monitor size** from a standard list, ultrawides and super-ultrawides included (2560 × 1080 up to 7680 × 2160),
     or Automatic (the game's window). It sets the screen panels live on and scales the debug-text box with it.

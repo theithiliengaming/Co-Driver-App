@@ -815,11 +815,11 @@ public sealed class AppShell : UserControl
 			TripMeterSettings.Set(TripMeterSettings.Current with { Opacity = Math.Round(e.NewValue / 100.0, 2) });
 		};
 		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 11.0, TextWrapping = TextWrapping.Wrap };
-		(bool, string?) SetTripKey(string key, bool forA)
+		(bool, string?) SetTripKey(string key, bool forA, bool both = false)
 		{
 			string normal = "";
 			if (key.Length > 0 && !Uplink.Navigation.RouteHotkeys.TryNormalise(key, out normal, out string? problem)) return (false, problem);
-			TripMeterSettings.Set(forA ? TripMeterSettings.Current with { ResetAKey = normal } : TripMeterSettings.Current with { ResetBKey = normal });
+			TripMeterSettings.Set(both ? TripMeterSettings.Current with { ResetBothKey = normal } : forA ? TripMeterSettings.Current with { ResetAKey = normal } : TripMeterSettings.Current with { ResetBKey = normal });
 			return (true, null);
 		}
 		StackPanel Row(string label, params Control[] items)
@@ -842,6 +842,7 @@ public sealed class AppShell : UserControl
 				Row("Opacity", opacity, opacityText),
 				RouteSettingsPanels.KeyRow("Reset Trip A", () => TripMeterSettings.Current.ResetAKey, k => SetTripKey(k, forA: true), keyStatus),
 				RouteSettingsPanels.KeyRow("Reset Trip B", () => TripMeterSettings.Current.ResetBKey, k => SetTripKey(k, forA: false), keyStatus),
+				RouteSettingsPanels.KeyRow("Reset both", () => TripMeterSettings.Current.ResetBothKey, k => SetTripKey(k, forA: false, both: true), keyStatus),
 				keyStatus
 			}
 		};
