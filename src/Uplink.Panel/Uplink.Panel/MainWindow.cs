@@ -474,7 +474,7 @@ public class MainWindow : Window
 				_headingTape.Closed += (object? _, EventArgs _) => _headingTape = null;
 			}
 			if (!_headingTape.IsVisible) _headingTape.Show();
-			_headingTape.SetHeading(shell.Nav.MapHeadingDeg);
+			_headingTape.SetHeading(shell.Nav.TapeHeadingDeg(HeadingTapeSettings.Current.FollowCamera));
 			_headingTape.SetMarkers(TapeMarks(shell));
 		}
 		else if (_headingTape is { IsVisible: true }) _headingTape.Hide();
@@ -655,9 +655,12 @@ public class MainWindow : Window
 			return;
 		}
 		_navToBar ??= new Views.NavToBarWindow(shell);
-		double w = Math.Max(200, map.Width);
+		// A set width (fits the longest names); narrower only when the Nav Map itself is smaller. Centred over the map.
+		const double BarWidth = 340;
+		double w = Math.Min(BarWidth, Math.Max(160, map.Width));
 		if (Math.Abs(_navToBar.Width - w) > 0.5) _navToBar.Width = w;
-		var at = new PixelPoint(map.Position.X, map.Position.Y - 38);
+		double scale = map.RenderScaling > 0 ? map.RenderScaling : 1.0;
+		var at = new PixelPoint(map.Position.X + (int)Math.Round((map.Width - w) / 2 * scale), map.Position.Y - (int)Math.Round(38 * scale));
 		if (_navToBar.Position != at) _navToBar.Position = at;
 		if (!_navToBar.IsVisible) _navToBar.Show();
 	}

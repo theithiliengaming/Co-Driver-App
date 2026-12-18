@@ -519,7 +519,7 @@ public sealed class AppShell : UserControl
 
 		Border navTo = RouteBarLook.Panel();
 		navTo.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
-		navTo.Child = NavToPanel();
+		navTo.Child = new StackPanel { Spacing = 14.0, Children = { NavMapRoutePanel(), NavToPanel() } };
 		CheckBox gears = new CheckBox { Content = "Put a ⚙ on each panel when I Alt+Tab out of the game (opens just that panel's settings)", IsChecked = OverlayExtras.Current.PanelGears, Margin = new Thickness(14.0, 0.0, 14.0, 0.0) };
 		gears.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { PanelGears = gears.IsChecked == true });
 
@@ -541,13 +541,22 @@ public sealed class AppShell : UserControl
 		readyLock.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		TextBlock readyLockText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0, FontWeight = FontWeight.SemiBold };
 		readyLock.Child = readyLockText;
+		Button bringOn = new Button { Content = "Bring all panels onto my screen" };
+		ToolTip.SetTip(bringOn, "Moves any panel that's off the edge of your screen (or the game's window) back on, keeping its size");
+		bringOn.Click += (object? _, RoutedEventArgs _) =>
+		{
+			int moved = OverlayPanels.BringOnScreen(_shell, PanelList.ScreenOf(bringOn));
+			bringOn.Content = moved == 0 ? "Every panel is on the screen ✓" : $"{moved} brought back on ✓";
+		};
+		gears.Margin = new Thickness(0);
+		StackPanel gearsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14.0, Margin = new Thickness(14.0, 0.0, 14.0, 0.0), Children = { gears, bringOn } };
 		Border flight = RouteBarLook.Panel();
 		flight.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		flight.Child = FlightHudLive();
 		// Co-Pilot puts the flight panels first; Co-Driver the ground ones (the flight HUD last).
 		StackPanel top = AppFlavour.IsPilot
-			? new StackPanel { Spacing = 12.0, Children = { panels, gears, flight, heading, navTo, trip, rally, lockNote } }
-			: new StackPanel { Spacing = 12.0, Children = { panels, gears, navTo, heading, trip, rally, flight, lockNote } };
+			? new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, flight, heading, navTo, trip, rally, lockNote } }
+			: new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, navTo, heading, trip, rally, flight, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { top, view } };
 		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
@@ -591,7 +600,7 @@ public sealed class AppShell : UserControl
 			"hud" => Section("GAME HUD"),
 			"overlay" => Section("GAME OVERLAY"),
 			"routebar" or "position" or "notes" or "turn" => Section("ROUTES"),
-			"navmap" => new StackPanel { Spacing = 10, Children = { Section("NAV MAP")!, Card(NavToPanel()) } },
+			"navmap" => new StackPanel { Spacing = 10, Children = { Card(NavMapRoutePanel()), Section("NAV MAP")!, Card(NavToPanel()) } },
 			"racepanel" => Section("RACE PANEL"),
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),
@@ -599,6 +608,48 @@ public sealed class AppShell : UserControl
 			"heading" => Card(RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
 				() => (HeadingTapeSettings.Current.Shown, HeadingTapeSettings.Current.Width, HeadingTapeSettings.Current.Scale, HeadingTapeSettings.Current.SpanDeg), HeadingTapeHud)),
 			_ => null
+		};
+	}
+
+	/// <summary>
+	/// Which route the Nav Map (and the overlay and route bar) shows - the same choice as Routes ▸ While driving, here so
+	/// the Nav Map's ⚙ can change it. Route Map layers are for looking and comparing; they don't change this.
+	/// </summary>
+	private Control NavMapRoutePanel()
+	{
+		ComboBox pick = new ComboBox { MinWidth = 300.0, MaxDropDownHeight = 420 };
+		bool filling = false;
+		void Fill()
+		{
+			filling = true;
+			try
+			{
+				pick.Items.Clear();
+				pick.Items.Add(new ComboBoxItem { Content = "No route on the game", Tag = null });
+				foreach (Uplink.Navigation.RouteLayer r in _shell.Routes.Store.All)
+					pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.Points.Count} points", Tag = r.Id });
+				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, _shell.Routes.Store.ActiveId)) ?? pick.Items[0];
+			}
+			finally { filling = false; }
+		}
+		Fill();
+		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (filling || pick.SelectedItem is not ComboBoxItem item) return;
+			RoutesView.PutOnGame(_shell.Routes.Store, item.Tag as Guid?);
+		};
+		Action changed = () => Dispatcher.UIThread.Post(() => { if (!pick.IsDropDownOpen) Fill(); });
+		pick.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _shell.Routes.Store.Changed += changed;
+		pick.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _shell.Routes.Store.Changed -= changed;
+		return new StackPanel
+		{
+			Spacing = 8,
+			Children =
+			{
+				new TextBlock { Text = "ROUTE ON THE GAME", Classes = { "section" } },
+				new TextBlock { Text = "The route the Nav Map, the overlay markers and the route bar show (the same choice as Routes ▸ While driving). Layers in Maps ▸ Route Map are for looking and comparing - use Underlay below to put one under the Nav Map.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				pick
+			}
 		};
 	}
 
@@ -614,11 +665,18 @@ public sealed class AppShell : UserControl
 			Children =
 			{
 				new TextBlock { Text = "NAV TO", Classes = { "section" } },
-				new TextBlock { Text = "Pick any point of the route on the game, or a party member on your moon or planet: the Nav Map draws a straight line to it with the distance. The bar puts the same pick on the game.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Pick any point of the route on the game or of your other routes on this moon or planet, or a party member nearby: the Nav Map draws a straight line to it with the distance. The bar puts the same pick on the game.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				bar,
 				pick
 			}
 		};
+	}
+
+	private static CheckBox FollowCameraToggle()
+	{
+		CheckBox c = new CheckBox { Content = "Follow the camera (turns the moment you do; off: the direction you're travelling, which lags a little)", IsChecked = HeadingTapeSettings.Current.FollowCamera };
+		c.IsCheckedChanged += (object? _, RoutedEventArgs _) => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { FollowCamera = c.IsChecked == true });
+		return c;
 	}
 
 	private static CheckBox MarkersToggle()
@@ -719,6 +777,7 @@ public sealed class AppShell : UserControl
 				new TextBlock { Text = "A wide compass strip like the game's, but bigger and always there - ground vehicles lose the game's heading. It follows your direction of travel on a moon or planet (the camera's when you stand still). Put it across the top; on the game, drag to move, Ctrl + wheel for size, Shift + wheel for width.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				MarkersToggle(),
+				FollowCameraToggle(),
 				Row("Width", width, widthText),
 				Row("Size", size, sizeText),
 				Row("Shows", span, new TextBlock { Text = "from edge to edge", VerticalAlignment = VerticalAlignment.Center, Foreground = Muted }),

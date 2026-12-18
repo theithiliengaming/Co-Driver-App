@@ -13,6 +13,24 @@ public sealed record OverlayExtras
 	public bool NavToBar { get; init; }
 	/// <summary>Heading tape: show the route's points on it, at their bearing.</summary>
 	public bool HeadingMarkers { get; init; } = true;
+	/// <summary>
+	/// The screen size panels are laid out on while Star Citizen isn't running ("2560x1440"), or "" for your main
+	/// display as Windows reports it. Once the game runs, its own window is used.
+	/// </summary>
+	public string ScreenSize { get; init; } = "";
+
+	/// <summary>Common screen sizes to pick from.</summary>
+	public static readonly (int W, int H)[] CommonSizes =
+	{
+		(1920, 1080), (2560, 1440), (3840, 2160), (2560, 1080), (3440, 1440), (5120, 1440), (1920, 1200), (2560, 1600), (1680, 1050), (1366, 768)
+	};
+
+	/// <summary>The picked size, or null for automatic.</summary>
+	public (double W, double H)? PickedSize()
+	{
+		string[] parts = (ScreenSize ?? "").Split('x');
+		return parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h) && w >= 640 && h >= 480 ? (w, h) : null;
+	}
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "overlay-extras.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };

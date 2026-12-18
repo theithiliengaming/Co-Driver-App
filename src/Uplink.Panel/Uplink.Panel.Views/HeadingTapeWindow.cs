@@ -17,6 +17,10 @@ namespace Uplink.Panel.Views;
 public sealed class HeadingTapeWindow : Window
 {
 	private readonly Tape _tape = new Tape();
+	/// <summary>Where the tape is heading to; it glides there over a frame or few instead of jumping (60 fps).</summary>
+	private double? _target;
+	private readonly Avalonia.Threading.DispatcherTimer _glide = new Avalonia.Threading.DispatcherTimer(Avalonia.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+	private DateTime _glideLast = DateTime.UtcNow;
 
 	public HeadingTapeWindow()
 	{
@@ -45,7 +49,8 @@ public sealed class HeadingTapeWindow : Window
 				HeadingTapeSettings.Set(HeadingTapeSettings.Current with { WindowX = e.Point.X, WindowY = e.Point.Y });
 		};
 		HeadingTapeSettings.Changed += OnSettings;
-		Closed += (object? _, EventArgs _) => HeadingTapeSettings.Changed -= OnSettings;
+		Closed += (object? _, EventArgs _) => { HeadingTapeSettings.Changed -= OnSettings; _glide.Stop(); };
+		_glide.Tick += (object? _, EventArgs _) => Glide();
 		var st = HeadingTapeSettings.Current;
 		if (st.WindowX is { } x && st.WindowY is { } y)
 		{
@@ -79,8 +84,29 @@ public sealed class HeadingTapeWindow : Window
 	/// <summary>The heading to show (compass degrees), or null when it isn't known.</summary>
 	public void SetHeading(double? deg)
 	{
-		if (Nullable.Equals(_tape.Heading, deg)) return;
-		_tape.Heading = deg;
+		_target = deg;
+		if (deg == null || _tape.Heading == null)
+		{
+			// Appearing or going away: no glide.
+			if (Nullable.Equals(_tape.Heading, deg)) return;
+			_tape.Heading = deg;
+			_tape.InvalidateVisual();
+			return;
+		}
+		if (!_glide.IsEnabled) { _glideLast = DateTime.UtcNow; _glide.Start(); }
+	}
+
+	/// <summary>Moves the shown heading most of the way to the new one each frame: smooth, and caught up within ~0.1 s.</summary>
+	private void Glide()
+	{
+		DateTime now = DateTime.UtcNow;
+		double dt = Math.Clamp((now - _glideLast).TotalSeconds, 0.0, 0.1);
+		_glideLast = now;
+		if (_target is not double to || _tape.Heading is not double from) { _glide.Stop(); return; }
+		double diff = ((to - from) % 360 + 540) % 360 - 180;
+		if (Math.Abs(diff) < 0.05 || Math.Abs(diff) > 120) { _tape.Heading = to; _tape.InvalidateVisual(); _glide.Stop(); return; }
+		double k = 1.0 - Math.Exp(-dt / 0.06);
+		_tape.Heading = ((from + diff * k) % 360 + 360) % 360;
 		_tape.InvalidateVisual();
 	}
 

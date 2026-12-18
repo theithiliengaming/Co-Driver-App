@@ -66,7 +66,14 @@ public sealed class RallyCardCanvas : Control
 			case CardItem.Marker:
 			{
 				bool marker = item.Kind == CardItem.Marker;
-				Pen pen = new Pen(new SolidColorBrush(color, marker ? 0.38 : 1.0), item.Width * s, lineCap: marker ? PenLineCap.Square : PenLineCap.Round, lineJoin: PenLineJoin.Round);
+				// Dashes and dots are measured in line widths, so they keep their look at any width.
+				DashStyle? dash = marker ? null : item.Line switch
+				{
+					CardItem.Dashed => new DashStyle(new double[] { 2.6, 2.0 }, 0),
+					CardItem.Dotted => new DashStyle(new double[] { 0.01, 2.0 }, 0),
+					_ => null
+				};
+				Pen pen = new Pen(new SolidColorBrush(color, marker ? 0.38 : 1.0), item.Width * s, dash, lineCap: marker ? PenLineCap.Square : PenLineCap.Round, lineJoin: PenLineJoin.Round);
 				if (item.Points.Count == 2)
 				{
 					ctx.DrawEllipse(pen.Brush, null, new Point(item.Points[0] * s, item.Points[1] * s), item.Width * s / 2, item.Width * s / 2);
@@ -76,8 +83,21 @@ public sealed class RallyCardCanvas : Control
 				StreamGeometry g = new StreamGeometry();
 				using (StreamGeometryContext gc = g.Open())
 				{
-					gc.BeginFigure(new Point(item.Points[0] * s, item.Points[1] * s), false);
-					for (int i = 2; i + 1 < item.Points.Count; i += 2) gc.LineTo(new Point(item.Points[i] * s, item.Points[i + 1] * s));
+					// A smooth curve: through the middle of each pair of points, bending at the points themselves.
+					var pts = item.Points;
+					int n = pts.Count / 2;
+					gc.BeginFigure(new Point(pts[0] * s, pts[1] * s), false);
+					if (n == 2) gc.LineTo(new Point(pts[2] * s, pts[3] * s));
+					else
+					{
+						for (int i = 1; i < n - 1; i++)
+						{
+							Point at = new Point(pts[i * 2] * s, pts[i * 2 + 1] * s);
+							Point mid = new Point((pts[i * 2] + pts[(i + 1) * 2]) / 2 * s, (pts[i * 2 + 1] + pts[(i + 1) * 2 + 1]) / 2 * s);
+							gc.QuadraticBezierTo(at, mid);
+						}
+						gc.LineTo(new Point(pts[(n - 1) * 2] * s, pts[(n - 1) * 2 + 1] * s));
+					}
 					gc.EndFigure(false);
 				}
 				ctx.DrawGeometry(null, pen, g);

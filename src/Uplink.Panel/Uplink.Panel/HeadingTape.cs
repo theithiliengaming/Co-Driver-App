@@ -17,6 +17,8 @@ public sealed record HeadingTapeSettings
 	public double Opacity { get; init; } = 0.9;
 	/// <summary>Degrees shown from edge to edge.</summary>
 	public double SpanDeg { get; init; } = 120.0;
+	/// <summary>Follow the camera (turns the moment you do, like the overlay markers) rather than the direction of travel.</summary>
+	public bool FollowCamera { get; init; } = true;
 
 	public const double BaseHeight = 84.0;
 	public static readonly double[] Spans = { 60, 90, 120, 180, 240 };
