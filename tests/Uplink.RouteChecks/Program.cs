@@ -604,12 +604,14 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	var pm = new Uplink.Panel.PartyMembers();
 	var nowP = new DateTime(2026, 12, 14, 21, 0, 0, DateTimeKind.Utc);
 	Uplink.Protocol.PositionUpdate PartyAt(string uuid, double secondsAgo) => new() { Uuid = uuid, TUtcMicros = Uplink.Protocol.ProtocolTime.ToMicros(nowP.AddSeconds(-secondsAgo)), Set = Uplink.Protocol.CoordinateSet.Local, X = 1, Y = 2, Z = 3, Container = "Stanton2b Daymar", Clock = Uplink.Protocol.ClockQuality.Synchronised };
-	pm.Observe(new Uplink.Protocol.PositionFrame { TUtcMicros = 1, Set = Uplink.Protocol.CoordinateSet.Local, Racers = new[] { PartyAt("w", 1), PartyAt("me", 1), PartyAt("old", 30), PartyAt("gone", 1) } });
+	pm.Observe(new Uplink.Protocol.PositionFrame { TUtcMicros = 1, Set = Uplink.Protocol.CoordinateSet.Local, Racers = new[] { PartyAt("old", 30) } }, nowP.AddSeconds(-30));
+	// Wren's PC clock is 20 s slow: her position still counts, because it arrived just now.
+	pm.Observe(new Uplink.Protocol.PositionFrame { TUtcMicros = 1, Set = Uplink.Protocol.CoordinateSet.Local, Racers = new[] { PartyAt("w", 20), PartyAt("me", 1), PartyAt("gone", 1) } }, nowP.AddSeconds(-1));
 	var party = new Uplink.Protocol.PartyState { PartyId = "p", Members = {
 		new Uplink.Protocol.PartyMemberInfo { Uuid = "me", Name = "Me" }, new Uplink.Protocol.PartyMemberInfo { Uuid = "w", Name = "Wren", Role = "Co-Driver" },
 		new Uplink.Protocol.PartyMemberInfo { Uuid = "old", Name = "Old" } } };
 	var pt = pm.Targets(nowP, "me", party, c => c == "Stanton2b Daymar" ? "OOC_Stanton_2b_Daymar" : c);
-	Check(pt.Count == 1 && pt[0].Id == "party:w" && pt[0].Name == "Wren" && pt[0].Comment == "Co-Driver" && pt[0].Container == "OOC_Stanton_2b_Daymar", "party targets: fresh members only, never yourself or someone who left, named, with their role");
+	Check(pt.Count == 1 && pt[0].Id == "party:w" && pt[0].Name == "Wren" && pt[0].Comment == "Co-Driver" && pt[0].Container == "OOC_Stanton_2b_Daymar", "party targets: fresh members only, never yourself or someone who left, named, with their role (even with their PC clock off)");
 	Check(pm.Targets(nowP, "me", new Uplink.Protocol.PartyState { PartyId = "p", Hidden = true, Members = party.Members }, c => c).Count == 0, "hidden by a live event: no party targets");
 	Check(Uplink.Panel.PartyMembers.IsParty(pt[0]) && Uplink.Panel.PartyMembers.UuidOf(pt[0]) == "w", "party targets are recognised");
 

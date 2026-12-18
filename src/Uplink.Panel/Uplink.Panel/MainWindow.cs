@@ -412,6 +412,23 @@ public class MainWindow : Window
 	/// A gear on each panel's top-right corner while you're out of the game (Alt+Tab): it opens that panel's settings.
 	/// Hidden while you play, so it never covers anything in the game.
 	/// </summary>
+	/// <summary>The window a panel is drawn in, when it's open.</summary>
+	private Window? PanelWindow(string id) => id switch
+	{
+		"hud" => _hud,
+		"overlay" => null, // the overlay covers the whole game: its gear sits by its settings rect
+		"routebar" => _turn,
+		"navmap" => _navMap,
+		"racepanel" => _raceHud,
+		"rallycards" => _rallyCards,
+		"tripmeter" => _tripMeter,
+		"heading" => _headingTape,
+		"flighthud" => _flightHud,
+		"party" => _partyStatus,
+		"team" => _teamStatus,
+		_ => null
+	};
+
 	private void SyncGears(ShellViewModel shell)
 	{
 		var wanted = new System.Collections.Generic.HashSet<string>();
@@ -430,7 +447,14 @@ public class MainWindow : Window
 					gear = new Views.PanelGearWindow(p.Id, p.Name);
 					_gears[p.Id] = gear;
 				}
-				var at = new PixelPoint((int)Math.Round(game.X + r.X + r.W - 30), (int)Math.Round(game.Y + r.Y + 4));
+				// Pinned to the panel's real window (where it actually is and how big it is), its top-right corner.
+				PixelPoint at;
+				if (PanelWindow(p.Id) is { IsVisible: true } pw && pw.Bounds.Width > 0)
+				{
+					double sc = pw.RenderScaling > 0 ? pw.RenderScaling : 1.0;
+					at = new PixelPoint(pw.Position.X + (int)Math.Round(pw.Bounds.Width * sc) - (int)Math.Round(30 * sc), pw.Position.Y + (int)Math.Round(4 * sc));
+				}
+				else at = new PixelPoint((int)Math.Round(game.X + r.X + r.W - 30), (int)Math.Round(game.Y + r.Y + 4));
 				if (gear.Position != at) gear.Position = at;
 				if (!gear.IsVisible) gear.Show();
 			}
