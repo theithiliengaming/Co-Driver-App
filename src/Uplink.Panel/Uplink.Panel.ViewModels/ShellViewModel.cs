@@ -1744,7 +1744,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		if (t.StartsWith("route:", StringComparison.Ordinal) && t.IndexOf('/') is int slash && slash > 0)
 		{
 			// A point of another route: route:<route id>/<point id>.
-			if (Guid.TryParse(t["route:".Length..slash], out Guid rid) && Routes.Store.Find(rid) is { } other
+			if (Guid.TryParse(t["route:".Length..slash], out Guid rid) && Routes.Find(rid) is { } other
 				&& other.Points.FirstOrDefault(p => p.Id == t[(slash + 1)..]) is { } op && string.Equals(other.Container, Nav.HereContainer, StringComparison.OrdinalIgnoreCase))
 				return (new Vec3(op.X, op.Y, op.Z), (op.Name.Length > 0 ? op.Name : "route point") + " (" + other.Name + ")", op.Colour);
 		}

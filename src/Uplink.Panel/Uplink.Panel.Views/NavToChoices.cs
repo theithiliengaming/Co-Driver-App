@@ -27,7 +27,7 @@ public static class NavToChoices
 						box.Items.Add(new ComboBoxItem { Content = "▸ " + (p.Name.Length > 0 ? p.Name : "(no name)"), Tag = "route:" + p.Id });
 				// Any other route on this moon or planet (or the one the route on the game is on): its points, under its name.
 				string? body = shell.Nav.HereContainer ?? active?.Container;
-				foreach (var other in shell.Routes.Store.All.Where(r => r.Id != active?.Id && body != null && string.Equals(r.Container, body, StringComparison.OrdinalIgnoreCase) && r.Points.Count > 0))
+				foreach (var other in shell.Routes.All.Where(r => r.Id != active?.Id && body != null && string.Equals(r.Container, body, StringComparison.OrdinalIgnoreCase) && r.Points.Count > 0))
 				{
 					box.Items.Add(new ComboBoxItem { Content = "— " + other.Name + " —", IsEnabled = false, Tag = "-" });
 					foreach (var p in other.Points.Where(p => p.Shown))

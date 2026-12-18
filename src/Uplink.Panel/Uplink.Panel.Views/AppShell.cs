@@ -626,9 +626,9 @@ public sealed class AppShell : UserControl
 			{
 				pick.Items.Clear();
 				pick.Items.Add(new ComboBoxItem { Content = "No route on the game", Tag = null });
-				foreach (Uplink.Navigation.RouteLayer r in _shell.Routes.Store.All)
+				foreach (Uplink.Navigation.RouteLayer r in _shell.Routes.All)
 					pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.Points.Count} points", Tag = r.Id });
-				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, _shell.Routes.Store.ActiveId)) ?? pick.Items[0];
+				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, _shell.Routes.ActiveId)) ?? pick.Items[0];
 			}
 			finally { filling = false; }
 		}
@@ -636,11 +636,11 @@ public sealed class AppShell : UserControl
 		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if (filling || pick.SelectedItem is not ComboBoxItem item) return;
-			RoutesView.PutOnGame(_shell.Routes.Store, item.Tag as Guid?);
+			RoutesView.PutOnGame(_shell.Routes, item.Tag as Guid?);
 		};
 		Action changed = () => Dispatcher.UIThread.Post(() => { if (!pick.IsDropDownOpen) Fill(); });
-		pick.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _shell.Routes.Store.Changed += changed;
-		pick.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _shell.Routes.Store.Changed -= changed;
+		pick.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _shell.Routes.Changed += changed;
+		pick.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _shell.Routes.Changed -= changed;
 		return new StackPanel
 		{
 			Spacing = 8,
