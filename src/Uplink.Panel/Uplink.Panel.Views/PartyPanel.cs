@@ -161,12 +161,23 @@ public sealed class PartyPanel : UserControl
 		ToolTip.SetTip(shown, "On: your position goes to your party and theirs show on your overlay, Nav Map and HUD - in every mode, Nav included. Off: neither. In a live event the event decides.");
 		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => _source.Local.SetShown(shown.IsChecked == true);
 		box.Children.Add(shown);
+		// Party markers a little high or low on your screen? Shift them all up or down (only on your screen).
+		Slider lift = new Slider { Minimum = -10, Maximum = 10, Value = _source.Local.MarkerLiftM, Width = 200.0, TickFrequency = 0.5, IsSnapToTickEnabled = true };
+		TextBlock liftText = new TextBlock { Text = LiftText(_source.Local.MarkerLiftM), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Width = 90.0 };
+		lift.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) => liftText.Text = LiftText(e.NewValue);
+		lift.PointerCaptureLost += (object? _, Avalonia.Input.PointerCaptureLostEventArgs _) => _source.Local.SetMarkerLift(lift.Value);
+		lift.LostFocus += (object? _, RoutedEventArgs _) => _source.Local.SetMarkerLift(lift.Value);
+		Button liftReset = new Button { Content = "0" };
+		liftReset.Click += (object? _, RoutedEventArgs _) => { lift.Value = 0; _source.Local.SetMarkerLift(0); };
+		box.Children.Add(Row(Label("Marker height"), lift, liftText, liftReset, Note("moves every party marker up or down on your screen")));
 		if (party is { Hidden: true })
 		{
 			box.Children.Add(new TextBlock { Text = (party.HiddenReason ?? "Party markers are off for this event") + " - they come back when it ends.", Foreground = Accent, TextWrapping = TextWrapping.Wrap });
 		}
 		return box;
 	}
+
+	private static string LiftText(double m) => Math.Abs(m) < 0.05 ? "as sent" : (m > 0 ? "+" : "") + m.ToString("0.0") + " m";
 
 	// ───────────────────────── not in a party
 

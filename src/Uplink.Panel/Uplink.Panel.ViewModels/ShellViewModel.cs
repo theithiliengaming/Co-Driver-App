@@ -1253,7 +1253,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			Core.Offer(update);
 		}, () => _zone, () => Core.Uuid)
 		{
-			Clock = () => Core.ClockQuality
+			Clock = () => Core.ClockQuality,
+			// On foot outside a ship or hab the debug text may show no local line: work it out from the global one, so
+			// your party still sees you.
+			Enrich = (PositionSample s) => { PositionSample w = Nav.WithLocal(s, out bool inferred); return (w, inferred); }
 		};
 		_race = new SoloRace((string note) =>
 		{
@@ -1408,7 +1411,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				// The Co-Driver party, in every mode, while party markers are on.
 				if (PartyLocal.Shown && Core.InParty)
 				{
-					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf));
+					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf, PartyLocal.MarkerLiftM));
 				}
 				return others;
 			},

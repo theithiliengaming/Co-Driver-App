@@ -94,7 +94,8 @@ public sealed class PartyMembers
 	}
 
 	/// <summary>The party's members with a fresh position, as targets; never yourself, never someone who left.</summary>
-	public IReadOnlyList<NavPoint> Targets(DateTime nowUtc, string selfUuid, PartyState? party, Func<string?, string?> classificationOf)
+	/// <param name="liftM">Draw markers this many metres higher (minus: lower) than the positions say (on a moon or planet).</param>
+	public IReadOnlyList<NavPoint> Targets(DateTime nowUtc, string selfUuid, PartyState? party, Func<string?, string?> classificationOf, double liftM = 0)
 	{
 		List<NavPoint> list = new List<NavPoint>();
 		if (party == null || !party.InParty || party.Hidden)
@@ -111,6 +112,12 @@ public sealed class PartyMembers
 					continue;
 				}
 				bool local = u.Set == CoordinateSet.Local;
+				double k = 1.0;
+				if (local && liftM != 0)
+				{
+					double r = Math.Sqrt(u.X * u.X + u.Y * u.Y + u.Z * u.Z);
+					if (r > 1) k = (r + liftM / 1000.0) / r;
+				}
 				list.Add(new NavPoint
 				{
 					Id = Prefix + u.Uuid,
@@ -119,9 +126,9 @@ public sealed class PartyMembers
 					Kind = NavPointKind.Target,
 					Frame = local ? NavFrame.Local : NavFrame.Global,
 					Container = local ? (classificationOf(u.Container) ?? u.Container ?? "") : "",
-					X = u.X,
-					Y = u.Y,
-					Z = u.Z
+					X = u.X * k,
+					Y = u.Y * k,
+					Z = u.Z * k
 				});
 			}
 		}

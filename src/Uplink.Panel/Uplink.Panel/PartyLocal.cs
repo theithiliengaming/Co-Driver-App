@@ -24,6 +24,19 @@ public sealed class PartyLocal
 
 	public bool Shown { get; private set; } = true;
 
+	/// <summary>Party markers are drawn this many metres higher (or lower) than the positions say: -10 to +10.</summary>
+	public double MarkerLiftM { get; private set; }
+
+	public void SetMarkerLift(double metres)
+	{
+		lock (_gate)
+		{
+			MarkerLiftM = double.IsFinite(metres) ? Math.Clamp(Math.Round(metres, 1), -10, 10) : 0;
+			Save();
+		}
+		Changed?.Invoke();
+	}
+
 	public string MyName { get; private set; } = "";
 
 	public string? MyColour { get; private set; }
@@ -115,6 +128,7 @@ public sealed class PartyLocal
 	private sealed class FileShape
 	{
 		public bool Shown { get; set; } = true;
+		public double MarkerLiftM { get; set; }
 		public string MyName { get; set; } = "";
 		public string? MyColour { get; set; }
 		public Dictionary<string, string> Colours { get; set; } = new Dictionary<string, string>();
@@ -134,6 +148,7 @@ public sealed class PartyLocal
 				return;
 			}
 			Shown = f.Shown;
+			MarkerLiftM = double.IsFinite(f.MarkerLiftM) ? Math.Clamp(f.MarkerLiftM, -10, 10) : 0;
 			MyName = PartyJson.Name(f.MyName) ?? "";
 			MyColour = PartyJson.Colour(f.MyColour);
 			_colours = f.Colours.Where((KeyValuePair<string, string> kv) => PartyJson.Colour(kv.Value) != null)
@@ -148,7 +163,7 @@ public sealed class PartyLocal
 	{
 		try
 		{
-			FileShape f = new FileShape { Shown = Shown, MyName = MyName, MyColour = MyColour, Colours = new Dictionary<string, string>(_colours) };
+			FileShape f = new FileShape { Shown = Shown, MarkerLiftM = MarkerLiftM, MyName = MyName, MyColour = MyColour, Colours = new Dictionary<string, string>(_colours) };
 			string tmp = _path + ".tmp";
 			File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(f, new JsonSerializerOptions(PartyJson.Options) { WriteIndented = true }));
 			File.Move(tmp, _path, overwrite: true);

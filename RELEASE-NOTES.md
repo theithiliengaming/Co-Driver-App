@@ -17,6 +17,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - The **race panel** shows your practice clock in Practice too.
 
 ### Party and Lobby
+- **Marker height** (Teams & Party, under Party markers on): moves every party marker up or down on your screen, -10 to
+  +10 m, if they sit a little low or high.
 - **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
 - **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
 - Picking a colour no longer loses the name you typed.
@@ -196,6 +198,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   login.
 
 ### Fixes
+- **No party or team marker for someone on foot** outside a ship or hab: the debug text has no local line there, so
+  nothing was sent. Co-Driver now works their position out from the global one and sends that.
 - **Panels falling behind the game in borderless mode** (the Nav Map seeming to vanish): Star Citizen's window can
   come in front of always-on-top windows when it gets focus. While the game is in front, Co-Driver now puts its
   panels back on top straight away, then about once a second.
