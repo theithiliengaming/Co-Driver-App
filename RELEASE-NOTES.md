@@ -22,6 +22,9 @@ Gates on the game for Co-Pilot, and a key to reset both trip meters.
 ### Panels
 
 - **Trip meter: Reset both key** (Panels / HUD ▸ Trip meter), beside the Reset Trip A and Reset Trip B keys.
+- **Marker brightness lines up:** in Panels / HUD ▸ Route overlay, every brightness box sits in one column, and no
+  label or box gets cut off. Beyond and Middle each take one line per value. The Navigate from, Route and Compare with
+  pickers now shrink to fit a narrow window.
 
 ### Updating
 - **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
