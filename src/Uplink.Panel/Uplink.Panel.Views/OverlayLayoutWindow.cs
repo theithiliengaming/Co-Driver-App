@@ -55,6 +55,8 @@ public sealed class OverlayLayoutWindow : Window
 	private (double X, double Y, double W, double H, bool Found) _game;
 	/// <summary>The debug text Co-Driver reads (game-relative): no panel may sit on it.</summary>
 	private OverlayRect? _zone;
+	/// <summary>The panel area: the screen inside the edge buffer. Panels stay in it.</summary>
+	private OverlayRect _area;
 	private double _k = 0.4;
 	private string? _pick;
 
@@ -97,11 +99,11 @@ public sealed class OverlayLayoutWindow : Window
 		left.Children.Add(_gameLine);
 		// The screen size to lay out on while the game isn't running: your main display, or a common size.
 		ComboBox size = new ComboBox { MinWidth = 230.0 };
-		size.Items.Add(new ComboBoxItem { Content = $"My main display ({screen.W:0} × {screen.H:0})", Tag = "" });
-		foreach (var (cw, ch) in OverlayExtras.CommonSizes) size.Items.Add(new ComboBoxItem { Content = $"{cw} × {ch}", Tag = $"{cw}x{ch}" });
+		size.Items.Add(new ComboBoxItem { Content = $"Automatic (the game's window, else {screen.W:0} × {screen.H:0})", Tag = "" });
+		foreach (var (cw, ch, note) in OverlayExtras.CommonSizes) size.Items.Add(new ComboBoxItem { Content = $"{cw} × {ch}  {note}", Tag = $"{cw}x{ch}" });
 		size.SelectedItem = size.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == OverlayExtras.Current.ScreenSize) ?? size.Items[0];
-		size.IsEnabled = !_game.Found;
-		ToolTip.SetTip(size, "While Star Citizen isn't running, panels are laid out on this size. Once it runs, its own window is used.");
+
+		ToolTip.SetTip(size, "The monitor panels live on (Automatic: the game's window). The same setting as Panels / HUD ▸ Monitor & screen area.");
 		size.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if (size.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
@@ -117,14 +119,14 @@ public sealed class OverlayLayoutWindow : Window
 			int moved = 0;
 			foreach (Item i in _items.Values.Where(i => i.Shown))
 			{
-				double nx = Math.Clamp(i.X, 0, Math.Max(0, _game.W - i.W)), ny = Math.Clamp(i.Y, 0, Math.Max(0, _game.H - i.H));
+				double nx = Math.Clamp(i.X, _area.X, Math.Max(_area.X, _area.X + _area.W - i.W)), ny = Math.Clamp(i.Y, _area.Y, Math.Max(_area.Y, _area.Y + _area.H - i.H));
 				if (Math.Abs(nx - i.X) < 0.5 && Math.Abs(ny - i.Y) < 0.5) continue;
 				i.X = nx; i.Y = ny; moved++;
 			}
 			Draw();
 			Say(moved == 0 ? "Every panel is already on the screen." : $"{moved} panel{(moved == 1 ? "" : "s")} brought back on. Press Update Screen to put them there on the game.");
 		};
-		left.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Screen size", VerticalAlignment = VerticalAlignment.Center }, size, onScreen } });
+		left.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Monitor size", VerticalAlignment = VerticalAlignment.Center }, size, onScreen } });
 		Grid leftGrid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(16.0, 14.0, 8.0, 14.0) };
 		leftGrid.Children.Add(left);
 		Grid.SetRow(_frame, 1);
@@ -169,7 +171,8 @@ public sealed class OverlayLayoutWindow : Window
 	private void Load((double W, double H) screen)
 	{
 		_game = OverlayPanels.Game(_shell, screen);
-		_zone = OverlayPanels.CaptureZone(_shell, _game.W);
+		_zone = OverlayPanels.CaptureZone(_shell, _game.W, _game.H);
+		_area = OverlayPanels.AreaOf(_game);
 		_items.Clear();
 		foreach (OverlayPanel p in OverlayPanels.All(_shell, screen).Where(p => p.Placeable))
 		{
@@ -232,6 +235,32 @@ public sealed class OverlayLayoutWindow : Window
 		{
 			_canvas.Children.Add(new Line { StartPoint = new Point(_canvas.Width * i / 3, 0), EndPoint = new Point(_canvas.Width * i / 3, _canvas.Height), Stroke = Fixed(0x22FFFFFFu), StrokeThickness = 1, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 4, 4 } });
 			_canvas.Children.Add(new Line { StartPoint = new Point(0, _canvas.Height * i / 3), EndPoint = new Point(_canvas.Width, _canvas.Height * i / 3), Stroke = Fixed(0x22FFFFFFu), StrokeThickness = 1, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 4, 4 } });
+		}
+		// The edge buffer (no panels; out-of-view party and team markers ride here) and, when on, the focus box.
+		double bx = _area.X * _k, by = _area.Y * _k, bw = _area.W * _k, bh = _area.H * _k;
+		IBrush band = Fixed(0x33FFC870u);
+		_canvas.Children.Add(new Border { Width = _canvas.Width, Height = by, Background = band, IsHitTestVisible = false });
+		Border bottomBand = new Border { Width = _canvas.Width, Height = Math.Max(0, _canvas.Height - by - bh), Background = band, IsHitTestVisible = false };
+		Canvas.SetTop(bottomBand, by + bh);
+		_canvas.Children.Add(bottomBand);
+		Border leftBand = new Border { Width = bx, Height = bh, Background = band, IsHitTestVisible = false };
+		Canvas.SetTop(leftBand, by);
+		_canvas.Children.Add(leftBand);
+		Border rightBand = new Border { Width = Math.Max(0, _canvas.Width - bx - bw), Height = bh, Background = band, IsHitTestVisible = false };
+		Canvas.SetLeft(rightBand, bx + bw);
+		Canvas.SetTop(rightBand, by);
+		_canvas.Children.Add(rightBand);
+		if (OverlayExtras.Current.PartyFocus)
+		{
+			var f = Uplink.Navigation.ScreenArea.Focus(new Uplink.Navigation.ScreenBox(0, 0, _game.W, _game.H), OverlayExtras.Current.FocusWidthPct, OverlayExtras.Current.FocusHeightPct);
+			Border focus = new Border
+			{
+				Width = f.W * _k, Height = f.H * _k, BorderBrush = Fixed(0xAAFFFFFFu), BorderThickness = new Thickness(1.5), IsHitTestVisible = false,
+				Child = new TextBlock { Text = "party / team markers in focus", FontSize = 10.0, Foreground = Fixed(0xCCFFFFFFu), Margin = new Thickness(4.0, 2.0) }
+			};
+			Canvas.SetLeft(focus, f.X * _k);
+			Canvas.SetTop(focus, f.Y * _k);
+			_canvas.Children.Add(focus);
 		}
 		if (_zone is { } z)
 		{
@@ -386,7 +415,7 @@ public sealed class OverlayLayoutWindow : Window
 		{
 			(z.X - maxX, 0), (z.X + z.W - minX, 0), (0, z.Y - maxY), (0, z.Y + z.H - minY)
 		};
-		var fits = moves.Where(m => minX + m.Dx >= 0 && maxX + m.Dx <= _game.W && minY + m.Dy >= 0 && maxY + m.Dy <= _game.H)
+		var fits = moves.Where(m => minX + m.Dx >= _area.X && maxX + m.Dx <= _area.X + _area.W && minY + m.Dy >= _area.Y && maxY + m.Dy <= _area.Y + _area.H)
 			.OrderBy(m => Math.Abs(m.Dx) + Math.Abs(m.Dy)).ToList();
 		if (fits.Count == 0) return false;
 		var (dx, dy) = fits[0];
@@ -408,16 +437,17 @@ public sealed class OverlayLayoutWindow : Window
 
 	private void Clamp(Item i)
 	{
-		i.X = Math.Clamp(i.X, 0, Math.Max(0, _game.W - i.W));
-		i.Y = Math.Clamp(i.Y, 0, Math.Max(0, _game.H - i.H));
+		i.X = Math.Clamp(i.X, _area.X, Math.Max(_area.X, _area.X + _area.W - i.W));
+		i.Y = Math.Clamp(i.Y, _area.Y, Math.Max(_area.Y, _area.Y + _area.H - i.H));
 	}
 
 	private void ClampGroup(IEnumerable<string> ids)
 	{
 		var list = ids.Select(id => _items[id]).ToList();
 		double minX = list.Min(i => i.X), minY = list.Min(i => i.Y), maxX = list.Max(i => i.X + i.W), maxY = list.Max(i => i.Y + i.H);
-		double sx = minX < 0 ? -minX : maxX > _game.W ? _game.W - maxX : 0;
-		double sy = minY < 0 ? -minY : maxY > _game.H ? _game.H - maxY : 0;
+		double ax = _area.X, ay = _area.Y, ar = _area.X + _area.W, ab = _area.Y + _area.H;
+		double sx = minX < ax ? ax - minX : maxX > ar ? ar - maxX : 0;
+		double sy = minY < ay ? ay - minY : maxY > ab ? ab - maxY : 0;
 		foreach (Item i in list) { i.X += sx; i.Y += sy; }
 	}
 
@@ -442,8 +472,8 @@ public sealed class OverlayLayoutWindow : Window
 				foreach (double d in new[] { o.Y + o.H - m.Y, o.Y - (m.Y + m.H), o.Y - m.Y, o.Y + o.H - (m.Y + m.H) })
 					if (Math.Abs(d) < bestY && (hOverlap || Math.Abs(m.X + m.W - o.X) < SnapPx || Math.Abs(o.X + o.W - m.X) < SnapPx)) { bestY = Math.Abs(d); shiftY = d; }
 			}
-			foreach (double d in new[] { -m.X, _game.W - (m.X + m.W) }) if (Math.Abs(d) < bestX) { bestX = Math.Abs(d); shiftX = d; }
-			foreach (double d in new[] { -m.Y, _game.H - (m.Y + m.H) }) if (Math.Abs(d) < bestY) { bestY = Math.Abs(d); shiftY = d; }
+			foreach (double d in new[] { _area.X - m.X, _area.X + _area.W - (m.X + m.W) }) if (Math.Abs(d) < bestX) { bestX = Math.Abs(d); shiftX = d; }
+			foreach (double d in new[] { _area.Y - m.Y, _area.Y + _area.H - (m.Y + m.H) }) if (Math.Abs(d) < bestY) { bestY = Math.Abs(d); shiftY = d; }
 		}
 		foreach (Item m in mine) { m.X += shiftX; m.Y += shiftY; }
 		ClampGroup(group);

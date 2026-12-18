@@ -113,9 +113,9 @@ public static class OverlayPanels
 	public static (double X, double Y, double W, double H, bool Found) Game(ShellViewModel shell, (double W, double H) screen)
 	{
 		var g = shell.GameRect;
-		if (g.Found) return (g.X, g.Y, g.Width, g.Height, true);
-		var picked = OverlayExtras.Current.PickedSize() ?? screen;
-		return (0, 0, picked.W, picked.H, false);
+		if (!g.Found) PanelScreen.MainDisplay = screen;
+		var s = PanelScreen.Screen(g);
+		return (s.X, s.Y, s.W, s.H, g.Found);
 	}
 
 	/// <summary>
@@ -129,8 +129,8 @@ public static class OverlayPanels
 		foreach (OverlayPanel p in All(shell, screen).Where(p => p.Placeable && p.GetShown()))
 		{
 			OverlayRect r = p.GetRect();
-			double left = Math.Clamp(r.X, 0, Math.Max(0, game.W - r.W));
-			double top = Math.Clamp(r.Y, 0, Math.Max(0, game.H - r.H));
+			var area = AreaOf(game);
+			var (left, top) = ScreenArea.KeepInside(new ScreenBox(area.X, area.Y, area.W, area.H), r.X, r.Y, r.W, r.H);
 			if (Math.Abs(left - r.X) < 0.5 && Math.Abs(top - r.Y) < 0.5) continue;
 			p.Place(Math.Round(left), Math.Round(top), Math.Clamp(p.GetScale(), p.MinScale, p.MaxScale));
 			moved++;
@@ -164,16 +164,26 @@ public static class OverlayPanels
 		};
 	}
 
+	/// <summary>The panel area relative to the screen's top-left: inside the edge buffer.</summary>
+	public static OverlayRect AreaOf((double X, double Y, double W, double H, bool Found) game)
+	{
+		var a = new ScreenBox(0, 0, game.W, game.H).Inset(OverlayExtras.Current.Buffer);
+		return new OverlayRect(a.X, a.Y, a.W, a.H);
+	}
+
+	// Anchors and paddings are measured from the panel area's edges (inside the edge buffer), not the screen's.
 	private static OverlayRect Anchored(ScreenAnchor anchor, int padX, int padY, (double X, double Y, double W, double H, bool Found) game, (double W, double H) size)
 	{
-		var (left, top) = ScreenPlacement.Place(anchor, padX, padY, 0, 0, game.W, game.H, size.W, size.H);
+		var a = AreaOf(game);
+		var (left, top) = ScreenPlacement.Place(anchor, padX, padY, a.X, a.Y, a.W, a.H, size.W, size.H);
 		return new OverlayRect(left, top, size.W, size.H);
 	}
 
 	private static (ScreenAnchor Anchor, int PadX, int PadY) PadsFor(double left, double top, (double W, double H) size, (double X, double Y, double W, double H, bool Found) game)
 	{
-		var anchor = NearestAnchor(left, top, size.W, size.H, game.W, game.H);
-		var (padX, padY) = ScreenPlacement.PadFor(anchor, left, top, 0, 0, game.W, game.H, size.W, size.H);
+		var a = AreaOf(game);
+		var anchor = NearestAnchor(left - a.X, top - a.Y, size.W, size.H, a.W, a.H);
+		var (padX, padY) = ScreenPlacement.PadFor(anchor, left, top, a.X, a.Y, a.W, a.H, size.W, size.H);
 		return (anchor, Math.Max(0, padX), Math.Max(0, padY));
 	}
 
@@ -243,16 +253,18 @@ public static class OverlayPanels
 			GetRect = () =>
 			{
 				var size = SizeOf("routebar", routes.TurnScale, (620, 120));
-				double left = RouteBarPlacement.BarLeft(routes.BarAnchor, routes.BarOffsetX, 0, game.W, size.W);
-				return new OverlayRect(left, routes.BarPadTop, size.W, size.H);
+				var a = AreaOf(game);
+				double left = RouteBarPlacement.BarLeft(routes.BarAnchor, routes.BarOffsetX, a.X, a.W, size.W);
+				return new OverlayRect(left, a.Y + routes.BarPadTop, size.W, size.H);
 			},
 			Place = (left, top, scale) =>
 			{
 				routes.SetBarScale(Math.Round(Math.Clamp(scale, 0.6, 2.0), 2));
 				var size = SizeOf("routebar", routes.TurnScale, (620, 120));
-				double cx = left + size.W / 2;
-				RouteBarAnchor anchor = cx < game.W / 3 ? RouteBarAnchor.Left : cx > game.W * 2 / 3 ? RouteBarAnchor.Right : RouteBarAnchor.Centre;
-				routes.SetBarPlacement(anchor, RouteBarPlacement.OffsetFor(anchor, left, 0, game.W, size.W), (int)Math.Round(Math.Max(0, top)));
+				var a = AreaOf(game);
+				double cx = left + size.W / 2 - a.X;
+				RouteBarAnchor anchor = cx < a.W / 3 ? RouteBarAnchor.Left : cx > a.W * 2 / 3 ? RouteBarAnchor.Right : RouteBarAnchor.Centre;
+				routes.SetBarPlacement(anchor, RouteBarPlacement.OffsetFor(anchor, left, a.X, a.W, size.W), (int)Math.Round(Math.Max(0, top - a.Y)));
 			},
 			Problem = () => NoGame() ?? (shell.Core.TransponderLocked ? "Off for this transponder event"
 				: routes.Active == null ? "No route chosen - pick one under Routes ▸ My Routes (or Race ▸ Navigate)"
@@ -467,7 +479,7 @@ public static class OverlayPanels
 		{
 			Func<string?> own = p.Problem;
 			OverlayPanel panel = p;
-			p.Problem = () => own() ?? (panel.GetShown() && CaptureZone(shell, game.W) is { } zone && Overlaps(panel.GetRect(), zone)
+			p.Problem = () => own() ?? (panel.GetShown() && CaptureZone(shell, game.W, game.H) is { } zone && Overlaps(panel.GetRect(), zone)
 				? "It covers the debug text Co-Driver reads - move it (Configure Screen Overlay keeps panels off it)" : null);
 		}
 		return list;
@@ -477,10 +489,15 @@ public static class OverlayPanels
 	/// Where the game's debug text (r_DisplayInfo) is read, relative to the game window, with a small margin - or null if
 	/// it hasn't been found yet. Panels must stay off it.
 	/// </summary>
-	public static OverlayRect? CaptureZone(ShellViewModel shell, double gameW)
+	public static OverlayRect? CaptureZone(ShellViewModel shell, double gameW, double gameH = 0)
 	{
 		var s = shell.CurrentSettings;
-		if (s.CaptureWidth <= 0 || s.CaptureHeight <= 0) return null;
+		if (s.CaptureWidth <= 0 || s.CaptureHeight <= 0)
+		{
+			// Not found yet: keep panels off where it usually is (top right), sized to the monitor.
+			var d = ScreenArea.DefaultDebugText(gameW, gameH > 0 ? gameH : gameW * 9.0 / 16.0);
+			return new OverlayRect(d.X, d.Y, d.W, d.H);
+		}
 		const double margin = 8.0;
 		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, s.CaptureHeight + 2 * margin);
 	}

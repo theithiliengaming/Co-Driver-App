@@ -1134,6 +1134,28 @@ Console.WriteLine("== rally card pen: smoothing and line types");
 	Check(lineDeck.Cards[0].Items[0].Line == "dotted" && lineDeck.Cards[0].Items[1].Line == "solid", "dotted lines are kept; unknown line types become solid");
 }
 
+Console.WriteLine("== screen area: monitor size, edge buffer, focus box");
+{
+	var auto = Uplink.Navigation.ScreenArea.Screen(true, 100, 50, 2560, 1440, null, (1920, 1080));
+	Check(auto == new Uplink.Navigation.ScreenBox(100, 50, 2560, 1440), "automatic: the game's window");
+	var picked = Uplink.Navigation.ScreenArea.Screen(true, 100, 50, 2560, 1440, (3440, 1440), (1920, 1080));
+	Check(picked == new Uplink.Navigation.ScreenBox(100, 50, 3440, 1440), "a picked ultrawide wins, from the game window's corner");
+	Check(Uplink.Navigation.ScreenArea.Screen(false, 0, 0, 0, 0, null, (1920, 1080)) == new Uplink.Navigation.ScreenBox(0, 0, 1920, 1080), "no game, automatic: the main display");
+	var area = Uplink.Navigation.ScreenArea.PanelArea(new Uplink.Navigation.ScreenBox(0, 0, 3440, 1440), 40);
+	Check(area == new Uplink.Navigation.ScreenBox(40, 40, 3360, 1360), "the panel area is the screen inside the edge buffer");
+	var (pl, pt) = Uplink.Navigation.ScreenArea.KeepInside(area, 3400, -20, 300, 200);
+	Check(pl == 3400 - 300 && pt == 40, $"a panel off the edge is brought inside the buffer ({pl}, {pt})");
+	var placedBR = Uplink.Navigation.ScreenPlacement.Place(Uplink.Navigation.ScreenAnchor.BottomRight, 10, 10, area.X, area.Y, area.W, area.H, 300, 200);
+	Check(placedBR.Left == 40 + 3360 - 10 - 300 && placedBR.Top == 40 + 1360 - 10 - 200, $"bottom right, 10 px padding, measured from the buffer's inner edge ({placedBR.Left}, {placedBR.Top})");
+	var focus = Uplink.Navigation.ScreenArea.Focus(new Uplink.Navigation.ScreenBox(0, 0, 2000, 1000), 50, 40);
+	Check(focus == new Uplink.Navigation.ScreenBox(500, 300, 1000, 400), "the focus box: 50% × 40%, in the middle");
+	var (ex, ey) = Uplink.Navigation.ScreenArea.EdgePoint(focus, 1, 0);
+	var (ux, uy) = Uplink.Navigation.ScreenArea.EdgePoint(new Uplink.Navigation.ScreenBox(0, 0, 2000, 1000).Inset(16), 0, -1);
+	Check(ex == 1500 && ey == 500 && ux == 1000 && uy == 16, "out-of-view markers ride the focus box's edge, or the edge buffer");
+	var dz = Uplink.Navigation.ScreenArea.DefaultDebugText(3440, 1440);
+	Check(dz.Right == 3440 && dz.Y == 0 && dz.W > 800 && dz.H > 400, "before the debug text is found, its usual top-right corner is kept clear (scaled to the monitor)");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

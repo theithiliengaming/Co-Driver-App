@@ -520,6 +520,9 @@ public sealed class AppShell : UserControl
 		Border navTo = RouteBarLook.Panel();
 		navTo.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		navTo.Child = NavToPanel();
+		Border screenArea = RouteBarLook.Panel();
+		screenArea.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		screenArea.Child = ScreenAreaPanel.Build(_shell, () => PanelList.ScreenOf(screenArea));
 		Border routeOverlay = RouteBarLook.Panel();
 		routeOverlay.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		routeOverlay.Child = RouteOverlayPanel.Build(_shell);
@@ -558,8 +561,8 @@ public sealed class AppShell : UserControl
 		flight.Child = FlightHudLive();
 		// Co-Pilot puts the flight panels first; Co-Driver the ground ones (the flight HUD last).
 		StackPanel top = AppFlavour.IsPilot
-			? new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, flight, heading, routeOverlay, navTo, trip, rally, lockNote } }
-			: new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, routeOverlay, navTo, heading, trip, rally, flight, lockNote } };
+			? new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, screenArea, flight, heading, routeOverlay, navTo, trip, rally, lockNote } }
+			: new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, screenArea, routeOverlay, navTo, heading, trip, rally, flight, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { top, view } };
 		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };

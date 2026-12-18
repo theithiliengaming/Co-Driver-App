@@ -57,6 +57,16 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   moved into **Route tools** (My Routes keeps Import).
 
 ### Panels
+- **Monitor & screen area (Panels / HUD):**
+  - **Monitor size** from a standard list, ultrawides and super-ultrawides included (2560 × 1080 up to 7680 × 2160),
+    or Automatic (the game's window). It sets the screen panels live on and scales the debug-text box with it.
+  - **Edge buffer:** a band inboard of the screen's edge where no panel goes. Panels anchored bottom left, bottom right
+    and so on measure their padding from its inner edge, and out-of-view party and team markers ride in it.
+  - **Keep party and team markers in focus:** out-of-view (and outside-the-box) markers ride the edge of a box in the
+    middle of the screen instead (its width and height are settings).
+  - A small picture shows it all: the buffer (yellow), where panels may go (green), the debug text (red) and the focus
+    box (white). Configure Screen Overlay keeps panels inside the green area, off the debug text, and draws the same
+    zones. Before the debug text has been found, its usual top-right corner is kept clear.
 - **Heading tape follows the camera:** it now turns the moment you do, like the overlay markers (it used to wait for
   you to travel a few metres in the new direction), and glides between readings instead of jumping. Turn **Follow the
   camera** off to go back to the direction of travel.

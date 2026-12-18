@@ -117,7 +117,8 @@ public class NavOverlayWindow : Window
 			if (target.Party != null)
 			{
 				// Party members: a marker in their colour when in view, else an arrow at the screen edge (also behind you).
-				if (screen is { InFront: true, OnScreen: true } seen)
+				// With "keep party and team markers in focus", anyone outside the focus box rides its edge instead.
+				if (screen is { InFront: true, OnScreen: true } seen && (!OverlayExtras.Current.PartyFocus || FocusBox(num, num2).Contains(seen.X, seen.Y)))
 				{
 					PartyMarker(canvas, seen.X, seen.Y, target, target.Party);
 				}
@@ -503,14 +504,31 @@ public class NavOverlayWindow : Window
 	/// A party member out of view: an arrow at the edge of the screen pointing their way (behind you: along the bottom
 	/// edge, left or right), with their name and distance beside it.
 	/// </summary>
+	/// <summary>The focus box for party and team markers (Panels / HUD), in this overlay's units.</summary>
+	private static Uplink.Navigation.ScreenBox FocusBox(double w, double h) =>
+		Uplink.Navigation.ScreenArea.Focus(new Uplink.Navigation.ScreenBox(0, 0, w, h), OverlayExtras.Current.FocusWidthPct, OverlayExtras.Current.FocusHeightPct);
+
+	/// <summary>
+	/// Where out-of-view party and team markers ride: in the edge buffer (half-way into it), or round the focus box when
+	/// "keep in focus" is on.
+	/// </summary>
+	private Uplink.Navigation.ScreenBox PartyRing(double w, double h)
+	{
+		var ex = OverlayExtras.Current;
+		if (ex.PartyFocus) return FocusBox(w, h);
+		double dip = VisualRoot?.RenderScaling is double rs && rs > 0 ? rs : 1.0;
+		return new Uplink.Navigation.ScreenBox(0, 0, w, h).Inset(Math.Max(14.0, ex.Buffer / dip / 2.0));
+	}
+
 	private void PartyEdge(Canvas canvas, double w, double h, NavTargetViewModel target, PartyLook look)
 	{
+		var ring = PartyRing(w, h);
 		double dx;
 		double dy;
 		if (target.Screen is { InFront: true } ahead)
 		{
-			dx = ahead.X - w / 2.0;
-			dy = ahead.Y - h / 2.0;
+			dx = ahead.X - ring.CentreX;
+			dy = ahead.Y - ring.CentreY;
 		}
 		else if (target.ViewAngleDeg is double angle)
 		{
@@ -531,11 +549,7 @@ public class NavOverlayWindow : Window
 		{
 			return;
 		}
-		double halfW = Math.Max(1.0, w / 2.0 - 34.0);
-		double halfH = Math.Max(1.0, h / 2.0 - 34.0);
-		double t = Math.Min((Math.Abs(dx) > 1E-06) ? (halfW / Math.Abs(dx)) : double.MaxValue, (Math.Abs(dy) > 1E-06) ? (halfH / Math.Abs(dy)) : double.MaxValue);
-		double x = w / 2.0 + dx * t;
-		double y = h / 2.0 + dy * t;
+		var (x, y) = Uplink.Navigation.ScreenArea.EdgePoint(ring, dx, dy);
 		double rotate = Math.Atan2(dy, dx) * 180.0 / Math.PI;
 		IBrush colour = BrushOf(look.Colour);
 		Add(canvas, new Path
