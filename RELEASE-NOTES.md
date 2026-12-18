@@ -117,6 +117,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **One layer system everywhere:** Panels / HUD ▸ Nav Map ▸ **Underlay** draws the Route Map's layers (or any one
   route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
+- Each point's name shows beside its icon (the **Names** button turns them off). Other layers' names show in grey
+  once you zoom in.
 
 ### Co-Driver and Co-Pilot
 - One app, two faces: the switch next to the name at the top flips between **Co-Driver** (ground racing) and

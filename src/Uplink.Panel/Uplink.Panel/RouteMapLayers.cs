@@ -41,6 +41,8 @@ public sealed record RouteMapSettings
 	/// <summary>Second route on the game overlay: <see cref="CompareSource"/>.</summary>
 	public string OverlayCompare { get; init; } = CompareSource.None;
 	public double UnderlayOpacity { get; init; } = 0.55;
+	/// <summary>Route Map: each point's name beside its icon (on by default).</summary>
+	public bool ShowNames { get; init; } = true;
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "route-map.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
