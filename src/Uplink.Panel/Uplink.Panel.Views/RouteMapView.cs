@@ -17,10 +17,11 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Maps ▸ Route Map: a big top-down map of your routes in the Nav Map's style. Up to five layers (each a saved route),
-/// each with its own opacity and order; the selected layer is in colour and is the one you edit, the rest are grey.
-/// Edit mode: click the map to add a point, drag a point to move it, click one to edit it. Points placed here get a
-/// guessed height (from the points around them) until re-logged in the game. Everything saves as you go.
+/// Maps ▸ Route Map: a big top-down map of your routes in the Nav Map's style. Up to five layers (routes from My Routes),
+/// each coloured or ghosted at its own opacity. NAV on a layer makes it the route you navigate by (when the route
+/// overlay navigates from the Route Map). ✎ on a layer edits its route: drag a point to move it, click one to edit
+/// it, + Point then click (and Confirm) to add one, 📍 to mark where you are. Not editing, clicking a route highlights
+/// it. Points placed here get a guessed height until re-logged in the game. Changes wait for 💾 Save.
 /// </summary>
 public sealed class RouteMapView : UserControl
 {
@@ -34,7 +35,15 @@ public sealed class RouteMapView : UserControl
 	private readonly TextBlock _pointsTitle = new TextBlock { Classes = { "section" } };
 	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private readonly ContentControl _editor = new ContentControl();
-	private readonly ToggleButton _edit = new ToggleButton { Content = "Edit route" };
+	/// <summary>The layer being edited (its ✎ is on). Edits only happen to this route; one at a time.</summary>
+	private Guid? _editing;
+	/// <summary>"+ Point" is armed: the next click on the map drops a point there, to confirm.</summary>
+	private readonly ToggleButton _addTool = new ToggleButton { Content = "+ Point" };
+	private readonly Button _markMe = new Button { Content = "📍 Mark my location" };
+	/// <summary>A point dropped with + Point, waiting for Confirm or Cancel.</summary>
+	internal Vec3? PendingPoint { get; private set; }
+	/// <summary>Not editing: the route clicked on the map, drawn highlighted end to end.</summary>
+	internal Guid? Highlight { get; private set; }
 	private bool _redrawPosted;
 
 	public RouteMapView(RoutesViewModel vm)
@@ -48,12 +57,19 @@ public sealed class RouteMapView : UserControl
 		Button me = new Button { Content = "Me" };
 		ToolTip.SetTip(me, "Centre on where you are (when you're on this moon or planet)");
 		me.Click += (object? _, RoutedEventArgs _) => _map.CentreOnMe();
-		_edit.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		ToolTip.SetTip(_addTool, "Then click the map where the point goes; it waits there for you to confirm it");
+		_addTool.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 		{
-			Say(_edit.IsChecked == true
-				? "Edit: click the map to add a point to the selected layer, drag a point to move it, click a point to edit it."
-				: "View: drag to pan, wheel to zoom, click a point to see it.");
-			_map.InvalidateVisual();
+			if (_addTool.IsChecked == true) Say("Click the map where the new point goes.");
+			else if (PendingPoint == null) Say("Edit: drag a point to move it, click a point to edit it.");
+		};
+		ToolTip.SetTip(_markMe, "Adds a point where you are in the game now (on this route's moon or planet)");
+		_markMe.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (EditingRoute is not { } route) return;
+			string message = _vm.MarkInto(route, null);
+			Say(message, bad: !message.StartsWith("added", StringComparison.Ordinal));
+			Redraw();
 		};
 		ToggleButton names = new ToggleButton { Content = "Names", IsChecked = RouteMapSettings.Current.ShowNames };
 		ToolTip.SetTip(names, "Show each point's name beside its icon");
@@ -62,7 +78,7 @@ public sealed class RouteMapView : UserControl
 			RouteMapSettings.Set(RouteMapSettings.Current with { ShowNames = names.IsChecked == true });
 			_map.InvalidateVisual();
 		};
-		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0, 0, 0, 6), Children = { _edit, fit, me, names } };
+		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0, 0, 0, 6), Children = { fit, me, names, _addTool, _markMe } };
 
 		Grid mapArea = new Grid();
 		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _map });
@@ -86,7 +102,7 @@ public sealed class RouteMapView : UserControl
 			Children =
 			{
 				new TextBlock { Text = "LAYERS", Classes = { "section" } },
-				new TextBlock { Text = "Up to 5 routes. The selected one (●) is in colour and is the one you edit; the rest are grey so they sit back. ▲▼ change the order (top is drawn on top).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Up to 5 routes from My Routes. NAV: the route you navigate by (when Panels / HUD ▸ Route overlay navigates from the Route Map); the other shown layers are reference marks. ✎ Edit route before changing one - only that route can change. Each layer is coloured or ghosted, at its own opacity (⚙).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				_layers
 			}
 		};
@@ -112,7 +128,8 @@ public sealed class RouteMapView : UserControl
 			EnsureLayer();
 			Redraw();
 			_map.Fit();
-			Say("View: drag to pan, wheel to zoom, click a point to see it. Turn on Edit route to add and move points.");
+			Say("View: drag to pan, wheel to zoom, click a route to highlight it. Press ✎ on a layer to edit its route.");
+			ShowTools();
 		};
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
@@ -125,13 +142,111 @@ public sealed class RouteMapView : UserControl
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => live.Stop();
 	}
 
-	internal bool Editing => _edit.IsChecked == true;
+	/// <summary>Editing the selected layer's route (its ✎ is on).</summary>
+	internal bool Editing => _editing != null && _editing == SelectedRoute?.Id;
 
-	/// <summary>CI preview: edit mode on, a point selected.</summary>
+	internal RouteLayer? EditingRoute => _editing is Guid g ? _vm.Store.Find(g) : null;
+
+	internal bool AddArmed => _addTool.IsChecked == true && Editing;
+
+	private void ShowTools()
+	{
+		_addTool.IsVisible = _markMe.IsVisible = _editing != null;
+		if (_editing == null) { _addTool.IsChecked = false; PendingPoint = null; }
+	}
+
+	/// <summary>
+	/// Starts editing a layer's route (selecting it), or stops. Stopping with unsaved changes asks first: save, discard,
+	/// or keep editing.
+	/// </summary>
+	private async System.Threading.Tasks.Task SetEditing(Guid? route)
+	{
+		if (_editing == route) return;
+		if (_editing is Guid was && _vm.Store.Find(was) is { } wasRoute && _vm.Store.HasUnsaved(was))
+		{
+			string choice = await AskLeave(wasRoute);
+			if (choice == "keep") { DrawLayers(); return; }
+			if (choice == "save")
+			{
+				var (ok, message) = await RouteFiles.SaveAsync(this, _vm.Store, wasRoute);
+				Say(message, bad: !ok);
+				if (!ok) { DrawLayers(); return; }
+			}
+			else Say(RouteFiles.Discard(_vm.Store, wasRoute));
+		}
+		_editing = route;
+		PendingPoint = null;
+		_addTool.IsChecked = false;
+		if (route is Guid g)
+		{
+			int at = RouteMapSettings.Current.Layers.FindIndex(l => l.RouteId == g);
+			if (at >= 0 && RouteMapSettings.Current.Selected != at) { SelectedPoint = null; Change(s => s with { Selected = at }); }
+			Highlight = null;
+			Say("Editing '" + (_vm.Store.Find(g)?.Name ?? "") + "': drag a point to move it, click one to edit it, + Point to add one, 📍 to mark where you are. Changes wait for 💾 Save.");
+		}
+		else Say("View: drag to pan, wheel to zoom, click a route to highlight it.");
+		ShowTools();
+		Redraw();
+	}
+
+	private async System.Threading.Tasks.Task<string> AskLeave(RouteLayer route)
+	{
+		string choice = "keep";
+		Window ask = new Window { Title = "Co-Driver · Unsaved changes", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+		foreach ((string text, string value) in new[] { ("Save", "save"), ("Discard changes", "discard"), ("Keep editing", "keep") })
+		{
+			Button b = new Button { Content = text };
+			if (value == "save") b.Classes.Add("accent");
+			string v = value;
+			b.Click += (object? _, RoutedEventArgs _) => { choice = v; ask.Close(); };
+			buttons.Children.Add(b);
+		}
+		ask.Content = new StackPanel
+		{
+			Margin = new Thickness(16),
+			Spacing = 14,
+			Children =
+			{
+				new TextBlock { Text = $"You're leaving '{route.Name}' without saving your changes. Are you sure?", TextWrapping = TextWrapping.Wrap },
+				buttons
+			}
+		};
+		if (TopLevel.GetTopLevel(this) is Window owner) await ask.ShowDialog(owner);
+		else return "save";
+		return choice;
+	}
+
+	/// <summary>CI preview: a layer being edited, a point selected.</summary>
 	public void PreviewSelect(string pointId)
 	{
-		_edit.IsChecked = true;
+		_editing = SelectedRoute?.Id;
+		ShowTools();
 		SelectedPoint = pointId;
+		Redraw();
+	}
+
+	/// <summary>Viewing: highlights a route (and selects its layer), or clears the highlight.</summary>
+	internal void ShowRoute(Guid? route, string? point)
+	{
+		Highlight = route;
+		SelectedPoint = point;
+		if (route is Guid g)
+		{
+			int at = RouteMapSettings.Current.Layers.FindIndex(l => l.RouteId == g);
+			if (at >= 0 && RouteMapSettings.Current.Selected != at) Change(s => s with { Selected = at });
+			Say("'" + (_vm.Store.Find(g)?.Name ?? "") + "' highlighted. Press ✎ on its layer to edit it.");
+		}
+		Redraw();
+	}
+
+	/// <summary>Drops a point where + Point was clicked, waiting to be confirmed.</summary>
+	internal void Propose(Vec3 at)
+	{
+		PendingPoint = at;
+		_addTool.IsChecked = false;
+		SelectedPoint = null;
+		Say("New point placed - name it and press Confirm (or Cancel).");
 		Redraw();
 	}
 
@@ -191,26 +306,38 @@ public sealed class RouteMapView : UserControl
 			int at = i;
 			RouteMapLayer l = rm.Layers[i];
 			RouteLayer? route = _vm.Store.Find(l.RouteId);
-			RadioButton pick = new RadioButton { GroupName = "rmlayer", IsChecked = i == rm.Selected, Content = route?.Name ?? "(route deleted)", FontWeight = i == rm.Selected ? FontWeight.SemiBold : FontWeight.Normal };
-			ToolTip.SetTip(pick, "Select: shown in colour, and the one you edit");
-			pick.IsCheckedChanged += (object? _, RoutedEventArgs _) => { if (pick.IsChecked == true && RouteMapSettings.Current.Selected != at) { SelectedPoint = null; Change(s => s with { Selected = at }); } };
-			CheckBox shown = new CheckBox { IsChecked = l.Shown, Content = "👁" };
-			ToolTip.SetTip(shown, "Show this layer");
-			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Shown = shown.IsChecked == true } : x).ToList() });
-			Slider opacity = new Slider { Minimum = 10, Maximum = 100, Value = l.Opacity * 100, Width = 110, VerticalAlignment = VerticalAlignment.Center };
-			ToolTip.SetTip(opacity, "Opacity");
-			opacity.ValueChanged += (object? _, RangeBaseValueChangedEventArgs e) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Opacity = Math.Round(e.NewValue) / 100.0 } : x).ToList() });
-			Button up = Small("▲", "Move up (drawn more on top)", at > 0, () => Change(s => Swap(s, at, at - 1)));
-			Button down = Small("▼", "Move down", at < rm.Layers.Count - 1, () => Change(s => Swap(s, at, at + 1)));
-			Button remove = Small("✕", "Take this layer off the map (the route isn't deleted)", true, () => Change(s => s with { Layers = s.Layers.Where((_, k) => k != at).ToList(), Selected = s.Selected > at ? s.Selected - 1 : s.Selected }));
+			bool selected = i == rm.Selected;
+			Button pick = new Button { Content = new TextBlock { Text = route?.Name ?? "(route not in My Routes)", FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis }, Background = Brushes.Transparent, Padding = new Thickness(2, 1), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+			ToolTip.SetTip(pick, "Select: show its points in the list");
+			pick.Click += async (object? _, RoutedEventArgs _) =>
+			{
+				// Leaving the route being edited for another one asks about unsaved changes first.
+				if (_editing != null && _editing != l.RouteId) { await SetEditing(null); if (_editing != null) return; }
+				if (RouteMapSettings.Current.Selected != at) { SelectedPoint = null; Highlight = null; Change(s => s with { Selected = at }); }
+			};
+			CheckBox nav = new CheckBox { Content = "NAV", IsChecked = rm.NavRoute == l.RouteId, IsEnabled = route != null };
+			ToolTip.SetTip(nav, "The route you navigate by (one layer at a time) - when Panels / HUD ▸ Route overlay navigates from the Route Map");
+			nav.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+			{
+				Guid? want = nav.IsChecked == true ? l.RouteId : (RouteMapSettings.Current.NavRoute == l.RouteId ? null : RouteMapSettings.Current.NavRoute);
+				if (want != RouteMapSettings.Current.NavRoute) Change(s => s with { NavRoute = want });
+				if (want != null && !RouteMapSettings.Current.FromRouteMap) Say("NAV ticked. To navigate by it, set Panels / HUD ▸ Route overlay ▸ Navigate from to the Route Map.");
+			};
+			ToggleButton editIt = new ToggleButton { Content = "✎", IsChecked = _editing == l.RouteId, IsEnabled = route != null, Padding = new Thickness(6, 1), FontSize = 11 };
+			ToolTip.SetTip(editIt, _editing == l.RouteId ? "Stop editing (asks if there are unsaved changes)" : "Edit route: only this route can change while it's on");
+			editIt.Click += async (object? _, RoutedEventArgs _) => await SetEditing(editIt.IsChecked == true ? l.RouteId : null);
+			Button remove = Small("✕", "Take this layer off the map (the route stays in My Routes)", true, () =>
+			{
+				if (_editing == l.RouteId) { _editing = null; ShowTools(); }
+				Change(s => s with { Layers = s.Layers.Where((_, k) => k != at).ToList(), Selected = s.Selected > at ? s.Selected - 1 : s.Selected, NavRoute = s.NavRoute == l.RouteId ? null : s.NavRoute });
+			});
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
 			row.Children.Add(pick);
-			// Save and refresh: edits on the map change the route itself (the one in My Routes).
 			bool unsaved = route != null && _vm.Store.HasUnsaved(route.Id);
-			Button saveIt = Small("💾", unsaved ? "Save this route now (it has unsaved changes)" : "Save this route now (to its file in My Routes)", route != null, () =>
+			Button saveIt = Small("💾", unsaved ? "Save this route now (it has unsaved changes)" : "Save this route to its file", route != null, async () =>
 			{
 				if (route == null) return;
-				_vm.SaveNow(route, out string message);
+				var (_, message) = await RouteFiles.SaveAsync(this, _vm.Store, route);
 				Say(message);
 				DrawLayers();
 			});
@@ -222,13 +349,27 @@ public sealed class RouteMapView : UserControl
 				OverlayPanels.Refresh("routebar");
 				OverlayPanels.Refresh("navmap");
 				_map.InvalidateVisual();
-				Say(_vm.Store.ActiveId == route.Id ? $"'{route.Name}' refreshed here and on the game." : $"'{route.Name}' refreshed here (it isn't the route on the game).");
+				Say(_vm.Store.ActiveId == route.Id ? $"'{route.Name}' refreshed here and on the game." : $"'{route.Name}' refreshed here.");
 			});
-			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, Children = { saveIt, refreshIt, up, down, remove } };
+			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, Children = { editIt, saveIt, refreshIt, remove } };
 			Grid.SetColumn(tools, 1);
 			row.Children.Add(tools);
-			StackPanel second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(26, 0, 0, 0), Children = { shown, opacity } };
-			Border frame = new Border { Padding = new Thickness(6, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), BorderBrush = i == rm.Selected ? UiTheme.Brush(0xFF03B4C9u) : UiTheme.Brush(0x1FCFE9F5u), Child = new StackPanel { Spacing = 2, Children = { row, second } } };
+			CheckBox shown = new CheckBox { IsChecked = l.Shown, Content = "👁" };
+			ToolTip.SetTip(shown, "Show this layer");
+			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Shown = shown.IsChecked == true } : x).ToList() });
+			ToggleButton look = new ToggleButton { Content = l.Ghosted ? "Ghosted" : "Coloured", IsChecked = !l.Ghosted, Padding = new Thickness(6, 1), FontSize = 11 };
+			ToolTip.SetTip(look, "Coloured: in the points' own colours. Ghosted: grey and dashed, to sit back.");
+			look.Click += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Ghosted = !x.Ghosted } : x).ToList() });
+			Slider opacity = new Slider { Minimum = 10, Maximum = 100, Value = l.Opacity * 100, Width = 180 };
+			TextBlock opacityText = new TextBlock { Text = $"{l.Opacity * 100:0}%", VerticalAlignment = VerticalAlignment.Center };
+			opacity.ValueChanged += (object? _, RangeBaseValueChangedEventArgs e) => opacityText.Text = $"{e.NewValue:0}%";
+			opacity.PointerCaptureLost += (object? _, PointerCaptureLostEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Opacity = Math.Round(opacity.Value) / 100.0 } : x).ToList() });
+			Button gear = new Button { Content = "⚙", Padding = new Thickness(6, 1), FontSize = 11 };
+			ToolTip.SetTip(gear, "Opacity");
+			gear.Flyout = new Flyout { Content = new StackPanel { Spacing = 6, Children = { new TextBlock { Text = "Opacity", FontWeight = FontWeight.SemiBold }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { opacity, opacityText } } } } };
+			StackPanel second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(4, 0, 0, 0), Children = { nav, shown, look, gear } };
+			IBrush edge = _editing == l.RouteId ? UiTheme.Brush(0xFFFF8A3Du) : selected ? UiTheme.Brush(0xFF03B4C9u) : UiTheme.Brush(0x1FCFE9F5u);
+			Border frame = new Border { Padding = new Thickness(6, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(_editing == l.RouteId ? 2 : 1), BorderBrush = edge, Child = new StackPanel { Spacing = 2, Children = { row, second } } };
 			_layers.Children.Add(frame);
 		}
 		if (rm.Layers.Count < RouteMapSettings.MaxLayers)
@@ -285,6 +426,7 @@ public sealed class RouteMapView : UserControl
 			pick.Click += (object? _, RoutedEventArgs _) => { SelectedPoint = p.Id; _map.CentreOn(p); Redraw(); };
 			Button up = Small("▲", "Earlier in the route", at > 0, () => { route.Move(p.Id, -1); _vm.Save(route); });
 			Button down = Small("▼", "Later in the route", at < route.Points.Count - 1, () => { route.Move(p.Id, 1); _vm.Save(route); });
+			up.IsVisible = down.IsVisible = Editing;
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
 			row.Children.Add(pick);
 			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Children = { up, down } };
@@ -304,6 +446,30 @@ public sealed class RouteMapView : UserControl
 	/// <summary>The quick edit for the selected point: name, icon, colour, note, shown; re-log, delete.</summary>
 	private void DrawEditor()
 	{
+		if (PendingPoint is Vec3 pending && EditingRoute is { } into)
+		{
+			StackPanel nb = new StackPanel { Spacing = 6.0, Width = 260 };
+			nb.Children.Add(new TextBlock { Text = "NEW POINT · " + into.Name, FontWeight = FontWeight.Bold, FontSize = 13 });
+			TextBox newName = new TextBox { MaxLength = RouteLayer.MaxNameLength, Watermark = "name (optional)" };
+			nb.Children.Add(newName);
+			nb.Children.Add(new TextBlock { Text = "Its height is guessed from the points around it until you re-log it in the game.", Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap });
+			Button confirm = new Button { Content = "Confirm" };
+			confirm.Classes.Add("accent");
+			confirm.Click += (object? _, RoutedEventArgs _) =>
+			{
+				var (made, message) = _vm.AddOnMap(into, pending);
+				if (made != null && RouteLayer.Trimmed(newName.Text ?? "") is { Length: > 0 } n) { made.Name = n; _vm.Save(into); }
+				PendingPoint = null;
+				SelectedPoint = made?.Id;
+				Say(made != null ? message + " - not saved yet (💾)." : message, bad: made == null);
+				Redraw();
+			};
+			Button cancel = new Button { Content = "Cancel" };
+			cancel.Click += (object? _, RoutedEventArgs _) => { PendingPoint = null; Say("No point added."); Redraw(); };
+			nb.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { confirm, cancel } });
+			_editor.Content = new Border { Background = UiTheme.Brush(0xF20A1618u), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), BorderThickness = new Thickness(1), BorderBrush = UiTheme.Brush(0xAAFF8A3Du), Child = nb };
+			return;
+		}
 		RouteLayer? route = SelectedRoute;
 		RoutePoint? p = route?.Points.FirstOrDefault(x => x.Id == SelectedPoint);
 		if (route == null || p == null)
@@ -503,20 +669,29 @@ public sealed class RouteMapView : UserControl
 			// Bottom layers first; the selected layer last (on top) in colour.
 			var layers = _owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == container).ToList();
 			layers.Reverse();
+			Guid? glow = _owner.Editing ? _owner.EditingRoute?.Id : _owner.Highlight;
 			foreach (var (layer, route, _) in layers.Where(l => l.Route.Id != selected?.Id).Concat(layers.Where(l => l.Route.Id == selected?.Id)))
 			{
-				bool sel = route.Id == selected?.Id;
+				// Each layer coloured (its points' own colours) or ghosted (grey, dashed); the selected one larger.
+				bool focus = route.Id == selected?.Id;
+				bool sel = !layer.Ghosted;
 				using (ctx.PushOpacity(layer.Opacity))
 				{
 					var line = RouteTies.Waypoints(route).Select(p => { var (x, y) = Px(V(p)); return new Point(x, y); }).ToList();
-					IPen pen = new Pen(new SolidColorBrush(sel ? Color.FromRgb(230, 228, 222) : Grey), sel ? 3 : 2, sel ? null : new DashStyle(new double[] { 3, 2 }, 0), PenLineCap.Round, PenLineJoin.Round);
+					if (glow == route.Id)
+					{
+						// Highlighted (clicked, or being edited): the whole string stands out.
+						IPen halo = new Pen(new SolidColorBrush(Color.FromArgb(150, 3, 180, 201)), 9, null, PenLineCap.Round, PenLineJoin.Round);
+						for (int i = 1; i < line.Count; i++) ctx.DrawLine(halo, line[i - 1], line[i]);
+					}
+					IPen pen = new Pen(new SolidColorBrush(sel ? Color.FromRgb(230, 228, 222) : Grey), focus || glow == route.Id ? 3 : 2, sel ? null : new DashStyle(new double[] { 3, 2 }, 0), PenLineCap.Round, PenLineJoin.Round);
 					for (int i = 1; i < line.Count; i++) ctx.DrawLine(pen, line[i - 1], line[i]);
 					foreach (RoutePoint p in route.Points.Where(p => p.Shown))
 					{
 						var (x, y) = Px(V(p));
 						if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
-						double size = sel ? 20 : 14;
-						if (sel && p.Id == _owner.SelectedPoint)
+						double size = focus ? 20 : sel ? 17 : 14;
+						if (focus && p.Id == _owner.SelectedPoint)
 							ctx.DrawEllipse(null, new Pen(Orange, 2.5), new Point(x, y), size / 2 + 6, size / 2 + 6);
 						Color colour = sel ? ToColor(p.Colour) : Grey;
 						using (ctx.PushTransform(Matrix.CreateScale(size / 16, size / 16) * Matrix.CreateTranslation(x - size / 2, y - size / 2)))
@@ -525,7 +700,7 @@ public sealed class RouteMapView : UserControl
 						if (sel && p.HeightGuessed)
 							ctx.DrawEllipse(null, new Pen(Label, 1, new DashStyle(new double[] { 2, 2 }, 0)), new Point(x, y), size / 2 + 3, size / 2 + 3);
 						// Names beside the icons: the selected layer's always (Names on), other layers' in grey once zoomed in.
-						bool named = p.Name.Length > 0 && (p.Id == _owner.SelectedPoint || (RouteMapSettings.Current.ShowNames && (sel || _k > 40)));
+						bool named = p.Name.Length > 0 && ((focus && p.Id == _owner.SelectedPoint) || (RouteMapSettings.Current.ShowNames && (sel || focus || _k > 40)));
 						if (named)
 						{
 							FormattedText t = new FormattedText(p.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, sel ? 11 : 10, sel ? Label : new SolidColorBrush(Grey));
@@ -534,6 +709,13 @@ public sealed class RouteMapView : UserControl
 						}
 					}
 				}
+			}
+			// A point dropped with + Point, waiting for Confirm.
+			if (_owner.PendingPoint is Vec3 pend)
+			{
+				var (px, py) = Px(pend);
+				ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(90, 255, 138, 61)), new Pen(Orange, 2.5, new DashStyle(new double[] { 2, 2 }, 0)), new Point(px, py), 11, 11);
+				Text(ctx, "NEW", px + 14, py - 8, 11, Orange);
 			}
 			// You, when on this body.
 			if (_owner.Vm.Latest() is { Local: { } here } meNow && meNow.ContainerClassification == container)
@@ -545,7 +727,7 @@ public sealed class RouteMapView : UserControl
 			Text(ctx, "N ↑", w - 40, 10, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
 			ctx.FillRectangle(Label, new Rect(16, h - 22, stepKm * _k, 3));
 			Text(ctx, RouteFormat.ShortDistance(stepKm), 16, h - 40, 11, Label);
-			if (_owner.Editing) Text(ctx, "EDITING · " + (selected?.Name ?? ""), 16, 10, 12, Orange);
+			if (_owner.Editing) Text(ctx, "EDITING · " + (selected?.Name ?? "") + (_owner.AddArmed ? " · click to place a point" : ""), 16, 10, 12, Orange);
 		}
 
 		private static double Nice(double km)
@@ -567,10 +749,42 @@ public sealed class RouteMapView : UserControl
 			ctx.DrawText(t, new Point(x, y));
 		}
 
-		/// <summary>The selected layer's point under the mouse (within 12 px), if any.</summary>
+		/// <summary>
+		/// Not editing: the shown layer under the mouse - one of its points (within 12 px) or its line (within 8 px) - and
+		/// the point, if it was one.
+		/// </summary>
+		private (Guid Route, string? Point)? HitAny(Point at)
+		{
+			if (_centre == null) return null;
+			string container = Container ?? "";
+			var layers = _owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == container).ToList();
+			foreach (var (_, route, _) in layers)
+				foreach (RoutePoint p in route.Points.Where(p => p.Shown))
+				{
+					var (x, y) = Px(V(p));
+					if (Math.Abs(x - at.X) < 12 && Math.Abs(y - at.Y) < 12) return (route.Id, p.Id);
+				}
+			foreach (var (_, route, _) in layers)
+			{
+				var line = RouteTies.Waypoints(route).Select(p => { var (x, y) = Px(V(p)); return new Point(x, y); }).ToList();
+				for (int i = 1; i < line.Count; i++)
+					if (SegmentDistance(at, line[i - 1], line[i]) < 8) return (route.Id, null);
+			}
+			return null;
+		}
+
+		private static double SegmentDistance(Point p, Point a, Point b)
+		{
+			double dx = b.X - a.X, dy = b.Y - a.Y, l2 = dx * dx + dy * dy;
+			double t = l2 <= 0 ? 0 : Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l2, 0, 1);
+			double cx = a.X + t * dx - p.X, cy = a.Y + t * dy - p.Y;
+			return Math.Sqrt(cx * cx + cy * cy);
+		}
+
+		/// <summary>The edited route's point under the mouse (within 12 px), if any.</summary>
 		private string? Hit(Point at)
 		{
-			if (_centre == null || _owner.SelectedRoute is not { } route) return null;
+			if (_centre == null || !_owner.Editing || _owner.SelectedRoute is not { } route) return null;
 			string? best = null;
 			double bestD = 12;
 			foreach (RoutePoint p in route.Points.Where(p => p.Shown))
@@ -635,29 +849,32 @@ public sealed class RouteMapView : UserControl
 			}
 			_dragPoint = null;
 			if (_moved || e.InitialPressMouseButton != MouseButton.Left) return;
+			if (!_owner.Editing)
+			{
+				// Viewing: clicking a route highlights it end to end (and selects its layer); a point shows its details.
+				if (HitAny(p) is { } any)
+				{
+					_owner.ShowRoute(any.Route, any.Point);
+					return;
+				}
+				_owner.ShowRoute(null, null);
+				return;
+			}
 			if (Hit(p) is { } hit)
 			{
 				_owner.SelectedPoint = hit;
 				_owner.Redraw();
 				return;
 			}
-			if (!_owner.Editing)
+			// Editing: a click only adds a point with + Point armed, and then it waits to be confirmed.
+			if (_owner.AddArmed)
 			{
-				if (_owner.SelectedPoint != null) { _owner.SelectedPoint = null; _owner.Redraw(); }
+				Vec3 flat = At(p, Vec.Length(_centre.Value));
+				double radius = NavMapProjection.GuessRadius(flat, AllPoints().Select(V)) ?? Vec.Length(_centre.Value);
+				_owner.Propose(At(p, radius));
 				return;
 			}
-			if (_owner.SelectedRoute is not { } route)
-			{
-				_owner.Say("Add a layer first: points go into the selected layer's route.", bad: true);
-				return;
-			}
-			// Add a point where clicked, its height guessed from the points around it.
-			Vec3 flat = At(p, Vec.Length(_centre.Value));
-			double radius = NavMapProjection.GuessRadius(flat, AllPoints().Select(V)) ?? Vec.Length(_centre.Value);
-			Vec3 spot = At(p, radius);
-			var (made, message) = _owner.Vm.AddOnMap(route, spot);
-			_owner.Say(message, bad: made == null);
-			if (made != null) _owner.SelectedPoint = made.Id;
+			if (_owner.SelectedPoint != null) { _owner.SelectedPoint = null; _owner.Redraw(); }
 		}
 
 		protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

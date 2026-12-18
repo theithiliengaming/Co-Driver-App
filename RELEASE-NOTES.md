@@ -26,6 +26,27 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Picking a colour no longer loses the name you typed.
 
 ### Routes
+- **Route files live where you choose:** a new route has no file until its first **Save route…**, which opens Save As
+  so you pick the folder and name. After that, **Save route** overwrites that same file, wherever it is (**Save as…**
+  moves it to a new file). **Import** adds a route file where it is (no copy), and saves go back to it.
+- **My Routes keeps up with your files:** a route file changed outside Co-Driver is read again, a new file dropped in
+  the routes folder shows up by itself, and a file that's been moved or deleted shows as "file missing". **Remove from
+  My Routes** takes a route off the list and leaves its file alone; **Delete route file** deletes it.
+- **Saving is yours:** edits (names, icons, notes, points) show on the game straight away and stay put when you click
+  elsewhere, but only go to the file when you press Save. Discarding asks first, and so does closing Co-Driver or
+  stopping editing a route on the Route Map with unsaved changes. The auto-save switch is gone.
+- **Route overlay (Panels / HUD):** navigate from the **Route Map** (the layer ticked NAV is your route; the other shown
+  layers are reference marks on the Nav Map, the markers and the heading tape, coloured or ghosted as on the Route Map)
+  or from **My Routes** (pick a route; Compare with and Underlay as before). "Follow the route open in the editor" is
+  gone.
+- **Ctrl+Shift+F8** hides the route on the game without touching the route's file.
+- **Route Map:**
+  - Each layer has **NAV** (one at a time: the route you navigate by), **✎** (edit this route; nothing else can
+    change), 💾 Save, ↻ Refresh, ✕, 👁, **Coloured / Ghosted**, and **⚙** for its opacity. The ▲▼ order arrows are
+    gone.
+  - While editing: drag a point to move it, click one to edit it, **+ Point** then click the map to drop one (it
+    waits for **Confirm**), **📍 Mark my location**. A plain click on the map never adds a point.
+  - Not editing: click a route to highlight the whole string and see its points.
 - **Route overlay moved to Panels / HUD:** which route is on the game (follow the route open in the editor, one from
   My Routes, or none), **↻ Refresh on game**, Restart from point 1, Compare with, marker brightness and short labels
   are now in **Panels / HUD ▸ Route overlay** (and in the ⚙ of the overlay, route bar and Nav Map). The Routes page
@@ -219,6 +240,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Account ▸ Setup** became **Settings ▸ Game check**: Star Citizen running, the debug text, and Start / Stop OCR to test
   it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server
   login.
+
+### Updates
+- **At start-up Co-Driver / Co-Pilot first asks your server whether there's a newer version.** If there is, a window
+  says so - "A new version is available! Please download the latest version; not downloading may leave it
+  incompatible with the server's configuration" - with a link to the release notes and a **Download** button (it
+  downloads, checks, swaps the files and restarts, keeping your settings and routes). **Not now** keeps this version.
 
 ### Fixes
 - **No party or team marker for someone on foot** outside a ship or hab: the debug text has no local line there, so

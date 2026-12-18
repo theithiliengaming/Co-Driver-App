@@ -209,6 +209,17 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>Live flight practice (Race ▸ Practice ▸ Flight course, Co-Pilot): gates timed as you fly through them.</summary>
 	public Uplink.Navigation.Flight.FlightPracticeRun Flight { get; } = new Uplink.Navigation.Flight.FlightPracticeRun();
 
+	private DispatcherTimer? _routeFileCheck;
+
+	/// <summary>Navigating from the Route Map: the route on the game is the layer ticked NAV (none ticked: no route).</summary>
+	private void ApplyNavSource()
+	{
+		RouteMapSettings rm = RouteMapSettings.Current;
+		if (!rm.FromRouteMap) return;
+		Guid? want = rm.NavRoute is Guid g && Routes.Find(g) != null ? g : null;
+		if (Routes.ActiveId != want) Routes.SetActive(want);
+	}
+
 	private DateTime? _flightFinishedUtc;
 
 	/// <summary>A moon or planet's surface radius (km), when known: for altitude on the flight HUD.</summary>
@@ -1356,7 +1367,18 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Points.Load();
 		Routes = new RouteStore(StorageFolders.RoutesAtStart);
 		Routes.Load();
+		// Routes are saved only when you press Save route (1.1.2): edits show straight away and wait for it.
+		if (Routes.AutoSave) Routes.SetAutoSave(false);
 		ExampleContent.InstallOnce(Routes);
+		// Route files changed outside Co-Driver are read again, and new ones in the routes folder show up.
+		_routeFileCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+		_routeFileCheck.Tick += (object? _, EventArgs _) => Routes.CheckFiles();
+		_routeFileCheck.Start();
+		// The route on the game: "follow the editor" is gone (1.1.2); from the Route Map, the layer ticked NAV.
+		Views.RoutesView.FollowsEditor = false;
+		RouteMapSettings.Changed += () => Dispatcher.UIThread.Post(ApplyNavSource);
+		Routes.Changed += () => Dispatcher.UIThread.Post(ApplyNavSource);
+		ApplyNavSource();
 		Routes.Changed += () =>
 		{
 			Dispatcher.UIThread.Post(OnRoutesChanged);
@@ -1392,7 +1414,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 				}
 				// A second route to compare, shown beside the overlay route (Routes ▸ While driving ▸ Compare with).
 				RouteMapSettings rm = RouteMapSettings.Current;
-				foreach (var (routeId, _) in rm.RoutesFor(rm.OverlayCompare, Routes.ActiveId))
+				foreach (var (routeId, _, _) in rm.RoutesFor(rm.EffectiveCompare, Routes.ActiveId))
 				{
 					if (Routes.Find(routeId) is not { } cmp) continue;
 					foreach (RoutePoint p in cmp.Points.Where(p => p.Shown).Take(200))
@@ -1606,11 +1628,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 					// Hide or show the route overlay (the route on the game). An event that doesn't allow it keeps it off.
 					if (Core.PanelBlockedBy("overlay") is { } ev) { Hud.Acted = "the route overlay is off for " + ev; return; }
 					if (Core.ConfigLockedBy is { } readyFor) { Hud.Acted = "locked while you're ready for " + readyFor; return; }
-					if (Routes.Active is not { } overlay) { Hud.Acted = "no route on the game - pick one in Routes ▸ While driving"; return; }
-					overlay.Shown = !overlay.Shown;
-					Routes.Save(overlay, out string _);
-					Routes.RebuildActive();
-					Hud.Acted = overlay.Shown ? "route overlay on" : "route overlay hidden";
+					if (Routes.ActiveId == null) { Hud.Acted = "no route on the game - pick one in Panels / HUD ▸ Route overlay"; return; }
+					// Hidden for now: a setting, not an edit to the route's file.
+					Routes.SetOverlayHidden(!Routes.OverlayHidden);
+					Hud.Acted = Routes.OverlayHidden ? "route overlay hidden" : "route overlay on";
 				}
 				else
 				{

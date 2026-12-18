@@ -149,9 +149,9 @@ public sealed class PartyRaceCard : UserControl
 				MarkedUtc = DateTime.UtcNow
 			});
 		}
-		if (!_shell.Routes.Save(layer, out string? problem)) { Say(problem ?? "Couldn't save the route.", bad: true); return; }
+		if (!_shell.Routes.Edited(layer, out string? problem)) { Say(problem ?? "Couldn't add the route.", bad: true); return; }
 		if (use) _shell.Routes.SetActive(layer.Id);
-		Say(use ? $"Added \"{layer.Name}\" to My Routes and made it your route." : $"Added \"{layer.Name}\" to My Routes.", bad: false);
+		Say((use ? $"Added \"{layer.Name}\" to My Routes and made it your route." : $"Added \"{layer.Name}\" to My Routes.") + " It isn't saved yet - Routes ▸ Save route… keeps it.", bad: false);
 	}
 
 	// ───────────────────────── race

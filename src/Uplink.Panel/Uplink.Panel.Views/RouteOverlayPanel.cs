@@ -24,13 +24,18 @@ public static class RouteOverlayPanel
 	public static Control Build(ShellViewModel shell)
 	{
 		RouteStore store = shell.Routes;
-		RadioButton follow = new RadioButton { GroupName = "routeoverlay", Content = "Follow the route open in the Routes editor" };
-		ToolTip.SetTip(follow, "The route on the game is whichever route you open in Routes - handy while building one");
-		RadioButton pickOne = new RadioButton { GroupName = "routeoverlay", Content = "A route from My Routes:" };
-		RadioButton none = new RadioButton { GroupName = "routeoverlay", Content = "No route on the game" };
+		ComboBox source = new ComboBox { MinWidth = 300.0 };
+		source.Items.Add(new ComboBoxItem { Content = "Route Map - navigate by the layer ticked NAV", Tag = NavSources.RouteMap });
+		source.Items.Add(new ComboBoxItem { Content = "My Routes - pick a route", Tag = NavSources.MyRoutes });
+		ToolTip.SetTip(source, "Route Map: the Route Map's layer ticked NAV is your route, and its other shown layers are reference marks. My Routes: one route you pick.");
 		ComboBox pick = new ComboBox { MinWidth = 300.0, MaxDropDownHeight = 420, PlaceholderText = "pick a route" };
 		TextBlock now = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
 		TextBlock said = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+		Button openMap = new Button { Content = "Open the Route Map" };
+		openMap.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("maps", "routemap");
+		StackPanel listBox = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Route", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 }, pick } };
+		StackPanel mapBox = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Tick NAV on a Route Map layer to navigate by it. The other shown layers are reference marks on the Nav Map, the markers and the heading tape, looking as they do on the Route Map (coloured or ghosted, at their opacity).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap }, openMap } };
+		StackPanel compareRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
 		bool filling = false;
 
 		void Fill()
@@ -38,46 +43,38 @@ public static class RouteOverlayPanel
 			filling = true;
 			try
 			{
-				var all = store.All;
+				RouteMapSettings rm = RouteMapSettings.Current;
+				source.SelectedIndex = rm.FromRouteMap ? 0 : 1;
 				pick.Items.Clear();
-				foreach (RouteLayer r in all) pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.Points.Count} points", Tag = r.Id });
+				pick.Items.Add(new ComboBoxItem { Content = "No route on the game", Tag = null });
+				foreach (RouteLayer r in store.All) pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.Points.Count} points", Tag = r.Id });
 				Guid? active = store.ActiveId;
-				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, active));
-				bool follows = RoutesView.FollowsEditor;
-				follow.IsChecked = follows;
-				pickOne.IsChecked = !follows && active != null;
-				none.IsChecked = !follows && active == null;
-				pick.IsEnabled = !follows;
+				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, active)) ?? pick.Items[0];
+				listBox.IsVisible = !rm.FromRouteMap;
+				compareRow.IsVisible = !rm.FromRouteMap;
+				mapBox.IsVisible = rm.FromRouteMap;
 				RouteLayer? on = active is Guid g ? store.Find(g) : null;
-				now.Text = on == null ? "Nothing on the game." : "On the game now: " + on.Name + (follows ? " (open in the editor)" : "");
-				now.Foreground = on == null ? Warn : Muted;
+				now.Text = on == null
+					? (rm.FromRouteMap ? "Nothing on the game - no Route Map layer is ticked NAV." : "Nothing on the game.")
+					: "On the game now: " + on.Name + (rm.FromRouteMap ? " (the Route Map layer ticked NAV)" : "") + (store.OverlayHidden ? " - hidden (Ctrl+Shift+F8)" : "");
+				now.Foreground = on == null || store.OverlayHidden ? Warn : Muted;
 			}
 			finally { filling = false; }
 		}
 
-		follow.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		source.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
-			if (filling || follow.IsChecked != true) return;
-			RoutesView.FollowsEditor = true;
-			if ((RoutesView.EditorRoute ?? store.ActiveId ?? store.All.FirstOrDefault()?.Id) is Guid g) store.SetActive(g);
-			Fill();
-		};
-		pickOne.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
-		{
-			if (filling || pickOne.IsChecked != true) return;
-			RoutesView.PutOnGame(store, (pick.SelectedItem as ComboBoxItem)?.Tag as Guid? ?? store.ActiveId);
-			Fill();
-		};
-		none.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
-		{
-			if (filling || none.IsChecked != true) return;
-			RoutesView.PutOnGame(store, null);
+			if (filling || (source.SelectedItem as ComboBoxItem)?.Tag is not string src) return;
+			RouteMapSettings rm = RouteMapSettings.Current;
+			// Switching to the Route Map with nothing ticked NAV: the route on the game now, if it's a layer.
+			Guid? nav = rm.NavRoute ?? (store.ActiveId is Guid a && rm.Layers.Any(l => l.RouteId == a) ? a : null);
+			RouteMapSettings.Set(rm with { NavSource = src, NavRoute = nav });
 			Fill();
 		};
 		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
-			if (filling || (pick.SelectedItem as ComboBoxItem)?.Tag is not Guid id) return;
-			RoutesView.PutOnGame(store, id);
+			if (filling || pick.SelectedItem is not ComboBoxItem item) return;
+			RoutesView.PutOnGame(store, item.Tag as Guid?);
 			Fill();
 		};
 
@@ -98,6 +95,8 @@ public static class RouteOverlayPanel
 
 		ComboBox compare = RouteSettingsPanels.CompareCombo(store, () => RouteMapSettings.Current.OverlayCompare, v => RouteMapSettings.Set(RouteMapSettings.Current with { OverlayCompare = v }));
 		compare.MinWidth = 300.0;
+		compareRow.Children.Add(new TextBlock { Text = "Compare with", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 });
+		compareRow.Children.Add(compare);
 		ToolTip.SetTip(compare, "Show another route's points on the game too (plain markers with names), to see how two routes overlap");
 
 		CheckBox shortLabels = new CheckBox { Content = "Short marker labels", IsChecked = store.ShortLabels };
@@ -113,14 +112,14 @@ public static class RouteOverlayPanel
 			Children =
 			{
 				new TextBlock { Text = "ROUTE OVERLAY", Classes = { "section" } },
-				new TextBlock { Text = "The route on the game: its markers over the game, the route bar and the Nav Map. Routes come from My Routes (Routes page), where they're made, imported and exported; edits there show here, and Refresh on game puts the latest straight on the game.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
-				follow,
-				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { pickOne, pick } },
-				none,
+				new TextBlock { Text = "The route on the game - its markers, the route bar, the Nav Map and the heading tape - comes from the Route Map (the layer ticked NAV, with the other layers as reference marks) or from My Routes. Edits show straight away; Refresh on game remakes the panels with the latest.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Navigate from", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 }, source } },
+				listBox,
+				mapBox,
 				now,
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { refresh, restart, routes } },
 				said,
-				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Compare with", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 }, compare } },
+				compareRow,
 				new TextBlock { Text = "Marker brightness: bright points stand out; the rest of the route is drawn fainter.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				RouteSettingsPanels.Brightness(store),
 				shortLabels,
@@ -129,8 +128,8 @@ public static class RouteOverlayPanel
 		};
 		Fill();
 		Action changed = () => Dispatcher.UIThread.Post(() => { if (!pick.IsDropDownOpen) Fill(); });
-		panel.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { store.Changed += changed; RoutesView.FollowChanged += changed; };
-		panel.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { store.Changed -= changed; RoutesView.FollowChanged -= changed; };
+		panel.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { store.Changed += changed; RouteMapSettings.Changed += changed; };
+		panel.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { store.Changed -= changed; RouteMapSettings.Changed -= changed; };
 		return panel;
 	}
 }
