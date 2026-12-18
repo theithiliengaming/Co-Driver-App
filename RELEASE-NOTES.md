@@ -24,8 +24,9 @@ Gates on the game for Co-Pilot, and a key to reset both trip meters.
 - **Trip meter: Reset both key** (Panels / HUD ▸ Trip meter), beside the Reset Trip A and Reset Trip B keys.
 
 ### Updating
-- Apps only: Settings ▸ Updates ▸ Update now (or the start-up prompt). The server doesn't need upgrading from v1.1.3,
-  but upgrading it with the attached kit does no harm and lets the app's start-up prompt offer this version.
+- **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
+  their update from it, so this is what makes v1.1.4 available to them.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
 
 ## v1.1.3
 
