@@ -205,7 +205,26 @@ public sealed class RouteMapView : UserControl
 			Button remove = Small("✕", "Take this layer off the map (the route isn't deleted)", true, () => Change(s => s with { Layers = s.Layers.Where((_, k) => k != at).ToList(), Selected = s.Selected > at ? s.Selected - 1 : s.Selected }));
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
 			row.Children.Add(pick);
-			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, Children = { up, down, remove } };
+			// Save and refresh: edits on the map change the route itself (the one in My Routes).
+			bool unsaved = route != null && _vm.Store.HasUnsaved(route.Id);
+			Button saveIt = Small("💾", unsaved ? "Save this route now (it has unsaved changes)" : "Save this route now (to its file in My Routes)", route != null, () =>
+			{
+				if (route == null) return;
+				_vm.SaveNow(route, out string message);
+				Say(message);
+				DrawLayers();
+			});
+			if (unsaved) saveIt.Classes.Add("accent");
+			Button refreshIt = Small("↻", "Refresh: redraw this route here and put its latest version on the game (markers, route bar, Nav Map)", route != null, () =>
+			{
+				if (route == null) return;
+				_vm.Store.RebuildActive();
+				OverlayPanels.Refresh("routebar");
+				OverlayPanels.Refresh("navmap");
+				_map.InvalidateVisual();
+				Say(_vm.Store.ActiveId == route.Id ? $"'{route.Name}' refreshed here and on the game." : $"'{route.Name}' refreshed here (it isn't the route on the game).");
+			});
+			StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, Children = { saveIt, refreshIt, up, down, remove } };
 			Grid.SetColumn(tools, 1);
 			row.Children.Add(tools);
 			StackPanel second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(26, 0, 0, 0), Children = { shown, opacity } };

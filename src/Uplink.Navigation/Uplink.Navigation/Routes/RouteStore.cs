@@ -18,6 +18,9 @@ public sealed class RouteStore
 
 	private readonly Dictionary<Guid, RouteLayer> _layers = new();
 
+	/// <summary>Each route's file. Named after the route, like an export ("my-daymar-line.route.json").</summary>
+	private readonly Dictionary<Guid, string> _paths = new();
+
 	private IReadOnlyList<RouteTarget> _activeTargets = Array.Empty<RouteTarget>();
 
 	public RouteStore(string? folder = null)
@@ -148,6 +151,7 @@ public sealed class RouteStore
 		lock (_gate)
 		{
 			_layers.Clear();
+			_paths.Clear();
 			if (Directory.Exists(Folder))
 			{
 				foreach (var file in Directory.EnumerateFiles(Folder, "*" + RouteFile.Extension))
@@ -159,6 +163,7 @@ public sealed class RouteStore
 						{
 							if (!_layers.TryAdd(layer.Id, layer))
 								problems.Add($"{Path.GetFileName(file)}: a second file for route '{layer.Name}' - left out");
+							else _paths[layer.Id] = file;
 						}
 						else
 						{
@@ -341,10 +346,20 @@ public sealed class RouteStore
 		try
 		{
 			Directory.CreateDirectory(Folder);
-			var path = PathOf(layer.Id);
+			// The file is named after the route, exactly as Export names it; a renamed route (or an older file named by
+			// its id) moves to its new name.
+			string path;
+			string? old;
+			lock (_gate)
+			{
+				path = NamedPath(layer);
+				old = _paths.GetValueOrDefault(layer.Id);
+			}
 			var temp = path + ".tmp";
 			File.WriteAllBytes(temp, RouteFile.Write(layer));
 			File.Move(temp, path, overwrite: true);
+			if (old != null && !string.Equals(Path.GetFullPath(old), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) && File.Exists(old)) File.Delete(old);
+			lock (_gate) _paths[layer.Id] = path;
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
@@ -379,6 +394,7 @@ public sealed class RouteStore
 		lock (_gate)
 		{
 			_layers.Remove(id);
+			_paths.Remove(id);
 			_unsaved.Remove(id);
 			if (ActiveId == id) ActiveId = null;
 			WriteSettings();
@@ -591,7 +607,38 @@ public sealed class RouteStore
 		return true;
 	}
 
-	private string PathOf(Guid id) => Path.Combine(Folder, id.ToString("N") + RouteFile.Extension);
+	private string PathOf(Guid id)
+	{
+		lock (_gate)
+			return _paths.TryGetValue(id, out var p) ? p : Path.Combine(Folder, id.ToString("N") + RouteFile.Extension);
+	}
+
+	/// <summary>The route's file now (where it was last saved), or null when it has never been saved.</summary>
+	public string? FileOf(Guid id)
+	{
+		lock (_gate)
+			return _paths.TryGetValue(id, out var p) && File.Exists(p) ? p : null;
+	}
+
+	/// <summary>The route's name as a file name (as Export names it); another route's file of that name gets "-2" etc.</summary>
+	private string NamedPath(RouteLayer layer)
+	{
+		string file = RouteFile.FileNameFor(layer);
+		string stem = file[..^RouteFile.Extension.Length];
+		for (int n = 1; ; n++)
+		{
+			string candidate = Path.Combine(Folder, (n == 1 ? stem : stem + "-" + n) + RouteFile.Extension);
+			bool takenByOther = _paths.Any(kv => kv.Key != layer.Id && string.Equals(Path.GetFullPath(kv.Value), Path.GetFullPath(candidate), StringComparison.OrdinalIgnoreCase));
+			bool strayFile = !takenByOther && File.Exists(candidate) && !(_paths.TryGetValue(layer.Id, out var mine) && string.Equals(Path.GetFullPath(mine), Path.GetFullPath(candidate), StringComparison.OrdinalIgnoreCase)) && !IsFileOf(candidate, layer.Id);
+			if (!takenByOther && !strayFile) return candidate;
+		}
+	}
+
+	private static bool IsFileOf(string path, Guid id)
+	{
+		try { return RouteFile.TryRead(File.ReadAllBytes(path), out var l, out _) && l?.Id == id; }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+	}
 
 	private void RebuildTargets()
 	{

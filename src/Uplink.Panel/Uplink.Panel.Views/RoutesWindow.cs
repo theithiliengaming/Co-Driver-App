@@ -128,7 +128,8 @@ public sealed class RoutesView : UserControl
 			vm.Store.Changed += OnStoreChanged;
 			ChoseElsewhere -= chose;
 			ChoseElsewhere += chose;
-			_overlayFollowsEditor = ReadFollows();
+			_follows = ReadFollows();
+			FlushEdits = FlushPending;
 			Redraw();
 		};
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
@@ -166,33 +167,41 @@ public sealed class RoutesView : UserControl
 			_ = ImportAsync();
 		});
 		import.HorizontalAlignment = HorizontalAlignment.Stretch;
+		Button export = MakeButton("Export…", (object? _, RoutedEventArgs _) =>
+		{
+			if (_selected is Guid id && _vm.Store.Find(id) is { } layer) { FlushPending(); _ = ExportAsync(layer); }
+			else Say("pick a route to export first");
+		});
+		ToolTip.SetTip(export, "Save the route open in the editor as a file to share or keep (the same file Save route writes in your routes folder)");
+		Button exportPoints = MakeButton("Export points…", (object? _, RoutedEventArgs _) =>
+		{
+			if (_selected is Guid id && _vm.Store.Find(id) is { } layer) OpenExportPoints(layer);
+			else Say("pick a route first");
+		});
+		ToolTip.SetTip(exportPoints, "Tick some of the open route's points and save just those as a route file");
+		Grid files = new Grid { ColumnDefinitions = new ColumnDefinitions("*,6,*") };
+		files.Children.Add(export);
+		Grid.SetColumn(exportPoints, 2);
+		files.Children.Add(exportPoints);
+		export.HorizontalAlignment = HorizontalAlignment.Stretch;
+		exportPoints.HorizontalAlignment = HorizontalAlignment.Stretch;
 		mine.Children.Add(import);
-		mine.Children.Add(Hint("Pick a route to open it in the editor on the right. New route, routes from places and recording are under Route tools."));
+		mine.Children.Add(files);
+		mine.Children.Add(Hint("Routes come in and go out here. Each route is kept as its own file in your routes folder (Settings ▸ My files), named and laid out exactly as Export makes it - Save route writes it. Pick a route to open it in the editor on the right; New route, routes from places and recording are under Route tools."));
 		Border mineCard = RouteBarLook.Panel();
 		mineCard.Child = mine;
 		left.Children.Add(mineCard);
 		left.Children.Add(_status);
-		StackPanel driving = new StackPanel { Spacing = 8.0 };
-		driving.Children.Add(Heading("WHILE DRIVING"));
-		driving.Children.Add(OverlayChoice());
-		driving.Children.Add(Hint("Everything below is for the route on the game (the overlay). Bright points stand out; the rest of the route is drawn fainter. Marker brightness:"));
-		driving.Children.Add(RouteSettingsPanels.Brightness(_vm.Store));
-		CheckBox shortLabels = new CheckBox
-		{
-			Content = "Short marker labels",
-			IsChecked = _vm.Store.ShortLabels
-		};
-		ToolTip.SetTip(shortLabels, "On: each marker shows only its name and distance (Shubin·900m) above the icon, and the route bar's Notes panel shows its heading and note. Off: name and details beside each marker.");
-		shortLabels.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
-		{
-			_vm.Store.SetShortLabels(shortLabels.IsChecked == true);
-		};
-		driving.Children.Add(shortLabels);
-		driving.Children.Add(Hint("Route bar panels (Position, Notes, Turn), keys to step to the next / previous point (keyboard, mouse thumb buttons or joystick / HOSAS buttons) and where the bar sits: Settings ▸ ROUTES."));
-		driving.Children.Add(Hint("A point's note shows in large type in the route bar's Notes panel from 1.5 km out."));
-		Border drivingCard = RouteBarLook.Panel();
-		drivingCard.Child = driving;
-		left.Children.Add(drivingCard);
+		// What's on the game (which route, how it looks, Refresh on game) is set in Panels / HUD ▸ Route overlay.
+		StackPanel onGame = new StackPanel { Spacing = 8.0 };
+		onGame.Children.Add(Heading("ON THE GAME"));
+		onGame.Children.Add(_overlayNow);
+		onGame.Children.Add(Hint("Which route is on the game, how its markers look, and Refresh on game are in Panels / HUD ▸ Route overlay."));
+		Button toOverlay = MakeButton("Route overlay settings", (object? _, RoutedEventArgs _) => AppNavigator.Go("hud"));
+		onGame.Children.Add(toOverlay);
+		Border onGameCard = RouteBarLook.Panel();
+		onGameCard.Child = onGame;
+		left.Children.Add(onGameCard);
 		ScrollViewer leftScroll = new ScrollViewer
 		{
 			Content = left,
@@ -265,7 +274,27 @@ public sealed class RoutesView : UserControl
 	}
 
 	/// <summary>True: the route on the game is the one open in the editor (it follows what you pick). False: a route chosen from the list.</summary>
-	private bool _overlayFollowsEditor = ReadFollows();
+	private bool _overlayFollowsEditor { get => FollowsEditor; set => FollowsEditor = value; }
+
+	private static bool? _follows;
+
+	/// <summary>
+	/// The route on the game follows the route open in the editor (Panels / HUD ▸ Route overlay). Kept in
+	/// routes-overlay.json; shared by the Routes page and the Route overlay settings.
+	/// </summary>
+	public static bool FollowsEditor
+	{
+		get => _follows ??= ReadFollows();
+		set { if (_follows == value) return; _follows = value; WriteFollows(value); FollowChanged?.Invoke(); }
+	}
+
+	public static event Action? FollowChanged;
+
+	/// <summary>The route open in the Routes editor (for "follow the editor"), or null.</summary>
+	public static Guid? EditorRoute { get; private set; }
+
+	/// <summary>Writes any half-typed edits in the Routes editor (before Refresh on game).</summary>
+	public static Action? FlushEdits { get; private set; }
 
 	private static bool ReadFollows()
 	{
@@ -275,6 +304,7 @@ public sealed class RoutesView : UserControl
 
 	private static void WriteFollows(bool follows)
 	{
+		_follows = follows;
 		try { File.WriteAllText(OverlayFile, follows ? "{ \"overlay\": \"editor\" }" : "{ \"overlay\": \"list\" }"); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 	}
@@ -574,6 +604,7 @@ public sealed class RoutesView : UserControl
 			}
 			FillList(all);
 			// "Overlay the route in the editor": the route on the game follows what's open here.
+			EditorRoute = _selected;
 			if (_overlayFollowsEditor && _selected is Guid follow && _vm.Store.ActiveId != follow) MakeOverlay(follow);
 			FillOverlay();
 			_detail.Children.Clear();
@@ -634,7 +665,7 @@ public sealed class RoutesView : UserControl
 			VerticalAlignment = VerticalAlignment.Center
 		});
 		routeBox.Children.Add(top);
-		routeBox.Children.Add(SaveRow(layer));
+
 		string warning = _vm.TrackWarning(layer);
 		if (warning.Length > 0)
 		{
@@ -646,7 +677,7 @@ public sealed class RoutesView : UserControl
 			});
 		}
 		StackPanel switches = new StackPanel { Spacing = 6.0 };
-		switches.Children.Add(Hint(active ? "This route is on the game (While driving ▸ overlay)." : "Not on the game - choose it under While driving ▸ overlay, or pick \"Overlay the route in the editor\"."));
+		switches.Children.Add(Hint(active ? "This route is on the game (Panels / HUD ▸ Route overlay)." : "Not on the game - choose it in Panels / HUD ▸ Route overlay, or pick \"Follow the route open in the editor\" there."));
 		CheckBox obstacles = Toggle("Obstacles are waypoints", layer.ObstaclesAreWaypoints, (bool on) =>
 		{
 			layer.ObstaclesAreWaypoints = on;
@@ -710,26 +741,13 @@ public sealed class RoutesView : UserControl
 		});
 		ToolTip.SetTip(restart, "The overlay's NEXT banner follows you along the route; this starts it again at the first point. Driving through point 1 does the same.");
 		tools.Children.Add(restart);
-		Button refresh = MakeButton("Refresh on game", (object? _, RoutedEventArgs _) =>
-		{
-			FlushPending();
-			_vm.Store.RebuildActive();
-			OverlayPanels.Refresh("routebar");
-			OverlayPanels.Refresh("navmap");
-			Say(active ? "the route bar, Nav Map and markers now show '" + layer.Name + "' as edited" : "refreshed - use this route as your overlay layer to see it on the game");
-		});
-		ToolTip.SetTip(refresh, "Shows your latest edits (names, notes, icons, order) on the game now.");
-		tools.Children.Add(refresh);
+
 		tools.Children.Add(MakeButton("Merge…", (object? _, RoutedEventArgs _) =>
 		{
 			OpenMerge(layer);
 		}));
 		tools.Children.Add(MakeButton("Copy points from…", (object? _, RoutedEventArgs _) => OpenCopyPoints(layer)));
-		tools.Children.Add(MakeButton("Export…", (object? _, RoutedEventArgs _) =>
-		{
-			_ = ExportAsync(layer);
-		}));
-		tools.Children.Add(MakeButton("Export points…", (object? _, RoutedEventArgs _) => OpenExportPoints(layer)));
+
 		tools.Children.Add(MakeButton(_confirmDelete ? "Really delete?" : "Delete route", (object? _, RoutedEventArgs _) =>
 		{
 			if (!_confirmDelete)
@@ -744,6 +762,7 @@ public sealed class RoutesView : UserControl
 		foreach (Control c in actions.Children.Concat(tools.Children)) c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0);
 		addBox.Children.Add(actions);
 		addBox.Children.Add(Hint("The mark key adds your position to the route in use; Mark here now does it from here. New points go where \"Insert\" says."));
+		toolsBox.Children.Add(SaveRow(layer));
 		toolsBox.Children.Add(tools);
 		StackPanel pointsBox = Card("CURRENT ROUTE EDITOR · " + layer.Points.Count + " POINT" + (layer.Points.Count == 1 ? "" : "S"));
 		if (layer.Points.Count == 0)
