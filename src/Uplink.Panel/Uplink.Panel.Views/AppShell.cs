@@ -693,7 +693,7 @@ public sealed class AppShell : UserControl
 	}
 
 	private Control FlightHudLive() => RouteSettingsPanels.Live(a => FlightHudSettings.Changed += a, a => FlightHudSettings.Changed -= a,
-		() => (FlightHudSettings.Current.Shown, FlightHudSettings.Current.Scale, FlightHudSettings.Current.Opacity, FlightHudSettings.Current.RestartKey, FlightHudSettings.Current.AutoRearm), FlightHudHud);
+		() => (FlightHudSettings.Current.Shown, FlightHudSettings.Current.Scale, FlightHudSettings.Current.Opacity, FlightHudSettings.Current.RestartKey, FlightHudSettings.Current.AutoRearm, FlightHudSettings.Current.ShowGates, FlightHudSettings.Current.ShowLimits), FlightHudHud);
 
 	/// <summary>Panels / HUD ▸ Flight HUD (Co-Pilot): on/off, size, opacity, the restart key, re-arm after the finish.</summary>
 	private Control FlightHudHud()
@@ -703,6 +703,11 @@ public sealed class AppShell : UserControl
 		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => FlightHudSettings.Set(FlightHudSettings.Current with { Shown = shown.IsChecked == true });
 		CheckBox rearm = new CheckBox { Content = "After the finish, arm the course again by itself (10 s later)", IsChecked = s.AutoRearm };
 		rearm.IsCheckedChanged += (object? _, RoutedEventArgs _) => FlightHudSettings.Set(FlightHudSettings.Current with { AutoRearm = rearm.IsChecked == true });
+		CheckBox gates = new CheckBox { Content = "Show the gates on the game (sphere gates as circles facing you, plane gates as their frames; the next one in orange)", IsChecked = s.ShowGates };
+		ToolTip.SetTip(gates, "Drawn on the game overlay for the course armed in Race ▸ Practice (or the last one armed). Timing still uses the real spheres and planes.");
+		gates.IsCheckedChanged += (object? _, RoutedEventArgs _) => FlightHudSettings.Set(FlightHudSettings.Current with { ShowGates = gates.IsChecked == true });
+		CheckBox limitsShown = new CheckBox { Content = "Show ceilings and floors too (dashed red circles at their height)", IsChecked = s.ShowLimits };
+		limitsShown.IsCheckedChanged += (object? _, RoutedEventArgs _) => FlightHudSettings.Set(FlightHudSettings.Current with { ShowLimits = limitsShown.IsChecked == true });
 		(Slider, TextBlock) SliderRow(double min, double max, double value, Action<double> set)
 		{
 			Slider sl = new Slider { Minimum = min, Maximum = max, Value = value, Width = 260 };
@@ -738,6 +743,8 @@ public sealed class AppShell : UserControl
 				new TextBlock { Text = "For ship racing (Co-Pilot). With a flight course armed in Race ▸ Practice: the clock, the next gate (how far, how much higher or lower, which way to turn), your split against your best at each gate, and TOO HIGH / TOO LOW when you go past a ceiling or floor (amber when you're within 50 m of one). Without a course it shows your altitude and heading. On the game: drag to move, Ctrl + wheel for size, right-click to restart the course.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				rearm,
+				gates,
+				limitsShown,
 				Row("Size", size, sizeText),
 				Row("Opacity", opacity, opacityText),
 				RouteSettingsPanels.KeyRow("Restart course", () => FlightHudSettings.Current.RestartKey, SetKey, keyStatus),

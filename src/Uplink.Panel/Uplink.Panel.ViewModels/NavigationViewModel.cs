@@ -651,6 +651,52 @@ public sealed class NavigationViewModel : ObservableObject
 	/// </summary>
 	public double? CameraHeadingDeg { get; private set; }
 
+	/// <summary>
+	/// A flight course's gates (and ceilings and floors) as outlines on the game: sphere gates as circles facing you,
+	/// plane gates as their rectangles. Only those within <paramref name="maxKm"/> (and always the next one).
+	/// </summary>
+	public IReadOnlyList<Uplink.Navigation.Flight.GateOutline> GateOutlines(Uplink.Navigation.Flight.FlightCourse course, Uplink.Navigation.Flight.FlightProgress? progress, bool limits, double maxKm = 8.0)
+	{
+		var list = new List<Uplink.Navigation.Flight.GateOutline>();
+		PositionSample? s = _hereSample;
+		if (s?.Global is not Vec3 cam || s.Pitch is not double pitch || s.Yaw is not double yaw || s.Fov is not double fov) return list;
+		var (w, h) = Viewport();
+		if (w <= 0 || h <= 0) return list;
+		double roll = s.Roll.GetValueOrDefault();
+		Func<Vec3, Vec3> toGlobal;
+		if (course.IsLocal)
+		{
+			if (!Frames().TryGetValue(course.Container, out ContainerFrame? frame) || !string.Equals(s.ContainerClassification, course.Container, StringComparison.OrdinalIgnoreCase)) return list;
+			DateTime at = s.TimestampUtc;
+			toGlobal = p => frame.LocalToGlobal(p, at);
+		}
+		else toGlobal = p => p;
+		string? nextId = progress?.NextPass?.GateId;
+		var ahead = new HashSet<string>(StringComparer.Ordinal);
+		if (progress != null) for (int i = progress.Next; i < progress.Sequence.Count; i++) ahead.Add(progress.Sequence[i].GateId);
+		foreach (var gate in course.Gates)
+		{
+			Vec3 g = toGlobal(gate.At);
+			double km = Vec.Distance(cam, g);
+			bool next = gate.Id == nextId;
+			if (km > maxKm && !next) continue;
+			var pts = gate.Shape == Uplink.Navigation.Flight.GateShapes.Plane
+				? Uplink.Navigation.Flight.FlightGateOutline.Plane(gate, course.IsLocal, toGlobal, cam, pitch, roll, yaw, fov, w, h)
+				: Uplink.Navigation.Flight.FlightGateOutline.Sphere(gate.At, gate.RadiusM, toGlobal, cam, pitch, roll, yaw, fov, w, h);
+			var centre = ScreenProjection.Project(cam, g, pitch, roll, yaw, fov, w, h);
+			list.Add(new Uplink.Navigation.Flight.GateOutline(gate.Id, gate.Name.Length > 0 ? gate.Name : gate.Id, gate.Shape, pts, centre, km, next, progress != null && !ahead.Contains(gate.Id)));
+		}
+		if (limits && course.IsLocal)
+			foreach (var limit in course.Limits)
+			{
+				double km = Vec.Distance(cam, toGlobal(limit.At));
+				if (km > maxKm + limit.RadiusM / 1000.0) continue;
+				var pts = Uplink.Navigation.Flight.FlightGateOutline.Limit(limit, toGlobal, cam, pitch, roll, yaw, fov, w, h);
+				list.Add(new Uplink.Navigation.Flight.GateOutline(limit.Id, limit.Name, limit.Kind, pts, new ScreenPoint(double.NaN, double.NaN, 0, false), km, false, false));
+			}
+		return list;
+	}
+
 	/// <summary>The heading tape's heading: the camera's (instant) when chosen and known, else the direction of travel.</summary>
 	public double? TapeHeadingDeg(bool camera) => camera && CameraHeadingDeg is double c ? c : MapHeadingDeg;
 

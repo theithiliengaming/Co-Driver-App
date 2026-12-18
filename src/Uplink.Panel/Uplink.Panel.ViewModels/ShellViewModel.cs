@@ -221,6 +221,24 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	}
 
 	private DateTime? _flightFinishedUtc;
+	private (string? Path, Uplink.Navigation.Flight.FlightCourse? Course) _gateCourse;
+
+	/// <summary>
+	/// Gates on the game (Panels / HUD ▸ Flight HUD ▸ Show gates): the armed practice course's, else the last one
+	/// armed. Timing still uses the real shapes; this is only how they look.
+	/// </summary>
+	public IReadOnlyList<Uplink.Navigation.Flight.GateOutline> FlightGateOutlines()
+	{
+		var st = FlightHudSettings.Current;
+		if (!st.ShowGates) return Array.Empty<Uplink.Navigation.Flight.GateOutline>();
+		Uplink.Navigation.Flight.FlightCourse? course = Flight.Course;
+		if (course == null && st.LastCourse is { } path)
+		{
+			if (_gateCourse.Path != path) _gateCourse = (path, FlightCourseStore.Load(path));
+			course = _gateCourse.Course;
+		}
+		return course == null ? Array.Empty<Uplink.Navigation.Flight.GateOutline>() : Nav.GateOutlines(course, Flight.Course != null ? Flight.Progress : null, st.ShowLimits);
+	}
 
 	/// <summary>A moon or planet's surface radius (km), when known: for altitude on the flight HUD.</summary>
 	public double? BodyRadiusKm(string? container) => container != null && _frames.TryGetValue(container, out ContainerFrame? f) ? f.RadiusKm : null;
