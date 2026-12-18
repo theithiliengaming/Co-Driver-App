@@ -24,18 +24,18 @@ public static class RouteOverlayPanel
 	public static Control Build(ShellViewModel shell)
 	{
 		RouteStore store = shell.Routes;
-		ComboBox source = new ComboBox { MinWidth = 300.0 };
+		ComboBox source = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 420.0 };
 		source.Items.Add(new ComboBoxItem { Content = "Route Map - navigate by the layer ticked NAV", Tag = NavSources.RouteMap });
 		source.Items.Add(new ComboBoxItem { Content = "My Routes - pick a route", Tag = NavSources.MyRoutes });
 		ToolTip.SetTip(source, "Route Map: the Route Map's layer ticked NAV is your route, and its other shown layers are reference marks. My Routes: one route you pick.");
-		ComboBox pick = new ComboBox { MinWidth = 300.0, MaxDropDownHeight = 420, PlaceholderText = "pick a route" };
+		ComboBox pick = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 420.0, MaxDropDownHeight = 420, PlaceholderText = "pick a route" };
 		TextBlock now = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
 		TextBlock said = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 		Button openMap = new Button { Content = "Open the Route Map" };
 		openMap.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("maps", "routemap");
-		StackPanel listBox = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Route", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 }, pick } };
+		Grid listBox = LabelRow("Route", pick);
 		StackPanel mapBox = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Tick NAV on a Route Map layer to navigate by it. The other shown layers are reference marks on the Nav Map, the markers and the heading tape, looking as they do on the Route Map (coloured or ghosted, at their opacity).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap }, openMap } };
-		StackPanel compareRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
+		Grid compareRow = new Grid();
 		bool filling = false;
 
 		void Fill()
@@ -94,9 +94,9 @@ public static class RouteOverlayPanel
 		restart.Click += (object? _, RoutedEventArgs _) => { shell.Nav.ResetRouteProgress(); said.Text = "Following the route from point 1 again."; };
 
 		ComboBox compare = RouteSettingsPanels.CompareCombo(store, () => RouteMapSettings.Current.OverlayCompare, v => RouteMapSettings.Set(RouteMapSettings.Current with { OverlayCompare = v }));
-		compare.MinWidth = 300.0;
-		compareRow.Children.Add(new TextBlock { Text = "Compare with", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 });
-		compareRow.Children.Add(compare);
+		compare.HorizontalAlignment = HorizontalAlignment.Stretch;
+		compare.MaxWidth = 420.0;
+		compareRow.Children.Add(LabelRow("Compare with", compare));
 		ToolTip.SetTip(compare, "Show another route's points on the game too (plain markers with names), to see how two routes overlap");
 
 		CheckBox shortLabels = new CheckBox { Content = "Short marker labels", IsChecked = store.ShortLabels };
@@ -113,7 +113,7 @@ public static class RouteOverlayPanel
 			{
 				new TextBlock { Text = "ROUTE OVERLAY", Classes = { "section" } },
 				new TextBlock { Text = "The route on the game - its markers, the route bar, the Nav Map and the heading tape - comes from the Route Map (the layer ticked NAV, with the other layers as reference marks) or from My Routes. Edits show straight away; Refresh on game remakes the panels with the latest.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
-				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Navigate from", VerticalAlignment = VerticalAlignment.Center, Width = 100.0 }, source } },
+				LabelRow("Navigate from", source),
 				listBox,
 				mapBox,
 				now,
@@ -131,5 +131,16 @@ public static class RouteOverlayPanel
 		panel.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { store.Changed += changed; RouteMapSettings.Changed += changed; };
 		panel.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { store.Changed -= changed; RouteMapSettings.Changed -= changed; };
 		return panel;
+	}
+
+	/// <summary>A label in a fixed column and a control that fills the rest (and shrinks on a narrow panel).</summary>
+	private static Grid LabelRow(string label, Control control)
+	{
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("108,*") };
+		row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+		control.HorizontalAlignment = HorizontalAlignment.Stretch;
+		Grid.SetColumn(control, 1);
+		row.Children.Add(control);
+		return row;
 	}
 }
