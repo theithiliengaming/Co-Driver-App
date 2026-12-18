@@ -92,7 +92,29 @@ store.Load();
 var changes = 0;
 store.Changed += () => changes++;
 Check(store.All.Count == 0, "a new store is empty");
-Check(store.Save(layer, out _) && File.Exists(Path.Combine(folder, layer.Id.ToString("N") + RouteFile.Extension)), "saves a route file");
+Check(store.Save(layer, out _) && File.Exists(Path.Combine(folder, RouteFile.FileNameFor(layer))) && store.FileOf(layer.Id) == Path.Combine(folder, RouteFile.FileNameFor(layer)), "saves a route file named like its export");
+{
+	// Renaming moves the file; an older file named by the route's id moves to the name; same names don't clash.
+	var rf = Path.Combine(Path.GetTempPath(), "uplink-routenames-" + Guid.NewGuid().ToString("N"));
+	Directory.CreateDirectory(rf);
+	var legacy = new RouteLayer { Name = "Old Line", Container = Daymar };
+	File.WriteAllBytes(Path.Combine(rf, legacy.Id.ToString("N") + RouteFile.Extension), RouteFile.Write(legacy));
+	var rs = new RouteStore(rf);
+	rs.Load();
+	var got = rs.Find(legacy.Id)!;
+	rs.Save(got, out _);
+	Check(File.Exists(Path.Combine(rf, "old-line.route.json")) && !File.Exists(Path.Combine(rf, legacy.Id.ToString("N") + RouteFile.Extension)), "an older file named by id is renamed after the route when saved");
+	got.Name = "New Line";
+	rs.Save(got, out _);
+	Check(File.Exists(Path.Combine(rf, "new-line.route.json")) && !File.Exists(Path.Combine(rf, "old-line.route.json")), "renaming a route renames its file");
+	var twin = new RouteLayer { Name = "New Line", Container = Daymar };
+	rs.Save(twin, out _);
+	Check(File.Exists(Path.Combine(rf, "new-line-2.route.json")) && rs.FileOf(twin.Id)!.EndsWith("new-line-2.route.json"), "a second route with the same name gets its own file (-2)");
+	var reload = new RouteStore(rf);
+	reload.Load();
+	Check(reload.All.Count == 2, "both come back after a restart");
+	Check(rs.Delete(twin.Id, out _) && !File.Exists(Path.Combine(rf, "new-line-2.route.json")), "deleting removes its file");
+}
 store.SetActive(layer.Id);
 Check(store.Active?.Id == layer.Id && store.ActiveTargets.Count == 1, "sets the active layer and its targets");
 store.SetMarkIntoActive(false);

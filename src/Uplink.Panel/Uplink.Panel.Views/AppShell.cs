@@ -519,7 +519,10 @@ public sealed class AppShell : UserControl
 
 		Border navTo = RouteBarLook.Panel();
 		navTo.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
-		navTo.Child = new StackPanel { Spacing = 14.0, Children = { NavMapRoutePanel(), NavToPanel() } };
+		navTo.Child = NavToPanel();
+		Border routeOverlay = RouteBarLook.Panel();
+		routeOverlay.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		routeOverlay.Child = RouteOverlayPanel.Build(_shell);
 		CheckBox gears = new CheckBox { Content = "Put a ⚙ on each panel when I Alt+Tab out of the game (opens just that panel's settings)", IsChecked = OverlayExtras.Current.PanelGears, Margin = new Thickness(14.0, 0.0, 14.0, 0.0) };
 		gears.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { PanelGears = gears.IsChecked == true });
 
@@ -555,8 +558,8 @@ public sealed class AppShell : UserControl
 		flight.Child = FlightHudLive();
 		// Co-Pilot puts the flight panels first; Co-Driver the ground ones (the flight HUD last).
 		StackPanel top = AppFlavour.IsPilot
-			? new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, flight, heading, navTo, trip, rally, lockNote } }
-			: new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, navTo, heading, trip, rally, flight, lockNote } };
+			? new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, flight, heading, routeOverlay, navTo, trip, rally, lockNote } }
+			: new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, routeOverlay, navTo, heading, trip, rally, flight, lockNote } };
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { top, view } };
 		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
@@ -598,9 +601,9 @@ public sealed class AppShell : UserControl
 		return id switch
 		{
 			"hud" => Section("GAME HUD"),
-			"overlay" => Section("GAME OVERLAY"),
-			"routebar" or "position" or "notes" or "turn" => Section("ROUTES"),
-			"navmap" => new StackPanel { Spacing = 10, Children = { Card(NavMapRoutePanel()), Section("NAV MAP")!, Card(NavToPanel()) } },
+			"overlay" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("GAME OVERLAY")! } },
+			"routebar" or "position" or "notes" or "turn" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("ROUTES")! } },
+			"navmap" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("NAV MAP")!, Card(NavToPanel()) } },
 			"racepanel" => Section("RACE PANEL"),
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),

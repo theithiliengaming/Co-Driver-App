@@ -26,6 +26,17 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - Picking a colour no longer loses the name you typed.
 
 ### Routes
+- **Route overlay moved to Panels / HUD:** which route is on the game (follow the route open in the editor, one from
+  My Routes, or none), **↻ Refresh on game**, Restart from point 1, Compare with, marker brightness and short labels
+  are now in **Panels / HUD ▸ Route overlay** (and in the ⚙ of the overlay, route bar and Nav Map). The Routes page
+  shows what's on the game with a button there.
+- **My Routes is where routes come in and go out:** Import…, Export… and Export points… are all under My Routes.
+- **Route files are named like their export:** each route is kept in your routes folder as `my-route-name.route.json`,
+  the same name and layout Export uses (older files named by an id are renamed the next time the route is saved; a
+  renamed route renames its file).
+- **Save route** (with Discard changes and the auto-save switch) is now under **Route tools**.
+- **Route Map:** each layer has **💾 Save** and **↻ Refresh** - editing on the map changes the route in My Routes, so
+  you can save it there and put the latest on the game.
 - **Add their spot:** add where a party member is right now to your route (Add points).
 - **Refresh on game** (Route tools): shows your latest edits on the game straight away.
 - **Merge…** (Route tools): makes a new route from this one and others you tick, in order, with names, notes, icons

@@ -957,12 +957,14 @@ public class MainWindow : Window
 	private void OnClosing(object? sender, WindowClosingEventArgs e)
 	{
 		_appShell?.RoutesView?.FlushPending();
-		if (!_closeConfirmed && _appShell?.RoutesView is { HasUnsaved: true } routes)
+		// Unsaved route edits - from the Routes editor or the Route Map - are asked about before closing.
+		if (!_closeConfirmed && _appShell != null && (_appShell.RoutesView is { HasUnsaved: true } || (Shell?.Routes.Unsaved.Count ?? 0) > 0))
 		{
 			e.Cancel = true;
 			_appShell.Show("routes");
 			Dispatcher.UIThread.Post(async () =>
 			{
+				if (_appShell.RoutesView is not { } routes) { _closeConfirmed = true; Close(); return; }
 				if (await routes.AskSaveOrDiscardAsync())
 				{
 					_closeConfirmed = true;
