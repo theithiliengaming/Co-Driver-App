@@ -131,6 +131,59 @@ public static class UpdatePanel
 		return box;
 	}
 
+	/// <summary>The release notes for a version (its GitHub release), or the latest release.</summary>
+	public static string ReleaseNotesUrl(AppVersionInfo offer) =>
+		offer.Version is { Length: > 0 } v && v != "dev"
+			? "https://github.com/theithiliengaming/Co-Driver-App/releases/tag/v" + v.TrimStart('v')
+			: "https://github.com/theithiliengaming/Co-Driver-App/releases/latest";
+
+	/// <summary>
+	/// At start-up, before anything else: when the server offers a newer build, a window says so - download it, or
+	/// stay on this one (which may not work with the server's settings).
+	/// </summary>
+	public static void PromptAtStart(Window owner, string? web)
+	{
+		if (web == null) return;
+		_ = Task.Run(async () =>
+		{
+			(AppVersionInfo? offer, _) = await AppUpdate.CheckAsync(web);
+			if (offer == null || !offer.IsNewerThan(AppUpdate.Current)) return;
+			Dispatcher.UIThread.Post(async () =>
+			{
+				string name = AppFlavour.Name;
+				Window w = new Window { Title = name + " update", Width = 540.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+				TextBlock title = new TextBlock { Text = $"A new version of {name} is available!", FontSize = 20.0, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+				TextBlock body = new TextBlock { Text = $"Please download the latest version - not downloading may leave {name} incompatible with the server's configuration.", TextWrapping = TextWrapping.Wrap };
+				TextBlock versions = new TextBlock { Text = $"New: {offer.Label}   ·   You have: {AppUpdate.Current.Label}", Foreground = Dim, FontSize = 12.0 };
+				string notesUrl = ReleaseNotesUrl(offer);
+				TextBlock notesLink = new TextBlock { Text = "Release Notes", Foreground = Accent, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+				notesLink.PointerPressed += async (object? _, Avalonia.Input.PointerPressedEventArgs _) =>
+				{
+					if (TopLevel.GetTopLevel(w) is { } top) await top.Launcher.LaunchUriAsync(new Uri(notesUrl));
+				};
+				StackPanel notes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { new TextBlock { Text = "See release notes:" }, notesLink } };
+				TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Dim };
+				Button download = new Button { Content = "Download", FontSize = 15.0, Padding = new Thickness(18.0, 8.0) };
+				download.Classes.Add("accent");
+				Button later = new Button { Content = "Not now" };
+				ToolTip.SetTip(later, $"Keep using this {name}. It may not work with the server until you update (Settings ▸ Updates).");
+				later.Click += (object? _, RoutedEventArgs _) => w.Close();
+				download.Click += async (object? _, RoutedEventArgs _) =>
+				{
+					download.IsEnabled = later.IsEnabled = false;
+					await Run(offer, s => status.Text = s, s => { status.Text = s; status.Foreground = Bad; download.IsEnabled = later.IsEnabled = true; });
+				};
+				w.Content = new StackPanel
+				{
+					Margin = new Thickness(20.0),
+					Spacing = 12.0,
+					Children = { title, body, notes, versions, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children = { download, later } }, status }
+				};
+				await w.ShowDialog(owner);
+			});
+		});
+	}
+
 	/// <summary>When the start screen is skipped: a small window, only if an update is waiting.</summary>
 	public static void OfferQuietly(Window owner, string? web)
 	{

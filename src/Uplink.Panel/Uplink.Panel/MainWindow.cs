@@ -380,6 +380,8 @@ public class MainWindow : Window
 
 	private void OnOpened(object? sender, EventArgs e)
 	{
+		// First thing: does the server offer a newer Co-Driver / Co-Pilot? If so, say so before anything else.
+		Views.UpdatePanel.PromptAtStart(this, Shell?.Core.ServerWebAddress);
 		SyncHud();
 		Shell?.ConnectAtStartupAsync();
 	}
