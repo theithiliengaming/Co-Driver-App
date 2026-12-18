@@ -20,6 +20,10 @@ public sealed record FlightHudSettings
 	public bool AutoRearm { get; init; } = true;
 	/// <summary>The flight course last armed for practice (file path).</summary>
 	public string? LastCourse { get; init; }
+	/// <summary>Draw the course's gates on the game: sphere gates as circles facing you, plane gates as their rectangles.</summary>
+	public bool ShowGates { get; init; } = true;
+	/// <summary>Draw ceilings and floors as circles at their height too.</summary>
+	public bool ShowLimits { get; init; } = true;
 
 	public const double BaseWidth = 380.0;
 	public const double BaseHeight = 132.0;

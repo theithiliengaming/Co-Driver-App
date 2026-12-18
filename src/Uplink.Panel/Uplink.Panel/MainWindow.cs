@@ -975,6 +975,8 @@ public class MainWindow : Window
 		// With the route bar showing, the notes are in the bar; the overlay draws the markers only.
 		// The next point's notes live in the route bar (its Notes panel), so the overlay draws no banner of its own.
 		_overlay.Draw(shell.Nav.Targets, null, shell.Nav.RouteShortLabels);
+		// Flight courses: the gates themselves (circles facing you, or the planes' rectangles), when shown.
+		_overlay.DrawGates(shell.FlightGateOutlines());
 	}
 
 	private void OnClosing(object? sender, WindowClosingEventArgs e)

@@ -18,6 +18,8 @@ public sealed record TripMeterSettings
 	public double TripBKm { get; init; }
 	public string ResetAKey { get; init; } = "";
 	public string ResetBKey { get; init; } = "";
+	/// <summary>Key that resets Trip A and Trip B together.</summary>
+	public string ResetBothKey { get; init; } = "";
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "trip-meter.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };

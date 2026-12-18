@@ -1188,6 +1188,19 @@ Console.WriteLine("== screen area: monitor size, edge buffer, focus box");
 	Check(dz.Right == 3440 && dz.Y == 0 && dz.W > 800 && dz.H > 400, "before the debug text is found, its usual top-right corner is kept clear (scaled to the monitor)");
 }
 
+Console.WriteLine("== flight gates on the game (outlines)");
+{
+	// Camera at the origin looking along +Y (pitch 0, yaw 0): a 100 m sphere 1 km ahead is a circle facing us.
+	var cam = new Uplink.Contracts.Vec3(0, 0, 0);
+	var ring = Uplink.Navigation.Flight.FlightGateOutline.Sphere(new Uplink.Contracts.Vec3(0, 1, 0), 100, p => p, cam, 0, 0, 0, 60, 1920, 1080);
+	var centre = Uplink.Navigation.ScreenProjection.Project(cam, new Uplink.Contracts.Vec3(0, 1, 0), 0, 0, 0, 60, 1920, 1080);
+	double f = Uplink.Navigation.ScreenProjection.FocalLength(60, 1920, 1080);
+	var radii = ring.Where(q => q.DepthKm > 0).Select(q => Math.Sqrt((q.X - centre.X) * (q.X - centre.X) + (q.Y - centre.Y) * (q.Y - centre.Y))).ToList();
+	Check(ring.Count == Uplink.Navigation.Flight.FlightGateOutline.Segments + 1 && radii.All(r => Math.Abs(r - f * 0.1) < f * 0.1 * 0.02), $"a sphere gate is drawn as a circle facing you, the sphere's size on screen ({radii.Min():0.0}-{radii.Max():0.0} px, expected {f * 0.1:0.0})");
+	var behind = Uplink.Navigation.Flight.FlightGateOutline.Sphere(new Uplink.Contracts.Vec3(0, -1, 0), 100, p => p, cam, 0, 0, 0, 60, 1920, 1080);
+	Check(behind.All(q => !(q.DepthKm > 0)), "a gate behind you isn't drawn");
+}
+
 Console.WriteLine("== feed check (v1.1)");
 {
 	static byte[] Picture(int w, int h, bool text)

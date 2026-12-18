@@ -504,6 +504,55 @@ public class NavOverlayWindow : Window
 	/// A party member out of view: an arrow at the edge of the screen pointing their way (behind you: along the bottom
 	/// edge, left or right), with their name and distance beside it.
 	/// </summary>
+	/// <summary>
+	/// Flight-course gates on top of the markers: the next one bright orange, the rest faint white, gates already
+	/// passed faint green; ceilings and floors dashed red. Lines stop where they go behind you.
+	/// </summary>
+	public void DrawGates(IReadOnlyList<Uplink.Navigation.Flight.GateOutline> gates)
+	{
+		if (gates.Count == 0) return;
+		Canvas? canvas = this.FindControl<Canvas>("MarkerCanvas");
+		if (canvas == null) return;
+		foreach (var g in gates.OrderBy(g => g.Next ? 1 : 0))
+		{
+			bool limit = g.Kind is Uplink.Navigation.Flight.LimitKinds.Ceiling or Uplink.Navigation.Flight.LimitKinds.Floor;
+			IBrush stroke = limit ? new SolidColorBrush(Color.FromArgb(170, 255, 90, 90))
+				: g.Next ? new SolidColorBrush(Color.FromRgb(255, 138, 61))
+				: g.Passed ? new SolidColorBrush(Color.FromArgb(90, 95, 224, 160))
+				: new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
+			double thick = g.Next ? 3.0 : limit ? 1.5 : 2.0;
+			var run = new Avalonia.Collections.AvaloniaList<Point>();
+			void Flush()
+			{
+				if (run.Count >= 2)
+				{
+					var line = new Avalonia.Controls.Shapes.Polyline { Points = run, Stroke = stroke, StrokeThickness = thick, IsHitTestVisible = false };
+					if (limit) line.StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 6, 4 };
+					canvas.Children.Add(line);
+				}
+				run = new Avalonia.Collections.AvaloniaList<Point>();
+			}
+			foreach (var p in g.Points)
+			{
+				if (p.DepthKm > 0 && double.IsFinite(p.X) && double.IsFinite(p.Y) && Math.Abs(p.X) < 20000 && Math.Abs(p.Y) < 20000) run.Add(new Point(p.X, p.Y));
+				else Flush();
+			}
+			Flush();
+			if (!limit && g.Centre is { OnScreen: true } c && (g.Next || g.DistanceKm < 3))
+			{
+				double top = g.Points.Where(p => p.DepthKm > 0 && double.IsFinite(p.Y)).Select(p => p.Y).DefaultIfEmpty(c.Y).Min();
+				TextBlock label = new TextBlock
+				{
+					Text = g.Name + "  " + (g.DistanceKm < 1 ? $"{g.DistanceKm * 1000:0} m" : $"{g.DistanceKm:0.0} km"),
+					Foreground = stroke, FontSize = g.Next ? 15 : 12, FontWeight = g.Next ? FontWeight.Bold : FontWeight.Normal, IsHitTestVisible = false
+				};
+				Canvas.SetLeft(label, c.X - 40);
+				Canvas.SetTop(label, Math.Max(0, top - 22));
+				canvas.Children.Add(label);
+			}
+		}
+	}
+
 	/// <summary>The focus box for party and team markers (Panels / HUD), in this overlay's units.</summary>
 	private static Uplink.Navigation.ScreenBox FocusBox(double w, double h) =>
 		Uplink.Navigation.ScreenArea.Focus(new Uplink.Navigation.ScreenBox(0, 0, w, h), OverlayExtras.Current.FocusWidthPct, OverlayExtras.Current.FocusHeightPct);
