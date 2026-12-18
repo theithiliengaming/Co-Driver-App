@@ -26,29 +26,42 @@ public sealed class PartyMembers
 
 	private readonly Dictionary<string, PositionUpdate> _latest = new Dictionary<string, PositionUpdate>(StringComparer.OrdinalIgnoreCase);
 
+	/// <summary>
+	/// When each member's latest position arrived, on this app's clock. Freshness is judged by this, not by the time
+	/// stamped on their PC: a member whose Windows clock is a few seconds off would otherwise vanish for everyone else.
+	/// </summary>
+	private readonly Dictionary<string, DateTime> _heard = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+
 	public static bool IsParty(NavPoint point) => point.Id.StartsWith(Prefix, StringComparison.Ordinal);
 
 	public static string UuidOf(NavPoint point) => IsParty(point) ? point.Id.Substring(Prefix.Length) : "";
 
-	public void Observe(PositionFrame frame)
+	/// <param name="receivedUtc">When the frame arrived, on the same clock later passed to <see cref="Targets"/> and <see cref="Spots"/>.</param>
+	public void Observe(PositionFrame frame, DateTime receivedUtc)
 	{
 		lock (_gate)
 		{
 			foreach (PositionUpdate member in frame.Racers)
 			{
+				// Newer from the same sender (their own clock, so their stamps compare with each other).
 				if (!_latest.TryGetValue(member.Uuid, out PositionUpdate? had) || had.TUtcMicros < member.TUtcMicros)
 				{
 					_latest[member.Uuid] = member;
+					_heard[member.Uuid] = receivedUtc;
 				}
 			}
 		}
 	}
+
+	private bool Fresh(PositionUpdate u, DateTime nowUtc, TimeSpan within) =>
+		_heard.TryGetValue(u.Uuid, out DateTime heard) && nowUtc - heard <= within;
 
 	public void Clear()
 	{
 		lock (_gate)
 		{
 			_latest.Clear();
+			_heard.Clear();
 		}
 	}
 
@@ -57,7 +70,7 @@ public sealed class PartyMembers
 	{
 		lock (_gate)
 		{
-			return _latest.TryGetValue(uuid, out PositionUpdate? u) ? ProtocolTime.FromMicros(u.TUtcMicros) : null;
+			return _heard.TryGetValue(uuid, out DateTime heard) ? heard : null;
 		}
 	}
 
@@ -67,12 +80,11 @@ public sealed class PartyMembers
 		List<PartySpot> list = new List<PartySpot>();
 		if (party == null || !party.InParty) return list;
 		Dictionary<string, PartyMemberInfo> members = party.Members.ToDictionary((PartyMemberInfo m) => m.Uuid, StringComparer.OrdinalIgnoreCase);
-		long fresh = ProtocolTime.ToMicros(nowUtc - TimeSpan.FromSeconds(30));
 		lock (_gate)
 		{
 			foreach (PositionUpdate u in _latest.Values)
 			{
-				if (u.TUtcMicros < fresh || string.Equals(u.Uuid, selfUuid, StringComparison.OrdinalIgnoreCase) || u.Set != CoordinateSet.Local || !members.TryGetValue(u.Uuid, out PartyMemberInfo? m)) continue;
+				if (!Fresh(u, nowUtc, TimeSpan.FromSeconds(30)) || string.Equals(u.Uuid, selfUuid, StringComparison.OrdinalIgnoreCase) || u.Set != CoordinateSet.Local || !members.TryGetValue(u.Uuid, out PartyMemberInfo? m)) continue;
 				string? container = classificationOf(u.Container) ?? u.Container;
 				if (string.IsNullOrEmpty(container)) continue;
 				list.Add(new PartySpot(u.Uuid, m.Name, container, u.X, u.Y, u.Z));
@@ -90,12 +102,11 @@ public sealed class PartyMembers
 			return list;
 		}
 		Dictionary<string, PartyMemberInfo> members = party.Members.ToDictionary((PartyMemberInfo m) => m.Uuid, StringComparer.OrdinalIgnoreCase);
-		long fresh = ProtocolTime.ToMicros(nowUtc - Stale);
 		lock (_gate)
 		{
 			foreach (PositionUpdate u in _latest.Values)
 			{
-				if (u.TUtcMicros < fresh || string.Equals(u.Uuid, selfUuid, StringComparison.OrdinalIgnoreCase) || !members.TryGetValue(u.Uuid, out PartyMemberInfo? m) || m.Hidden)
+				if (!Fresh(u, nowUtc, Stale) || string.Equals(u.Uuid, selfUuid, StringComparison.OrdinalIgnoreCase) || !members.TryGetValue(u.Uuid, out PartyMemberInfo? m) || m.Hidden)
 				{
 					continue;
 				}

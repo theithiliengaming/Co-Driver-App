@@ -1279,7 +1279,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Lobby.LiveAllowed = PanelModes.WatchesLive(Mode);
 		Core.PartyFrame += (PositionFrame frame) =>
 		{
-			_partyMembers.Observe(frame);
+			_partyMembers.Observe(frame, Core.Time.UtcNow);
 		};
 		Core.PartyUpdated += () =>
 		{

@@ -123,15 +123,21 @@ public sealed class GameWindow
 
 	public string ProcessName { get; }
 
+	/// <summary>
+	/// The game is in front: its window, or any other window of the same game process (Star Citizen can put other
+	/// top-level windows in front of its main one, and then the plain handle check said "not in front" while playing).
+	/// </summary>
 	public bool IsForeground
 	{
 		get
 		{
-			if (_handle != 0)
-			{
-				return Win32.GetForegroundWindow() == _handle;
-			}
-			return false;
+			if (_handle == 0) return false;
+			nint fg = Win32.GetForegroundWindow();
+			if (fg == 0) return false;
+			if (fg == _handle) return true;
+			Win32.GetWindowThreadProcessId(_handle, out uint game);
+			Win32.GetWindowThreadProcessId(fg, out uint front);
+			return game != 0 && game == front;
 		}
 	}
 

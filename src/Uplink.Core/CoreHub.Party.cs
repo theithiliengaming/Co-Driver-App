@@ -392,7 +392,6 @@ public sealed partial class CoreHub
 	{
 		if ((now - _lastPartyFrames).TotalMilliseconds < 450) return;
 		_lastPartyFrames = now;
-		var cutoff = ProtocolTime.ToMicros(now.AddSeconds(-5));
 		foreach (var party in _lobbies.All.Where(l => l.Party).ToList())
 		{
 			// A member starting or ending a hidden event: tell the party (their markers go or come back).
@@ -405,7 +404,7 @@ public sealed partial class CoreHub
 			if (changed) PartyChanged(party, outbound);
 
 			if (!_latest.TryGetValue(party.Id, out var latest)) continue;
-			foreach (var stale in latest.Where(kv => kv.Value.TUtcMicros < cutoff).Select(kv => kv.Key).ToList()) latest.Remove(stale);
+			foreach (var stale in latest.Where(kv => !PositionFresh(kv.Value.Uuid, now)).Select(kv => kv.Key).ToList()) latest.Remove(stale);
 			var shown = latest.Values.Where(u => !PartyHidden(u.Uuid).Hidden).ToList();
 			if (shown.Count == 0) continue;
 			foreach (var recipient in party.Everyone())

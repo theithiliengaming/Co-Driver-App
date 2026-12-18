@@ -50,6 +50,16 @@ public sealed partial class CoreHub
 	private readonly Dictionary<string, Race> _races = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, Presence> _online = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, Dictionary<string, PositionUpdate>> _latest = new(StringComparer.Ordinal);
+
+	/// <summary>
+	/// When the Core last got each racer's position, on its own clock. Whether a position is still fresh is judged by
+	/// this, not by the time stamped on the racer's PC: a PC whose clock is a few seconds slow would otherwise never be
+	/// shown to anyone (live map, party markers).
+	/// </summary>
+	private readonly Dictionary<string, DateTime> _positionHeard = new(StringComparer.OrdinalIgnoreCase);
+
+	private bool PositionFresh(string uuid, DateTime now, double seconds = 5) =>
+		_positionHeard.TryGetValue(uuid, out var heard) && (now - heard).TotalSeconds <= seconds;
 	private long _revision;
 	private long _controlGeneration;
 	private readonly Dictionary<string, (DateTime At, string Key)> _lastNotice = new(StringComparer.Ordinal);
@@ -193,6 +203,7 @@ public sealed partial class CoreHub
 		lock (_gate)
 		{
 			if (_online.TryGetValue(uuid, out var p)) _online[uuid] = p with { LastHeardUtc = Now, Container = update.Container ?? p.Container };
+			_positionHeard[uuid] = Now;
 			foreach (var lobby in _lobbies.Of(uuid).ToList())
 			{
 				if (!MayPublish(lobby, uuid)) continue;
@@ -1008,9 +1019,8 @@ public sealed partial class CoreHub
 			{
 				if (lobby.Party) continue; // parties: per member, below
 				if (!_latest.TryGetValue(lobby.Id, out var latest) || latest.Count == 0) continue;
-				var cutoff = ProtocolTime.ToMicros(now.AddSeconds(-5));
-				var fresh = latest.Values.Where(u => u.TUtcMicros >= cutoff).ToList();
-				foreach (var stale in latest.Where(kv => kv.Value.TUtcMicros < cutoff).Select(kv => kv.Key).ToList()) latest.Remove(stale);
+				var fresh = latest.Values.Where(u => PositionFresh(u.Uuid, now)).ToList();
+				foreach (var stale in latest.Where(kv => !PositionFresh(kv.Value.Uuid, now)).Select(kv => kv.Key).ToList()) latest.Remove(stale);
 				if (fresh.Count == 0) continue;
 				var set = fresh.GroupBy(u => u.Set).OrderByDescending(g => g.Count()).First().Key;
 				var frame = new PositionFrame { TUtcMicros = ProtocolTime.ToMicros(now), Set = set, Racers = fresh.Where(u => u.Set == set).ToList() };

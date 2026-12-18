@@ -193,6 +193,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   login.
 
 ### Fixes
+- **Party markers missing for some members:** a member whose PC clock ran a few seconds slow was treated as "no recent
+  position" by the server and the other apps, so nobody saw them. Freshness now goes by when a position arrives, not
+  the time on the sender's PC. **Needs the server upgraded too.**
+- **Panel gears (⚙) stayed on while playing** when Star Citizen had another of its own windows in front; any game
+  window now counts as playing. Each gear now sits on its panel's real top-right corner.
 - **Routes page:** clicking a different route in the list no longer closes Co-Driver.
 - **Crash log:** if something goes wrong in a window, Co-Driver writes it to `crash.log` beside the app and keeps running
   where it can. Send that file with Settings ▸ Support (or in Discord) so it can be fixed.
