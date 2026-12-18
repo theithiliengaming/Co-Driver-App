@@ -107,6 +107,7 @@ public sealed partial class CoreHub
 			run.TeamName = team.GivenName;
 			run.TeamMembers = team.Seats.Select(s => $"{s.Name} · {s.Role}").ToList();
 			run.DriverName = team.Seats.FirstOrDefault(s => s.Uuid == team.DriverUuid)?.Name;
+			run.TeamSeats = team.Seats.Select(s => new TeamSeat { Uuid = s.Uuid, Name = s.Name, Role = s.Role }).ToList();
 		}
 		var splits = race.Splits.GetValueOrDefault(uuid) ?? [];
 		// Transponder events: the stations marshals marked, which may skip one (the splits follow the marks).

@@ -773,6 +773,8 @@ public sealed class RacerRun
 	public string? TeamName { get; set; }
 	public List<string>? TeamMembers { get; set; }
 	public string? DriverName { get; set; }
+	/// <summary>Team events: the members with their ids, for team markers (their positions come on the party topic).</summary>
+	public List<TeamSeat>? TeamSeats { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static RacerRun? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<RacerRun>(bytes);

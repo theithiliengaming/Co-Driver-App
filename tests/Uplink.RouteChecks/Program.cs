@@ -614,6 +614,9 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Check(pt.Count == 1 && pt[0].Id == "party:w" && pt[0].Name == "Wren" && pt[0].Comment == "Co-Driver" && pt[0].Container == "OOC_Stanton_2b_Daymar", "party targets: fresh members only, never yourself or someone who left, named, with their role (even with their PC clock off)");
 	Check(pm.Targets(nowP, "me", new Uplink.Protocol.PartyState { PartyId = "p", Hidden = true, Members = party.Members }, c => c).Count == 0, "hidden by a live event: no party targets");
 	Check(Uplink.Panel.PartyMembers.IsParty(pt[0]) && Uplink.Panel.PartyMembers.UuidOf(pt[0]) == "w", "party targets are recognised");
+	var lifted = pm.Targets(nowP, "me", party, c => c, liftM: 3)[0];
+	double r0 = Math.Sqrt(1 + 4 + 9), r1 = Math.Sqrt(lifted.X * lifted.X + lifted.Y * lifted.Y + lifted.Z * lifted.Z);
+	Check(Math.Abs((r1 - r0) * 1000 - 3) < 0.01 && Math.Abs(lifted.X / lifted.Z - 1.0 / 3) < 1e-9, $"marker height: +3 m moves a party marker 3 m straight up ({(r1 - r0) * 1000:0.00} m)");
 
 	var lf = Path.Combine(Path.GetTempPath(), "uplink-partylocal-" + Guid.NewGuid().ToString("N"));
 	Directory.CreateDirectory(lf);

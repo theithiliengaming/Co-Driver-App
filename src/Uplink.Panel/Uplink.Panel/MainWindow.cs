@@ -412,6 +412,25 @@ public class MainWindow : Window
 	/// A gear on each panel's top-right corner while you're out of the game (Alt+Tab): it opens that panel's settings.
 	/// Hidden while you play, so it never covers anything in the game.
 	/// </summary>
+	private bool _gameWasFront;
+	private long _nextRaise;
+
+	/// <summary>
+	/// Borderless mode: the game's window can come in front of the panels when it gets focus. While the game is in front,
+	/// the panels are put back on top right away when it comes to the front, then about once a second.
+	/// </summary>
+	private void KeepOnTop(ShellViewModel shell)
+	{
+		bool front = shell.GameRect.Found && shell.GameForeground;
+		long now = Environment.TickCount64;
+		bool cameToFront = front && !_gameWasFront;
+		_gameWasFront = front;
+		if (!front || (!cameToFront && now < _nextRaise)) return;
+		_nextRaise = now + 1000;
+		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _partyStatus, _teamStatus })
+			Uplink.Panel.Interop.Win32Topmost.Raise(w);
+	}
+
 	/// <summary>The window a panel is drawn in, when it's open.</summary>
 	private Window? PanelWindow(string id) => id switch
 	{
@@ -551,6 +570,7 @@ public class MainWindow : Window
 			SyncHeadingTape(sh);
 			SyncFlightHud(sh);
 			SyncGears(sh);
+			KeepOnTop(sh);
 			SyncGroupPanels(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;

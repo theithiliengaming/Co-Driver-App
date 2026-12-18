@@ -21,6 +21,9 @@ public sealed class LivePublisher : IRecorderObserver
 
 	public Func<ClockQuality> Clock { get; set; } = () => ClockQuality.Unsynchronised;
 
+	/// <summary>Fills in a local position worked out from the global one when the reading had none (and says so).</summary>
+	public Func<PositionSample, (PositionSample Sample, bool Inferred)>? Enrich { get; set; }
+
 	public long Published { get; private set; }
 
 	public long Withheld { get; private set; }
@@ -34,6 +37,12 @@ public sealed class LivePublisher : IRecorderObserver
 
 	public void Sample(PositionSample sample, bool accepted)
 	{
+		bool inferred = false;
+		if (Enrich != null && Set == CoordinateSet.Local && !sample.Local.HasValue)
+		{
+			try { (sample, inferred) = Enrich(sample); }
+			catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { inferred = false; }
+		}
 		PositionSample previous = _previous;
 		if ((sample.Flags & (SampleFlags.LayoutUnresolved | SampleFlags.CoordinatesDisagree)) == 0)
 		{
@@ -64,7 +73,8 @@ public sealed class LivePublisher : IRecorderObserver
 				Yaw = sample.Yaw,
 				Roll = sample.Roll,
 				SpeedMps = SpeedBetween(previous, sample),
-				Container = _container(),
+				// A worked-out position is on the body it was worked out for (the zone read may be a ship or nothing).
+				Container = inferred && !string.IsNullOrEmpty(sample.ContainerClassification) ? sample.ContainerClassification : _container(),
 				Clock = Clock(),
 				Replayed = false
 			});

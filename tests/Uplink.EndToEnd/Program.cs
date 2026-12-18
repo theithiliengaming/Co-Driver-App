@@ -910,8 +910,12 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(qSwap.Ok, $"\"I'm driving\": the navigator takes the wheel ({qSwap.Detail ?? qSwap.Error})");
 	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == qTeamDesk.Id) is { } e && e.Entrants.First(x => x.Team).DriverName == $"Mate_{suffix}" && e.Log.Any(l => l.Kind == "driver" && l.Text.Contains("driver swap")) ? "y" : null, "driver swap logged");
 	Check(true, "the swap is logged with the time and place, and the board shows the new driver");
+	int qTeamFrames = 0;
+	qMate.PartyPositions += f => { if (f.Racers.Any(r => r.Uuid == qCapCred.Uuid)) Interlocked.Increment(ref qTeamFrames); };
 	await DeskFly(qCap);
 	await Task.Delay(600);
+	Check(qTeamFrames > 0, $"team markers: a teammate gets the other member's positions ({qTeamFrames} frames)");
+	Check(qMate.Run?.TeamSeats?.Any(t => t.Uuid == qCapCred.Uuid) == true, "the team's run names each member with their id (for team markers)");
 	var qNotTimed = lead.EventDesk!.Events.First(e => e.Id == qTeamDesk.Id).Entrants.First(x => x.Team);
 	Check(qNotTimed.State == "Racing" && qNotTimed.Gates == 0, "the old driver's positions are logged but don't time the team");
 	// Race control can change who is driving too (staff and marshals).

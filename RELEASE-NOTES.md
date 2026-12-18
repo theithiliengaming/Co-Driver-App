@@ -17,6 +17,10 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - The **race panel** shows your practice clock in Practice too.
 
 ### Party and Lobby
+- **Team markers:** in a team event your teammates show on the overlay and the Nav Map like party members (their
+  role under the name), even when they aren't in your party. Not in transponder events. Needs the new server.
+- **Marker height** (Teams & Party, under Party markers on): moves every party marker up or down on your screen, -10 to
+  +10 m, if they sit a little low or high.
 - **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
 - **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
 - Picking a colour no longer loses the name you typed.
@@ -147,6 +151,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   with the Flight HUD. The first time you switch to Co-Pilot, the Flight HUD and heading tape are turned on.
 
 ### Flight courses (new: Maps ▸ Flight Course, first part)
+- **Save, Save a copy, Export…, Import…** under the course picker. Every change is still saved as you make it; Save
+  says where the file is, Save a copy starts a new course from this one, and Export / Import share courses as
+  `.flight.json` files.
 - Build a 3D course for ship races and see it in a 3D view: drag to turn it, right-drag to move it, wheel to zoom,
   click a gate to select it.
 - **Gates:** spheres (count anywhere through them) and planes (upright rectangles facing a heading; either side or
@@ -193,6 +200,15 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   login.
 
 ### Fixes
+- **No party or team marker for someone on foot** outside a ship or hab: the debug text has no local line there, so
+  nothing was sent. Co-Driver now works their position out from the global one and sends that.
+- **Panels falling behind the game in borderless mode** (the Nav Map seeming to vanish): Star Citizen's window can
+  come in front of always-on-top windows when it gets focus. While the game is in front, Co-Driver now puts its
+  panels back on top straight away, then about once a second.
+- **Trip meter counted while standing still** on a moon: when the debug text's local line was missed for a reading,
+  Co-Driver worked the position out from the global one, which can sit some metres away and drift slowly as the moon
+  turns, and each switch between the two added distance. Switching no longer counts, and slow drift on worked-out
+  positions is ignored.
 - **Party markers missing for some members:** a member whose PC clock ran a few seconds slow was treated as "no recent
   position" by the server and the other apps, so nobody saw them. Freshness now goes by when a position arrives, not
   the time on the sender's PC. **Needs the server upgraded too.**

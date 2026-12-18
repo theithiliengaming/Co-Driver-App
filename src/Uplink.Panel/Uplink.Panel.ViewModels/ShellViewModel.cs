@@ -282,6 +282,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		PartyMemberInfo? m = Core.Party?.Members.FirstOrDefault((PartyMemberInfo x) => string.Equals(x.Uuid, uuid, StringComparison.OrdinalIgnoreCase));
 		if (m == null)
 		{
+			// A teammate in a team event who isn't in your party.
+			if (Core.Run?.TeamSeats?.FirstOrDefault(s => string.Equals(s.Uuid, uuid, StringComparison.OrdinalIgnoreCase)) is { } seat)
+				return new PartyLook(seat.Uuid, seat.Name, PartyLocal.ColourFor(seat.Uuid, null), seat.Role.Length > 0 ? seat.Role : "team", false);
 			return null;
 		}
 		return new PartyLook(m.Uuid, m.Name, PartyLocal.ColourFor(m.Uuid, m.Colour), m.Role, m.IsHost);
@@ -1253,7 +1256,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			Core.Offer(update);
 		}, () => _zone, () => Core.Uuid)
 		{
-			Clock = () => Core.ClockQuality
+			Clock = () => Core.ClockQuality,
+			// On foot outside a ship or hab the debug text may show no local line: work it out from the global one, so
+			// your party still sees you.
+			Enrich = (PositionSample s) => { PositionSample w = Nav.WithLocal(s, out bool inferred); return (w, inferred); }
 		};
 		_race = new SoloRace((string note) =>
 		{
@@ -1406,9 +1412,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 					}
 				}
 				// The Co-Driver party, in every mode, while party markers are on.
-				if (PartyLocal.Shown && Core.InParty)
+				// And teammates in a team event (team markers), even when they aren't in your party.
+				var team = Core.Run?.TeamSeats;
+				if (PartyLocal.Shown && (Core.InParty || team is { Count: > 1 }))
 				{
-					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf));
+					others.AddRange(_partyMembers.Targets(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf, PartyLocal.MarkerLiftM, team));
 				}
 				return others;
 			},
@@ -2304,7 +2312,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			}
 		}
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
-		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool _));
+		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool tripInferred), tripInferred);
 		TickFlight(utcNow);
 		if (Mode == PanelMode.Race)
 		{

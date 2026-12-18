@@ -385,6 +385,33 @@ public sealed partial class CoreHub
 	// ================================================================ positions, twice a second
 
 	/// <summary>
+	/// Team markers: in a live team event, each member gets their teammates' fresh positions on their party topic (the
+	/// app shows them like party members). Not in transponder events, which take no positions.
+	/// </summary>
+	private void TeamFrames(DateTime now, List<Outbound> outbound)
+	{
+		foreach (var ev in _events.List(includeUnpublished: true).Where(e => e.Status == EventStatus.Live && e.TeamRules != null && !e.Transponder))
+		{
+			var lobby = EventLobby(ev);
+			if (lobby == null || !_latest.TryGetValue(lobby.Id, out var latest)) continue;
+			foreach (var entry in ev.Entries.Where(x => x.TeamId != null && !x.Withdrawn && x.Seats.Count > 1))
+			{
+				var shown = entry.Seats.Select(s => latest.GetValueOrDefault(s.Uuid)).Where(u => u != null && PositionFresh(u.Uuid, now)).Cast<PositionUpdate>().ToList();
+				if (shown.Count == 0) continue;
+				foreach (var seat in entry.Seats)
+				{
+					if (!_online.ContainsKey(seat.Uuid)) continue;
+					var others = shown.Where(u => !string.Equals(u.Uuid, seat.Uuid, StringComparison.OrdinalIgnoreCase)).ToList();
+					if (others.Count == 0) continue;
+					var set = others.GroupBy(u => u.Set).OrderByDescending(g => g.Count()).First().Key;
+					var frame = new PositionFrame { TUtcMicros = ProtocolTime.ToMicros(now), Set = set, Racers = others };
+					outbound.Add(new Outbound(Topics.PartyPositions(seat.Uuid), JsonSerializer.SerializeToUtf8Bytes(frame, ProtocolJsonContext.Default.PositionFrame), Retain: false, Reliable: false));
+				}
+			}
+		}
+	}
+
+	/// <summary>
 	/// Each online member gets the fresh positions of the rest of their party on their own topic - except while
 	/// either side is racing a live event that hides party markers. Called from Tick, inside the lock.
 	/// </summary>
@@ -417,6 +444,7 @@ public sealed partial class CoreHub
 				outbound.Add(new Outbound(Topics.PartyPositions(recipient), JsonSerializer.SerializeToUtf8Bytes(frame, ProtocolJsonContext.Default.PositionFrame), Retain: false, Reliable: false));
 			}
 		}
+		TeamFrames(now, outbound);
 		if ((now - _lastPartyHousekeeping).TotalMinutes >= 10)
 		{
 			_lastPartyHousekeeping = now;
