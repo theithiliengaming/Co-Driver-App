@@ -7,6 +7,27 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.1.4
+
+Gates on the game for Co-Pilot, and a key to reset both trip meters.
+
+### Co-Driver and Co-Pilot
+
+- **Gates on the game (Co-Pilot):** the course's gates are drawn over the game like route markers - a sphere gate as
+  its circle on a disc that always faces you (fixed on the gate's middle), a plane gate as its frame, the next gate in
+  orange with its name and distance, passed ones faint green, and ceilings and floors as dashed red circles at their
+  height. It's the course armed in Race ▸ Practice (or the last one armed). Timing still uses the real spheres and
+  planes; this is only how they look. Panels / HUD ▸ Flight HUD ▸ Show the gates / Show ceilings and floors.
+
+### Panels
+
+- **Trip meter: Reset both key** (Panels / HUD ▸ Trip meter), beside the Reset Trip A and Reset Trip B keys.
+
+### Updating
+- **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
+  their update from it, so this is what makes v1.1.4 available to them.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+
 ## v1.1.3
 
 Co-Pilot gets its own flight practice and Flight HUD; routes move to files you choose with manual saving and a Route Map that can drive navigation; a monitor size and edge buffer for panels; and fixes for party markers, gears and borderless mode.
@@ -50,7 +71,6 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
 
 ### Panels
 
-- **Trip meter: Reset both key** (Panels / HUD ▸ Trip meter), beside the Reset Trip A and Reset Trip B keys.
 - **Monitor & screen area (Panels / HUD):**
   - **Monitor size** from a standard list, ultrawides and super-ultrawides included (2560 × 1080 up to 7680 × 2160),
     or Automatic (the game's window). It sets the screen panels live on and scales the debug-text box with it.
@@ -86,11 +106,6 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
   above or below you it is and which way to turn, your split at each gate, altitude and heading, and **TOO HIGH /
   TOO LOW** in red when you're past a ceiling or floor (amber within 50 m). Right-click it to restart. Events can hide
   it like any other panel (transponder events do by default).
-- **Gates on the game (Co-Pilot):** the course's gates are drawn over the game like route markers - a sphere gate as
-  its circle on a disc that always faces you (fixed on the gate's middle), a plane gate as its frame, the next gate in
-  orange with its name and distance, passed ones faint green, and ceilings and floors as dashed red circles at their
-  height. It's the course armed in Race ▸ Practice (or the last one armed). Timing still uses the real spheres and
-  planes; this is only how they look. Panels / HUD ▸ Flight HUD ▸ Show the gates / Show ceilings and floors.
 - **Co-Pilot puts flight first:** in Co-Pilot, Race ▸ Practice opens with flight course practice and Panels / HUD
   with the Flight HUD. The first time you switch to Co-Pilot, the Flight HUD and heading tape are turned on.
 
