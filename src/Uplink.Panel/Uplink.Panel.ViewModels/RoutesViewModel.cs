@@ -49,7 +49,7 @@ public sealed class RoutesViewModel
 		MapDefinition track = Track;
 		bool sameMoon = track != null && track.Frame.Container == Recorder.Container;
 		RouteLayer layer = Recorder.ToLayer(UniqueName(string.IsNullOrWhiteSpace(name) ? "Recorded route" : name.Trim()), sameMoon ? track.Id : null, sameMoon ? track.Name : "");
-		if (!Store.Save(layer, out string problem))
+		if (!Store.Edited(layer, out string problem))
 		{
 			message = problem ?? "could not save the route";
 			return null;
@@ -92,7 +92,7 @@ public sealed class RoutesViewModel
 			message = "none of the ticked places are on " + track.Name + "'s moon";
 			return null;
 		}
-		if (!Store.Save(layer, out string problem))
+		if (!Store.Edited(layer, out string problem))
 		{
 			message = problem ?? "could not save the route";
 			return null;
@@ -115,7 +115,7 @@ public sealed class RoutesViewModel
 	{
 		MapDefinition track = Track;
 		string name = (track == null) ? "My route" : ("My " + track.Name + " line");
-		RouteLayer layer = Store.Create(UniqueName(name), track?.Id, track?.Name ?? "", track?.Frame.Container ?? "");
+		RouteLayer layer = Store.Create(UniqueName(name), track?.Id, track?.Name ?? "", track?.Frame.Container ?? "", save: false);
 		if (Store.ActiveId == null)
 		{
 			Store.SetActive(layer.Id);
@@ -146,7 +146,7 @@ public sealed class RoutesViewModel
 		};
 		layer.Points.Add(point);
 		Store.PlaceMarked(layer, point);
-		if (!Store.Save(layer, out string? problem))
+		if (!Store.Edited(layer, out string? problem))
 		{
 			layer.Remove(point.Id);
 			return problem ?? "could not save the route";
@@ -160,7 +160,7 @@ public sealed class RoutesViewModel
 	/// </summary>
 	public (RouteLayer? Made, string Message) Merge(RouteLayer first, IReadOnlyList<RouteLayer> others, string name)
 	{
-		RouteLayer made = Store.Create(RouteLayer.Trimmed(string.IsNullOrWhiteSpace(name) ? first.Name + " (merged)" : name), first.ForMapId, first.ForMapName, first.Container);
+		RouteLayer made = Store.Create(RouteLayer.Trimmed(string.IsNullOrWhiteSpace(name) ? first.Name + " (merged)" : name), first.ForMapId, first.ForMapName, first.Container, save: false);
 		made.ObstaclesAreWaypoints = first.ObstaclesAreWaypoints;
 		int skipped = 0, added = 0;
 		foreach (RouteLayer from in new[] { first }.Concat(others))
@@ -189,7 +189,7 @@ public sealed class RoutesViewModel
 			}
 			added += copies.Count;
 		}
-		if (!Store.Save(made, out string? problem)) return (null, problem ?? "could not save the merged route");
+		if (!Store.Edited(made, out string? problem)) return (null, problem ?? "could not save the merged route");
 		return (made, $"'{made.Name}' made from {1 + others.Count} routes: {added} points" + (skipped > 0 ? $" ({skipped} on another moon or planet, or over {RouteLayer.MaxPoints}, left out)" : "") + ". Reorder and edit them below.");
 	}
 
@@ -292,7 +292,7 @@ public sealed class RoutesViewModel
 		string? after = Store.InsertAfter(layer.Id);
 		Store.StyleLikeLast(layer, point);
 		Store.PlaceMarked(layer, point);
-		if (!Store.Save(layer, out string saveProblem))
+		if (!Store.Edited(layer, out string saveProblem))
 		{
 			layer.Remove(point.Id);
 			return saveProblem ?? "could not save the route";

@@ -501,6 +501,21 @@ public class MainWindow : Window
 				list.Add(new Views.TapeMark(NavMapProjection.BearingDeg(here, p), t.Route.Icon, C(t.Route.Colour), isNext, isNext ? t.Point.Name + "  " + RouteFormat.ShortDistance(Vec.Distance(here, p)) : ""));
 			}
 		}
+		// Navigating from the Route Map: the other shown layers' points too, as reference marks (ghosted ones in grey).
+		RouteMapSettings rmt = RouteMapSettings.Current;
+		if (OverlayExtras.Current.HeadingMarkers && rmt.FromRouteMap)
+		{
+			foreach (var (routeId, _, coloured) in rmt.RoutesFor(CompareSource.RouteMap, shell.Routes.ActiveId))
+			{
+				if (shell.Routes.Find(routeId) is not { } refRoute || !string.Equals(refRoute.Container, shell.Nav.HereContainer, StringComparison.OrdinalIgnoreCase)) continue;
+				foreach (RoutePoint rp in refRoute.Points.Where(rp => rp.Shown).Take(100))
+				{
+					var p = new Vec3(rp.X, rp.Y, rp.Z);
+					if (Vec.Distance(here, p) < 0.005) continue;
+					list.Add(new Views.TapeMark(NavMapProjection.BearingDeg(here, p), rp.Icon, coloured ? C(rp.Colour) : Avalonia.Media.Color.FromRgb(150, 156, 162), false, ""));
+				}
+			}
+		}
 		if (shell.ResolveNavTo() is { } nav && Vec.Distance(here, nav.At) > 0.005)
 			list.Add(new Views.TapeMark(NavMapProjection.BearingDeg(here, nav.At), "flag", C(nav.Colour), true, "→ " + nav.Name + "  " + RouteFormat.ShortDistance(Vec.Distance(here, nav.At))));
 		return list;
@@ -745,11 +760,11 @@ public class MainWindow : Window
 		double? nextKm = nav.RouteNext?.Km;
 		string message = NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: true, nav.HereContainer, marks.Count, northUp);
 		// Routes underneath to compare (Route Map layers, or one route: Panels / HUD ▸ Nav Map ▸ Underlay).
-		var underlay = new System.Collections.Generic.List<(System.Collections.Generic.IReadOnlyList<NavMapMark>, double)>();
+		var underlay = new System.Collections.Generic.List<(System.Collections.Generic.IReadOnlyList<NavMapMark>, double, bool)>();
 		if (routes != null)
 		{
 			RouteMapSettings rm = RouteMapSettings.Current;
-			foreach (var (routeId, opacity) in rm.RoutesFor(rm.NavMapUnderlay, routes.ActiveId))
+			foreach (var (routeId, opacity, coloured) in rm.RoutesFor(rm.EffectiveUnderlay, routes.ActiveId))
 			{
 				if (routes.Find(routeId) is not { } layer || !string.Equals(layer.Container, nav.HereContainer, StringComparison.OrdinalIgnoreCase)) continue;
 				var pts = new System.Collections.Generic.List<NavMapMark>();
@@ -761,7 +776,8 @@ public class MainWindow : Window
 					(double right, double ahead) = NavMapProjection.HeadingUp(east, north, heading);
 					pts.Add(new NavMapMark("u:" + layer.Id + ":" + p.Id, p.Name, p.Icon, p.Colour, right, ahead, 1.0, false, RouteTies.IsWaypoint(layer, p), false, true, order++, false));
 				}
-				underlay.Add((pts, Math.Clamp(opacity * rm.UnderlayOpacity, 0.1, 1.0)));
+				// Route Map layers keep their own look (coloured or ghosted, and opacity); a single underlay route is ghosted.
+				underlay.Add((pts, Math.Clamp(rm.FromRouteMap ? opacity : opacity * rm.UnderlayOpacity, 0.1, 1.0), coloured));
 			}
 		}
 		return new NavMapFrame(rangeNow, settings.AutoZoom, heading, marks, nextId, nextKm) { Note = message, NorthUp = northUp, Underlay = underlay };

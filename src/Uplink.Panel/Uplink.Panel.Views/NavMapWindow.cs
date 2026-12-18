@@ -45,7 +45,8 @@ public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, I
 	public (double Right, double Ahead, string Name, double Km, string Colour)? NavTo { get; init; }
 
 	/// <summary>Routes drawn underneath to compare (grey, faded): each route's points in order, and its opacity.</summary>
-	public IReadOnlyList<(IReadOnlyList<NavMapMark> Points, double Opacity)> Underlay { get; init; } = Array.Empty<(IReadOnlyList<NavMapMark>, double)>();
+	/// <summary>Routes drawn underneath for reference: their points, opacity, and whether in their own colours (else ghosted grey).</summary>
+	public IReadOnlyList<(IReadOnlyList<NavMapMark> Points, double Opacity, bool Coloured)> Underlay { get; init; } = Array.Empty<(IReadOnlyList<NavMapMark>, double, bool)>();
 
 	public static NavMapFrame Message(double rangeKm, bool auto, string note) => new NavMapFrame(rangeKm, auto, 0.0, Array.Empty<NavMapMark>(), null, null) { Note = note, NorthUp = true };
 }
@@ -248,16 +249,16 @@ public sealed class NavMapWindow : Window
 		});
 
 		// Compare routes underneath: grey line and small grey icons, faded.
-		foreach (var (points, opacity) in frame.Underlay)
+		foreach (var (points, opacity, coloured) in frame.Underlay)
 		{
 			List<Point> line = points.Where(m => m.Waypoint).OrderBy(m => m.Order).Select(m => { (double x, double y) = Px(m.Right, m.Ahead); return new Point(x, y); }).ToList();
 			if (line.Count >= 2)
-				_canvas.Children.Add(new Polyline { Points = line, Stroke = UnderlayInk, StrokeThickness = 2.5, StrokeJoin = PenLineJoin.Round, StrokeDashArray = new AvaloniaList<double> { 4, 3 }, Opacity = opacity });
+				_canvas.Children.Add(new Polyline { Points = line, Stroke = coloured ? Brushes.White : UnderlayInk, StrokeThickness = 2.5, StrokeJoin = PenLineJoin.Round, StrokeDashArray = coloured ? null : new AvaloniaList<double> { 4, 3 }, Opacity = opacity });
 			foreach (NavMapMark m in points)
 			{
 				(double x, double y) = Px(m.Right, m.Ahead);
 				if (!Inside(x, y)) continue;
-				Control icon = RouteIconControl.Create(RouteIcons.Find(m.Icon), UnderlayInk, Edge, 12.0);
+				Control icon = RouteIconControl.Create(RouteIcons.Find(m.Icon), coloured ? Brush(m.Colour, 255) : UnderlayInk, Edge, coloured ? 14.0 : 12.0);
 				icon.Opacity = opacity;
 				Canvas.SetLeft(icon, x - 6.0);
 				Canvas.SetTop(icon, y - 6.0);

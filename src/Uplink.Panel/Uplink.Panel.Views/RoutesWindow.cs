@@ -84,6 +84,7 @@ public sealed class RoutesView : UserControl
 	private bool _redrawQueued;
 
 	private bool _confirmDelete;
+	private bool _confirmDiscard;
 
 	/// <summary>Text boxes typed in but not yet left: saved before a redraw, Save route or closing, so no typing is lost.</summary>
 	private readonly Dictionary<TextBox, Action<string>> _pending = new Dictionary<TextBox, Action<string>>();
@@ -116,6 +117,7 @@ public sealed class RoutesView : UserControl
 			{
 				_selected = _routeIds[_routes.SelectedIndex];
 				_confirmDelete = false;
+				_confirmDiscard = false;
 				// Redraw after the list has finished its own selection change: rebuilding the list's items from inside
 				// its SelectionChanged handler could crash (v1.1.1).
 				Dispatcher.UIThread.Post(Redraw);
@@ -187,7 +189,7 @@ public sealed class RoutesView : UserControl
 		exportPoints.HorizontalAlignment = HorizontalAlignment.Stretch;
 		mine.Children.Add(import);
 		mine.Children.Add(files);
-		mine.Children.Add(Hint("Routes come in and go out here. Each route is kept as its own file in your routes folder (Settings ▸ My files), named and laid out exactly as Export makes it - Save route writes it. Pick a route to open it in the editor on the right; New route, routes from places and recording are under Route tools."));
+		mine.Children.Add(Hint("Routes come in and go out here. A new route has no file until its first Save route…, where you pick the folder and name; after that Save route writes to that same file, wherever it is. Import adds a route file where it is (no copy). Files changed outside Co-Driver are read again, and new files in your routes folder show up by themselves. Pick a route to open it in the editor on the right; New route, routes from places and recording are under Route tools."));
 		Border mineCard = RouteBarLook.Panel();
 		mineCard.Child = mine;
 		left.Children.Add(mineCard);
@@ -268,8 +270,9 @@ public sealed class RoutesView : UserControl
 		if (id is Guid g && store.Find(g) is { } layer && !layer.Shown)
 		{
 			layer.Shown = true;
-			store.Save(layer, out _);
+			store.Edited(layer, out _);
 		}
+		if (store.OverlayHidden) store.SetOverlayHidden(false);
 		store.SetActive(id);
 	}
 
@@ -569,7 +572,7 @@ public sealed class RoutesView : UserControl
 
 	private void FillList(IReadOnlyList<RouteLayer> all)
 	{
-			string listShape = string.Join("|", all.Select(l => $"{l.Id}:{l.Name}:{l.Points.Count}:{_vm.Store.ActiveId == l.Id}:{_vm.Store.HasUnsaved(l.Id)}"));
+			string listShape = string.Join("|", all.Select(l => $"{l.Id}:{l.Name}:{l.Points.Count}:{_vm.Store.ActiveId == l.Id}:{_vm.Store.HasUnsaved(l.Id)}:{_vm.Store.FileOf(l.Id) != null}:{_vm.Store.IsMissing(l.Id)}"));
 		if (listShape != _listShape)
 		{
 			_listShape = listShape;
@@ -581,7 +584,8 @@ public sealed class RoutesView : UserControl
 				bool active = _vm.Store.ActiveId == layer.Id;
 				_routes.Items.Add(new TextBlock
 				{
-					Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count + (_vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
+					Text = (active ? "● " : "   ") + layer.Name + "  ·  " + layer.Points.Count
+						+ (_vm.Store.IsMissing(layer.Id) ? "  · file missing" : _vm.Store.FileOf(layer.Id) == null ? "  · not saved yet" : _vm.Store.HasUnsaved(layer.Id) ? "  · unsaved" : ""),
 					FontWeight = (active ? FontWeight.DemiBold : FontWeight.Normal),
 					TextTrimming = TextTrimming.CharacterEllipsis
 				});
@@ -748,7 +752,17 @@ public sealed class RoutesView : UserControl
 		}));
 		tools.Children.Add(MakeButton("Copy points from…", (object? _, RoutedEventArgs _) => OpenCopyPoints(layer)));
 
-		tools.Children.Add(MakeButton(_confirmDelete ? "Really delete?" : "Delete route", (object? _, RoutedEventArgs _) =>
+		Button unlink = MakeButton("Remove from My Routes", (object? _, RoutedEventArgs _) =>
+		{
+			if (_vm.Store.HasUnsaved(layer.Id) && !_confirmDelete) { _confirmDelete = true; Say("it has unsaved changes - press Remove again to drop them"); return; }
+			_confirmDelete = false;
+			string? file = _vm.Store.FileOf(layer.Id);
+			_vm.Store.Unlink(layer.Id);
+			Say(file != null ? $"'{layer.Name}' taken off My Routes - its file is still at {file}" : $"'{layer.Name}' removed (it was never saved)");
+		});
+		ToolTip.SetTip(unlink, "Takes the route off My Routes. Its file stays where it is; Import brings it back.");
+		tools.Children.Add(unlink);
+		tools.Children.Add(MakeButton(_confirmDelete ? "Really delete the file?" : "Delete route file", (object? _, RoutedEventArgs _) =>
 		{
 			if (!_confirmDelete)
 			{
@@ -757,7 +771,7 @@ public sealed class RoutesView : UserControl
 				return;
 			}
 			_confirmDelete = false;
-			Say(_vm.Store.Delete(layer.Id, out string problem) ? ("'" + layer.Name + "' deleted") : problem);
+			Say(_vm.Store.Delete(layer.Id, out string problem) ? ("'" + layer.Name + "' deleted, file and all") : problem);
 		}));
 		foreach (Control c in actions.Children.Concat(tools.Children)) c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0);
 		addBox.Children.Add(actions);
@@ -770,7 +784,7 @@ public sealed class RoutesView : UserControl
 			pointsBox.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));
 			return;
 		}
-		pointsBox.Children.Add(Hint("In driving order. On the game each point is labelled with its own name. While you drive, the next point is drawn bright with a ring, and the route bar's Notes panel shows its note from 1.5 km out. " + (_vm.Store.AutoSave ? "Changes save at once" : "Changes are kept until you press Save route") + "; the track's own points stay as they are." + (layer.ObstaclesAreWaypoints ? "" : " Obstacles are not waypoints: they are not numbered, and each shows with the waypoint(s) chosen under it.")));
+		pointsBox.Children.Add(Hint("In driving order. On the game each point is labelled with its own name. While you drive, the next point is drawn bright with a ring, and the route bar's Notes panel shows its note from 1.5 km out. " + "Changes show on the game straight away and are kept until you press Save route" + "; the track's own points stay as they are." + (layer.ObstaclesAreWaypoints ? "" : " Obstacles are not waypoints: they are not numbered, and each shows with the waypoint(s) chosen under it.")));
 		int waypointNumber = 0;
 		for (int i = 0; i < layer.Points.Count; i++)
 		{
@@ -1066,6 +1080,18 @@ public sealed class RoutesView : UserControl
 			{
 				return;
 			}
+			// Linked where it is: saves go back to that file, and My Routes remembers it.
+			if (files[0].TryGetLocalPath() is { } localPath)
+			{
+				if (_vm.Store.Link(localPath, out RouteLayer linked, out bool wasThere, out string linkProblem))
+				{
+					_selected = linked.Id;
+					Say(wasThere ? ("'" + linked.Name + "' now comes from " + localPath) : ("'" + linked.Name + "' added to My Routes from " + localPath + " - " + linked.Points.Count + " points"));
+					Redraw();
+				}
+				else Say(files[0].Name + " was not imported: " + linkProblem);
+				return;
+			}
 			byte[] bytes;
 			await using (Stream stream = await files[0].OpenReadAsync())
 			{
@@ -1288,43 +1314,48 @@ public sealed class RoutesView : UserControl
 	{
 		bool unsaved = _vm.Store.HasUnsaved(layer.Id);
 		StackPanel row = Row();
-		Button save = MakeButton("Save route", (object? _, RoutedEventArgs _) =>
+		bool hasFile = _vm.Store.FileOf(layer.Id) != null && !_vm.Store.IsMissing(layer.Id);
+		Button save = MakeButton(hasFile ? "Save route" : "Save route…", async (object? _, RoutedEventArgs _) =>
 		{
 			FlushPending();
 			RouteLayer current = _vm.Store.Find(layer.Id) ?? layer;
-			_vm.SaveNow(current, out string message);
+			var (_, message) = await RouteFiles.SaveAsync(this, _vm.Store, current);
 			Say(message);
 		});
-		ToolTip.SetTip(save, "Writes this route, with every change, to its file now.");
+		ToolTip.SetTip(save, hasFile ? "Writes this route, with every change, to its file: " + _vm.Store.FileOf(layer.Id) : "This route has no file yet: pick where to keep it (later saves go back to that file).");
+		Button saveAs = MakeButton("Save as…", async (object? _, RoutedEventArgs _) =>
+		{
+			FlushPending();
+			RouteLayer current = _vm.Store.Find(layer.Id) ?? layer;
+			var (_, message) = await RouteFiles.SaveAsync(this, _vm.Store, current, saveAs: true);
+			Say(message);
+		});
+		ToolTip.SetTip(saveAs, "Save the route to a different file; that file is its file from now on.");
 		if (unsaved)
 		{
 			save.Classes.Add("accent");
 		}
 		row.Children.Add(save);
-		Button discard = MakeButton("Discard changes", (object? _, RoutedEventArgs _) =>
+		row.Children.Add(saveAs);
+		Button discard = MakeButton(_confirmDiscard ? "Really discard?" : "Discard changes", (object? _, RoutedEventArgs _) =>
 		{
+			if (!_confirmDiscard)
+			{
+				_confirmDiscard = true;
+				Say("You're about to leave without saving your changes to '" + layer.Name + "'. Press Really discard? to drop them.");
+				Redraw();
+				return;
+			}
+			_confirmDiscard = false;
 			_pending.Clear();
-			Say(_vm.Store.Revert(layer.Id, out string problem) ? ("changes to '" + layer.Name + "' discarded") : (problem ?? "could not discard"));
+			Say(RouteFiles.Discard(_vm.Store, layer));
 		});
 		discard.IsEnabled = unsaved;
 		ToolTip.SetTip(discard, "Goes back to the route as it was last saved.");
 		row.Children.Add(discard);
-		CheckBox auto = Toggle("Save edits automatically", _vm.Store.AutoSave, (bool on) =>
-		{
-			_vm.Store.SetAutoSave(on);
-			if (on)
-			{
-				foreach (RouteLayer pending in _vm.Store.Unsaved)
-				{
-					_vm.Store.Save(pending, out _);
-				}
-			}
-		});
-		ToolTip.SetTip(auto, "On: every change is written to the route file at once. Off: changes show on the HUD straight away, but are only kept when you press Save route; closing My Routes asks first.");
-		row.Children.Add(auto);
 		row.Children.Add(new TextBlock
 		{
-			Text = unsaved ? "Unsaved changes" : "All changes saved",
+			Text = !hasFile ? "Not saved yet - Save route… picks its file" : unsaved ? "Unsaved changes (they show on the game already)" : "All changes saved",
 			Foreground = unsaved ? WarnBrush : DimBrush,
 			VerticalAlignment = VerticalAlignment.Center
 		});
@@ -1522,11 +1553,12 @@ public sealed class RoutesView : UserControl
 		{
 			if (choice == "save")
 			{
-				_vm.Store.Save(layer, out _);
+				var (ok, message) = await RouteFiles.SaveAsync(this, _vm.Store, layer);
+				if (!ok) { Say(message); return false; }
 			}
 			else
 			{
-				_vm.Store.Revert(layer.Id, out _);
+				RouteFiles.Discard(_vm.Store, layer);
 			}
 		}
 		return true;

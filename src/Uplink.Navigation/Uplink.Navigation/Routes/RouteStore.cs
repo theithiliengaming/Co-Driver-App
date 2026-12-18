@@ -18,8 +18,19 @@ public sealed class RouteStore
 
 	private readonly Dictionary<Guid, RouteLayer> _layers = new();
 
-	/// <summary>Each route's file. Named after the route, like an export ("my-daymar-line.route.json").</summary>
+	/// <summary>
+	/// Each route's file, wherever it is on the PC. A route's first Save picks it (Save As); Import links a file where
+	/// it is. Routes in the routes folder are picked up too.
+	/// </summary>
 	private readonly Dictionary<Guid, string> _paths = new();
+
+	/// <summary>Linked files outside the routes folder (kept in routes-settings.json as "files").</summary>
+	private readonly List<string> _links = new();
+
+	/// <summary>Each file's last-written time when read or written, to notice when it changes on disk.</summary>
+	private readonly Dictionary<string, DateTime> _stamps = new(StringComparer.OrdinalIgnoreCase);
+
+	private readonly HashSet<Guid> _missing = new();
 
 	private IReadOnlyList<RouteTarget> _activeTargets = Array.Empty<RouteTarget>();
 
@@ -152,31 +163,39 @@ public sealed class RouteStore
 		{
 			_layers.Clear();
 			_paths.Clear();
-			if (Directory.Exists(Folder))
+			_stamps.Clear();
+			_missing.Clear();
+			_links.Clear();
+			ReadSettings();
+			var files = new List<string>();
+			if (Directory.Exists(Folder)) files.AddRange(Directory.EnumerateFiles(Folder, "*" + RouteFile.Extension));
+			files.AddRange(_links.Where(l => !files.Any(f => SamePath(f, l))));
+			foreach (var file in files)
 			{
-				foreach (var file in Directory.EnumerateFiles(Folder, "*" + RouteFile.Extension))
+				if (!File.Exists(file))
 				{
-					try
+					problems.Add($"{Path.GetFileName(file)}: the file isn't there any more ({file})");
+					continue;
+				}
+				try
+				{
+					var bytes = File.ReadAllBytes(file);
+					if (RouteFile.TryRead(bytes, out var layer, out var problem) && layer != null)
 					{
-						var bytes = File.ReadAllBytes(file);
-						if (RouteFile.TryRead(bytes, out var layer, out var problem) && layer != null)
-						{
-							if (!_layers.TryAdd(layer.Id, layer))
-								problems.Add($"{Path.GetFileName(file)}: a second file for route '{layer.Name}' - left out");
-							else _paths[layer.Id] = file;
-						}
-						else
-						{
-							problems.Add($"{Path.GetFileName(file)}: {problem}");
-						}
+						if (!_layers.TryAdd(layer.Id, layer))
+							problems.Add($"{Path.GetFileName(file)}: a second file for route '{layer.Name}' - left out");
+						else { _paths[layer.Id] = file; _stamps[file] = File.GetLastWriteTimeUtc(file); }
 					}
-					catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+					else
 					{
-						problems.Add($"{Path.GetFileName(file)}: {ex.Message}");
+						problems.Add($"{Path.GetFileName(file)}: {problem}");
 					}
 				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+					problems.Add($"{Path.GetFileName(file)}: {ex.Message}");
+				}
 			}
-			ReadSettings();
 			if (ActiveId is { } id && !_layers.ContainsKey(id)) ActiveId = null;
 			RebuildTargets();
 		}
@@ -184,7 +203,7 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
-	public RouteLayer Create(string name, Guid? forMapId, string forMapName, string container)
+	public RouteLayer Create(string name, Guid? forMapId, string forMapName, string container, bool save = true)
 	{
 		var layer = new RouteLayer
 		{
@@ -193,7 +212,8 @@ public sealed class RouteStore
 			ForMapName = forMapName ?? "",
 			Container = container ?? "",
 		};
-		Save(layer, out _);
+		if (save) Save(layer, out _);
+		else AddUnsaved(layer);
 		return layer;
 	}
 
@@ -345,21 +365,19 @@ public sealed class RouteStore
 		layer.UpdatedUtc = DateTime.UtcNow;
 		try
 		{
-			Directory.CreateDirectory(Folder);
-			// The file is named after the route, exactly as Export names it; a renamed route (or an older file named by
-			// its id) moves to its new name.
+			// Saved to its own file, wherever that is. A route never saved before goes in the routes folder, named like
+			// its export (the app asks where first - see SaveAs). An older file in the routes folder named by its id is
+			// renamed after the route.
 			string path;
-			string? old;
+			string? old = null;
 			lock (_gate)
 			{
-				path = NamedPath(layer);
-				old = _paths.GetValueOrDefault(layer.Id);
+				if (_paths.TryGetValue(layer.Id, out var linked) && !IsLegacyName(linked, layer.Id)) path = linked;
+				else { old = _paths.GetValueOrDefault(layer.Id); path = NamedPath(layer); }
 			}
-			var temp = path + ".tmp";
-			File.WriteAllBytes(temp, RouteFile.Write(layer));
-			File.Move(temp, path, overwrite: true);
-			if (old != null && !string.Equals(Path.GetFullPath(old), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) && File.Exists(old)) File.Delete(old);
-			lock (_gate) _paths[layer.Id] = path;
+			WriteFile(path, layer);
+			if (old != null && !SamePath(old, path) && File.Exists(old)) File.Delete(old);
+			lock (_gate) { _paths[layer.Id] = path; _missing.Remove(layer.Id); }
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
@@ -379,6 +397,204 @@ public sealed class RouteStore
 		return true;
 	}
 
+	/// <summary>
+	/// A route's first save (or Save As): writes it to <paramref name="path"/>, which becomes its file from now on, and
+	/// keeps it in My Routes.
+	/// </summary>
+	public bool SaveAs(RouteLayer layer, string path, out string? problem)
+	{
+		layer.Name = RouteLayer.Trimmed(layer.Name);
+		if (layer.Name.Length == 0) layer.Name = "My route";
+		layer.UpdatedUtc = DateTime.UtcNow;
+		try
+		{
+			path = Path.GetFullPath(path);
+			WriteFile(path, layer);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+		{
+			problem = "could not save the route: " + ex.Message;
+			return false;
+		}
+		bool wasUnsaved;
+		lock (_gate)
+		{
+			_paths[layer.Id] = path;
+			_missing.Remove(layer.Id);
+			if (!InFolder(path) && !_links.Any(l => SamePath(l, path))) _links.Add(path);
+			_layers[layer.Id] = layer;
+			wasUnsaved = _unsaved.Remove(layer.Id);
+			WriteSettings();
+			RebuildTargets();
+		}
+		problem = null;
+		if (wasUnsaved) UnsavedChanged?.Invoke();
+		Changed?.Invoke();
+		return true;
+	}
+
+	/// <summary>
+	/// Import: links a route file where it is (no copy) and keeps it in My Routes; its saves go back to that file. A
+	/// route with the same id is replaced by this file's (<paramref name="replaced"/>).
+	/// </summary>
+	public bool Link(string path, out RouteLayer? layer, out bool replaced, out string? problem)
+	{
+		replaced = false;
+		layer = null;
+		try
+		{
+			path = Path.GetFullPath(path);
+			if (!RouteFile.TryRead(File.ReadAllBytes(path), out layer, out problem) || layer == null) return false;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+		{
+			problem = "could not read the file: " + ex.Message;
+			return false;
+		}
+		lock (_gate)
+		{
+			replaced = _layers.ContainsKey(layer.Id);
+			if (replaced && _paths.TryGetValue(layer.Id, out var was) && !SamePath(was, path)) _links.RemoveAll(l => SamePath(l, was));
+			_layers[layer.Id] = layer;
+			_paths[layer.Id] = path;
+			_stamps[path] = File.GetLastWriteTimeUtc(path);
+			_missing.Remove(layer.Id);
+			_unsaved.Remove(layer.Id);
+			if (!InFolder(path) && !_links.Any(l => SamePath(l, path))) _links.Add(path);
+			WriteSettings();
+			RebuildTargets();
+		}
+		problem = null;
+		UnsavedChanged?.Invoke();
+		Changed?.Invoke();
+		return true;
+	}
+
+	/// <summary>Takes a route off My Routes without touching its file (unsaved edits are dropped).</summary>
+	public void Unlink(Guid id)
+	{
+		lock (_gate)
+		{
+			if (_paths.TryGetValue(id, out var path)) _links.RemoveAll(l => SamePath(l, path));
+			_layers.Remove(id);
+			_paths.Remove(id);
+			_unsaved.Remove(id);
+			_missing.Remove(id);
+			if (ActiveId == id) ActiveId = null;
+			WriteSettings();
+			RebuildTargets();
+		}
+		UnsavedChanged?.Invoke();
+		Changed?.Invoke();
+	}
+
+	/// <summary>Adds a route made in the app; it has no file until its first Save (Save As).</summary>
+	public void AddUnsaved(RouteLayer layer)
+	{
+		lock (_gate)
+		{
+			_layers[layer.Id] = layer;
+			_unsaved.Add(layer.Id);
+			RebuildTargets();
+		}
+		UnsavedChanged?.Invoke();
+		Changed?.Invoke();
+	}
+
+	/// <summary>The route's file is gone (moved or deleted outside the app).</summary>
+	public bool IsMissing(Guid id)
+	{
+		lock (_gate)
+			return _missing.Contains(id);
+	}
+
+	/// <summary>
+	/// Looks at the route files on disk: a file changed by something else is read again (unless the route has unsaved
+	/// edits here), a new file in the routes folder is added, and a file that's gone is marked missing. Returns true
+	/// when anything changed. Cheap enough to call every couple of seconds.
+	/// </summary>
+	public bool CheckFiles()
+	{
+		bool changed = false;
+		var reload = new List<(Guid Id, string Path)>();
+		var fresh = new List<string>();
+		lock (_gate)
+		{
+			foreach (var (id, path) in _paths.ToList())
+			{
+				if (!File.Exists(path))
+				{
+					if (_missing.Add(id)) changed = true;
+					continue;
+				}
+				if (_missing.Remove(id)) changed = true;
+				DateTime at;
+				try { at = File.GetLastWriteTimeUtc(path); }
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+				if (_stamps.TryGetValue(path, out var seen) && at <= seen) continue;
+				_stamps[path] = at;
+				if (!_unsaved.Contains(id)) reload.Add((id, path));
+			}
+			if (Directory.Exists(Folder))
+				foreach (var file in Directory.EnumerateFiles(Folder, "*" + RouteFile.Extension))
+					if (!_paths.Values.Any(p => SamePath(p, file)) && !_stamps.ContainsKey(file)) fresh.Add(file);
+		}
+		foreach (var (id, path) in reload)
+		{
+			try
+			{
+				if (!RouteFile.TryRead(File.ReadAllBytes(path), out var layer, out _) || layer == null || layer.Id != id) continue;
+				lock (_gate) { _layers[id] = layer; RebuildTargets(); }
+				changed = true;
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+		}
+		foreach (var file in fresh)
+		{
+			try
+			{
+				lock (_gate) _stamps[file] = File.GetLastWriteTimeUtc(file);
+				if (!RouteFile.TryRead(File.ReadAllBytes(file), out var layer, out _) || layer == null) continue;
+				lock (_gate)
+				{
+					if (_layers.ContainsKey(layer.Id)) continue;
+					_layers[layer.Id] = layer;
+					_paths[layer.Id] = file;
+				}
+				changed = true;
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+		}
+		if (changed) Changed?.Invoke();
+		return changed;
+	}
+
+	private void WriteFile(string path, RouteLayer layer)
+	{
+		var dir = Path.GetDirectoryName(path);
+		if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+		var temp = path + ".tmp";
+		File.WriteAllBytes(temp, RouteFile.Write(layer));
+		File.Move(temp, path, overwrite: true);
+		lock (_gate) _stamps[path] = File.GetLastWriteTimeUtc(path);
+	}
+
+	private static bool SamePath(string a, string b)
+	{
+		try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+		catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+	}
+
+	private bool InFolder(string path)
+	{
+		try { return SamePath(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "", Folder); }
+		catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+	}
+
+	/// <summary>An older file in the routes folder named by the route's id (renamed after the route on its next save).</summary>
+	private bool IsLegacyName(string path, Guid id) =>
+		InFolder(path) && string.Equals(Path.GetFileName(path), id.ToString("N") + RouteFile.Extension, StringComparison.OrdinalIgnoreCase);
+
 	public bool Delete(Guid id, out string? problem)
 	{
 		try
@@ -393,9 +609,11 @@ public sealed class RouteStore
 		}
 		lock (_gate)
 		{
+			if (_paths.TryGetValue(id, out var gone)) _links.RemoveAll(l => SamePath(l, gone));
 			_layers.Remove(id);
 			_paths.Remove(id);
 			_unsaved.Remove(id);
+			_missing.Remove(id);
 			if (ActiveId == id) ActiveId = null;
 			WriteSettings();
 			RebuildTargets();
@@ -640,9 +858,26 @@ public sealed class RouteStore
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
 	}
 
+	/// <summary>
+	/// The route on the game is hidden for now (Ctrl+Shift+F8) - kept in routes-settings.json, never in the route's own
+	/// file, so hiding it doesn't count as an edit.
+	/// </summary>
+	public bool OverlayHidden { get; private set; }
+
+	public void SetOverlayHidden(bool hidden)
+	{
+		lock (_gate)
+		{
+			OverlayHidden = hidden;
+			WriteSettings();
+			RebuildTargets();
+		}
+		Changed?.Invoke();
+	}
+
 	private void RebuildTargets()
 	{
-		var active = ActiveId is { } id ? _layers.GetValueOrDefault(id) : null;
+		var active = !OverlayHidden && ActiveId is { } id ? _layers.GetValueOrDefault(id) : null;
 		_activeTargets = active == null ? Array.Empty<RouteTarget>() : RouteTargets.From(active);
 	}
 
@@ -655,7 +890,11 @@ public sealed class RouteStore
 			using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
 			var root = doc.RootElement;
 			ActiveId = root.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.String && Guid.TryParse(a.GetString(), out var g) ? g : null;
+			if (root.TryGetProperty("files", out var fl) && fl.ValueKind == JsonValueKind.Array)
+				foreach (var fe in fl.EnumerateArray())
+					if (fe.ValueKind == JsonValueKind.String && fe.GetString() is { Length: > 0 } lp && !_links.Any(l => SamePath(l, lp))) _links.Add(lp);
 			MarkIntoActive = !root.TryGetProperty("markIntoActive", out var m) || m.ValueKind != JsonValueKind.False;
+			OverlayHidden = root.TryGetProperty("overlayHidden", out var oh) && oh.ValueKind == JsonValueKind.True;
 			CopyLastStyle = !root.TryGetProperty("copyLastStyle", out var cl) || cl.ValueKind != JsonValueKind.False;
 			if (root.TryGetProperty("focus", out var f) && f.ValueKind == JsonValueKind.String && Enum.TryParse<RouteFocus>(f.GetString(), ignoreCase: true, out var focus))
 				Focus = focus;
@@ -752,7 +991,11 @@ public sealed class RouteStore
 				w.WriteStartObject();
 				if (ActiveId is { } id) w.WriteString("active", id.ToString());
 				else w.WriteNull("active");
+				w.WriteStartArray("files");
+				foreach (var l in _links) w.WriteStringValue(l);
+				w.WriteEndArray();
 				w.WriteBoolean("markIntoActive", MarkIntoActive);
+				w.WriteBoolean("overlayHidden", OverlayHidden);
 				w.WriteBoolean("copyLastStyle", CopyLastStyle);
 				w.WriteString("focus", Focus.ToString());
 				w.WriteNumber("focusKm", FocusKm);
