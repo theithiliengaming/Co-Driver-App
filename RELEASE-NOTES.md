@@ -7,25 +7,19 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
-## v1.1.2
+## v1.1.3
 
-### Race against a saved run (Practice)
-- Every practice race is recorded. **Save run** keeps it (in `runs/ghosts`, a file you can share).
-- **Race against:** pick a saved run (or **Load file…**). Its **^** marker drives along with your clock on the game and
-  the Nav Map, the route bar's **Position** shows P1 or P2 with the gap, and each checkpoint you both pass is paired
-  (^ saved time, your time, ±) on the Practice tab and the race panel. Checkpoints are your route's waypoints.
-- The **race panel** shows your practice clock in Practice too.
+Co-Pilot gets its own flight practice and Flight HUD; routes move to files you choose with manual saving and a Route Map that can drive navigation; a monitor size and edge buffer for panels; and fixes for party markers, gears and borderless mode.
 
 ### Party and Lobby
+
 - **Team markers:** in a team event your teammates show on the overlay and the Nav Map like party members (their
   role under the name), even when they aren't in your party. Not in transponder events. Needs the new server.
 - **Marker height** (Teams & Party, under Party markers on): moves every party marker up or down on your screen, -10 to
   +10 m, if they sit a little low or high.
-- **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
-- **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
-- Picking a colour no longer loses the name you typed.
 
 ### Routes
+
 - **Route files live where you choose:** a new route has no file until its first **Save route…**, which opens Save As
   so you pick the folder and name. After that, **Save route** overwrites that same file, wherever it is (**Save as…**
   moves it to a new file). **Import** adds a route file where it is (no copy), and saves go back to it.
@@ -47,17 +41,113 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - While editing: drag a point to move it, click one to edit it, **+ Point** then click the map to drop one (it
     waits for **Confirm**), **📍 Mark my location**. A plain click on the map never adds a point.
   - Not editing: click a route to highlight the whole string and see its points.
-- **Route overlay moved to Panels / HUD:** which route is on the game (follow the route open in the editor, one from
-  My Routes, or none), **↻ Refresh on game**, Restart from point 1, Compare with, marker brightness and short labels
-  are now in **Panels / HUD ▸ Route overlay** (and in the ⚙ of the overlay, route bar and Nav Map). The Routes page
-  shows what's on the game with a button there.
+- **Route overlay moved to Panels / HUD:** where the route on the game comes from, **↻ Refresh on game**, Restart
+  from point 1, Compare with, marker brightness and short labels are now in **Panels / HUD ▸ Route overlay** (and in
+  the ⚙ of the overlay, route bar and Nav Map). The Routes page shows what's on the game with a button there.
 - **My Routes is where routes come in and go out:** Import…, Export… and Export points… are all under My Routes.
-- **Route files are named like their export:** each route is kept in your routes folder as `my-route-name.route.json`,
-  the same name and layout Export uses (older files named by an id are renamed the next time the route is saved; a
-  renamed route renames its file).
-- **Save route** (with Discard changes and the auto-save switch) is now under **Route tools**.
-- **Route Map:** each layer has **💾 Save** and **↻ Refresh** - editing on the map changes the route in My Routes, so
-  you can save it there and put the latest on the game.
+- **Save route, Save as… and Discard changes** are under **Route tools**. A route file is laid out exactly as Export
+  makes it; older files in the routes folder named by an id are renamed after the route the next time it's saved.
+
+### Panels
+
+- **Monitor & screen area (Panels / HUD):**
+  - **Monitor size** from a standard list, ultrawides and super-ultrawides included (2560 × 1080 up to 7680 × 2160),
+    or Automatic (the game's window). It sets the screen panels live on and scales the debug-text box with it.
+  - **Edge buffer:** a band inboard of the screen's edge where no panel goes. Panels anchored bottom left, bottom right
+    and so on measure their padding from its inner edge, and out-of-view party and team markers ride in it.
+  - **Keep party and team markers in focus:** out-of-view (and outside-the-box) markers ride the edge of a box in the
+    middle of the screen instead (its width and height are settings).
+  - A small picture shows it all: the buffer (yellow), where panels may go (green), the debug text (red) and the focus
+    box (white). Configure Screen Overlay keeps panels inside the green area, off the debug text, and draws the same
+    zones. Before the debug text has been found, its usual top-right corner is kept clear.
+- **Heading tape follows the camera:** it now turns the moment you do, like the overlay markers (it used to wait for
+  you to travel a few metres in the new direction), and glides between readings instead of jumping. Turn **Follow the
+  camera** off to go back to the direction of travel.
+- **The Nav Map's ⚙ has the Route overlay settings,** so you can change what it shows right from the game.
+- **Nav to any route:** Nav to lists the points of your other routes on the same moon or planet too, under each
+  route's name.
+- **The Nav to bar keeps a set width** (centred over the Nav Map), and is narrower only when the Nav Map is.
+- **Panels off your screen?** **Bring all panels inside** (Panels / HUD, and in Configure Screen Overlay) moves any
+  panel that's off the edge or in the edge buffer back in, keeping its size.
+
+### Route Map (new: Maps ▸ Route Map)
+
+- Each point's name shows beside its icon (the **Names** button turns them off). Other layers' names show in grey
+  once you zoom in.
+
+### Co-Driver and Co-Pilot
+
+- **Fly a course on the clock (Race ▸ Practice ▸ Flight course practice):** pick a flight course and **Arm** it. The
+  clock starts when you fly through the start gate and stops at the finish; gates count only in order, laps too. Each
+  gate shows your split against your best run on that course (kept on your PC), with lap times and any time spent
+  above a ceiling or below a floor. **Restart** (or a key you set) goes again; after a finish it re-arms by itself.
+- **Flight HUD on the game (Panels / HUD ▸ Flight HUD):** the clock, lap and gate, the next gate's distance, how far
+  above or below you it is and which way to turn, your split at each gate, altitude and heading, and **TOO HIGH /
+  TOO LOW** in red when you're past a ceiling or floor (amber within 50 m). Right-click it to restart. Events can hide
+  it like any other panel (transponder events do by default).
+- **Co-Pilot puts flight first:** in Co-Pilot, Race ▸ Practice opens with flight course practice and Panels / HUD
+  with the Flight HUD. The first time you switch to Co-Pilot, the Flight HUD and heading tape are turned on.
+
+### Flight courses (new: Maps ▸ Flight Course, first part)
+
+- **Save, Save a copy, Export…, Import…** under the course picker. Every change is still saved as you make it; Save
+  says where the file is, Save a copy starts a new course from this one, and Export / Import share courses as
+  `.flight.json` files.
+
+### Rally Cards
+
+- **Wheel shortcuts for icons:** with an icon picked, over the card **Ctrl + wheel** sizes it before you place it (or
+  sizes the selected icon) and **Shift + wheel** steps through the icons in the order they're listed. Small / Medium
+  / Large are still there.
+- **Smoother pen:** lines are drawn as curves and evened out when you let go (**Smoothing**: Off, Some, Lots), and can
+  be **solid, dashed or dotted** (LINE). The line type also changes a selected line.
+
+### Updates
+
+- **At start-up Co-Driver / Co-Pilot first asks your server whether there's a newer version.** If there is, a window
+  says so - "A new version is available! Please download the latest version; not downloading may leave it
+  incompatible with the server's configuration" - with a link to the release notes and a **Download** button (it
+  downloads, checks, swaps the files and restarts, keeping your settings and routes). **Not now** keeps this version.
+
+### Fixes
+
+- **No party or team marker for someone on foot** outside a ship or hab: the debug text has no local line there, so
+  nothing was sent. Co-Driver now works their position out from the global one and sends that.
+- **Panels falling behind the game in borderless mode** (the Nav Map seeming to vanish): Star Citizen's window can
+  come in front of always-on-top windows when it gets focus. While the game is in front, Co-Driver now puts its
+  panels back on top straight away, then about once a second.
+- **Trip meter counted while standing still** on a moon: when the debug text's local line was missed for a reading,
+  Co-Driver worked the position out from the global one, which can sit some metres away and drift slowly as the moon
+  turns, and each switch between the two added distance. Switching no longer counts, and slow drift on worked-out
+  positions is ignored.
+- **Party markers missing for some members:** a member whose PC clock ran a few seconds slow was treated as "no recent
+  position" by the server and the other apps, so nobody saw them. Freshness now goes by when a position arrives, not
+  the time on the sender's PC. **Needs the server upgraded too.**
+- **Panel gears (⚙) stayed on while playing** when Star Citizen had another of its own windows in front; any game
+  window now counts as playing. Each gear now sits on its panel's real top-right corner.
+
+### Updating
+- **Server first:** upgrade it with the Uplink-kit.zip attached to this release (`sudo bash Uplink-kit/deploy/install.sh`).
+  The party-marker and team-marker fixes need the new server. No new settings in `/etc/uplink-core.env`.
+- **Then the apps:** Settings ▸ Updates ▸ Update now. Settings, routes, runs, decks and saved keys are kept. From this
+  version on, the app asks at start-up when a newer one is on the server.
+- **Routes:** your existing routes stay in My Routes. From now on edits are saved only when you press Save route.
+
+## v1.1.2
+
+### Race against a saved run (Practice)
+- Every practice race is recorded. **Save run** keeps it (in `runs/ghosts`, a file you can share).
+- **Race against:** pick a saved run (or **Load file…**). Its **^** marker drives along with your clock on the game and
+  the Nav Map, the route bar's **Position** shows P1 or P2 with the gap, and each checkpoint you both pass is paired
+  (^ saved time, your time, ±) on the Practice tab and the race panel. Checkpoints are your route's waypoints.
+- The **race panel** shows your practice clock in Practice too.
+
+### Party and Lobby
+- **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
+- **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
+- Picking a colour no longer loses the name you typed.
+
+### Routes
 - **Add their spot:** add where a party member is right now to your route (Add points).
 - **Refresh on game** (Route tools): shows your latest edits on the game straight away.
 - **Merge…** (Route tools): makes a new route from this one and others you tick, in order, with names, notes, icons
@@ -78,27 +168,6 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   moved into **Route tools** (My Routes keeps Import).
 
 ### Panels
-- **Monitor & screen area (Panels / HUD):**
-  - **Monitor size** from a standard list, ultrawides and super-ultrawides included (2560 × 1080 up to 7680 × 2160),
-    or Automatic (the game's window). It sets the screen panels live on and scales the debug-text box with it.
-  - **Edge buffer:** a band inboard of the screen's edge where no panel goes. Panels anchored bottom left, bottom right
-    and so on measure their padding from its inner edge, and out-of-view party and team markers ride in it.
-  - **Keep party and team markers in focus:** out-of-view (and outside-the-box) markers ride the edge of a box in the
-    middle of the screen instead (its width and height are settings).
-  - A small picture shows it all: the buffer (yellow), where panels may go (green), the debug text (red) and the focus
-    box (white). Configure Screen Overlay keeps panels inside the green area, off the debug text, and draws the same
-    zones. Before the debug text has been found, its usual top-right corner is kept clear.
-- **Heading tape follows the camera:** it now turns the moment you do, like the overlay markers (it used to wait for
-  you to travel a few metres in the new direction), and glides between readings instead of jumping. Turn **Follow the
-  camera** off to go back to the direction of travel.
-- **Pick the route from the Nav Map's ⚙:** Panels / HUD ▸ ROUTE ON THE GAME chooses the route the Nav Map, overlay and
-  route bar show (the same choice as Routes ▸ While driving). Route Map layers are for looking and comparing.
-- **Nav to any route:** Nav to lists the points of your other routes on the same moon or planet too, under each
-  route's name.
-- **The Nav to bar keeps a set width** (centred over the Nav Map), and is narrower only when the Nav Map is.
-- **Panels off your screen?** **Bring all panels onto my screen** (Panels / HUD) moves any panel that's off the edge
-  back on. In Configure Screen Overlay you can also pick the **screen size** to lay out on while Star Citizen isn't
-  running (your main display, or a common size like 2560 × 1440), and bring everything back on there.
 - **Rally Cards: see the next card.** The next card in the deck shows small over a corner of the current one (lower
   left by default). Turn it off, size it and pick the corner in Panels / HUD ▸ Rally Cards.
 - The route bar's **Position**, **Notes** and **Turn card** are in the Panels / HUD list, each with its own switch, in
@@ -174,28 +243,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **One layer system everywhere:** Panels / HUD ▸ Nav Map ▸ **Underlay** draws the Route Map's layers (or any one
   route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
-- Each point's name shows beside its icon (the **Names** button turns them off). Other layers' names show in grey
-  once you zoom in.
 
 ### Co-Driver and Co-Pilot
 - One app, two faces: the switch next to the name at the top flips between **Co-Driver** (ground racing) and
   **Co-Pilot** (ship racing). Both use the same position reading, routes, server, party and panels; Co-Pilot opens
   Maps on Flight Course. Your choice is remembered.
-- **Fly a course on the clock (Race ▸ Practice ▸ Flight course practice):** pick a flight course and **Arm** it. The
-  clock starts when you fly through the start gate and stops at the finish; gates count only in order, laps too. Each
-  gate shows your split against your best run on that course (kept on your PC), with lap times and any time spent
-  above a ceiling or below a floor. **Restart** (or a key you set) goes again; after a finish it re-arms by itself.
-- **Flight HUD on the game (Panels / HUD ▸ Flight HUD):** the clock, lap and gate, the next gate's distance, how far
-  above or below you it is and which way to turn, your split at each gate, altitude and heading, and **TOO HIGH /
-  TOO LOW** in red when you're past a ceiling or floor (amber within 50 m). Right-click it to restart. Events can hide
-  it like any other panel (transponder events do by default).
-- **Co-Pilot puts flight first:** in Co-Pilot, Race ▸ Practice opens with flight course practice and Panels / HUD
-  with the Flight HUD. The first time you switch to Co-Pilot, the Flight HUD and heading tape are turned on.
 
 ### Flight courses (new: Maps ▸ Flight Course, first part)
-- **Save, Save a copy, Export…, Import…** under the course picker. Every change is still saved as you make it; Save
-  says where the file is, Save a copy starts a new course from this one, and Export / Import share courses as
-  `.flight.json` files.
 - Build a 3D course for ship races and see it in a 3D view: drag to turn it, right-drag to move it, wheel to zoom,
   click a gate to select it.
 - **Gates:** spheres (count anywhere through them) and planes (upright rectangles facing a heading; either side or
@@ -220,11 +274,6 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   once), **Race it in Practice**, or delete. Practice's **Import run…** puts files here too.
 
 ### Rally Cards
-- **Wheel shortcuts for icons:** with an icon picked, over the card **Ctrl + wheel** sizes it before you place it (or
-  sizes the selected icon) and **Shift + wheel** steps through the icons in the order they're listed. Small / Medium
-  / Large are still there.
-- **Smoother pen:** lines are drawn as curves and evened out when you let go (**Smoothing**: Off, Some, Lots), and can
-  be **solid, dashed or dotted** (LINE). The line type also changes a selected line.
 - **Drag a card** in the strip to reorder the deck.
 - **Save deck** and **Show on game** in the deck bar: pick any of your decks, edit, save, and put it on the game.
 - **Route marker icons** can go on cards too, so a card matches what you see on the route.
@@ -241,27 +290,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   it. The map (Maps) and mode (Race tabs) are picked where they live, so they're gone from here. Account keeps the server
   login.
 
-### Updates
-- **At start-up Co-Driver / Co-Pilot first asks your server whether there's a newer version.** If there is, a window
-  says so - "A new version is available! Please download the latest version; not downloading may leave it
-  incompatible with the server's configuration" - with a link to the release notes and a **Download** button (it
-  downloads, checks, swaps the files and restarts, keeping your settings and routes). **Not now** keeps this version.
-
 ### Fixes
-- **No party or team marker for someone on foot** outside a ship or hab: the debug text has no local line there, so
-  nothing was sent. Co-Driver now works their position out from the global one and sends that.
-- **Panels falling behind the game in borderless mode** (the Nav Map seeming to vanish): Star Citizen's window can
-  come in front of always-on-top windows when it gets focus. While the game is in front, Co-Driver now puts its
-  panels back on top straight away, then about once a second.
-- **Trip meter counted while standing still** on a moon: when the debug text's local line was missed for a reading,
-  Co-Driver worked the position out from the global one, which can sit some metres away and drift slowly as the moon
-  turns, and each switch between the two added distance. Switching no longer counts, and slow drift on worked-out
-  positions is ignored.
-- **Party markers missing for some members:** a member whose PC clock ran a few seconds slow was treated as "no recent
-  position" by the server and the other apps, so nobody saw them. Freshness now goes by when a position arrives, not
-  the time on the sender's PC. **Needs the server upgraded too.**
-- **Panel gears (⚙) stayed on while playing** when Star Citizen had another of its own windows in front; any game
-  window now counts as playing. Each gear now sits on its panel's real top-right corner.
 - **Routes page:** clicking a different route in the list no longer closes Co-Driver.
 - **Crash log:** if something goes wrong in a window, Co-Driver writes it to `crash.log` beside the app and keeps running
   where it can. Send that file with Settings ▸ Support (or in Discord) so it can be fixed.
