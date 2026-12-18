@@ -196,6 +196,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   login.
 
 ### Fixes
+- **Panels falling behind the game in borderless mode** (the Nav Map seeming to vanish): Star Citizen's window can
+  come in front of always-on-top windows when it gets focus. While the game is in front, Co-Driver now puts its
+  panels back on top straight away, then about once a second.
 - **Trip meter counted while standing still** on a moon: when the debug text's local line was missed for a reading,
   Co-Driver worked the position out from the global one, which can sit some metres away and drift slowly as the moon
   turns, and each switch between the two added distance. Switching no longer counts, and slow drift on worked-out
