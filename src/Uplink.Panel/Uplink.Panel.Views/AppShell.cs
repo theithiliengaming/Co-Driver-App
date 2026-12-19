@@ -355,8 +355,10 @@ public sealed class AppShell : UserControl
 		_serverText.Text = connected ? "Server · connected" : core.IsRejected ? "Server · login refused" : core.LinkConnecting ? "Server · connecting…" : wanted ? "Server · not connected" : "Server · offline";
 		string game = _shell.Control.GameStatus;
 		int cut = game.IndexOf(" - ", StringComparison.Ordinal);
-		_gameText.Text = "Game · " + (cut > 0 ? game[..cut] : game);
-		ToolTip.SetTip(_gameText, game);
+		// The game's own telemetry, when connected (Settings ▸ Telemetry): in menus, loading, in game, paused.
+		string? word = Uplink.Telemetry.TelemetryText.GameWord(_shell.Telemetry.Latest, DateTime.UtcNow);
+		_gameText.Text = "Game · " + (cut > 0 ? game[..cut] : game) + (word != null ? " · " + word : "");
+		ToolTip.SetTip(_gameText, game + (word != null ? "\nGame telemetry: " + word : ""));
 		_gameDot.Fill = _shell.Control.GameStatusBrush;
 		_status.Text = _shell.Control.StatusLine;
 		ToolTip.SetTip(_status, _shell.Control.StatusFull);
@@ -1015,11 +1017,12 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
 		Control gameCheck = GameCheckPanel();
+		Control telemetry = new TelemetryPanel(_shell.Telemetry);
 		Control routes = RoutesSettingsPanel();
 		Control myFiles = MyFilesPanel();
 		ContentControl host = new ContentControl();
@@ -1027,7 +1030,8 @@ public sealed class AppShell : UserControl
 		List<Border> rows = new List<Border>();
 		void Pick(int i)
 		{
-			if (i == 0) host.Content = server;
+			if (groups[i].Name == "Telemetry") host.Content = telemetry;
+			else if (groups[i].Name == "Server") host.Content = server;
 			else if (groups[i].Name == "Game check") host.Content = gameCheck;
 			else if (groups[i].Name == "Routes") host.Content = routes;
 			else if (groups[i].Name == "My files") host.Content = myFiles;
@@ -1056,7 +1060,7 @@ public sealed class AppShell : UserControl
 		g.Children.Add(new Border { Padding = new Thickness(12.0, 4.0, 0.0, 0.0), Child = list });
 		Grid.SetColumn(host, 1);
 		g.Children.Add(host);
-		Pick(1);
+		Pick(Array.FindIndex(groups, x => x.Name == "Game check"));
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
 	}

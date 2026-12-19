@@ -535,7 +535,7 @@ public class MainWindow : Window
 				_headingTape.Closed += (object? _, EventArgs _) => _headingTape = null;
 			}
 			if (!_headingTape.IsVisible) _headingTape.Show();
-			_headingTape.SetHeading(shell.Nav.TapeHeadingDeg(HeadingTapeSettings.Current.FollowCamera));
+			_headingTape.SetHeading(shell.TapeHeading());
 			_headingTape.SetMarkers(TapeMarks(shell));
 		}
 		else if (_headingTape is { IsVisible: true }) _headingTape.Hide();

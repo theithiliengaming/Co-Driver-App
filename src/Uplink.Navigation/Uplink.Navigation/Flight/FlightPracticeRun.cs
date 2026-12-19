@@ -56,7 +56,17 @@ public sealed class FlightPracticeRun
 	/// <summary>Why the last reading couldn't be used (wrong moon or planet, no position), or null.</summary>
 	public string? Waiting { get; private set; }
 	public Vec3? Here { get; private set; }
+	/// <summary>Why this run no longer counts ("you died", from the game's telemetry), or null. A broken run isn't kept as a best.</summary>
+	public string? Broken { get; private set; }
 	public event Action? Changed;
+
+	/// <summary>Marks the run in progress as not counting (it still runs to the finish, so you see the time).</summary>
+	public void Break(string why)
+	{
+		if (State != FlightRunState.Running || Broken != null) return;
+		Broken = why;
+		Changed?.Invoke();
+	}
 
 	public void Arm(FlightCourse course, FlightBest? best)
 	{
@@ -66,6 +76,7 @@ public sealed class FlightPracticeRun
 		FinishMs = null;
 		NewBest = false;
 		Waiting = null;
+		Broken = null;
 		State = FlightRunState.Armed;
 		Changed?.Invoke();
 	}
@@ -84,6 +95,7 @@ public sealed class FlightPracticeRun
 		Progress = null;
 		Best = null;
 		Waiting = null;
+		Broken = null;
 		Changed?.Invoke();
 	}
 
@@ -114,7 +126,7 @@ public sealed class FlightPracticeRun
 		{
 			Progress.End(utc);
 			FinishMs = Progress.Passes[^1].Ms;
-			NewBest = Best == null || FinishMs < Best.TotalMs;
+			NewBest = Broken == null && (Best == null || FinishMs < Best.TotalMs);
 			State = FlightRunState.Finished;
 		}
 		if (Progress.Passes.Count != before) Changed?.Invoke();
@@ -170,7 +182,7 @@ public sealed class FlightPracticeRun
 	/// <summary>The finished run as a best (to keep when it's faster).</summary>
 	public FlightBest? AsBest()
 	{
-		if (State != FlightRunState.Finished || Progress == null || FinishMs is not long total) return null;
+		if (State != FlightRunState.Finished || Broken != null || Progress == null || FinishMs is not long total) return null;
 		var laps = Progress.LapTimes();
 		var splits = new List<long>(Progress.Sequence.Count);
 		foreach (FlightPassLog p in Progress.Passes)
