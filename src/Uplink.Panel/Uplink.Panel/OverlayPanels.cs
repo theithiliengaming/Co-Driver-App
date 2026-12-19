@@ -467,6 +467,20 @@ public static class OverlayPanels
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
 				: (shell.Core.EventDesk?.Teams.Count ?? 0) == 0 ? "You're not in a team - make or join one under Teams & Party" : null));
 
+		// The telemetry panels (Telemetry tab ▸ Dashboard): the player's own game telemetry, from this PC.
+		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
+		{
+			string tid = info.Id;
+			list.Add(GroupPanel(shell, tid, "Telemetry · " + info.Name, info.What,
+				() => TelemetryPanelsSettings.Current.Place(tid), p => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithPlace(tid, p)), game,
+				() => shell.Telemetry.Status switch
+				{
+					Uplink.Telemetry.TelemetryStatus.Off => "Game telemetry is off - switch it on in the Telemetry tab ▸ Connection",
+					Uplink.Telemetry.TelemetryStatus.Connected or Uplink.Telemetry.TelemetryStatus.Sample => null,
+					_ => shell.Telemetry.StatusText
+				}));
+		}
+
 		// An event in force can switch panels off.
 		foreach (OverlayPanel p in list)
 		{

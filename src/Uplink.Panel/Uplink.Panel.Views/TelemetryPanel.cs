@@ -47,14 +47,20 @@ public sealed class TelemetryPanel : UserControl
 	private DateTime _lastRateAt = DateTime.UtcNow;
 	private double _rate;
 
-	public TelemetryPanel(GameTelemetryHub hub)
+	private readonly bool _live, _eventsShown, _fieldsShown;
+
+	/// <summary>Settings ▸ Telemetry shows the connection (and a way to the Telemetry tab); the tab's Raw data shows the fields.</summary>
+	public TelemetryPanel(GameTelemetryHub hub, bool connection = true, bool live = false, bool events = false, bool fields = false, Action? openTab = null)
 	{
 		_hub = hub;
+		_live = live;
+		_eventsShown = events;
+		_fieldsShown = fields;
 		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 16.0), MaxWidth = 980.0, HorizontalAlignment = HorizontalAlignment.Left };
-		body.Children.Add(ConnectCard());
-		body.Children.Add(DashboardCard());
-		body.Children.Add(EventsCard());
-		body.Children.Add(FieldsCard());
+		if (connection) body.Children.Add(ConnectCard(openTab));
+		if (live) body.Children.Add(DashboardCard());
+		if (events) body.Children.Add(EventsCard());
+		if (fields) body.Children.Add(FieldsCard());
 		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 		_tick.Tick += (object? _, EventArgs _) => Refresh();
 		Action status = () => Dispatcher.UIThread.Post(ShowStatus);
@@ -64,7 +70,7 @@ public sealed class TelemetryPanel : UserControl
 
 	// ───────────────────────── connection ─────────────────────────
 
-	private Control ConnectCard()
+	private Control ConnectCard(Action? openTab)
 	{
 		GameTelemetrySettings s = GameTelemetrySettings.Current;
 		CheckBox on = new CheckBox { Content = "Read the game's telemetry", IsChecked = s.On, FontWeight = FontWeight.SemiBold };
@@ -97,6 +103,11 @@ public sealed class TelemetryPanel : UserControl
 			_hub.Reconnect();
 			Say("Saved. The passphrase is kept encrypted for your Windows user and never leaves this PC.", bad: false);
 		};
+		Button sample = new Button { Content = "Show a sample" };
+		ToolTip.SetTip(sample, "Fill the telemetry panels with a made-up frame, to see what they look like without the game. Reconnect goes back to the game.");
+		sample.Click += (object? _, RoutedEventArgs _) => { _hub.ShowSample(); Say("Showing a made-up sample. Reconnect to read the game again.", bad: false); };
+		Button tab = new Button { Content = "Open the Telemetry tab", IsVisible = openTab != null };
+		tab.Click += (object? _, RoutedEventArgs _) => openTab?.Invoke();
 		Button retry = new Button { Content = "↻ Reconnect" };
 		ToolTip.SetTip(retry, "Try again now - after the game refused the passphrase, or after you started the game");
 		retry.Click += (object? _, RoutedEventArgs _) => { _hub.Reconnect(); Say("Connecting again…", bad: false); };
@@ -119,6 +130,7 @@ public sealed class TelemetryPanel : UserControl
 				_detail,
 				Row("Passphrase", pass, show),
 				Row("Address", address, save, retry),
+				Row("", sample, tab),
 				_said,
 				new TextBlock { Text = "SWITCH IT ON IN THE GAME", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
 				Note("1. Options ▸ Comms, FOIP, VR & Head Tracking, scroll to the end. 2. Local Services Access: Local Only. 3. Game Telemetry: Yes (leave Game Telemetry Actions off - Co-Driver doesn't use them). 4. Click Game Telemetry Passphrase to copy it, paste it above, and Save and connect. Or put server.game.telemetry.enabled = 1 and server.game.telemetry.passphrase = your-own-passphrase in StarCitizen\\LIVE\\user.cfg. Regenerate in the game cuts Co-Driver off until you paste the new one."),
@@ -232,6 +244,9 @@ public sealed class TelemetryPanel : UserControl
 			_lastFrames = frames;
 			_lastRateAt = now;
 		}
+		if (_eventsShown) ShowEvents();
+		if (_fieldsShown) ShowFields();
+		if (!_live) return;
 		TelemetryVehicle? v = s?.Vehicle;
 		Set("state", s == null ? "-" : TelemetryText.GameWord(s, now)?.ToUpperInvariant() ?? "-");
 		Set("player", s?.PlayerName);
@@ -255,8 +270,6 @@ public sealed class TelemetryPanel : UserControl
 		Set("mode", string.IsNullOrEmpty(s?.GameMode) ? null : s!.GameMode);
 		Set("rate", s == null ? null : $"{_rate:0}/s · #{s.Sequence}");
 		Set("clock", s == null || s.GameTimeUnixMs <= 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(s.GameTimeUnixMs).UtcDateTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + " UTC");
-		ShowEvents();
-		ShowFields();
 	}
 
 	private void Set(string key, string? text)

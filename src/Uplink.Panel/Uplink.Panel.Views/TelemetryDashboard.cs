@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Uplink.Telemetry;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>
+/// Telemetry tab ▸ Dashboard: the telemetry panels in the app (handy on a second screen), and a list to choose which
+/// show here and which show on the game as HUD panels.
+/// </summary>
+public sealed class TelemetryDashboard : UserControl
+{
+	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
+	private static readonly IBrush Faint = UiTheme.Brush(0xFF908C80u);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+
+	private readonly GameTelemetryHub _hub;
+	private readonly WrapPanel _panels = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 14, 16) };
+	private readonly List<TelemetryModuleView> _views = new();
+	private readonly Ellipse _dot = new Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
+	private readonly TextBlock _status = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+	private readonly DispatcherTimer _tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+	private readonly StackPanel _chooser = new StackPanel { Spacing = 4 };
+
+	public TelemetryDashboard(GameTelemetryHub hub)
+	{
+		_hub = hub;
+		Button panels = new Button { Content = "Panels ▾" };
+		ToolTip.SetTip(panels, "Choose which telemetry panels show here and which show on the game");
+		panels.Flyout = new Flyout { Content = new ScrollViewer { MaxHeight = 560, Content = _chooser }, Placement = PlacementMode.BottomEdgeAlignedRight };
+		Button sample = new Button { Content = "Show a sample" };
+		ToolTip.SetTip(sample, "Fill the panels with a made-up frame, to see them without the game. Reconnect goes back to the game.");
+		sample.Click += (object? _, RoutedEventArgs _) => _hub.ShowSample();
+		Button retry = new Button { Content = "↻ Reconnect" };
+		retry.Click += (object? _, RoutedEventArgs _) => _hub.Reconnect();
+		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(14, 0, 14, 10) };
+		bar.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _dot, _status } });
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { sample, retry, panels } };
+		Grid.SetColumn(buttons, 2);
+		bar.Children.Add(buttons);
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+		root.Children.Add(bar);
+		ScrollViewer scroll = new ScrollViewer { Content = _panels, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		Grid.SetRow(scroll, 1);
+		root.Children.Add(scroll);
+		Content = root;
+		Build();
+		_tick.Tick += (object? _, EventArgs _) => Refresh();
+		Action changed = () => Dispatcher.UIThread.Post(Build);
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { TelemetryPanelsSettings.Changed += changed; Build(); Refresh(); _tick.Start(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { TelemetryPanelsSettings.Changed -= changed; _tick.Stop(); };
+	}
+
+	private string _built = "";
+
+	/// <summary>The panels shown here, and the chooser (in the app / on the game, for each).</summary>
+	private void Build()
+	{
+		TelemetryPanelsSettings s = TelemetryPanelsSettings.Current;
+		string shape = string.Join(",", TelemetryPanelsSettings.All.Select(p => p.Id + (s.InApp(p.Id) ? "a" : "") + (s.Place(p.Id).Shown ? "g" : "")));
+		if (shape == _built) return;
+		_built = shape;
+
+		_panels.Children.Clear();
+		_views.Clear();
+		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All.Where(p => s.InApp(p.Id)))
+		{
+			TelemetryModuleView v = new TelemetryModuleView(info, onGame: false) { Margin = new Thickness(0, 0, 10, 10), VerticalAlignment = VerticalAlignment.Top };
+			_views.Add(v);
+			_panels.Children.Add(v);
+		}
+		if (_views.Count == 0)
+			_panels.Children.Add(new TextBlock { Text = "No panels shown here - choose some under Panels ▾.", Foreground = Muted });
+
+		_chooser.Children.Clear();
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("170,80,90") };
+		head.Children.Add(new TextBlock { Text = "PANEL", FontSize = 10, Foreground = Muted });
+		TextBlock inApp = new TextBlock { Text = "IN THE APP", FontSize = 10, Foreground = Muted };
+		Grid.SetColumn(inApp, 1);
+		head.Children.Add(inApp);
+		TextBlock onGame = new TextBlock { Text = "ON THE GAME", FontSize = 10, Foreground = Muted };
+		Grid.SetColumn(onGame, 2);
+		head.Children.Add(onGame);
+		_chooser.Children.Add(head);
+		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
+		{
+			string id = info.Id;
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("170,80,90") };
+			TextBlock name = new TextBlock { Text = info.Name, VerticalAlignment = VerticalAlignment.Center };
+			ToolTip.SetTip(name, info.What);
+			row.Children.Add(name);
+			CheckBox app = new CheckBox { IsChecked = s.InApp(id) };
+			app.IsCheckedChanged += (object? _, RoutedEventArgs _) => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithInApp(id, app.IsChecked == true));
+			Grid.SetColumn(app, 1);
+			row.Children.Add(app);
+			CheckBox game = new CheckBox { IsChecked = s.Place(id).Shown };
+			ToolTip.SetTip(game, "Show " + info.Name + " on the game as a HUD panel. Move and size it in Panels / HUD ▸ Configure Screen Overlay, or drag it when the HUD isn't click-through.");
+			game.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+			{
+				TelemetryPanelsSettings cur = TelemetryPanelsSettings.Current;
+				TelemetryPanelsSettings.Set(cur.WithPlace(id, cur.Place(id) with { Shown = game.IsChecked == true }));
+			};
+			Grid.SetColumn(game, 2);
+			row.Children.Add(game);
+			_chooser.Children.Add(row);
+		}
+		_chooser.Children.Add(new TextBlock
+		{
+			Text = "On the game they're HUD panels like the others: move and size them in Panels / HUD ▸ Configure Screen Overlay.",
+			FontSize = 11,
+			Foreground = Muted,
+			TextWrapping = TextWrapping.Wrap,
+			MaxWidth = 340,
+			Margin = new Thickness(0, 6, 0, 0)
+		});
+	}
+
+	private void Refresh()
+	{
+		TelemetryStatus st = _hub.Status;
+		_dot.Fill = st switch
+		{
+			TelemetryStatus.Connected => Good,
+			TelemetryStatus.Sample => Warn,
+			TelemetryStatus.Off => Faint,
+			TelemetryStatus.WrongPassphrase or TelemetryStatus.Error or TelemetryStatus.NoPassphrase => Bad,
+			_ => Warn
+		};
+		_status.Text = st == TelemetryStatus.Off ? "Game telemetry is off - switch it on under Connection" : _hub.StatusText;
+		TelemetryData d = TelemetryData.From(_hub);
+		foreach (TelemetryModuleView v in _views) v.Update(d);
+	}
+}

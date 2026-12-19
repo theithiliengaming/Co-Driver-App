@@ -234,6 +234,9 @@ public class MainWindow : Window
 			case "rallycards": _rallyCards?.Close(); _rallyCards = null; break;
 			case "party": _partyStatus?.Close(); _partyStatus = null; break;
 			case "team": _teamStatus?.Close(); _teamStatus = null; break;
+			default:
+				if (_teleWindows.Remove(id, out Views.TelemetryOverlayWindow? tw)) tw.Close();
+				break;
 		}
 	}
 
@@ -255,10 +258,62 @@ public class MainWindow : Window
 		Seen("rallycards", _rallyCards);
 		Seen("party", _partyStatus);
 		Seen("team", _teamStatus);
+		foreach (var (teleId, teleWindow) in _teleWindows) Seen(teleId, teleWindow);
 	}
 
 	private GroupStatusWindow? _partyStatus;
 	private GroupStatusWindow? _teamStatus;
+	private readonly System.Collections.Generic.Dictionary<string, Views.TelemetryOverlayWindow> _teleWindows = new();
+	private long _teleNext;
+
+	/// <summary>
+	/// Telemetry panels on the game (Telemetry tab ▸ Dashboard, or Panels / HUD): the same panels as in the app. They
+	/// show the player's own telemetry only, from this PC.
+	/// </summary>
+	private void SyncTelemetryPanels(ShellViewModel shell)
+	{
+		TelemetryPanelsSettings settings = TelemetryPanelsSettings.Current;
+		GameWindowState game = shell.GameRect;
+		long now = Environment.TickCount64;
+		bool update = now >= _teleNext;
+		if (update) _teleNext = now + 200;
+		Views.TelemetryData? data = null;
+		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
+		{
+			GroupPanelPlace place = settings.Place(info.Id);
+			bool want = place.Shown && IsVisible && game.Found && shell.Core.PanelBlockedBy(info.Id) == null;
+			_teleWindows.TryGetValue(info.Id, out Views.TelemetryOverlayWindow? w);
+			if (!want)
+			{
+				if (w is { IsVisible: true }) w.Hide();
+				continue;
+			}
+			bool fresh = false;
+			if (w == null)
+			{
+				string id = info.Id;
+				w = new Views.TelemetryOverlayWindow(info);
+				w.Dragged += (x, y) =>
+				{
+					TelemetryPanelsSettings s = TelemetryPanelsSettings.Current;
+					TelemetryPanelsSettings.Set(s.WithPlace(id, s.Place(id) with { PadX = x, PadY = y }));
+				};
+				w.Closed += (object? _, EventArgs _) => _teleWindows.Remove(id);
+				_teleWindows[id] = w;
+				fresh = true;
+			}
+			w.SetClickThrough(shell.CurrentSettings.HudClickThrough);
+			w.SetScale(place.Scale);
+			ScreenBox gArea = PanelScreen.Area(game);
+			w.PlaceIn(place.Anchor, place.PadX, place.PadY, gArea.X, gArea.Y, gArea.W, gArea.H);
+			if (update || fresh)
+			{
+				data ??= Views.TelemetryData.From(shell.Telemetry);
+				w.Module.Update(data);
+			}
+			if (!w.IsVisible) w.Show(this);
+		}
+	}
 
 	/// <summary>Party status and Team status on the game (Panels / HUD, Teams &amp; Party).</summary>
 	private void SyncGroupPanels(ShellViewModel shell)
@@ -432,6 +487,8 @@ public class MainWindow : Window
 		_nextRaise = now + 1000;
 		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _partyStatus, _teamStatus })
 			Uplink.Panel.Interop.Win32Topmost.Raise(w);
+		foreach (Views.TelemetryOverlayWindow w in _teleWindows.Values)
+			if (w.IsVisible) Uplink.Panel.Interop.Win32Topmost.Raise(w);
 	}
 
 	/// <summary>The window a panel is drawn in, when it's open.</summary>
@@ -448,7 +505,7 @@ public class MainWindow : Window
 		"flighthud" => _flightHud,
 		"party" => _partyStatus,
 		"team" => _teamStatus,
-		_ => null
+		_ => _teleWindows.GetValueOrDefault(id)
 	};
 
 	private void SyncGears(ShellViewModel shell)
@@ -591,6 +648,7 @@ public class MainWindow : Window
 			KeepOnTop(sh);
 			if (Screens.Primary is { } primary) PanelScreen.MainDisplay = (primary.Bounds.Width, primary.Bounds.Height);
 			SyncGroupPanels(sh);
+			SyncTelemetryPanels(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
 			if (hudBlocked != _wasTransponder)
@@ -1015,6 +1073,7 @@ public class MainWindow : Window
 		_rallyCards?.Close();
 		_partyStatus?.Close();
 		_teamStatus?.Close();
+		foreach (Views.TelemetryOverlayWindow w in _teleWindows.Values.ToList()) w.Close();
 		Shell?.Dispose();
 	}
 
