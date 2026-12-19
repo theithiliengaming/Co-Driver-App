@@ -1134,6 +1134,18 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 	fpRun2.Arm(fpCourse, fpBest);
 	FlyPractice(fpRun2, 19000, 4, out _);
 	Check(fpRun2.State == Uplink.Navigation.Flight.FlightRunState.Running && fpRun2.LastDeltaMs() is long fpD && fpD < -2700 && fpD > -3100, $"racing your best: each gate shows the gap (about -3 s at gate 4: {fpRun2.LastDeltaMs()})");
+	// A run broken by the game's telemetry (you died, left the seat): it runs to the finish but isn't a best.
+	var fpBroken = new Uplink.Navigation.Flight.FlightPracticeRun();
+	fpBroken.Arm(fpCourse, fpBest);
+	fpBroken.Break("not running yet");
+	Check(fpBroken.Broken == null, "breaking an armed run that hasn't started does nothing");
+	FlyPractice(fpBroken, 10000, 3, out _);
+	fpBroken.Break("you died");
+	var fpBrokenBest = FlyPractice(fpBroken, 10000, int.MaxValue, out _);
+	Check(fpBroken.Broken == "you died" && fpBrokenBest == null && !fpBroken.NewBest, "a broken run (you died) isn't kept as a best, even when faster");
+	fpBroken.Restart(fpBest);
+	Check(fpBroken.Broken == null, "restarting clears the break");
+	Check(Uplink.Telemetry.TelemetryText.BreaksRun(Uplink.Telemetry.TelemetryEventKind.LeaveSeat) == "you left the seat" && Uplink.Telemetry.TelemetryText.GameWord(null, fpT) == null, "telemetry words");
 	Check(Uplink.Navigation.Flight.FlightPracticeRun.Delta(-3000) == "-3.0" && Uplink.Navigation.Flight.FlightPracticeRun.Delta(1200) == "+1.2" && Uplink.Navigation.Flight.FlightPracticeRun.Clock(83400) == "1:23.4", "times read like 1:23.4, splits like -3.0 / +1.2");
 	// Height limits: near a ceiling the HUD warns; over it, TOO HIGH with how far and how long.
 	var hl = fpCourse.Limits.FirstOrDefault(l => l.Kind == Uplink.Navigation.Flight.LimitKinds.Ceiling);

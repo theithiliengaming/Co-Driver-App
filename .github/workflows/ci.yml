@@ -21,10 +21,13 @@ jobs:
 
       - name: Build libraries and Core
         run: |
-          for p in Contracts Protocol Time Recording Mqtt Link Navigation Ocr Capture ViewHost MapEditor Core; do
+          for p in Contracts Protocol Telemetry Time Recording Mqtt Link Navigation Ocr Capture ViewHost MapEditor Core; do
             dotnet build src/Uplink.$p/Uplink.$p.csproj -c Release
           done
           dotnet build tests/Uplink.EndToEnd/Uplink.EndToEnd.csproj -c Release
+
+      - name: Game telemetry checks (fake game from CIG's schema)
+        run: dotnet run --project tests/Uplink.TelemetryChecks -c Release
 
       - name: Route layer checks (My Routes)
         run: dotnet run --project tests/Uplink.RouteChecks -c Release

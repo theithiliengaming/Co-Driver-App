@@ -20,7 +20,9 @@ public sealed record FlightHudView(
 	bool SplitFaster,
 	FlightHeightWarning? Warning,
 	double? AltitudeM,
-	double? HeadingDeg);
+	double? HeadingDeg,
+	double? SpeedMs = null,
+	string? Broken = null);
 
 /// <summary>
 /// The flight HUD (Co-Pilot): the practice clock, the next gate (how far, how much higher or lower, which way to turn),
@@ -155,12 +157,18 @@ public sealed class FlightHudWindow : Window
 				if (wn.Outside) ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(70, 255, 60, 60)), new Rect(0, by - 4 * k, w, 26 * k));
 				Text(ctx, s, w / 2, by, 17 * k, b, center: true);
 			}
+			else if (v.Broken != null)
+			{
+				ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(60, 255, 60, 60)), new Rect(0, by - 4 * k, w, 26 * k));
+				Text(ctx, "DOESN'T COUNT - " + v.Broken.ToUpperInvariant(), w / 2, by, 15 * k, Bad, center: true);
+			}
 			else
 			{
 				string alt = v.AltitudeM is double am ? "ALT " + Metres(am) : "";
 				string hdg = v.HeadingDeg is double hd ? "HDG " + ((int)Math.Round(((hd % 360) + 360) % 360) % 360).ToString("000", CultureInfo.InvariantCulture) + "°" : "";
 				Text(ctx, alt, pad, by, 14 * k, Dim, center: false);
 				TextRight(ctx, hdg, right, by, 14 * k, Dim);
+				if (v.SpeedMs is double sp) Text(ctx, $"{sp:0} m/s", w / 2, by, 14 * k, Dim, center: true);
 			}
 		}
 

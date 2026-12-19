@@ -9,7 +9,28 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.1.4
 
-Gates on the game for Co-Pilot, and a key to reset both trip meters.
+Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; gates on the game for Co-Pilot; and a key to reset both trip meters.
+
+### Game telemetry (Star Citizen 5.0)
+
+- **Settings ▸ Telemetry** (top of the list): switch on the game's own telemetry and paste the passphrase from the
+  game (Options ▸ Comms, FOIP, VR & Head Tracking ▸ Game Telemetry: Yes, then Game Telemetry Passphrase). The
+  passphrase is stored encrypted for your Windows user. The status line says whether the game is running, refused the
+  passphrase, or is connected, and Reconnect tries again.
+- **Telemetry viewer** on the same page: a live dashboard (game state, player, location, vehicle and type, heading,
+  speed, altitude above sea level and above ground, climb, landed, vehicle health, frames a second, game clock), the
+  game's events (spawned, died, downed, took or left a seat, respawned), and every field of the latest frame with a
+  filter - new fields from a game patch show up by themselves.
+- **Heading tape and Flight HUD** use the vehicle's compass from the game while you're at the controls - smoother than
+  working it out from your position. On foot they fall back to Co-Driver's own heading. The Flight HUD also shows the
+  game's altitude above sea level and your speed.
+- **Practice runs:** dying, being downed or leaving the seat during a Co-Pilot practice run marks it "doesn't count"
+  on the Flight HUD and it isn't kept as a best; in a ground practice run Co-Driver tells you the time isn't a fair one.
+- **Top bar:** "Game · … · in menus / loading / in game / paused" while telemetry is connected.
+- **Your data:** the telemetry has no position - Co-Driver still reads that from r_DisplayInfo. Everything the game
+  sends stays on your PC: it is never sent to the Interstellar server or anyone else, and Co-Driver never sends
+  anything to the game. See Settings ▸ About. Co-Driver is unofficial and independent, compatible with the Star
+  Citizen SDK; the schema it uses is CIG's own, unchanged, under the Star Citizen Developer Terms.
 
 ### Co-Driver and Co-Pilot
 

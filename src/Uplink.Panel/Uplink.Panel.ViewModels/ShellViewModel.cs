@@ -211,6 +211,30 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private DispatcherTimer? _routeFileCheck;
 
+	/// <summary>
+	/// The game's own telemetry (Settings ▸ Telemetry): read only and local only. It feeds the heading tape, the Flight
+	/// HUD and practice-run checks on this PC; nothing from it is sent to the server (CIG Developer Terms, section 5).
+	/// </summary>
+	public GameTelemetryHub Telemetry { get; } = new GameTelemetryHub();
+
+	/// <summary>The heading for the heading tape and Flight HUD: the vehicle's compass from the game when chosen and fresh, else Co-Driver's own.</summary>
+	public double? TapeHeading() => Telemetry.Heading(DateTime.UtcNow) ?? Nav.TapeHeadingDeg(HeadingTapeSettings.Current.FollowCamera);
+
+	/// <summary>A game event (from telemetry): a death, a downing or leaving the seat during a practice run means it doesn't count.</summary>
+	private void OnTelemetryEvent(Uplink.Telemetry.TelemetryEvent e)
+	{
+		if (!GameTelemetrySettings.Current.BreakRuns || Uplink.Telemetry.TelemetryText.BreaksRun(e.Kind) is not string why) return;
+		if (Flight.State == Uplink.Navigation.Flight.FlightRunState.Running && Flight.Broken == null)
+		{
+			Flight.Break(why);
+			Hud.Acted = "This run won't count - " + why + ". Restart to go again.";
+		}
+		else if (Ghost.ElapsedMs != null)
+		{
+			Hud.Acted = "Game telemetry: " + why + " during this practice run - its time isn't a fair one.";
+		}
+	}
+
 	/// <summary>Navigating from the Route Map: the route on the game is the layer ticked NAV (none ticked: no route).</summary>
 	private void ApplyNavSource()
 	{
@@ -1392,6 +1416,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_routeFileCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
 		_routeFileCheck.Tick += (object? _, EventArgs _) => Routes.CheckFiles();
 		_routeFileCheck.Start();
+		Telemetry.GameEvent += e => Dispatcher.UIThread.Post(() => OnTelemetryEvent(e));
 		// The route on the game: "follow the editor" is gone (1.1.2); from the Route Map, the layer ticked NAV.
 		Views.RoutesView.FollowsEditor = false;
 		RouteMapSettings.Changed += () => Dispatcher.UIThread.Post(ApplyNavSource);
@@ -2958,6 +2983,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public void Dispose()
 	{
+		Telemetry.Dispose();
 		_hotkeys.Dispose();
 		_signal.Dispose();
 		Control.Dispose();

@@ -16,20 +16,29 @@ public static class FlightHudModel
 	public static FlightHudView Build(ShellViewModel shell, DateTime utc)
 	{
 		FlightPracticeRun run = shell.Flight;
-		double? heading = shell.Nav.TapeHeadingDeg(HeadingTapeSettings.Current.FollowCamera);
+		double? heading = shell.TapeHeading();
 		double? alt = null;
 		if (shell.Nav.HereLocal is Vec3 here && shell.BodyRadiusKm(shell.Nav.HereContainer) is double r && r > 0)
 			alt = (Vec.Length(here) - r) * 1000.0;
-		return Build(run, utc, heading, alt);
+		double? speed = null;
+		// The game's own instruments (Settings ▸ Telemetry), when it sends them: sea-level altitude and speed.
+		if (GameTelemetrySettings.Current.InstrumentsFromGame && shell.Telemetry.Fresh(utc)?.Vehicle is { } v)
+		{
+			alt = v.AltitudeM ?? alt;
+			speed = v.SpeedMs;
+		}
+		return Build(run, utc, heading, alt, speed);
 	}
 
-	public static FlightHudView Build(FlightPracticeRun run, DateTime utc, double? headingDeg, double? altitudeM)
+	public static FlightHudView Build(FlightPracticeRun run, DateTime utc, double? headingDeg, double? altitudeM, double? speedMs = null)
 	{
 		string clock = run.ElapsedMs(utc) is long ms ? FlightPracticeRun.Clock(ms) : run.State == FlightRunState.Armed ? "0.0" : "-:--";
 		string status = run.State switch
 		{
 			FlightRunState.Off => "No course armed - Race ▸ Practice ▸ Flight course",
 			FlightRunState.Armed => run.Waiting ?? "ARMED - fly through the start gate",
+			FlightRunState.Finished when run.Broken != null => "FINISH - doesn't count (" + run.Broken + ")",
+			FlightRunState.Running when run.Broken != null => "Doesn't count - " + run.Broken + " · restart to go again",
 			FlightRunState.Finished => run.NewBest ? "FINISH - NEW BEST" : "FINISH",
 			_ => run.Waiting ?? ""
 		};
@@ -59,6 +68,6 @@ public static class FlightHudModel
 			faster = d <= 0;
 		}
 		return new FlightHudView(clock, status, string.IsNullOrEmpty(lap) ? null : lap, string.IsNullOrEmpty(gate) ? null : gate, next, turn, split, faster,
-			run.HeightWarning(utc), altitudeM, headingDeg);
+			run.HeightWarning(utc), altitudeM, headingDeg, speedMs, run.State is FlightRunState.Running or FlightRunState.Finished ? run.Broken : null);
 	}
 }
