@@ -7,9 +7,9 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
-## v1.1.4
+## v1.1.5
 
-Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; gates on the game for Co-Pilot; and a key to reset both trip meters.
+Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; and the Route overlay's marker brightness settings line up.
 
 ### Game telemetry (Star Citizen 5.0)
 
@@ -32,6 +32,21 @@ Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer
   anything to the game. See Settings ▸ About. Co-Driver is unofficial and independent, compatible with the Star
   Citizen SDK; the schema it uses is CIG's own, unchanged, under the Star Citizen Developer Terms.
 
+### Panels
+
+- **Marker brightness lines up:** in Panels / HUD ▸ Route overlay, every brightness box sits in one column, and no
+  label or box gets cut off. Beyond and Middle each take one line per value. The Navigate from, Route and Compare with
+  pickers now shrink to fit a narrow window.
+
+### Updating
+- **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
+  their update from it, so this is what makes v1.1.5 available to them.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+
+## v1.1.4
+
+Gates on the game for Co-Pilot, and a key to reset both trip meters.
+
 ### Co-Driver and Co-Pilot
 
 - **Gates on the game (Co-Pilot):** the course's gates are drawn over the game like route markers - a sphere gate as
@@ -43,9 +58,6 @@ Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer
 ### Panels
 
 - **Trip meter: Reset both key** (Panels / HUD ▸ Trip meter), beside the Reset Trip A and Reset Trip B keys.
-- **Marker brightness lines up:** in Panels / HUD ▸ Route overlay, every brightness box sits in one column, and no
-  label or box gets cut off. Beyond and Middle each take one line per value. The Navigate from, Route and Compare with
-  pickers now shrink to fit a narrow window.
 
 ### Updating
 - **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
