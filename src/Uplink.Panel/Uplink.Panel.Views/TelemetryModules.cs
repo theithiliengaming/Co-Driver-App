@@ -177,7 +177,7 @@ internal static class TelemetryModules
 				for (int i = 0; i < 4; i++)
 				{
 					int face = i;
-					Bar(m, () => "", d => d.N($"{V}shields.faces[{face}]"), d => FaceName(d, face) + (d.N($"{V}shields.faces[{face}]") is double f ? $" {f * 100:0}%" : ""), hideWhenMissing: true);
+					Bar(m, d => FaceName(d, face), d => d.N($"{V}shields.faces[{face}]"), d => Pct(d.N($"{V}shields.faces[{face}]")), hideWhenMissing: true);
 				}
 				Chips(m,
 					("POWER PLANT", d => Bool(d, V + "power.powerplants")), ("ENGINES", d => Bool(d, V + "power.engines")), ("WEAPONS", d => Bool(d, V + "power.weapons")),
@@ -346,12 +346,12 @@ internal static class TelemetryModules
 	}
 
 	private static void Bar(TelemetryModuleView m, string label, Func<TelemetryData, double?> ratio, Func<TelemetryData, string> text) =>
-		Bar(m, () => label, ratio, text, hideWhenMissing: false);
+		Bar(m, _ => label, ratio, text, hideWhenMissing: false);
 
-	private static void Bar(TelemetryModuleView m, Func<string> label, Func<TelemetryData, double?> ratio, Func<TelemetryData, string> text, bool hideWhenMissing)
+	private static void Bar(TelemetryModuleView m, Func<TelemetryData, string> label, Func<TelemetryData, double?> ratio, Func<TelemetryData, string> text, bool hideWhenMissing)
 	{
 		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("90,*,90"), Margin = new Thickness(0, 1) };
-		TextBlock name = new TextBlock { Text = label(), FontSize = 11.5, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
+		TextBlock name = new TextBlock { FontSize = 11.5, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
 		Border track = new Border { Height = 6, Background = Track, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
 		Border fill = new Border { Height = 6, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Background = Good };
 		track.Child = fill;
@@ -370,8 +370,7 @@ internal static class TelemetryModules
 			fill.Width = width * v;
 			fill.Background = r == null ? Track : v < 0.2 ? Bad : v < 0.45 ? Warn : Good;
 			value.Text = text(d);
-			if (label() is { Length: > 0 } l) name.Text = l;
-			else if (hideWhenMissing) name.Text = text(d).Split(' ')[0];
+			name.Text = label(d);
 		});
 	}
 
