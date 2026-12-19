@@ -121,6 +121,9 @@ public sealed class GameTelemetryHub : IDisposable
 		_client.Start(TelemetryText.Address(s.Address, out _) ?? TelemetryText.DefaultAddress, pass);
 	}
 
+	/// <summary>Shows a made-up frame so you can see the panels without the game. Reconnect goes back to the game.</summary>
+	public void ShowSample() => _client.ShowSample();
+
 	public void Dispose()
 	{
 		GameTelemetrySettings.Changed -= Apply;

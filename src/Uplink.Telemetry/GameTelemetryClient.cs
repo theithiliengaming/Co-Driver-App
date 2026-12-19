@@ -28,6 +28,8 @@ public sealed class GameTelemetryClient : IDisposable
 	private Task? _task;
 	private TelemetrySnapshot? _latest;
 	private Proto.TelemetryStreamResponse? _latestRaw;
+	// The game sends a tracked contract's details only once per revision: keep the last ones.
+	private (uint Revision, Proto.ContractDetails Details)? _contract;
 	private long _lastFrameTicks;
 	private int _generation;
 
@@ -88,7 +90,24 @@ public sealed class GameTelemetryClient : IDisposable
 	public IReadOnlyList<TelemetryField> LatestFields()
 	{
 		Proto.TelemetryStreamResponse? raw = Volatile.Read(ref _latestRaw);
-		return raw == null ? Array.Empty<TelemetryField>() : TelemetryFields.Flatten(raw);
+		if (raw == null) return Array.Empty<TelemetryField>();
+		var list = new List<TelemetryField>(TelemetryFields.Flatten(raw));
+		if (raw.Actor?.State?.TrackedContract is { Details: null } tc && _contract is { } kept && kept.Revision == tc.Revision)
+			TelemetryFields.Append(kept.Details, "actor.state.tracked_contract.details", list);
+		return list;
+	}
+
+	/// <summary>Shows a made-up frame (no game needed): for the screenshots and to see what the panels look like.</summary>
+	public void ShowSample()
+	{
+		Stop(TelemetryStatus.Sample);
+		Proto.TelemetryStreamResponse frame = TelemetrySample.Frame();
+		lock (_gate)
+		{
+			_contract = (frame.Actor.State.TrackedContract.Revision, frame.Actor.State.TrackedContract.Details);
+			Volatile.Write(ref _latestRaw, frame);
+			Volatile.Write(ref _latest, TelemetryMapper.Snapshot(frame, DateTime.UtcNow));
+		}
 	}
 
 	private void Set(TelemetryStatus status, string? detail)
@@ -137,6 +156,8 @@ public sealed class GameTelemetryClient : IDisposable
 					lock (_gate)
 					{
 						if (!Mine()) return;
+						if (frame.Actor?.State?.TrackedContract is not { } contract) _contract = null;
+						else if (contract.Details != null) _contract = (contract.Revision, contract.Details);
 						Volatile.Write(ref _latestRaw, frame);
 						Volatile.Write(ref _latest, snap);
 						Set(TelemetryStatus.Connected, null);

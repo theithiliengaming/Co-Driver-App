@@ -70,8 +70,24 @@ using (var client = new GameTelemetryClient())
 	Check(fields.Any(f => f.Path == "header.game_time_unix_ms" && f.Text.EndsWith(" UTC")), "viewer field: game time as a date");
 	Check(!fields.Any(f => f.Path.StartsWith("vehicle.state.flight.instruments.quantum_fuel")), "unset optional field left out");
 	Check(fields.All(f => f.Part.Length > 0), "every field has a part");
+	Check(fields.Any(f => f.Path == "actor.state.tracked_contract.details.title" && f.Text == "Race to Daymar"), "contract details kept after the frame that carried them");
+	Check(fields.Any(f => f.Path == "vehicle.state.flight.instruments.speed" && f.Number is double n && Math.Abs(n - 42) < 1e-3), "fields carry their number");
+	Check(fields.Any(f => f.Path == "vehicle.state.flight.state.is_landed" && f.Number == 1), "bools as 1/0");
 	client.Stop();
 	Check(client.Status == TelemetryStatus.Off && client.Latest == null, "stop clears");
+}
+
+// The sample frame: no game needed.
+using (var client = new GameTelemetryClient())
+{
+	client.ShowSample();
+	var fields = client.LatestFields();
+	Check(client.Status == TelemetryStatus.Sample && client.Latest?.Vehicle?.Name == "Drake Cutlass Black", "sample shows");
+	Check(fields.Any(f => f.Path == "vehicle.state.flight.settings.ifcs_coupled.active" && f.Text == "yes"), "sample: flight assists");
+	Check(fields.Any(f => f.Path == "vehicle.state.annunciators.prox" && f.Text == "MINOR FLASHING"), "sample: warning lights in words");
+	Check(fields.Any(f => f.Path == "weapons.weapons[1].name"), "sample: weapons list");
+	Check(fields.Any(f => f.Path == "actor.state.tracked_contract.details.current_objective.text"), "sample: contract");
+	Check(fields.Any(f => f.Path == "game.debug.vram.used_mb"), "sample: debug");
 }
 
 // Wrong passphrase: refused, and not retried.
@@ -154,6 +170,7 @@ internal sealed class FakeGame : GameTelemetryService.GameTelemetryServiceBase
 					Locomotion = ActorLocomotionState.Seated,
 					CrewRole = ActorCrewRole.Pilot,
 					PlayerName = "Ithi1ien",
+					TrackedContract = new ActorContract { Revision = 1, Details = i == 1 ? new ContractDetails { Title = "Race to Daymar", ObjectivesTotal = 3 } : null },
 					Location = new ActorLocation
 					{
 						Hierarchy =

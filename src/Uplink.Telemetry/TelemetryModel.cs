@@ -27,7 +27,9 @@ public enum TelemetryStatus
 	WrongPassphrase,
 	/// <summary>The game refuses every call for up to a second after a burst of wrong passphrases (RESOURCE_EXHAUSTED).</summary>
 	Locked,
-	Error
+	Error,
+	/// <summary>Showing a made-up frame, not the game.</summary>
+	Sample
 }
 
 public enum TelemetryGameState { Unknown, Menus, Loading, InGame }
@@ -105,6 +107,7 @@ public static class TelemetryText
 		TelemetryStatus.NoGamePassphrase => "The game has no passphrase yet - open Options ▸ Comms, FOIP, VR & Head Tracking in the game",
 		TelemetryStatus.WrongPassphrase => "The game refused the passphrase - copy it again from the game's options and paste it here",
 		TelemetryStatus.Locked => "Too many wrong passphrases - the game is waiting a second",
+		TelemetryStatus.Sample => "Showing a made-up sample, not the game - Reconnect to read the game",
 		_ => "Error" + (string.IsNullOrWhiteSpace(detail) ? "" : ": " + detail)
 	};
 
