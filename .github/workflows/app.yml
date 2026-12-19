@@ -453,6 +453,7 @@ jobs:
             @('ACCT', @('--page','account')),
             @('SETT', @('--page','settings')),
             @('SETSRV', @('--page','settings','server')),
+            @('SETTEL', @('--page','settings','telemetry')),
             @('RALLY', @('--page','routes','rallycards')),
             @('RCFEED', @('--page','racecontrol','feed','--page-demo')),
             @('PILOT', @('--page','maps','--copilot')),
