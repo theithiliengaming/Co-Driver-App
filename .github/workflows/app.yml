@@ -454,6 +454,8 @@ jobs:
             @('SETT', @('--page','settings')),
             @('SETSRV', @('--page','settings','server')),
             @('SETTEL', @('--page','settings','telemetry')),
+            @('TELE', @('--page','telemetry','dashboard','--page-demo')),
+            @('TELERAW', @('--page','telemetry','raw','--page-demo')),
             @('RALLY', @('--page','routes','rallycards')),
             @('RCFEED', @('--page','racecontrol','feed','--page-demo')),
             @('PILOT', @('--page','maps','--copilot')),

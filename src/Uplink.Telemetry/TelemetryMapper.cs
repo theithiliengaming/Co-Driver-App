@@ -88,7 +88,7 @@ internal static class TelemetryMapper
 }
 
 /// <summary>One value of a frame for the telemetry viewer: where it is (game.state, vehicle.state.flight.instruments.speed) and its text.</summary>
-public readonly record struct TelemetryField(string Path, string Text)
+public readonly record struct TelemetryField(string Path, string Text, double? Number = null)
 {
 	/// <summary>The top-level part (game, actor, vehicle, weapons…).</summary>
 	public string Part => Path.IndexOf('.') is int i and > 0 ? Path[..i] : Path;
@@ -104,6 +104,9 @@ public static class TelemetryFields
 		return list;
 	}
 
+	/// <summary>Adds the fields of a message that sits at <paramref name="prefix"/> (for details the game sends only once).</summary>
+	public static void Append(IMessage message, string prefix, List<TelemetryField> list) => Walk(message, prefix, list);
+
 	private static void Walk(IMessage m, string prefix, List<TelemetryField> list)
 	{
 		foreach (FieldDescriptor f in m.Descriptor.Fields.InFieldNumberOrder())
@@ -117,7 +120,7 @@ public static class TelemetryFields
 					object? item = items[i];
 					string at = path + "[" + i + "]";
 					if (item is IMessage sub) Walk(sub, at, list);
-					else list.Add(new TelemetryField(at, Value(f, item)));
+					else list.Add(new TelemetryField(at, Value(f, item), Number(f, item)));
 				}
 				continue;
 			}
@@ -127,8 +130,26 @@ public static class TelemetryFields
 				continue;
 			}
 			if (f.HasPresence && !f.Accessor.HasValue(m)) continue;
-			list.Add(new TelemetryField(path, Value(f, f.Accessor.GetValue(m))));
+			object? v = f.Accessor.GetValue(m);
+			list.Add(new TelemetryField(path, Value(f, v), Number(f, v)));
 		}
+	}
+
+	/// <summary>The value as a number (bool 1/0, enum number), or null for text.</summary>
+	private static double? Number(FieldDescriptor f, object? v)
+	{
+		if (v == null) return null;
+		try
+		{
+			return f.FieldType switch
+			{
+				FieldType.String or FieldType.Bytes or FieldType.Message or FieldType.Group => null,
+				FieldType.Bool => (bool)v ? 1 : 0,
+				FieldType.Enum => Convert.ToInt32(v, CultureInfo.InvariantCulture),
+				_ => TelemetryText.Number(Convert.ToDouble(v, CultureInfo.InvariantCulture))
+			};
+		}
+		catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException) { return null; }
 	}
 
 	private static string Value(FieldDescriptor f, object? v)

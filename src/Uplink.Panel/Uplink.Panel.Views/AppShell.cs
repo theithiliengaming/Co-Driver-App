@@ -83,6 +83,8 @@ public sealed class AppShell : UserControl
 
 	/// <summary>Previews: a made-up event desk in place of the real server.</summary>
 	public static IEventDeskSource? PreviewDesk { get; set; }
+	/// <summary>Previews (--page-demo): fill the telemetry panels with the made-up sample frame.</summary>
+	public static bool PreviewTelemetrySample { get; set; }
 
 	/// <summary>Previews and --page: the page to open first.</summary>
 	public static string StartPage { get; set; } = "home";
@@ -134,6 +136,7 @@ public sealed class AppShell : UserControl
 		Content = root;
 
 		AddItem(_rail, "home", "Home", Icons.Home);
+		AddItem(_rail, "telemetry", "Telemetry", Icons.Telemetry);
 		AddItem(_rail, "race", "Race", Icons.Race);
 		AddItem(_rail, "teams", "Teams &\nParty", Icons.Team);
 		AddItem(_rail, "hud", "Panels /\nHUD", Icons.Hud);
@@ -447,6 +450,7 @@ public sealed class AppShell : UserControl
 		"routes" => RoutesPage(),
 		"maps" => MapsPage(),
 		"activity" => ActivityPage(),
+		"telemetry" => TelemetryPage(),
 		"racecontrol" => new RaceControlPage(_window, _desk),
 		"account" => AccountPage(),
 		"settings" => SettingsPage(),
@@ -613,6 +617,7 @@ public sealed class AppShell : UserControl
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),
 			"flighthud" => Card(FlightHudLive()),
+			_ when id.StartsWith("tele-", StringComparison.Ordinal) => new TelemetryPanel(_shell.Telemetry, openTab: () => Show("telemetry", "dashboard")),
 			"heading" => Card(RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
 				() => (HeadingTapeSettings.Current.Shown, HeadingTapeSettings.Current.Width, HeadingTapeSettings.Current.Scale, HeadingTapeSettings.Current.SpanDeg), HeadingTapeHud)),
 			_ => null
@@ -962,6 +967,17 @@ public sealed class AppShell : UserControl
 		return busy == null ? null : $"Locked: you are ready for {busy.EventName}. Your decks can be flipped through (Rally Cards window) but not edited until the event is over.";
 	}
 
+	private Control TelemetryPage()
+	{
+		if (PreviewTelemetrySample) _shell.Telemetry.ShowSample();
+		PageTabs strip = new PageTabs();
+		strip.Add("dashboard", "Dashboard", () => new TelemetryDashboard(_shell.Telemetry));
+		strip.Add("raw", "Raw data", () => new TelemetryPanel(_shell.Telemetry, connection: false, events: true, fields: true));
+		strip.Add("connection", "Connection", () => new TelemetryPanel(_shell.Telemetry));
+		_tabs["telemetry"] = strip;
+		return Page("Telemetry", "Your game's own telemetry (Star Citizen 5.0+), live and on this PC only. Show each panel here - on a second screen if you like - or on the game as a HUD panel.", strip, scroll: false);
+	}
+
 	private Control ActivityPage()
 	{
 		PageTabs strip = new PageTabs();
@@ -1022,7 +1038,7 @@ public sealed class AppShell : UserControl
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
 		Control gameCheck = GameCheckPanel();
-		Control telemetry = new TelemetryPanel(_shell.Telemetry);
+		Control telemetry = new TelemetryPanel(_shell.Telemetry, openTab: () => Show("telemetry", "dashboard"));
 		Control routes = RoutesSettingsPanel();
 		Control myFiles = MyFilesPanel();
 		ContentControl host = new ContentControl();
@@ -1310,6 +1326,7 @@ public sealed class AppShell : UserControl
 		public const string Routes = "M6,17 C6,12 18,13 18,7 M6,21 A2,2 0 1,0 6,17 A2,2 0 1,0 6,21 M18,7 A2,2 0 1,0 18,3 A2,2 0 1,0 18,7";
 		public const string Maps = "M3,6 L9,4 L15,6 L21,4 L21,18 L15,20 L9,18 L3,20 Z M9,4 L9,18 M15,6 L15,20";
 		public const string Activity = "M3,12 L7,12 L10,5 L14,19 L17,12 L21,12";
+		public const string Telemetry = "M12,21 L12,13.5 M8.2,9.8 A5.2,5.2 0 0,1 15.8,9.8 M5,6.8 A9.5,9.5 0 0,1 19,6.8 M12,13.4 A1.4,1.4 0 1,0 12,10.6 A1.4,1.4 0 1,0 12,13.4";
 		public const string Shield = "M12,3 L20,6 L20,12 C20,16.5 16.6,20 12,21 C7.4,20 4,16.5 4,12 L4,6 Z M9,12 L11,14 L15,10";
 		public const string Team = "M8,11 A3,3 0 1,0 8,5 A3,3 0 1,0 8,11 M16,11 A3,3 0 1,0 16,5 A3,3 0 1,0 16,11 M2.5,20 C2.5,16 5,14 8,14 C11,14 13.5,16 13.5,20 M13,14.3 C13.9,14.1 14.9,14 16,14 C19,14 21.5,16 21.5,20";
 		public const string Account = "M12,12 A4,4 0 1,0 12,4 A4,4 0 1,0 12,12 M4.5,21 C4.5,16.5 8,15 12,15 C16,15 19.5,16.5 19.5,21";

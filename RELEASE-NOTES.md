@@ -13,6 +13,16 @@ Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer
 
 ### Game telemetry (Star Citizen 5.0)
 
+- **Telemetry tab** in the left menu (under Home), like CIG's Telemetry Viewer:
+  - **Dashboard:** telemetry panels - Flight, Vehicle, Flight assists, Warning lights, Shields & power, Fuel & boost,
+    Quantum drive, Weapons, Pilot, Vitals, Contract, Game & performance, and Events. A panel greys out with "no data
+    now" when its part doesn't apply (vehicle panels on foot, weapons without weapon controls).
+  - **Panels ▾** chooses, for each panel, whether it shows **in the app** (put Co-Driver on a second screen) and/or
+    **on the game** as a HUD panel. On the game they're HUD panels like the others: they're listed in Panels / HUD,
+    move and size in Configure Screen Overlay, and drag when the HUD isn't click-through.
+  - **Raw data:** every field and the events. **Connection:** the same as Settings ▸ Telemetry.
+  - **Show a sample** fills the panels with a made-up frame so you can see them without the game; Reconnect goes back
+    to the game.
 - **Settings ▸ Telemetry** (top of the list): switch on the game's own telemetry and paste the passphrase from the
   game (Options ▸ Comms, FOIP, VR & Head Tracking ▸ Game Telemetry: Yes, then Game Telemetry Passphrase). The
   passphrase is stored encrypted for your Windows user. The status line says whether the game is running, refused the
