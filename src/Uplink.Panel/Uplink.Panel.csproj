@@ -38,6 +38,7 @@
     <ProjectReference Include="../Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj" />
     <ProjectReference Include="../Uplink.Link/Uplink.Link.csproj" />
     <ProjectReference Include="../Uplink.Time/Uplink.Time.csproj" />
+    <ProjectReference Include="../Uplink.Telemetry/Uplink.Telemetry.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
     <PackageReference Include="Avalonia" Version="11.3.18" />

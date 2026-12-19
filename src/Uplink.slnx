@@ -10,6 +10,7 @@
   <Project Path="Uplink.Panel/Uplink.Panel.csproj" />
   <Project Path="Uplink.Protocol/Uplink.Protocol.csproj" />
   <Project Path="Uplink.Recording/Uplink.Recording.csproj" />
+  <Project Path="Uplink.Telemetry/Uplink.Telemetry.csproj" />
   <Project Path="Uplink.Time/Uplink.Time.csproj" />
   <Project Path="Uplink.ViewHost/Uplink.ViewHost.csproj" />
   <Project Path="Uplink.Core/Uplink.Core.csproj" />
