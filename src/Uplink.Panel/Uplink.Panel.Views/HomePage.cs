@@ -112,25 +112,12 @@ public sealed class HomePage : UserControl
 
 	private static Control Switch(string name, string note, string path)
 	{
-		CheckBox toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10.0, 0.0, 0.0, 0.0) };
+		CheckBox toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Top, MinWidth = 0.0 };
 		toggle[!ToggleButton.IsCheckedProperty] = new Binding(path) { Mode = BindingMode.TwoWay };
-		return new Grid
-		{
-			Width = 250.0,
-			Margin = new Thickness(0.0, 0.0, 18.0, 6.0),
-			ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-			Children =
-			{
-				new StackPanel { Spacing = 2.0, Children = { new TextBlock { Text = name, FontWeight = FontWeight.SemiBold }, new TextBlock { Text = note, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap } } },
-				Place(toggle, 1)
-			}
-		};
-	}
-
-	private static Control Place(Control c, int column)
-	{
-		Grid.SetColumn(c, column);
-		return c;
+		Grid row = SettingRow.Make(SettingRow.Words(name, note), null, toggle);
+		row.Width = 270.0;
+		row.Margin = new Thickness(0.0, 0.0, 18.0, 6.0);
+		return row;
 	}
 
 	private Control EventsCard()

@@ -84,34 +84,35 @@ public sealed class TelemetryDashboard : UserControl
 			_panels.Children.Add(new TextBlock { Text = "No panels shown here - choose some under Panels ▾.", Foreground = Muted });
 
 		_chooser.Children.Clear();
-		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("170,80,90") };
-		head.Children.Add(new TextBlock { Text = "PANEL", FontSize = 10, Foreground = Muted });
-		TextBlock inApp = new TextBlock { Text = "IN THE APP", FontSize = 10, Foreground = Muted };
-		Grid.SetColumn(inApp, 1);
-		head.Children.Add(inApp);
+		// The switches come first so they stay at the left edge; the panel's name follows them.
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };
+		head.Children.Add(new TextBlock { Text = "IN THE APP", FontSize = 10, Foreground = Muted });
 		TextBlock onGame = new TextBlock { Text = "ON THE GAME", FontSize = 10, Foreground = Muted };
-		Grid.SetColumn(onGame, 2);
+		Grid.SetColumn(onGame, 1);
 		head.Children.Add(onGame);
+		TextBlock panelHead = new TextBlock { Text = "PANEL", FontSize = 10, Foreground = Muted };
+		Grid.SetColumn(panelHead, 2);
+		head.Children.Add(panelHead);
 		_chooser.Children.Add(head);
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			string id = info.Id;
-			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("170,80,90") };
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };
 			TextBlock name = new TextBlock { Text = info.Name, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(name, info.What);
+			Grid.SetColumn(name, 2);
 			row.Children.Add(name);
-			CheckBox app = new CheckBox { IsChecked = s.InApp(id) };
+			CheckBox app = new CheckBox { IsChecked = s.InApp(id), MinWidth = 0.0 };
 			app.IsCheckedChanged += (object? _, RoutedEventArgs _) => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithInApp(id, app.IsChecked == true));
-			Grid.SetColumn(app, 1);
 			row.Children.Add(app);
-			CheckBox game = new CheckBox { IsChecked = s.Place(id).Shown };
+			CheckBox game = new CheckBox { IsChecked = s.Place(id).Shown, MinWidth = 0.0 };
 			ToolTip.SetTip(game, "Show " + info.Name + " on the game as a HUD panel. Move and size it in Panels / HUD ▸ Configure Screen Overlay, or drag it when the HUD isn't click-through.");
 			game.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 			{
 				TelemetryPanelsSettings cur = TelemetryPanelsSettings.Current;
 				TelemetryPanelsSettings.Set(cur.WithPlace(id, cur.Place(id) with { Shown = game.IsChecked == true }));
 			};
-			Grid.SetColumn(game, 2);
+			Grid.SetColumn(game, 1);
 			row.Children.Add(game);
 			_chooser.Children.Add(row);
 		}

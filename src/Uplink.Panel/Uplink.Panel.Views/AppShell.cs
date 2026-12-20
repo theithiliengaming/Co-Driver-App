@@ -1211,19 +1211,19 @@ public sealed class AppShell : UserControl
 
 		Control Check(Control lead, string title, Control detail, Control? action)
 		{
-			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*") };
 			lead.VerticalAlignment = VerticalAlignment.Top;
 			lead.Margin = new Thickness(0.0, 5.0, 0.0, 0.0);
 			g.Children.Add(lead);
 			StackPanel text = new StackPanel { Spacing = 2.0, Children = { new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 13.0 }, detail } };
 			Grid.SetColumn(text, 1);
 			g.Children.Add(text);
+			// The button sits under the words, at the left, so it doesn't drift right as the window widens.
 			if (action != null)
 			{
-				action.VerticalAlignment = VerticalAlignment.Top;
-				action.Margin = new Thickness(8.0, 2.0, 0.0, 0.0);
-				Grid.SetColumn(action, 2);
-				g.Children.Add(action);
+				action.HorizontalAlignment = HorizontalAlignment.Left;
+				action.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
+				text.Children.Add(action);
 			}
 			Border card = RouteBarLook.Panel();
 			card.Child = g;

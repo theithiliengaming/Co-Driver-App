@@ -54,18 +54,14 @@ public static class PanelList
 				ToolTip.SetTip(refresh, "Refresh: close and remake the " + p.Name + " (if it looks stuck or is in the wrong place)");
 				string id = p.Id;
 				refresh.Click += (object? _, RoutedEventArgs _) => OverlayPanels.Refresh(id);
-				CheckBox toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8.0, 0.0, 0.0, 0.0) };
+				CheckBox toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Center, MinWidth = 0.0 };
 				ToolTip.SetTip(toggle, "Show the " + p.Name + " on the game");
 				OverlayPanel panel = p;
 				toggle.IsCheckedChanged += (object? _, RoutedEventArgs _) => { if (!filling) panel.SetShown(toggle.IsChecked == true); };
-				Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("26,*,Auto,Auto"), Margin = new Thickness(0.0, 1.0) };
-				g.Children.Add(mark);
-				Grid.SetColumn(words, 1);
-				g.Children.Add(words);
-				Grid.SetColumn(refresh, 2);
-				g.Children.Add(refresh);
-				Grid.SetColumn(toggle, 3);
-				g.Children.Add(toggle);
+				// Switch and refresh first, on the left, so they stay put however wide the window is; then the name with its note under it.
+				words.VerticalAlignment = VerticalAlignment.Top;
+				words.Margin = new Thickness(0.0, compact ? 3.0 : 5.0, 0.0, 0.0);
+				Grid g = SettingRow.Make(words, mark, toggle, refresh);
 				list.Children.Add(g);
 				rows.Add((p, toggle, mark, detail));
 			}
