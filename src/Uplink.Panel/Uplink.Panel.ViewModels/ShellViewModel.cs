@@ -2992,6 +2992,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	{
 		_groundTick?.Stop();
 		Ground.SaveAll();
+		Ground.CloseLive();
 		Telemetry.Dispose();
 		_hotkeys.Dispose();
 		_signal.Dispose();

@@ -37,6 +37,12 @@ public sealed class GroundGrid
 	public int Replaced { get; private set; }
 	/// <summary>The radius the cells are measured on (km): the first point's, fixed so cells never move.</summary>
 	public double RadiusKm { get; private set; }
+	/// <summary>
+	/// The body's fixed export frame: its origin (body-local km, the first point mapped). Every export and the live
+	/// points file use it, so files from different days line up.
+	/// </summary>
+	public Vec3? Anchor { get; private set; }
+	public GroundFrame Frame => GroundFrame.At(Anchor ?? (_cells.Count > 0 ? _cells.Values.First().Mean : new Vec3(RadiusKm, 0, 0)));
 
 	private readonly Dictionary<string, GroundCell> _cells = new();
 	public IReadOnlyDictionary<string, GroundCell> Cells => _cells;
@@ -56,6 +62,7 @@ public sealed class GroundGrid
 		double r = Vec.Length(groundKm);
 		if (r < 1e-6) return "";
 		if (RadiusKm <= 0) RadiusKm = r;
+		Anchor ??= groundKm;
 		string key = Key(groundKm);
 		if (!_cells.TryGetValue(key, out GroundCell? c)) _cells[key] = c = new GroundCell();
 		double rm = r * 1000;
@@ -165,6 +172,7 @@ public sealed class GroundGrid
 		Container = Container,
 		CellM = CellM,
 		RadiusKm = RadiusKm,
+		Anchor = Anchor is Vec3 a ? new[] { a.X, a.Y, a.Z } : null,
 		Keys = _cells.Keys.ToList(),
 		Cells = _cells.Values.Select(c => new[] { c.Sx, c.Sy, c.Sz, c.Sr, c.Srr, c.N, c.From }).ToList()
 	};
@@ -172,13 +180,35 @@ public sealed class GroundGrid
 	public static GroundGrid FromFile(GroundGridFile f)
 	{
 		var g = new GroundGrid(f.Container, f.CellM > 0 ? f.CellM : 10, f.RadiusKm);
+		if (f.Anchor is { Length: 3 } a) g.Anchor = new Vec3(a[0], a[1], a[2]);
 		for (int i = 0; i < Math.Min(f.Keys.Count, f.Cells.Count); i++)
 		{
 			double[] v = f.Cells[i];
 			if (v.Length < 7) continue;
 			g._cells[f.Keys[i]] = new GroundCell { Sx = v[0], Sy = v[1], Sz = v[2], Sr = v[3], Srr = v[4], N = (int)v[5], From = (int)v[6] };
 		}
+		if (g.Anchor == null && g._cells.Count > 0) g.Anchor = g._cells.Values.First().Mean;
 		return g;
+	}
+}
+
+/// <summary>A body's export frame: an origin on the ground and east, north and up there. Metres.</summary>
+public readonly record struct GroundFrame(Vec3 OriginKm, Vec3 East, Vec3 North, Vec3 Up)
+{
+	public static GroundFrame At(Vec3 originKm)
+	{
+		Vec3 up = Vec.Normalise(originKm);
+		Vec3 east = Vec.Normalise(new Vec3(-up.Y, up.X, 0));
+		if (Vec.Length(east) < 1e-9) east = new Vec3(1, 0, 0);
+		Vec3 north = new Vec3(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+		return new GroundFrame(originKm, east, north, up);
+	}
+
+	/// <summary>Body-local km → (east, north, up) metres from the origin.</summary>
+	public (double E, double N, double U) Local(Vec3 km)
+	{
+		Vec3 d = Vec.Scale(Vec.Sub(km, OriginKm), 1000);
+		return (Vec.Dot(d, East), Vec.Dot(d, North), Vec.Dot(d, Up));
 	}
 }
 
@@ -206,6 +236,8 @@ public sealed record GroundGridFile
 	public string Container { get; init; } = "";
 	public double CellM { get; init; } = 10;
 	public double RadiusKm { get; init; }
+	/// <summary>The export frame's origin (body-local km), or null in older files.</summary>
+	public double[]? Anchor { get; init; }
 	public List<string> Keys { get; init; } = new();
 	/// <summary>Per cell: sum x, y, z (km), sum radius, sum radius² (m), count, source flags (1 driven, 2 flown).</summary>
 	public List<double[]> Cells { get; init; } = new();

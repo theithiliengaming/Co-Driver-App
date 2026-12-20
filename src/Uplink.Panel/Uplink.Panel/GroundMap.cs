@@ -18,6 +18,8 @@ public sealed record GroundMapSettings
 	/// <summary>On foot counts as ground too.</summary>
 	public bool OnFootToo { get; init; }
 	public bool ShowIn3D { get; init; } = true;
+	/// <summary>Append every mapped point to a live .xyz file (terrain/live/&lt;body&gt;.xyz) for Rhino/Grasshopper and other pipelines.</summary>
+	public bool LiveFile { get; init; }
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "ground-map.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -51,6 +53,13 @@ public sealed class GroundMap
 	private readonly Dictionary<string, GroundGrid> _grids = new(StringComparer.OrdinalIgnoreCase);
 	private Vec3? _last;
 	private DateTime _savedAt = DateTime.UtcNow;
+	private readonly Dictionary<string, StreamWriter> _live = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Where the live points files go (one per body).</summary>
+	public static string LiveFolder => Path.Combine(StorageFolders.TerrainFolder, "live");
+	public static string LivePathFor(string body) => Path.Combine(LiveFolder, new string(body.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray()) + ".xyz");
+	/// <summary>Points written to live files this session.</summary>
+	public int LiveWritten { get; private set; }
 
 	public static string Folder => Path.Combine(StorageFolders.TerrainFolder, "ground-map");
 	public static string PathFor(string body) => Path.Combine(Folder, new string(body.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray()) + ".ground.json");
@@ -110,10 +119,61 @@ public sealed class GroundMap
 		Vec3 ground = Vec.Sub(here, Vec.Scale(here, GroundMapping.HeightAboveGround(onFoot) / 1000 / r));
 		if (_last is Vec3 prev && Vec.Length(Vec.Sub(ground, prev)) * 1000 < 3) { Skipped = null; return; }
 		_last = ground;
-		Grid(body).Add(ground, GroundGrid.Driven);
+		GroundGrid grid = Grid(body);
+		grid.Add(ground, GroundGrid.Driven);
 		AddedThisSession++;
+		if (s.LiveFile) WriteLive(body, grid, ground);
 		Skipped = null;
 		SaveIfDue();
+	}
+
+	/// <summary>Appends a point to the body's live .xyz file (in the body's export frame), starting the file with its header.</summary>
+	private void WriteLive(string body, GroundGrid grid, Vec3 ground)
+	{
+		try
+		{
+			if (!_live.TryGetValue(body, out StreamWriter? w))
+			{
+				Directory.CreateDirectory(LiveFolder);
+				string path = LivePathFor(body);
+				bool fresh = !File.Exists(path);
+				w = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+				if (fresh) w.Write(TerrainExport.Header(body, grid.Frame, "live ground points, one per line, added as you drive"));
+				_live[body] = w;
+			}
+			var (e, n, u) = grid.Frame.Local(ground);
+			w.Write(TerrainExport.Line(e, n, u));
+			LiveWritten++;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+	}
+
+	/// <summary>Closes the live files (when the switch goes off, or the app closes).</summary>
+	public void CloseLive()
+	{
+		foreach (StreamWriter w in _live.Values) { try { w.Dispose(); } catch (IOException) { } }
+		_live.Clear();
+	}
+
+	/// <summary>The whole map of a body as a mesh in its export frame (driven cells only, when asked).</summary>
+	public GroundSurface? Surface(string body, bool drivenOnly)
+	{
+		GroundGrid all = Grid(body);
+		GroundGrid g = drivenOnly ? all.DrivenOnly() : all;
+		GroundFrame f = all.Frame;
+		return GroundSurface.Build(g.Cells.Values.Select(c => c.Mean), f.OriginKm, f.East, f.North, f.Up, 1e7, g.CellM, maxNodes: 250000);
+	}
+
+	/// <summary>Files for Rhino and other tools: "obj" (mesh), "xyz" (one point per mapped cell), "dxf" (topo lines). Null when there's nothing.</summary>
+	public string? Export(string body, string kind, bool drivenOnly)
+	{
+		GroundGrid all = Grid(body);
+		GroundGrid g = drivenOnly ? all.DrivenOnly() : all;
+		if (g.Count == 0) return null;
+		GroundFrame f = all.Frame;
+		if (kind == "xyz") return TerrainExport.Xyz(g.Cells.Values.Select(c => f.Local(c.Mean)), body, f, $"ground points, one per {g.CellM:0} m cell (the mean of its readings)");
+		if (Surface(body, drivenOnly) is not { } s) return null;
+		return kind == "dxf" ? TerrainExport.Dxf(s, body, f) : TerrainExport.Obj(s, body, f);
 	}
 
 	/// <summary>A terrain capture adds its points to its body's map.</summary>
@@ -156,6 +216,7 @@ public sealed class GroundMap
 
 	public void SaveAll()
 	{
+		if (!GroundMapSettings.Current.LiveFile) CloseLive();
 		_savedAt = DateTime.UtcNow;
 		foreach (var (body, g) in _grids)
 			if (g.Changed) Save(body);

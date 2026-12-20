@@ -329,9 +329,73 @@ public sealed class TerrainCard : Border
 				Note("With game telemetry on, only ground vehicles count (and on foot, if ticked). Without it, every position counts while this is on - so switch it off before you fly."),
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Map of", VerticalAlignment = VerticalAlignment.Center }, _body } },
 				_mapState,
-				new WrapPanel { Children = { Gap(export), Gap(import), Gap(clear) } }
+				new WrapPanel { Children = { Gap(export), Gap(import), Gap(clear) } },
+				RhinoSection()
 			}
 		};
+	}
+
+	/// <summary>A way out to Rhino, Blender, CAD and your own pipelines: files on this PC, in the body's fixed frame.</summary>
+	private Control RhinoSection()
+	{
+		CheckBox drivenOnly = new CheckBox { Content = "Leave out flown ground (to share the files)", IsChecked = false };
+		ToolTip.SetTip(drivenOnly, "Flown ground comes from game telemetry, which stays on your PC - tick this before you give the files to anyone");
+		Button obj = new Button { Content = "Mesh (.obj)…", FontSize = 11, Padding = new Thickness(6, 1) };
+		ToolTip.SetTip(obj, "The ground mesh, as the 3D view builds it - opens in Rhino, Blender and most 3D tools");
+		obj.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("obj", drivenOnly.IsChecked == true);
+		Button xyz = new Button { Content = "Points (.xyz)…", FontSize = 11, Padding = new Thickness(6, 1) };
+		ToolTip.SetTip(xyz, "One ground point per mapped cell, 'east north up' per line - build your own mesh from them (Rhino: Import, then MeshPatch or Drape; Grasshopper: Read File → Delaunay Mesh)");
+		xyz.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("xyz", drivenOnly.IsChecked == true);
+		Button dxf = new Button { Content = "Topo lines (.dxf)…", FontSize = 11, Padding = new Thickness(6, 1) };
+		ToolTip.SetTip(dxf, "The contour lines at their heights (major lines on their own layer) - opens in Rhino and CAD");
+		dxf.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("dxf", drivenOnly.IsChecked == true);
+		CheckBox live = new CheckBox { Content = "Live points file while I map", IsChecked = GroundMapSettings.Current.LiveFile };
+		ToolTip.SetTip(live, "Every new ground point is added to terrain/live/<moon>.xyz as you drive - point Grasshopper's Read File at it (with updates on) to build the mesh live");
+		live.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			GroundMapSettings.Set(GroundMapSettings.Current with { LiveFile = live.IsChecked == true });
+			if (live.IsChecked != true) _shell.Ground.CloseLive();
+		};
+		Button folder = new Button { Content = "Open the live folder", FontSize = 11, Padding = new Thickness(6, 1) };
+		folder.Click += (object? _, RoutedEventArgs _) =>
+		{
+			try
+			{
+				System.IO.Directory.CreateDirectory(GroundMap.LiveFolder);
+				System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = GroundMap.LiveFolder, UseShellExecute = true });
+			}
+			catch (Exception ex) { Say("Couldn't open it: " + ex.Message, bad: true); }
+		};
+		return new StackPanel
+		{
+			Spacing = 6,
+			Margin = new Thickness(0, 6, 0, 0),
+			Children =
+			{
+				new TextBlock { Text = "FOR RHINO, CAD AND YOUR OWN PIPELINES", FontSize = 11, Foreground = Muted },
+				Note("Files on this PC in metres - X east, Y north, Z up - from a fixed point on this moon or planet, so everything you export lines up, whenever you export it. Each file's header says where that point is."),
+				new WrapPanel { Children = { Gap(obj), Gap(xyz), Gap(dxf) } },
+				drivenOnly,
+				new WrapPanel { Children = { Gap(live), Gap(folder) } }
+			}
+		};
+	}
+
+	private async System.Threading.Tasks.Task SaveExportAsync(string kind, bool drivenOnly)
+	{
+		if (_body.SelectedItem as string is not string body || TopLevel.GetTopLevel(this) is not { } top) return;
+		string? text = _shell.Ground.Export(body, kind, drivenOnly);
+		if (text == null) { Say("Nothing to export - no ground mapped on " + body + (drivenOnly ? " from driving" : "") + " yet.", bad: true); return; }
+		try
+		{
+			IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Export " + body + " ground", SuggestedFileName = body + (kind == "obj" ? "-ground.obj" : kind == "dxf" ? "-topo.dxf" : "-points.xyz"), DefaultExtension = "." + kind });
+			if (file == null) return;
+			await using System.IO.Stream stream = await file.OpenWriteAsync();
+			stream.SetLength(0L);
+			await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(text));
+			Say($"Saved {file.Name}.");
+		}
+		catch (Exception ex) { Say("Could not export: " + ex.Message, bad: true); }
 	}
 
 	private void FillBodies()
@@ -353,7 +417,8 @@ public sealed class TerrainCard : Border
 		string now = GroundMapSettings.Current.MapWhileDriving
 			? (_shell.Ground.Skipped is string why ? " · paused: " + why : " · mapping now")
 			: " · not mapping (switch it on above)";
-		_mapState.Text = $"{body}: {grid.Count:N0} cells of {grid.CellM:0} m · {grid.AreaKm2:0.00} km² · {grid.SettledCount:N0} settled · {driven:N0} from driving · {_shell.Ground.AddedThisSession:N0} points added this session{now}";
+		string liveNote = GroundMapSettings.Current.LiveFile ? $" · {_shell.Ground.LiveWritten:N0} points to the live file" : "";
+		_mapState.Text = $"{body}: {grid.Count:N0} cells of {grid.CellM:0} m · {grid.AreaKm2:0.00} km² · {grid.SettledCount:N0} settled · {driven:N0} from driving · {_shell.Ground.AddedThisSession:N0} points added this session{liveNote}{now}";
 		ToolTip.SetTip(_mapState, $"A cell refines with every pass until it's settled ({grid.SettleCount} points within {grid.SettleSpreadM:0.#} m). After that, readings that match it are ignored ({grid.Ignored:N0} so far), and only a run of {grid.ChangeCount} readings more than {grid.ChangeM:0} m off replaces it - the ground changed ({grid.Replaced} so far).");
 		_mapState.Foreground = GroundMapSettings.Current.MapWhileDriving && _shell.Ground.Skipped == null ? Good : Muted;
 		if (GroundMapSettings.Current.MapWhileDriving && GroundMapSettings.Current.ShowIn3D) _redraw();
