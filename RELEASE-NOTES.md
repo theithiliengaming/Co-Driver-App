@@ -36,6 +36,11 @@ Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one p
     switch it off before you fly.
   - Kept on your PC; **Export driven ground** shares the driven cells only, and **Import a ground map** adds someone
     else's into yours.
+- **For Rhino, CAD and your own pipelines:** export the ground as a **mesh (.obj)**, **points (.xyz)** or **topo lines
+  (.dxf)**, or switch on a **live points file** that grows as you drive (point Grasshopper's Read File at it to build
+  the mesh live). Everything is in metres - X east, Y north, Z up - from a fixed point on each moon or planet, so files
+  exported on different days line up. **Leave out flown ground** before sharing files. How to use them in Rhino:
+  `docs/terrain-files.md`.
 
 ### Co-Driver and Co-Pilot
 - **One app, two looks:** everything that differs between Co-Driver and Co-Pilot - the left menu, which tab a page
