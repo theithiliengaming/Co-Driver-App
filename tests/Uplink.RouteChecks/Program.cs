@@ -1455,6 +1455,12 @@ Console.WriteLine("== updating Co-Driver from the server");
 	Check(new[] { "panel-settings.json", "nav-points.json", "party-local.json", "start-mode.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"/XD ""D:\Star Citizen\Co-Driver\routes"" ""D:\Star Citizen\Co-Driver\runs"""),
 		"the racer's own settings, places, routes and runs are never overwritten");
 	Check(script.Contains(@"start """" ""D:\Star Citizen\Co-Driver\Co-Driver.exe""") && !script.Contains("timeout "), "then starts Co-Driver again (no 'timeout', which fails without a console)");
+	Check(script.Contains("if %tries% geq 20 goto closed"), "it waits 20 seconds at most for Co-Driver to close");
+	Check(script.Contains(@"StartsWith('D:\Star Citizen\Co-Driver\', ") && script.Contains("Stop-Process -Force"), "then ends any Co-Driver still running from this folder (a leftover window holds the files) - never one installed elsewhere");
+	Check(script.Contains(@"/XF ") && script.Contains(@"""version.json"" /XD") && script.IndexOf("copy /y") > script.IndexOf(":copied"), "version.json goes in last, only after every other file - a half-done update keeps the old version number");
+	Check(script.Split("robocopy ").Length - 1 == 2 && script.Contains("update-failed.txt"), "a file still held gets a second try; if that fails too, update-failed.txt says so");
+	Check(script.Contains("ie4uinit.exe -show"), "Windows' icon cache is refreshed, so shortcuts show the new icon");
+	Check(new[] { "game-telemetry.json", "storage-folders.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"""D:\Star Citizen\Co-Driver\flight-courses"""), "newer settings files and folders (telemetry, flight courses, terrain) are never overwritten either");
 }
 
 Console.WriteLine("== tracks and routes, both ways");

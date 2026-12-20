@@ -7,6 +7,32 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.1
+
+Updating that always finishes, and a way to reinstall.
+
+### Fixed
+- **Update now replaces every file.** Before, a Co-Driver window left running from an earlier session could hold the
+  program files, so an update changed the version number but kept the old program (v1.1.4 → v1.4 could end up saying
+  v1.4 with the old screens). Now the update waits up to 20 seconds for Co-Driver to close, ends any Co-Driver still
+  running from that folder, copies the new files in (with a second try for any file still held), and only then writes
+  the new version number - so an update that doesn't finish still says the old version and is offered again.
+- **New icons show straight away:** Windows' icon cache is refreshed after an update, so the shortcut and taskbar show
+  the new icon.
+- **You're told when an update didn't finish:** a message at start and a line in Settings ▸ Updates.
+
+### New
+- **Settings ▸ Updates ▸ Reinstall this version:** after Check for updates, when you already have the latest, this
+  downloads it again and replaces every program file - for an update that didn't finish or files that went wrong.
+  Your settings, logins, telemetry passphrase, routes, runs, courses and terrain are kept.
+
+### Updating
+- **If your Co-Driver says v1.4 but still looks like v1.1.4:** its program files were never replaced, and that copy
+  can't repair itself (Reinstall needs v1.4.1's own program). Close Co-Driver, end any Co-Driver left in Task Manager,
+  download Co-Driver from your server's page and unzip it **over the same folder**, replacing the files - your
+  settings, logins, routes and runs in that folder are kept. From v1.4.1 on, Update and Reinstall do this for you.
+- **Server:** upgrade it with the attached Uplink-kit.zip; the apps update from it.
+
 ## v1.4
 
 Everything since v1.1.4 (v1.2 and v1.3 were never released on their own): Star Citizen 5.0's game telemetry, read on
