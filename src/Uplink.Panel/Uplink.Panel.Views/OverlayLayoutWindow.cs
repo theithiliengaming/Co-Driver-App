@@ -526,14 +526,14 @@ public sealed class OverlayLayoutWindow : Window
 			var joinedWith = _joins.Where(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id).Select(j => j.Item1 == it.Panel.Id ? j.Item2 : j.Item1).Where(_items.ContainsKey).Select(id => _items[id].Panel.Name).ToList();
 			if (joinedWith.Count > 0) _selected.Children.Add(new TextBlock { Text = "Joined with " + string.Join(", ", joinedWith), FontSize = 12.0, Foreground = Accent, TextWrapping = TextWrapping.Wrap });
 			WrapPanel acts = new WrapPanel { Orientation = Orientation.Horizontal };
-			Button hide = new Button { Content = "Hide", Margin = new Thickness(0, 0, 8, 6) };
+			Button hide = new Button { Content = "− Remove", Margin = new Thickness(0, 0, 8, 6) };
 			hide.Click += (object? _, RoutedEventArgs _) =>
 			{
 				it.Shown = false;
 				_joins.RemoveWhere(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id);
 				_pick = null;
 				Draw();
-				Say($"{it.Panel.Name} hidden - add it back from the library. Apply to make it so on the game.");
+				Say($"{it.Panel.Name} removed - add it back from the library. Update Screen to make it so on the game.");
 			};
 			acts.Children.Add(hide);
 			if (joinedWith.Count > 0)
@@ -552,29 +552,41 @@ public sealed class OverlayLayoutWindow : Window
 		_library.Children.Clear();
 		foreach (Item i in _items.Values)
 		{
-			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-			row.Children.Add(new StackPanel
-			{
-				Spacing = 1.0,
-				Children =
-				{
-					new TextBlock { Text = i.Panel.Name, FontWeight = FontWeight.SemiBold },
-					new TextBlock { Text = i.Panel.What, FontSize = 11.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
-				}
-			});
-			Button b = new Button { Content = i.Shown ? "On screen" : "+ Add", IsEnabled = !i.Shown, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-			if (!i.Shown) b.Classes.Add("accent");
+			// The button first (it stays at the left): + Add puts a panel on the preview, − Remove takes it off (v1.4.2).
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 			Item item = i;
+			Button b = new Button { Content = i.Shown ? "− Remove" : "+ Add", Width = 92, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 10, 0) };
+			ToolTip.SetTip(b, i.Shown ? "Take it off the screen (Update Screen to make it so on the game)" : "Put it on the screen, then drag it where you want it");
+			if (!i.Shown) b.Classes.Add("accent");
 			b.Click += (object? _, RoutedEventArgs _) =>
 			{
+				if (item.Shown)
+				{
+					item.Shown = false;
+					_joins.RemoveWhere(j => j.Item1 == item.Panel.Id || j.Item2 == item.Panel.Id);
+					if (_pick == item.Panel.Id) _pick = null;
+					Draw();
+					Say($"{item.Panel.Name} removed - Update Screen to take it off the game.");
+					return;
+				}
 				item.Shown = true;
 				Clamp(item);
 				_pick = item.Panel.Id;
 				Draw();
 				Say($"{item.Panel.Name} added - drag it where you want it, then Update Screen.");
 			};
-			Grid.SetColumn(b, 1);
 			row.Children.Add(b);
+			StackPanel words = new StackPanel
+			{
+				Spacing = 1.0,
+				Children =
+				{
+					new TextBlock { Text = i.Panel.Name + (i.Shown ? "  · on screen" : ""), FontWeight = FontWeight.SemiBold },
+					new TextBlock { Text = i.Panel.What, FontSize = 11.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+				}
+			};
+			Grid.SetColumn(words, 1);
+			row.Children.Add(words);
 			_library.Children.Add(row);
 		}
 	}

@@ -7,6 +7,57 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.2
+
+Panels shown as sample cards, a speedometer, terrain mapping that's all about the ground, and ready-made examples.
+
+### Panels / HUD
+- **Panels on the game is a grid of cards**, like the Telemetry dashboard: each card has its switch and ↻ refresh at
+  the left, its status (✓ working, ⚠ missing something), what it shows, and **a sample of the panel** with made-up
+  figures. **Show a sample** switches the samples off and on.
+- **Speedometer** (new panel): a round dial in the Interstellar colours - cyan ticks, the speed arc turning orange near
+  the top, an orange needle and big figures. It uses the game's speed when game telemetry sends it, otherwise it works it
+  out from your position. Units (km/h, mph, m/s), dial top (or one that grows with you) and see-through are under
+  Panels / HUD ▸ Speedometer; drag it to move, Ctrl + wheel to resize.
+- **Configure Screen Overlay ▸ Panel library:** each panel has **+ Add** or **− Remove** (button first, at the left);
+  Remove takes it off the screen. The selected panel's Hide is now − Remove too.
+- **The debug text box covers the whole r_DisplayInfo block**, not just the lines Co-Driver reads, so no panel is placed
+  on any of it.
+
+### Maps ▸ 3D (Terrain)
+- **Terrain mapping only:** captures record the ground and nothing else - no more guessed peaks, valleys or edges
+  (edges are gone). Peaks, valleys and any spot you like are **marks** you make.
+- **◎ Mark My Location:** stand (or park) on the ground and press it - that spot of the ground map is taken as exact and
+  settled, the mesh is rebuilt around it, and a mark (point, peak ▲ or valley ▼, with an optional name) shows in 3D.
+  Marks are listed with Remove.
+- **Topo lines every 1 m, with a major line every 10 m** (every tenth line), unless you choose otherwise.
+- **3D VIEW** card, every box first at the left:
+  - **View:** Shaded (the mesh, lit, with topo lines), Hidden line (the mesh as lines, the ground behind hidden) or
+    Linework (topo lines only).
+  - **Mesh colour:** White, Grey, Green, Tan or Brown - shaded by the light, no longer coloured by height.
+  - **Background grid** on or off, and **Height** (×1-×10).
+  - **Mark colours** for points, peaks and valleys.
+  - Mesh detail, Fill between points and Topo lines every, as before.
+- The preview's example ground is smaller (about 1.2 km, a 22 m hill and a 9 m hollow) so the 1 m lines show, and it's
+  no longer put in twice.
+
+### Routes ▸ Flight Course
+- **Number boxes are plain boxes** (no up/down arrows), and a note beside a box wraps instead of being cut off - e.g.
+  Grace "s outside a limit before it's logged".
+
+### Examples
+- **Interstellar Rally Deck - Example** (Routes ▸ Rally Cards): eight Dakar-style roadbook cards for the dune sprint -
+  box number, total and partial distance, heading (CAP), the tulip and a note.
+- **Two more Daymar routes** on the Route Map: **Example · Daymar dune sprint** and **Example · Daymar crater circuit**,
+  next to the Shubin loop. Delete them whenever you like.
+- **Example · Shubin terrain** (Maps ▸ 3D (Terrain)): made-up ground under the figure-8 flight course, recorded the way
+  driving it would be, so the mesh and topo lines show under the course. It's an example - map the area in the game for
+  the real ground. (Kareah ring is flown around Security Post Kareah, high above Cellin, so there's no ground under it.)
+- Installed once for everyone, including anyone who already had the first examples; Settings can put them back.
+
+### Updating
+- Install over v1.4.1 as usual (or press Update). Your settings, logins, routes and files are kept.
+
 ## v1.4.1
 
 Your settings and logins survive any update or reinstall, a 3D mesh built from your recorded ground, updating always finishes, and a way to reinstall.

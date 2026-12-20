@@ -18,6 +18,8 @@ public sealed class GroundGrid
 	public const int Driven = 1;
 	/// <summary>Cell came from flying (game telemetry) - stays on this PC.</summary>
 	public const int Flown = 2;
+	/// <summary>Cell was set by Mark My Location: you stood on it, so it's taken as exact.</summary>
+	public const int Marked = 4;
 
 	public string Container { get; }
 	public double CellM { get; }
@@ -92,6 +94,27 @@ public sealed class GroundGrid
 		Put(c, groundKm, rm, source);
 		Changed = true;
 		return key;
+	}
+
+	/// <summary>
+	/// Mark My Location: you're standing on the ground here, so the cell is set to exactly this point and settled -
+	/// whatever it held before. Readings that match it are then ignored; a run that disagrees can still replace it.
+	/// Returns the cell's key and how far (metres, up or down) the cell's height moved (null for a new cell).
+	/// </summary>
+	public (string Key, double? MovedM) Pin(Vec3 groundKm, int source = Driven)
+	{
+		double r = Vec.Length(groundKm);
+		if (r < 1e-6) return ("", null);
+		if (RadiusKm <= 0) RadiusKm = r;
+		Anchor ??= groundKm;
+		string key = Key(groundKm);
+		double rm = r * 1000;
+		double? moved = _cells.TryGetValue(key, out GroundCell? old) && old.N > 0 ? rm - old.RadiusM : null;
+		GroundCell pinned = new GroundCell();
+		for (int i = 0; i < SettleCount; i++) Put(pinned, groundKm, rm, source | Marked);
+		_cells[key] = pinned;
+		Changed = true;
+		return (key, moved);
 	}
 
 	/// <summary>Enough agreeing points: the cell is as good as this grid gets.</summary>

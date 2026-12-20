@@ -25,7 +25,7 @@ public sealed class GroundSurface
 	public double North0 { get; }
 	/// <summary>Height of each node (metres, along the frame's up), or NaN where there's no ground data.</summary>
 	public double[,] Height { get; }
-	/// <summary>Metres between topo lines; every fifth is a major line.</summary>
+	/// <summary>Metres between topo lines; every tenth is a major line (1 m lines → a major every 10 m).</summary>
 	public double Interval { get; }
 	public double Lowest { get; }
 	public double Highest { get; }
@@ -159,7 +159,7 @@ public sealed class GroundSurface
 			double first = Math.Ceiling(lo / interval) * interval;
 			for (double level = first; level <= hi; level += interval)
 			{
-				bool major = Math.Abs(Math.Round(level / interval) % 5) < 1e-9;
+				bool major = Math.Abs(Math.Round(level / interval) % 10) < 1e-9;
 				March(h, cols, rows, step, e0, n0, level, major, contours);
 			}
 		}

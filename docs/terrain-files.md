@@ -19,7 +19,7 @@ In the `terrain` folder beside the app:
 |---|---|---|
 | **Mesh (.obj)** | Wavefront OBJ: one vertex per mesh node, one quad face per square of ground with all four corners known. | Rhino (Import), Blender, MeshLab, most 3D tools |
 | **Points (.xyz)** | Plain text: `east north up` per line, one point per mapped cell (the mean of its readings). | Rhino (Import), CloudCompare, Grasshopper *Read File* |
-| **Topo lines (.dxf)** | DXF R12 `LINE` entities at their heights. Minor lines on layer `TOPO_MINOR`, every fifth on `TOPO_MAJOR`. | Rhino, AutoCAD, QGIS |
+| **Topo lines (.dxf)** | DXF R12 `LINE` entities at their heights. Minor lines on layer `TOPO_MINOR`, every tenth (each 10 m with 1 m lines) on `TOPO_MAJOR`. | Rhino, AutoCAD, QGIS |
 
 **Leave out flown ground** keeps only cells that came from driving. Flown ground comes from the game's telemetry, which
 CIG's terms say stays on your PC: tick this before you give files to anyone.

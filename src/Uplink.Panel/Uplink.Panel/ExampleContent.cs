@@ -4,6 +4,8 @@ using System.Linq;
 using Uplink.Contracts;
 using Uplink.Navigation;
 using Uplink.Navigation.Flight;
+using Uplink.Navigation.Terrain;
+using Uplink.Panel.RallyCards;
 
 namespace Uplink.Panel;
 
@@ -25,11 +27,26 @@ public static class ExampleContent
 	/// <summary>Security Post Kareah, from the shipped Kareah track.</summary>
 	public static readonly Vec3 Kareah = new Vec3(11.6357, -419.8373, 200.1292);
 
+	private static string Marker142 => Path.Combine(Uplink.Contracts.UserData.Folder, "examples-1.4.2.txt");
+
 	public static void InstallOnce(RouteStore routes)
 	{
-		if (File.Exists(Marker)) return;
-		Install(routes);
-		try { File.WriteAllText(Marker, DateTime.UtcNow.ToString("o")); }
+		if (!File.Exists(Marker))
+		{
+			Install(routes);
+			Mark(Marker);
+		}
+		else if (!File.Exists(Marker142))
+		{
+			// v1.4.2's new examples, for anyone who already had the first ones.
+			InstallNew(routes);
+		}
+		Mark(Marker142);
+	}
+
+	private static void Mark(string path)
+	{
+		try { File.WriteAllText(path, DateTime.UtcNow.ToString("o")); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 	}
 
@@ -43,7 +60,125 @@ public static class ExampleContent
 		if (routes.Save(ground, out string _)) made++;
 		if (FlightCourseStore.Save(Figure8()).Path != null) made++;
 		if (FlightCourseStore.Save(KareahRing()).Path != null) made++;
-		return $"{made} examples put in: '{GroundName}' (Routes), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight Course)";
+		made += InstallNew(routes);
+		return $"{made} examples put in: '{GroundName}', '{SprintName}' and '{CraterName}' (Routes and the Route Map), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight Course), '{TerrainName}' (Maps ▸ 3D (Terrain)) and '{DeckName}' (Routes ▸ Rally Cards)";
+	}
+
+	public const string SprintName = "Example · Daymar dune sprint";
+	public const string CraterName = "Example · Daymar crater circuit";
+	public const string TerrainName = "Example · Shubin terrain";
+	public const string DeckName = "Interstellar Rally Deck - Example";
+
+	/// <summary>v1.4.2's examples: two more Daymar routes, example terrain under the figure 8, and a Rally Cards deck.</summary>
+	public static int InstallNew(RouteStore routes)
+	{
+		int made = 0;
+		foreach (var (name, spots) in new[] { (SprintName, SprintSpots), (CraterName, CraterSpots) })
+		{
+			if (routes.All.FirstOrDefault(r => r.Name == name) is { } old) routes.Delete(old.Id, out _);
+			RouteLayer layer = routes.Create(name, null, "Daymar", Container);
+			AddPoints(layer, spots);
+			if (routes.Save(layer, out string _)) made++;
+		}
+		try
+		{
+			foreach (var (oldPath, _) in TerrainStore.All().Where(x => x.Layer.Name == TerrainName).ToList()) TerrainStore.Delete(oldPath);
+			if (TerrainStore.Save(ShubinTerrain()).Path != null) made++;
+			foreach (RallyDeck old in RallyDeckStore.List().Where(d => d.Name == DeckName).ToList()) RallyDeckStore.Delete(old.Id);
+			RallyDeckStore.Save(ExampleDeck());
+			made++;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+		return made;
+	}
+
+	private static readonly (string Name, string Icon, string Colour, double E, double N, string Note)[] SprintSpots =
+	{
+		("Start - Shubin east", "start", "#5BE37D", 1.0, -0.6, "Example route: heights are a guess until you re-log the points"),
+		("Flat out", "waypoint", "#7FE3FF", 2.4, -0.9, ""),
+		("Dune crest", "crest", "#FFB020", 3.6, -1.4, "blind - stay in it"),
+		("Easy right", "right", "#5BE37D", 4.7, -1.6, ""),
+		("Soft sand", "caution-1", "#FFB020", 5.8, -2.3, "keep momentum"),
+		("Double crest", "crest", "#FFB020", 6.9, -2.6, "second one kicks"),
+		("Finish - east flats", "finish", "#5BE37D", 8.0, -2.8, "")
+	};
+
+	private static readonly (string Name, string Icon, string Colour, double E, double N, string Note)[] CraterSpots =
+	{
+		("Start - crater rim", "start", "#5BE37D", -1.5, -2.0, "Example route: heights are a guess until you re-log the points"),
+		("Rim run west", "waypoint", "#7FE3FF", -3.0, -2.4, ""),
+		("Drop in", "canyon", "#FF4D4D", -3.8, -3.4, "steep - brake early"),
+		("Crater floor", "waypoint", "#7FE3FF", -3.0, -4.5, ""),
+		("Rocks", "caution-2", "#FF8A3D", -1.9, -4.8, "go right of them"),
+		("Climb out", "crest", "#FFB020", -1.0, -3.9, "full throttle"),
+		("Hairpin left", "left", "#5BE37D", -0.9, -2.8, ""),
+		("Finish - crater rim", "finish", "#5BE37D", -1.4, -2.1, "")
+	};
+
+	private static void AddPoints(RouteLayer layer, (string Name, string Icon, string Colour, double E, double N, string Note)[] spots)
+	{
+		foreach (var s in spots)
+		{
+			Vec3 p = At(Shubin, s.E, s.N, 0);
+			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = s.Name, Icon = s.Icon, Colour = s.Colour, Note = s.Note, X = p.X, Y = p.Y, Z = p.Z, MarkedUtc = DateTime.UtcNow, HeightGuessed = true });
+		}
+	}
+
+	/// <summary>
+	/// Made-up ground under the figure 8 (4 km east of Shubin), laid down the way driving it would: north-south passes
+	/// 200 m apart, a point every 20 m - so Maps ▸ 3D (Terrain) builds a mesh with topo lines from it, as from real
+	/// mapping. Dunes, a 40 m rise and a 30 m bowl. It's an example: re-map the area in the game for the real ground.
+	/// </summary>
+	public static TerrainLayer ShubinTerrain()
+	{
+		Vec3 c = At(Shubin, 4.0, -1.0, 0);
+		static double Ground(double e, double n) =>
+			12 * Math.Sin(e * 1.6) * Math.Cos(n * 1.1) + 40 * Math.Exp(-((e - 1.2) * (e - 1.2) + (n - 0.8) * (n - 0.8)) / 1.2)
+			- 30 * Math.Exp(-((e + 2.0) * (e + 2.0) + (n + 0.6) * (n + 0.6)) / 0.7);
+		var layer = new TerrainLayer { Name = TerrainName, Container = Container, Source = TerrainSource.Driven, Notes = "Example terrain - made up, not the real ground." };
+		double t = 0;
+		for (double e = -4.0; e <= 4.0001; e += 0.2)
+			for (double n = -3.5; n <= 3.5001; n += 0.02)
+			{
+				Vec3 p = At(c, e, n, Ground(e, n));
+				layer.Samples.Add(new[] { Math.Round(p.X, 6), Math.Round(p.Y, 6), Math.Round(p.Z, 6), t += 1000 });
+			}
+		return layer;
+	}
+
+	/// <summary>A Dakar-style roadbook in Rally Cards: box number, total and partial distance, heading, the tulip and a note.</summary>
+	public static RallyDeck ExampleDeck()
+	{
+		var deck = new RallyDeck { Name = DeckName, For = SprintName };
+		(string Total, string Partial, string Cap, string Icon, double Rotate, string Note, string NoteColour)[] boxes =
+		{
+			("0.00", "0.00", "CAP 095°", "straight", 0, "START · Shubin east. Reset trip.", "#111111"),
+			("1.40", "+1.40", "CAP 100°", "right-easy", 0, "Flat out on hard pack", "#111111"),
+			("2.65", "+1.25", "CAP 110°", "crest", 0, "Blind crest - stay in it!", "#D62828"),
+			("3.80", "+1.15", "CAP 120°", "right-medium", 0, "Into soft sand after", "#111111"),
+			("4.90", "+1.10", "CAP 125°", "double-caution", 0, "!! Rocks both sides - keep middle", "#D62828"),
+			("6.05", "+1.15", "CAP 115°", "jump", 0, "Double crest - second one kicks", "#D62828"),
+			("7.10", "+1.05", "CAP 105°", "keep-left", 0, "Keep left of the outcrop", "#111111"),
+			("8.00", "+0.90", "CAP 100°", "finish", 0, "FINISH · east flats. Stop the clock.", "#111111")
+		};
+		for (int i = 0; i < boxes.Length; i++)
+		{
+			var b = boxes[i];
+			var card = new RallyCard();
+			// The roadbook grid: a top band, and two columns under it.
+			card.Items.Add(new CardItem { Kind = CardItem.Pen, Color = "#111111", Width = 6, Points = { 30, 230, 970, 230 } });
+			card.Items.Add(new CardItem { Kind = CardItem.Pen, Color = "#111111", Width = 6, Points = { 300, 30, 300, 230 } });
+			card.Items.Add(new CardItem { Kind = CardItem.Pen, Color = "#111111", Width = 6, Points = { 680, 30, 680, 230 } });
+			card.Items.Add(new CardItem { Kind = CardItem.Text, X = 50, Y = 50, W = 230, Words = (i + 1).ToString(), Size = "XL", Color = "#111111" });
+			card.Items.Add(new CardItem { Kind = CardItem.Text, X = 320, Y = 50, W = 350, Words = b.Total, Size = "L", Color = "#111111" });
+			card.Items.Add(new CardItem { Kind = CardItem.Text, X = 320, Y = 150, W = 350, Words = b.Partial, Size = "S", Bold = false, Color = "#444444" });
+			card.Items.Add(new CardItem { Kind = CardItem.Text, X = 700, Y = 70, W = 270, Words = b.Cap, Size = "M", Color = "#1B5FA8" });
+			card.Items.Add(new CardItem { Kind = CardItem.Icon, X = 290, Y = 270, W = 420, IconId = b.Icon, Rotate = b.Rotate, Color = "#111111" });
+			card.Items.Add(new CardItem { Kind = CardItem.Marker, Color = "#FFD166", Width = 40, Points = { 60, 790, 940, 790 } });
+			card.Items.Add(new CardItem { Kind = CardItem.Text, X = 60, Y = 740, W = 880, Words = b.Note, Size = "M", Color = b.NoteColour });
+			deck.Cards.Add(card);
+		}
+		return deck;
 	}
 
 	public const string GroundName = "Example · Shubin loop";

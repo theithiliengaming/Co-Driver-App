@@ -410,6 +410,32 @@ public static class OverlayPanels
 
 		list.Add(new OverlayPanel
 		{
+			Id = "speedo",
+			Name = "Speedometer",
+			What = "A round speedometer in the Interstellar colours - the game's speed when telemetry sends it, otherwise worked out from your position",
+			GetShown = () => SpeedometerSettings.Current.Shown,
+			SetShown = on => SpeedometerSettings.Set(SpeedometerSettings.Current with { Shown = on }),
+			BaseSize = () => (SpeedometerSettings.BaseSize, SpeedometerSettings.BaseSize),
+			GetScale = () => SpeedometerSettings.Current.Scale,
+			MinScale = 0.5,
+			MaxScale = 3.0,
+			GetRect = () =>
+			{
+				var t = SpeedometerSettings.Current;
+				double size = SpeedometerSettings.BaseSize * t.Scale;
+				return new OverlayRect((t.WindowX ?? (int)(game.X + game.W - size - 40)) - game.X, (t.WindowY ?? (int)(game.Y + game.H - size - 60)) - game.Y, size, size);
+			},
+			Place = (left, top, scale) => SpeedometerSettings.Set(SpeedometerSettings.Current with
+			{
+				Scale = Math.Round(Math.Clamp(scale, 0.5, 3.0), 2),
+				WindowX = (int)Math.Round(game.X + left),
+				WindowY = (int)Math.Round(game.Y + top)
+			}),
+			Problem = () => NoGame() ?? NoReader()
+		});
+
+		list.Add(new OverlayPanel
+		{
 			Id = "heading",
 			Name = "Heading tape",
 			What = "A wide compass strip with your heading - ground vehicles lose the game's own",
@@ -513,7 +539,11 @@ public static class OverlayPanels
 			return new OverlayRect(d.X, d.Y, d.W, d.H);
 		}
 		const double margin = 8.0;
-		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, s.CaptureHeight + 2 * margin);
+		// The box Co-Driver reads may be only the lines it needs; the debug text on screen runs on below them (r_DisplayInfo
+		// fills about the top third), so the zone reaches down to the whole block - panels never sit on any of it (v1.4.2).
+		double h = gameH > 0 ? gameH : gameW * 9.0 / 16.0;
+		double bottom = Math.Max(s.CaptureOffsetY + s.CaptureHeight, ScreenArea.DefaultDebugText(gameW, h).H);
+		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, bottom - s.CaptureOffsetY + 2 * margin);
 	}
 
 	public static bool Overlaps(OverlayRect a, OverlayRect b) =>
