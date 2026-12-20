@@ -581,7 +581,7 @@ public sealed class OverlayLayoutWindow : Window
 				Spacing = 1.0,
 				Children =
 				{
-					new TextBlock { Text = i.Panel.Name + (i.Shown ? "  · on screen" : ""), FontWeight = FontWeight.SemiBold },
+					new TextBlock { Text = i.Panel.Name + (i.Shown ? " · on screen" : ""), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
 					new TextBlock { Text = i.Panel.What, FontSize = 11.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
 				}
 			};

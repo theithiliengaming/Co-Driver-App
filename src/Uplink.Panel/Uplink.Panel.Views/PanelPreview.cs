@@ -34,6 +34,9 @@ public static class PanelPreview
 			"tripmeter" => Rows(("TRIP A", "12.48"), ("TRIP B", "3.07")),
 			"heading" => HeadingTape(),
 			"routebar" => RouteBar(),
+			"position" => Rows(("P", "2 / 4"), ("GAP", "+2.4")),
+			"notes" => Big("BRAKE BEFORE THE LIP", Orange),
+			"turn" => Big("↱ HARD RIGHT · 340 m", Brushes.White),
 			"navmap" => NavMap(),
 			"hud" => Lines(("POS", "Daymar · 126.0 -149.6 221.3"), ("SPD", "87 km/h"), ("HDG", "042°"), ("NEXT", "Dune crest · 1.2 km")),
 			"overlay" => Markers(),
@@ -92,6 +95,8 @@ public static class PanelPreview
 			} });
 		return Panel(s, 250);
 	}
+
+	private static Control Big(string text, IBrush colour) => Panel(new TextBlock { Text = text, Foreground = colour, FontSize = 20, FontWeight = FontWeight.Bold }, 0);
 
 	private static Control HeadingTape()
 	{

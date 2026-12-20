@@ -932,6 +932,8 @@ public static class RoutesPreview
 			for (double e = -0.6; e <= 0.6; e += 0.004)
 				rec.Add(At(e, n, 120), course.Container, 120 - Ground(e, n), t += 50);
 		Uplink.Panel.TerrainStore.Save(rec.ToLayer("Preview ridge pass"));
+		// The installed example terrain is elsewhere on Daymar: leave it out of this small preview.
+		foreach (var (_, ex) in Uplink.Panel.TerrainStore.All().Where(x => x.Layer.Name == Uplink.Panel.ExampleContent.TerrainName)) Uplink.Panel.TerrainStore.Hidden.Add(ex.Id);
 		if (!Uplink.Panel.TerrainMarks.On(course.Container).Any())
 		{
 			var top = At(-0.15, 0.2, Ground(-0.15, 0.2));
