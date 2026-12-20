@@ -217,6 +217,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// </summary>
 	public GameTelemetryHub Telemetry { get; } = new GameTelemetryHub();
 
+	/// <summary>The ground maps (Maps ▸ Flight course ▸ Terrain): your driven ground, per moon or planet, on this PC.</summary>
+	public GroundMap Ground { get; } = new GroundMap();
+	private DispatcherTimer? _groundTick;
+
 	/// <summary>The heading for the heading tape and Flight HUD: the vehicle's compass from the game when chosen and fresh, else Co-Driver's own.</summary>
 	public double? TapeHeading() => Telemetry.Heading(DateTime.UtcNow) ?? Nav.TapeHeadingDeg(HeadingTapeSettings.Current.FollowCamera);
 
@@ -1417,6 +1421,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_routeFileCheck.Tick += (object? _, EventArgs _) => Routes.CheckFiles();
 		_routeFileCheck.Start();
 		Telemetry.GameEvent += e => Dispatcher.UIThread.Post(() => OnTelemetryEvent(e));
+		_groundTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+		_groundTick.Tick += (object? _, EventArgs _) => Ground.Reading(Nav.HereLocal, Nav.HereContainer, Telemetry.Fresh(DateTime.UtcNow));
+		_groundTick.Start();
 		// The route on the game: "follow the editor" is gone (1.1.2); from the Route Map, the layer ticked NAV.
 		Views.RoutesView.FollowsEditor = false;
 		RouteMapSettings.Changed += () => Dispatcher.UIThread.Post(ApplyNavSource);
@@ -2983,6 +2990,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public void Dispose()
 	{
+		_groundTick?.Stop();
+		Ground.SaveAll();
+		Ground.CloseLive();
 		Telemetry.Dispose();
 		_hotkeys.Dispose();
 		_signal.Dispose();

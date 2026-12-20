@@ -917,6 +917,18 @@ public static class RoutesPreview
 			run.Samples.Add(new[] { i * 500.0, p.X, p.Y, p.Z });
 		}
 		run.FinishMs = (pts.Count - 1) * 500;
+		// Made-up ground under the course: a ridge, a hollow and a step, mapped by driving and captured by flying.
+		double Ground(double e, double n) => 70 * Math.Exp(-((e + 0.6) * (e + 0.6) + (n - 1.2) * (n - 1.2)) / 0.03) - 45 * Math.Exp(-((e - 1.3) * (e - 1.3) + (n + 1.4) * (n + 1.4)) / 0.03) + (e > 1.8 ? 25 : 0);
+		var grid = shell.Ground.Grid(course.Container);
+		for (double e = -3; e <= 3; e += 0.02)
+			for (double n = -3; n <= 3.2; n += 0.02)
+				grid.Add(At(e, n, Ground(e, n)), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		var rec = new Uplink.Navigation.Terrain.TerrainRecorder(Uplink.Navigation.Terrain.TerrainSource.Flown, course.Container, new Uplink.Navigation.Terrain.TerrainCaptureOptions());
+		long t = 0;
+		foreach (double n in new[] { 1.2, -1.4, 2.6 })
+			for (double e = -2.8; e <= 2.8; e += 0.005)
+				rec.Add(At(e, n, 260), course.Container, 260 - Ground(e, n), t += 50);
+		Uplink.Panel.TerrainStore.Save(rec.ToLayer("Preview ridge pass"));
 		var view = new FlightCourseView(shell);
 		Window window = new Window { Title = "Co-Driver · Flight Course preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);

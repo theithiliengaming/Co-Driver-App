@@ -7,6 +7,56 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.3
+
+Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one place.
+
+### Terrain (until Surveyor)
+- **Maps ▸ Flight course ▸ Terrain:** pick what to look for - **peaks**, **valleys & canyons**, **edges & cliffs**,
+  a **perimeter** - press Record, fly or drive over it, and Stop. Co-Driver finds them in the ground under you and
+  shows them in the 3D view (peaks and valleys as markers with their size, edges as red lines, the perimeter dashed),
+  on the ground mesh. Sensitivity sets how big a peak or valley must be and how sharp an edge.
+  - **Fly** uses the game's height above the ground below you (game telemetry; up to 3 km). **Drive** uses your own
+    position.
+  - Each capture is its own **terrain file** (in the terrain folder), separate from courses and routes, so any course
+    can show it and it can be uploaded later. Show or hide each one in the 3D view; delete, export and import them.
+  - **Flown terrain stays on your PC** (it comes from game telemetry); **driven terrain can be exported** and shared.
+- **Ground map:** switch on **Map the ground as I drive** and every position while you drive a ground vehicle (and on
+  foot, if ticked) adds to a map of that moon or planet in 10 m cells - the more you drive an area, the fuller it gets.
+  Terrain captures add to it too.
+  - **The 3D view shows a mesh and topo lines, not points:** the ground map (plus any capture in progress) is built
+    into a shaded 3D mesh with contour lines, on its own or under a course. The points stay in your local files and
+    are only used to rebuild it. Detail follows the data: a small area keeps 10 m detail, a big or heavily mapped one
+    gets a coarser mesh, flat ground coarser still, and the topo interval follows the height range (about ten lines
+    across it; every fifth is darker). Ground never driven stays a hole - nothing is invented.
+  - **It refines, then holds:** each cell improves with every pass until it's settled (20 points within 1.5 m); after
+    that, readings that match are ignored, and only a run of readings more than 3 m off replaces it (the ground
+    changed). One odd reading never moves a settled cell.
+  - With game telemetry on, only ground vehicles count; without it, every position counts while the switch is on -
+    switch it off before you fly.
+  - Kept on your PC; **Export driven ground** shares the driven cells only, and **Import a ground map** adds someone
+    else's into yours.
+- **For Rhino, CAD and your own pipelines:** export the ground as a **mesh (.obj)**, **points (.xyz)** or **topo lines
+  (.dxf)**, or switch on a **live points file** that grows as you drive (point Grasshopper's Read File at it to build
+  the mesh live). Everything is in metres - X east, Y north, Z up - from a fixed point on each moon or planet, so files
+  exported on different days line up. **Leave out flown ground** before sharing files. How to use them in Rhino:
+  `docs/terrain-files.md`.
+
+- **Nothing is written until you ask:** recording, Map the ground as I drive and the live points file are all off
+  until you switch them on. **Settings ▸ My files ▸ Terrain** chooses where terrain files go (beside the app unless
+  you pick a folder; moving it copies the files, subfolders too).
+
+### Co-Driver and Co-Pilot
+- **One app, two looks:** everything that differs between Co-Driver and Co-Pilot - the left menu, which tab a page
+  opens on, the order of Race ▸ Practice and Panels / HUD, which panels are listed first, the words - is now set in one
+  place. Both looks still share the same routes, courses, decks, runs and settings, with one editor for each. A link
+  to a page the other look leaves out of its menu still opens it.
+
+### Updating
+- **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
+  their update from it, so this is what makes v1.3 available to them.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+
 ## v1.2
 
 Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; and the Route overlay's marker brightness settings line up.

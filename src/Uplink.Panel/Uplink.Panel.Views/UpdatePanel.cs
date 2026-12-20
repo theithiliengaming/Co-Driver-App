@@ -150,7 +150,7 @@ public static class UpdatePanel
 			if (offer == null || !offer.IsNewerThan(AppUpdate.Current)) return;
 			Dispatcher.UIThread.Post(async () =>
 			{
-				string name = AppFlavour.Name;
+				string name = AppLook.Current.Name;
 				Window w = new Window { Title = name + " update", Width = 540.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 				TextBlock title = new TextBlock { Text = $"A new version of {name} is available!", FontSize = 20.0, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
 				TextBlock body = new TextBlock { Text = $"Please download the latest version - not downloading may leave {name} incompatible with the server's configuration.", TextWrapping = TextWrapping.Wrap };

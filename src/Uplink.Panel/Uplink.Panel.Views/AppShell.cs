@@ -135,15 +135,7 @@ public sealed class AppShell : UserControl
 		root.Children.Add(_sheet);
 		Content = root;
 
-		AddItem(_rail, "home", "Home", Icons.Home);
-		AddItem(_rail, "telemetry", "Telemetry", Icons.Telemetry);
-		AddItem(_rail, "race", "Race", Icons.Race);
-		AddItem(_rail, "teams", "Teams &\nParty", Icons.Team);
-		AddItem(_rail, "hud", "Panels /\nHUD", Icons.Hud);
-		AddItem(_rail, "routes", "Routes", Icons.Routes);
-		AddItem(_rail, "maps", "Maps", Icons.Maps);
-		AddItem(_rail, "activity", "Activity", Icons.Activity);
-		AddItem(_rail, "racecontrol", "Race\nControl", Icons.Shield);
+		BuildMenu();
 		AddItem(_railBottom, "account", "Account", Icons.Account);
 		AddItem(_railBottom, "settings", "Settings", Icons.Settings);
 
@@ -166,16 +158,16 @@ public sealed class AppShell : UserControl
 	{
 		Avalonia.Controls.Primitives.ToggleButton driver = new Avalonia.Controls.Primitives.ToggleButton { Content = "Co-Driver", Padding = new Thickness(10.0, 2.0), FontSize = 12.0 };
 		Avalonia.Controls.Primitives.ToggleButton pilot = new Avalonia.Controls.Primitives.ToggleButton { Content = "Co-Pilot", Padding = new Thickness(10.0, 2.0), FontSize = 12.0 };
-		ToolTip.SetTip(driver, "Ground racing: routes, Nav Map, Rally Cards");
-		ToolTip.SetTip(pilot, "Ship racing: flight courses in 3D, gates, ceilings and floors, the heading tape");
+		ToolTip.SetTip(driver, AppLook.CoDriver.Tip);
+		ToolTip.SetTip(pilot, AppLook.CoPilot.Tip);
 		void Paint()
 		{
-			driver.IsChecked = !AppFlavour.IsPilot;
-			pilot.IsChecked = AppFlavour.IsPilot;
-			brandName.Text = AppFlavour.Name.ToUpperInvariant();
+			driver.IsChecked = AppLook.Current == AppLook.CoDriver;
+			pilot.IsChecked = AppLook.Current == AppLook.CoPilot;
+			brandName.Text = AppLook.Current.Name.ToUpperInvariant();
 			if (_brandLogo != null) _brandLogo.Source = Logo();
 			if (Logo() is { } icon) _window.Icon = new WindowIcon(icon);
-			_window.Title = AppFlavour.Name;
+			_window.Title = AppLook.Current.Name;
 		}
 		driver.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Driver); Paint(); FlavourChanged(); };
 		pilot.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Pilot); Paint(); FlavourChanged(); };
@@ -190,8 +182,9 @@ public sealed class AppShell : UserControl
 	/// </summary>
 	private void FlavourChanged()
 	{
-		if (_tabs.TryGetValue("maps", out PageTabs? maps)) maps.Select(AppFlavour.IsPilot ? "flight" : "tracks");
-		if (AppFlavour.IsPilot && !FlightHudSettings.Saved)
+		BuildMenu();
+		if (_tabs.TryGetValue("maps", out PageTabs? maps) && AppLook.Current.FirstTab.TryGetValue("maps", out string? mapsTab)) maps.Select(mapsTab);
+		if (AppLook.Current.TurnOnFlightPanels && !FlightHudSettings.Saved)
 		{
 			FlightHudSettings.Set(FlightHudSettings.Current with { Shown = true });
 			if (!HeadingTapeSettings.Current.Shown) HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Shown = true });
@@ -213,7 +206,7 @@ public sealed class AppShell : UserControl
 		_brandLogo = brandLogo;
 		brand.Children.Add(brandLogo);
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
-		TextBlock brandName = new TextBlock { Text = AppFlavour.Name.ToUpperInvariant(), FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 };
+		TextBlock brandName = new TextBlock { Text = AppLook.Current.Name.ToUpperInvariant(), FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 };
 		words.Children.Add(brandName);
 		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
 		brand.Children.Add(words);
@@ -267,7 +260,7 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>The Co-Driver logo (the app's own badge).</summary>
-	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand(AppFlavour.IsPilot ? "co-pilot-logo" : "co-driver-logo");
+	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand(AppLook.Current.Logo);
 
 	private Image? _brandLogo;
 
@@ -299,6 +292,31 @@ public sealed class AppShell : UserControl
 		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 1.0, 0.0, 0.0), Background = RailBack, Child = g };
 	}
 
+	/// <summary>Every left-menu item there is: label and icon. Which show, and in what order, is the look's (AppLook.Menu).</summary>
+	private static readonly Dictionary<string, (string Label, string Icon)> MenuItems = new()
+	{
+		["home"] = ("Home", Icons.Home),
+		["telemetry"] = ("Telemetry", Icons.Telemetry),
+		["race"] = ("Race", Icons.Race),
+		["teams"] = ("Teams &\nParty", Icons.Team),
+		["hud"] = ("Panels /\nHUD", Icons.Hud),
+		["routes"] = ("Routes", Icons.Routes),
+		["maps"] = ("Maps", Icons.Maps),
+		["activity"] = ("Activity", Icons.Activity),
+		["racecontrol"] = ("Race\nControl", Icons.Shield)
+	};
+
+	/// <summary>The left menu in the look's order (made again when the look changes).</summary>
+	private void BuildMenu()
+	{
+		foreach (string id in MenuItems.Keys) _items.Remove(id);
+		_rail.Children.Clear();
+		foreach (string id in AppLook.Current.Menu)
+			if (MenuItems.TryGetValue(id, out var item))
+				AddItem(_rail, id, item.Label, item.Icon);
+		Highlight();
+	}
+
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label, string icon)
 	{
 		Path glyph = new Path { Data = Geometry.Parse(icon), Stroke = Muted, StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 20.0, Height = 20.0, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
@@ -325,21 +343,28 @@ public sealed class AppShell : UserControl
 	/// <summary>Opens a page, and one of its tabs when given.</summary>
 	public void Show(string id, string? tab = null)
 	{
-		if (!_items.ContainsKey(id)) id = "home";
+		// Rule 5 of AppLook: a page this look leaves out of its menu still opens when something links to it.
+		if (!_items.ContainsKey(id) && !AppLook.AllPages.Contains(id)) id = "home";
 		if (!_pages.TryGetValue(id, out Control? page))
 		{
 			page = Build(id);
 			_pages[id] = page;
-			if (id == "maps" && tab == null && AppFlavour.IsPilot) tab = "flight";
+			if (tab == null && AppLook.Current.FirstTab.TryGetValue(id, out string? first)) tab = first;
 		}
 		_page = id;
 		_host.Content = page;
 		if (tab != null && _tabs.TryGetValue(id, out PageTabs? strip)) strip.Select(tab);
 		if (tab != null && page is RaceControlPage rc) rc.SelectTab(tab);
 		if (tab != null && id == "settings") _settingsPick?.Invoke(tab);
+		Highlight();
+	}
+
+	/// <summary>Marks the open page in the left menu.</summary>
+	private void Highlight()
+	{
 		foreach ((string key, Border item) in _items)
 		{
-			bool on = key == id;
+			bool on = key == _page;
 			item.Background = on ? Selected : Brushes.Transparent;
 			item.BorderBrush = on ? SelectedEdge : Brushes.Transparent;
 			(Path glyph, TextBlock text) = ((Path, TextBlock))item.Tag!;
@@ -490,7 +515,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = RaceModesPage.Build(_shell, _desk);
 		_tabs["race"] = strip;
 		strip.Select(RaceModesPage.TabOf(_shell.CurrentMode));
-		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one " + AppFlavour.Name + " runs.", strip, scroll: false);
+		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one " + AppLook.Current.Name + " runs.", strip, scroll: false);
 	}
 
 	private Control HudPage()
@@ -565,10 +590,14 @@ public sealed class AppShell : UserControl
 		Border flight = RouteBarLook.Panel();
 		flight.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		flight.Child = FlightHudLive();
-		// Co-Pilot puts the flight panels first; Co-Driver the ground ones (the flight HUD last).
-		StackPanel top = AppFlavour.IsPilot
-			? new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, screenArea, flight, heading, routeOverlay, navTo, trip, rally, lockNote } }
-			: new StackPanel { Spacing = 12.0, Children = { panels, gearsRow, screenArea, routeOverlay, navTo, heading, trip, rally, flight, lockNote } };
+		// The section order is the look's (AppLook.HudSections): Co-Pilot puts the flight panels first.
+		StackPanel top = new StackPanel { Spacing = 12.0 };
+		foreach (Control section in AppLook.InOrder(AppLook.Current.HudSections, new (string, Control)[]
+		{
+			("panels", panels), ("gears", gearsRow), ("screen", screenArea), ("flight", flight), ("heading", heading),
+			("route", routeOverlay), ("navto", navTo), ("trip", trip), ("rally", rally), ("lock", lockNote)
+		}))
+			top.Children.Add(section);
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { top, view } };
 		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
@@ -586,9 +615,7 @@ public sealed class AppShell : UserControl
 		all.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Start();
 		all.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Stop();
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-		return Page("Panels / HUD", AppFlavour.IsPilot
-			? "What Co-Pilot draws over the game: the Flight HUD and heading tape first, then the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, and party and team status."
-			: "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, heading tape, Flight HUD, and party and team status.", scroller, scroll: false, headerRight: configure);
+		return Page("Panels / HUD", AppLook.Current.HudBlurb, scroller, scroll: false, headerRight: configure);
 	}
 
 	/// <summary>One panel's settings on their own (the gear on the panel over the game): the same controls as Panels / HUD.</summary>
@@ -1081,7 +1108,7 @@ public sealed class AppShell : UserControl
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
 	}
 
-	/// <summary>Settings ▸ My files: where routes, Rally Card decks and saved runs are kept (beside the app unless changed).</summary>
+	/// <summary>Settings ▸ My files: where routes, Rally Card decks, saved runs, flight courses and terrain are kept (beside the app unless changed).</summary>
 	private Control MyFilesPanel()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
@@ -1089,7 +1116,7 @@ public sealed class AppShell : UserControl
 		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Each starts in a folder beside the app (kept by updates). Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 
-		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart)
+		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart, bool withSubfolders = false)
 		{
 			TextBlock path = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 			void ShowPath() => path.Text = now() + (now() == fallback ? "  (beside the app)" : "");
@@ -1105,7 +1132,7 @@ public sealed class AppShell : UserControl
 			{
 				string from = now();
 				string target = to ?? fallback;
-				var (copied, problem) = StorageFolders.CopyAll(from, target);
+				var (copied, problem) = StorageFolders.CopyAll(from, target, withSubfolders);
 				if (problem != null) { status.Text = "Couldn't use that folder: " + problem; status.Foreground = Bad; return; }
 				StorageFolders.Set(change(StorageFolders.Current, to));
 				ShowPath();
@@ -1145,6 +1172,8 @@ public sealed class AppShell : UserControl
 		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
 		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
 		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Maps ▸ Flight Course).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
+		p.Children.Add(Row("Terrain", "Terrain captures, ground maps and live points files (Maps ▸ Flight Course ▸ Terrain). Nothing is written here unless you record terrain or switch on Map the ground as I drive or the live points file - all off until you turn them on.",
+			() => StorageFolders.TerrainFolder, StorageFolders.DefaultTerrain, (f, to) => { _shell.Ground.CloseLive(); return f with { Terrain = to }; }, needsRestart: false, withSubfolders: true));
 		p.Children.Add(status);
 		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		return new ScrollViewer { Content = p, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };

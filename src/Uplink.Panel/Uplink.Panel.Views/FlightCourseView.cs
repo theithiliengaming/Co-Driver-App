@@ -14,6 +14,7 @@ using Avalonia.Platform.Storage;
 using Uplink.Contracts;
 using Uplink.Navigation;
 using Uplink.Navigation.Flight;
+using Uplink.Navigation.Terrain;
 using Uplink.Panel.ViewModels;
 
 namespace Uplink.Panel.Views;
@@ -38,6 +39,8 @@ public sealed class FlightCourseView : UserControl
 	private string? _path;
 	private bool _filling;
 	private GhostRun? _run;
+	private readonly TerrainCard _terrain;
+	private IReadOnlyList<(string Path, TerrainLayer Layer)>? _terrainFiles;
 	private FlightProgress? _check;
 	internal string? Selected;
 
@@ -45,6 +48,9 @@ public sealed class FlightCourseView : UserControl
 	{
 		_shell = shell;
 		_view = new Viewport(this);
+		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual());
+		TerrainStore.Changed += () => Dispatcher.UIThread.Post(() => { _terrainFiles = null; _view.InvalidateVisual(); });
+		shell.Ground.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
 		_pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if (_filling || (_pick.SelectedItem as ComboBoxItem)?.Tag is not string path) return;
@@ -87,7 +93,7 @@ public sealed class FlightCourseView : UserControl
 
 		Border pickCard = RouteBarLook.Panel();
 		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "FLIGHT COURSE", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } }, new WrapPanel { Children = { Spaced(save), Spaced(copy), Spaced(export), Spaced(import) } } } };
-		ScrollViewer side = new ScrollViewer { Content = new StackPanel { Spacing = 10, Children = { pickCard, _side } }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		ScrollViewer side = new ScrollViewer { Content = new StackPanel { Spacing = 10, Children = { pickCard, _side, _terrain } }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
 		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), Margin = new Thickness(14, 0, 14, 14) };
 		root.Children.Add(left);
@@ -106,6 +112,65 @@ public sealed class FlightCourseView : UserControl
 	private static Control Spaced(Control c) { c.Margin = new Thickness(0, 0, 8, 6); return c; }
 
 	internal FlightCourse? Course => _course;
+
+	/// <summary>The body the 3D view is on: the course's (when it's on a moon or planet), else the first terrain shown.</summary>
+	internal string? ViewBody()
+	{
+		if (_course is { } c && c.Gates.Count > 0) return c.IsLocal ? c.Container : null;
+		_terrainFiles ??= TerrainStore.All();
+		return _terrain.Recording?.Container
+			?? _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id))?.Container
+			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null);
+	}
+
+	/// <summary>The ground map's cells on the view's body within <paramref name="withinKm"/> of a point (at most 20,000).</summary>
+	internal IReadOnlyList<GroundCell> GroundShown(Vec3 nearKm, double withinKm)
+	{
+		if (!GroundMapSettings.Current.ShowIn3D || ViewBody() is not string body) return Array.Empty<GroundCell>();
+		var cells = _shell.Ground.Grid(body).Cells.Values.Where(c => Vec.Length(Vec.Sub(c.Mean, nearKm)) <= withinKm).ToList();
+		int step = Math.Max(1, cells.Count / 20000);
+		return step == 1 ? cells : cells.Where((_, i) => i % step == 0).ToList();
+	}
+
+	private (string Key, GroundSurface? Surface)? _surface;
+
+	/// <summary>
+	/// The ground as the viewer shows it: the ground map (plus a capture in progress) as a mesh and topo lines, built
+	/// in the view's frame and kept until the ground or the frame changes. The points themselves are never drawn.
+	/// </summary>
+	internal GroundSurface? Surface((Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
+	{
+		if (!GroundMapSettings.Current.ShowIn3D || ViewBody() is not string body) return null;
+		GroundGrid grid = _shell.Ground.Grid(body);
+		TerrainLayer? rec = _terrain.Recording;
+		string key = $"{body}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
+		if (_surface is { } cached && cached.Key == key) return cached.Surface;
+		IEnumerable<Vec3> pts = grid.Cells.Values.Select(c => c.Mean);
+		if (rec != null && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) pts = pts.Concat(rec.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
+		GroundSurface? surface = GroundSurface.Build(pts, f.Origin, f.East, f.North, f.Up, 15000, grid.CellM);
+		_surface = (key, surface);
+		return surface;
+	}
+
+	/// <summary>Where to centre a view of the ground map alone: you, when you're on that body, else its first cell.</summary>
+	internal Vec3? GroundAnchor()
+	{
+		if (!GroundMapSettings.Current.ShowIn3D || ViewBody() is not string body) return null;
+		var g = _shell.Ground.Grid(body);
+		if (g.Count == 0) return null;
+		if (string.Equals(_shell.Nav.HereContainer, body, StringComparison.OrdinalIgnoreCase) && _shell.Nav.HereLocal is Vec3 here) return here;
+		return g.Cells.Values.First().Mean;
+	}
+
+	/// <summary>Terrain shown in the 3D view: saved layers on the view's body (not hidden), and the capture in progress.</summary>
+	internal IReadOnlyList<TerrainLayer> TerrainShown()
+	{
+		if (ViewBody() is not string body) return Array.Empty<TerrainLayer>();
+		_terrainFiles ??= TerrainStore.All();
+		var list = _terrainFiles.Select(t => t.Layer).Where(l => !TerrainStore.Hidden.Contains(l.Id) && string.Equals(l.Container, body, StringComparison.OrdinalIgnoreCase)).ToList();
+		if (_terrain.Recording is { } rec && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) list.Add(rec);
+		return list;
+	}
 
 	/// <summary>CI preview: open a course and check a run against it.</summary>
 	public void PreviewOpen(string path, GhostRun run, string selectGate)
@@ -564,9 +629,17 @@ public sealed class FlightCourseView : UserControl
 		private (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up)? Frame()
 		{
 			FlightCourse? c = _owner.Course;
-			if (c == null || c.Gates.Count == 0) return null;
-			Vec3 o = new Vec3(c.Gates.Average(g => g.X), c.Gates.Average(g => g.Y), c.Gates.Average(g => g.Z));
-			if (!c.IsLocal) return (o, new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
+			Vec3 o;
+			if (c != null && c.Gates.Count > 0)
+			{
+				o = new Vec3(c.Gates.Average(g => g.X), c.Gates.Average(g => g.Y), c.Gates.Average(g => g.Z));
+				if (!c.IsLocal) return (o, new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1));
+			}
+			else if (_owner.TerrainShown().SelectMany(l => Thin(l.Samples, 2000)).ToList() is { Count: > 0 } ts)
+				o = new Vec3(ts.Average(t => t[0]), ts.Average(t => t[1]), ts.Average(t => t[2]));
+			else if (_owner.GroundAnchor() is Vec3 anchor)
+				o = anchor;
+			else return null;
 			Vec3 up = Vec.Normalise(o);
 			Vec3 east = Vec.Normalise(new Vec3(-up.Y, up.X, 0));
 			if (Vec.Length(east) < 1e-9) east = new Vec3(1, 0, 0);
@@ -583,9 +656,11 @@ public sealed class FlightCourseView : UserControl
 		public void ResetCamera()
 		{
 			_yaw = -30; _pitch = 30; _target = new Vec3(0, 0, 0);
-			if (Frame() is { } f && _owner.Course is { } c)
+			if (Frame() is { } f)
 			{
-				double span = c.Gates.Select(g => Local(f, g.At)).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
+				var gatePts = (_owner.Course?.Gates ?? new List<FlightGate>()).Select(g => Local(f, g.At));
+				var terrainPts = _owner.TerrainShown().SelectMany(l => Thin(l.Samples, 1000)).Select(t => Local(f, new Vec3(t[0], t[1], t[2])));
+				double span = gatePts.Concat(terrainPts).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
 				_dist = Math.Clamp(span * 3, 400, 200000);
 			}
 			InvalidateVisual();
@@ -613,14 +688,19 @@ public sealed class FlightCourseView : UserControl
 			double w = Bounds.Width, h = Bounds.Height;
 			ctx.FillRectangle(Sky, new Rect(0, 0, w, h));
 			FlightCourse? c = _owner.Course;
-			if (c == null || Frame() is not { } f)
+			if (c != null && c.Gates.Count == 0) c = null;
+			if (Frame() is not { } f)
 			{
-				Text(ctx, "No gates yet. Pick or make a course on the right.", 16, h / 2 - 8, 13, Brushes.White);
+				Text(ctx, "No gates or terrain yet. Pick or make a course on the right, or record some terrain.", 16, h / 2 - 8, 13, Brushes.White);
 				return;
 			}
-			var gates = c.Gates.ToDictionary(g => g.Id, g => Local(f, g.At));
-			double floorZ = gates.Values.Min(p => p.Z) - 50;
-			double span = gates.Values.Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max() * 1.4 + 200;
+			var gates = c?.Gates.ToDictionary(g => g.Id, g => Local(f, g.At)) ?? new Dictionary<string, Vec3>();
+			IReadOnlyList<TerrainLayer> terrain = _owner.TerrainShown();
+			var everything = gates.Values.Concat(terrain.SelectMany(l => Thin(l.Samples, 1000)).Select(t => Local(f, new Vec3(t[0], t[1], t[2])))).ToList();
+			var ground = _owner.GroundShown(f.Origin, 15).Select(cell => Local(f, cell.Mean)).ToList();
+			if (everything.Count == 0) everything = ground.Where(p => Math.Abs(p.X) < 3000 && Math.Abs(p.Y) < 3000).DefaultIfEmpty(new Vec3(0, 0, 0)).ToList();
+			double floorZ = everything.Min(p => p.Z) - 50;
+			double span = everything.Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max() * 1.4 + 200;
 
 			// Ground grid under the course.
 			double step = Nice(span / 5);
@@ -632,6 +712,12 @@ public sealed class FlightCourseView : UserControl
 			}
 			if (Screen(new Vec3(0, span, floorZ)) is { } nPt) Text(ctx, "N", nPt.P.X, nPt.P.Y - 16, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
 
+			GroundSurface? surface = _owner.Surface(f);
+			DrawSurface(ctx, surface);
+			DrawTerrain(ctx, f, terrain);
+
+			if (c != null)
+			{
 			// Height limits: level disks, ceilings red, floors blue.
 			foreach (HeightLimit l in c.Limits)
 			{
@@ -715,11 +801,137 @@ public sealed class FlightCourseView : UserControl
 				Text(ctx, g.Name + (at.Length > 0 ? "  #" + string.Join(",", at) : ""), sp.P.X + 8, sp.P.Y - 8, 11, Brushes.White);
 			}
 
+			}
+
 			// You, live.
-			if (_owner._shell.Nav.HereLocal is Vec3 here && (!c.IsLocal || _owner._shell.Nav.HereContainer == c.Container) && Screen(Local(f, here)) is { } me)
+			if (_owner._shell.Nav.HereLocal is Vec3 here && (c == null ? string.Equals(_owner._shell.Nav.HereContainer, _owner.ViewBody(), StringComparison.OrdinalIgnoreCase) : !c.IsLocal || _owner._shell.Nav.HereContainer == c.Container) && Screen(Local(f, here)) is { } me)
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), me.P, 6, 6);
 
-			Text(ctx, $"{RouteFormat.ShortDistance(step / 1000)} grid · {_dist / 1000:0.0} km away", 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
+			Text(ctx, $"{RouteFormat.ShortDistance(step / 1000)} grid · {_dist / 1000:0.0} km away" + (surface is { } su ? $" · ground mesh {su.StepM:0} m · topo every {su.Interval:0.#} m" : ""), 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
+		}
+
+
+
+		private static readonly IBrush[,] MeshBrushes = MakeMeshBrushes();
+
+		private static IBrush[,] MakeMeshBrushes()
+		{
+			var b = new IBrush[16, 8];
+			for (int h = 0; h < 16; h++)
+				for (int l = 0; l < 8; l++)
+				{
+					double t = h / 15.0, shade = 0.4 + 0.6 * l / 7.0;
+					// Low ground green, high ground sand, lit from the north-west.
+					double r = (60 + t * 150) * shade, g = (115 + t * 85) * shade, bl = (70 + t * 50) * shade;
+					b[h, l] = new SolidColorBrush(Color.FromArgb(235, (byte)r, (byte)g, (byte)bl));
+				}
+			return b;
+		}
+
+		private static readonly IPen TopoMinor = new Pen(new SolidColorBrush(Color.FromArgb(170, 25, 30, 18)), 0.9);
+		private static readonly IPen TopoMajor = new Pen(new SolidColorBrush(Color.FromArgb(235, 20, 22, 12)), 1.8);
+
+		/// <summary>The ground: a shaded mesh (far quads first) with topo lines on it.</summary>
+		private void DrawSurface(DrawingContext ctx, GroundSurface? s)
+		{
+			if (s == null) return;
+			Vec3 light = Vec.Normalise(new Vec3(-0.5, 0.6, 0.8));
+			double range = Math.Max(1, s.Highest - s.Lowest);
+			var quads = new List<(Point A, Point B, Point C, Point D, double Depth, int H, int L)>(s.Columns * s.Rows);
+			for (int c = 0; c + 1 < s.Columns; c++)
+				for (int r = 0; r + 1 < s.Rows; r++)
+				{
+					double h00 = s.Height[c, r], h10 = s.Height[c + 1, r], h11 = s.Height[c + 1, r + 1], h01 = s.Height[c, r + 1];
+					if (double.IsNaN(h00) || double.IsNaN(h10) || double.IsNaN(h11) || double.IsNaN(h01)) continue;
+					Vec3 p00 = new Vec3(s.EastOf(c), s.NorthOf(r), h00), p10 = new Vec3(s.EastOf(c + 1), s.NorthOf(r), h10);
+					Vec3 p11 = new Vec3(s.EastOf(c + 1), s.NorthOf(r + 1), h11), p01 = new Vec3(s.EastOf(c), s.NorthOf(r + 1), h01);
+					if (Screen(p00) is not { } a || Screen(p10) is not { } b || Screen(p11) is not { } cc || Screen(p01) is not { } d) continue;
+					Vec3 u = Vec.Sub(p11, p00), v = Vec.Sub(p01, p10);
+					Vec3 n = Vec.Normalise(new Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X));
+					if (n.Z < 0) n = Vec.Scale(n, -1);
+					double lit = Math.Clamp(Vec.Dot(n, light), 0, 1);
+					int hb = (int)Math.Clamp(((h00 + h10 + h11 + h01) / 4 - s.Lowest) / range * 15, 0, 15);
+					quads.Add((a.P, b.P, cc.P, d.P, (a.Depth + cc.Depth) / 2, hb, (int)Math.Round(lit * 7)));
+				}
+			foreach (var q in quads.OrderByDescending(x => x.Depth))
+			{
+				var geo = new StreamGeometry();
+				using (var g = geo.Open())
+				{
+					g.BeginFigure(q.A, true);
+					g.LineTo(q.B);
+					g.LineTo(q.C);
+					g.LineTo(q.D);
+					g.EndFigure(true);
+				}
+				ctx.DrawGeometry(MeshBrushes[q.H, q.L], null, geo);
+			}
+			foreach (GroundSurface.Contour line in s.Contours)
+				Seg(ctx, line.Major ? TopoMajor : TopoMinor, new Vec3(line.E1, line.N1, line.Level + 0.3), new Vec3(line.E2, line.N2, line.Level + 0.3));
+		}
+
+		/// <summary>Terrain layers: the ground track coloured by height, and peaks, valleys, edges and perimeters.</summary>
+		private void DrawTerrain(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f, IReadOnlyList<TerrainLayer> layers)
+		{
+			foreach (TerrainLayer l in layers)
+			{
+				// The capture's points only rebuild the mesh; here it's just its name and what it found.
+				if (l.Samples.Count == 0) continue;
+				double[] first = l.Samples[0];
+				if (Screen(Local(f, new Vec3(first[0], first[1], first[2]))) is { } start) Text(ctx, l.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
+				foreach (TerrainFeature feat in l.Features)
+				{
+					var fp = feat.Points.Select(t => Local(f, new Vec3(t[0], t[1], t[2]))).ToList();
+					if (fp.Count == 0) continue;
+					switch (feat.Kind)
+					{
+						case TerrainFeatureKinds.Peak:
+						case TerrainFeatureKinds.Valley:
+						{
+							if (Screen(fp[0]) is not { } s) break;
+							bool peak = feat.Kind == TerrainFeatureKinds.Peak;
+							Color col = peak ? Color.FromRgb(255, 214, 102) : Color.FromRgb(90, 160, 255);
+							double d = peak ? -1 : 1;
+							var tri = new StreamGeometry();
+							using (var g = tri.Open())
+							{
+								g.BeginFigure(new Point(s.P.X, s.P.Y + d * 9), true);
+								g.LineTo(new Point(s.P.X - 7, s.P.Y - d * 4));
+								g.LineTo(new Point(s.P.X + 7, s.P.Y - d * 4));
+								g.EndFigure(true);
+							}
+							ctx.DrawGeometry(new SolidColorBrush(col), new Pen(Brushes.Black, 1), tri);
+							Text(ctx, (peak ? "Peak +" : "Valley −") + feat.SizeM.ToString("0", CultureInfo.InvariantCulture) + " m", s.P.X + 9, s.P.Y - 8, 11, new SolidColorBrush(col));
+							break;
+						}
+						case TerrainFeatureKinds.Edge:
+						{
+							IPen pen = new Pen(new SolidColorBrush(Color.FromRgb(255, 90, 90)), 4, lineCap: PenLineCap.Round);
+							for (int i = 1; i < fp.Count; i++) Seg(ctx, pen, fp[i - 1], fp[i]);
+							if (Screen(fp[0]) is { } s)
+							{
+								if (fp.Count == 1) ctx.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 90, 90)), null, s.P, 4, 4);
+								Text(ctx, "Edge " + feat.SizeM.ToString("0", CultureInfo.InvariantCulture) + " m", s.P.X + 8, s.P.Y + 2, 11, new SolidColorBrush(Color.FromRgb(255, 120, 120)));
+							}
+							break;
+						}
+						case TerrainFeatureKinds.Perimeter:
+						{
+							IPen pen = new Pen(new SolidColorBrush(Color.FromArgb(220, 240, 240, 240)), 1.8, new DashStyle(new double[] { 5, 4 }, 0));
+							for (int i = 1; i < fp.Count; i++) Seg(ctx, pen, fp[i - 1], fp[i]);
+							if (feat.Closed) Seg(ctx, pen, fp[^1], fp[0]);
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		private static IEnumerable<double[]> Thin(IReadOnlyList<double[]> samples, int max)
+		{
+			int step = Math.Max(1, samples.Count / Math.Max(1, max));
+			for (int i = 0; i < samples.Count; i += step) yield return samples[i];
+			if (samples.Count > 0 && (samples.Count - 1) % step != 0) yield return samples[^1];
 		}
 
 		private void Ring(DrawingContext ctx, Vec3 c, double r, IPen pen)

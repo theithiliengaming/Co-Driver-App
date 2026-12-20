@@ -14,11 +14,15 @@ public sealed record StorageFolders
 	public string? Decks { get; init; }
 	public string? Runs { get; init; }
 	public string? Flight { get; init; }
+	public string? Terrain { get; init; }
 
 	public static string DefaultRoutes => Path.Combine(AppContext.BaseDirectory, "routes");
 	public static string DefaultDecks => Path.Combine(AppContext.BaseDirectory, "rally-decks");
 	public static string DefaultFlight => Path.Combine(AppContext.BaseDirectory, "flight-courses");
 	public static string FlightFolder => Usable(Current.Flight) ?? DefaultFlight;
+	public static string DefaultTerrain => Path.Combine(AppContext.BaseDirectory, "terrain");
+	/// <summary>Terrain captures (Maps ▸ Flight course ▸ Terrain), one .terrain.json per layer.</summary>
+	public static string TerrainFolder => Usable(Current.Terrain) ?? DefaultTerrain;
 	public static string DefaultRuns => Path.Combine(AppContext.BaseDirectory, "runs", "ghosts");
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "storage-folders.json");
@@ -53,10 +57,12 @@ public sealed record StorageFolders
 	}
 
 	/// <summary>Copies the files of one folder into another (never overwriting). Returns how many were copied, or why not.</summary>
-	public static (int Copied, string? Problem) CopyAll(string from, string to)
+	public static (int Copied, string? Problem) CopyAll(string from, string to, bool withSubfolders = false)
 	{
 		try
 		{
+			if (withSubfolders && Directory.Exists(from) && Path.GetFullPath(to).TrimEnd('\\', '/').StartsWith(Path.GetFullPath(from).TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+				return (0, "pick a folder outside the current one");
 			Directory.CreateDirectory(to);
 			if (!Directory.Exists(from) || Path.GetFullPath(from).TrimEnd('\\', '/').Equals(Path.GetFullPath(to).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) return (0, null);
 			int n = 0;
@@ -67,6 +73,13 @@ public sealed record StorageFolders
 				File.Copy(file, target);
 				n++;
 			}
+			if (withSubfolders)
+				foreach (string dir in Directory.GetDirectories(from))
+				{
+					var (sub, problem) = CopyAll(dir, Path.Combine(to, Path.GetFileName(dir)), true);
+					if (problem != null) return (n + sub, problem);
+					n += sub;
+				}
 			return (n, null);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return (0, ex.Message); }
