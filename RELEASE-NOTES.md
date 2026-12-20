@@ -9,13 +9,39 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.4
 
-Maps, Tracks and Routes, each with one job; the Interstellar mark everywhere; a clearer About; and settings that stay
-where you can reach them.
+Everything since v1.1.4 (v1.2 and v1.3 were never released on their own): Star Citizen 5.0's game telemetry, read on
+your PC; Maps, Tracks and Routes, each with one job; terrain and ground mapping in 3D; Co-Driver and Co-Pilot set up
+from one place; the Interstellar mark; switches that stay where you can reach them; and closing the app closes
+everything.
+
+### Game telemetry (Star Citizen 5.0)
+- **Telemetry tab** in the left menu (under Home), like CIG's Telemetry Viewer:
+  - **Dashboard:** telemetry panels - Flight, Vehicle, Flight assists, Warning lights, Shields & power, Fuel & boost,
+    Quantum drive, Weapons, Pilot, Vitals, Contract, Game & performance, and Events. A panel greys out with "no data
+    now" when its part doesn't apply (vehicle panels on foot, weapons without weapon controls).
+  - **Panels ▾** chooses, for each panel, whether it shows **in the app** (put Co-Driver on a second screen) and/or
+    **on the game** as a HUD panel. On the game they're HUD panels like the others: listed in Panels / HUD, moved and
+    sized in Configure Screen Overlay, dragged when the HUD isn't click-through.
+  - **Raw data:** every field and the events, with a filter - new fields from a game patch show up by themselves.
+  - **Show a sample** fills the panels with a made-up frame so you can see them without the game.
+- **Settings ▸ Telemetry** (top of the list): switch on the game's telemetry and paste the passphrase from the game
+  (Options ▸ Comms, FOIP, VR & Head Tracking ▸ Game Telemetry: Yes, then Game Telemetry Passphrase). The passphrase is
+  stored encrypted for your Windows user. The status line says whether the game is running, refused the passphrase or
+  is connected; Reconnect tries again. **It's off until you switch it on.**
+- **Heading tape and Flight HUD** use the vehicle's compass from the game while you're at the controls - smoother than
+  working it out from your position. The Flight HUD also shows altitude above sea level and your speed.
+- **Practice runs:** dying, being downed or leaving the seat during a Co-Pilot practice run marks it "doesn't count"
+  and it isn't kept as a best; in a ground practice run Co-Driver tells you the time isn't a fair one.
+- **Top bar:** "Game · … · in menus / loading / in game / paused" while telemetry is connected.
+- **Your data:** the telemetry has no position - Co-Driver still reads that from r_DisplayInfo. Everything the game
+  sends stays on your PC: it is never sent to the Interstellar server or anyone else, and Co-Driver never sends
+  anything to the game (Settings ▸ About). Co-Driver is unofficial and independent, compatible with the Star Citizen
+  SDK; the schema it uses is CIG's own, unchanged, under the Star Citizen Developer Terms.
 
 ### Maps, Tracks and Routes
 Three tabs, side by side in the menu:
 - **Maps** is the ground itself. **Route Map** draws your routes in layers; **3D & terrain** shows the ground you've
-  mapped (terrain captures and ground maps) as a mesh with contour lines, with the terrain tools and exports beside it.
+  mapped as a mesh with contour lines, with the terrain tools and exports beside it (see Terrain below).
 - **Tracks** are what Interstellar Race Control gives you: **From Race Control** (the Core), **Shipped with Co-Driver**,
   **Shared in your lobbies**, and **Track files you imported**. Each has **Build a route on it**, which makes a new route
   of yours on that track and opens it in Routes.
@@ -25,120 +51,61 @@ Three tabs, side by side in the menu:
 - **Your own maps are routes now.** The layouts you made yourself (the old My maps) are turned into routes the first
   time v1.4 runs, on the official track for the same moon or planet, and a message says which. The original files are
   kept, just no longer listed.
-- Race ▸ Navigate and the rest of the app now say **track** where they meant a .pfmap. Files and the server keep their
-  names, so v1.3 files, routes and events work as before.
+- Race ▸ Navigate and the rest of the app say **track** where they meant a .pfmap. Files and the server keep their
+  names, so your files, routes and events work as before.
 
-### Look and feel
-- **The Interstellar mark** is the app icon and the badge at the top of the window, in Co-Driver and Co-Pilot alike.
-- **About ▸ Co-Driver and Co-Pilot:** both logos side by side, who each look is for and how it's used.
-- **Switches on the left, everywhere:** every on/off switch in the app now comes before its words, and in Panels / HUD,
-  the telemetry panel chooser, Home and Game check the switch, refresh and buttons come first with the name and its note
-  after them - so they stay put however wide the window is.
-
-### Fixed
-- **Closing Co-Driver closes everything.** The HUD, every panel over the game, the panels' gear buttons and their
-  settings windows (HUD settings, Race panel settings, Route bar settings…) now close with the main window, and the
-  app ends - nothing is left on screen or in Task Manager.
-
-### Updating
-- Install over v1.3 as usual; your settings, routes, courses and terrain files are kept. Your own maps become routes
-  the first time it runs (my-maps-moved.json beside the app remembers them).
-
-## v1.3
-
-Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one place.
-
-### Terrain (until Surveyor)
-- **Maps ▸ Flight course ▸ Terrain:** pick what to look for - **peaks**, **valleys & canyons**, **edges & cliffs**,
-  a **perimeter** - press Record, fly or drive over it, and Stop. Co-Driver finds them in the ground under you and
-  shows them in the 3D view (peaks and valleys as markers with their size, edges as red lines, the perimeter dashed),
-  on the ground mesh. Sensitivity sets how big a peak or valley must be and how sharp an edge.
-  - **Fly** uses the game's height above the ground below you (game telemetry; up to 3 km). **Drive** uses your own
-    position.
-  - Each capture is its own **terrain file** (in the terrain folder), separate from courses and routes, so any course
-    can show it and it can be uploaded later. Show or hide each one in the 3D view; delete, export and import them.
+### Terrain and the ground map (Maps ▸ 3D & terrain, until Surveyor)
+- **Terrain capture:** pick what to look for - **peaks**, **valleys & canyons**, **edges & cliffs**, a **perimeter** -
+  press Record, fly or drive over it, and Stop. Co-Driver finds them in the ground under you and shows them in 3D
+  (peaks and valleys as markers with their size, edges as red lines, the perimeter dashed). Sensitivity sets how big a
+  peak or valley must be and how sharp an edge.
+  - **Fly** uses the game's height above the ground (game telemetry; up to 3 km). **Drive** uses your own position.
+  - Each capture is its own **terrain file**, separate from courses and routes, so any course can show it and it can
+    be uploaded later. Show or hide, delete, export and import them.
   - **Flown terrain stays on your PC** (it comes from game telemetry); **driven terrain can be exported** and shared.
 - **Ground map:** switch on **Map the ground as I drive** and every position while you drive a ground vehicle (and on
   foot, if ticked) adds to a map of that moon or planet in 10 m cells - the more you drive an area, the fuller it gets.
   Terrain captures add to it too.
-  - **The 3D view shows a mesh and topo lines, not points:** the ground map (plus any capture in progress) is built
-    into a shaded 3D mesh with contour lines, on its own or under a course. The points stay in your local files and
-    are only used to rebuild it. Detail follows the data: a small area keeps 10 m detail, a big or heavily mapped one
-    gets a coarser mesh, flat ground coarser still, and the topo interval follows the height range (about ten lines
-    across it; every fifth is darker). Ground never driven stays a hole - nothing is invented.
-  - **It refines, then holds:** each cell improves with every pass until it's settled (20 points within 1.5 m); after
-    that, readings that match are ignored, and only a run of readings more than 3 m off replaces it (the ground
-    changed). One odd reading never moves a settled cell.
-  - With game telemetry on, only ground vehicles count; without it, every position counts while the switch is on -
-    switch it off before you fly.
-  - Kept on your PC; **Export driven ground** shares the driven cells only, and **Import a ground map** adds someone
-    else's into yours.
+  - **A mesh and topo lines, not points:** the 3D view builds a shaded mesh with contour lines, on its own or under a
+    flight course. The points stay in your local files and are only used to rebuild it. Detail follows the data, and
+    the topo interval follows the height range (about ten lines; every fifth is darker). Ground never driven stays a
+    hole - nothing is invented.
+  - **It refines, then holds:** each cell improves with every pass until it's settled; after that, matching readings
+    are ignored, and only a run of readings more than 3 m off replaces it. One odd reading never moves a settled cell.
+  - **Export driven ground** shares the driven cells only; **Import a ground map** adds someone else's into yours.
 - **For Rhino, CAD and your own pipelines:** export the ground as a **mesh (.obj)**, **points (.xyz)** or **topo lines
-  (.dxf)**, or switch on a **live points file** that grows as you drive (point Grasshopper's Read File at it to build
-  the mesh live). Everything is in metres - X east, Y north, Z up - from a fixed point on each moon or planet, so files
-  exported on different days line up. **Leave out flown ground** before sharing files. How to use them in Rhino:
-  `docs/terrain-files.md`.
-
+  (.dxf)**, or switch on a **live points file** that grows as you drive (point Grasshopper's Read File at it). All in
+  metres - X east, Y north, Z up - from a fixed point on each moon or planet, so exports from different days line up.
+  **Leave out flown ground** before sharing. How to use them: `docs/terrain-files.md`.
 - **Nothing is written until you ask:** recording, Map the ground as I drive and the live points file are all off
-  until you switch them on. **Settings ▸ My files ▸ Terrain** chooses where terrain files go (beside the app unless
-  you pick a folder; moving it copies the files, subfolders too).
+  until you switch them on. **Settings ▸ My files ▸ Terrain** chooses where terrain files go (beside the app unless you
+  pick a folder; moving it copies the files, subfolders too).
 
 ### Co-Driver and Co-Pilot
 - **One app, two looks:** everything that differs between Co-Driver and Co-Pilot - the left menu, which tab a page
-  opens on, the order of Race ▸ Practice and Panels / HUD, which panels are listed first, the words - is now set in one
-  place. Both looks still share the same routes, courses, decks, runs and settings, with one editor for each. A link
-  to a page the other look leaves out of its menu still opens it.
+  opens on, the order of Race ▸ Practice and Panels / HUD, which panels come first, the words - is set in one place.
+  Both share the same routes, courses, decks, runs and settings, with one editor for each.
+- **About ▸ Co-Driver and Co-Pilot:** both logos side by side, who each look is for and how it's used.
 
-### Updating
+### Look and feel
+- **The Interstellar mark** is the app icon and the badge at the top of the window, in both looks.
+- **Switches on the left, everywhere:** every on/off switch now comes before its words, and in Panels / HUD, the
+  telemetry panel chooser, Home and Game check the switch, refresh and buttons come first with the name and its note
+  after them - so they stay put however wide the window is.
+- **Marker brightness lines up:** in Panels / HUD ▸ Route overlay, every brightness box sits in one column and nothing
+  is cut off; the Navigate from, Route and Compare with pickers shrink to fit a narrow window.
+
+### Fixed
+- **Closing Co-Driver closes everything.** The HUD, every panel over the game, the panels' gear buttons and their
+  settings windows (HUD settings, Race panel settings, Route bar settings…) close with the main window, and the app
+  ends - nothing is left on screen or in Task Manager.
+
+### Updating from v1.1.4
 - **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
-  their update from it, so this is what makes v1.3 available to them.
-- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
-
-## v1.2
-
-Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; and the Route overlay's marker brightness settings line up.
-
-### Game telemetry (Star Citizen 5.0)
-
-- **Telemetry tab** in the left menu (under Home), like CIG's Telemetry Viewer:
-  - **Dashboard:** telemetry panels - Flight, Vehicle, Flight assists, Warning lights, Shields & power, Fuel & boost,
-    Quantum drive, Weapons, Pilot, Vitals, Contract, Game & performance, and Events. A panel greys out with "no data
-    now" when its part doesn't apply (vehicle panels on foot, weapons without weapon controls).
-  - **Panels ▾** chooses, for each panel, whether it shows **in the app** (put Co-Driver on a second screen) and/or
-    **on the game** as a HUD panel. On the game they're HUD panels like the others: they're listed in Panels / HUD,
-    move and size in Configure Screen Overlay, and drag when the HUD isn't click-through.
-  - **Raw data:** every field and the events. **Connection:** the same as Settings ▸ Telemetry.
-  - **Show a sample** fills the panels with a made-up frame so you can see them without the game; Reconnect goes back
-    to the game.
-- **Settings ▸ Telemetry** (top of the list): switch on the game's own telemetry and paste the passphrase from the
-  game (Options ▸ Comms, FOIP, VR & Head Tracking ▸ Game Telemetry: Yes, then Game Telemetry Passphrase). The
-  passphrase is stored encrypted for your Windows user. The status line says whether the game is running, refused the
-  passphrase, or is connected, and Reconnect tries again.
-- **Telemetry viewer** on the same page: a live dashboard (game state, player, location, vehicle and type, heading,
-  speed, altitude above sea level and above ground, climb, landed, vehicle health, frames a second, game clock), the
-  game's events (spawned, died, downed, took or left a seat, respawned), and every field of the latest frame with a
-  filter - new fields from a game patch show up by themselves.
-- **Heading tape and Flight HUD** use the vehicle's compass from the game while you're at the controls - smoother than
-  working it out from your position. On foot they fall back to Co-Driver's own heading. The Flight HUD also shows the
-  game's altitude above sea level and your speed.
-- **Practice runs:** dying, being downed or leaving the seat during a Co-Pilot practice run marks it "doesn't count"
-  on the Flight HUD and it isn't kept as a best; in a ground practice run Co-Driver tells you the time isn't a fair one.
-- **Top bar:** "Game · … · in menus / loading / in game / paused" while telemetry is connected.
-- **Your data:** the telemetry has no position - Co-Driver still reads that from r_DisplayInfo. Everything the game
-  sends stays on your PC: it is never sent to the Interstellar server or anyone else, and Co-Driver never sends
-  anything to the game. See Settings ▸ About. Co-Driver is unofficial and independent, compatible with the Star
-  Citizen SDK; the schema it uses is CIG's own, unchanged, under the Star Citizen Developer Terms.
-
-### Panels
-
-- **Marker brightness lines up:** in Panels / HUD ▸ Route overlay, every brightness box sits in one column, and no
-  label or box gets cut off. Beyond and Middle each take one line per value. The Navigate from, Route and Compare with
-  pickers now shrink to fit a narrow window.
-
-### Updating
-- **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
-  their update from it, so this is what makes v1.2 available to them.
-- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+  their update from it, so this is what makes v1.4 available to them.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings, routes, decks, runs and
+  courses are kept. Your own maps become routes the first time it runs (my-maps-moved.json beside the app remembers
+  them).
 
 ## v1.1.4
 
