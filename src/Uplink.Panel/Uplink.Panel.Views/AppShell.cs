@@ -1108,7 +1108,7 @@ public sealed class AppShell : UserControl
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
 	}
 
-	/// <summary>Settings ▸ My files: where routes, Rally Card decks and saved runs are kept (beside the app unless changed).</summary>
+	/// <summary>Settings ▸ My files: where routes, Rally Card decks, saved runs, flight courses and terrain are kept (beside the app unless changed).</summary>
 	private Control MyFilesPanel()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
@@ -1116,7 +1116,7 @@ public sealed class AppShell : UserControl
 		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Each starts in a folder beside the app (kept by updates). Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 
-		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart)
+		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart, bool withSubfolders = false)
 		{
 			TextBlock path = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 			void ShowPath() => path.Text = now() + (now() == fallback ? "  (beside the app)" : "");
@@ -1132,7 +1132,7 @@ public sealed class AppShell : UserControl
 			{
 				string from = now();
 				string target = to ?? fallback;
-				var (copied, problem) = StorageFolders.CopyAll(from, target);
+				var (copied, problem) = StorageFolders.CopyAll(from, target, withSubfolders);
 				if (problem != null) { status.Text = "Couldn't use that folder: " + problem; status.Foreground = Bad; return; }
 				StorageFolders.Set(change(StorageFolders.Current, to));
 				ShowPath();
@@ -1172,6 +1172,8 @@ public sealed class AppShell : UserControl
 		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
 		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
 		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Maps ▸ Flight Course).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
+		p.Children.Add(Row("Terrain", "Terrain captures, ground maps and live points files (Maps ▸ Flight Course ▸ Terrain). Nothing is written here unless you record terrain or switch on Map the ground as I drive or the live points file - all off until you turn them on.",
+			() => StorageFolders.TerrainFolder, StorageFolders.DefaultTerrain, (f, to) => { _shell.Ground.CloseLive(); return f with { Terrain = to }; }, needsRestart: false, withSubfolders: true));
 		p.Children.Add(status);
 		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		return new ScrollViewer { Content = p, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };

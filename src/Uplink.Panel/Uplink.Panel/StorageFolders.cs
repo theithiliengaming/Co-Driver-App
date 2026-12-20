@@ -57,10 +57,12 @@ public sealed record StorageFolders
 	}
 
 	/// <summary>Copies the files of one folder into another (never overwriting). Returns how many were copied, or why not.</summary>
-	public static (int Copied, string? Problem) CopyAll(string from, string to)
+	public static (int Copied, string? Problem) CopyAll(string from, string to, bool withSubfolders = false)
 	{
 		try
 		{
+			if (withSubfolders && Directory.Exists(from) && Path.GetFullPath(to).TrimEnd('\\', '/').StartsWith(Path.GetFullPath(from).TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+				return (0, "pick a folder outside the current one");
 			Directory.CreateDirectory(to);
 			if (!Directory.Exists(from) || Path.GetFullPath(from).TrimEnd('\\', '/').Equals(Path.GetFullPath(to).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) return (0, null);
 			int n = 0;
@@ -71,6 +73,13 @@ public sealed record StorageFolders
 				File.Copy(file, target);
 				n++;
 			}
+			if (withSubfolders)
+				foreach (string dir in Directory.GetDirectories(from))
+				{
+					var (sub, problem) = CopyAll(dir, Path.Combine(to, Path.GetFileName(dir)), true);
+					if (problem != null) return (n + sub, problem);
+					n += sub;
+				}
 			return (n, null);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return (0, ex.Message); }

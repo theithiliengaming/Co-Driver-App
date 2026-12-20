@@ -42,6 +42,10 @@ Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one p
   exported on different days line up. **Leave out flown ground** before sharing files. How to use them in Rhino:
   `docs/terrain-files.md`.
 
+- **Nothing is written until you ask:** recording, Map the ground as I drive and the live points file are all off
+  until you switch them on. **Settings ▸ My files ▸ Terrain** chooses where terrain files go (beside the app unless
+  you pick a folder; moving it copies the files, subfolders too).
+
 ### Co-Driver and Co-Pilot
 - **One app, two looks:** everything that differs between Co-Driver and Co-Pilot - the left menu, which tab a page
   opens on, the order of Race ▸ Practice and Panels / HUD, which panels are listed first, the words - is now set in one
