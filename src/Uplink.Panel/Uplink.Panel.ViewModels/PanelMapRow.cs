@@ -74,9 +74,9 @@ public sealed class PanelMapRow : ObservableObject
 			string value4 = text;
 			string value5 = ShadowedBy switch
 			{
-				MapSource.Core => " · not used: the Core's map of this id is", 
-				MapSource.Local => " · not used: your map of this id is", 
-				MapSource.Lobby => " · not used: a lobby's map of this id is", 
+				MapSource.Core => " · not used: Race Control's track of this id is", 
+				MapSource.Local => " · not used: your imported track of this id is", 
+				MapSource.Lobby => " · not used: a lobby's track of this id is", 
 				_ => "", 
 			};
 			return $"{value} · {value2}{value3}{value4}{value5}";

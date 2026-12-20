@@ -16,7 +16,7 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Maps ▸ Flight course ▸ Terrain: capture the ground by flying or driving over it (until Surveyor is ready) - peaks,
+/// Maps ▸ 3D &amp; terrain: capture the ground by flying or driving over it (until Surveyor is ready) - peaks,
 /// valleys and canyons, edges and cliffs, the perimeter - and show it in the 3D view. Each capture is a terrain file of
 /// its own, so any course can show it and it can be uploaded later.
 /// </summary>
@@ -47,6 +47,9 @@ public sealed class TerrainCard : Border
 	private DateTime _lastPreview;
 	private readonly Dictionary<string, string> _confirm = new();
 	private readonly ComboBox _body = new ComboBox { MinWidth = 160 };
+
+	/// <summary>The body picked under Ground map (Maps ▸ 3D &amp; terrain shows it when nothing else is chosen).</summary>
+	internal string? ChosenBody => _body.SelectedItem as string;
 	private readonly TextBlock _mapState = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
 	private readonly DispatcherTimer _mapTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
 	private bool _clearSure;
@@ -298,7 +301,7 @@ public sealed class TerrainCard : Border
 		foot.IsCheckedChanged += (object? _, RoutedEventArgs _) => GroundMapSettings.Set(GroundMapSettings.Current with { OnFootToo = foot.IsChecked == true });
 		CheckBox show = new CheckBox { Content = "Show in the 3D view", IsChecked = g.ShowIn3D };
 		show.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = show.IsChecked == true }); _redraw(); };
-		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => ShowMap();
+		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { ShowMap(); _redraw(); };
 		Button export = new Button { Content = "Export driven ground…", FontSize = 11, Padding = new Thickness(6, 1) };
 		ToolTip.SetTip(export, "Save this map's driven cells as a file to share. Cells from flying (game telemetry) are left out - they stay on this PC.");
 		export.Click += async (object? _, RoutedEventArgs _) => await ExportMapAsync();

@@ -20,7 +20,7 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Maps ▸ Flight Course: build a 3D course for ship races and see it in 3D. Sphere and plane gates, the order they're
+/// Routes ▸ Flight courses (and, with groundOnly, Maps ▸ 3D &amp; terrain): build a 3D course for ship races and see it in 3D. Sphere and plane gates, the order they're
 /// passed (a gate may come up more than once), a lap block, and ceiling / floor limits (level disks at a point's
 /// height). Check a saved run against it: passes, lap times and breaches. Everything saves as you go.
 /// </summary>
@@ -44,9 +44,14 @@ public sealed class FlightCourseView : UserControl
 	private FlightProgress? _check;
 	internal string? Selected;
 
-	public FlightCourseView(ShellViewModel shell)
+	/// <summary>True on Maps ▸ 3D &amp; terrain: the ground on its own, with the terrain tools and no course.</summary>
+	private readonly bool _groundOnly;
+
+	/// <param name="groundOnly">Maps ▸ 3D &amp; terrain (the ground and terrain tools) rather than Routes ▸ Flight courses.</param>
+	public FlightCourseView(ShellViewModel shell, bool groundOnly = false)
 	{
 		_shell = shell;
+		_groundOnly = groundOnly;
 		_view = new Viewport(this);
 		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual());
 		TerrainStore.Changed += () => Dispatcher.UIThread.Post(() => { _terrainFiles = null; _view.InvalidateVisual(); });
@@ -93,7 +98,18 @@ public sealed class FlightCourseView : UserControl
 
 		Border pickCard = RouteBarLook.Panel();
 		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "FLIGHT COURSE", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } }, new WrapPanel { Children = { Spaced(save), Spaced(copy), Spaced(export), Spaced(import) } } } };
-		ScrollViewer side = new ScrollViewer { Content = new StackPanel { Spacing = 10, Children = { pickCard, _side, _terrain } }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		Border groundCard = RouteBarLook.Panel();
+		groundCard.Child = new StackPanel { Spacing = 6, Children =
+		{
+			new TextBlock { Text = "THE GROUND IN 3D", Classes = { "section" } },
+			Note("Maps are the ground itself: your terrain captures and ground maps, drawn as a mesh with contour lines. Routes and flight courses are drawn on top of them. Everything here stays on your PC.")
+		} };
+		Border underCourse = RouteBarLook.Panel();
+		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D & terrain) is drawn under the course.");
+		StackPanel sideItems = _groundOnly
+			? new StackPanel { Spacing = 10, Children = { groundCard, _terrain } }
+			: new StackPanel { Spacing = 10, Children = { pickCard, _side, underCourse } };
+		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
 		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), Margin = new Thickness(14, 0, 14, 14) };
 		root.Children.Add(left);
@@ -102,6 +118,7 @@ public sealed class FlightCourseView : UserControl
 		Content = root;
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
 		{
+			if (_groundOnly) { _view.InvalidateVisual(); Say("Drag to turn the view, right-drag to move it, wheel to zoom."); return; }
 			FillPicker();
 			if (_course == null && FlightCourseStore.All().FirstOrDefault() is { Path: { } p }) Open(p);
 			else DrawSide();
@@ -120,7 +137,8 @@ public sealed class FlightCourseView : UserControl
 		_terrainFiles ??= TerrainStore.All();
 		return _terrain.Recording?.Container
 			?? _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id))?.Container
-			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null);
+			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
+			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null);
 	}
 
 	/// <summary>The ground map's cells on the view's body within <paramref name="withinKm"/> of a point (at most 20,000).</summary>

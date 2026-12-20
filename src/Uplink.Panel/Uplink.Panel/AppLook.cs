@@ -72,7 +72,7 @@ public sealed record AppLook
 	// ─────────────────────────── the two looks
 
 	/// <summary>Every page either look can open (rule 5).</summary>
-	public static readonly IReadOnlyList<string> AllPages = new[] { "home", "telemetry", "race", "teams", "hud", "routes", "maps", "activity", "racecontrol", "account", "settings" };
+	public static readonly IReadOnlyList<string> AllPages = new[] { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol", "account", "settings" };
 
 	public static readonly AppLook CoDriver = new()
 	{
@@ -86,10 +86,10 @@ public sealed record AppLook
 			"Build a route by driving it and marking points, or import one from your event.",
 			"Learn it with the Nav Map, turn cards and your own Rally Cards (pace notes you flip with hotkeys).",
 			"Practise against your best run or a ghost, then race in a party or an Interstellar event.",
-			"Maps opens on Tracks; the HUD puts the route bar, Nav Map and trip meter first."
+			"Routes opens on My Routes; the HUD puts the route bar, Nav Map and trip meter first."
 		},
-		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "routes", "maps", "activity", "racecontrol" },
-		FirstTab = new Dictionary<string, string> { ["maps"] = "tracks" },
+		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol" },
+		FirstTab = new Dictionary<string, string> { ["routes"] = "myroutes" },
 		PracticeCards = new[] { "route", "ghost", "control", "flight" },
 		HudSections = new[] { "panels", "gears", "screen", "route", "navto", "heading", "trip", "rally", "flight", "lock" },
 		HudBlurb = "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, heading tape, Flight HUD, party and team status, and telemetry panels."
@@ -107,10 +107,10 @@ public sealed record AppLook
 			"Build a flight course in 3D: place sphere and plane gates where you are, set the order, laps and height limits.",
 			"Fly it with the Flight HUD and heading tape (turned on for you), and telemetry panels for speed, altitude and G.",
 			"Practise the course first, then race it in a party or an Interstellar flight event.",
-			"Maps opens on Flight Course; the words say course, fly and ship instead of route, drive and vehicle."
+			"Routes opens on Flight courses; the words say course, fly and ship instead of route, drive and vehicle."
 		},
-		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "routes", "maps", "activity", "racecontrol" },
-		FirstTab = new Dictionary<string, string> { ["maps"] = "flight" },
+		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol" },
+		FirstTab = new Dictionary<string, string> { ["routes"] = "flight" },
 		PracticeCards = new[] { "flight", "route", "ghost", "control" },
 		HudSections = new[] { "panels", "gears", "screen", "flight", "heading", "route", "navto", "trip", "rally", "lock" },
 		PanelsFirst = new[] { "flighthud", "heading" },

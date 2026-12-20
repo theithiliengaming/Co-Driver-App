@@ -183,7 +183,7 @@ public sealed class AppShell : UserControl
 	private void FlavourChanged()
 	{
 		BuildMenu();
-		if (_tabs.TryGetValue("maps", out PageTabs? maps) && AppLook.Current.FirstTab.TryGetValue("maps", out string? mapsTab)) maps.Select(mapsTab);
+		if (_tabs.TryGetValue("routes", out PageTabs? routesTabs) && AppLook.Current.FirstTab.TryGetValue("routes", out string? routesTab)) routesTabs.Select(routesTab);
 		if (AppLook.Current.TurnOnFlightPanels && !FlightHudSettings.Saved)
 		{
 			FlightHudSettings.Set(FlightHudSettings.Current with { Shown = true });
@@ -303,8 +303,9 @@ public sealed class AppShell : UserControl
 		["race"] = ("Race", Icons.Race),
 		["teams"] = ("Teams &\nParty", Icons.Team),
 		["hud"] = ("Panels /\nHUD", Icons.Hud),
-		["routes"] = ("Routes", Icons.Routes),
 		["maps"] = ("Maps", Icons.Maps),
+		["tracks"] = ("Tracks", Icons.Tracks),
+		["routes"] = ("Routes", Icons.Routes),
 		["activity"] = ("Activity", Icons.Activity),
 		["racecontrol"] = ("Race\nControl", Icons.Shield)
 	};
@@ -477,6 +478,7 @@ public sealed class AppShell : UserControl
 		"hud" => HudPage(),
 		"routes" => RoutesPage(),
 		"maps" => MapsPage(),
+		"tracks" => TracksPage(),
 		"activity" => ActivityPage(),
 		"telemetry" => TelemetryPage(),
 		"racecontrol" => new RaceControlPage(_window, _desk),
@@ -974,20 +976,23 @@ public sealed class AppShell : UserControl
 	private Control MapsPage()
 	{
 		PageTabs strip = new PageTabs();
-		strip.Add("tracks", "Tracks", () => new MapsView { DataContext = _shell.MapsPage });
 		strip.Add("routemap", "Route Map", () => new RouteMapView(_shell.CreateRoutesViewModel()));
-		strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
+		strip.Add("ground", "3D & terrain", () => new FlightCourseView(_shell, groundOnly: true));
 		_tabs["maps"] = strip;
-		return Page("Maps", "Tracks shipped with Co-Driver, your own, and those shared in your lobbies - and the Route Map, a big map of your routes in layers that you can edit.", strip, scroll: false);
+		return Page("Maps", "The ground itself - your terrain and ground maps in 3D with contour lines - with routes and tracks drawn on top: the Route Map shows your routes in layers you can edit.", strip, scroll: false);
 	}
+
+	/// <summary>Tracks (v1.4): what Race Control hands out. Racers' own layouts are routes.</summary>
+	private Control TracksPage() => Page("Tracks", "The official tracks from Interstellar Race Control. Build your routes on them; a route sent to Race Control can become a track.", new TracksView(_shell), scroll: false);
 
 	private Control RoutesPage()
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
+		strip.Add("flight", "Flight courses", () => new FlightCourseView(_shell));
 		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
 		_tabs["routes"] = strip;
-		return Page("Routes", "Your own routes on top of a track (waypoints, cautions, notes, turn calls), and your Rally Cards: hand-made pace-note cards for a race.", strip, scroll: false);
+		return Page("Routes", "Yours to make and share: routes on top of a track (waypoints, cautions, notes, turn calls), 3D flight courses, and Rally Cards - hand-made pace-note cards. Send a route to Race Control and it can become a track.", strip, scroll: false);
 	}
 
 	/// <summary>Rally Cards editing is locked from the moment the racer is ready for an event until it is over.</summary>
@@ -1174,8 +1179,8 @@ public sealed class AppShell : UserControl
 		p.Children.Add(Row("Routes", "Your routes and their settings. Takes effect when Co-Driver next starts.", () => StorageFolders.RoutesFolder, StorageFolders.DefaultRoutes, (f, to) => f with { Routes = to }, needsRestart: true));
 		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
 		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
-		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Maps ▸ Flight Course).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
-		p.Children.Add(Row("Terrain", "Terrain captures, ground maps and live points files (Maps ▸ Flight Course ▸ Terrain). Nothing is written here unless you record terrain or switch on Map the ground as I drive or the live points file - all off until you turn them on.",
+		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Routes ▸ Flight courses).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
+		p.Children.Add(Row("Terrain", "Terrain captures, ground maps and live points files (Maps ▸ 3D & terrain). Nothing is written here unless you record terrain or switch on Map the ground as I drive or the live points file - all off until you turn them on.",
 			() => StorageFolders.TerrainFolder, StorageFolders.DefaultTerrain, (f, to) => { _shell.Ground.CloseLive(); return f with { Terrain = to }; }, needsRestart: false, withSubfolders: true));
 		p.Children.Add(status);
 		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
@@ -1356,6 +1361,7 @@ public sealed class AppShell : UserControl
 		public const string Race = "M5,21 L5,3.5 M5,4 L18,4 L15.5,8 L18,12 L5,12";
 		public const string Hud = "M3.5,16.5 A8.5,8.5 0 1,1 20.5,16.5 M12,16 L16,10 M3.5,19.5 L20.5,19.5";
 		public const string Routes = "M6,17 C6,12 18,13 18,7 M6,21 A2,2 0 1,0 6,17 A2,2 0 1,0 6,21 M18,7 A2,2 0 1,0 18,3 A2,2 0 1,0 18,7";
+		public const string Tracks = "M7,5 L15,5 A4,4 0 0,1 15,13 L9,13 A3,3 0 0,0 9,19 L19,19 M4,3 L4,7 M4,3 L7,3 M4,5 L7,5 M4,7 L7,7";
 		public const string Maps = "M3,6 L9,4 L15,6 L21,4 L21,18 L15,20 L9,18 L3,20 Z M9,4 L9,18 M15,6 L15,20";
 		public const string Activity = "M3,12 L7,12 L10,5 L14,19 L17,12 L21,12";
 		public const string Telemetry = "M12,21 L12,13.5 M8.2,9.8 A5.2,5.2 0 0,1 15.8,9.8 M5,6.8 A9.5,9.5 0 0,1 19,6.8 M12,13.4 A1.4,1.4 0 1,0 12,10.6 A1.4,1.4 0 1,0 12,13.4";

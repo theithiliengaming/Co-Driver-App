@@ -191,7 +191,8 @@ public sealed class MapsViewModel : ObservableObject
 		IReadOnlyList<LibraryMap> all = _library.All;
 		PartitionAssignment membership = _sharing.Membership;
 		List<LobbyDescriptor> lobbies = (membership?.Lobbies ?? Array.Empty<LobbyDescriptor>()).Concat(membership?.Joined ?? Array.Empty<LobbyDescriptor>()).ToList();
-		Replace(Mine, all.Where((LibraryMap m) => m.Source == MapSource.Local).Select(Row));
+		// v1.4: the old My maps were moved to routes (MyMapsMove); only track files imported since are listed.
+		Replace(Mine, all.Where((LibraryMap m) => m.Source == MapSource.Local && !MyMapsMove.Moved.Contains(m.Map.Id)).Select(Row));
 		Replace(FromTheCore, all.Where((LibraryMap m) => m.Source == MapSource.Core).Select(Row));
 		Replace(InLobbies, all.Where((LibraryMap m) => m.Source == MapSource.Lobby).Select(Row));
 		Replace(Shipped, all.Where((LibraryMap m) => m.Source == MapSource.Shipped).Select(Row));
@@ -293,7 +294,7 @@ public sealed class MapsViewModel : ObservableObject
 		{
 			return;
 		}
-		(string, byte[])? tuple = await Files.OpenAsync("Import a map", ".pfmap").ConfigureAwait(continueOnCapturedContext: true);
+		(string, byte[])? tuple = await Files.OpenAsync("Import a track", ".pfmap").ConfigureAwait(continueOnCapturedContext: true);
 		if (tuple.HasValue)
 		{
 			(string, byte[]) valueOrDefault = tuple.GetValueOrDefault();
@@ -302,11 +303,11 @@ public sealed class MapsViewModel : ObservableObject
 			string what;
 			if (_library.TryKeep(valueOrDefault.Item2, out MapDefinition map, out string problem2))
 			{
-				what = (flag ? ("'" + map.Name + "' replaced your map of the same id") : ("'" + map.Name + "' is one of your maps now"));
+				what = (flag ? ("'" + map.Name + "' replaced the track file of the same id") : ("'" + map.Name + "' imported - it's under Tracks ▸ Track files you imported"));
 			}
 			else
 			{
-				what = valueOrDefault.Item1 + " is not a map: " + problem2;
+				what = valueOrDefault.Item1 + " is not a track file: " + problem2;
 			}
 			mapsViewModel.Say(what);
 			Refresh();
@@ -353,7 +354,7 @@ public sealed class MapsViewModel : ObservableObject
 		if (Files != null)
 		{
 			byte[] bytes = MapLibrary.PackageOf(row.Entry.Map);
-			if (await Files.SaveAsync("Export a map", MapEditing.FileNameFor(row.Entry.Map), bytes).ConfigureAwait(continueOnCapturedContext: true))
+			if (await Files.SaveAsync("Export a track", MapEditing.FileNameFor(row.Entry.Map), bytes).ConfigureAwait(continueOnCapturedContext: true))
 			{
 				Say("'" + row.Entry.Map.Name + "' exported");
 			}
@@ -362,7 +363,7 @@ public sealed class MapsViewModel : ObservableObject
 
 	internal void Delete(PanelMapRow row)
 	{
-		Say(_library.TryDelete(row.Entry.Map.Id, out string problem) ? ("'" + row.Entry.Map.Name + "' deleted from your maps") : ("'" + row.Entry.Map.Name + "' was not deleted: " + problem));
+		Say(_library.TryDelete(row.Entry.Map.Id, out string problem) ? ("'" + row.Entry.Map.Name + "' deleted from your track files") : ("'" + row.Entry.Map.Name + "' was not deleted: " + problem));
 		Refresh();
 	}
 

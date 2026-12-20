@@ -443,8 +443,10 @@ jobs:
             @('HUD', @('--page','hud')),
             @('ROUTES', @('--page','routes')),
             @('MAPS', @('--page','maps')),
+            @('TRACKS', @('--page','tracks')),
+            @('GROUND', @('--page','maps','ground','--ground-preview')),
             @('RMAP', @('--page','maps','routemap','--routemap-preview')),
-            @('FLIGHT', @('--page','maps','flight','--flight-preview')),
+            @('FLIGHT', @('--page','routes','flight','--flight-preview')),
             @('ACT', @('--page','activity')),
             @('RCEV', @('--page','racecontrol','events','--page-demo')),
             @('RCOV', @('--page','racecontrol','overlays','--page-demo')),
@@ -458,7 +460,7 @@ jobs:
             @('TELERAW', @('--page','telemetry','raw','--page-demo')),
             @('RALLY', @('--page','routes','rallycards')),
             @('RCFEED', @('--page','racecontrol','feed','--page-demo')),
-            @('PILOT', @('--page','maps','--copilot')),
+            @('PILOT', @('--page','routes','--copilot')),
             @('FLYPRAC', @('--page','race','practice','--copilot','--flight-practice-preview')),
             @('FLYHUD', @('--page','hud','--copilot'))
           )

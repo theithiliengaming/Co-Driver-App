@@ -10,7 +10,7 @@ using Uplink.Telemetry;
 
 namespace Uplink.Panel;
 
-/// <summary>Maps ▸ Flight course ▸ Terrain ▸ Ground map switches, kept in ground-map.json beside the app.</summary>
+/// <summary>Maps ▸ 3D & terrain ▸ Ground map switches, kept in ground-map.json beside the app.</summary>
 public sealed record GroundMapSettings
 {
 	/// <summary>Add every position to the body's ground map while driving a ground vehicle.</summary>

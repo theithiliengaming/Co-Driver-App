@@ -1457,5 +1457,21 @@ Console.WriteLine("== updating Co-Driver from the server");
 	Check(script.Contains(@"start """" ""D:\Star Citizen\Co-Driver\Co-Driver.exe""") && !script.Contains("timeout "), "then starts Co-Driver again (no 'timeout', which fails without a console)");
 }
 
+Console.WriteLine("== tracks and routes, both ways");
+{
+	var tPlaces = new[] { new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 126.0, -149.0, 221.0 }), new Uplink.Contracts.MapEditing.Place("Rocks", new[] { 127.5, -150.0, 222.0 }), new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 128.0, -151.0, 223.0 }) };
+	var ownLayout = Uplink.Contracts.MapEditing.FromPlaces("Daymar - my places", "Stanton", Uplink.Contracts.MapKind.Body, "OOC_Stanton_2b_Daymar", 2, tPlaces);
+	var official = ownLayout with { Id = Guid.NewGuid(), Name = "Daymar (Persistent Universe)" };
+	var asRoute = Uplink.Navigation.TrackRoutes.FromTrack(ownLayout, official);
+	Check(asRoute.Name == "Daymar - my places" && asRoute.Container == "OOC_Stanton_2b_Daymar" && asRoute.Points.Count == 3, "a racer's own layout becomes a route with every point, on the same body");
+	Check(asRoute.Points[1].X == 127.5 && asRoute.Points[1].Z == 222.0 && asRoute.Points.Select(p => p.Id).Distinct().Count() == 3, "points keep their place, and each gets its own id");
+	Check(asRoute.ForMapId == official.Id && asRoute.ForMapName == "Daymar (Persistent Universe)", "the route sits on the official track for that body");
+	Check(Uplink.Navigation.TrackRoutes.FromTrack(ownLayout).ForMapId == null, "with no official track it stands on its own");
+	var asTrack = Uplink.Navigation.TrackRoutes.ToTrack(asRoute, "Stanton", true, 2);
+	Check(asTrack.Id == asRoute.Id && asTrack.Name == asRoute.Name && asTrack.Frame.Container == "OOC_Stanton_2b_Daymar" && asTrack.Kind == Uplink.Contracts.MapKind.Body, "a route exports as a track on its body, with the route's id (a second export replaces the first)");
+	Check(asTrack.Points.Length == 3 && asTrack.Points.Select(p => p.Id).Distinct().Count() == 3 && asTrack.Points[2].LocalKm[1] == -151.0, "every point goes across, names made unique for the track");
+	Check(Uplink.Navigation.TrackRoutes.CantBeATrack(new Uplink.Navigation.RouteLayer { Name = "empty" }) != null && Uplink.Navigation.TrackRoutes.CantBeATrack(asRoute) == null, "an empty route can't be a track yet; one with points can");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

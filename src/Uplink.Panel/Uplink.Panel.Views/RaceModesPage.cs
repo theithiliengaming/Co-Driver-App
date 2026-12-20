@@ -135,17 +135,17 @@ public static class RaceModesPage
 	{
 		Border card = RouteBarLook.Panel();
 		StackPanel s = new StackPanel { Spacing = 10.0 };
-		s.Children.Add(new TextBlock { Text = "MAP & ROUTE", Classes = { "section" } });
+		s.Children.Add(new TextBlock { Text = "TRACK & ROUTE", Classes = { "section" } });
 
-		ComboBox map = new ComboBox { MinWidth = 300.0, PlaceholderText = "choose a map", DataContext = shell.Settings };
+		ComboBox map = new ComboBox { MinWidth = 300.0, PlaceholderText = "choose a track", DataContext = shell.Settings };
 		map[!ItemsControl.ItemsSourceProperty] = new Binding("NavigationMaps");
 		map[!SelectingItemsControl.SelectedItemProperty] = new Binding("SelectedNavigationMap") { Mode = BindingMode.TwoWay };
 		map.ItemTemplate = new FuncDataTemplate<NavigationMapChoice>((c, _) => new TextBlock { Text = c == null ? "" : c.Name + (c.Location.Length > 0 ? "  ·  " + c.Location : "") });
-		s.Children.Add(Line("Map", map, "Navigation steers to its places. A server race brings its own map, which wins."));
+		s.Children.Add(Line("Track", map, "Navigation steers to its places. A server race brings its own track, which wins."));
 
 		if (finish)
 		{
-			ComboBox end = new ComboBox { MinWidth = 300.0, PlaceholderText = "the map's finish gate", DataContext = shell.Settings };
+			ComboBox end = new ComboBox { MinWidth = 300.0, PlaceholderText = "the track's finish gate", DataContext = shell.Settings };
 			end[!ItemsControl.ItemsSourceProperty] = new Binding("RaceFinishes");
 			end[!SelectingItemsControl.SelectedItemProperty] = new Binding("SelectedRaceFinish") { Mode = BindingMode.TwoWay };
 			s.Children.Add(Line("Finish", end, "Practice: the key starts a countdown and the run; crossing this gate stops the clock."));

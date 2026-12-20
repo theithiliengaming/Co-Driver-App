@@ -1095,9 +1095,10 @@ public class App : Application
 					RoutesPreview.ShowIcons(classicDesktopStyleApplicationLifetime.MainWindow);
 				}, DispatcherPriority.Background);
 			}
-			if (array.Contains("--flight-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel flightShell)
+			if ((array.Contains("--flight-preview") || array.Contains("--ground-preview")) && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel flightShell)
 			{
-				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell), DispatcherPriority.Background);
+				bool groundOnly = array.Contains("--ground-preview");
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell, groundOnly), DispatcherPriority.Background);
 			}
 			if (array.Contains("--flight-practice-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel practiceShell)
 			{

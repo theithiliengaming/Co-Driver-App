@@ -1742,7 +1742,7 @@ public class LobbyControlView : UserControl
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock69, isVisibleProperty16, binding41);
 		textBlock69.VerticalAlignment = VerticalAlignment.Center;
-		textBlock69.Text = "no maps to race on - share one of your own from MAPS, or an official imports one through Control";
+		textBlock69.Text = "no tracks to race on - share a track file from Tracks, or Race Control adds one through Control";
 		context.PopParent();
 		((ISupportInitialize)textBlock68).EndInit();
 		context.PopParent();

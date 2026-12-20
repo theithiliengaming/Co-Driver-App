@@ -21,7 +21,7 @@ public sealed record StorageFolders
 	public static string DefaultFlight => Path.Combine(AppContext.BaseDirectory, "flight-courses");
 	public static string FlightFolder => Usable(Current.Flight) ?? DefaultFlight;
 	public static string DefaultTerrain => Path.Combine(AppContext.BaseDirectory, "terrain");
-	/// <summary>Terrain captures (Maps ▸ Flight course ▸ Terrain), one .terrain.json per layer.</summary>
+	/// <summary>Terrain captures (Maps ▸ 3D & terrain), one .terrain.json per layer.</summary>
 	public static string TerrainFolder => Usable(Current.Terrain) ?? DefaultTerrain;
 	public static string DefaultRuns => Path.Combine(AppContext.BaseDirectory, "runs", "ghosts");
 

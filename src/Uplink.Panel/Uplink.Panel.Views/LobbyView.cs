@@ -544,7 +544,7 @@ public class LobbyView : UserControl
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(checkBox13, isCheckedProperty3, binding18);
 		checkBox13.Margin = new Thickness(0.0, 0.0, 14.0, 0.0);
-		ToolTip.SetTip(checkBox13, "Draw the race's map - the station and its grid - and the body the run is on");
+		ToolTip.SetTip(checkBox13, "Draw the race's track - the station and its grid - and the body the run is on");
 		context.PopParent();
 		((ISupportInitialize)checkBox12).EndInit();
 		Controls children20 = wrapPanel4.Children;

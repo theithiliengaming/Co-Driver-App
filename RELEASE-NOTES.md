@@ -9,7 +9,24 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.4
 
-The Interstellar mark everywhere, a clearer About, and settings that stay where you can reach them.
+Maps, Tracks and Routes, each with one job; the Interstellar mark everywhere; a clearer About; and settings that stay
+where you can reach them.
+
+### Maps, Tracks and Routes
+Three tabs, side by side in the menu:
+- **Maps** is the ground itself. **Route Map** draws your routes in layers; **3D & terrain** shows the ground you've
+  mapped (terrain captures and ground maps) as a mesh with contour lines, with the terrain tools and exports beside it.
+- **Tracks** are what Interstellar Race Control gives you: **From Race Control** (the Core), **Shipped with Co-Driver**,
+  **Shared in your lobbies**, and **Track files you imported**. Each has **Build a route on it**, which makes a new route
+  of yours on that track and opens it in Routes.
+- **Routes** are yours to make and share: **My Routes**, **Flight courses** (moved here from Maps) and **Rally Cards**.
+  **Send to Race Control as a track…** saves the open route as a track file (.pfmap); Race Control can check it and make
+  it a track on the Core for everyone.
+- **Your own maps are routes now.** The layouts you made yourself (the old My maps) are turned into routes the first
+  time v1.4 runs, on the official track for the same moon or planet, and a message says which. The original files are
+  kept, just no longer listed.
+- Race ▸ Navigate and the rest of the app now say **track** where they meant a .pfmap. Files and the server keep their
+  names, so v1.3 files, routes and events work as before.
 
 ### Look and feel
 - **The Interstellar mark** is the app icon and the badge at the top of the window, in Co-Driver and Co-Pilot alike.
@@ -18,7 +35,8 @@ The Interstellar mark everywhere, a clearer About, and settings that stay where 
   buttons now come first, with the name and its note after them, so they stay put however wide the window is.
 
 ### Updating
-- Install over v1.3 as usual; your settings, routes, courses and terrain files are kept.
+- Install over v1.3 as usual; your settings, routes, courses and terrain files are kept. Your own maps become routes
+  the first time it runs (my-maps-moved.json beside the app remembers them).
 
 ## v1.3
 

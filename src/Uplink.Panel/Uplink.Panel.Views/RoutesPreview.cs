@@ -884,7 +884,7 @@ public static class RoutesPreview
 	}
 
 	/// <summary>CI: a figure-8 flight course in 3D, with a flown run checked against it (one breach in lap 2).</summary>
-	public static void ShowFlight(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell)
+	public static void ShowFlight(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell, bool groundOnly = false)
 	{
 		var c0 = new Uplink.Contracts.Vec3(200, -105, 190);
 		double r0 = Vec.Length(c0);
@@ -929,8 +929,8 @@ public static class RoutesPreview
 			for (double e = -2.8; e <= 2.8; e += 0.005)
 				rec.Add(At(e, n, 260), course.Container, 260 - Ground(e, n), t += 50);
 		Uplink.Panel.TerrainStore.Save(rec.ToLayer("Preview ridge pass"));
-		var view = new FlightCourseView(shell);
-		Window window = new Window { Title = "Co-Driver · Flight Course preview", Width = 1280, Height = 800, Content = view };
+		var view = new FlightCourseView(shell, groundOnly);
+		Window window = new Window { Title = groundOnly ? "Co-Driver · Maps ▸ 3D & terrain preview" : "Co-Driver · Flight course preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);
 		if (owner != null) window.Show(owner); else window.Show();
 	}
