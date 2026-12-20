@@ -1237,6 +1237,32 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 			&& Uplink.Navigation.Terrain.GroundMapping.IsGround(null, false, false, false), "ground map: maps ground vehicles, on foot when asked, and trusts the switch without telemetry");
 	}
 
+	// Ground surface: points become a height mesh and topo lines; detail follows the data.
+	{
+		const double R = 295.0;
+		var sO = new Vec3(R, 0, 0); var sE = new Vec3(0, 1, 0); var sN = new Vec3(0, 0, 1); var sU = new Vec3(1, 0, 0);
+		double Hill(double he, double hn) => 60 * Math.Exp(-(he * he + hn * hn) / (2 * 300.0 * 300.0));
+		var spts = new List<Vec3>();
+		for (double se = -1000; se <= 1000; se += 10)
+			for (double sn = -1000; sn <= 1000; sn += 10)
+				if (!(se > 600 && se < 800)) spts.Add(new Vec3(R + Hill(se, sn) / 1000, se / 1000, sn / 1000));
+		var surf = Uplink.Navigation.Terrain.GroundSurface.Build(spts, sO, sE, sN, sU, 5000)!;
+		Check(surf != null && surf.StepM >= 25 && (long)surf.Columns * surf.Rows <= 12800, $"surface: a 2 km area is meshed within the budget (step {surf?.StepM} m, {surf?.Columns}x{surf?.Rows})");
+		Check(surf!.Interval == 10 && Math.Abs(surf.Highest - 60) < 1, $"surface: topo every 10 m for a 60 m hill ({surf.Interval} m)");
+		double r30 = 300 * Math.Sqrt(2 * Math.Log(2));
+		var ring = surf.Contours.Where(c => Math.Abs(c.Level - 30) < 1e-6).ToList();
+		Check(ring.Count > 20 && ring.All(c => Math.Abs(Math.Sqrt(c.E1 * c.E1 + c.N1 * c.N1) - r30) < surf.StepM), $"surface: the 30 m topo line circles the hill ({ring.Count} pieces, radius {r30:0} m)");
+		Check(surf.Contours.Any(c => c.Major && Math.Abs(c.Level - 50) < 1e-6) && surf.Contours.Where(c => Math.Abs(c.Level - 40) < 1e-6).All(c => !c.Major), "surface: every fifth topo line is a major one");
+		int gapCol = (int)Math.Round((700 - surf.East0) / surf.StepM);
+		Check(Enumerable.Range(0, surf.Rows).All(r => double.IsNaN(surf.Height[gapCol, r])), "surface: ground never driven stays a hole");
+		var flatPts = spts.Select(p => new Vec3(R, p.Y, p.Z)).ToList();
+		var flat = Uplink.Navigation.Terrain.GroundSurface.Build(flatPts, sO, sE, sN, sU, 5000)!;
+		Check(flat.StepM >= surf.StepM * 3.9 && flat.Contours.Count == 0, $"surface: flat ground gets a coarser mesh and no topo lines (step {flat.StepM} m)");
+		var small = spts.Where(p => Math.Abs(p.Y) < 0.15 && Math.Abs(p.Z) < 0.15).ToList();
+		var fine = Uplink.Navigation.Terrain.GroundSurface.Build(small, sO, sE, sN, sU, 5000)!;
+		Check(fine.StepM <= 12, $"surface: a small area keeps 10 m detail (step {fine.StepM} m)");
+	}
+
 	// The two looks (Co-Driver, Co-Pilot) are choices in one place, and every choice names real things.
 	string[] hudKeys = { "panels", "gears", "screen", "flight", "heading", "route", "navto", "trip", "rally", "lock" };
 	string[] practiceKeys = { "flight", "route", "ghost", "control" };

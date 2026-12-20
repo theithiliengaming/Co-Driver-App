@@ -15,7 +15,7 @@ Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one p
 - **Maps ▸ Flight course ▸ Terrain:** pick what to look for - **peaks**, **valleys & canyons**, **edges & cliffs**,
   a **perimeter** - press Record, fly or drive over it, and Stop. Co-Driver finds them in the ground under you and
   shows them in the 3D view (peaks and valleys as markers with their size, edges as red lines, the perimeter dashed),
-  with the ground track coloured by height. Sensitivity sets how big a peak or valley must be and how sharp an edge.
+  on the ground mesh. Sensitivity sets how big a peak or valley must be and how sharp an edge.
   - **Fly** uses the game's height above the ground below you (game telemetry; up to 3 km). **Drive** uses your own
     position.
   - Each capture is its own **terrain file** (in the terrain folder), separate from courses and routes, so any course
@@ -23,7 +23,12 @@ Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one p
   - **Flown terrain stays on your PC** (it comes from game telemetry); **driven terrain can be exported** and shared.
 - **Ground map:** switch on **Map the ground as I drive** and every position while you drive a ground vehicle (and on
   foot, if ticked) adds to a map of that moon or planet in 10 m cells - the more you drive an area, the fuller it gets.
-  Terrain captures add to it too. It draws in the 3D view as ground coloured by height, on its own or under a course.
+  Terrain captures add to it too.
+  - **The 3D view shows a mesh and topo lines, not points:** the ground map (plus any capture in progress) is built
+    into a shaded 3D mesh with contour lines, on its own or under a course. The points stay in your local files and
+    are only used to rebuild it. Detail follows the data: a small area keeps 10 m detail, a big or heavily mapped one
+    gets a coarser mesh, flat ground coarser still, and the topo interval follows the height range (about ten lines
+    across it; every fifth is darker). Ground never driven stays a hole - nothing is invented.
   - **It refines, then holds:** each cell improves with every pass until it's settled (20 points within 1.5 m); after
     that, readings that match are ignored, and only a run of readings more than 3 m off replaces it (the ground
     changed). One odd reading never moves a settled cell.
