@@ -198,9 +198,9 @@ public sealed class FlightCourseView : UserControl
 		Control point = Pick("Colour of point marks", swatches, m.PointColour, (x, v) => x with { PointColour = v });
 		Control peak = Pick("Colour of peak marks (▲)", swatches, m.PeakColour, (x, v) => x with { PeakColour = v });
 		Control valley = Pick("Colour of valley marks (▼)", swatches, m.ValleyColour, (x, v) => x with { ValleyColour = v });
-		CheckBox grid = new CheckBox { Content = "Background grid", IsChecked = m.ShowGrid };
+		CheckBox grid = new CheckBox { Content = "Background Grid", IsChecked = m.ShowGrid };
 		grid.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = grid.IsChecked == true }); Changed(); };
-		CheckBox captures = new CheckBox { Content = "Use the terrain captures shown", IsChecked = m.MeshFromCaptures };
+		CheckBox captures = new CheckBox { Content = "Use the Terrain Captures Shown", IsChecked = m.MeshFromCaptures };
 		captures.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { MeshFromCaptures = captures.IsChecked == true }); Changed(); };
 		Button build = new Button { Content = "Build 3D mesh" };
 		build.Classes.Add("accent");
@@ -211,30 +211,16 @@ public sealed class FlightCourseView : UserControl
 			box.HorizontalAlignment = HorizontalAlignment.Left;
 			return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 } } };
 		}
-		static TextBlock Head(string text) => new TextBlock { Text = text, FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 6, 0, 0) };
 		Border card = RouteBarLook.Panel();
 		card.Child = new StackPanel { Spacing = 6, Children =
 		{
 			new TextBlock { Text = "3D VIEW", Classes = { "section" } },
 			Note("Your recorded points - the ground map, terrain captures and marks - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
-			Head("DRAW"),
-			Line(style, "View"),
-			Line(colour, "Mesh colour"),
-			Line(tall, "Height"),
-			grid,
-			Head("MESH"),
-			captures,
-			Line(detail, "Mesh detail"),
-			Line(fill, "Fill between points"),
-			Line(topo, "Topo lines every"),
-			build,
-			_meshStatus,
-			Head("MARK COLOURS"),
-			Line(point, "Points ●"),
-			Line(peak, "Peaks ▲"),
-			Line(valley, "Valleys ▼")
+			Fold.Section("view.draw", "DRAW", true, true, Line(style, "View"), Line(colour, "Mesh Colour"), Line(tall, "Height"), grid),
+			Fold.Section("view.mesh", "MESH", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"), build, _meshStatus),
+			Fold.Section("view.marks", "MARK COLOURS", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
 		} };
-		return card;
+		return Fold.Card("view.card", card);
 	}
 
 	/// <summary>

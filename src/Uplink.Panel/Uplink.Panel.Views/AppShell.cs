@@ -599,6 +599,9 @@ public sealed class AppShell : UserControl
 		flight.Child = FlightHudLive();
 		// The section order is the look's (AppLook.HudSections): Co-Pilot puts the flight panels first.
 		StackPanel top = new StackPanel { Spacing = 12.0 };
+		// Long sections fold (click the title), so what you use stays near the top.
+		foreach (Border card in new[] { panels, screenArea, flight, heading, routeOverlay, navTo, tripCard, speedoCard, rally })
+			Fold.Card("hud." + (card.Child is StackPanel { Children.Count: > 0 } sp && sp.Children[0] is TextBlock t ? t.Text : card.GetHashCode().ToString()), card);
 		foreach (Control section in AppLook.InOrder(AppLook.Current.HudSections, new (string, Control)[]
 		{
 			("panels", panels), ("gears", gearsRow), ("screen", screenArea), ("flight", flight), ("heading", heading),
@@ -861,7 +864,7 @@ public sealed class AppShell : UserControl
 		preview.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed += changed;
 		preview.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed -= changed;
 		static Control Line(Control box, string label) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
-		return new Grid
+		return new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "SPEEDOMETER", Classes = { "section" } }, new Grid
 		{
 			ColumnDefinitions = new ColumnDefinitions("Auto,*"),
 			Children =
@@ -873,7 +876,6 @@ public sealed class AppShell : UserControl
 					Margin = new Thickness(16, 0, 0, 0),
 					Children =
 					{
-						new TextBlock { Text = "SPEEDOMETER", Classes = { "section" } },
 						new TextBlock { Text = "A round speedometer for the game, in the Interstellar colours. It uses the game's own speed when game telemetry sends it (Settings ▸ Telemetry), and otherwise works it out from your position. Drag it to move; Ctrl + wheel to resize.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 						shown,
 						Line(units, "Units"),
@@ -882,7 +884,7 @@ public sealed class AppShell : UserControl
 					}
 				}, 1)
 			}
-		};
+		} } };
 	}
 
 	private static Control Place(Control c, int column)
@@ -1069,7 +1071,7 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell });
-		strip.Add("savedruns", "Saved runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
+		strip.Add("savedruns", "Saved Runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
 		strip.Add("replays", "Replays", () => new LobbyView { DataContext = _shell.Lobby }, () => _shell.ViewVisible);
 		_tabs["activity"] = strip;
 		return Page("Activity", "Your recorded runs, saved and shared runs to race in Practice, and races to watch back.", strip, scroll: false);

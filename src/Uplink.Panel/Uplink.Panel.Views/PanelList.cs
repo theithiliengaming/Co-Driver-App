@@ -123,7 +123,7 @@ public static class PanelList
 		WrapPanel grid = new WrapPanel { Orientation = Orientation.Horizontal };
 		var cards = new List<(OverlayPanel Panel, CheckBox Switch, TextBlock Mark, TextBlock Detail, Control Preview, Border Card)>();
 		bool filling = false;
-		CheckBox sample = new CheckBox { Content = "Show a sample", IsChecked = ShowSamples };
+		CheckBox sample = new CheckBox { Content = "Show a Sample", IsChecked = ShowSamples };
 		ToolTip.SetTip(sample, "An example of each panel, with made-up figures, so you can see what it is before switching it on");
 		sample.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 		{

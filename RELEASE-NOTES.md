@@ -24,6 +24,13 @@ Panels shown as sample cards, a speedometer, terrain mapping that's all about th
 - **The debug text box covers the whole r_DisplayInfo block**, not just the lines Co-Driver reads, so no panel is placed
   on any of it.
 
+### Easier to read
+- **Sections fold:** click a section's title (▾ / ▸) to close or open it - in Panels / HUD, and the 3D VIEW, terrain
+  and ground map parts of Maps ▸ 3D (Terrain) - so what you use stays near the top instead of far down a long list.
+  Each remembers whether you left it open.
+- **Short titles in Title Case:** Route Bar, Race Panel, Trip Meter, Heading Tape, Party Status, Team Status, Saved
+  Runs, Live Map, Feed Check, and the telemetry panels (Flight Assists, Warning Lights, …).
+
 ### Maps ▸ 3D (Terrain)
 - **Terrain mapping only:** captures record the ground and nothing else - no more guessed peaks, valleys or edges
   (edges are gone). Peaks, valleys and any spot you like are **marks** you make.

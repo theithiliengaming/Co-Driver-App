@@ -81,22 +81,21 @@ public sealed class TerrainCard : Border
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "MARK MY LOCATION", Classes = { "section" } },
-				Note("Stand on the ground (or park on it) and mark where you are: that spot of the ground map is taken as exact and the mesh is rebuilt around it. Mark a peak's top or a valley's floor the same way."),
-				new WrapPanel { Children = { Gap(mark), Gap(_markKind), Gap(_markName) } },
-				_marks,
-				new TextBlock { Text = "TERRAIN CAPTURE", Classes = { "section" }, Margin = new Thickness(0, 8, 0, 0) },
-				Note("Map the ground until Surveyor is ready: press Record, fly or drive over the area, then Stop. Its points build the mesh in the 3D view, and it saves as a terrain file of its own."),
-				_fly,
-				_drive,
-				Note("Flying needs game telemetry on (Telemetry tab ▸ Connection) and works up to 3 km above the ground; flown terrain stays on this PC. Driven terrain comes from your own position and can be shared."),
-				Row("A point every (m)", _spacing, "Keep a ground point at most this often along your path"),
-				_name,
-				new WrapPanel { Children = { Gap(_record), Gap(discard), Gap(import) } },
-				_live,
-				new TextBlock { Text = "SAVED TERRAIN", FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 6, 0, 0) },
-				_saved,
-				GroundMapSection()
+				Fold.Section("terrain.mark", "MARK MY LOCATION", true, false,
+					Note("Stand on the ground (or park on it) and mark where you are: that spot of the ground map is taken as exact and the mesh is rebuilt around it. Mark a peak's top or a valley's floor the same way."),
+					new WrapPanel { Children = { Gap(mark), Gap(_markKind), Gap(_markName) } },
+					_marks),
+				Fold.Section("terrain.capture", "TERRAIN CAPTURE", true, false,
+					Note("Map the ground until Surveyor is ready: press Record, fly or drive over the area, then Stop. Its points build the mesh in the 3D view, and it saves as a terrain file of its own."),
+					_fly,
+					_drive,
+					Note("Flying needs game telemetry on (Telemetry tab ▸ Connection) and works up to 3 km above the ground; flown terrain stays on this PC. Driven terrain comes from your own position and can be shared."),
+					Row("A point every (m)", _spacing, "Keep a ground point at most this often along your path"),
+					_name,
+					new WrapPanel { Children = { Gap(_record), Gap(discard), Gap(import) } },
+					_live),
+				Fold.Section("terrain.saved", "SAVED TERRAIN", true, true, _saved),
+				Fold.Card("terrain.ground", GroundMapSection())
 			}
 		};
 		// Recording carries on while you look at another tab.
