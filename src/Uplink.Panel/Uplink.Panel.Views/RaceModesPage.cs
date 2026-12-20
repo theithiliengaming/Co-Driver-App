@@ -30,9 +30,14 @@ public static class RaceModesPage
 		PageTabs strip = new PageTabs();
 		strip.Add("navigate", "Navigate", () => Scroll(Header(shell, PanelMode.Nav), MapAndRoute(shell, finish: false), OnTheGame(shell), Readout(shell)));
 		// Co-Pilot: flight course practice first; Co-Driver: the ground route first, flight courses at the bottom.
-		strip.Add("practice", "Practice", () => AppFlavour.IsPilot
-			? Scroll(Header(shell, PanelMode.Race), new FlightPracticeCard(shell), MapAndRoute(shell, finish: true), new GhostCard(shell), new ControlView { DataContext = shell.Control })
-			: Scroll(Header(shell, PanelMode.Race), MapAndRoute(shell, finish: true), new GhostCard(shell), new ControlView { DataContext = shell.Control }, new FlightPracticeCard(shell)));
+		// The card order is the look's (AppLook.PracticeCards): Co-Pilot puts flight practice first.
+		strip.Add("practice", "Practice", () => Scroll(new Control[] { Header(shell, PanelMode.Race) }.Concat(AppLook.InOrder(AppLook.Current.PracticeCards, new (string, Control)[]
+		{
+			("flight", new FlightPracticeCard(shell)),
+			("route", MapAndRoute(shell, finish: true)),
+			("ghost", new GhostCard(shell)),
+			("control", new ControlView { DataContext = shell.Control })
+		})).ToArray()));
 		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new PartyRaceCard(shell), MapAndRoute(shell, finish: false), new ControlView { DataContext = shell.Control }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
 		return strip;
@@ -106,7 +111,7 @@ public static class RaceModesPage
 			bool current = shell.CurrentMode == mode || (mode == PanelMode.Lobby && shell.Settings.Mode == PanelMode.Lobby);
 			useIt.IsVisible = !current;
 			big.IsVisible = current;
-			state.Text = current ? $"✓ {AppFlavour.Name} is racing this mode" : AppFlavour.Name + " is racing " + PanelModes.Name(shell.CurrentMode) + " now - this tab only shows what " + PanelModes.Name(mode) + " offers";
+			state.Text = current ? $"✓ {AppLook.Current.Name} is racing this mode" : AppLook.Current.Name + " is racing " + PanelModes.Name(shell.CurrentMode) + " now - this tab only shows what " + PanelModes.Name(mode) + " offers";
 			state.Foreground = current ? Good : Muted;
 			if (current)
 			{

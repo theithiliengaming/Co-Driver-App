@@ -1146,6 +1146,19 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 	fpBroken.Restart(fpBest);
 	Check(fpBroken.Broken == null, "restarting clears the break");
 	Check(Uplink.Telemetry.TelemetryText.BreaksRun(Uplink.Telemetry.TelemetryEventKind.LeaveSeat) == "you left the seat" && Uplink.Telemetry.TelemetryText.GameWord(null, fpT) == null, "telemetry words");
+	// The two looks (Co-Driver, Co-Pilot) are choices in one place, and every choice names real things.
+	string[] hudKeys = { "panels", "gears", "screen", "flight", "heading", "route", "navto", "trip", "rally", "lock" };
+	string[] practiceKeys = { "flight", "route", "ghost", "control" };
+	foreach (var look in Uplink.Panel.AppLook.All)
+	{
+		Check(look.Menu.All(Uplink.Panel.AppLook.AllPages.Contains), look.Name + ": every menu item is a page");
+		Check(hudKeys.All(look.HudSections.Contains) && look.HudSections.Count == hudKeys.Length, look.Name + ": Panels / HUD lists every section once");
+		Check(practiceKeys.All(look.PracticeCards.Contains) && look.PracticeCards.Count == practiceKeys.Length, look.Name + ": Practice lists every card once");
+	}
+	Check(Uplink.Panel.AppLook.InOrder(Uplink.Panel.AppLook.CoPilot.PracticeCards, new[] { ("route", 1), ("ghost", 2), ("control", 3), ("flight", 4), ("extra", 5) }).SequenceEqual(new[] { 4, 1, 2, 3, 5 }), "Co-Pilot puts flight practice first; unnamed pieces go last");
+	Check(Uplink.Panel.AppLook.CoPilot.PanelOrder(new[] { "hud", "overlay", "heading", "flighthud" }, x => x).SequenceEqual(new[] { "flighthud", "heading", "hud", "overlay" }), "Co-Pilot lists the Flight HUD and heading tape first");
+	Check(Uplink.Panel.AppLook.CoDriver.PanelOrder(new[] { "hud", "flighthud" }, x => x).SequenceEqual(new[] { "hud", "flighthud" }), "Co-Driver keeps the panel order");
+	Check(Uplink.Panel.AppLook.CoPilot.Word("route") == "course" && Uplink.Panel.AppLook.CoDriver.Word("route") == "route", "look words");
 	Check(Uplink.Navigation.Flight.FlightPracticeRun.Delta(-3000) == "-3.0" && Uplink.Navigation.Flight.FlightPracticeRun.Delta(1200) == "+1.2" && Uplink.Navigation.Flight.FlightPracticeRun.Clock(83400) == "1:23.4", "times read like 1:23.4, splits like -3.0 / +1.2");
 	// Height limits: near a ceiling the HUD warns; over it, TOO HIGH with how far and how long.
 	var hl = fpCourse.Limits.FirstOrDefault(l => l.Kind == Uplink.Navigation.Flight.LimitKinds.Ceiling);

@@ -7,6 +7,21 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.3
+
+Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one place.
+
+### Co-Driver and Co-Pilot
+- **One app, two looks:** everything that differs between Co-Driver and Co-Pilot - the left menu, which tab a page
+  opens on, the order of Race ▸ Practice and Panels / HUD, which panels are listed first, the words - is now set in one
+  place. Both looks still share the same routes, courses, decks, runs and settings, with one editor for each. A link
+  to a page the other look leaves out of its menu still opens it.
+
+### Updating
+- **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
+  their update from it, so this is what makes v1.3 available to them.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+
 ## v1.2
 
 Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; and the Route overlay's marker brightness settings line up.
