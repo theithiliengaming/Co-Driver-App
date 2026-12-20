@@ -9,7 +9,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.4.2
 
-Panels shown as sample cards, a speedometer, terrain mapping that's all about the ground, and ready-made examples.
+Panels shown as sample cards, a speedometer, right-click menus, Rally Cards from a route, terrain mapping that's all
+about the ground, and ready-made examples.
 
 ### Panels / HUD
 - **Panels on the game is a grid of cards**, like the Telemetry dashboard: each card has its switch and ↻ refresh at
@@ -23,6 +24,23 @@ Panels shown as sample cards, a speedometer, terrain mapping that's all about th
   takes it off the screen. The selected panel's Hide is now Del too.
 - **The debug text box covers the whole r_DisplayInfo block**, not just the lines Co-Driver reads, so no panel is placed
   on any of it.
+
+### Right-click menus
+- **Rally Cards:** right-click a card in the list for **Lock / Unlock**, **Duplicate**, **Add New Card Before / After**,
+  **Insert Deck Before / After** (copies another deck's cards in), **Move to Start / End** and **Delete Card**. A locked
+  card (🔒) can't be drawn on, moved or deleted until it's unlocked. Cards still reorder by dragging them in the list.
+- **Route points:** right-click a point on the Route Map, or a point's row in Routes ▸ My Routes, for **Edit Point**,
+  **Centre the Map Here**, **Move Earlier / Later / to Start / to End**, **Duplicate**, **Show / Hide**, **Re-log in the
+  Game**, **Copy Position** and **Delete Point**. On the Route Map, changes need the route's ✎ on - **Edit Route…** in
+  the menu turns it on.
+- **Configure Screen Overlay:** right-click a panel in the preview for **Select**, **Size 100 %**, **Centre on Screen**,
+  **Split from All**, **Refresh on the Game** and **Del**.
+
+### Rally Cards ▸ Auto Generate
+- **Auto Generate ▾** makes a new deck from one of your recorded routes: a Dakar-style roadbook card per point - box
+  number, total and partial distance, the heading on to the next point (CAP), a tulip for the turn (from the point's own
+  icon, or from how sharply the route bends there: easy, medium, hard, hairpin) and the point's note (cautions in red).
+  It's a starting point - edit the cards as you like.
 
 ### Easier to read
 - **Sections fold:** click a section's title (▾ / ▸) to close or open it - in Panels / HUD, and the 3D VIEW, terrain

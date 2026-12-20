@@ -227,6 +227,18 @@ public sealed class RouteMapView : UserControl
 	}
 
 	/// <summary>Viewing: highlights a route (and selects its layer), or clears the highlight.</summary>
+	/// <summary>Right-click ▸ Edit Route: shows the route's layer, turns editing on for it, and selects the point.</summary>
+	internal void EditRoute(Guid route, string point)
+	{
+		ShowRoute(route, point);
+		Dispatcher.UIThread.Post(async () =>
+		{
+			await SetEditing(route);
+			SelectedPoint = point;
+			Redraw();
+		});
+	}
+
 	internal void ShowRoute(Guid? route, string? point)
 	{
 		Highlight = route;
@@ -848,6 +860,21 @@ public sealed class RouteMapView : UserControl
 				return;
 			}
 			_dragPoint = null;
+			// Right-click a point: the edits you'd expect, in a menu (v1.4.2).
+			if (!_moved && e.InitialPressMouseButton == MouseButton.Right && HitAny(p) is { Point: string pid } onPoint
+				&& _owner.Vm.Store.Find(onPoint.Route) is { } menuRoute && menuRoute.Points.Find(x => x.Id == pid) is { } menuPoint)
+			{
+				bool canChange = _owner.Editing && _owner.SelectedRoute?.Id == menuRoute.Id;
+				ContextMenu menu = PointMenu.For(this, _owner.Vm, menuRoute, menuPoint, canChange,
+					edit: () => { _owner.ShowRoute(menuRoute.Id, pid); _owner.SelectedPoint = pid; _owner.Redraw(); },
+					startEditing: () => _owner.EditRoute(menuRoute.Id, pid),
+					centre: () => { CentreOn(menuPoint); InvalidateVisual(); },
+					say: text => _owner.Say(text));
+				menu.PlacementTarget = this;
+				menu.Placement = Avalonia.Controls.PlacementMode.Pointer;
+				menu.Open(this);
+				return;
+			}
 			if (_moved || e.InitialPressMouseButton != MouseButton.Left) return;
 			if (!_owner.Editing)
 			{

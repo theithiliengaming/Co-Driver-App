@@ -912,6 +912,9 @@ public sealed class RoutesView : UserControl
 				Say("deleted " + ((point.Name.Length > 0) ? point.Name : "a point"));
 			}
 		}), col++);
+		// Right-click the row (not a text box): move, duplicate, show or hide, re-log, copy position, delete (v1.4.2).
+		row.Background = Brushes.Transparent;
+		row.ContextMenu = PointMenu.For(row, _vm, layer, point, canChange: true, edit: null, startEditing: null, centre: null, say: text => Say(text));
 		return row;
 	}
 

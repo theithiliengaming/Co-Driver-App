@@ -311,7 +311,54 @@ public sealed class OverlayLayoutWindow : Window
 		it.Box = box;
 		Drag(box, it, resize: false);
 		Drag(grip, it, resize: true);
+		box.ContextMenu = PanelMenu(it, joined);
 		return box;
+	}
+
+	/// <summary>Right-click a panel in the preview (v1.4.2): select it, Del, split it from the panels it's joined to, size it back to 100 %, centre it, remake it on the game.</summary>
+	private ContextMenu PanelMenu(Item it, bool joined)
+	{
+		var items = new List<object>();
+		void Add(string header, bool enabled, Action act)
+		{
+			MenuItem m = new MenuItem { Header = header, IsEnabled = enabled };
+			m.Click += (object? _, RoutedEventArgs _) => act();
+			items.Add(m);
+		}
+		items.Add(new MenuItem { Header = it.Panel.Name, IsEnabled = false });
+		items.Add(new Separator());
+		Add("Select", true, () => { _pick = it.Panel.Id; Draw(); });
+		Add("Size 100 %", it.Scale != 1 && it.BaseW > 0, () =>
+		{
+			it.Scale = 1;
+			it.W = it.BaseW;
+			it.H = it.BaseH;
+			Clamp(it);
+			_pick = it.Panel.Id;
+			Draw();
+			Say($"{it.Panel.Name} back to 100 % - Update Screen to make it so on the game.");
+		});
+		Add("Centre on Screen", !joined, () =>
+		{
+			it.X = _area.X + (_area.W - it.W) / 2;
+			it.Y = _area.Y + (_area.H - it.H) / 2;
+			Clamp(it);
+			_pick = it.Panel.Id;
+			Draw();
+			Say($"{it.Panel.Name} centred - Update Screen to make it so on the game.");
+		});
+		Add("Split from All", joined, () => { _joins.RemoveWhere(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id); Draw(); Say($"{it.Panel.Name} is on its own again."); });
+		Add("Refresh on the Game", true, () => { OverlayPanels.Refresh(it.Panel.Id); Say($"{it.Panel.Name} remade."); });
+		items.Add(new Separator());
+		Add("Del", true, () =>
+		{
+			it.Shown = false;
+			_joins.RemoveWhere(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id);
+			if (_pick == it.Panel.Id) _pick = null;
+			Draw();
+			Say($"{it.Panel.Name} removed - Update Screen to take it off the game.");
+		});
+		return new ContextMenu { ItemsSource = items };
 	}
 
 	/// <summary>The ✂ on a joint between two joined panels (shows on hover).</summary>

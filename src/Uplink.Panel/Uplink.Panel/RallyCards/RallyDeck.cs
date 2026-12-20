@@ -31,6 +31,8 @@ public sealed class RallyCard
 {
 	public string Id { get; set; } = RallyDeck.NewId();
 	public List<CardItem> Items { get; set; } = new();
+	/// <summary>Locked (right-click ▸ Lock): it can't be drawn on, moved or deleted until unlocked. A copy starts unlocked.</summary>
+	public bool Locked { get; set; }
 
 	public RallyCard Clone() => new RallyCard { Id = RallyDeck.NewId(), Items = Items.Select(i => i.Clone()).ToList() };
 }

@@ -1044,7 +1044,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = new PageTabs();
 		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
 		strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
-		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
+		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, routes: () => _shell.Routes.All, showRaceWindow: on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
 		_tabs["routes"] = strip;
 		return Page("Routes", "Yours to make and share: routes on top of a track (waypoints, cautions, notes, turn calls), 3D flight courses, and Rally Cards - hand-made pace-note cards. Send a route to Race Control and it can become a track.", strip, scroll: false);
 	}
