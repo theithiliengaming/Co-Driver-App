@@ -949,6 +949,8 @@ public class App : Application
 			if (array.Contains("--page-demo")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: true);
 			if (array.Contains("--page-demo")) AppShell.PreviewTelemetrySample = true;
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
+			// Closing the main window ends Co-Driver: no HUD, panel, gear or settings window may keep it running (v1.4).
+			classicDesktopStyleApplicationLifetime.ShutdownMode = ShutdownMode.OnMainWindowClose;
 			classicDesktopStyleApplicationLifetime.MainWindow = new MainWindow
 			{
 				DataContext = shell

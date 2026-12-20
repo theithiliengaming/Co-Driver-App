@@ -34,6 +34,11 @@ Three tabs, side by side in the menu:
 - **Switches on the left:** in Panels / HUD, the telemetry panel chooser, Home and Game check, the switch, refresh and
   buttons now come first, with the name and its note after them, so they stay put however wide the window is.
 
+### Fixed
+- **Closing Co-Driver closes everything.** The HUD, every panel over the game, the panels' gear buttons and their
+  settings windows (HUD settings, Race panel settings, Route bar settings…) now close with the main window, and the
+  app ends - nothing is left on screen or in Task Manager.
+
 ### Updating
 - Install over v1.3 as usual; your settings, routes, courses and terrain files are kept. Your own maps become routes
   the first time it runs (my-maps-moved.json beside the app remembers them).

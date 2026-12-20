@@ -1070,11 +1070,34 @@ public class MainWindow : Window
 		_raceHud?.Close();
 		_overlay?.Close();
 		_hud?.Close();
+		_turn?.Close();
+		_flightHud?.Close();
+		_headingTape?.Close();
+		_tripMeter?.Close();
 		_rallyCards?.Close();
 		_partyStatus?.Close();
 		_teamStatus?.Close();
 		foreach (Views.TelemetryOverlayWindow w in _teleWindows.Values.ToList()) w.Close();
+		// Everything else Co-Driver opened - the panels' gears, their settings windows, previews and pop-outs - closes too,
+		// so nothing is left on screen or in Task Manager once the app is closed (v1.4).
+		CloseEveryOtherWindow();
 		Shell?.Dispose();
+		// A last safety net: if something still holds the process (a stuck window or a worker thread), end it shortly after.
+		new System.Threading.Thread(() =>
+		{
+			System.Threading.Thread.Sleep(8000);
+			Environment.Exit(0);
+		}) { IsBackground = true, Name = "Co-Driver exit guard" }.Start();
+	}
+
+	private void CloseEveryOtherWindow()
+	{
+		if (Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop) return;
+		foreach (Window w in desktop.Windows.Where(w => w != this).ToList())
+		{
+			try { w.Close(); }
+			catch (Exception) { }
+		}
 	}
 
 	[GeneratedCode("Avalonia.Generators.NameGenerator.InitializeComponentCodeGenerator", "11.3.18.0")]
