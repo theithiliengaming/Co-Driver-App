@@ -983,8 +983,8 @@ public sealed class FlightCourseView : UserControl
 			if (s == null) return;
 			_exBase = s.Lowest;
 			string style = _owner.ViewStyle;
-			bool light = style != "shaded" || _owner.MeshColour is "brown" or "grey";
-			IPen minor = light ? LightMinor : TopoMinor, major = light ? LightMajor : TopoMajor;
+			bool lightLines = style != "shaded" || _owner.MeshColour is "brown" or "grey";
+			IPen minor = lightLines ? LightMinor : TopoMinor, major = lightLines ? LightMajor : TopoMajor;
 			if (style == "lines")
 			{
 				foreach (GroundSurface.Contour line in s.Contours)
