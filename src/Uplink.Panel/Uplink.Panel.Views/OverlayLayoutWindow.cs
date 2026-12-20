@@ -526,7 +526,8 @@ public sealed class OverlayLayoutWindow : Window
 			var joinedWith = _joins.Where(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id).Select(j => j.Item1 == it.Panel.Id ? j.Item2 : j.Item1).Where(_items.ContainsKey).Select(id => _items[id].Panel.Name).ToList();
 			if (joinedWith.Count > 0) _selected.Children.Add(new TextBlock { Text = "Joined with " + string.Join(", ", joinedWith), FontSize = 12.0, Foreground = Accent, TextWrapping = TextWrapping.Wrap });
 			WrapPanel acts = new WrapPanel { Orientation = Orientation.Horizontal };
-			Button hide = new Button { Content = "− Remove", Margin = new Thickness(0, 0, 8, 6) };
+			Button hide = new Button { Content = "Del", Margin = new Thickness(0, 0, 8, 6) };
+			ToolTip.SetTip(hide, "Take it off the screen (Update Screen to make it so on the game)");
 			hide.Click += (object? _, RoutedEventArgs _) =>
 			{
 				it.Shown = false;
@@ -552,10 +553,10 @@ public sealed class OverlayLayoutWindow : Window
 		_library.Children.Clear();
 		foreach (Item i in _items.Values)
 		{
-			// The button first (it stays at the left): + Add puts a panel on the preview, − Remove takes it off (v1.4.2).
+			// The button first (it stays at the left): Add puts a panel on the preview, Del takes it off (v1.4.2).
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 			Item item = i;
-			Button b = new Button { Content = i.Shown ? "− Remove" : "+ Add", Width = 92, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 10, 0) };
+			Button b = new Button { Content = i.Shown ? "Del" : "Add", Width = 56, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 10, 0) };
 			ToolTip.SetTip(b, i.Shown ? "Take it off the screen (Update Screen to make it so on the game)" : "Put it on the screen, then drag it where you want it");
 			if (!i.Shown) b.Classes.Add("accent");
 			b.Click += (object? _, RoutedEventArgs _) =>

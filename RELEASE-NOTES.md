@@ -19,8 +19,8 @@ Panels shown as sample cards, a speedometer, terrain mapping that's all about th
   the top, an orange needle and big figures. It uses the game's speed when game telemetry sends it, otherwise it works it
   out from your position. Units (km/h, mph, m/s), dial top (or one that grows with you) and see-through are under
   Panels / HUD ▸ Speedometer; drag it to move, Ctrl + wheel to resize.
-- **Configure Screen Overlay ▸ Panel library:** each panel has **+ Add** or **− Remove** (button first, at the left);
-  Remove takes it off the screen. The selected panel's Hide is now − Remove too.
+- **Configure Screen Overlay ▸ Panel library:** each panel has an **Add** or **Del** button (first, at the left); Del
+  takes it off the screen. The selected panel's Hide is now Del too.
 - **The debug text box covers the whole r_DisplayInfo block**, not just the lines Co-Driver reads, so no panel is placed
   on any of it.
 
