@@ -828,8 +828,8 @@ public sealed class FlightCourseView : UserControl
 			return b;
 		}
 
-		private static readonly IPen TopoMinor = new Pen(new SolidColorBrush(Color.FromArgb(120, 40, 30, 20)), 0.8);
-		private static readonly IPen TopoMajor = new Pen(new SolidColorBrush(Color.FromArgb(190, 35, 25, 15)), 1.6);
+		private static readonly IPen TopoMinor = new Pen(new SolidColorBrush(Color.FromArgb(170, 25, 30, 18)), 0.9);
+		private static readonly IPen TopoMajor = new Pen(new SolidColorBrush(Color.FromArgb(235, 20, 22, 12)), 1.8);
 
 		/// <summary>The ground: a shaded mesh (far quads first) with topo lines on it.</summary>
 		private void DrawSurface(DrawingContext ctx, GroundSurface? s)
