@@ -14,11 +14,15 @@ public sealed record StorageFolders
 	public string? Decks { get; init; }
 	public string? Runs { get; init; }
 	public string? Flight { get; init; }
+	public string? Terrain { get; init; }
 
 	public static string DefaultRoutes => Path.Combine(AppContext.BaseDirectory, "routes");
 	public static string DefaultDecks => Path.Combine(AppContext.BaseDirectory, "rally-decks");
 	public static string DefaultFlight => Path.Combine(AppContext.BaseDirectory, "flight-courses");
 	public static string FlightFolder => Usable(Current.Flight) ?? DefaultFlight;
+	public static string DefaultTerrain => Path.Combine(AppContext.BaseDirectory, "terrain");
+	/// <summary>Terrain captures (Maps ▸ Flight course ▸ Terrain), one .terrain.json per layer.</summary>
+	public static string TerrainFolder => Usable(Current.Terrain) ?? DefaultTerrain;
 	public static string DefaultRuns => Path.Combine(AppContext.BaseDirectory, "runs", "ghosts");
 
 	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "storage-folders.json");

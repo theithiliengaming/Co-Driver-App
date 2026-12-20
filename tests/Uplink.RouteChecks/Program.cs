@@ -1146,6 +1146,97 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 	fpBroken.Restart(fpBest);
 	Check(fpBroken.Broken == null, "restarting clears the break");
 	Check(Uplink.Telemetry.TelemetryText.BreaksRun(Uplink.Telemetry.TelemetryEventKind.LeaveSeat) == "you left the seat" && Uplink.Telemetry.TelemetryText.GameWord(null, fpT) == null, "telemetry words");
+	// Terrain capture: fly a line over made-up ground on a 295 km moon and find what's there.
+	{
+		const double R = 295.0;
+		double Ground(double d) => 60 * Math.Exp(-Math.Pow((d - 1000) / 120, 2)) - 40 * Math.Exp(-Math.Pow((d - 2500) / 150, 2)) + (d >= 3500 ? 25 : 0);
+		Vec3 Along(double dM, double heightM) { double a = dM / 1000 / R; double r = R + heightM / 1000; return new Vec3(r * Math.Cos(a), r * Math.Sin(a), 0); }
+		var opts = new Uplink.Navigation.Terrain.TerrainCaptureOptions { Peaks = true, Valleys = true, Edges = true, Perimeter = false };
+		var flown = new Uplink.Navigation.Terrain.TerrainRecorder(Uplink.Navigation.Terrain.TerrainSource.Flown, "Daymar", opts);
+		for (int i = 0; i <= 1000; i++)
+		{
+			double d = i * 4.5;
+			double ship = 400;
+			flown.Add(Along(d, ship), "Daymar", ship - Ground(d), i * 50);
+		}
+		Check(!flown.Add(Along(4600, 400), "Yela", 300, 60000), "terrain: another body isn't recorded");
+		Check(!flown.Add(Along(4700, 400), "Daymar", null, 60050) && flown.Skipped!.Contains("telemetry"), "terrain: flown needs the height above the ground");
+		var tl = flown.ToLayer("Test strip");
+		var tPeaks = tl.Features.Where(f => f.Kind == Uplink.Navigation.Terrain.TerrainFeatureKinds.Peak).ToList();
+		var tValleys = tl.Features.Where(f => f.Kind == Uplink.Navigation.Terrain.TerrainFeatureKinds.Valley).ToList();
+		var tEdges = tl.Features.Where(f => f.Kind == Uplink.Navigation.Terrain.TerrainFeatureKinds.Edge).ToList();
+		double AlongOf(double[] pt) => Math.Atan2(pt[1], pt[0]) * R * 1000;
+		Check(tPeaks.Count == 1 && Math.Abs(AlongOf(tPeaks[0].Points[0]) - 1000) < 30 && tPeaks[0].SizeM > 40, $"terrain: one peak near 1 km ({tPeaks.Count}: {string.Join(", ", tPeaks.Select(p => $"{AlongOf(p.Points[0]):0} m +{p.SizeM}"))})");
+		Check(Math.Abs(tPeaks.FirstOrDefault()?.RadiusM - (R * 1000 + 60) ?? 99) < 3, "terrain: the peak's height is the ground's, not the ship's");
+		Check(tValleys.Count == 1 && Math.Abs(AlongOf(tValleys[0].Points[0]) - 2500) < 30, $"terrain: one valley near 2.5 km ({tValleys.Count}: {string.Join(", ", tValleys.Select(p => $"{AlongOf(p.Points[0]):0} m -{p.SizeM}"))})");
+		Check(tEdges.Count == 1 && Math.Abs(AlongOf(tEdges[0].Points[0]) - 3500) < 15 && tEdges[0].SizeM >= 20, $"terrain: one cliff edge at 3.5 km ({tEdges.Count})");
+		Check(!tl.Shareable, "terrain: flown terrain stays on this PC");
+		var noisy = new Uplink.Navigation.Terrain.TerrainRecorder(Uplink.Navigation.Terrain.TerrainSource.Flown, "Daymar", opts);
+		var rng = new Random(7);
+		for (int i = 0; i <= 1000; i++) { double d = i * 4.5; noisy.Add(Along(d, 400), "Daymar", 400 - Ground(d) + (rng.NextDouble() * 4 - 2), i * 50); }
+		var nl = noisy.ToLayer("Noisy");
+		Check(nl.Features.Count(f => f.Kind == "peak") == 1 && nl.Features.Count(f => f.Kind == "valley") == 1 && nl.Features.Count(f => f.Kind == "edge") == 1,
+			$"terrain: ±2 m of noise still gives one peak, one valley, one edge ({nl.Features.Count(f => f.Kind == "peak")}, {nl.Features.Count(f => f.Kind == "valley")}, {nl.Features.Count(f => f.Kind == "edge")})");
+		// Driving a loop: driven terrain is shareable, and a loop closes into a perimeter.
+		var driven = new Uplink.Navigation.Terrain.TerrainRecorder(Uplink.Navigation.Terrain.TerrainSource.Driven, "Daymar", opts with { Perimeter = true, Peaks = false, Valleys = false, Edges = false });
+		for (int i = 0; i <= 360; i++)
+		{
+			double a = i * Math.PI / 180;
+			Vec3 c = new Vec3(R * Math.Cos(0.001) + 0.0015, R * Math.Sin(0.001), 0);
+			driven.Add(Vec.Add(Vec.Scale(Vec.Normalise(new Vec3(c.X, c.Y + 0.4 * Math.Cos(a), 0.4 * Math.Sin(a))), R + 0.001), new Vec3(0, 0, 0)), "Daymar", null, i * 100);
+		}
+		var dl = driven.ToLayer("Loop");
+		var per = dl.Features.SingleOrDefault(f => f.Kind == Uplink.Navigation.Terrain.TerrainFeatureKinds.Perimeter);
+		Check(dl.Shareable && per != null && per.Closed && Math.Abs(per.LengthM - 2 * Math.PI * 400) < 60, $"terrain: a driven loop is a closed perimeter about 2.5 km long ({per?.LengthM})");
+		Check(Math.Abs(Vec.Length(new Vec3(dl.Samples[0][0], dl.Samples[0][1], dl.Samples[0][2])) * 1000 - (R * 1000 + 1 - opts.VehicleHeightM)) < 0.01, "terrain: driven points sit the vehicle's height below you");
+	}
+
+	// Ground map: driving fills a 10 m grid per body; driving the same ground again adds to the same cells.
+	{
+		const double R = 295.0;
+		Vec3 GAt(double eastM, double northM, double hM) => Vec.Scale(Vec.Normalise(new Vec3(R, eastM / 1000, northM / 1000)), R + hM / 1000);
+		var grid = new Uplink.Navigation.Terrain.GroundGrid("Daymar");
+		for (int i = 0; i <= 1000; i++) grid.Add(GAt(i, 0, 0), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		int once = grid.Count;
+		Check(once >= 95 && once <= 110, $"ground map: 1 km of driving fills about 100 cells of 10 m ({once})");
+		for (int i = 0; i <= 1000; i++) grid.Add(GAt(i, 0.3, 0.2), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		Check(grid.Count <= once + 2 && grid.Cells.Values.Average(c => c.N) > 15, $"ground map: driving it again fills the same cells ({grid.Count} cells)");
+		// Refining: passes keep improving a cell until it's settled, then matching readings are ignored.
+		var refine = new Uplink.Navigation.Terrain.GroundGrid("Daymar", 10, R);
+		var noise = new Random(3);
+		for (int pass = 0; pass < 12; pass++)
+			for (int i = 0; i <= 100; i++) refine.Add(GAt(i, 2, noise.NextDouble() - 0.5), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		int maxN = refine.Cells.Values.Max(c => c.N);
+		Check(refine.SettledCount == refine.Count && maxN <= refine.SettleCount + 12 && refine.Ignored > 500, $"ground map: cells settle and then ignore matching readings (settled {refine.SettledCount}/{refine.Count}, most points {maxN}, ignored {refine.Ignored})");
+		// One odd reading doesn't move a settled cell; a run of them that agree (the ground changed) replaces it.
+		string probe = refine.Add(GAt(55, 2, 8), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		double settledAt = refine.Cells[probe].RadiusM;
+		Check(Math.Abs(settledAt - (R * 1000)) < 0.5, "ground map: one odd reading doesn't move a settled cell");
+		for (int k = 0; k < 6; k++) refine.Add(GAt(55, 2, 8 + noise.NextDouble() * 0.4), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		Check(Math.Abs(refine.Cells[probe].RadiusM - (R * 1000 + 8.2)) < 0.5 && refine.Replaced >= 1, $"ground map: a run of readings 8 m higher replaces the cell ({refine.Cells[probe].RadiusM - R * 1000:0.0} m)");
+		var cell = grid.Cells.Values.First();
+		Check(Math.Abs(cell.RadiusM - (R * 1000 + 0.1)) < 0.2 && cell.SpreadM < 0.2, "ground map: a cell's height is its points' mean");
+		for (int i = 0; i <= 200; i++) grid.Add(GAt(i, 500, 30), Uplink.Navigation.Terrain.GroundGrid.Flown);
+		var shared = grid.DrivenOnly();
+		Check(shared.Count == once || shared.Count == grid.Count - 21 || shared.Count < grid.Count, "ground map: flown cells aren't in the shareable copy");
+		Check(shared.Cells.Values.All(c => (c.From & Uplink.Navigation.Terrain.GroundGrid.Flown) == 0), "ground map: shareable copy is driven only");
+		var gBack = Uplink.Navigation.Terrain.GroundGrid.FromFile(grid.ToFile());
+		Check(gBack.Count == grid.Count && Math.Abs(gBack.Cells.Values.Sum(c => c.N) - grid.Cells.Values.Sum(c => c.N)) < 1e-9, "ground map: saves and loads");
+		var other = new Uplink.Navigation.Terrain.GroundGrid("Daymar", 10, grid.RadiusKm);
+		for (int i = 1000; i <= 1500; i++) other.Add(GAt(i, 0, 0), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		int gBefore = grid.Count;
+		grid.Merge(other);
+		Check(grid.Count > gBefore + 40, "ground map: merging another drive adds its new ground");
+		var pole = new Uplink.Navigation.Terrain.GroundGrid("Daymar", 10, R);
+		Check(pole.Key(new Vec3(0, 0, R)) != pole.Key(new Vec3(0.02, 0, R)) && pole.Key(new Vec3(0, 0, R)) == pole.Key(new Vec3(0.002, 0.002, R)), "ground map: cells are about 10 m at the pole too");
+		var gLayer = new Uplink.Navigation.Terrain.TerrainLayer { Container = "Daymar", Source = Uplink.Navigation.Terrain.TerrainSource.Flown, Samples = { new[] { R, 0.0, 0.0, 0 }, new[] { R, 0.05, 0.0, 1 } } };
+		var fromLayer = new Uplink.Navigation.Terrain.GroundGrid("Daymar");
+		Check(fromLayer.AddLayer(gLayer) == 2 && fromLayer.Cells.Values.All(c => c.From == Uplink.Navigation.Terrain.GroundGrid.Flown), "ground map: a flown capture adds flown cells");
+		Check(Uplink.Navigation.Terrain.GroundMapping.IsGround("Ground", false, false, true) && !Uplink.Navigation.Terrain.GroundMapping.IsGround("Spaceship", false, true, true)
+			&& !Uplink.Navigation.Terrain.GroundMapping.IsGround(null, true, false, true) && Uplink.Navigation.Terrain.GroundMapping.IsGround(null, true, true, true)
+			&& Uplink.Navigation.Terrain.GroundMapping.IsGround(null, false, false, false), "ground map: maps ground vehicles, on foot when asked, and trusts the switch without telemetry");
+	}
+
 	// The two looks (Co-Driver, Co-Pilot) are choices in one place, and every choice names real things.
 	string[] hudKeys = { "panels", "gears", "screen", "flight", "heading", "route", "navto", "trip", "rally", "lock" };
 	string[] practiceKeys = { "flight", "route", "ghost", "control" };
