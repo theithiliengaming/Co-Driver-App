@@ -1087,6 +1087,35 @@ Console.WriteLine("== example tracks");
 	Check(exLayer.Points.Count == 9 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 9, "the example ground route has 9 points with their own ids");
 	double fromShubin = Uplink.Navigation.Vec.Distance(new Uplink.Contracts.Vec3(exLayer.Points[0].X, exLayer.Points[0].Y, exLayer.Points[0].Z), Uplink.Panel.ExampleContent.Shubin);
 	Check(fromShubin > 0.3 && fromShubin < 0.5, $"it starts just north of Shubin SCD-1 ({fromShubin:0.00} km)");
+	// v1.4.2 examples: a Dakar-style deck, example ground under the figure 8.
+	var exDeck = Uplink.Panel.ExampleContent.ExampleDeck();
+	var iconIds = Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).ToHashSet();
+	Check(exDeck.Name == "Interstellar Rally Deck - Example" && exDeck.Cards.Count is >= 5 and <= 10 && exDeck.Cards.All(c => c.Items.Any(i => i.Kind == "icon" && iconIds.Contains(i.IconId!)) && c.Items.Count(i => i.Kind == "text") == 5),
+		$"the example deck has {exDeck.Cards.Count} roadbook cards: box number, distances, heading, a known tulip icon and a note");
+	// Auto Generate: a roadbook from a route - a card per point, distances adding up, tulips from the bends.
+	var sprint = new Uplink.Navigation.RouteLayer { Name = "sprint", Container = Uplink.Panel.ExampleContent.Container };
+	foreach (var (pe, pn, pic) in new[] { (0.0, 0.0, "start"), (0.0, 1.0, "waypoint"), (1.0, 1.0, "waypoint"), (1.0, 2.0, "crest"), (0.95, 3.0, "finish") })
+	{
+		var at = Uplink.Navigation.NavMapProjection.Unproject(Uplink.Panel.ExampleContent.Shubin, pe, pn, Uplink.Navigation.Vec.Length(Uplink.Panel.ExampleContent.Shubin));
+		sprint.Points.Add(new Uplink.Navigation.RoutePoint { Id = sprint.NewPointId(), Name = "p" + sprint.Points.Count, Icon = pic, Note = pic == "crest" ? "blind" : "", X = at.X, Y = at.Y, Z = at.Z });
+	}
+	var auto = Uplink.Panel.RallyCards.RallyAutoDeck.FromRoute(sprint);
+	string Words(Uplink.Panel.RallyCards.RallyCard c, int i) => c.Items.Where(x => x.Kind == "text").ElementAt(i).Words ?? "";
+	string Tulip(Uplink.Panel.RallyCards.RallyCard c) => c.Items.First(x => x.Kind == "icon").IconId!;
+	Check(auto.Cards.Count == 5 && Words(auto.Cards[4], 1) is var tot && Math.Abs(double.Parse(tot, System.Globalization.CultureInfo.InvariantCulture) - 4.0) < 0.05, $"auto deck: a card per point, total distance adds up ({Words(auto.Cards[4], 1)} km)");
+	Check(Words(auto.Cards[0], 3) == "CAP 000°" && Words(auto.Cards[1], 3) == "CAP 090°", $"auto deck: CAP is the heading on to the next point ({Words(auto.Cards[0], 3)}, {Words(auto.Cards[1], 3)})");
+	Check(Tulip(auto.Cards[1]) == "right-hard" && Tulip(auto.Cards[2]) == "left-hard" && Tulip(auto.Cards[3]) == "crest" && Tulip(auto.Cards[4]) == "finish" && auto.Cards.All(c => iconIds.Contains(Tulip(c))),
+		$"auto deck: tulips from the bends ({Tulip(auto.Cards[1])}, {Tulip(auto.Cards[2])}) or the point's own icon, all real icons");
+	Check(Uplink.Panel.RallyCards.RallyAutoDeck.Turn(350, 10) == 20 && Uplink.Panel.RallyCards.RallyAutoDeck.Turn(10, 350) == -20, "auto deck: turns wrap round north the right way");
+	var exTerrain = Uplink.Panel.ExampleContent.ShubinTerrain();
+	var exGrid = new Uplink.Navigation.Terrain.GroundGrid(exTerrain.Container);
+	exGrid.AddLayer(exTerrain);
+	var exFrame = exGrid.Frame;
+	var exMesh = Uplink.Navigation.Terrain.GroundSurface.Build(exTerrain.Samples.Select(t => new Uplink.Contracts.Vec3(t[0], t[1], t[2])), exFrame.OriginKm, exFrame.East, exFrame.North, exFrame.Up, 15000, 10, fillM: 150, contourM: 1)!;
+	double exCover = exMesh.Quads / (double)((exMesh.Columns - 1) * (exMesh.Rows - 1));
+	Check(exTerrain.Shareable && exMesh.Quads > 0 && exCover > 0.8 && exMesh.Highest - exMesh.Lowest > 40, $"the example terrain meshes into one surface ({exCover:P0} covered, {exMesh.Highest - exMesh.Lowest:0} m relief, step {exMesh.StepM} m)");
+	double f8Mid = Uplink.Navigation.Vec.Distance(f8.Gate("M")!.At, new Uplink.Contracts.Vec3(exTerrain.Samples[exTerrain.Samples.Count / 2][0], exTerrain.Samples[exTerrain.Samples.Count / 2][1], exTerrain.Samples[exTerrain.Samples.Count / 2][2]));
+	Check(f8Mid < 3, $"it lies under the figure 8 ({f8Mid:0.0} km from the crossover)");
 	// Fly the example figure-8 as drawn: it all counts.
 	var exFp = new Uplink.Navigation.Flight.FlightProgress(f8);
 	var exGates = f8.Sequence().Select(s => f8.Gate(s.GateId)!.At).ToList();
@@ -1252,7 +1281,9 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 		double r30 = 300 * Math.Sqrt(2 * Math.Log(2));
 		var ring = surf.Contours.Where(c => Math.Abs(c.Level - 30) < 1e-6).ToList();
 		Check(ring.Count > 20 && ring.All(c => Math.Abs(Math.Sqrt(c.E1 * c.E1 + c.N1 * c.N1) - r30) < surf.StepM), $"surface: the 30 m topo line circles the hill ({ring.Count} pieces, radius {r30:0} m)");
-		Check(surf.Contours.Any(c => c.Major && Math.Abs(c.Level - 50) < 1e-6) && surf.Contours.Where(c => Math.Abs(c.Level - 40) < 1e-6).All(c => !c.Major), "surface: every fifth topo line is a major one");
+		var oneM = Uplink.Navigation.Terrain.GroundSurface.Build(spts, sO, sE, sN, sU, 5000, contourM: 1)!;
+		Check(oneM.Interval == 1 && oneM.Contours.Any(c => c.Major && Math.Abs(c.Level - 50) < 1e-6) && oneM.Contours.Where(c => Math.Abs(c.Level - 45) < 1e-6).All(c => !c.Major) && oneM.Contours.Any(c => Math.Abs(c.Level - 45) < 1e-6),
+			"surface: topo every 1 m, with every tenth (each 10 m) a major line");
 		int gapCol = (int)Math.Round((700 - surf.East0) / surf.StepM);
 		Check(Enumerable.Range(0, surf.Rows).All(r => double.IsNaN(surf.Height[gapCol, r])), "surface: ground never driven stays a hole");
 		var flatPts = spts.Select(p => new Vec3(R, p.Y, p.Z)).ToList();
@@ -1266,8 +1297,8 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 		Check(vCount == known && fCount == surf.Quads && obj.Contains("# Body: Daymar"), $"export: OBJ has a vertex per known node and a face per square ({vCount} v, {fCount} f)");
 		int maxIndex = obj.Split('\n').Where(l => l.StartsWith("f ")).SelectMany(l => l[2..].Split(' ')).Select(int.Parse).Max();
 		Check(maxIndex == vCount, "export: OBJ faces only use vertices that exist");
-		string dxf = Uplink.Navigation.Terrain.TerrainExport.Dxf(surf, "Daymar", xf);
-		Check(dxf.Split('\n').Count(l => l == "LINE") == surf.Contours.Count && dxf.TrimEnd().EndsWith("EOF") && dxf.Contains("TOPO_MAJOR"), "export: DXF has every topo line, majors on their own layer");
+		string dxf = Uplink.Navigation.Terrain.TerrainExport.Dxf(oneM, "Daymar", xf);
+		Check(dxf.Split('\n').Count(l => l == "LINE") == oneM.Contours.Count && dxf.TrimEnd().EndsWith("EOF") && dxf.Contains("TOPO_MAJOR"), "export: DXF has every topo line, majors on their own layer");
 		var (le, ln, lu) = xf.Local(new Vec3(R + 0.05, 0.2, -0.1));
 		Check(Math.Abs(le - 200) < 0.01 && Math.Abs(ln + 100) < 0.01 && Math.Abs(lu - 50) < 0.2, $"export: the frame is metres east, north, up ({le:0.0}, {ln:0.0}, {lu:0.0})");
 		string xyz = Uplink.Navigation.Terrain.TerrainExport.Xyz(new[] { (1.0, 2.0, 3.0) }, "Daymar", xf, "test");

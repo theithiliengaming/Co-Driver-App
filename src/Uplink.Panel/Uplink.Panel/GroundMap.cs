@@ -26,8 +26,18 @@ public sealed record GroundMapSettings
 	public double MeshStepM { get; init; }
 	/// <summary>Fill the mesh between recorded points up to this far (metres); 0 = only where there are points.</summary>
 	public double FillM { get; init; } = 150;
-	/// <summary>Topo line spacing in metres; 0 = automatic (about ten lines across the height range).</summary>
-	public double ContourM { get; init; }
+	/// <summary>Topo line spacing in metres (1 m: a major line every 10 m); 0 = automatic.</summary>
+	public double ContourM { get; init; } = 1;
+	/// <summary>How the mesh is drawn: shaded, hidden (hidden line: the mesh as lines, the ground behind hidden) or lines (topo lines only).</summary>
+	public string ViewStyle { get; init; } = "shaded";
+	/// <summary>The mesh's colour: white, grey, green, tan or brown (shaded by the light, not by height).</summary>
+	public string MeshColour { get; init; } = "green";
+	/// <summary>The background grid under the ground.</summary>
+	public bool ShowGrid { get; init; } = true;
+	/// <summary>Colours of the marks' icons (#RRGGBB).</summary>
+	public string PointColour { get; init; } = "#7FE3FF";
+	public string PeakColour { get; init; } = "#FFD666";
+	public string ValleyColour { get; init; } = "#5AA0FF";
 	/// <summary>Heights drawn this many times taller, so gentle ground shows its shape (the files are never changed).</summary>
 	public double HeightScale { get; init; } = 1;
 	/// <summary>The terrain captures shown in 3D add their points to the mesh too.</summary>
@@ -137,6 +147,28 @@ public sealed class GroundMap
 		if (s.LiveFile) WriteLive(body, grid, ground);
 		Skipped = null;
 		SaveIfDue();
+	}
+
+	/// <summary>
+	/// Mark My Location: you're on the ground here (standing, or parked), so the ground map's cell is set to exactly this
+	/// point (and settled), and a mark is kept to show in 3D. Returns what it did, for the status line.
+	/// </summary>
+	public string Mark(Vec3 hereKm, string body, bool inVehicle, string name, string kind)
+	{
+		double r = Vec.Length(hereKm);
+		if (r < 1e-6) return "no position yet";
+		Vec3 ground = Vec.Sub(hereKm, Vec.Scale(hereKm, GroundMapping.HeightAboveGround(!inVehicle) / 1000 / r));
+		GroundGrid grid = Grid(body);
+		var (_, moved) = grid.Pin(ground);
+		AddedThisSession++;
+		if (GroundMapSettings.Current.LiveFile) WriteLive(body, grid, ground);
+		Save(body);
+		TerrainMarks.Add(new TerrainMark { Body = body, Name = name, Kind = kind, X = ground.X, Y = ground.Y, Z = ground.Z });
+		Changed?.Invoke();
+		string label = name.Length > 0 ? "'" + name + "'" : TerrainMarkKinds.Label(kind).ToLowerInvariant();
+		return moved is double m && Math.Abs(m) >= 0.1
+			? $"Marked {label} - the ground here moved {(m > 0 ? "up" : "down")} {Math.Abs(m):0.0} m to where you are, and it's settled."
+			: $"Marked {label} - the ground here is set to where you are, and it's settled.";
 	}
 
 	/// <summary>Appends a point to the body's live .xyz file (in the body's export frame), starting the file with its header.</summary>

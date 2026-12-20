@@ -230,6 +230,7 @@ public class MainWindow : Window
 			case "tripmeter": _tripMeter?.Close(); _tripMeter = null; break;
 			case "heading": _headingTape?.Close(); _headingTape = null; break;
 			case "flighthud": _flightHud?.Close(); _flightHud = null; break;
+			case "speedo": _speedo?.Close(); _speedo = null; break;
 			case "racepanel": _raceHud?.Close(); _raceHud = null; break;
 			case "rallycards": _rallyCards?.Close(); _rallyCards = null; break;
 			case "party": _partyStatus?.Close(); _partyStatus = null; break;
@@ -446,6 +447,25 @@ public class MainWindow : Window
 	private Views.TripMeterWindow? _tripMeter;
 	private Views.HeadingTapeWindow? _headingTape;
 	private Views.FlightHudWindow? _flightHud;
+	private Views.SpeedometerWindow? _speedo;
+	private readonly SpeedReading _speed = new SpeedReading();
+
+	/// <summary>The speedometer (Panels / HUD ▸ Speedometer): the game's speed when telemetry sends it, else from your position.</summary>
+	private void SyncSpeedometer(ShellViewModel shell)
+	{
+		DateTime now = DateTime.UtcNow;
+		bool want = SpeedometerSettings.Current.Shown && IsVisible && shell.Core.PanelBlockedBy("speedo") == null;
+		if (!want) { if (_speedo is { IsVisible: true }) _speedo.Hide(); return; }
+		double? game = GameTelemetrySettings.Current.InstrumentsFromGame ? shell.Telemetry.Fresh(now)?.Vehicle?.SpeedMs : null;
+		_speed.Feed(game, shell.Nav.HereLocal, now);
+		if (_speedo == null)
+		{
+			_speedo = new Views.SpeedometerWindow();
+			_speedo.Closed += (object? _, EventArgs _) => _speedo = null;
+		}
+		if (!_speedo.IsVisible) _speedo.Show();
+		_speedo.Feed(_speed);
+	}
 
 	/// <summary>The flight HUD (Panels / HUD ▸ Flight HUD): flight practice clock, next gate, splits, altitude, TOO HIGH / TOO LOW.</summary>
 	private void SyncFlightHud(ShellViewModel shell)
@@ -485,7 +505,7 @@ public class MainWindow : Window
 		_gameWasFront = front;
 		if (!front || (!cameToFront && now < _nextRaise)) return;
 		_nextRaise = now + 1000;
-		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _partyStatus, _teamStatus })
+		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _speedo, _partyStatus, _teamStatus })
 			Uplink.Panel.Interop.Win32Topmost.Raise(w);
 		foreach (Views.TelemetryOverlayWindow w in _teleWindows.Values)
 			if (w.IsVisible) Uplink.Panel.Interop.Win32Topmost.Raise(w);
@@ -503,6 +523,7 @@ public class MainWindow : Window
 		"tripmeter" => _tripMeter,
 		"heading" => _headingTape,
 		"flighthud" => _flightHud,
+		"speedo" => _speedo,
 		"party" => _partyStatus,
 		"team" => _teamStatus,
 		_ => _teleWindows.GetValueOrDefault(id)
@@ -644,6 +665,7 @@ public class MainWindow : Window
 			SyncTripMeter(sh);
 			SyncHeadingTape(sh);
 			SyncFlightHud(sh);
+			SyncSpeedometer(sh);
 			SyncGears(sh);
 			KeepOnTop(sh);
 			if (Screens.Primary is { } primary) PanelScreen.MainDisplay = (primary.Bounds.Width, primary.Bounds.Height);
@@ -1072,6 +1094,7 @@ public class MainWindow : Window
 		_hud?.Close();
 		_turn?.Close();
 		_flightHud?.Close();
+		_speedo?.Close();
 		_headingTape?.Close();
 		_tripMeter?.Close();
 		_rallyCards?.Close();

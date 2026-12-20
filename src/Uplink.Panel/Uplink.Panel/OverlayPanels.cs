@@ -242,7 +242,7 @@ public static class OverlayPanels
 		list.Add(new OverlayPanel
 		{
 			Id = "routebar",
-			Name = "Route bar",
+			Name = "Route Bar",
 			What = "Next route point: turn card, notes, and your place in a race",
 			GetShown = () => routes.BarShown,
 			SetShown = on => routes.SetBarShown(on),
@@ -275,9 +275,9 @@ public static class OverlayPanels
 		// The route bar's three sections, each on or off by itself (they sit in the route bar, so they move with it).
 		foreach (var (id, name, what, get, set) in new (string, string, string, Func<bool>, Action<bool>)[]
 		{
-			("position", "Route bar · Position", "Your place: P1 of 1 on your own, against a saved run, in a party race or an event", () => routes.PlaceShown, on => routes.SetPlace(on)),
-			("notes", "Route bar · Notes", "The next point's note, in large type, from 1.5 km out", () => routes.NotesShown, on => routes.SetNotes(on)),
-			("turn", "Route bar · Turn card", "The next point's turn card: direction and distance", () => routes.TurnShown, on => routes.SetTurn(on))
+			("position", "Route Bar · Position", "Your place: P1 of 1 on your own, against a saved run, in a party race or an event", () => routes.PlaceShown, on => routes.SetPlace(on)),
+			("notes", "Route Bar · Notes", "The next point's note, in large type, from 1.5 km out", () => routes.NotesShown, on => routes.SetNotes(on)),
+			("turn", "Route Bar · Turn Card", "The next point's turn card: direction and distance", () => routes.TurnShown, on => routes.SetTurn(on))
 		})
 		{
 			list.Add(new OverlayPanel
@@ -292,7 +292,7 @@ public static class OverlayPanels
 				GetRect = () => new OverlayRect(0, 0, 0, 0),
 				Place = (_, _, _) => { },
 				Placeable = false,
-				Problem = () => !routes.BarShown ? "The route bar is off - switch Route bar on" : NoGame() ?? (id != "position" && routes.Active == null ? "No route chosen - pick one under Race ▸ Navigate" : null)
+				Problem = () => !routes.BarShown ? "The route bar is off - switch Route Bar on" : NoGame() ?? (id != "position" && routes.Active == null ? "No route chosen - pick one under Race ▸ Navigate" : null)
 			});
 		}
 
@@ -322,7 +322,7 @@ public static class OverlayPanels
 		list.Add(new OverlayPanel
 		{
 			Id = "racepanel",
-			Name = "Race panel",
+			Name = "Race Panel",
 			What = "Start number, STANDBY, 3·2·1·GO, your race clock and logged checkpoints",
 			GetShown = () => RaceHudSettings.Current.Shown,
 			SetShown = on => RaceHudSettings.Set(RaceHudSettings.Current with { Shown = on }),
@@ -385,7 +385,7 @@ public static class OverlayPanels
 		list.Add(new OverlayPanel
 		{
 			Id = "tripmeter",
-			Name = "Trip meter",
+			Name = "Trip Meter",
 			What = "Trip A and Trip B: distance driven, each reset to 0 when you like (allowed in blind and transponder events)",
 			GetShown = () => TripMeterSettings.Current.Shown,
 			SetShown = on => TripMeterSettings.Set(TripMeterSettings.Current with { Shown = on }),
@@ -410,8 +410,34 @@ public static class OverlayPanels
 
 		list.Add(new OverlayPanel
 		{
+			Id = "speedo",
+			Name = "Speedometer",
+			What = "A round speedometer in the Interstellar colours - the game's speed when telemetry sends it, otherwise worked out from your position",
+			GetShown = () => SpeedometerSettings.Current.Shown,
+			SetShown = on => SpeedometerSettings.Set(SpeedometerSettings.Current with { Shown = on }),
+			BaseSize = () => (SpeedometerSettings.BaseSize, SpeedometerSettings.BaseSize),
+			GetScale = () => SpeedometerSettings.Current.Scale,
+			MinScale = 0.5,
+			MaxScale = 3.0,
+			GetRect = () =>
+			{
+				var t = SpeedometerSettings.Current;
+				double size = SpeedometerSettings.BaseSize * t.Scale;
+				return new OverlayRect((t.WindowX ?? (int)(game.X + game.W - size - 40)) - game.X, (t.WindowY ?? (int)(game.Y + game.H - size - 60)) - game.Y, size, size);
+			},
+			Place = (left, top, scale) => SpeedometerSettings.Set(SpeedometerSettings.Current with
+			{
+				Scale = Math.Round(Math.Clamp(scale, 0.5, 3.0), 2),
+				WindowX = (int)Math.Round(game.X + left),
+				WindowY = (int)Math.Round(game.Y + top)
+			}),
+			Problem = () => NoGame() ?? NoReader()
+		});
+
+		list.Add(new OverlayPanel
+		{
 			Id = "heading",
-			Name = "Heading tape",
+			Name = "Heading Tape",
 			What = "A wide compass strip with your heading - ground vehicles lose the game's own",
 			GetShown = () => HeadingTapeSettings.Current.Shown,
 			SetShown = on => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { Shown = on }),
@@ -457,12 +483,12 @@ public static class OverlayPanels
 			Problem = () => NoGame() ?? NoReader() ?? (shell.Flight.State == Uplink.Navigation.Flight.FlightRunState.Off ? "No flight course armed - Race ▸ Practice ▸ Flight course (it still shows altitude and heading)" : null)
 		});
 
-		list.Add(GroupPanel(shell, "party", "Party status", "Your party: who's online, roles, distance, and party race standings",
+		list.Add(GroupPanel(shell, "party", "Party Status", "Your party: who's online, roles, distance, and party race standings",
 			() => GroupPanelsSettings.Current.Party, p => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Party = p }), game,
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
 				: shell.Core.Party is not { InParty: true } ? "You're not in a party - host or join one under Teams & Party" : null));
 
-		list.Add(GroupPanel(shell, "team", "Team status", "Your team in a team event: who's driving, members and roles, status reports",
+		list.Add(GroupPanel(shell, "team", "Team Status", "Your team in a team event: who's driving, members and roles, status reports",
 			() => GroupPanelsSettings.Current.Team, p => GroupPanelsSettings.Set(GroupPanelsSettings.Current with { Team = p }), game,
 			() => !shell.Core.IsConnected ? "Not connected to the server (Teams & Party connects you)"
 				: (shell.Core.EventDesk?.Teams.Count ?? 0) == 0 ? "You're not in a team - make or join one under Teams & Party" : null));
@@ -513,7 +539,11 @@ public static class OverlayPanels
 			return new OverlayRect(d.X, d.Y, d.W, d.H);
 		}
 		const double margin = 8.0;
-		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, s.CaptureHeight + 2 * margin);
+		// The box Co-Driver reads may be only the lines it needs; the debug text on screen runs on below them (r_DisplayInfo
+		// fills about the top third), so the zone reaches down to the whole block - panels never sit on any of it (v1.4.2).
+		double h = gameH > 0 ? gameH : gameW * 9.0 / 16.0;
+		double bottom = Math.Max(s.CaptureOffsetY + s.CaptureHeight, ScreenArea.DefaultDebugText(gameW, h).H);
+		return new OverlayRect(gameW + s.CaptureOffsetX - margin, s.CaptureOffsetY - margin, s.CaptureWidth + 2 * margin, bottom - s.CaptureOffsetY + 2 * margin);
 	}
 
 	public static bool Overlaps(OverlayRect a, OverlayRect b) =>

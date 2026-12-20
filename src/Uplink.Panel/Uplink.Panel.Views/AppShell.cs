@@ -544,7 +544,7 @@ public sealed class AppShell : UserControl
 			Children =
 			{
 				new TextBlock { Text = "PANELS ON THE GAME", Classes = { "section" } },
-				new TextBlock { Text = "✓ working · ⚠ missing something (hover it to see what) · ↻ refresh a panel that looks stuck. Configure Screen Overlay places, sizes and joins them.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Switch a panel on to put it on the game. ✓ working · ⚠ missing something (hover it to see what) · ↻ refresh a panel that looks stuck. Configure Screen Overlay places, sizes and joins them; each card shows a sample of the panel.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				PanelList.Build(_shell, compact: false)
 			}
 		};
@@ -565,9 +565,11 @@ public sealed class AppShell : UserControl
 		CheckBox gears = new CheckBox { Content = "Put a ⚙ on each panel when I Alt+Tab out of the game (opens just that panel's settings)", IsChecked = OverlayExtras.Current.PanelGears, Margin = new Thickness(14.0, 0.0, 14.0, 0.0) };
 		gears.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { PanelGears = gears.IsChecked == true });
 
-		Border trip = RouteBarLook.Panel();
-		trip.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
-		trip.Child = TripMeterHud();
+		Border tripCard = RouteBarLook.Panel();
+		tripCard.Child = TripMeterHud();
+		Border speedoCard = RouteBarLook.Panel();
+		speedoCard.Child = SpeedoHud();
+		StackPanel trip = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 0.0), Children = { tripCard, speedoCard } };
 
 		Border heading = RouteBarLook.Panel();
 		heading.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
@@ -597,6 +599,9 @@ public sealed class AppShell : UserControl
 		flight.Child = FlightHudLive();
 		// The section order is the look's (AppLook.HudSections): Co-Pilot puts the flight panels first.
 		StackPanel top = new StackPanel { Spacing = 12.0 };
+		// Long sections fold (click the title), so what you use stays near the top.
+		foreach (Border card in new[] { panels, screenArea, flight, heading, routeOverlay, navTo, tripCard, speedoCard, rally })
+			Fold.Card("hud." + (card.Child is StackPanel { Children.Count: > 0 } sp && sp.Children[0] is TextBlock t ? t.Text : card.GetHashCode().ToString()), card);
 		foreach (Control section in AppLook.InOrder(AppLook.Current.HudSections, new (string, Control)[]
 		{
 			("panels", panels), ("gears", gearsRow), ("screen", screenArea), ("flight", flight), ("heading", heading),
@@ -648,6 +653,7 @@ public sealed class AppShell : UserControl
 			"racepanel" => Section("RACE PANEL"),
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),
+			"speedo" => Card(SpeedoHud()),
 			"flighthud" => Card(FlightHudLive()),
 			_ when id.StartsWith("tele-", StringComparison.Ordinal) => new TelemetryPanel(_shell.Telemetry, openTab: () => Show("telemetry", "dashboard")),
 			"heading" => Card(RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
@@ -839,6 +845,54 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>Panels / HUD ▸ Trip meter: on/off, the two trips with Reset, size, opacity and reset keys.</summary>
+	/// <summary>Panels / HUD ▸ Speedometer: on the game or not, units, the dial's top speed, see-through.</summary>
+	private Control SpeedoHud()
+	{
+		SpeedometerSettings s = SpeedometerSettings.Current;
+		CheckBox shown = new CheckBox { Content = "Show the speedometer on the game", IsChecked = s.Shown };
+		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => SpeedometerSettings.Set(SpeedometerSettings.Current with { Shown = shown.IsChecked == true });
+		ComboBox units = new ComboBox { Width = 120, ItemsSource = new[] { "km/h", "mph", "m/s" }, SelectedIndex = s.Units switch { "mph" => 1, "ms" => 2, _ => 0 } };
+		units.SelectionChanged += (object? _, SelectionChangedEventArgs _) => SpeedometerSettings.Set(SpeedometerSettings.Current with { Units = units.SelectedIndex switch { 1 => "mph", 2 => "ms", _ => "kmh" } });
+		double[] tops = { 0, 100, 200, 300, 500, 1000, 1500, 3000 };
+		ComboBox top = new ComboBox { Width = 120, ItemsSource = tops.Select(t => t == 0 ? "Grows with me" : t.ToString("0") + " km/h").ToList(), SelectedIndex = Math.Max(0, Array.IndexOf(tops, s.TopKmh)) };
+		ToolTip.SetTip(top, "The dial's top speed. Grows with me: it starts at 100 km/h and steps up as you go faster (ground and ship speeds).");
+		top.SelectionChanged += (object? _, SelectionChangedEventArgs _) => SpeedometerSettings.Set(SpeedometerSettings.Current with { TopKmh = tops[Math.Max(0, top.SelectedIndex)] });
+		Slider opacity = new Slider { Minimum = 30, Maximum = 100, Value = s.Opacity * 100, Width = 200 };
+		opacity.ValueChanged += (object? _, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e) => SpeedometerSettings.Set(SpeedometerSettings.Current with { Opacity = Math.Round(e.NewValue / 100.0, 2) });
+		SpeedoDial preview = new SpeedoDial { Width = 150, Height = 150, SpeedMs = 87 / 3.6, TopKmh = 200, Units = s.Units, Note = "sample" };
+		Action changed = () => Dispatcher.UIThread.Post(() => { preview.Units = SpeedometerSettings.Current.Units; preview.TopKmh = SpeedReading.DialTop(SpeedometerSettings.Current.TopKmh, 87); preview.InvalidateVisual(); });
+		preview.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed += changed;
+		preview.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed -= changed;
+		static Control Line(Control box, string label) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
+		return new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "SPEEDOMETER", Classes = { "section" } }, new Grid
+		{
+			ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+			Children =
+			{
+				preview,
+				Place(new StackPanel
+				{
+					Spacing = 8.0,
+					Margin = new Thickness(16, 0, 0, 0),
+					Children =
+					{
+						new TextBlock { Text = "A round speedometer for the game, in the Interstellar colours. It uses the game's own speed when game telemetry sends it (Settings ▸ Telemetry), and otherwise works it out from your position. Drag it to move; Ctrl + wheel to resize.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+						shown,
+						Line(units, "Units"),
+						Line(top, "Dial top"),
+						Line(opacity, "See-through")
+					}
+				}, 1)
+			}
+		} } };
+	}
+
+	private static Control Place(Control c, int column)
+	{
+		Grid.SetColumn(c, column);
+		return c;
+	}
+
 	private Control TripMeterHud()
 	{
 		TripMeterSettings s = TripMeterSettings.Current;
@@ -990,7 +1044,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = new PageTabs();
 		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
 		strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
-		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
+		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, routes: () => _shell.Routes.All, showRaceWindow: on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
 		_tabs["routes"] = strip;
 		return Page("Routes", "Yours to make and share: routes on top of a track (waypoints, cautions, notes, turn calls), 3D flight courses, and Rally Cards - hand-made pace-note cards. Send a route to Race Control and it can become a track.", strip, scroll: false);
 	}
@@ -1017,7 +1071,7 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell });
-		strip.Add("savedruns", "Saved runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
+		strip.Add("savedruns", "Saved Runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
 		strip.Add("replays", "Replays", () => new LobbyView { DataContext = _shell.Lobby }, () => _shell.ViewVisible);
 		_tabs["activity"] = strip;
 		return Page("Activity", "Your recorded runs, saved and shared runs to race in Practice, and races to watch back.", strip, scroll: false);

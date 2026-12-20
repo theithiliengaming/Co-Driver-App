@@ -112,7 +112,7 @@ public sealed class TelemetryPanel : UserControl
 		ToolTip.SetTip(retry, "Try again now - after the game refused the passphrase, or after you started the game");
 		retry.Click += (object? _, RoutedEventArgs _) => { _hub.Reconnect(); Say("Connecting again…", bad: false); };
 
-		CheckBox heading = Option("Heading tape and Flight HUD use the vehicle's compass from the game while you're at the controls (smoother; on foot it falls back to Co-Driver's own)", s.HeadingFromGame, (x, v) => x with { HeadingFromGame = v });
+		CheckBox heading = Option("Heading Tape and Flight HUD use the vehicle's compass from the game while you're at the controls (smoother; on foot it falls back to Co-Driver's own)", s.HeadingFromGame, (x, v) => x with { HeadingFromGame = v });
 		CheckBox instruments = Option("Flight HUD shows the game's altitude above sea level and speed when it sends them", s.InstrumentsFromGame, (x, v) => x with { InstrumentsFromGame = v });
 		CheckBox breaks = Option("A practice run doesn't count if you die, are downed or leave the seat during it (it still runs to the finish)", s.BreakRuns, (x, v) => x with { BreakRuns = v });
 

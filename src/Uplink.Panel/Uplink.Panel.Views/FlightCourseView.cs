@@ -154,62 +154,73 @@ public sealed class FlightCourseView : UserControl
 	private int _rebuilds;
 	private readonly TextBlock _meshStatus = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
 
+	internal string ViewStyle => _groundOnly ? GroundMapSettings.Current.ViewStyle : "shaded";
+	internal string MeshColour => GroundMapSettings.Current.MeshColour;
+	internal bool ShowGrid => !_groundOnly || GroundMapSettings.Current.ShowGrid;
+
 	/// <summary>How many times taller heights are drawn (Maps ▸ 3D (Terrain) only; a course is always true to scale).</summary>
 	internal double HeightScale => _groundOnly ? Math.Clamp(GroundMapSettings.Current.HeightScale, 1, 20) : 1;
 
-	/// <summary>Maps ▸ 3D (Terrain) ▸ 3D MESH: build the mesh and topo lines from the recorded points, and how.</summary>
+	/// <summary>
+	/// Maps ▸ 3D (Terrain) ▸ 3D VIEW: how the recorded points become the mesh and topo lines, and how they're drawn.
+	/// Every box comes first, at the left, then what it is (v1.4.2).
+	/// </summary>
 	private Control MeshCard()
 	{
-		ComboBox Pick(string tip, (string Label, double Value)[] options, double now, Func<GroundMapSettings, double, GroundMapSettings> set)
+		void Changed() { _surface = null; _view.InvalidateVisual(); }
+		ComboBox Pick<T>(string tip, (string Label, T Value)[] options, T now, Func<GroundMapSettings, T, GroundMapSettings> set)
 		{
-			ComboBox box = new ComboBox { MinWidth = 120 };
+			ComboBox box = new ComboBox { Width = 150 };
 			foreach (var (label, value) in options) box.Items.Add(new ComboBoxItem { Content = label, Tag = value });
-			box.SelectedIndex = Math.Max(0, Array.FindIndex(options, o => Math.Abs(o.Value - now) < 1e-9));
+			box.SelectedIndex = Math.Max(0, Array.FindIndex(options, o => Equals(o.Value, now)));
 			ToolTip.SetTip(box, tip);
 			box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 			{
-				if ((box.SelectedItem as ComboBoxItem)?.Tag is double v) { GroundMapSettings.Set(set(GroundMapSettings.Current, v)); _surface = null; _view.InvalidateVisual(); }
+				if ((box.SelectedItem as ComboBoxItem)?.Tag is T v) { GroundMapSettings.Set(set(GroundMapSettings.Current, v)); Changed(); }
 			};
 			return box;
 		}
+		// Icon colours: a few that read well on the dark view.
+		(string, string)[] swatches = { ("Cyan", "#7FE3FF"), ("Gold", "#FFD666"), ("Blue", "#5AA0FF"), ("Orange", "#FF8A3D"), ("Green", "#5BE37D"), ("Red", "#FF6B6B"), ("Magenta", "#E07BFF"), ("White", "#FFFFFF") };
 		GroundMapSettings m = GroundMapSettings.Current;
+		Control style = Pick("Shaded: the mesh in one colour, lit, with topo lines. Hidden line: the mesh as lines, with the ground behind it hidden. Linework: only the topo lines.",
+			new[] { ("Shaded", "shaded"), ("Hidden line", "hidden"), ("Linework", "lines") }, m.ViewStyle, (x, v) => x with { ViewStyle = v });
+		Control colour = Pick("The mesh's colour - shaded by the light, not by height",
+			Viewport.MeshColours.Select(c => (c.Name, c.Id)).ToArray(), m.MeshColour, (x, v) => x with { MeshColour = v });
 		Control detail = Pick("How far apart the mesh's points are. Automatic follows how much ground you've recorded.",
-			new[] { ("Automatic", 0.0), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("25 m", 25.0), ("50 m", 50.0) }, m.MeshStepM, (s, v) => s with { MeshStepM = v });
+			new[] { ("Automatic", 0.0), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("25 m", 25.0), ("50 m", 50.0) }, m.MeshStepM, (x, v) => x with { MeshStepM = v });
 		Control fill = Pick("Join the recorded points into one surface across gaps up to this wide. Only between recorded ground - never past its edge.",
-			new[] { ("Only at points", 0.0), ("50 m", 50.0), ("150 m", 150.0), ("300 m", 300.0), ("1 km", 1000.0) }, m.FillM, (s, v) => s with { FillM = v });
-		Control topo = Pick("Height between topo lines. Automatic gives about ten across the ground's height range.",
-			new[] { ("Automatic", 0.0), ("1 m", 1.0), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("25 m", 25.0) }, m.ContourM, (s, v) => s with { ContourM = v });
+			new[] { ("Only at points", 0.0), ("50 m", 50.0), ("150 m", 150.0), ("300 m", 300.0), ("1 km", 1000.0) }, m.FillM, (x, v) => x with { FillM = v });
+		Control topo = Pick("Height between topo lines; every tenth is a major line (1 m lines: a major every 10 m). Automatic gives about ten across the height range.",
+			new[] { ("1 m", 1.0), ("0.5 m", 0.5), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("Automatic", 0.0) }, m.ContourM, (x, v) => x with { ContourM = v });
 		Control tall = Pick("Draw heights taller so gentle ground shows its shape. Only the view - files and exports stay true to scale.",
-			new[] { ("× 1 (true)", 1.0), ("× 2", 2.0), ("× 3", 3.0), ("× 5", 5.0), ("× 10", 10.0) }, m.HeightScale, (s, v) => s with { HeightScale = v });
-		CheckBox captures = new CheckBox { Content = "Use the terrain captures shown", IsChecked = m.MeshFromCaptures };
-		captures.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { MeshFromCaptures = captures.IsChecked == true }); _surface = null; _view.InvalidateVisual(); };
+			new[] { ("× 1 (true)", 1.0), ("× 2", 2.0), ("× 3", 3.0), ("× 5", 5.0), ("× 10", 10.0) }, m.HeightScale, (x, v) => x with { HeightScale = v });
+		Control point = Pick("Colour of point marks", swatches, m.PointColour, (x, v) => x with { PointColour = v });
+		Control peak = Pick("Colour of peak marks (▲)", swatches, m.PeakColour, (x, v) => x with { PeakColour = v });
+		Control valley = Pick("Colour of valley marks (▼)", swatches, m.ValleyColour, (x, v) => x with { ValleyColour = v });
+		CheckBox grid = new CheckBox { Content = "Background Grid", IsChecked = m.ShowGrid };
+		grid.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = grid.IsChecked == true }); Changed(); };
+		CheckBox captures = new CheckBox { Content = "Use the Terrain Captures Shown", IsChecked = m.MeshFromCaptures };
+		captures.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { MeshFromCaptures = captures.IsChecked == true }); Changed(); };
 		Button build = new Button { Content = "Build 3D mesh" };
 		build.Classes.Add("accent");
 		ToolTip.SetTip(build, "Build the mesh and topo lines again from every recorded point now");
-		build.Click += (object? _, RoutedEventArgs _) => { _rebuilds++; _surface = null; _view.InvalidateVisual(); };
-		Grid Row(string label, Control c)
+		build.Click += (object? _, RoutedEventArgs _) => { _rebuilds++; Changed(); };
+		static Control Line(Control box, string label)
 		{
-			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("130,*"), Margin = new Thickness(0, 1) };
-			g.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-			Grid.SetColumn(c, 1);
-			c.HorizontalAlignment = HorizontalAlignment.Left;
-			g.Children.Add(c);
-			return g;
+			box.HorizontalAlignment = HorizontalAlignment.Left;
+			return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 } } };
 		}
 		Border card = RouteBarLook.Panel();
 		card.Child = new StackPanel { Spacing = 6, Children =
 		{
-			new TextBlock { Text = "3D MESH", Classes = { "section" } },
-			Note("Your recorded points - the ground map and terrain captures - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
-			captures,
-			Row("Mesh detail", detail),
-			Row("Fill between points", fill),
-			Row("Topo lines every", topo),
-			Row("Height", tall),
-			build,
-			_meshStatus
+			new TextBlock { Text = "3D VIEW", Classes = { "section" } },
+			Note("Your recorded points - the ground map, terrain captures and marks - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
+			Fold.Section("view.draw", "DRAW", true, true, Line(style, "View"), Line(colour, "Mesh Colour"), Line(tall, "Height"), grid),
+			Fold.Section("view.mesh", "MESH", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"), build, _meshStatus),
+			Fold.Section("view.marks", "MARK COLOURS", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
 		} };
-		return card;
+		return Fold.Card("view.card", card);
 	}
 
 	/// <summary>
@@ -448,16 +459,30 @@ public sealed class FlightCourseView : UserControl
 	/// <summary>A number box that saves when you click away or press Enter.</summary>
 	private NumericUpDown Number(double value, double min, double max, double step, string format, Action<double> set)
 	{
-		NumericUpDown n = new NumericUpDown { Value = (decimal)Math.Clamp(value, min, max), Minimum = (decimal)min, Maximum = (decimal)max, Increment = (decimal)step, FormatString = format, Width = 120 };
+		// A plain box to type in (no up/down arrows); the value is kept within its limits.
+		NumericUpDown n = new NumericUpDown { Value = (decimal)Math.Clamp(value, min, max), Minimum = (decimal)min, Maximum = (decimal)max, Increment = (decimal)step, FormatString = format, Width = 72, ShowButtonSpinner = false, AllowSpin = false };
 		n.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs e) => { if (e.NewValue is decimal v) { set((double)v); Save(redrawSide: false); } };
 		return n;
 	}
 
-	private static StackPanel Row(string label, params Control[] items)
+	/// <summary>A label, its boxes, and - if the last item is a note - the note wrapping in the room left (never cut off).</summary>
+	private static Grid Row(string label, params Control[] items)
 	{
-		StackPanel r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-		r.Children.Add(new TextBlock { Text = label, Width = 80, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
-		foreach (Control c in items) r.Children.Add(c);
+		Grid r = new Grid { ColumnDefinitions = new ColumnDefinitions("80,Auto,*") };
+		r.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
+		bool noteLast = items.Length > 1 && items[^1] is TextBlock;
+		StackPanel boxes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+		foreach (Control c in noteLast ? items[..^1] : items) boxes.Children.Add(c);
+		Grid.SetColumn(boxes, 1);
+		r.Children.Add(boxes);
+		if (noteLast)
+		{
+			Control note = items[^1];
+			note.VerticalAlignment = VerticalAlignment.Center;
+			note.Margin = new Thickness(6, 0, 0, 0);
+			Grid.SetColumn(note, 2);
+			r.Children.Add(note);
+		}
 		return r;
 	}
 
@@ -789,19 +814,21 @@ public sealed class FlightCourseView : UserControl
 			double floorZ = everything.Min(p => p.Z) - 50;
 			double span = everything.Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max() * 1.4 + 200;
 
-			// Ground grid under the course.
+			// Ground grid under the course (Maps ▸ 3D (Terrain) can switch it off).
 			double step = Nice(span / 5);
 			IPen grid = new Pen(new SolidColorBrush(Color.FromArgb(45, 200, 220, 230)), 1);
-			for (double v = -Math.Ceiling(span / step) * step; v <= span; v += step)
-			{
-				Seg(ctx, grid, new Vec3(v, -span, floorZ), new Vec3(v, span, floorZ));
-				Seg(ctx, grid, new Vec3(-span, v, floorZ), new Vec3(span, v, floorZ));
-			}
+			if (_owner.ShowGrid)
+				for (double v = -Math.Ceiling(span / step) * step; v <= span; v += step)
+				{
+					Seg(ctx, grid, new Vec3(v, -span, floorZ), new Vec3(v, span, floorZ));
+					Seg(ctx, grid, new Vec3(-span, v, floorZ), new Vec3(span, v, floorZ));
+				}
 			if (Screen(new Vec3(0, span, floorZ)) is { } nPt) Text(ctx, "N", nPt.P.X, nPt.P.Y - 16, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
 
 			GroundSurface? surface = _owner.Surface(f);
 			DrawSurface(ctx, surface);
 			DrawTerrain(ctx, f, terrain);
+			DrawMarks(ctx, f);
 
 			if (c != null)
 			{
@@ -894,26 +921,32 @@ public sealed class FlightCourseView : UserControl
 			if (_owner._shell.Nav.HereLocal is Vec3 here && (c == null ? string.Equals(_owner._shell.Nav.HereContainer, _owner.ViewBody(), StringComparison.OrdinalIgnoreCase) : !c.IsLocal || _owner._shell.Nav.HereContainer == c.Container) && Screen(Local(f, here)) is { } me)
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), me.P, 6, 6);
 
-			Text(ctx, $"{RouteFormat.ShortDistance(step / 1000)} grid · {_dist / 1000:0.0} km away" + (surface is { } su ? $" · ground mesh {su.StepM:0} m · topo every {su.Interval:0.#} m" : ""), 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
+			Text(ctx, (_owner.ShowGrid ? $"{RouteFormat.ShortDistance(step / 1000)} grid · " : "") + $"{_dist / 1000:0.0} km away" + (surface is { } su ? $" · ground mesh {su.StepM:0.#} m · topo every {su.Interval:0.#} m, major every {su.Interval * 10:0.#} m" : ""), 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
 		}
 
 
 
-		private static readonly IBrush[,] MeshBrushes = MakeMeshBrushes();
-
-		private static IBrush[,] MakeMeshBrushes()
+		/// <summary>The mesh colours to choose from (Maps ▸ 3D (Terrain) ▸ Mesh colour).</summary>
+		internal static readonly (string Id, string Name, Color Colour)[] MeshColours =
 		{
-			var b = new IBrush[16, 8];
-			for (int h = 0; h < 16; h++)
-				for (int l = 0; l < 8; l++)
-				{
-					double t = h / 15.0, shade = 0.4 + 0.6 * l / 7.0;
-					// Low ground green, high ground sand, lit from the north-west.
-					double r = (60 + t * 150) * shade, g = (115 + t * 85) * shade, bl = (70 + t * 50) * shade;
-					b[h, l] = new SolidColorBrush(Color.FromArgb(235, (byte)r, (byte)g, (byte)bl));
-				}
-			return b;
-		}
+			("white", "White", Color.FromRgb(236, 236, 230)),
+			("grey", "Grey", Color.FromRgb(150, 156, 162)),
+			("green", "Green", Color.FromRgb(104, 150, 92)),
+			("tan", "Tan", Color.FromRgb(206, 182, 136)),
+			("brown", "Brown", Color.FromRgb(136, 100, 70))
+		};
+
+		private static readonly Dictionary<string, IBrush[]> MeshBrushes = MeshColours.ToDictionary(m => m.Id, m =>
+			Enumerable.Range(0, 8).Select(l =>
+			{
+				// One colour, lit from the north-west: brighter facing the light, darker facing away - not by height.
+				double shade = 0.42 + 0.58 * l / 7.0;
+				return (IBrush)new SolidColorBrush(Color.FromArgb(240, (byte)(m.Colour.R * shade), (byte)(m.Colour.G * shade), (byte)(m.Colour.B * shade)));
+			}).ToArray());
+
+		private static readonly IPen LightMinor = new Pen(new SolidColorBrush(Color.FromArgb(150, 127, 227, 255)), 0.8);
+		private static readonly IPen LightMajor = new Pen(new SolidColorBrush(Color.FromArgb(235, 127, 227, 255)), 1.7);
+		private static readonly IPen HiddenEdge = new Pen(new SolidColorBrush(Color.FromArgb(120, 200, 215, 225)), 0.6);
 
 		private static readonly IPen TopoMinor = new Pen(new SolidColorBrush(Color.FromArgb(170, 25, 30, 18)), 0.9);
 		private static readonly IPen TopoMajor = new Pen(new SolidColorBrush(Color.FromArgb(235, 20, 22, 12)), 1.8);
@@ -927,13 +960,25 @@ public sealed class FlightCourseView : UserControl
 			return k == 1 ? p : new Vec3(p.X, p.Y, _exBase + (p.Z - _exBase) * k);
 		}
 
-		/// <summary>The ground: a shaded mesh (far quads first) with topo lines on it.</summary>
+		/// <summary>
+		/// The ground, drawn the chosen way: Shaded (a mesh in one colour, lit, with topo lines), Hidden line (the mesh as
+		/// lines, with the ground behind hidden) or Linework (topo lines only). Far quads first.
+		/// </summary>
 		private void DrawSurface(DrawingContext ctx, GroundSurface? s)
 		{
 			if (s == null) return;
 			_exBase = s.Lowest;
+			string style = _owner.ViewStyle;
+			bool lightLines = style != "shaded" || _owner.MeshColour is "brown" or "grey";
+			IPen minor = lightLines ? LightMinor : TopoMinor, major = lightLines ? LightMajor : TopoMajor;
+			if (style == "lines")
+			{
+				foreach (GroundSurface.Contour line in s.Contours)
+					Seg(ctx, line.Major ? major : minor, Ex(new Vec3(line.E1, line.N1, line.Level)), Ex(new Vec3(line.E2, line.N2, line.Level)));
+				return;
+			}
+			IBrush[] shades = MeshBrushes.TryGetValue(_owner.MeshColour, out IBrush[]? found) ? found : MeshBrushes["green"];
 			Vec3 light = Vec.Normalise(new Vec3(-0.5, 0.6, 0.8));
-			double range = Math.Max(1, s.Highest - s.Lowest);
 			var quads = new List<(Point A, Point B, Point C, Point D, double Depth, int H, int L)>(s.Columns * s.Rows);
 			for (int c = 0; c + 1 < s.Columns; c++)
 				for (int r = 0; r + 1 < s.Rows; r++)
@@ -947,8 +992,7 @@ public sealed class FlightCourseView : UserControl
 					Vec3 n = Vec.Normalise(new Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X));
 					if (n.Z < 0) n = Vec.Scale(n, -1);
 					double lit = Math.Clamp(Vec.Dot(n, light), 0, 1);
-					int hb = (int)Math.Clamp(((h00 + h10 + h11 + h01) / 4 - s.Lowest) / range * 15, 0, 15);
-					quads.Add((a.P, b.P, cc.P, d.P, (a.Depth + cc.Depth) / 2, hb, (int)Math.Round(lit * 7)));
+					quads.Add((a.P, b.P, cc.P, d.P, (a.Depth + cc.Depth) / 2, 0, (int)Math.Round(lit * 7)));
 				}
 			foreach (var q in quads.OrderByDescending(x => x.Depth))
 			{
@@ -961,66 +1005,54 @@ public sealed class FlightCourseView : UserControl
 					g.LineTo(q.D);
 					g.EndFigure(true);
 				}
-				ctx.DrawGeometry(MeshBrushes[q.H, q.L], null, geo);
+				if (style == "hidden") ctx.DrawGeometry(Sky, HiddenEdge, geo);
+				else ctx.DrawGeometry(shades[q.L], null, geo);
 			}
 			foreach (GroundSurface.Contour line in s.Contours)
-				Seg(ctx, line.Major ? TopoMajor : TopoMinor, Ex(new Vec3(line.E1, line.N1, line.Level)) with { Z = Ex(new Vec3(line.E1, line.N1, line.Level)).Z + 0.3 }, Ex(new Vec3(line.E2, line.N2, line.Level)) with { Z = Ex(new Vec3(line.E2, line.N2, line.Level)).Z + 0.3 });
+				Seg(ctx, line.Major ? major : minor, Ex(new Vec3(line.E1, line.N1, line.Level)) with { Z = Ex(new Vec3(line.E1, line.N1, line.Level)).Z + 0.3 }, Ex(new Vec3(line.E2, line.N2, line.Level)) with { Z = Ex(new Vec3(line.E2, line.N2, line.Level)).Z + 0.3 });
 		}
 
-		/// <summary>Terrain layers: the ground track coloured by height, and peaks, valleys, edges and perimeters.</summary>
+		/// <summary>Marks made with Mark My Location on the body in view: a dot, a peak (▲) or a valley (▼), in their colours.</summary>
+		private void DrawMarks(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
+		{
+			if (_owner.ViewBody() is not string body) return;
+			GroundMapSettings m = GroundMapSettings.Current;
+			foreach (TerrainMark mark in TerrainMarks.On(body))
+			{
+				if (Screen(Ex(Local(f, new Vec3(mark.X, mark.Y, mark.Z)))) is not { } s) continue;
+				string hex = mark.Kind switch { TerrainMarkKinds.Peak => m.PeakColour, TerrainMarkKinds.Valley => m.ValleyColour, _ => m.PointColour };
+				Color col = Color.TryParse(hex, out Color parsed) ? parsed : Colors.White;
+				IBrush fill = new SolidColorBrush(col);
+				if (mark.Kind == TerrainMarkKinds.Point) ctx.DrawEllipse(fill, new Pen(Brushes.Black, 1), s.P, 5, 5);
+				else
+				{
+					double d = mark.Kind == TerrainMarkKinds.Peak ? -1 : 1;
+					var tri = new StreamGeometry();
+					using (var g = tri.Open())
+					{
+						g.BeginFigure(new Point(s.P.X, s.P.Y + d * 9), true);
+						g.LineTo(new Point(s.P.X - 7, s.P.Y - d * 4));
+						g.LineTo(new Point(s.P.X + 7, s.P.Y - d * 4));
+						g.EndFigure(true);
+					}
+					ctx.DrawGeometry(fill, new Pen(Brushes.Black, 1), tri);
+				}
+				string label = mark.Name.Length > 0 ? mark.Name : TerrainMarkKinds.Label(mark.Kind);
+				Text(ctx, label, s.P.X + 9, s.P.Y - 8, 11, fill);
+			}
+		}
+
+		/// <summary>
+		/// Terrain captures: just each one's name where it starts - its points only rebuild the mesh. Peaks, valleys and
+		/// edges a capture found before v1.4.2 aren't drawn any more; marks you make are (<see cref="DrawMarks"/>).
+		/// </summary>
 		private void DrawTerrain(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f, IReadOnlyList<TerrainLayer> layers)
 		{
 			foreach (TerrainLayer l in layers)
 			{
-				// The capture's points only rebuild the mesh; here it's just its name and what it found.
 				if (l.Samples.Count == 0) continue;
 				double[] first = l.Samples[0];
 				if (Screen(Ex(Local(f, new Vec3(first[0], first[1], first[2])))) is { } start) Text(ctx, l.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
-				foreach (TerrainFeature feat in l.Features)
-				{
-					var fp = feat.Points.Select(t => Ex(Local(f, new Vec3(t[0], t[1], t[2])))).ToList();
-					if (fp.Count == 0) continue;
-					switch (feat.Kind)
-					{
-						case TerrainFeatureKinds.Peak:
-						case TerrainFeatureKinds.Valley:
-						{
-							if (Screen(fp[0]) is not { } s) break;
-							bool peak = feat.Kind == TerrainFeatureKinds.Peak;
-							Color col = peak ? Color.FromRgb(255, 214, 102) : Color.FromRgb(90, 160, 255);
-							double d = peak ? -1 : 1;
-							var tri = new StreamGeometry();
-							using (var g = tri.Open())
-							{
-								g.BeginFigure(new Point(s.P.X, s.P.Y + d * 9), true);
-								g.LineTo(new Point(s.P.X - 7, s.P.Y - d * 4));
-								g.LineTo(new Point(s.P.X + 7, s.P.Y - d * 4));
-								g.EndFigure(true);
-							}
-							ctx.DrawGeometry(new SolidColorBrush(col), new Pen(Brushes.Black, 1), tri);
-							Text(ctx, (peak ? "Peak +" : "Valley −") + feat.SizeM.ToString("0", CultureInfo.InvariantCulture) + " m", s.P.X + 9, s.P.Y - 8, 11, new SolidColorBrush(col));
-							break;
-						}
-						case TerrainFeatureKinds.Edge:
-						{
-							IPen pen = new Pen(new SolidColorBrush(Color.FromRgb(255, 90, 90)), 4, lineCap: PenLineCap.Round);
-							for (int i = 1; i < fp.Count; i++) Seg(ctx, pen, fp[i - 1], fp[i]);
-							if (Screen(fp[0]) is { } s)
-							{
-								if (fp.Count == 1) ctx.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 90, 90)), null, s.P, 4, 4);
-								Text(ctx, "Edge " + feat.SizeM.ToString("0", CultureInfo.InvariantCulture) + " m", s.P.X + 8, s.P.Y + 2, 11, new SolidColorBrush(Color.FromRgb(255, 120, 120)));
-							}
-							break;
-						}
-						case TerrainFeatureKinds.Perimeter:
-						{
-							IPen pen = new Pen(new SolidColorBrush(Color.FromArgb(220, 240, 240, 240)), 1.8, new DashStyle(new double[] { 5, 4 }, 0));
-							for (int i = 1; i < fp.Count; i++) Seg(ctx, pen, fp[i - 1], fp[i]);
-							if (feat.Closed) Seg(ctx, pen, fp[^1], fp[0]);
-							break;
-						}
-					}
-				}
 			}
 		}
 

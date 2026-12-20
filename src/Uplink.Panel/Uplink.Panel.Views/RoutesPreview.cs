@@ -917,18 +917,32 @@ public static class RoutesPreview
 			run.Samples.Add(new[] { i * 500.0, p.X, p.Y, p.Z });
 		}
 		run.FinishMs = (pts.Count - 1) * 500;
-		// Made-up ground under the course: a ridge, a hollow and a step, mapped by driving and captured by flying.
-		double Ground(double e, double n) => 70 * Math.Exp(-((e + 0.6) * (e + 0.6) + (n - 1.2) * (n - 1.2)) / 0.03) - 45 * Math.Exp(-((e - 1.3) * (e - 1.3) + (n + 1.4) * (n + 1.4)) / 0.03) + (e > 1.8 ? 25 : 0);
+		// Made-up ground: a small area (about 1.2 km) with a 22 m hill, a 9 m hollow and a gentle slope, so the 1 m topo
+		// lines and the 10 m majors are easy to see. Put in once per run (the preview runs twice: Flight Course and Maps).
+		double Ground(double e, double n) => 22 * Math.Exp(-((e + 0.15) * (e + 0.15) + (n - 0.2) * (n - 0.2)) / 0.02) - 9 * Math.Exp(-((e - 0.3) * (e - 0.3) + (n + 0.25) * (n + 0.25)) / 0.012) + 6 * e;
 		var grid = shell.Ground.Grid(course.Container);
-		for (double e = -3; e <= 3; e += 0.02)
-			for (double n = -3; n <= 3.2; n += 0.02)
-				grid.Add(At(e, n, Ground(e, n)), Uplink.Navigation.Terrain.GroundGrid.Driven);
-		var rec = new Uplink.Navigation.Terrain.TerrainRecorder(Uplink.Navigation.Terrain.TerrainSource.Flown, course.Container, new Uplink.Navigation.Terrain.TerrainCaptureOptions());
+		if (grid.Count == 0)
+			for (double e = -0.6; e <= 0.6; e += 0.01)
+				for (double n = -0.6; n <= 0.6; n += 0.01)
+					if (Math.Abs(n - 0.45) > 0.06) grid.Add(At(e, n, Ground(e, n)), Uplink.Navigation.Terrain.GroundGrid.Driven);
+		foreach (var (oldPath, old) in Uplink.Panel.TerrainStore.All().Where(x => x.Layer.Name == "Preview ridge pass").ToList()) Uplink.Panel.TerrainStore.Delete(oldPath);
+		var rec = new Uplink.Navigation.Terrain.TerrainRecorder(Uplink.Navigation.Terrain.TerrainSource.Flown, course.Container, new Uplink.Navigation.Terrain.TerrainCaptureOptions { Peaks = false, Valleys = false, Edges = false });
 		long t = 0;
-		foreach (double n in new[] { 1.2, -1.4, 2.6 })
-			for (double e = -2.8; e <= 2.8; e += 0.005)
-				rec.Add(At(e, n, 260), course.Container, 260 - Ground(e, n), t += 50);
+		foreach (double n in new[] { 0.45, 0.48, 0.42 })
+			for (double e = -0.6; e <= 0.6; e += 0.004)
+				rec.Add(At(e, n, 120), course.Container, 120 - Ground(e, n), t += 50);
 		Uplink.Panel.TerrainStore.Save(rec.ToLayer("Preview ridge pass"));
+		// The installed example terrain is elsewhere on Daymar: leave it out of this small preview.
+		foreach (var (_, ex) in Uplink.Panel.TerrainStore.All().Where(x => x.Layer.Name == Uplink.Panel.ExampleContent.TerrainName)) Uplink.Panel.TerrainStore.Hidden.Add(ex.Id);
+		if (!Uplink.Panel.TerrainMarks.On(course.Container).Any())
+		{
+			var top = At(-0.15, 0.2, Ground(-0.15, 0.2));
+			var low = At(0.3, -0.25, Ground(0.3, -0.25));
+			var me = At(-0.45, -0.4, Ground(-0.45, -0.4));
+			Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Hill top", Kind = Uplink.Panel.TerrainMarkKinds.Peak, X = top.X, Y = top.Y, Z = top.Z });
+			Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Hollow", Kind = Uplink.Panel.TerrainMarkKinds.Valley, X = low.X, Y = low.Y, Z = low.Z });
+			Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Stood here", Kind = Uplink.Panel.TerrainMarkKinds.Point, X = me.X, Y = me.Y, Z = me.Z });
+		}
 		var view = new FlightCourseView(shell, groundOnly);
 		Window window = new Window { Title = groundOnly ? "Co-Driver · Maps ▸ 3D (Terrain) preview" : "Co-Driver · Flight course preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);

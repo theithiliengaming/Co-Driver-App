@@ -311,7 +311,54 @@ public sealed class OverlayLayoutWindow : Window
 		it.Box = box;
 		Drag(box, it, resize: false);
 		Drag(grip, it, resize: true);
+		box.ContextMenu = PanelMenu(it, joined);
 		return box;
+	}
+
+	/// <summary>Right-click a panel in the preview (v1.4.2): select it, Del, split it from the panels it's joined to, size it back to 100 %, centre it, remake it on the game.</summary>
+	private ContextMenu PanelMenu(Item it, bool joined)
+	{
+		var items = new List<object>();
+		void Add(string header, bool enabled, Action act)
+		{
+			MenuItem m = new MenuItem { Header = header, IsEnabled = enabled };
+			m.Click += (object? _, RoutedEventArgs _) => act();
+			items.Add(m);
+		}
+		items.Add(new MenuItem { Header = it.Panel.Name, IsEnabled = false });
+		items.Add(new Separator());
+		Add("Select", true, () => { _pick = it.Panel.Id; Draw(); });
+		Add("Size 100 %", it.Scale != 1 && it.BaseW > 0, () =>
+		{
+			it.Scale = 1;
+			it.W = it.BaseW;
+			it.H = it.BaseH;
+			Clamp(it);
+			_pick = it.Panel.Id;
+			Draw();
+			Say($"{it.Panel.Name} back to 100 % - Update Screen to make it so on the game.");
+		});
+		Add("Centre on Screen", !joined, () =>
+		{
+			it.X = _area.X + (_area.W - it.W) / 2;
+			it.Y = _area.Y + (_area.H - it.H) / 2;
+			Clamp(it);
+			_pick = it.Panel.Id;
+			Draw();
+			Say($"{it.Panel.Name} centred - Update Screen to make it so on the game.");
+		});
+		Add("Split from All", joined, () => { _joins.RemoveWhere(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id); Draw(); Say($"{it.Panel.Name} is on its own again."); });
+		Add("Refresh on the Game", true, () => { OverlayPanels.Refresh(it.Panel.Id); Say($"{it.Panel.Name} remade."); });
+		items.Add(new Separator());
+		Add("Del", true, () =>
+		{
+			it.Shown = false;
+			_joins.RemoveWhere(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id);
+			if (_pick == it.Panel.Id) _pick = null;
+			Draw();
+			Say($"{it.Panel.Name} removed - Update Screen to take it off the game.");
+		});
+		return new ContextMenu { ItemsSource = items };
 	}
 
 	/// <summary>The ✂ on a joint between two joined panels (shows on hover).</summary>
@@ -526,14 +573,15 @@ public sealed class OverlayLayoutWindow : Window
 			var joinedWith = _joins.Where(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id).Select(j => j.Item1 == it.Panel.Id ? j.Item2 : j.Item1).Where(_items.ContainsKey).Select(id => _items[id].Panel.Name).ToList();
 			if (joinedWith.Count > 0) _selected.Children.Add(new TextBlock { Text = "Joined with " + string.Join(", ", joinedWith), FontSize = 12.0, Foreground = Accent, TextWrapping = TextWrapping.Wrap });
 			WrapPanel acts = new WrapPanel { Orientation = Orientation.Horizontal };
-			Button hide = new Button { Content = "Hide", Margin = new Thickness(0, 0, 8, 6) };
+			Button hide = new Button { Content = "Del", Margin = new Thickness(0, 0, 8, 6) };
+			ToolTip.SetTip(hide, "Take it off the screen (Update Screen to make it so on the game)");
 			hide.Click += (object? _, RoutedEventArgs _) =>
 			{
 				it.Shown = false;
 				_joins.RemoveWhere(j => j.Item1 == it.Panel.Id || j.Item2 == it.Panel.Id);
 				_pick = null;
 				Draw();
-				Say($"{it.Panel.Name} hidden - add it back from the library. Apply to make it so on the game.");
+				Say($"{it.Panel.Name} removed - add it back from the library. Update Screen to make it so on the game.");
 			};
 			acts.Children.Add(hide);
 			if (joinedWith.Count > 0)
@@ -552,29 +600,41 @@ public sealed class OverlayLayoutWindow : Window
 		_library.Children.Clear();
 		foreach (Item i in _items.Values)
 		{
-			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-			row.Children.Add(new StackPanel
-			{
-				Spacing = 1.0,
-				Children =
-				{
-					new TextBlock { Text = i.Panel.Name, FontWeight = FontWeight.SemiBold },
-					new TextBlock { Text = i.Panel.What, FontSize = 11.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
-				}
-			});
-			Button b = new Button { Content = i.Shown ? "On screen" : "+ Add", IsEnabled = !i.Shown, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-			if (!i.Shown) b.Classes.Add("accent");
+			// The button first (it stays at the left): Add puts a panel on the preview, Del takes it off (v1.4.2).
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 			Item item = i;
+			Button b = new Button { Content = i.Shown ? "Del" : "Add", Width = 56, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 10, 0) };
+			ToolTip.SetTip(b, i.Shown ? "Take it off the screen (Update Screen to make it so on the game)" : "Put it on the screen, then drag it where you want it");
+			if (!i.Shown) b.Classes.Add("accent");
 			b.Click += (object? _, RoutedEventArgs _) =>
 			{
+				if (item.Shown)
+				{
+					item.Shown = false;
+					_joins.RemoveWhere(j => j.Item1 == item.Panel.Id || j.Item2 == item.Panel.Id);
+					if (_pick == item.Panel.Id) _pick = null;
+					Draw();
+					Say($"{item.Panel.Name} removed - Update Screen to take it off the game.");
+					return;
+				}
 				item.Shown = true;
 				Clamp(item);
 				_pick = item.Panel.Id;
 				Draw();
 				Say($"{item.Panel.Name} added - drag it where you want it, then Update Screen.");
 			};
-			Grid.SetColumn(b, 1);
 			row.Children.Add(b);
+			StackPanel words = new StackPanel
+			{
+				Spacing = 1.0,
+				Children =
+				{
+					new TextBlock { Text = i.Panel.Name + (i.Shown ? " · on screen" : ""), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+					new TextBlock { Text = i.Panel.What, FontSize = 11.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+				}
+			};
+			Grid.SetColumn(words, 1);
+			row.Children.Add(words);
 			_library.Children.Add(row);
 		}
 	}

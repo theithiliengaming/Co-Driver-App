@@ -20,16 +20,16 @@ public sealed record TelemetryPanelsSettings
 	{
 		new("tele-flight", "Flight", "Speed, heading, altitude, height above ground, climb, G, landed, gear and VTOL", "vehicle.state.flight", "At a vehicle's controls"),
 		new("tele-vehicle", "Vehicle", "Name, maker, type, health, master mode, lights and doors", "vehicle.state", "At a vehicle's controls"),
-		new("tele-assists", "Flight assists", "Coupled, ESP, gravity compensation, G-Safe, cruise, speed limiter, proximity assist and the rest", "vehicle.state.flight.settings", "At a ship's controls"),
-		new("tele-warnings", "Warning lights", "The ship's annunciator panel: power, weapons, thrusters, shields, cooling, quantum, radar, proximity, hit, missile", "vehicle.state.annunciators", "At a ship's controls"),
-		new("tele-shields", "Shields & power", "Shield level and faces, and which systems have power", "vehicle.state", "At a vehicle's controls"),
-		new("tele-fuel", "Fuel & boost", "Hydrogen and quantum fuel, boost reserves and output", "vehicle.state.flight.instruments", "At a vehicle's controls"),
-		new("tele-quantum", "Quantum drive", "State, spool, calibration, destination, time and distance left", "vehicle.state.quantum_travel", "At the controls of a ship with a quantum drive"),
+		new("tele-assists", "Flight Assists", "Coupled, ESP, gravity compensation, G-Safe, cruise, speed limiter, proximity assist and the rest", "vehicle.state.flight.settings", "At a ship's controls"),
+		new("tele-warnings", "Warning Lights", "The ship's annunciator panel: power, weapons, thrusters, shields, cooling, quantum, radar, proximity, hit, missile", "vehicle.state.annunciators", "At a ship's controls"),
+		new("tele-shields", "Shields & Power", "Shield level and faces, and which systems have power", "vehicle.state", "At a vehicle's controls"),
+		new("tele-fuel", "Fuel & Boost", "Hydrogen and quantum fuel, boost reserves and output", "vehicle.state.flight.instruments", "At a vehicle's controls"),
+		new("tele-quantum", "Quantum Drive", "State, spool, calibration, destination, time and distance left", "vehicle.state.quantum_travel", "At the controls of a ship with a quantum drive"),
 		new("tele-weapons", "Weapons", "Active group, each weapon's power and readiness, countermeasures", "weapons", "With weapon controls"),
 		new("tele-pilot", "Pilot", "Handle, on foot or seated, role, seat, mode, location, jurisdiction, CrimeStat, credits", "actor.state", "Once you're in the universe"),
 		new("tele-vitals", "Vitals", "Health, oxygen, hunger, thirst, body temperature, heart rate, gravity, outside temperature", "actor.vitals", "Once you're in the universe"),
 		new("tele-contract", "Contract", "The contract you track: title, giver, current objective, progress, time left", "actor.state.tracked_contract", "While you track a contract"),
-		new("tele-game", "Game & performance", "Game state and mode; with Game Telemetry Debug Info on: FPS, frame times, VRAM, ping, server FPS, shard", "game", "While the game runs"),
+		new("tele-game", "Game & Performance", "Game state and mode; with Game Telemetry Debug Info on: FPS, frame times, VRAM, ping, server FPS, shard", "game", "While the game runs"),
 		new("tele-events", "Events", "Spawned, died, downed, took or left a seat, respawned", "", "")
 	};
 

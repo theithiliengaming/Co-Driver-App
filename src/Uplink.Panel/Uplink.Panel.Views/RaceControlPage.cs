@@ -70,11 +70,11 @@ public sealed class RaceControlPage : UserControl
 		// Minimal top: no page title, just a thin tab strip with Pop out at its right end; the board starts right under it.
 		tabs.MakeCompact(pop, "Race Control");
 		tabs.Add("events", "Events", () => _control!);
-		tabs.Add("map", "Live map", () => Titled(_control!.MapPanel));
+		tabs.Add("map", "Live Map", () => Titled(_control!.MapPanel));
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
 		tabs.Add("checks", "Checks & files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
-		tabs.Add("feed", "Feed check", () => new FeedCheckView(_desk, () => _control!.SelectedEvent));
+		tabs.Add("feed", "Feed Check", () => new FeedCheckView(_desk, () => _control!.SelectedEvent));
 		tabs.Add("server", "Server & you", () => _control!.ServerPanel);
 		return new Border { Padding = new Thickness(12.0, 8.0, 12.0, 6.0), Child = tabs };
 	}

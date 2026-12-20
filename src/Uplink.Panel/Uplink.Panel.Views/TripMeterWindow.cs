@@ -21,7 +21,7 @@ public sealed class TripMeterWindow : Window
 
 	public TripMeterWindow()
 	{
-		Title = "Co-Driver Trip meter";
+		Title = "Co-Driver Trip Meter";
 		SystemDecorations = SystemDecorations.None;
 		Topmost = true;
 		ShowActivated = false;

@@ -73,8 +73,12 @@ public sealed class RallyDeckEditor : UserControl
 	private TextBox? _editing;
 	private bool _locked;
 
-	public RallyDeckEditor(Func<string?> lockReason, Action<bool> showRaceWindow)
+	/// <summary>The racer's routes, for Auto Generate (a roadbook deck from a route).</summary>
+	private readonly Func<IReadOnlyList<Uplink.Navigation.RouteLayer>> _routes;
+
+	public RallyDeckEditor(Func<string?> lockReason, Action<bool> showRaceWindow, Func<IReadOnlyList<Uplink.Navigation.RouteLayer>>? routes = null)
 	{
+		_routes = routes ?? (() => Array.Empty<Uplink.Navigation.RouteLayer>());
 		_lockReason = lockReason;
 		_showRaceWindow = showRaceWindow;
 		Content = Build();
@@ -117,17 +121,42 @@ public sealed class RallyDeckEditor : UserControl
 		_for.LostFocus += (object? _, RoutedEventArgs _) => Rename();
 		_raceWindow.IsChecked = RallyCardsSettings.Current.WindowShown;
 		_raceWindow.IsCheckedChanged += (object? _, RoutedEventArgs _) => _showRaceWindow(_raceWindow.IsChecked == true);
+		// Auto Generate: a roadbook deck from one of your recorded routes (pick it from the list).
+		Button auto = new Button { Content = "Auto Generate ▾" };
+		ToolTip.SetTip(auto, "Make a new deck from a recorded route: a roadbook card per point - distances, heading (CAP), a tulip for each turn and its note - to edit as you like");
+		MenuFlyout autoMenu = new MenuFlyout();
+		auto.Flyout = autoMenu;
+		autoMenu.Opening += (object? _, EventArgs _) =>
+		{
+			var items = new List<object>();
+			foreach (Uplink.Navigation.RouteLayer r in _routes().Where(r => r.Points.Count > 0))
+			{
+				MenuItem m = new MenuItem { Header = $"{r.Name}  ·  {r.Points.Count} points" };
+				Uplink.Navigation.RouteLayer route = r;
+				m.Click += (object? _, RoutedEventArgs _) =>
+				{
+					Commit();
+					RallyDeck made = RallyAutoDeck.FromRoute(route);
+					RallyDeckStore.Save(made);
+					LoadDecks(made.Id);
+					Say($"'{made.Name}' made from '{route.Name}': {made.Cards.Count} cards. Edit them as you like.");
+				};
+				items.Add(m);
+			}
+			if (items.Count == 0) items.Add(new MenuItem { Header = "No routes with points yet - record one in Routes ▸ My Routes", IsEnabled = false });
+			autoMenu.ItemsSource = items;
+		};
 		WrapPanel deckBar = new WrapPanel { Orientation = Orientation.Horizontal };
-		foreach (Control c in new Control[] { Label("DECK"), _decks, save, use, add, dup, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
+		foreach (Control c in new Control[] { Label("DECK"), _decks, save, use, add, dup, auto, del, imp, exp }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); deckBar.Children.Add(c); }
 		WrapPanel nameBar = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control c in new Control[] { _name, _for }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); nameBar.Children.Add(c); }
 
 		// Card strip.
 		Button addCard = Btn("+ Card", () => Change(d => { d.Cards.Insert(Math.Min(_card + 1, d.Cards.Count), new RallyCard()); _card = Math.Min(_card + 1, d.Cards.Count - 1); }));
 		Button dupCard = Btn("Duplicate", () => Change(d => { if (d.Cards.Count == 0) return; d.Cards.Insert(_card + 1, d.Cards[_card].Clone()); _card++; }));
-		Button delCard = Btn("Delete", () => Change(d => { if (d.Cards.Count == 0) return; d.Cards.RemoveAt(_card); _card = Math.Clamp(_card, 0, Math.Max(0, d.Cards.Count - 1)); }));
-		Button up = Btn("▲", () => Change(d => { if (_card <= 0) return; (d.Cards[_card - 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card - 1]); _card--; }));
-		Button down = Btn("▼", () => Change(d => { if (_card >= d.Cards.Count - 1) return; (d.Cards[_card + 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card + 1]); _card++; }));
+		Button delCard = Btn("Delete", () => { if (CardLocked(_card)) return; Change(d => { if (d.Cards.Count == 0) return; d.Cards.RemoveAt(_card); _card = Math.Clamp(_card, 0, Math.Max(0, d.Cards.Count - 1)); }); });
+		Button up = Btn("▲", () => { if (CardLocked(_card)) return; Change(d => { if (_card <= 0) return; (d.Cards[_card - 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card - 1]); _card--; }); });
+		Button down = Btn("▼", () => { if (CardLocked(_card)) return; Change(d => { if (_card >= d.Cards.Count - 1) return; (d.Cards[_card + 1], d.Cards[_card]) = (d.Cards[_card], d.Cards[_card + 1]); _card++; }); });
 		StackPanel stripButtons = new StackPanel { Spacing = 4.0, Children = { addCard, dupCard, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { up, down } }, delCard } };
 		DockPanel left = new DockPanel { Width = 140.0 };
 		DockPanel.SetDock(stripButtons, Dock.Top);
@@ -498,6 +527,71 @@ public sealed class RallyDeckEditor : UserControl
 		catch (Exception ex) { Say("Could not export: " + ex.Message); }
 	}
 
+	// ───────────────────────── a card's right-click menu
+
+	private bool CardLocked(int index)
+	{
+		if (_deck == null || index < 0 || index >= _deck.Cards.Count || !_deck.Cards[index].Locked) return false;
+		Say($"Card {index + 1} is locked - right-click it ▸ Unlock first.");
+		return true;
+	}
+
+	/// <summary>Right-click a card in the list: lock, duplicate, add or insert cards and decks around it, move, delete.</summary>
+	private ContextMenu CardMenu(int at)
+	{
+		var items = new List<object>();
+		MenuItem Item(string header, Action act, bool enabled = true)
+		{
+			MenuItem m = new MenuItem { Header = header, IsEnabled = enabled };
+			m.Click += (object? _, RoutedEventArgs _) => act();
+			items.Add(m);
+			return m;
+		}
+		bool locked = _deck != null && at < _deck.Cards.Count && _deck.Cards[at].Locked;
+		int count = _deck?.Cards.Count ?? 0;
+		items.Add(new MenuItem { Header = $"Card {at + 1} of {count}" + (locked ? "  ·  locked" : ""), IsEnabled = false });
+		items.Add(new Separator());
+		Item(locked ? "Unlock" : "Lock", () => Change(d => { d.Cards[at].Locked = !d.Cards[at].Locked; _card = at; }));
+		Item("Duplicate", () => Change(d => { d.Cards.Insert(at + 1, d.Cards[at].Clone()); _card = at + 1; }), count < RallyDeckStore.MaxCards);
+		items.Add(new Separator());
+		Item("Add New Card Before", () => Change(d => { d.Cards.Insert(at, new RallyCard()); _card = at; }), count < RallyDeckStore.MaxCards);
+		Item("Add New Card After", () => Change(d => { d.Cards.Insert(at + 1, new RallyCard()); _card = at + 1; }), count < RallyDeckStore.MaxCards);
+		// Insert another deck's cards (copies) before or after this one.
+		MenuItem DeckMenu(string header, bool after)
+		{
+			MenuItem parent = new MenuItem { Header = header };
+			var decks = RallyDeckStore.List().Where(d => d.Id != _deck?.Id && d.Cards.Count > 0).ToList();
+			if (decks.Count == 0) parent.ItemsSource = new[] { new MenuItem { Header = "No other decks", IsEnabled = false } };
+			else parent.ItemsSource = decks.Select(other =>
+			{
+				MenuItem m = new MenuItem { Header = $"{other.Name}  ·  {other.Cards.Count} cards" };
+				m.Click += (object? _, RoutedEventArgs _) =>
+				{
+					Change(d =>
+					{
+						int room = RallyDeckStore.MaxCards - d.Cards.Count;
+						var copies = other.Cards.Take(Math.Max(0, room)).Select(c => c.Clone()).ToList();
+						int where = after ? at + 1 : at;
+						d.Cards.InsertRange(where, copies);
+						_card = where;
+					});
+					Say($"'{other.Name}' put in {(after ? "after" : "before")} card {at + 1}.");
+				};
+				return m;
+			}).ToList();
+			items.Add(parent);
+			return parent;
+		}
+		DeckMenu("Insert Deck Before", after: false);
+		DeckMenu("Insert Deck After", after: true);
+		items.Add(new Separator());
+		Item("Move to Start", () => Change(d => { RallyCard c = d.Cards[at]; d.Cards.RemoveAt(at); d.Cards.Insert(0, c); _card = 0; }), at > 0 && !locked);
+		Item("Move to End", () => Change(d => { RallyCard c = d.Cards[at]; d.Cards.RemoveAt(at); d.Cards.Add(c); _card = d.Cards.Count - 1; }), at < count - 1 && !locked);
+		items.Add(new Separator());
+		Item("Delete Card", () => Change(d => { d.Cards.RemoveAt(at); _card = Math.Clamp(at, 0, Math.Max(0, d.Cards.Count - 1)); }), !locked);
+		return new ContextMenu { ItemsSource = items };
+	}
+
 	// ───────────────────────── editing
 
 	private RallyCard? Current(RallyDeck? d) => d == null || d.Cards.Count == 0 ? null : d.Cards[Math.Clamp(_card, 0, d.Cards.Count - 1)];
@@ -568,6 +662,7 @@ public sealed class RallyDeckEditor : UserControl
 		RallyCard? card = Current(_deck);
 		if (card == null) return;
 		if (_locked) { Say(_lockText.Text ?? "Locked."); return; }
+		if (card.Locked) { Say($"Card {_card + 1} is locked - right-click it in the list ▸ Unlock to change it."); return; }
 		Commit();
 		switch (_tool)
 		{
@@ -794,9 +889,14 @@ public sealed class RallyDeckEditor : UserControl
 				Cursor = new Cursor(StandardCursorType.Hand),
 				Child = new Grid { Children = { thumb, new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = UiTheme.Text } } } }
 			};
-			ToolTip.SetTip(frame, "Click to edit · drag up or down to reorder");
+			ToolTip.SetTip(frame, "Click to edit · drag up or down to reorder · right-click for more");
+			frame.ContextMenu = CardMenu(at);
+			if (_deck.Cards[i].Locked)
+				((Grid)frame.Child!).Children.Add(new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = "🔒", FontSize = 11.0 } });
 			frame.PointerPressed += (object? _, PointerPressedEventArgs e) =>
 			{
+				// Right-click opens the card's menu; only the left button selects and drags.
+				if (!e.GetCurrentPoint(frame).Properties.IsLeftButtonPressed) return;
 				Commit();
 				_card = at;
 				_selected = null;
@@ -810,6 +910,7 @@ public sealed class RallyDeckEditor : UserControl
 			};
 			frame.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
 			{
+				if (e.InitialPressMouseButton != MouseButton.Left) return;
 				e.Pointer.Capture(null);
 				int from = _cardDragFrom;
 				_cardDragFrom = -1;
@@ -822,7 +923,12 @@ public sealed class RallyDeckEditor : UserControl
 					if (k == _strip.Children.Count - 1 && y > r.Bottom) to = k;
 					if (k == 0 && y < r.Top) to = 0;
 				}
-				if (from >= 0 && to != from && _deck != null && to < _deck.Cards.Count)
+				if (from >= 0 && to != from && _deck != null && to < _deck.Cards.Count && _deck.Cards[from].Locked)
+				{
+					Say($"Card {from + 1} is locked - unlock it (right-click) to move it.");
+					Redraw();
+				}
+				else if (from >= 0 && to != from && _deck != null && to < _deck.Cards.Count)
 				{
 					Change(d => { RallyCard moved = d.Cards[from]; d.Cards.RemoveAt(from); d.Cards.Insert(to, moved); _card = to; });
 					Say($"Card {from + 1} moved to {to + 1}.");

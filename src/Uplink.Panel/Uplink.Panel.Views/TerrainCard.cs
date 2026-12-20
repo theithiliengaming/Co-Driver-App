@@ -16,9 +16,9 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Maps ▸ 3D (Terrain): capture the ground by flying or driving over it (until Surveyor is ready) - peaks,
-/// valleys and canyons, edges and cliffs, the perimeter - and show it in the 3D view. Each capture is a terrain file of
-/// its own, so any course can show it and it can be uploaded later.
+/// Maps ▸ 3D (Terrain): map the ground by flying or driving over it (until Surveyor is ready), or by standing on it
+/// (Mark My Location), and show it as a mesh in the 3D view. Each capture is a terrain file of its own, so any course
+/// can show it and it can be uploaded later. Peaks and valleys are marks you make, not something it guesses (v1.4.2).
 /// </summary>
 public sealed class TerrainCard : Border
 {
@@ -30,14 +30,10 @@ public sealed class TerrainCard : Border
 	private readonly Action _redraw;
 	private readonly RadioButton _fly = new RadioButton { Content = "Fly (uses the game's height above the ground)", GroupName = "terrain-source", IsChecked = true };
 	private readonly RadioButton _drive = new RadioButton { Content = "Drive (your position is the ground)", GroupName = "terrain-source" };
-	private readonly CheckBox _peaks = new CheckBox { Content = "Peaks", IsChecked = true };
-	private readonly CheckBox _valleys = new CheckBox { Content = "Valleys & canyons", IsChecked = true };
-	private readonly CheckBox _edges = new CheckBox { Content = "Edges & cliffs", IsChecked = true };
-	private readonly CheckBox _perimeter = new CheckBox { Content = "Perimeter (fly or drive around it)", IsChecked = false };
-	private readonly NumericUpDown _prominence = new NumericUpDown { Minimum = 3, Maximum = 500, Increment = 5, Value = 15, FormatString = "0", Width = 110 };
-	private readonly NumericUpDown _reach = new NumericUpDown { Minimum = 50, Maximum = 5000, Increment = 50, Value = 300, FormatString = "0", Width = 110 };
-	private readonly NumericUpDown _edgeStep = new NumericUpDown { Minimum = 2, Maximum = 200, Increment = 1, Value = 6, FormatString = "0", Width = 110 };
-	private readonly NumericUpDown _spacing = new NumericUpDown { Minimum = 1, Maximum = 100, Increment = 1, Value = 5, FormatString = "0", Width = 110 };
+	private readonly NumericUpDown _spacing = new NumericUpDown { Minimum = 1, Maximum = 100, Increment = 1, Value = 5, FormatString = "0", Width = 72, ShowButtonSpinner = false, AllowSpin = false };
+	private readonly TextBox _markName = new TextBox { Watermark = "name (optional)", Width = 170 };
+	private readonly ComboBox _markKind = new ComboBox { Width = 110, ItemsSource = TerrainMarkKinds.All.Select(TerrainMarkKinds.Label).ToList(), SelectedIndex = 0 };
+	private readonly StackPanel _marks = new StackPanel { Spacing = 4 };
 	private readonly TextBox _name = new TextBox { Watermark = "name, e.g. Daymar north ridge" };
 	private readonly Button _record = new Button { Content = "● Record" };
 	private readonly TextBlock _live = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Muted };
@@ -71,6 +67,11 @@ public sealed class TerrainCard : Border
 		_tick.Tick += (object? _, EventArgs _) => Sample();
 		_mapTick.Tick += (object? _, EventArgs _) => ShowMap();
 		TerrainStore.Changed += () => Dispatcher.UIThread.Post(FillSaved);
+		TerrainMarks.Changed += () => Dispatcher.UIThread.Post(FillMarks);
+		Button mark = new Button { Content = "◎ Mark My Location" };
+		mark.Classes.Add("accent");
+		ToolTip.SetTip(mark, "Stand (or park) on the ground and press this: the ground map takes this spot as exact and settles it, and a mark is shown in 3D. Mark the top of a peak or the bottom of a valley this way too.");
+		mark.Click += (object? _, RoutedEventArgs _) => MarkHere();
 
 		CornerRadius = new CornerRadius(RouteBarLook.Radius);
 		Background = RouteBarLook.Panel().Background;
@@ -80,54 +81,70 @@ public sealed class TerrainCard : Border
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "TERRAIN", Classes = { "section" } },
-				Note("Capture the ground until Surveyor is ready: pick what to look for, press Record, fly or drive over it, then Stop. It shows in the 3D view and saves as a terrain file of its own."),
-				_fly,
-				_drive,
-				Note("Flying needs game telemetry on (Telemetry tab ▸ Connection) and works up to 3 km above the ground; flown terrain stays on this PC. Driven terrain comes from your own position and can be shared."),
-				new TextBlock { Text = "LOOK FOR", FontSize = 11, Foreground = Muted },
-				new WrapPanel { Children = { Gap(_peaks), Gap(_valleys), Gap(_edges), Gap(_perimeter) } },
-				new Expander
-				{
-					Header = "Sensitivity",
-					Content = new StackPanel
-					{
-						Spacing = 6,
-						Children =
-						{
-							Row("Peak / valley size (m)", _prominence, "How far a peak must rise above, or a valley sink below, the ground on both sides"),
-							Row("Compared over (m)", _reach, "How far to each side a peak or valley is compared with: bigger finds broad hills and wide valleys, smaller finds tight bumps and gullies"),
-							Row("Edge step (m)", _edgeStep, "The smallest sudden step in the ground that counts as an edge or cliff"),
-							Row("A point every (m)", _spacing, "Keep a ground point at most this often along your path")
-						}
-					}
-				},
-				_name,
-				new WrapPanel { Children = { Gap(_record), Gap(discard), Gap(import) } },
-				_live,
-				new TextBlock { Text = "SAVED TERRAIN", FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 6, 0, 0) },
-				_saved,
-				GroundMapSection()
+				Fold.Section("terrain.mark", "MARK MY LOCATION", true, false,
+					Note("Stand on the ground (or park on it) and mark where you are: that spot of the ground map is taken as exact and the mesh is rebuilt around it. Mark a peak's top or a valley's floor the same way."),
+					new WrapPanel { Children = { Gap(mark), Gap(_markKind), Gap(_markName) } },
+					_marks),
+				Fold.Section("terrain.capture", "TERRAIN CAPTURE", true, false,
+					Note("Map the ground until Surveyor is ready: press Record, fly or drive over the area, then Stop. Its points build the mesh in the 3D view, and it saves as a terrain file of its own."),
+					_fly,
+					_drive,
+					Note("Flying needs game telemetry on (Telemetry tab ▸ Connection) and works up to 3 km above the ground; flown terrain stays on this PC. Driven terrain comes from your own position and can be shared."),
+					Row("A point every (m)", _spacing, "Keep a ground point at most this often along your path"),
+					_name,
+					new WrapPanel { Children = { Gap(_record), Gap(discard), Gap(import) } },
+					_live),
+				Fold.Section("terrain.saved", "SAVED TERRAIN", true, true, _saved),
+				Fold.Card("terrain.ground", GroundMapSection())
 			}
 		};
 		// Recording carries on while you look at another tab.
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillSaved(); FillBodies(); ShowMap(); _mapTick.Start(); };
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillSaved(); FillMarks(); FillBodies(); ShowMap(); _mapTick.Start(); };
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _mapTick.Stop();
 	}
 
 	// ───────────────────────── recording
 
+	// Ground points only: peaks and valleys are marked by hand, and edges are gone (v1.4.2).
 	private TerrainCaptureOptions Options() => new()
 	{
-		Peaks = _peaks.IsChecked == true,
-		Valleys = _valleys.IsChecked == true,
-		Edges = _edges.IsChecked == true,
-		Perimeter = _perimeter.IsChecked == true,
-		ProminenceM = (double)(_prominence.Value ?? 15),
-		ReachM = (double)(_reach.Value ?? 300),
-		EdgeStepM = (double)(_edgeStep.Value ?? 6),
+		Peaks = false,
+		Valleys = false,
+		Edges = false,
+		Perimeter = false,
 		SpacingM = (double)(_spacing.Value ?? 5)
 	};
+
+	// ───────────────────────── marks
+
+	private void MarkHere()
+	{
+		if (_shell.Nav.HereContainer is not string body || _shell.Nav.HereLocal is not { } here)
+		{
+			Say("Co-Driver doesn't know where you are yet - stand on the moon or planet with r_DisplayInfo showing, then mark.", bad: true);
+			return;
+		}
+		var telemetry = _shell.Telemetry.Fresh(DateTime.UtcNow);
+		bool inVehicle = telemetry?.Vehicle != null;
+		string kind = TerrainMarkKinds.All[Math.Max(0, _markKind.SelectedIndex)];
+		Say(_shell.Ground.Mark(here, body, inVehicle, (_markName.Text ?? "").Trim(), kind));
+		_markName.Text = "";
+		ShowMap();
+		_redraw();
+	}
+
+	private void FillMarks()
+	{
+		_marks.Children.Clear();
+		foreach (TerrainMark m in TerrainMarks.All.OrderByDescending(m => m.MarkedUtc).Take(12))
+		{
+			string id = m.Id;
+			Button remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 1) };
+			remove.Click += (object? _, RoutedEventArgs _) => { TerrainMarks.Remove(id); _redraw(); };
+			string label = (m.Name.Length > 0 ? m.Name + " · " : "") + TerrainMarkKinds.Label(m.Kind) + " on " + m.Body + " · " + m.MarkedUtc.ToLocalTime().ToString("d MMM HH:mm");
+			_marks.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { remove, new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } } });
+		}
+	}
 
 	private void Start()
 	{
@@ -160,7 +177,7 @@ public sealed class TerrainCard : Border
 			Recording = _recorder.ToLayer(LayerName());
 			_redraw();
 			string skipped = _recorder.Skipped is string why && why != "too close to the last point" ? " · not recording: " + why : "";
-			Say($"Recording on {_recorder.Container} · {_recorder.Count} points · {RouteFormat.ShortDistance(_recorder.LengthM / 1000)} · {Found(Recording)}{skipped}", bad: skipped.Length > 0);
+			Say($"Recording on {_recorder.Container} · {_recorder.Count} points · {RouteFormat.ShortDistance(_recorder.LengthM / 1000)}{skipped}", bad: skipped.Length > 0);
 		}
 	}
 
@@ -179,7 +196,7 @@ public sealed class TerrainCard : Border
 		TerrainLayer layer = rec.ToLayer(LayerName());
 		var (path, problem) = TerrainStore.Save(layer);
 		if (path != null) _shell.Ground.AddCapture(layer);
-		Say(path == null ? "Couldn't save: " + problem : $"Saved '{layer.Name}' - {layer.Samples.Count} points · {Found(layer)} - and added to {layer.Container}'s ground map.", bad: path == null);
+		Say(path == null ? "Couldn't save: " + problem : $"Saved '{layer.Name}' - {layer.Samples.Count} points - and added to {layer.Container}'s ground map.", bad: path == null);
 	}
 
 	private string LayerName()
@@ -188,16 +205,6 @@ public sealed class TerrainCard : Border
 		return n.Length > 0 ? n : $"{_recorder?.Container ?? "Terrain"} {DateTime.Now:yyyy-MM-dd HH.mm}";
 	}
 
-	private static string Found(TerrainLayer l)
-	{
-		int Count(string k) => l.Features.Count(f => f.Kind == k);
-		var parts = new List<string>();
-		if (Count(TerrainFeatureKinds.Peak) is int p and > 0) parts.Add(p + (p == 1 ? " peak" : " peaks"));
-		if (Count(TerrainFeatureKinds.Valley) is int v and > 0) parts.Add(v + (v == 1 ? " valley" : " valleys"));
-		if (Count(TerrainFeatureKinds.Edge) is int e and > 0) parts.Add(e + (e == 1 ? " edge" : " edges"));
-		if (l.Features.FirstOrDefault(f => f.Kind == TerrainFeatureKinds.Perimeter) is { } per) parts.Add((per.Closed ? "closed perimeter " : "perimeter ") + RouteFormat.ShortDistance(per.LengthM / 1000));
-		return parts.Count == 0 ? "nothing found yet" : string.Join(", ", parts);
-	}
 
 	// ───────────────────────── saved layers
 
@@ -238,7 +245,7 @@ public sealed class TerrainCard : Border
 					Children =
 					{
 						new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { show, new TextBlock { Text = layer.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 250 } } },
-						Note($"{layer.Container} · {where} · {layer.Samples.Count} points · {Found(layer)}"),
+						Note($"{layer.Container} · {where} · {layer.Samples.Count} points"),
 						new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { export, delete } }
 					}
 				}
@@ -472,9 +479,10 @@ public sealed class TerrainCard : Border
 
 	private static Control Gap(Control c) { c.Margin = new Thickness(0, 0, 10, 4); return c; }
 
+	/// <summary>The box first, at the left, then what it is (v1.4.2: settings line up on the left).</summary>
 	private static Control Row(string label, Control input, string tip)
 	{
-		var r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = label, Width = 150, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 }, input } };
+		var r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { input, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 } } };
 		ToolTip.SetTip(r, tip);
 		return r;
 	}
