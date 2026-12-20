@@ -260,7 +260,7 @@ public sealed record RallyCardsSettings
 	/// <summary>Which corner: "bottomleft" (default), "bottomright", "topleft", "topright".</summary>
 	public string NextPreviewCorner { get; init; } = "bottomleft";
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "rally-cards.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "rally-cards.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	public static RallyCardsSettings Current { get; private set; } = Load();

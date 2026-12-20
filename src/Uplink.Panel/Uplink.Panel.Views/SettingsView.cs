@@ -203,7 +203,7 @@ public class SettingsView : UserControl
 			}
 			try
 			{
-				var done = UplinkCarryOver.Copy(folder, AppContext.BaseDirectory);
+				var done = UplinkCarryOver.Copy(folder, Uplink.Contracts.UserData.Folder);
 				carried.Text = (done.Count == 0) ? "Nothing new to bring over - this folder already has it all." : ("Brought over: " + string.Join(", ", done) + ". Restart Co-Driver to use them.");
 				restart.IsVisible = done.Count > 0;
 			}

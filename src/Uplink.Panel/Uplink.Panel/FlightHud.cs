@@ -28,7 +28,7 @@ public sealed record FlightHudSettings
 	public const double BaseWidth = 380.0;
 	public const double BaseHeight = 132.0;
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "flight-hud.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "flight-hud.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	/// <summary>True when the settings file existed at startup (so Co-Pilot's first-time defaults aren't applied twice).</summary>
@@ -66,7 +66,7 @@ public sealed record FlightHudSettings
 /// <summary>Your best flight practice run on each course (by course name), in flight-bests.json beside the app.</summary>
 public static class FlightBests
 {
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "flight-bests.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "flight-bests.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 	private static Dictionary<string, FlightBest>? _all;
 

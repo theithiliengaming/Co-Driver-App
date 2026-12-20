@@ -36,7 +36,7 @@ public sealed class RouteStore
 
 	public RouteStore(string? folder = null)
 	{
-		Folder = folder ?? Path.Combine(AppContext.BaseDirectory, "routes");
+		Folder = folder ?? Path.Combine(Uplink.Contracts.UserData.Folder, "routes");
 	}
 
 	public string Folder { get; }

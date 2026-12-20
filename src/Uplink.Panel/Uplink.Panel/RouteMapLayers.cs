@@ -65,7 +65,7 @@ public sealed record RouteMapSettings
 	/// <summary>Reference marks on the game beside the route: the Route Map's other layers when navigating from it, else Compare with.</summary>
 	public string EffectiveCompare => FromRouteMap ? CompareSource.RouteMap : OverlayCompare;
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "route-map.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "route-map.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	public static RouteMapSettings Current { get; private set; } = Load();

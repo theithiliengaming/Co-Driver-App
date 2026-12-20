@@ -16,7 +16,7 @@ namespace Uplink.Panel;
 /// </summary>
 public static class ExampleContent
 {
-	private static string Marker => Path.Combine(AppContext.BaseDirectory, "examples-installed.txt");
+	private static string Marker => Path.Combine(Uplink.Contracts.UserData.Folder, "examples-installed.txt");
 
 	public const string Container = "OOC_Stanton_2b_Daymar";
 	/// <summary>Shubin Mining Facility SCD-1, from the shipped Daymar track.</summary>

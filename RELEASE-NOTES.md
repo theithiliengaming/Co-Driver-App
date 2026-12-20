@@ -9,7 +9,20 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.4.1
 
-Updating that always finishes, and a way to reinstall.
+Your settings and logins survive any update or reinstall, updating always finishes, and a way to reinstall.
+
+### Your own Co-Driver folder
+- **Settings, logins and your files now live in a folder of your own Windows user** -
+  `%LOCALAPPDATA%\Interstellar\Co-Driver` - not the folder the program is in. Updating, reinstalling, or downloading
+  Co-Driver again into any folder finds the same server login, coordinator key, telemetry passphrase, settings, routes,
+  runs, decks, flight courses and terrain. No more logging in again after a new download.
+- **The first start of v1.4.1 brings them over** from beside the program (a message says what); the originals are left
+  where they were. After that, a new install never overwrites them.
+- **Settings ▸ My files ▸ Your Co-Driver folder:** where it is, Open, and **Bring in from another Co-Driver folder…** -
+  pick an older install's folder and its settings, login, telemetry passphrase and key replace the ones here, and its
+  routes, runs, decks, courses and terrain are added. Restart Co-Driver to use them.
+- Each kind of file can still be moved somewhere else (a synced or backed-up folder) under Settings ▸ My files.
+- Want it all beside the program instead (a USB stick)? Put an empty file named `portable.txt` next to Co-Driver.exe.
 
 ### Fixed
 - **Update now replaces every file.** Before, a Co-Driver window left running from an earlier session could hold the
@@ -27,6 +40,8 @@ Updating that always finishes, and a way to reinstall.
   Your settings, logins, telemetry passphrase, routes, runs, courses and terrain are kept.
 
 ### Updating
+- **Two Co-Driver folders (an old one with your login, a new download without)?** Update or install v1.4.1 in either,
+  then Settings ▸ My files ▸ **Bring in from another Co-Driver folder…** and pick the other one.
 - **If your Co-Driver says v1.4 but still looks like v1.1.4:** its program files were never replaced, and that copy
   can't repair itself (Reinstall needs v1.4.1's own program). Close Co-Driver, end any Co-Driver left in Task Manager,
   download Co-Driver from your server's page and unzip it **over the same folder**, replacing the files - your

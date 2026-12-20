@@ -21,7 +21,7 @@ public sealed record GroundMapSettings
 	/// <summary>Append every mapped point to a live .xyz file (terrain/live/&lt;body&gt;.xyz) for Rhino/Grasshopper and other pipelines.</summary>
 	public bool LiveFile { get; init; }
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "ground-map.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "ground-map.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 	public static GroundMapSettings Current { get; private set; } = Load();
 	public static event Action? Changed;

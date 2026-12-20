@@ -1121,13 +1121,14 @@ public sealed class AppShell : UserControl
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
 		p.Children.Add(new TextBlock { Text = "MY FILES", Classes = { "section" } });
-		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Each starts in a folder beside the app (kept by updates). Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Everything starts in your Co-Driver folder, which belongs to your Windows user - not the folder the program is in - so updating, reinstalling or downloading Co-Driver again keeps your login, telemetry, settings and files. Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(HomeFolderCard());
 		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 
 		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart, bool withSubfolders = false)
 		{
 			TextBlock path = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
-			void ShowPath() => path.Text = now() + (now() == fallback ? "  (beside the app)" : "");
+			void ShowPath() => path.Text = now() + (now() == fallback ? "  (in your Co-Driver folder)" : "");
 			ShowPath();
 			async void Pick()
 			{
@@ -1149,7 +1150,7 @@ public sealed class AppShell : UserControl
 			}
 			Button changeButton = new Button { Content = "Change…" };
 			changeButton.Click += (object? _, RoutedEventArgs _) => Pick();
-			Button reset = new Button { Content = "Beside the app" };
+			Button reset = new Button { Content = "Back to my Co-Driver folder" };
 			reset.Click += (object? _, RoutedEventArgs _) => Use(null);
 			Button open = new Button { Content = "Open" };
 			open.Click += (object? _, RoutedEventArgs _) =>
@@ -1185,6 +1186,52 @@ public sealed class AppShell : UserControl
 		p.Children.Add(status);
 		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		return new ScrollViewer { Content = p, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+	}
+
+	/// <summary>
+	/// Settings ▸ My files: the racer's Co-Driver folder (v1.4.1) - where it is, open it, and bring in the settings,
+	/// login and files of another Co-Driver folder (an older install).
+	/// </summary>
+	private Control HomeFolderCard()
+	{
+		TextBlock said = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+		Button open = new Button { Content = "Open" };
+		open.Click += (object? _, RoutedEventArgs _) =>
+		{
+			try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = Uplink.Contracts.UserData.Folder, UseShellExecute = true }); }
+			catch (Exception ex) { said.IsVisible = true; said.Text = "Couldn't open it: " + ex.Message; }
+		};
+		Button bring = new Button { Content = "Bring in from another Co-Driver folder…" };
+		ToolTip.SetTip(bring, "Pick the folder of an older Co-Driver install: its settings, login, telemetry passphrase and coordinator key replace the ones here, and its routes, runs, decks, courses and terrain are added. Its files are left as they are.");
+		bring.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+			var picked = await storage.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Your older Co-Driver folder (with Co-Driver.exe in it)", AllowMultiple = false });
+			if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } from) return;
+			said.IsVisible = true;
+			if (!Uplink.Contracts.UserData.HasSettings(from)) { said.Text = "That folder has no Co-Driver settings (panel-settings.json) - pick the folder with Co-Driver.exe in it."; said.Foreground = Bad; return; }
+			try
+			{
+				var done = Uplink.Contracts.UserData.Copy(from, Uplink.Contracts.UserData.Folder, replaceSettings: true);
+				said.Foreground = Muted;
+				said.Text = done.Count == 0 ? "Nothing to bring in from there." : "Brought in: " + string.Join(", ", done) + ". Close Co-Driver and start it again to use them.";
+			}
+			catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { said.Text = "Couldn't copy: " + ex.Message; said.Foreground = Bad; }
+		};
+		Border card = RouteBarLook.Panel();
+		card.Child = new StackPanel
+		{
+			Spacing = 6.0,
+			Children =
+			{
+				new TextBlock { Text = "Your Co-Driver folder", FontWeight = FontWeight.SemiBold },
+				new TextBlock { Text = "Settings, your server login and coordinator key (encrypted for your Windows user), the telemetry passphrase, and everything below unless you move it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = Uplink.Contracts.UserData.Folder, Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { open, bring } },
+				said
+			}
+		};
+		return card;
 	}
 
 	/// <summary>Settings ▸ Routes: how new points are made while building a route.</summary>

@@ -16,7 +16,7 @@ namespace Uplink.Panel;
 /// </summary>
 public static class MyMapsMove
 {
-	private static string Marker => Path.Combine(AppContext.BaseDirectory, "my-maps-moved.json");
+	private static string Marker => Path.Combine(Uplink.Contracts.UserData.Folder, "my-maps-moved.json");
 
 	private static HashSet<Guid>? _moved;
 

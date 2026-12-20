@@ -1463,6 +1463,33 @@ Console.WriteLine("== updating Co-Driver from the server");
 	Check(new[] { "game-telemetry.json", "storage-folders.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"""D:\Star Citizen\Co-Driver\flight-courses"""), "newer settings files and folders (telemetry, flight courses, terrain) are never overwritten either");
 }
 
+Console.WriteLine("== the racer's own Co-Driver folder (v1.4.1)");
+{
+	string udRoot = Path.Combine(Path.GetTempPath(), "cd-userdata-" + Guid.NewGuid().ToString("N"));
+	string appDir = Path.Combine(udRoot, "Co-Driver"), homeDir = Path.Combine(udRoot, "home");
+	Directory.CreateDirectory(Path.Combine(appDir, "routes"));
+	File.WriteAllText(Path.Combine(appDir, "panel-settings.json"), "{\"login\":\"old\"}");
+	File.WriteAllText(Path.Combine(appDir, "game-telemetry.json"), "{}");
+	File.WriteAllText(Path.Combine(appDir, "race-control.key"), "k");
+	File.WriteAllText(Path.Combine(appDir, "routes", "loop.json"), "{}");
+	File.WriteAllText(Path.Combine(appDir, "Co-Driver.dll"), "program");
+	string? note = Uplink.Contracts.UserData.MoveIn(appDir, homeDir);
+	Check(note != null && File.Exists(Path.Combine(homeDir, "panel-settings.json")) && File.Exists(Path.Combine(homeDir, "game-telemetry.json")) && File.Exists(Path.Combine(homeDir, "race-control.key")) && File.Exists(Path.Combine(homeDir, "routes", "loop.json")),
+		"the first start copies settings, login, telemetry passphrase, key and routes from beside the program");
+	Check(!File.Exists(Path.Combine(homeDir, "Co-Driver.dll")) && File.Exists(Path.Combine(appDir, "panel-settings.json")), "program files stay where they are, and the originals are left");
+	File.WriteAllText(Path.Combine(homeDir, "panel-settings.json"), "{\"login\":\"mine\"}");
+	Check(Uplink.Contracts.UserData.MoveIn(appDir, homeDir) == null && File.ReadAllText(Path.Combine(homeDir, "panel-settings.json")).Contains("mine"), "it happens once: a later start (or a fresh install elsewhere) never overwrites the racer's folder");
+	string other = Path.Combine(udRoot, "Co-Driver-old");
+	Directory.CreateDirectory(Path.Combine(other, "routes"));
+	File.WriteAllText(Path.Combine(other, "panel-settings.json"), "{\"login\":\"older\"}");
+	File.WriteAllText(Path.Combine(other, "routes", "loop.json"), "older");
+	File.WriteAllText(Path.Combine(other, "routes", "stage.json"), "{}");
+	var brought = Uplink.Contracts.UserData.Copy(other, homeDir, replaceSettings: true);
+	Check(File.ReadAllText(Path.Combine(homeDir, "panel-settings.json")).Contains("older") && File.ReadAllText(Path.Combine(homeDir, "routes", "loop.json")) == "{}" && File.Exists(Path.Combine(homeDir, "routes", "stage.json")),
+		"Bring in from another folder: its settings and login replace these; its routes are added, none here replaced");
+	try { Directory.Delete(udRoot, true); } catch (IOException) { }
+}
+
 Console.WriteLine("== tracks and routes, both ways");
 {
 	var tPlaces = new[] { new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 126.0, -149.0, 221.0 }), new Uplink.Contracts.MapEditing.Place("Rocks", new[] { 127.5, -150.0, 222.0 }), new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 128.0, -151.0, 223.0 }) };

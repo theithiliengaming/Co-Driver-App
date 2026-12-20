@@ -16,16 +16,16 @@ public sealed record StorageFolders
 	public string? Flight { get; init; }
 	public string? Terrain { get; init; }
 
-	public static string DefaultRoutes => Path.Combine(AppContext.BaseDirectory, "routes");
-	public static string DefaultDecks => Path.Combine(AppContext.BaseDirectory, "rally-decks");
-	public static string DefaultFlight => Path.Combine(AppContext.BaseDirectory, "flight-courses");
+	public static string DefaultRoutes => Path.Combine(Uplink.Contracts.UserData.Folder, "routes");
+	public static string DefaultDecks => Path.Combine(Uplink.Contracts.UserData.Folder, "rally-decks");
+	public static string DefaultFlight => Path.Combine(Uplink.Contracts.UserData.Folder, "flight-courses");
 	public static string FlightFolder => Usable(Current.Flight) ?? DefaultFlight;
-	public static string DefaultTerrain => Path.Combine(AppContext.BaseDirectory, "terrain");
+	public static string DefaultTerrain => Path.Combine(Uplink.Contracts.UserData.Folder, "terrain");
 	/// <summary>Terrain captures (Maps ▸ 3D & terrain), one .terrain.json per layer.</summary>
 	public static string TerrainFolder => Usable(Current.Terrain) ?? DefaultTerrain;
-	public static string DefaultRuns => Path.Combine(AppContext.BaseDirectory, "runs", "ghosts");
+	public static string DefaultRuns => Path.Combine(Uplink.Contracts.UserData.Folder, "runs", "ghosts");
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "storage-folders.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "storage-folders.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	public static StorageFolders Current { get; private set; } = Load();

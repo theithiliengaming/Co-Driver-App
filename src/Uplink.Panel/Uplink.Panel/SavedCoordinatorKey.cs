@@ -10,7 +10,7 @@ namespace Uplink.Panel;
 /// </summary>
 public static class SavedCoordinatorKey
 {
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "race-control.key");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "race-control.key");
 
 	private static string[] Lines()
 	{

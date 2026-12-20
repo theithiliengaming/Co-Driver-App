@@ -13,7 +13,7 @@ public static class AppFlavour
 	public const string Driver = "driver";
 	public const string Pilot = "pilot";
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "app-flavour.txt");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "app-flavour.txt");
 
 	public static string Current { get; private set; } = Load();
 	public static bool IsPilot => Current == Pilot;

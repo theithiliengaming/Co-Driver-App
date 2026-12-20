@@ -353,7 +353,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private PanelMode _modeApplied;
 
-	private readonly MapLibrary _library = new MapLibrary(Path.Combine(AppContext.BaseDirectory, "maps"), AppContext.BaseDirectory);
+	private readonly MapLibrary _library = new MapLibrary(Path.Combine(AppContext.BaseDirectory, "maps"), Uplink.Contracts.UserData.Folder);
 
 	private readonly MapSync _mapSync;
 
@@ -1513,6 +1513,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			_session.Messages.Add(MessageLevel.Info, what);
 		});
 		if (_movedMapsNote != null) _session.Messages.Add(MessageLevel.Info, _movedMapsNote);
+		if (Program.MovedNote is { } moved) _session.Messages.Add(MessageLevel.Info, moved);
 		if (AppUpdate.LastFailure() is { } updateFailed) _session.Messages.Add(MessageLevel.Warning, "The last update didn't finish - Settings ▸ Updates ▸ Check for updates, then Reinstall this version. " + updateFailed);
 		_mapSync = new MapSync(_library, Core.FetchMapAsync);
 		_mapSync.Report += (string what) =>
