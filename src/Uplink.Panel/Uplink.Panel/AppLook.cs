@@ -107,7 +107,7 @@ public sealed record AppLook
 			"Build a flight course in 3D: place sphere and plane gates where you are, set the order, laps and height limits.",
 			"Fly it with the Flight HUD and heading tape (turned on for you), and telemetry panels for speed, altitude and G.",
 			"Practise the course first, then race it in a party or an Interstellar flight event.",
-			"Routes opens on Flight courses; the words say course, fly and ship instead of route, drive and vehicle."
+			"Routes opens on Flight Course; the words say course, fly and ship instead of route, drive and vehicle."
 		},
 		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol" },
 		FirstTab = new Dictionary<string, string> { ["routes"] = "flight" },

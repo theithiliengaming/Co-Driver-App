@@ -217,7 +217,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// </summary>
 	public GameTelemetryHub Telemetry { get; } = new GameTelemetryHub();
 
-	/// <summary>The ground maps (Maps ▸ 3D & terrain): your driven ground, per moon or planet, on this PC.</summary>
+	/// <summary>The ground maps (Maps ▸ 3D (Terrain)): your driven ground, per moon or planet, on this PC.</summary>
 	public GroundMap Ground { get; } = new GroundMap();
 	private DispatcherTimer? _groundTick;
 

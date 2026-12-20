@@ -20,7 +20,7 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Routes ▸ Flight courses (and, with groundOnly, Maps ▸ 3D &amp; terrain): build a 3D course for ship races and see it in 3D. Sphere and plane gates, the order they're
+/// Routes ▸ Flight Course (and, with groundOnly, Maps ▸ 3D (Terrain)): build a 3D course for ship races and see it in 3D. Sphere and plane gates, the order they're
 /// passed (a gate may come up more than once), a lap block, and ceiling / floor limits (level disks at a point's
 /// height). Check a saved run against it: passes, lap times and breaches. Everything saves as you go.
 /// </summary>
@@ -44,10 +44,10 @@ public sealed class FlightCourseView : UserControl
 	private FlightProgress? _check;
 	internal string? Selected;
 
-	/// <summary>True on Maps ▸ 3D &amp; terrain: the ground on its own, with the terrain tools and no course.</summary>
+	/// <summary>True on Maps ▸ 3D (Terrain): the ground on its own, with the terrain tools and no course.</summary>
 	private readonly bool _groundOnly;
 
-	/// <param name="groundOnly">Maps ▸ 3D &amp; terrain (the ground and terrain tools) rather than Routes ▸ Flight courses.</param>
+	/// <param name="groundOnly">Maps ▸ 3D (Terrain) (the ground and terrain tools) rather than Routes ▸ Flight Course.</param>
 	public FlightCourseView(ShellViewModel shell, bool groundOnly = false)
 	{
 		_shell = shell;
@@ -105,9 +105,9 @@ public sealed class FlightCourseView : UserControl
 			Note("Maps are the ground itself: your terrain captures and ground maps, drawn as a mesh with contour lines. Routes and flight courses are drawn on top of them. Everything here stays on your PC.")
 		} };
 		Border underCourse = RouteBarLook.Panel();
-		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D & terrain) is drawn under the course.");
+		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 10, Children = { groundCard, _terrain } }
+			? new StackPanel { Spacing = 10, Children = { groundCard, MeshCard(), _terrain } }
 			: new StackPanel { Spacing = 10, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -151,6 +151,66 @@ public sealed class FlightCourseView : UserControl
 	}
 
 	private (string Key, GroundSurface? Surface)? _surface;
+	private int _rebuilds;
+	private readonly TextBlock _meshStatus = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+
+	/// <summary>How many times taller heights are drawn (Maps ▸ 3D (Terrain) only; a course is always true to scale).</summary>
+	internal double HeightScale => _groundOnly ? Math.Clamp(GroundMapSettings.Current.HeightScale, 1, 20) : 1;
+
+	/// <summary>Maps ▸ 3D (Terrain) ▸ 3D MESH: build the mesh and topo lines from the recorded points, and how.</summary>
+	private Control MeshCard()
+	{
+		ComboBox Pick(string tip, (string Label, double Value)[] options, double now, Func<GroundMapSettings, double, GroundMapSettings> set)
+		{
+			ComboBox box = new ComboBox { MinWidth = 120 };
+			foreach (var (label, value) in options) box.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+			box.SelectedIndex = Math.Max(0, Array.FindIndex(options, o => Math.Abs(o.Value - now) < 1e-9));
+			ToolTip.SetTip(box, tip);
+			box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+			{
+				if ((box.SelectedItem as ComboBoxItem)?.Tag is double v) { GroundMapSettings.Set(set(GroundMapSettings.Current, v)); _surface = null; _view.InvalidateVisual(); }
+			};
+			return box;
+		}
+		GroundMapSettings m = GroundMapSettings.Current;
+		Control detail = Pick("How far apart the mesh's points are. Automatic follows how much ground you've recorded.",
+			new[] { ("Automatic", 0.0), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("25 m", 25.0), ("50 m", 50.0) }, m.MeshStepM, (s, v) => s with { MeshStepM = v });
+		Control fill = Pick("Join the recorded points into one surface across gaps up to this wide. Only between recorded ground - never past its edge.",
+			new[] { ("Only at points", 0.0), ("50 m", 50.0), ("150 m", 150.0), ("300 m", 300.0), ("1 km", 1000.0) }, m.FillM, (s, v) => s with { FillM = v });
+		Control topo = Pick("Height between topo lines. Automatic gives about ten across the ground's height range.",
+			new[] { ("Automatic", 0.0), ("1 m", 1.0), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("25 m", 25.0) }, m.ContourM, (s, v) => s with { ContourM = v });
+		Control tall = Pick("Draw heights taller so gentle ground shows its shape. Only the view - files and exports stay true to scale.",
+			new[] { ("× 1 (true)", 1.0), ("× 2", 2.0), ("× 3", 3.0), ("× 5", 5.0), ("× 10", 10.0) }, m.HeightScale, (s, v) => s with { HeightScale = v });
+		CheckBox captures = new CheckBox { Content = "Use the terrain captures shown", IsChecked = m.MeshFromCaptures };
+		captures.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { MeshFromCaptures = captures.IsChecked == true }); _surface = null; _view.InvalidateVisual(); };
+		Button build = new Button { Content = "Build 3D mesh" };
+		build.Classes.Add("accent");
+		ToolTip.SetTip(build, "Build the mesh and topo lines again from every recorded point now");
+		build.Click += (object? _, RoutedEventArgs _) => { _rebuilds++; _surface = null; _view.InvalidateVisual(); };
+		Grid Row(string label, Control c)
+		{
+			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("130,*"), Margin = new Thickness(0, 1) };
+			g.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+			Grid.SetColumn(c, 1);
+			c.HorizontalAlignment = HorizontalAlignment.Left;
+			g.Children.Add(c);
+			return g;
+		}
+		Border card = RouteBarLook.Panel();
+		card.Child = new StackPanel { Spacing = 6, Children =
+		{
+			new TextBlock { Text = "3D MESH", Classes = { "section" } },
+			Note("Your recorded points - the ground map and terrain captures - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
+			captures,
+			Row("Mesh detail", detail),
+			Row("Fill between points", fill),
+			Row("Topo lines every", topo),
+			Row("Height", tall),
+			build,
+			_meshStatus
+		} };
+		return card;
+	}
 
 	/// <summary>
 	/// The ground as the viewer shows it: the ground map (plus a capture in progress) as a mesh and topo lines, built
@@ -158,15 +218,24 @@ public sealed class FlightCourseView : UserControl
 	/// </summary>
 	internal GroundSurface? Surface((Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 	{
-		if (!GroundMapSettings.Current.ShowIn3D || ViewBody() is not string body) return null;
+		GroundMapSettings m = GroundMapSettings.Current;
+		if (ViewBody() is not string body) return null;
 		GroundGrid grid = _shell.Ground.Grid(body);
 		TerrainLayer? rec = _terrain.Recording;
-		string key = $"{body}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
+		// The mesh is built from the recorded points: the ground map, the capture in progress, and (when chosen) the saved
+		// captures shown in 3D. Filling between points turns a few driven or flown lines into one surface.
+		IReadOnlyList<TerrainLayer> shown = m.MeshFromCaptures ? TerrainShown().Where(l => l != rec).ToList() : Array.Empty<TerrainLayer>();
+		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{_rebuilds}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
 		if (_surface is { } cached && cached.Key == key) return cached.Surface;
-		IEnumerable<Vec3> pts = grid.Cells.Values.Select(c => c.Mean);
+		IEnumerable<Vec3> pts = m.ShowIn3D ? grid.Cells.Values.Select(c => c.Mean) : Enumerable.Empty<Vec3>();
 		if (rec != null && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) pts = pts.Concat(rec.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
-		GroundSurface? surface = GroundSurface.Build(pts, f.Origin, f.East, f.North, f.Up, 15000, grid.CellM);
+		foreach (TerrainLayer l in shown) pts = pts.Concat(l.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
+		GroundSurface? surface = GroundSurface.Build(pts, f.Origin, f.East, f.North, f.Up, 15000, m.MeshStepM > 0 ? Math.Min(m.MeshStepM, grid.CellM) : grid.CellM,
+			stepM: m.MeshStepM, fillM: m.FillM, contourM: m.ContourM);
 		_surface = (key, surface);
+		string note = surface == null ? "No mesh yet: record some ground (drive with Map the ground as I drive on, or capture terrain) on this body."
+			: $"Mesh: {surface.Columns} × {surface.Rows} nodes every {surface.StepM:0.#} m from {surface.Points:N0} points · {surface.Highest - surface.Lowest:0} m from lowest to highest · topo every {surface.Interval:0.#} m";
+		if (_meshStatus.Text != note) Dispatcher.UIThread.Post(() => _meshStatus.Text = note);
 		return surface;
 	}
 
@@ -849,10 +918,20 @@ public sealed class FlightCourseView : UserControl
 		private static readonly IPen TopoMinor = new Pen(new SolidColorBrush(Color.FromArgb(170, 25, 30, 18)), 0.9);
 		private static readonly IPen TopoMajor = new Pen(new SolidColorBrush(Color.FromArgb(235, 20, 22, 12)), 1.8);
 
+		private double _exBase;
+
+		/// <summary>A ground height drawn taller (Maps ▸ 3D (Terrain) ▸ Height), from the mesh's lowest point up.</summary>
+		private Vec3 Ex(Vec3 p)
+		{
+			double k = _owner.HeightScale;
+			return k == 1 ? p : new Vec3(p.X, p.Y, _exBase + (p.Z - _exBase) * k);
+		}
+
 		/// <summary>The ground: a shaded mesh (far quads first) with topo lines on it.</summary>
 		private void DrawSurface(DrawingContext ctx, GroundSurface? s)
 		{
 			if (s == null) return;
+			_exBase = s.Lowest;
 			Vec3 light = Vec.Normalise(new Vec3(-0.5, 0.6, 0.8));
 			double range = Math.Max(1, s.Highest - s.Lowest);
 			var quads = new List<(Point A, Point B, Point C, Point D, double Depth, int H, int L)>(s.Columns * s.Rows);
@@ -861,8 +940,8 @@ public sealed class FlightCourseView : UserControl
 				{
 					double h00 = s.Height[c, r], h10 = s.Height[c + 1, r], h11 = s.Height[c + 1, r + 1], h01 = s.Height[c, r + 1];
 					if (double.IsNaN(h00) || double.IsNaN(h10) || double.IsNaN(h11) || double.IsNaN(h01)) continue;
-					Vec3 p00 = new Vec3(s.EastOf(c), s.NorthOf(r), h00), p10 = new Vec3(s.EastOf(c + 1), s.NorthOf(r), h10);
-					Vec3 p11 = new Vec3(s.EastOf(c + 1), s.NorthOf(r + 1), h11), p01 = new Vec3(s.EastOf(c), s.NorthOf(r + 1), h01);
+					Vec3 p00 = Ex(new Vec3(s.EastOf(c), s.NorthOf(r), h00)), p10 = Ex(new Vec3(s.EastOf(c + 1), s.NorthOf(r), h10));
+					Vec3 p11 = Ex(new Vec3(s.EastOf(c + 1), s.NorthOf(r + 1), h11)), p01 = Ex(new Vec3(s.EastOf(c), s.NorthOf(r + 1), h01));
 					if (Screen(p00) is not { } a || Screen(p10) is not { } b || Screen(p11) is not { } cc || Screen(p01) is not { } d) continue;
 					Vec3 u = Vec.Sub(p11, p00), v = Vec.Sub(p01, p10);
 					Vec3 n = Vec.Normalise(new Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X));
@@ -885,7 +964,7 @@ public sealed class FlightCourseView : UserControl
 				ctx.DrawGeometry(MeshBrushes[q.H, q.L], null, geo);
 			}
 			foreach (GroundSurface.Contour line in s.Contours)
-				Seg(ctx, line.Major ? TopoMajor : TopoMinor, new Vec3(line.E1, line.N1, line.Level + 0.3), new Vec3(line.E2, line.N2, line.Level + 0.3));
+				Seg(ctx, line.Major ? TopoMajor : TopoMinor, Ex(new Vec3(line.E1, line.N1, line.Level)) with { Z = Ex(new Vec3(line.E1, line.N1, line.Level)).Z + 0.3 }, Ex(new Vec3(line.E2, line.N2, line.Level)) with { Z = Ex(new Vec3(line.E2, line.N2, line.Level)).Z + 0.3 });
 		}
 
 		/// <summary>Terrain layers: the ground track coloured by height, and peaks, valleys, edges and perimeters.</summary>
@@ -896,10 +975,10 @@ public sealed class FlightCourseView : UserControl
 				// The capture's points only rebuild the mesh; here it's just its name and what it found.
 				if (l.Samples.Count == 0) continue;
 				double[] first = l.Samples[0];
-				if (Screen(Local(f, new Vec3(first[0], first[1], first[2]))) is { } start) Text(ctx, l.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
+				if (Screen(Ex(Local(f, new Vec3(first[0], first[1], first[2])))) is { } start) Text(ctx, l.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
 				foreach (TerrainFeature feat in l.Features)
 				{
-					var fp = feat.Points.Select(t => Local(f, new Vec3(t[0], t[1], t[2]))).ToList();
+					var fp = feat.Points.Select(t => Ex(Local(f, new Vec3(t[0], t[1], t[2])))).ToList();
 					if (fp.Count == 0) continue;
 					switch (feat.Kind)
 					{

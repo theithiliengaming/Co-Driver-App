@@ -43,7 +43,7 @@ public static class ExampleContent
 		if (routes.Save(ground, out string _)) made++;
 		if (FlightCourseStore.Save(Figure8()).Path != null) made++;
 		if (FlightCourseStore.Save(KareahRing()).Path != null) made++;
-		return $"{made} examples put in: '{GroundName}' (Routes), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight courses)";
+		return $"{made} examples put in: '{GroundName}' (Routes), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight Course)";
 	}
 
 	public const string GroundName = "Example · Shubin loop";

@@ -9,7 +9,10 @@ namespace Uplink.Navigation.Terrain;
 /// The ground map turned into what the viewers show: a height mesh (a grid of heights you can draw as quads) and topo
 /// lines (contours). The raw points stay in the local files and are only used to rebuild this. Detail follows the data:
 /// a big or dense area gets a coarser mesh, flat ground coarser still, and the contour interval follows the height
-/// range. Holes stay holes - nothing is invented beyond filling single missing nodes.
+/// range. Holes stay holes - nothing is invented beyond filling single missing nodes - unless the caller asks to fill
+/// between points (<c>fillM</c>, v1.4.1): then empty nodes with measured ground around them (in at least three of the
+/// four directions, within that distance) get a height from it, so a few driven lines become a continuous surface.
+/// Nodes filled that way are marked in <see cref="Filled"/>; nothing is ever extended past the edge of the data.
 /// </summary>
 public sealed class GroundSurface
 {
@@ -27,13 +30,18 @@ public sealed class GroundSurface
 	public double Lowest { get; }
 	public double Highest { get; }
 	public IReadOnlyList<Contour> Contours { get; }
+	/// <summary>Nodes whose height was filled in between measured ground (true), rather than measured.</summary>
+	public bool[,] Filled { get; }
+	/// <summary>How many ground points the mesh was built from.</summary>
+	public int Points { get; }
 
 	/// <summary>One stretch of a topo line: two ends (east, north metres) at a height.</summary>
 	public readonly record struct Contour(double E1, double N1, double E2, double N2, double Level, bool Major);
 
-	private GroundSurface(double step, int cols, int rows, double e0, double n0, double[,] h, double interval, double lo, double hi, List<Contour> contours)
+	private GroundSurface(double step, int cols, int rows, double e0, double n0, double[,] h, double interval, double lo, double hi, List<Contour> contours, bool[,] filled, int points)
 	{
 		StepM = step; Columns = cols; Rows = rows; East0 = e0; North0 = n0; Height = h; Interval = interval; Lowest = lo; Highest = hi; Contours = contours;
+		Filled = filled; Points = points;
 	}
 
 	public double EastOf(int c) => East0 + c * StepM;
@@ -56,7 +64,11 @@ public sealed class GroundSurface
 	/// Builds the surface from ground points (body-local km) in a frame (origin km and unit axes), within
 	/// <paramref name="reachM"/> of the origin, with at most about <paramref name="maxNodes"/> mesh nodes.
 	/// </summary>
-	public static GroundSurface? Build(IEnumerable<Vec3> pointsKm, Vec3 origin, Vec3 east, Vec3 north, Vec3 up, double reachM, double finestM = 10, int maxNodes = 6400)
+	/// <param name="stepM">A fixed node spacing (metres) instead of the automatic one; 0 = automatic.</param>
+	/// <param name="fillM">Fill empty nodes between measured ground up to this far (metres); 0 = never.</param>
+	/// <param name="contourM">A fixed topo interval (metres) instead of the automatic one; 0 = automatic.</param>
+	public static GroundSurface? Build(IEnumerable<Vec3> pointsKm, Vec3 origin, Vec3 east, Vec3 north, Vec3 up, double reachM, double finestM = 10, int maxNodes = 6400,
+		double stepM = 0, double fillM = 0, double contourM = 0)
 	{
 		var pts = new List<(double E, double N, double Z)>();
 		foreach (Vec3 p in pointsKm)
@@ -77,8 +89,9 @@ public sealed class GroundSurface
 		if (spanZ < 5) step *= 2;
 		if (spanZ < 1.5) step *= 2;
 		step = Math.Max(finestM, Nice(step));
-		// Never finer than the points are spread (about one point per node).
-		step = Math.Max(step, Math.Sqrt(area / pts.Count) * 0.9);
+		// Never finer than the points are spread (about one point per node) - unless filling between them.
+		if (fillM <= 0) step = Math.Max(step, Math.Sqrt(area / pts.Count) * 0.9);
+		if (stepM > 0) step = stepM;
 		int cols = (int)Math.Floor((maxE - minE) / step) + 2, rows = (int)Math.Floor((maxN - minN) / step) + 2;
 		while ((long)cols * rows > maxNodes * 2L) { step *= 1.25; cols = (int)Math.Floor((maxE - minE) / step) + 2; rows = (int)Math.Floor((maxN - minN) / step) + 2; }
 		double e0 = Math.Floor(minE / step) * step, n0 = Math.Floor(minN / step) * step;
@@ -108,7 +121,38 @@ public sealed class GroundSurface
 			}
 		h = filled;
 
-		double interval = ContourInterval(spanZ);
+		// Between points: an empty node gets the distance-weighted height of measured nodes within fillM, but only with
+		// measured ground on at least three sides - so gaps between lines close up, and nothing grows past the edge.
+		bool[,] estimated = new bool[cols, rows];
+		if (fillM > 0)
+		{
+			int k = Math.Max(1, (int)Math.Ceiling(fillM / step));
+			double[,] known = (double[,])h.Clone();
+			for (int c = 0; c < cols; c++)
+				for (int r = 0; r < rows; r++)
+				{
+					if (!double.IsNaN(known[c, r])) continue;
+					double wsum = 0, zsum = 0;
+					int sides = 0;
+					bool w = false, eS = false, s = false, n = false;
+					for (int dc = -k; dc <= k; dc++)
+						for (int dr = -k; dr <= k; dr++)
+						{
+							int cc = c + dc, rr = r + dr;
+							if (cc < 0 || rr < 0 || cc >= cols || rr >= rows || double.IsNaN(known[cc, rr])) continue;
+							double dist = Math.Sqrt(dc * dc + dr * dr) * step;
+							if (dist > fillM || dist == 0) continue;
+							double wt = 1 / (dist * dist);
+							wsum += wt; zsum += wt * known[cc, rr];
+							if (dc < 0) w = true; if (dc > 0) eS = true; if (dr < 0) s = true; if (dr > 0) n = true;
+						}
+					sides = (w ? 1 : 0) + (eS ? 1 : 0) + (s ? 1 : 0) + (n ? 1 : 0);
+					if (sides >= 3 && wsum > 0) { h[c, r] = zsum / wsum; estimated[c, r] = true; }
+				}
+		}
+
+		double interval = contourM > 0 ? contourM : ContourInterval(spanZ);
+		if (spanZ / interval > 200) interval = Nice(spanZ / 200);
 		var contours = new List<Contour>();
 		if (spanZ >= interval)
 		{
@@ -119,7 +163,7 @@ public sealed class GroundSurface
 				March(h, cols, rows, step, e0, n0, level, major, contours);
 			}
 		}
-		return new GroundSurface(step, cols, rows, e0, n0, h, interval, lo, hi, contours);
+		return new GroundSurface(step, cols, rows, e0, n0, h, interval, lo, hi, contours, estimated, pts.Count);
 	}
 
 	/// <summary>About ten topo lines across the height range, at a round interval (1, 2, 5, 10, 20… m).</summary>

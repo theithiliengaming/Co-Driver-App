@@ -977,7 +977,7 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("routemap", "Route Map", () => new RouteMapView(_shell.CreateRoutesViewModel()));
-		strip.Add("ground", "3D & terrain", () => new FlightCourseView(_shell, groundOnly: true));
+		strip.Add("ground", "3D (Terrain)", () => new FlightCourseView(_shell, groundOnly: true));
 		_tabs["maps"] = strip;
 		return Page("Maps", "The ground itself - your terrain and ground maps in 3D with contour lines - with routes and tracks drawn on top: the Route Map shows your routes in layers you can edit.", strip, scroll: false);
 	}
@@ -989,7 +989,7 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
-		strip.Add("flight", "Flight courses", () => new FlightCourseView(_shell));
+		strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
 		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
 		_tabs["routes"] = strip;
 		return Page("Routes", "Yours to make and share: routes on top of a track (waypoints, cautions, notes, turn calls), 3D flight courses, and Rally Cards - hand-made pace-note cards. Send a route to Race Control and it can become a track.", strip, scroll: false);
@@ -1007,7 +1007,7 @@ public sealed class AppShell : UserControl
 		if (PreviewTelemetrySample) _shell.Telemetry.ShowSample();
 		PageTabs strip = new PageTabs();
 		strip.Add("dashboard", "Dashboard", () => new TelemetryDashboard(_shell.Telemetry));
-		strip.Add("raw", "Raw data", () => new TelemetryPanel(_shell.Telemetry, connection: false, events: true, fields: true));
+		strip.Add("raw", "Raw Data", () => new TelemetryPanel(_shell.Telemetry, connection: false, events: true, fields: true));
 		strip.Add("connection", "Connection", () => new TelemetryPanel(_shell.Telemetry));
 		_tabs["telemetry"] = strip;
 		return Page("Telemetry", "Your game's own telemetry (Star Citizen 5.0+), live and on this PC only. Show each panel here - on a second screen if you like - or on the game as a HUD panel.", strip, scroll: false);
@@ -1180,8 +1180,8 @@ public sealed class AppShell : UserControl
 		p.Children.Add(Row("Routes", "Your routes and their settings. Takes effect when Co-Driver next starts.", () => StorageFolders.RoutesFolder, StorageFolders.DefaultRoutes, (f, to) => f with { Routes = to }, needsRestart: true));
 		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
 		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
-		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Routes ▸ Flight courses).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
-		p.Children.Add(Row("Terrain", "Terrain captures, ground maps and live points files (Maps ▸ 3D & terrain). Nothing is written here unless you record terrain or switch on Map the ground as I drive or the live points file - all off until you turn them on.",
+		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Routes ▸ Flight Course).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
+		p.Children.Add(Row("Terrain", "Terrain captures, ground maps and live points files (Maps ▸ 3D (Terrain)). Nothing is written here unless you record terrain or switch on Map the ground as I drive or the live points file - all off until you turn them on.",
 			() => StorageFolders.TerrainFolder, StorageFolders.DefaultTerrain, (f, to) => { _shell.Ground.CloseLive(); return f with { Terrain = to }; }, needsRestart: false, withSubfolders: true));
 		p.Children.Add(status);
 		p.Children.Add(new TextBlock { Text = "Exports (Export…, Export points…, deck Export…) always ask where to save.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });

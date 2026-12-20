@@ -9,7 +9,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.4.1
 
-Your settings and logins survive any update or reinstall, updating always finishes, and a way to reinstall.
+Your settings and logins survive any update or reinstall, a 3D mesh built from your recorded ground, updating always finishes, and a way to reinstall.
 
 ### Your own Co-Driver folder
 - **Settings, logins and your files now live in a folder of your own Windows user** -
@@ -23,6 +23,16 @@ Your settings and logins survive any update or reinstall, updating always finish
   routes, runs, decks, courses and terrain are added. Restart Co-Driver to use them.
 - Each kind of file can still be moved somewhere else (a synced or backed-up folder) under Settings ▸ My files.
 - Want it all beside the program instead (a USB stick)? Put an empty file named `portable.txt` next to Co-Driver.exe.
+
+### Maps ▸ 3D (Terrain): build a 3D mesh from your recorded points
+- **3D MESH** card: your recorded points - the ground map and the terrain captures shown - become a 3D mesh with topo
+  lines. **Build 3D mesh** rebuilds it from every point now.
+  - **Fill between points** (default 150 m) joins a few driven or flown lines into one surface: gaps between recorded
+    ground close up, but nothing is ever extended past its edge. Pick "Only at points" for measured ground alone.
+  - **Mesh detail** (automatic, or 2-50 m), **Topo lines every** (automatic, or 1-25 m) and **Height** (×1 to ×10, so
+    gentle ground shows its shape - only the view; files and exports stay true to scale).
+  - The Rhino/CAD exports (mesh .obj, topo .dxf) use the same choices.
+- Tab names: **Maps ▸ 3D (Terrain)**, **Routes ▸ Flight Course**, **Telemetry ▸ Raw Data**.
 
 ### Fixed
 - **Update now replaces every file.** Before, a Co-Driver window left running from an earlier session could hold the

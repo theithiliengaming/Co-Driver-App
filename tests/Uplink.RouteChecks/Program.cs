@@ -1280,6 +1280,19 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 		var small = spts.Where(p => Math.Abs(p.Y) < 0.15 && Math.Abs(p.Z) < 0.15).ToList();
 		var fine = Uplink.Navigation.Terrain.GroundSurface.Build(small, sO, sE, sN, sU, 5000)!;
 		Check(fine.StepM <= 12, $"surface: a small area keeps 10 m detail (step {fine.StepM} m)");
+		// v1.4.1: a few driven lines over a hill become one surface when asked to fill between them.
+		var lines = new List<Vec3>();
+		for (double ln2 = -400; ln2 <= 400; ln2 += 100)
+			for (double le2 = -500; le2 <= 500; le2 += 5)
+				lines.Add(new Vec3(R + Hill(le2, ln2) / 1000, le2 / 1000, ln2 / 1000));
+		var unfilled = Uplink.Navigation.Terrain.GroundSurface.Build(lines, sO, sE, sN, sU, 5000, stepM: 10)!;
+		var meshed = Uplink.Navigation.Terrain.GroundSurface.Build(lines, sO, sE, sN, sU, 5000, stepM: 10, fillM: 150, contourM: 5)!;
+		Check(meshed.StepM == 10 && meshed.Quads > unfilled.Quads * 5, $"mesh: filling between driven lines 100 m apart closes the gaps ({unfilled.Quads} → {meshed.Quads} squares at {meshed.StepM} m)");
+		int midC = (int)Math.Round((0 - meshed.East0) / meshed.StepM), midR = (int)Math.Round((50 - meshed.North0) / meshed.StepM);
+		Check(meshed.Filled[midC, midR] && Math.Abs(meshed.Height[midC, midR] - Hill(0, 50)) < 4, $"mesh: a node between lines is filled near the hill's real height ({meshed.Height[midC, midR]:0.0} vs {Hill(0, 50):0.0} m)");
+		Check(meshed.Interval == 5 && meshed.Points == lines.Count, "mesh: a chosen topo interval is used, and it says how many points it came from");
+		int outsideR = (int)Math.Round((440 - meshed.North0) / meshed.StepM);
+		Check(outsideR >= meshed.Rows || Enumerable.Range(0, meshed.Columns).All(c => double.IsNaN(meshed.Height[c, outsideR])), "mesh: nothing grows past the outermost line");
 	}
 
 	// The two looks (Co-Driver, Co-Pilot) are choices in one place, and every choice names real things.

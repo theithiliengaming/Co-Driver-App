@@ -49,7 +49,7 @@ public sealed class TelemetryPanel : UserControl
 
 	private readonly bool _live, _eventsShown, _fieldsShown;
 
-	/// <summary>Settings ▸ Telemetry shows the connection (and a way to the Telemetry tab); the tab's Raw data shows the fields.</summary>
+	/// <summary>Settings ▸ Telemetry shows the connection (and a way to the Telemetry tab); the tab's Raw Data shows the fields.</summary>
 	public TelemetryPanel(GameTelemetryHub hub, bool connection = true, bool live = false, bool events = false, bool fields = false, Action? openTab = null)
 	{
 		_hub = hub;
