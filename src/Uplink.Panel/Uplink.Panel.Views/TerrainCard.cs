@@ -35,6 +35,7 @@ public sealed class TerrainCard : Border
 	private readonly CheckBox _edges = new CheckBox { Content = "Edges & cliffs", IsChecked = true };
 	private readonly CheckBox _perimeter = new CheckBox { Content = "Perimeter (fly or drive around it)", IsChecked = false };
 	private readonly NumericUpDown _prominence = new NumericUpDown { Minimum = 3, Maximum = 500, Increment = 5, Value = 15, FormatString = "0", Width = 110 };
+	private readonly NumericUpDown _reach = new NumericUpDown { Minimum = 50, Maximum = 5000, Increment = 50, Value = 300, FormatString = "0", Width = 110 };
 	private readonly NumericUpDown _edgeStep = new NumericUpDown { Minimum = 2, Maximum = 200, Increment = 1, Value = 6, FormatString = "0", Width = 110 };
 	private readonly NumericUpDown _spacing = new NumericUpDown { Minimum = 1, Maximum = 100, Increment = 1, Value = 5, FormatString = "0", Width = 110 };
 	private readonly TextBox _name = new TextBox { Watermark = "name, e.g. Daymar north ridge" };
@@ -92,6 +93,7 @@ public sealed class TerrainCard : Border
 						Children =
 						{
 							Row("Peak / valley size (m)", _prominence, "How far a peak must rise above, or a valley sink below, the ground on both sides"),
+							Row("Compared over (m)", _reach, "How far to each side a peak or valley is compared with: bigger finds broad hills and wide valleys, smaller finds tight bumps and gullies"),
 							Row("Edge step (m)", _edgeStep, "The smallest sudden step in the ground that counts as an edge or cliff"),
 							Row("A point every (m)", _spacing, "Keep a ground point at most this often along your path")
 						}
@@ -119,6 +121,7 @@ public sealed class TerrainCard : Border
 		Edges = _edges.IsChecked == true,
 		Perimeter = _perimeter.IsChecked == true,
 		ProminenceM = (double)(_prominence.Value ?? 15),
+		ReachM = (double)(_reach.Value ?? 300),
 		EdgeStepM = (double)(_edgeStep.Value ?? 6),
 		SpacingM = (double)(_spacing.Value ?? 5)
 	};

@@ -918,7 +918,7 @@ public static class RoutesPreview
 		}
 		run.FinishMs = (pts.Count - 1) * 500;
 		// Made-up ground under the course: a ridge, a hollow and a step, mapped by driving and captured by flying.
-		double Ground(double e, double n) => 45 * Math.Exp(-((e + 0.6) * (e + 0.6) + (n - 1.2) * (n - 1.2)) / 0.25) - 30 * Math.Exp(-((e - 1.3) * (e - 1.3) + (n + 1.4) * (n + 1.4)) / 0.2) + (n > 2.3 ? 18 : 0);
+		double Ground(double e, double n) => 70 * Math.Exp(-((e + 0.6) * (e + 0.6) + (n - 1.2) * (n - 1.2)) / 0.03) - 45 * Math.Exp(-((e - 1.3) * (e - 1.3) + (n + 1.4) * (n + 1.4)) / 0.03) + (e > 1.8 ? 25 : 0);
 		var grid = shell.Ground.Grid(course.Container);
 		for (double e = -3; e <= 3; e += 0.02)
 			for (double n = -3; n <= 3.2; n += 0.02)
