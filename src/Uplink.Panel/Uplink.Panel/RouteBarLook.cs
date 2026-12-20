@@ -56,7 +56,8 @@ public static class RouteBarLook
 
 		Add(styles, Sel.OfType(typeof(TextBlock)).Class("label"), (TextBlock.ForegroundProperty, UiTheme.Brush(LabelArgb)));
 
-		// Every on/off checkbox is a pill switch: its words on the left, the switch on the right.
+		// Every on/off checkbox is a pill switch: the switch first, on the left, then its words (v1.4), so the switch stays put
+		// however wide the window is.
 		Add(styles, Sel.OfType(typeof(CheckBox)),
 			(StyledElement.ThemeProperty, SwitchTheme()),
 			(Layoutable.HorizontalAlignmentProperty, HorizontalAlignment.Stretch));
@@ -95,15 +96,15 @@ public static class RouteBarLook
 				{
 					Name = "PART_ContentPresenter",
 					VerticalAlignment = VerticalAlignment.Center,
-					Margin = new Thickness(0.0, 0.0, 12.0, 0.0),
+					Margin = new Thickness(10.0, 0.0, 0.0, 0.0),
 					[!ContentPresenter.ContentProperty] = box[!ContentControl.ContentProperty],
 					[!ContentPresenter.ContentTemplateProperty] = box[!ContentControl.ContentTemplateProperty]
 				};
 				content.RegisterInNameScope(scope);
-				Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Brushes.Transparent };
-				grid.Children.Add(content);
-				Grid.SetColumn(track, 1);
+				Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Background = Brushes.Transparent };
 				grid.Children.Add(track);
+				Grid.SetColumn(content, 1);
+				grid.Children.Add(content);
 				void Paint()
 				{
 					bool on = box.IsChecked == true;

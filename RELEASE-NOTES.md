@@ -31,8 +31,9 @@ Three tabs, side by side in the menu:
 ### Look and feel
 - **The Interstellar mark** is the app icon and the badge at the top of the window, in Co-Driver and Co-Pilot alike.
 - **About ▸ Co-Driver and Co-Pilot:** both logos side by side, who each look is for and how it's used.
-- **Switches on the left:** in Panels / HUD, the telemetry panel chooser, Home and Game check, the switch, refresh and
-  buttons now come first, with the name and its note after them, so they stay put however wide the window is.
+- **Switches on the left, everywhere:** every on/off switch in the app now comes before its words, and in Panels / HUD,
+  the telemetry panel chooser, Home and Game check the switch, refresh and buttons come first with the name and its note
+  after them - so they stay put however wide the window is.
 
 ### Fixed
 - **Closing Co-Driver closes everything.** The HUD, every panel over the game, the panels' gear buttons and their
