@@ -23,6 +23,10 @@ public sealed record AppLook
 	/// <summary>"Co-Driver" or "Co-Pilot": the title bar, window title, messages.</summary>
 	public required string Name { get; init; }
 	public required string Logo { get; init; }
+	/// <summary>About ▸ Co-Driver and Co-Pilot: who this look is for, in one line.</summary>
+	public string For { get; init; } = "";
+	/// <summary>About ▸ Co-Driver and Co-Pilot: how a racer uses this look, step by step.</summary>
+	public IReadOnlyList<string> HowToUse { get; init; } = Array.Empty<string>();
 	public required string Tip { get; init; }
 
 	/// <summary>The left menu, top to bottom (Account and Settings stay at the bottom in both).</summary>
@@ -76,6 +80,14 @@ public sealed record AppLook
 		Name = "Co-Driver",
 		Logo = "co-driver-logo",
 		Tip = "Ground racing: routes, Nav Map, Rally Cards",
+		For = "Ground racing - rallies, sprints and endurance runs in rovers, buggies and bikes, where the terrain is the track.",
+		HowToUse = new[]
+		{
+			"Build a route by driving it and marking points, or import one from your event.",
+			"Learn it with the Nav Map, turn cards and your own Rally Cards (pace notes you flip with hotkeys).",
+			"Practise against your best run or a ghost, then race in a party or an Interstellar event.",
+			"Maps opens on Tracks; the HUD puts the route bar, Nav Map and trip meter first."
+		},
 		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "routes", "maps", "activity", "racecontrol" },
 		FirstTab = new Dictionary<string, string> { ["maps"] = "tracks" },
 		PracticeCards = new[] { "route", "ghost", "control", "flight" },
@@ -89,6 +101,14 @@ public sealed record AppLook
 		Name = "Co-Pilot",
 		Logo = "co-pilot-logo",
 		Tip = "Ship racing: flight courses in 3D, gates, ceilings and floors, the heading tape",
+		For = "Ship racing - gate courses flown low and fast, with ceilings and floors, where the line through each gate is the track.",
+		HowToUse = new[]
+		{
+			"Build a flight course in 3D: place sphere and plane gates where you are, set the order, laps and height limits.",
+			"Fly it with the Flight HUD and heading tape (turned on for you), and telemetry panels for speed, altitude and G.",
+			"Practise the course first, then race it in a party or an Interstellar flight event.",
+			"Maps opens on Flight Course; the words say course, fly and ship instead of route, drive and vehicle."
+		},
 		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "routes", "maps", "activity", "racecontrol" },
 		FirstTab = new Dictionary<string, string> { ["maps"] = "flight" },
 		PracticeCards = new[] { "flight", "route", "ghost", "control" },

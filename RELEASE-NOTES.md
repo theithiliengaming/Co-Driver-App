@@ -7,6 +7,19 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4
+
+The Interstellar mark everywhere, a clearer About, and settings that stay where you can reach them.
+
+### Look and feel
+- **The Interstellar mark** is the app icon and the badge at the top of the window, in Co-Driver and Co-Pilot alike.
+- **About ▸ Co-Driver and Co-Pilot:** both logos side by side, who each look is for and how it's used.
+- **Switches on the left:** in Panels / HUD, the telemetry panel chooser, Home and Game check, the switch, refresh and
+  buttons now come first, with the name and its note after them, so they stay put however wide the window is.
+
+### Updating
+- Install over v1.3 as usual; your settings, routes, courses and terrain files are kept.
+
 ## v1.3
 
 Terrain capture for flight courses, and Co-Driver and Co-Pilot set up from one place.

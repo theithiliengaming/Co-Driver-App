@@ -127,12 +127,40 @@ public sealed class AboutPanel : UserControl
 		("HONESTY, TRUST, FAIRNESS, COMMUNITY", "These come first in everything we build. We always appreciate feedback from the community - tell us what works, what doesn't, and what you'd like to see, in our Discord or under Settings ▸ Support.")
 	};
 
+	/// <summary>Co-Driver and Co-Pilot side by side: each logo, who it's for and how it's used. The words live in AppLook.</summary>
+	private static Control LooksCard()
+	{
+		Border card = RouteBarLook.Panel();
+		StackPanel s = new StackPanel { Spacing = 10.0 };
+		s.Children.Add(new TextBlock { Text = "CO-DRIVER AND CO-PILOT", Classes = { "section" } });
+		s.Children.Add(new TextBlock { Text = "One app, two looks. Both have the same tools, files, events and telemetry; the look decides what comes first and the words it uses. Switch at the top of the window any time - nothing is lost.", TextWrapping = TextWrapping.Wrap, FontSize = TypeScale.Body, LineHeight = 19.0 });
+		WrapPanel both = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach (AppLook look in AppLook.All)
+		{
+			StackPanel col = new StackPanel { Spacing = 6.0, Width = 380.0, Margin = new Thickness(0.0, 4.0, 18.0, 4.0) };
+			StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0 };
+			if (AppShell.Brand(look.Logo) is { } logo) head.Children.Add(new Image { Source = logo, Width = 56.0, Height = 56.0, Stretch = Stretch.Uniform });
+			StackPanel name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1.0 };
+			name.Children.Add(new TextBlock { Text = look.Name.ToUpperInvariant(), FontSize = 16.0, FontWeight = FontWeight.Black, LetterSpacing = 1.0 });
+			if (look == AppLook.Current) name.Children.Add(new TextBlock { Text = "the look you're using", Foreground = Muted, FontSize = TypeScale.Note });
+			head.Children.Add(name);
+			col.Children.Add(head);
+			col.Children.Add(new TextBlock { Text = look.For, TextWrapping = TextWrapping.Wrap, FontSize = TypeScale.Body, FontWeight = FontWeight.SemiBold });
+			foreach (string step in look.HowToUse)
+				col.Children.Add(new TextBlock { Text = "•  " + step, TextWrapping = TextWrapping.Wrap, FontSize = TypeScale.Body, Foreground = Muted });
+			both.Children.Add(col);
+		}
+		s.Children.Add(both);
+		card.Child = s;
+		return card;
+	}
+
 	public AboutPanel()
 	{
 		StackPanel body = new StackPanel { Spacing = 12.0, MaxWidth = 860.0, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0.0, 0.0, 12.0, 16.0) };
 
 		StackPanel badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14.0 };
-		foreach (string name in new[] { "made-by-community", "interstellar-square" })
+		foreach (string name in new[] { "made-by-community", "interstellar-mark" })
 			if (AppShell.Brand(name) is { } b) badges.Children.Add(new Image { Source = b, Width = 76.0, Height = 76.0, Stretch = Stretch.Uniform });
 		body.Children.Add(badges);
 
@@ -147,6 +175,7 @@ public sealed class AboutPanel : UserControl
 		words.Children.Add(new TextBlock { Text = "Co-Driver " + AppUpdate.Current.Label, Foreground = Muted, FontSize = TypeScale.Note, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		card.Child = words;
 		body.Children.Add(card);
+		body.Children.Add(LooksCard());
 		body.Children.Add(DiscordInvite.Card());
 		Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 	}

@@ -165,8 +165,8 @@ public sealed class AppShell : UserControl
 			driver.IsChecked = AppLook.Current == AppLook.CoDriver;
 			pilot.IsChecked = AppLook.Current == AppLook.CoPilot;
 			brandName.Text = AppLook.Current.Name.ToUpperInvariant();
-			if (_brandLogo != null) _brandLogo.Source = Logo();
-			if (Logo() is { } icon) _window.Icon = new WindowIcon(icon);
+			if (_brandLogo != null) _brandLogo.Source = Mark();
+			if (Mark() is { } icon) _window.Icon = new WindowIcon(icon);
 			_window.Title = AppLook.Current.Name;
 		}
 		driver.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Driver); Paint(); FlavourChanged(); };
@@ -202,7 +202,7 @@ public sealed class AppShell : UserControl
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
 		// The Interstellar badge, CO-DRIVER and "Interstellar eSports" under it.
 		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9.0, Margin = new Thickness(18.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		Image brandLogo = new Image { Source = Logo(), Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center };
+		Image brandLogo = new Image { Source = Mark(), Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center };
 		_brandLogo = brandLogo;
 		brand.Children.Add(brandLogo);
 		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
@@ -259,8 +259,11 @@ public sealed class AppShell : UserControl
 		return bitmap;
 	}
 
-	/// <summary>The Co-Driver logo (the app's own badge).</summary>
+	/// <summary>The look's own logo (Co-Driver or Co-Pilot), shown on About.</summary>
 	public static Avalonia.Media.Imaging.Bitmap? Logo() => Brand(AppLook.Current.Logo);
+
+	/// <summary>The Interstellar mark: the title bar badge and window icon in both looks (app.ico is the same mark).</summary>
+	public static Avalonia.Media.Imaging.Bitmap? Mark() => Brand("interstellar-mark");
 
 	private Image? _brandLogo;
 
