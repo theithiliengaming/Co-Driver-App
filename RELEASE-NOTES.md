@@ -1,13 +1,13 @@
 # Co-Driver release notes
 
 What each release brings, newest first. **Every release updates this file before it is tagged**: add a
-`## vX.Y.Z` section at the top (the same name as the tag). When the tag is pushed, the app-windows workflow copies that
+`## vX.Y` or `## vX.Y.Z` section at the top (exactly the same name as the tag). When the tag is pushed, the app-windows workflow copies that
 section into the GitHub Release, with the kit install line under it. A tag with no section here gets a placeholder and
 a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
-## v1.1.5
+## v1.2
 
 Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer; and the Route overlay's marker brightness settings line up.
 
@@ -50,7 +50,7 @@ Star Citizen 5.0's game telemetry, read on your PC, with a live telemetry viewer
 
 ### Updating
 - **Server:** upgrade it with the attached Uplink-kit.zip. Nothing changes on the server itself, but the apps download
-  their update from it, so this is what makes v1.1.5 available to them.
+  their update from it, so this is what makes v1.2 available to them.
 - **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
 
 ## v1.1.4
