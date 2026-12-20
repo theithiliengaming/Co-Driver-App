@@ -66,7 +66,7 @@ public sealed class NavigationViewModel : ObservableObject
 
 	public Func<(int Width, int Height)> Viewport { get; init; } = () => (Width: 0, Height: 0);
 
-	public Func<NavigationMaps.Choice> Map { get; init; } = () => new NavigationMaps.Choice(null, "no map");
+	public Func<NavigationMaps.Choice> Map { get; init; } = () => new NavigationMaps.Choice(null, "no track");
 
 	public Func<IReadOnlyList<NavPoint>> Others { get; init; } = () => Array.Empty<NavPoint>();
 

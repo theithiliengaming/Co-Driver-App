@@ -275,7 +275,7 @@ public sealed partial class EventDeskView : UserControl
 		inner.Children.Add(Note(clockRule));
 		if (l.TeamName != null) inner.Children.Add(TeamBlock(l));
 		if (l.Mode == EventModes.Transponder)
-			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Co-Driver shows only STANDBY/GO and your clock, sends no position and hides routes and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
+			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Co-Driver shows only STANDBY/GO and your clock, sends no position and hides routes, tracks and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
 		string where = l.Phase switch
 		{
 			EventPhases.Setup => $"Linked. On the list: #{l.Order} of {l.Of}. Wait for the coordinator's ready check.",
@@ -615,7 +615,7 @@ public sealed partial class EventDeskView : UserControl
 		teamBox.Children.Add(Note("Until then captains can enter their team and change who's in it (Race ▸ Race ▸ Enter a team). After that, race control can still change a team on the board (Edit team…) until it starts."));
 		box.Children.Add(teamOn);
 		box.Children.Add(teamBox);
-		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
+		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes, tracks and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		box.Children.Add(Row(Label("Gap"), gap, Note("s between starts (staggered)"), countdown, Note("s countdown")));

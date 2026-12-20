@@ -214,7 +214,7 @@ public sealed class RouteFromPlacesWindow : Window
 		_list.Children.Clear();
 		if (track == null)
 		{
-			_list.Children.Add(new TextBlock { Text = "No track installed - add one on the Maps page first.", Foreground = WarnBrush });
+			_list.Children.Add(new TextBlock { Text = "No track installed - add one on the Tracks page first.", Foreground = WarnBrush });
 			return;
 		}
 		if (_rows.Count == 0)

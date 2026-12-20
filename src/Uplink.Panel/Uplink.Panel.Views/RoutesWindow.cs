@@ -189,6 +189,14 @@ public sealed class RoutesView : UserControl
 		exportPoints.HorizontalAlignment = HorizontalAlignment.Stretch;
 		mine.Children.Add(import);
 		mine.Children.Add(files);
+		Button asTrack = MakeButton("Send to Race Control as a track…", (object? _, RoutedEventArgs _) =>
+		{
+			if (_selected is Guid id && _vm.Store.Find(id) is { } layer) { FlushPending(); _ = ExportTrackAsync(layer); }
+			else Say("pick a route first");
+		});
+		asTrack.HorizontalAlignment = HorizontalAlignment.Stretch;
+		ToolTip.SetTip(asTrack, "Save the open route as a track file (.pfmap) to send to Race Control. They check it and can make it a track on the Core for everyone; your route isn't changed.");
+		mine.Children.Add(asTrack);
 		mine.Children.Add(Hint("Routes come in and go out here. A new route has no file until its first Save route…, where you pick the folder and name; after that Save route writes to that same file, wherever it is. Import adds a route file where it is (no copy). Files changed outside Co-Driver are read again, and new files in your routes folder show up by themselves. Pick a route to open it in the editor on the right; New route, routes from places and recording are under Route tools."));
 		Border mineCard = RouteBarLook.Panel();
 		mineCard.Child = mine;
@@ -616,7 +624,7 @@ public sealed class RoutesView : UserControl
 			if (selected == null)
 			{
 				_detail.Children.Add(Heading("NO ROUTE YET"));
-				_detail.Children.Add(Hint("Pick the map under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and colour, reordered, hidden or deleted here."));
+				_detail.Children.Add(Hint("Pick the track under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and colour, reordered, hidden or deleted here."));
 				StackPanel startBox = Card("ROUTE TOOLS");
 				WrapPanel makers = new WrapPanel { Orientation = Orientation.Horizontal };
 				foreach (Control c in new Control[] { NewRouteButton(), FromPlacesButton(), RecordButton() }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); makers.Children.Add(c); }
@@ -1118,6 +1126,41 @@ public sealed class RoutesView : UserControl
 		catch (Exception ex)
 		{
 			Say("could not import: " + ex.Message);
+		}
+	}
+
+	/// <summary>The route as a track file (.pfmap) for Race Control, on the same body and frame as the track it sits on.</summary>
+	private async Task ExportTrackAsync(RouteLayer layer)
+	{
+		if (Uplink.Navigation.TrackRoutes.CantBeATrack(layer) is { } why) { Say("it can't be a track yet: " + why); return; }
+		IReadOnlyList<Uplink.Contracts.MapDefinition> tracks = _vm.Tracks();
+		Uplink.Contracts.MapDefinition? on = tracks.FirstOrDefault(t => t.Id == layer.ForMapId) ?? tracks.FirstOrDefault(t => t.Frame.Container == layer.Container);
+		if (on == null) { Say("there's no track on " + layer.Container + " to take its frame from - build the route on a track first (Tracks ▸ Build a route on it)"); return; }
+		Uplink.Contracts.MapDefinition track = Uplink.Navigation.TrackRoutes.ToTrack(layer, on.Location, on.Kind == Uplink.Contracts.MapKind.Body, on.Frame.ContainerId);
+		if (!Uplink.Contracts.MapEditing.TryPack(track, new Dictionary<string, byte[]>(), null, out byte[] package, out string? problem))
+		{
+			Say("it couldn't be made into a track: " + problem);
+			return;
+		}
+		try
+		{
+			IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+			{
+				Title = "Send a route to Race Control as a track",
+				SuggestedFileName = Uplink.Contracts.MapEditing.FileNameFor(track),
+				DefaultExtension = ".pfmap"
+			});
+			if (file == null) return;
+			await using (Stream stream = await file.OpenWriteAsync())
+			{
+				stream.SetLength(0L);
+				await stream.WriteAsync(package);
+			}
+			Say("'" + layer.Name + "' saved as a track file (" + file.Name + "). Send it to Race Control (Discord or Settings ▸ Support) - they can make it a track on the Core.");
+		}
+		catch (Exception ex)
+		{
+			Say("could not save the track file: " + ex.Message);
 		}
 	}
 

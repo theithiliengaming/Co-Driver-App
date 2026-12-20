@@ -949,6 +949,8 @@ public class App : Application
 			if (array.Contains("--page-demo")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: true);
 			if (array.Contains("--page-demo")) AppShell.PreviewTelemetrySample = true;
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
+			// Closing the main window ends Co-Driver: no HUD, panel, gear or settings window may keep it running (v1.4).
+			classicDesktopStyleApplicationLifetime.ShutdownMode = ShutdownMode.OnMainWindowClose;
 			classicDesktopStyleApplicationLifetime.MainWindow = new MainWindow
 			{
 				DataContext = shell
@@ -1095,9 +1097,10 @@ public class App : Application
 					RoutesPreview.ShowIcons(classicDesktopStyleApplicationLifetime.MainWindow);
 				}, DispatcherPriority.Background);
 			}
-			if (array.Contains("--flight-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel flightShell)
+			if ((array.Contains("--flight-preview") || array.Contains("--ground-preview")) && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel flightShell)
 			{
-				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell), DispatcherPriority.Background);
+				bool groundOnly = array.Contains("--ground-preview");
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell, groundOnly), DispatcherPriority.Background);
 			}
 			if (array.Contains("--flight-practice-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel practiceShell)
 			{

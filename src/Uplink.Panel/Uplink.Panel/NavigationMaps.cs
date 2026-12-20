@@ -20,18 +20,18 @@ public static class NavigationMaps
 				MapDefinition mapDefinition2 = maps.FirstOrDefault((MapDefinition m) => m.Id == race);
 				if ((object)mapDefinition2 != null)
 				{
-					return new Choice(mapDefinition2, "the race's map");
+					return new Choice(mapDefinition2, "the race's track");
 				}
 				if ((object)mapDefinition == null)
 				{
-					return new Choice(null, "the race's map is not installed here, and none is chosen on SETUP");
+					return new Choice(null, "the race's track is not installed here, and none is chosen on SETUP");
 				}
-				return new Choice(mapDefinition, "the race's map is not installed here - chosen on SETUP instead");
+				return new Choice(mapDefinition, "the race's track is not installed here - chosen on SETUP instead");
 			}
 		}
 		if ((object)mapDefinition == null)
 		{
-			return new Choice(null, "no map - choose one on SETUP");
+			return new Choice(null, "no track - choose one on SETUP");
 		}
 		return new Choice(mapDefinition, "chosen on SETUP");
 	}

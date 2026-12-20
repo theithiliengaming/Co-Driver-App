@@ -53,7 +53,7 @@ public sealed class FlightPracticeCard : UserControl
 		Button stop = new Button { Content = "Stop" };
 		stop.Click += (object? _, RoutedEventArgs _) => _shell.Flight.Stop();
 		Button edit = new Button { Content = "Make or edit courses…" };
-		edit.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("maps", "flight");
+		edit.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("routes", "flight");
 		Button forget = new Button { Content = "Forget my best" };
 		forget.Click += (object? _, RoutedEventArgs _) =>
 		{
@@ -114,7 +114,7 @@ public sealed class FlightPracticeCard : UserControl
 
 	private void ArmSelected()
 	{
-		if (Selected() is not { } c) { _status.Text = "Pick a flight course first (or make one in Maps ▸ Flight Course)."; return; }
+		if (Selected() is not { } c) { _status.Text = "Pick a flight course first (or make one in Routes ▸ Flight courses)."; return; }
 		// Read the file again, so edits made in Maps count.
 		FlightCourse course = FlightCourseStore.Load(c.Path) ?? c.Course;
 		if (course.Problem() is { } problem) { _status.Text = "That course can't be flown yet: " + problem + "."; _status.Foreground = Bad; return; }

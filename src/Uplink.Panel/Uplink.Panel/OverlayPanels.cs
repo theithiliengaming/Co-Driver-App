@@ -227,7 +227,7 @@ public static class OverlayPanels
 		{
 			Id = "overlay",
 			Name = "Game Overlay",
-			What = "Markers over the game: your route, the map's places, your party",
+			What = "Markers over the game: your route, the track's places, your party",
 			GetShown = () => settings.NavOverlayVisible,
 			SetShown = on => settings.NavOverlayVisible = on,
 			BaseSize = () => (game.W, game.H),
@@ -315,7 +315,7 @@ public static class OverlayPanels
 				routes.SetNavMap(routes.NavMap with { Size = size, Anchor = anchor, PadX = padX, PadY = padY });
 			},
 			Problem = () => NoGame() ?? (shell.Core.TransponderLocked ? "Off for this transponder event"
-				: shell.NavigationMap == null ? "No track chosen to navigate by - pick a map under Race ▸ Navigate"
+				: shell.NavigationMap == null ? "No track chosen to navigate by - pick a track under Race ▸ Navigate"
 				: NoReader())
 		});
 

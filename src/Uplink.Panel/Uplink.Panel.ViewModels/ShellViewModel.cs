@@ -217,7 +217,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// </summary>
 	public GameTelemetryHub Telemetry { get; } = new GameTelemetryHub();
 
-	/// <summary>The ground maps (Maps ▸ Flight course ▸ Terrain): your driven ground, per moon or planet, on this PC.</summary>
+	/// <summary>The ground maps (Maps ▸ 3D & terrain): your driven ground, per moon or planet, on this PC.</summary>
 	public GroundMap Ground { get; } = new GroundMap();
 	private DispatcherTimer? _groundTick;
 
@@ -422,6 +422,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	/// <summary>The racer's own route layers (My Routes), drawn on top of the track.</summary>
 	public RouteStore Routes { get; }
+
+	private string? _movedMapsNote;
 
 	/// <summary>Records a route while it is flown (My Routes ▸ Record a route…).</summary>
 	public RouteRecorder Recorder { get; } = new RouteRecorder();
@@ -1416,6 +1418,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		// Routes are saved only when you press Save route (1.1.2): edits show straight away and wait for it.
 		if (Routes.AutoSave) Routes.SetAutoSave(false);
 		ExampleContent.InstallOnce(Routes);
+		// v1.4: the racer's own layouts (the old My maps) become routes, once; tracks only come from Race Control.
+		if (MyMapsMove.RunOnce(_library.All, Routes) is { } movedMaps) _movedMapsNote = movedMaps;
 		// Route files changed outside Co-Driver are read again, and new ones in the routes folder show up.
 		_routeFileCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
 		_routeFileCheck.Tick += (object? _, EventArgs _) => Routes.CheckFiles();
@@ -1508,6 +1512,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_session.Messages.Add(MessageLevel.Info, what);
 		});
+		if (_movedMapsNote != null) _session.Messages.Add(MessageLevel.Info, _movedMapsNote);
 		_mapSync = new MapSync(_library, Core.FetchMapAsync);
 		_mapSync.Report += (string what) =>
 		{
@@ -1802,7 +1807,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}
 		if (!NavigationOn)
 		{
-			Hud.Acted = "no map - choose one on SETUP";
+			Hud.Acted = "no track - choose one on SETUP";
 			return;
 		}
 		Nav.SaveHereCommand.Execute(null);
