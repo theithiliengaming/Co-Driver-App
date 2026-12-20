@@ -7,6 +7,57 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.1
+
+Your settings and logins survive any update or reinstall, a 3D mesh built from your recorded ground, updating always finishes, and a way to reinstall.
+
+### Your own Co-Driver folder
+- **Settings, logins and your files now live in a folder of your own Windows user** -
+  `%LOCALAPPDATA%\Interstellar\Co-Driver` - not the folder the program is in. Updating, reinstalling, or downloading
+  Co-Driver again into any folder finds the same server login, coordinator key, telemetry passphrase, settings, routes,
+  runs, decks, flight courses and terrain. No more logging in again after a new download.
+- **The first start of v1.4.1 brings them over** from beside the program (a message says what); the originals are left
+  where they were. After that, a new install never overwrites them.
+- **Settings ▸ My files ▸ Your Co-Driver folder:** where it is, Open, and **Bring in from another Co-Driver folder…** -
+  pick an older install's folder and its settings, login, telemetry passphrase and key replace the ones here, and its
+  routes, runs, decks, courses and terrain are added. Restart Co-Driver to use them.
+- Each kind of file can still be moved somewhere else (a synced or backed-up folder) under Settings ▸ My files.
+- Want it all beside the program instead (a USB stick)? Put an empty file named `portable.txt` next to Co-Driver.exe.
+
+### Maps ▸ 3D (Terrain): build a 3D mesh from your recorded points
+- **3D MESH** card: your recorded points - the ground map and the terrain captures shown - become a 3D mesh with topo
+  lines. **Build 3D mesh** rebuilds it from every point now.
+  - **Fill between points** (default 150 m) joins a few driven or flown lines into one surface: gaps between recorded
+    ground close up, but nothing is ever extended past its edge. Pick "Only at points" for measured ground alone.
+  - **Mesh detail** (automatic, or 2-50 m), **Topo lines every** (automatic, or 1-25 m) and **Height** (×1 to ×10, so
+    gentle ground shows its shape - only the view; files and exports stay true to scale).
+  - The Rhino/CAD exports (mesh .obj, topo .dxf) use the same choices.
+- Tab names: **Maps ▸ 3D (Terrain)**, **Routes ▸ Flight Course**, **Telemetry ▸ Raw Data**.
+
+### Fixed
+- **Update now replaces every file.** Before, a Co-Driver window left running from an earlier session could hold the
+  program files, so an update changed the version number but kept the old program (v1.1.4 → v1.4 could end up saying
+  v1.4 with the old screens). Now the update waits up to 20 seconds for Co-Driver to close, ends any Co-Driver still
+  running from that folder, copies the new files in (with a second try for any file still held), and only then writes
+  the new version number - so an update that doesn't finish still says the old version and is offered again.
+- **New icons show straight away:** Windows' icon cache is refreshed after an update, so the shortcut and taskbar show
+  the new icon.
+- **You're told when an update didn't finish:** a message at start and a line in Settings ▸ Updates.
+
+### New
+- **Settings ▸ Updates ▸ Reinstall this version:** after Check for updates, when you already have the latest, this
+  downloads it again and replaces every program file - for an update that didn't finish or files that went wrong.
+  Your settings, logins, telemetry passphrase, routes, runs, courses and terrain are kept.
+
+### Updating
+- **Two Co-Driver folders (an old one with your login, a new download without)?** Update or install v1.4.1 in either,
+  then Settings ▸ My files ▸ **Bring in from another Co-Driver folder…** and pick the other one.
+- **If your Co-Driver says v1.4 but still looks like v1.1.4:** its program files were never replaced, and that copy
+  can't repair itself (Reinstall needs v1.4.1's own program). Close Co-Driver, end any Co-Driver left in Task Manager,
+  download Co-Driver from your server's page and unzip it **over the same folder**, replacing the files - your
+  settings, logins, routes and runs in that folder are kept. From v1.4.1 on, Update and Reinstall do this for you.
+- **Server:** upgrade it with the attached Uplink-kit.zip; the apps update from it.
+
 ## v1.4
 
 Everything since v1.1.4 (v1.2 and v1.3 were never released on their own): Star Citizen 5.0's game telemetry, read on

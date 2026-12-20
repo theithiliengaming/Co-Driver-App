@@ -10,7 +10,7 @@ public static class FeedCheckMemory
 {
 	public sealed record Setup(int X, int Y, int W, int H, double? Off, double? On);
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "feed-check.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "feed-check.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 	private static Dictionary<string, Setup>? _all;
 

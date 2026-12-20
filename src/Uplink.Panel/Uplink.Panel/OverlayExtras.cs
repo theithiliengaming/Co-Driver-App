@@ -52,7 +52,7 @@ public sealed record OverlayExtras
 		return parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h) && w >= 640 && h >= 480 ? (w, h) : null;
 	}
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "overlay-extras.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "overlay-extras.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	public static OverlayExtras Current { get; private set; } = Load();

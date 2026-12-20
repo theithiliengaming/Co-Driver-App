@@ -44,7 +44,7 @@ public static class ConnectPolicy
 /// <summary>Whether this PC was in a party last time it heard (party-memory.json beside the app), so it reconnects at startup.</summary>
 public static class PartyMemory
 {
-	private static string FilePath => System.IO.Path.Combine(System.AppContext.BaseDirectory, "party-memory.json");
+	private static string FilePath => System.IO.Path.Combine(Uplink.Contracts.UserData.Folder, "party-memory.json");
 
 	private static bool? _was;
 

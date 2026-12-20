@@ -16,7 +16,7 @@ namespace Uplink.Panel;
 /// </summary>
 public static class ExampleContent
 {
-	private static string Marker => Path.Combine(AppContext.BaseDirectory, "examples-installed.txt");
+	private static string Marker => Path.Combine(Uplink.Contracts.UserData.Folder, "examples-installed.txt");
 
 	public const string Container = "OOC_Stanton_2b_Daymar";
 	/// <summary>Shubin Mining Facility SCD-1, from the shipped Daymar track.</summary>
@@ -43,7 +43,7 @@ public static class ExampleContent
 		if (routes.Save(ground, out string _)) made++;
 		if (FlightCourseStore.Save(Figure8()).Path != null) made++;
 		if (FlightCourseStore.Save(KareahRing()).Path != null) made++;
-		return $"{made} examples put in: '{GroundName}' (Routes), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight courses)";
+		return $"{made} examples put in: '{GroundName}' (Routes), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight Course)";
 	}
 
 	public const string GroundName = "Example · Shubin loop";

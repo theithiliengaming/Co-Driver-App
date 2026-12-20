@@ -133,7 +133,7 @@ public sealed class FeedCheckView : UserControl
 			byte[]? pixels = ScreenGrab.Grab(x, y, width, height) ?? ScreenGrab.Grab(b.X, b.Y, b.Width, b.Height);
 			if (pixels == null) return;
 			if (pixels.Length < width * height * 4) { width = b.Width; height = b.Height; }
-			string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "feed-check-stills", Safe(e.Name));
+			string folder = System.IO.Path.Combine(Uplink.Contracts.UserData.Folder, "feed-check-stills", Safe(e.Name));
 			System.IO.Directory.CreateDirectory(folder);
 			string file = System.IO.Path.Combine(folder, $"{Safe(name)} {DateTime.Now:yyyy-MM-dd HHmmss}.png");
 			var bitmap = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque);
@@ -261,7 +261,7 @@ public sealed class FeedCheckView : UserControl
 		ToolTip.SetTip(still, "Open the folder of stills saved when this event's lights turned yellow");
 		still.Click += (object? _, RoutedEventArgs _) =>
 		{
-			string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "feed-check-stills", Safe(e.Name));
+			string folder = System.IO.Path.Combine(Uplink.Contracts.UserData.Folder, "feed-check-stills", Safe(e.Name));
 			System.IO.Directory.CreateDirectory(folder);
 			try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true }); }
 			catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }

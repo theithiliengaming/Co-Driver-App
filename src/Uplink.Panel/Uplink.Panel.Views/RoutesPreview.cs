@@ -930,7 +930,7 @@ public static class RoutesPreview
 				rec.Add(At(e, n, 260), course.Container, 260 - Ground(e, n), t += 50);
 		Uplink.Panel.TerrainStore.Save(rec.ToLayer("Preview ridge pass"));
 		var view = new FlightCourseView(shell, groundOnly);
-		Window window = new Window { Title = groundOnly ? "Co-Driver · Maps ▸ 3D & terrain preview" : "Co-Driver · Flight course preview", Width = 1280, Height = 800, Content = view };
+		Window window = new Window { Title = groundOnly ? "Co-Driver · Maps ▸ 3D (Terrain) preview" : "Co-Driver · Flight course preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);
 		if (owner != null) window.Show(owner); else window.Show();
 	}

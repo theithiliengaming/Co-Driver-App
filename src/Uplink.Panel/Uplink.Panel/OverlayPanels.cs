@@ -26,7 +26,7 @@ public sealed record GroupPanelsSettings
 	public GroupPanelPlace Party { get; init; } = new() { Anchor = ScreenAnchor.MiddleLeft, PadX = 30, PadY = 0 };
 	public GroupPanelPlace Team { get; init; } = new() { Anchor = ScreenAnchor.MiddleLeft, PadX = 30, PadY = 260 };
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "group-panels.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "group-panels.json");
 
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
@@ -544,7 +544,7 @@ public static class OverlayPanels
 
 	// ───────────────────────── joins (overlay-layout.json)
 
-	private static string LayoutPath => Path.Combine(AppContext.BaseDirectory, "overlay-layout.json");
+	private static string LayoutPath => Path.Combine(Uplink.Contracts.UserData.Folder, "overlay-layout.json");
 
 	private sealed class LayoutFile
 	{

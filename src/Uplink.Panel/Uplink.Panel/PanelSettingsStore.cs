@@ -23,7 +23,7 @@ public sealed class PanelSettingsStore
 
 	public PanelSettingsStore(string? path = null)
 	{
-		_path = path ?? Path.Combine(AppContext.BaseDirectory, "panel-settings.json");
+		_path = path ?? Path.Combine(Uplink.Contracts.UserData.Folder, "panel-settings.json");
 	}
 
 	public PanelSettings Load()
@@ -125,6 +125,6 @@ public sealed class PanelSettingsStore
 		{
 			return settings.RunsRoot;
 		}
-		return Path.Combine(AppContext.BaseDirectory, "runs");
+		return Path.Combine(Uplink.Contracts.UserData.Folder, "runs");
 	}
 }

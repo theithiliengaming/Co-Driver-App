@@ -263,7 +263,7 @@ public sealed class RoutesView : UserControl
 
 	// ───────────────────────── which route is on the game
 
-	private static string OverlayFile => Path.Combine(AppContext.BaseDirectory, "routes-overlay.json");
+	private static string OverlayFile => Path.Combine(Uplink.Contracts.UserData.Folder, "routes-overlay.json");
 
 	private static event Action? ChoseElsewhere;
 

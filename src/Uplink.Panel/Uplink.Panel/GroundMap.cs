@@ -10,7 +10,7 @@ using Uplink.Telemetry;
 
 namespace Uplink.Panel;
 
-/// <summary>Maps ▸ 3D & terrain ▸ Ground map switches, kept in ground-map.json beside the app.</summary>
+/// <summary>Maps ▸ 3D (Terrain) ▸ Ground map switches, kept in ground-map.json beside the app.</summary>
 public sealed record GroundMapSettings
 {
 	/// <summary>Add every position to the body's ground map while driving a ground vehicle.</summary>
@@ -21,7 +21,19 @@ public sealed record GroundMapSettings
 	/// <summary>Append every mapped point to a live .xyz file (terrain/live/&lt;body&gt;.xyz) for Rhino/Grasshopper and other pipelines.</summary>
 	public bool LiveFile { get; init; }
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "ground-map.json");
+	// Maps ▸ 3D (Terrain) ▸ 3D mesh (v1.4.1): how the recorded points become the mesh and topo lines.
+	/// <summary>Mesh node spacing in metres; 0 = automatic (follows the data).</summary>
+	public double MeshStepM { get; init; }
+	/// <summary>Fill the mesh between recorded points up to this far (metres); 0 = only where there are points.</summary>
+	public double FillM { get; init; } = 150;
+	/// <summary>Topo line spacing in metres; 0 = automatic (about ten lines across the height range).</summary>
+	public double ContourM { get; init; }
+	/// <summary>Heights drawn this many times taller, so gentle ground shows its shape (the files are never changed).</summary>
+	public double HeightScale { get; init; } = 1;
+	/// <summary>The terrain captures shown in 3D add their points to the mesh too.</summary>
+	public bool MeshFromCaptures { get; init; } = true;
+
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "ground-map.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 	public static GroundMapSettings Current { get; private set; } = Load();
 	public static event Action? Changed;
@@ -161,7 +173,8 @@ public sealed class GroundMap
 		GroundGrid all = Grid(body);
 		GroundGrid g = drivenOnly ? all.DrivenOnly() : all;
 		GroundFrame f = all.Frame;
-		return GroundSurface.Build(g.Cells.Values.Select(c => c.Mean), f.OriginKm, f.East, f.North, f.Up, 1e7, g.CellM, maxNodes: 250000);
+		return GroundSurface.Build(g.Cells.Values.Select(c => c.Mean), f.OriginKm, f.East, f.North, f.Up, 1e7, g.CellM, maxNodes: 250000,
+			stepM: GroundMapSettings.Current.MeshStepM, fillM: GroundMapSettings.Current.FillM, contourM: GroundMapSettings.Current.ContourM);
 	}
 
 	/// <summary>Files for Rhino and other tools: "obj" (mesh), "xyz" (one point per mapped cell), "dxf" (topo lines). Null when there's nothing.</summary>

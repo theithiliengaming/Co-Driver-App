@@ -1280,6 +1280,19 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 		var small = spts.Where(p => Math.Abs(p.Y) < 0.15 && Math.Abs(p.Z) < 0.15).ToList();
 		var fine = Uplink.Navigation.Terrain.GroundSurface.Build(small, sO, sE, sN, sU, 5000)!;
 		Check(fine.StepM <= 12, $"surface: a small area keeps 10 m detail (step {fine.StepM} m)");
+		// v1.4.1: a few driven lines over a hill become one surface when asked to fill between them.
+		var lines = new List<Vec3>();
+		for (double ln2 = -400; ln2 <= 400; ln2 += 100)
+			for (double le2 = -500; le2 <= 500; le2 += 5)
+				lines.Add(new Vec3(R + Hill(le2, ln2) / 1000, le2 / 1000, ln2 / 1000));
+		var unfilled = Uplink.Navigation.Terrain.GroundSurface.Build(lines, sO, sE, sN, sU, 5000, stepM: 10)!;
+		var meshed = Uplink.Navigation.Terrain.GroundSurface.Build(lines, sO, sE, sN, sU, 5000, stepM: 10, fillM: 150, contourM: 5)!;
+		Check(meshed.StepM == 10 && meshed.Quads > unfilled.Quads * 5, $"mesh: filling between driven lines 100 m apart closes the gaps ({unfilled.Quads} → {meshed.Quads} squares at {meshed.StepM} m)");
+		int midC = (int)Math.Round((0 - meshed.East0) / meshed.StepM), midR = (int)Math.Round((50 - meshed.North0) / meshed.StepM);
+		Check(meshed.Filled[midC, midR] && Math.Abs(meshed.Height[midC, midR] - Hill(0, 50)) < 4, $"mesh: a node between lines is filled near the hill's real height ({meshed.Height[midC, midR]:0.0} vs {Hill(0, 50):0.0} m)");
+		Check(meshed.Interval == 5 && meshed.Points == lines.Count, "mesh: a chosen topo interval is used, and it says how many points it came from");
+		int outsideR = (int)Math.Round((440 - meshed.North0) / meshed.StepM);
+		Check(outsideR >= meshed.Rows || Enumerable.Range(0, meshed.Columns).All(c => double.IsNaN(meshed.Height[c, outsideR])), "mesh: nothing grows past the outermost line");
 	}
 
 	// The two looks (Co-Driver, Co-Pilot) are choices in one place, and every choice names real things.
@@ -1455,6 +1468,39 @@ Console.WriteLine("== updating Co-Driver from the server");
 	Check(new[] { "panel-settings.json", "nav-points.json", "party-local.json", "start-mode.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"/XD ""D:\Star Citizen\Co-Driver\routes"" ""D:\Star Citizen\Co-Driver\runs"""),
 		"the racer's own settings, places, routes and runs are never overwritten");
 	Check(script.Contains(@"start """" ""D:\Star Citizen\Co-Driver\Co-Driver.exe""") && !script.Contains("timeout "), "then starts Co-Driver again (no 'timeout', which fails without a console)");
+	Check(script.Contains("if %tries% geq 20 goto closed"), "it waits 20 seconds at most for Co-Driver to close");
+	Check(script.Contains(@"StartsWith('D:\Star Citizen\Co-Driver\', ") && script.Contains("Stop-Process -Force"), "then ends any Co-Driver still running from this folder (a leftover window holds the files) - never one installed elsewhere");
+	Check(script.Contains(@"/XF ") && script.Contains(@"""version.json"" /XD") && script.IndexOf("copy /y") > script.IndexOf(":copied"), "version.json goes in last, only after every other file - a half-done update keeps the old version number");
+	Check(script.Split("robocopy ").Length - 1 == 2 && script.Contains("update-failed.txt"), "a file still held gets a second try; if that fails too, update-failed.txt says so");
+	Check(script.Contains("ie4uinit.exe -show"), "Windows' icon cache is refreshed, so shortcuts show the new icon");
+	Check(new[] { "game-telemetry.json", "storage-folders.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"""D:\Star Citizen\Co-Driver\flight-courses"""), "newer settings files and folders (telemetry, flight courses, terrain) are never overwritten either");
+}
+
+Console.WriteLine("== the racer's own Co-Driver folder (v1.4.1)");
+{
+	string udRoot = Path.Combine(Path.GetTempPath(), "cd-userdata-" + Guid.NewGuid().ToString("N"));
+	string appDir = Path.Combine(udRoot, "Co-Driver"), homeDir = Path.Combine(udRoot, "home");
+	Directory.CreateDirectory(Path.Combine(appDir, "routes"));
+	File.WriteAllText(Path.Combine(appDir, "panel-settings.json"), "{\"login\":\"old\"}");
+	File.WriteAllText(Path.Combine(appDir, "game-telemetry.json"), "{}");
+	File.WriteAllText(Path.Combine(appDir, "race-control.key"), "k");
+	File.WriteAllText(Path.Combine(appDir, "routes", "loop.json"), "{}");
+	File.WriteAllText(Path.Combine(appDir, "Co-Driver.dll"), "program");
+	string? note = Uplink.Contracts.UserData.MoveIn(appDir, homeDir);
+	Check(note != null && File.Exists(Path.Combine(homeDir, "panel-settings.json")) && File.Exists(Path.Combine(homeDir, "game-telemetry.json")) && File.Exists(Path.Combine(homeDir, "race-control.key")) && File.Exists(Path.Combine(homeDir, "routes", "loop.json")),
+		"the first start copies settings, login, telemetry passphrase, key and routes from beside the program");
+	Check(!File.Exists(Path.Combine(homeDir, "Co-Driver.dll")) && File.Exists(Path.Combine(appDir, "panel-settings.json")), "program files stay where they are, and the originals are left");
+	File.WriteAllText(Path.Combine(homeDir, "panel-settings.json"), "{\"login\":\"mine\"}");
+	Check(Uplink.Contracts.UserData.MoveIn(appDir, homeDir) == null && File.ReadAllText(Path.Combine(homeDir, "panel-settings.json")).Contains("mine"), "it happens once: a later start (or a fresh install elsewhere) never overwrites the racer's folder");
+	string other = Path.Combine(udRoot, "Co-Driver-old");
+	Directory.CreateDirectory(Path.Combine(other, "routes"));
+	File.WriteAllText(Path.Combine(other, "panel-settings.json"), "{\"login\":\"older\"}");
+	File.WriteAllText(Path.Combine(other, "routes", "loop.json"), "older");
+	File.WriteAllText(Path.Combine(other, "routes", "stage.json"), "{}");
+	var brought = Uplink.Contracts.UserData.Copy(other, homeDir, replaceSettings: true);
+	Check(File.ReadAllText(Path.Combine(homeDir, "panel-settings.json")).Contains("older") && File.ReadAllText(Path.Combine(homeDir, "routes", "loop.json")) == "{}" && File.Exists(Path.Combine(homeDir, "routes", "stage.json")),
+		"Bring in from another folder: its settings and login replace these; its routes are added, none here replaced");
+	try { Directory.Delete(udRoot, true); } catch (IOException) { }
 }
 
 Console.WriteLine("== tracks and routes, both ways");

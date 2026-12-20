@@ -17,7 +17,7 @@ public sealed record RaceHudSettings
 
 	public static RaceHudSettings Default { get; } = new();
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "race-hud.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "race-hud.json");
 
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 

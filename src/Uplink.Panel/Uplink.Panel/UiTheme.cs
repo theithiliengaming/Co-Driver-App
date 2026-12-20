@@ -59,7 +59,7 @@ public static class UiTheme
 	{
 		try
 		{
-			File.WriteAllText(Path.Combine(AppContext.BaseDirectory, FileName), light ? "{ \"theme\": \"light\" }\n" : "{ \"theme\": \"dark\" }\n");
+			File.WriteAllText(Path.Combine(Uplink.Contracts.UserData.Folder, FileName), light ? "{ \"theme\": \"light\" }\n" : "{ \"theme\": \"dark\" }\n");
 			return true;
 		}
 		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -129,7 +129,7 @@ public static class UiTheme
 	{
 		try
 		{
-			string path = Path.Combine(AppContext.BaseDirectory, FileName);
+			string path = Path.Combine(Uplink.Contracts.UserData.Folder, FileName);
 			if (!File.Exists(path))
 			{
 				return null;

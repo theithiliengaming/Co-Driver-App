@@ -23,7 +23,7 @@ public sealed record GameTelemetrySettings
 	/// <summary>Dying, being downed or leaving the seat during a practice run marks the run as not counting.</summary>
 	public bool BreakRuns { get; init; } = true;
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "game-telemetry.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "game-telemetry.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	public static GameTelemetrySettings Current { get; private set; } = Load();

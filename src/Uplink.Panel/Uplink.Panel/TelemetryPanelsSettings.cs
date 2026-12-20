@@ -56,7 +56,7 @@ public sealed record TelemetryPanelsSettings
 	public TelemetryPanelsSettings WithInApp(string id, bool show) =>
 		this with { HiddenInApp = show ? HiddenInApp.Where(x => x != id).ToList() : HiddenInApp.Append(id).Distinct().ToList() };
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "telemetry-panels.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "telemetry-panels.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
 	public static TelemetryPanelsSettings Current { get; private set; } = Load();

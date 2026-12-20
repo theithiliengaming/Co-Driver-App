@@ -9,11 +9,11 @@ In the `terrain` folder beside the app:
 
 | File | What it is |
 |---|---|
-| `*.terrain.json` | One terrain capture (Maps ▸ 3D & terrain ▸ Record): its ground points and what was found in them (peaks, valleys, edges, perimeter). |
+| `*.terrain.json` | One terrain capture (Maps ▸ 3D (Terrain) ▸ Record): its ground points and what was found in them (peaks, valleys, edges, perimeter). |
 | `ground-map/<body>.ground.json` | The ground map of a moon or planet: every 10 m cell you've driven (and captured), with the sum of its readings. Co-Driver rebuilds the mesh and topo lines from this. |
 | `live/<body>.xyz` | With **Live points file while I map** on: every new ground point, appended as you drive. |
 
-## Exports (Maps ▸ 3D & terrain ▸ Ground map ▸ For Rhino, CAD and your own pipelines)
+## Exports (Maps ▸ 3D (Terrain) ▸ Ground map ▸ For Rhino, CAD and your own pipelines)
 
 | Button | Format | Opens in |
 |---|---|---|

@@ -16,7 +16,7 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Maps ▸ 3D &amp; terrain: capture the ground by flying or driving over it (until Surveyor is ready) - peaks,
+/// Maps ▸ 3D (Terrain): capture the ground by flying or driving over it (until Surveyor is ready) - peaks,
 /// valleys and canyons, edges and cliffs, the perimeter - and show it in the 3D view. Each capture is a terrain file of
 /// its own, so any course can show it and it can be uploaded later.
 /// </summary>
@@ -48,7 +48,7 @@ public sealed class TerrainCard : Border
 	private readonly Dictionary<string, string> _confirm = new();
 	private readonly ComboBox _body = new ComboBox { MinWidth = 160 };
 
-	/// <summary>The body picked under Ground map (Maps ▸ 3D &amp; terrain shows it when nothing else is chosen).</summary>
+	/// <summary>The body picked under Ground map (Maps ▸ 3D (Terrain) shows it when nothing else is chosen).</summary>
 	internal string? ChosenBody => _body.SelectedItem as string;
 	private readonly TextBlock _mapState = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
 	private readonly DispatcherTimer _mapTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

@@ -40,7 +40,7 @@ public sealed class SavedPointStore
 
 	public SavedPointStore(string? path = null)
 	{
-		_path = path ?? Path.Combine(AppContext.BaseDirectory, "nav-points.json");
+		_path = path ?? Path.Combine(Uplink.Contracts.UserData.Folder, "nav-points.json");
 	}
 
 	public IReadOnlyList<NavPoint> InSession(string session)

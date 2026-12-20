@@ -48,9 +48,11 @@ public static class AppUpdate
 	public static readonly string[] KeepFiles =
 	{
 		"panel-settings.json", "appearance.json", "nav-points.json", "nav-corrections.json", "pending-arrivals.json",
-		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key", "rally-cards.json"
+		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key", "rally-cards.json",
+		"game-telemetry.json", "telemetry-panels.json", "storage-folders.json", "flight-bests.json", "ground-map.json", "my-maps-moved.json",
+		"examples-installed.txt", "overlay-layout.json", "overlay-extras.json", "group-panels.json", "app-flavour.txt"
 	};
-	public static readonly string[] KeepFolders = { "routes", "runs", "rally-decks" };
+	public static readonly string[] KeepFolders = { "routes", "runs", "rally-decks", "flight-courses", "terrain", "maps-local" };
 
 	public static string AppFolder => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
@@ -149,20 +151,64 @@ public static class AppUpdate
 		}
 	}
 
-	/// <summary>The hand-over script: waits for Co-Driver to close, copies the new files in, starts it again.</summary>
+	/// <summary>
+	/// The hand-over script: waits for Co-Driver to close (20 s at most), then ends any Co-Driver still running from this
+	/// folder - a leftover window from an earlier run holds the program files and stops them being replaced, which left
+	/// v1.1.4 installs saying v1.4 on the old program - copies the new files in (twice if a file was still held), writes
+	/// update-failed.txt if it still couldn't, refreshes Windows' icon cache so shortcuts show the new icon, and starts
+	/// Co-Driver again.
+	/// </summary>
 	public static string Script(int pid, string source, string appFolder, string exe, string staging)
 	{
 		string keepFiles = string.Join(" ", KeepFiles.Select(f => "\"" + f + "\""));
 		// A Windows script: Windows separators, whatever machine wrote it.
-		string In(string name) => appFolder.TrimEnd('\\') + "\\" + name;
+		string folder = appFolder.TrimEnd('\\');
+		string In(string name) => folder + "\\" + name;
 		string keepDirs = string.Join(" ", KeepFolders.Select(d => "\"" + In(d) + "\""));
+		// version.json is left out here and copied last, only once everything else is in: an update that didn't finish
+		// keeps the old version number, so the app still offers the update (and never claims a version it isn't).
+		string copy = $"robocopy \"{source}\" \"{appFolder}\" /E /R:5 /W:1 /NFL /NDL /NJH /NJS /NP /XF {keepFiles} \"version.json\" /XD {keepDirs} >nul\r\n";
+		// Every process whose program is in this folder (only this install's Co-Driver, never one installed elsewhere).
+		string ps = folder.Replace("'", "''");
+		string endAll = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('"
+			+ ps + "\\', [System.StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force\" >nul 2>&1\r\n";
 		return "@echo off\r\n"
-			+ "rem Co-Driver update: wait for Co-Driver to close, copy the new files in, start it again.\r\n"
+			+ "rem Co-Driver update: wait for Co-Driver to close, end any copy still running here, copy the new files in, start it again.\r\n"
+			+ "set tries=0\r\n"
 			+ ":wait\r\n"
-			+ $"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
-			+ $"robocopy \"{source}\" \"{appFolder}\" /E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP /XF {keepFiles} /XD {keepDirs} >nul\r\n"
-			+ $"if errorlevel 8 (echo The update could not copy every file - download Co-Driver again from your server's page.> \"{In("update-failed.txt")}\") else (del /q \"{In("update-failed.txt")}\" 2>nul)\r\n"
+			+ $"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul || goto closed\r\n"
+			+ "set /a tries+=1\r\n"
+			+ "if %tries% geq 20 goto closed\r\n"
+			+ "ping -n 2 127.0.0.1 >nul\r\n"
+			+ "goto wait\r\n"
+			+ ":closed\r\n"
+			+ endAll
+			+ "ping -n 3 127.0.0.1 >nul\r\n"
+			+ copy
+			+ "if not errorlevel 8 goto copied\r\n"
+			+ endAll
+			+ "ping -n 4 127.0.0.1 >nul\r\n"
+			+ copy
+			+ "if not errorlevel 8 goto copied\r\n"
+			+ $"echo The update could not replace every file (something still had Co-Driver open). Close every Co-Driver window, end Co-Driver in Task Manager, and press Update again - or download Co-Driver again from your server's page.> \"{In("update-failed.txt")}\"\r\n"
+			+ "goto start\r\n"
+			+ ":copied\r\n"
+			+ $"copy /y \"{source}\\version.json\" \"{In("version.json")}\" >nul 2>&1\r\n"
+			+ $"del /q \"{In("update-failed.txt")}\" 2>nul\r\n"
+			+ ":start\r\n"
+			+ "ie4uinit.exe -show >nul 2>&1\r\n"
 			+ $"start \"\" \"{exe}\"\r\n"
 			+ $"rmdir /s /q \"{staging}\"\r\n";
+	}
+
+	/// <summary>Why the last update didn't finish (update-failed.txt beside the app), or null.</summary>
+	public static string? LastFailure()
+	{
+		try
+		{
+			string path = Path.Combine(AppFolder, "update-failed.txt");
+			return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+		}
+		catch (IOException) { return null; }
 	}
 }

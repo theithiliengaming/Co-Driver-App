@@ -18,7 +18,7 @@ public sealed class AlignmentStore
 
 	public AlignmentStore(string? path = null)
 	{
-		_path = path ?? Path.Combine(AppContext.BaseDirectory, "nav-corrections.json");
+		_path = path ?? Path.Combine(Uplink.Contracts.UserData.Folder, "nav-corrections.json");
 	}
 
 	public void Load()

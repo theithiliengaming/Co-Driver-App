@@ -47,7 +47,7 @@ public sealed class PartyLocal
 
 	public PartyLocal(string? folder = null)
 	{
-		_path = Path.Combine(folder ?? AppContext.BaseDirectory, FileName);
+		_path = Path.Combine(folder ?? Uplink.Contracts.UserData.Folder, FileName);
 		Load();
 	}
 

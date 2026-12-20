@@ -929,7 +929,7 @@ public class App : Application
 			{
 				ForcedCapturePlay = forcedCapturePlay
 			};
-			SessionLogFile sessionLogFile = SessionLogFile.TryOpen(Path.Combine(AppContext.BaseDirectory, "uplink.log"), overwrite: true, out string error);
+			SessionLogFile sessionLogFile = SessionLogFile.TryOpen(Path.Combine(Uplink.Contracts.UserData.Folder, "uplink.log"), overwrite: true, out string error);
 			if (sessionLogFile != null)
 			{
 				shell.AttachApplicationLog(sessionLogFile);

@@ -39,6 +39,11 @@ public static class UpdatePanel
 		Button check = new Button { Content = "Check for updates" };
 		Button update = new Button { Content = "Update now", IsVisible = false };
 		update.Classes.Add("accent");
+		// Reinstall: the server's build again over this one, every program file replaced - for an update that didn't
+		// finish, or files that went wrong. Settings, logins, routes and runs are kept as with any update.
+		Button reinstall = new Button { Content = "Reinstall this version", IsVisible = false };
+		ToolTip.SetTip(reinstall, "Download the server's Co-Driver again and replace every program file - your settings, logins, routes and runs are kept");
+		TextBlock failed = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Bad, IsVisible = AppUpdate.LastFailure() != null, Text = "The last update didn't finish: " + AppUpdate.LastFailure() + " Check for updates, then Reinstall this version." };
 		AppVersionInfo? offer = null;
 		check.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -57,6 +62,13 @@ public static class UpdatePanel
 			status.Text = newer ? $"{offer.Label} is available. Your settings, routes, runs and saved places are kept." : $"You have the latest Co-Driver (the server offers {offer.Label}).";
 			status.Foreground = newer ? Accent : Good;
 			update.IsVisible = newer;
+			reinstall.IsVisible = !newer;
+		};
+		reinstall.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (offer == null) return;
+			reinstall.IsEnabled = check.IsEnabled = false;
+			await Run(offer, text => { status.Text = text; status.Foreground = Dim; }, text => { status.Text = text; status.Foreground = Bad; reinstall.IsEnabled = check.IsEnabled = true; });
 		};
 		update.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -73,7 +85,7 @@ public static class UpdatePanel
 		card.Content = new StackPanel
 		{
 			Spacing = 8.0,
-			Children = { current, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { check, update } }, status, note }
+			Children = { current, failed, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { check, update, reinstall } }, status, note }
 		};
 		return card;
 	}

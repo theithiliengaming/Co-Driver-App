@@ -217,7 +217,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// </summary>
 	public GameTelemetryHub Telemetry { get; } = new GameTelemetryHub();
 
-	/// <summary>The ground maps (Maps ▸ 3D & terrain): your driven ground, per moon or planet, on this PC.</summary>
+	/// <summary>The ground maps (Maps ▸ 3D (Terrain)): your driven ground, per moon or planet, on this PC.</summary>
 	public GroundMap Ground { get; } = new GroundMap();
 	private DispatcherTimer? _groundTick;
 
@@ -353,7 +353,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private PanelMode _modeApplied;
 
-	private readonly MapLibrary _library = new MapLibrary(Path.Combine(AppContext.BaseDirectory, "maps"), AppContext.BaseDirectory);
+	private readonly MapLibrary _library = new MapLibrary(Path.Combine(AppContext.BaseDirectory, "maps"), Uplink.Contracts.UserData.Folder);
 
 	private readonly MapSync _mapSync;
 
@@ -1513,6 +1513,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			_session.Messages.Add(MessageLevel.Info, what);
 		});
 		if (_movedMapsNote != null) _session.Messages.Add(MessageLevel.Info, _movedMapsNote);
+		if (Program.MovedNote is { } moved) _session.Messages.Add(MessageLevel.Info, moved);
+		if (AppUpdate.LastFailure() is { } updateFailed) _session.Messages.Add(MessageLevel.Warning, "The last update didn't finish - Settings ▸ Updates ▸ Check for updates, then Reinstall this version. " + updateFailed);
 		_mapSync = new MapSync(_library, Core.FetchMapAsync);
 		_mapSync.Report += (string what) =>
 		{

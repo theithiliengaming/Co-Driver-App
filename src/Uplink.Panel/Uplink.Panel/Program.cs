@@ -9,11 +9,16 @@ internal static class Program
 	/// <summary>What was brought over from an old Uplink folder at this start (shown once in Settings), if anything.</summary>
 	public static string? CarryOverNote { get; private set; }
 
+	/// <summary>What the first start of v1.4.1 brought into the racer's Co-Driver folder, if anything.</summary>
+	public static string? MovedNote { get; private set; }
+
 	[STAThread]
 	public static void Main(string[] args)
 	{
 		// Uplink is now Co-Driver: a fresh Co-Driver folder beside an old Uplink one takes its settings, routes and places.
 		CarryOverNote = UplinkCarryOver.OnStart(AppContext.BaseDirectory);
+		// v1.4.1: the racer's files live in their own Co-Driver folder (not the program's), so updates and reinstalls keep them.
+		MovedNote = Uplink.Contracts.UserData.MoveIn(AppContext.BaseDirectory, Uplink.Contracts.UserData.Folder);
 		AppDomain.CurrentDomain.UnhandledException += (object _, UnhandledExceptionEventArgs e) => CrashLog.Write("crash", e.ExceptionObject as Exception);
 		try
 		{
@@ -39,7 +44,7 @@ internal static class Program
 /// </summary>
 public static class CrashLog
 {
-	public static string FilePath => System.IO.Path.Combine(AppContext.BaseDirectory, "crash.log");
+	public static string FilePath => System.IO.Path.Combine(Uplink.Contracts.UserData.Folder, "crash.log");
 
 	public static void Write(string kind, Exception? ex)
 	{

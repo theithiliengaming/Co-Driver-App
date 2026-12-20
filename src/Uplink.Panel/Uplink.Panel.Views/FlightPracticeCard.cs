@@ -114,7 +114,7 @@ public sealed class FlightPracticeCard : UserControl
 
 	private void ArmSelected()
 	{
-		if (Selected() is not { } c) { _status.Text = "Pick a flight course first (or make one in Routes ▸ Flight courses)."; return; }
+		if (Selected() is not { } c) { _status.Text = "Pick a flight course first (or make one in Routes ▸ Flight Course)."; return; }
 		// Read the file again, so edits made in Maps count.
 		FlightCourse course = FlightCourseStore.Load(c.Path) ?? c.Course;
 		if (course.Problem() is { } problem) { _status.Text = "That course can't be flown yet: " + problem + "."; _status.Foreground = Bad; return; }

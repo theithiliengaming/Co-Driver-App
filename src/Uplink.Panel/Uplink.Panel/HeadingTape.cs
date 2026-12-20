@@ -23,7 +23,7 @@ public sealed record HeadingTapeSettings
 	public const double BaseHeight = 84.0;
 	public static readonly double[] Spans = { 60, 90, 120, 180, 240 };
 
-	private static string FilePath => Path.Combine(AppContext.BaseDirectory, "heading-tape.json");
+	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "heading-tape.json");
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
 	public static HeadingTapeSettings Current { get; private set; } = Load();
