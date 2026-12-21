@@ -1613,5 +1613,48 @@ Console.WriteLine("== Industry events: scoring");
 	Check(IndustryEvent.NormaliseKey("in-abcd-efgh") == null || IndustryEvent.NormaliseKey(IndustryEvent.ShowKey("ABCDEFGH")) is null or "ABCDEFGH", "event keys read back as typed");
 }
 
+Console.WriteLine("== overlay groups (docking)");
+{
+	var sizes = new Dictionary<string, (double W, double H)> { ["A"] = (200, 100), ["B"] = (100, 100), ["C"] = (100, 50), ["D"] = (300, 60) };
+	(double W, double H) Base(string id) => sizes[id];
+	var row = new Uplink.Panel.OverlayDock { Id = "g", X = 100, Y = 100, Width = 500, Root = Uplink.Panel.DockNode.Box("h", Uplink.Panel.DockNode.Leaf("A"), Uplink.Panel.DockNode.Leaf("B"), Uplink.Panel.DockNode.Leaf("C")) };
+	var at = Uplink.Panel.OverlayDocks.Layout(row, Base);
+	Check(at.Values.All(r => Math.Abs(r.H - 100) < 1e-6) && Math.Abs(at["A"].W - 200) < 1e-6 && Math.Abs(at["C"].X - 400) < 1e-6,
+		$"side by side: every panel in a row has the same height ({string.Join(", ", at.Select(k => $"{k.Key} {k.Value.W:0}x{k.Value.H:0}"))})");
+	// The leftmost panel goes above the other two: it spans them.
+	Uplink.Panel.OverlayDocks.Remove(row, "A", Base);
+	var rowOnly = Uplink.Panel.OverlayDocks.Bounds(row, Base);
+	Check(Math.Abs(rowOnly.H - 100) < 1e-6 && Math.Abs(rowOnly.W - 300) < 1e-6, $"taking a panel out of a row keeps the row's height ({rowOnly.W:0}x{rowOnly.H:0})");
+	Uplink.Panel.OverlayDocks.Insert(row, null, Uplink.Panel.DockSide.Top, "A", Base);
+	at = Uplink.Panel.OverlayDocks.Layout(row, Base);
+	Check(row.Root!.Dir == "v" && Math.Abs(at["A"].W - 300) < 1e-6 && Math.Abs(at["A"].X - at["B"].X) < 1e-6 && Math.Abs(at["A"].Y + at["A"].H - at["B"].Y) < 1e-6 && Math.Abs(at["B"].Y - 100) < 1e-6,
+		$"moved above the other two, it becomes their full width and they stay put (A {at["A"].W:0} wide at y {at["A"].Y:0}, B at y {at["B"].Y:0})");
+	Uplink.Panel.OverlayDocks.LeafOf(row, "A")!.CustomW = 180;
+	at = Uplink.Panel.OverlayDocks.Layout(row, Base);
+	Check(Math.Abs(at["A"].W - 180) < 1e-6 && Math.Abs(at["A"].H - 90) < 1e-6 && Math.Abs(at["B"].W - 100) < 1e-6, "a custom width keeps its own size; the rest keep the group's");
+	// Stacked: every panel has the same width; a panel beside one panel of a column only joins that one.
+	var col = new Uplink.Panel.OverlayDock { Id = "c", X = 0, Y = 0, Width = 240, Root = Uplink.Panel.DockNode.Box("v", Uplink.Panel.DockNode.Leaf("C"), Uplink.Panel.DockNode.Leaf("D")) };
+	at = Uplink.Panel.OverlayDocks.Layout(col, Base);
+	Check(at.Values.All(r => Math.Abs(r.W - 240) < 1e-6) && Math.Abs(at["D"].Y - 120) < 1e-6, "stacked: every panel in a column has the same width");
+	Uplink.Panel.OverlayDocks.Insert(col, "D", Uplink.Panel.DockSide.Right, "B", Base);
+	at = Uplink.Panel.OverlayDocks.Layout(col, Base);
+	Check(Math.Abs(at["B"].H - at["D"].H) < 1e-6 && Math.Abs(at["B"].X - (at["D"].X + at["D"].W)) < 1e-6 && Math.Abs(at["C"].W - 240) < 1e-6, "beside one panel of a column: it shares that panel's height, the column keeps its width");
+	Uplink.Panel.OverlayDocks.SetDirection(col, "h", Base);
+	at = Uplink.Panel.OverlayDocks.Layout(col, Base);
+	Check(col.Root!.Dir == "h" && Math.Abs(at["C"].H - at["B"].H) < 1e-6, "a group can be switched from stacked to side by side");
+	// Older joins become a group with the same arrangement.
+	var oldJoins = Uplink.Panel.OverlayDocks.Infer(new[] { ("T", 0.0, 0.0, 300.0, 50.0), ("L", 0.0, 50.0, 100.0, 80.0), ("M", 100.0, 50.0, 100.0, 80.0), ("R", 200.0, 50.0, 100.0, 80.0) });
+	Check(oldJoins.Dir == "v" && oldJoins.Children!.Count == 2 && oldJoins.Children[0].Panel == "T" && oldJoins.Children[1].Dir == "h" && oldJoins.Children[1].Children!.Count == 3, "joined panels from older versions become a column: the top one over a row of three");
+	var cleaned = Uplink.Panel.OverlayDocks.Clean(new[]
+	{
+		new Uplink.Panel.OverlayDock { Root = Uplink.Panel.DockNode.Box("v", Uplink.Panel.DockNode.Leaf("A"), Uplink.Panel.DockNode.Leaf("B")) },
+		new Uplink.Panel.OverlayDock { Root = Uplink.Panel.DockNode.Box("h", Uplink.Panel.DockNode.Leaf("B"), Uplink.Panel.DockNode.Leaf("X")) }
+	}, new HashSet<string> { "A", "B", "C" });
+	Check(cleaned[0].Panels().SequenceEqual(new[] { "A", "B" }) && !cleaned[1].Panels().Any(), "a panel is in one group only, and unknown panels are dropped");
+	var dockMade = Uplink.Panel.OverlayDocks.FromPanels("n", "Telemetry", new[] { ("A", 50.0, 400.0, 200.0, 100.0), ("C", 60.0, 300.0, 100.0, 50.0) }, Base);
+	at = Uplink.Panel.OverlayDocks.Layout(dockMade, Base);
+	Check(dockMade.Root!.Dir == "v" && dockMade.Panels().First() == "C" && Math.Abs(at["A"].W - at["C"].W) < 1e-6, "grouping panels stacked on screen makes a column in screen order, all one width");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

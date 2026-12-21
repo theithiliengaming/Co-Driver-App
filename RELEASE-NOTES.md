@@ -7,6 +7,30 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.4
+
+Overlay groups: panels joined on the game share one width or height, and you can build your own groups.
+
+### Panels / HUD ▸ Configure Screen Overlay
+- **Joined panels line up:** drop a panel against another and they become a group. **Side by side** they share one
+  height; **stacked** they share one width.
+- **Groups (docking):** a group keeps its panels together and moves and sizes as one.
+  - Drag its **⠿ tab** to move it and its corner to size it.
+  - Right-click the tab to switch between **Stacked** and **Side by Side**, or **Ungroup**.
+  - For example, one group with the speedometer, trip meter and telemetry panels, and another with the Nav Map, Rally
+    Cards and the turn panel.
+- **Changing a group:**
+  - **Drag a panel out of a group** to take it out (or right-click ▸ **Remove from Group**).
+  - **Drop a panel on a group's edge** to put it in there. Above or below a whole row it spans the whole row; against
+    one panel of a longer edge it joins just that panel.
+  - Right-click ▸ **Set Custom Width** gives a panel a width of its own; **Match the Group's Width** undoes it.
+- **Pick several panels with Ctrl+click.** **Ctrl+G** groups them, laid out as they sit on screen. **Ctrl+Shift+G**
+  ungroups. Esc clears the picks.
+- **Groups list** (right side): New Group (from the picked panels, or empty), rename, Stacked / Side by Side, Ungroup,
+  **Remove** a panel, **Add a panel…**.
+- **A panel is in one group at most:** adding it to a group takes it out of any other. Del takes it out of its group too.
+- Panels joined in earlier versions become groups with the same arrangement the first time you open the editor.
+
 ## v1.4.3
 
 Industry events in Co-Driver, and one example of each kind that you can remove.
