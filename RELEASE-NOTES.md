@@ -7,6 +7,44 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.5
+
+The new Interstellar Uplink look (the v2.0 design, brought forward).
+
+### Look
+- **Interstellar Uplink:**
+  - The title bar shows the Interstellar logo, INTERSTELLAR **UPLINK**, and "Interstellar eSports" with the version. The
+    "development build" note is in Settings ▸ About.
+  - Top right: SERVER, GAME and TELEMETRY lights (hover for detail; click Server or Telemetry to open them), help,
+    standard window buttons and a link to the GitHub repository.
+- **New menu icons** (grey, orange when the page is open, teal in the light look). The menu is: Home, Telemetry, Race,
+  Teams & Party, Panels / HUD, Maps, Tracks, Routes, Activity, Race Control and **Plugins**, with Account and Settings
+  at the bottom.
+- **Page headers:** a big orange title with a short description beside it.
+- **Colors:**
+  - The new Interstellar palette: teal #3dc9d6 accents and buttons, orange #fd904c / #ff7700, status yellow #ffe55f
+    and red #ff5f6d.
+  - Switches are teal with a white knob when on, grey when off.
+  - Cards have their colored edge on the left.
+- **Title Case** for headings, tabs and labels. Only the app and window titles are in capitals; status words like
+  LIVE and GO, and everything drawn on the game, stay as they were.
+
+### Panels / HUD
+- Panels are shown as cards **grouped by plugin** (Co-Driver, Co-Pilot, Interstellar Uplink).
+  - Each card has its name, a ⚙ for its own settings, its switch, a sample of the panel and a short description.
+  - The card's left edge is orange when the panel is on and teal when it's off. Right-click a card to refresh it on the
+    game.
+- The Turn Card sample shows the real pace-note cards (teal left, orange right).
+- **Config. Overlay** opens Configure Screen Overlay. The other overlay settings are under **Overlay Settings** at the
+  bottom.
+
+### Plugins (new page)
+- Co-Driver and Co-Pilot are plugins. Each card has its logo, a switch, ⚙ (its settings) and ⓘ (what it is).
+- Switching a plugin off takes its panels off the game and out of Panels / HUD; your routes, courses and decks stay
+  saved. With only Co-Pilot on, Uplink leads with flight.
+- The Co-Driver / Co-Pilot switch in the title bar is gone (use Plugins). The ☀ Light toggle is in Settings ▸
+  Appearance.
+
 ## v1.4.4
 
 Overlay groups: panels joined on the game share one width or height, and you can build your own groups.
