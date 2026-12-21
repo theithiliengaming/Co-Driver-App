@@ -34,7 +34,8 @@ public static class RouteBarLook
 	public static void AddTo(Styles styles)
 	{
 		var radius = new CornerRadius(Radius);
-		var topEdge = new Thickness(0, Edge, 0, 0);
+		// v2.0: cards wear their colored edge down the left side.
+		var topEdge = new Thickness(Edge, 0, 0, 0);
 
 		Add(styles, Sel.OfType(typeof(Border)).Class("card"),
 			(Border.BackgroundProperty, UiTheme.Brush(PanelArgb)),
@@ -69,13 +70,15 @@ public static class RouteBarLook
 	{
 		Background = UiTheme.Brush(PanelArgb),
 		BorderBrush = edge ?? UiTheme.Brush(AccentArgb),
-		BorderThickness = new Thickness(0, Edge, 0, 0),
+		// v2.0: the colored edge runs down the left side (it ran along the top before).
+		BorderThickness = new Thickness(Edge, 0, 0, 0),
 		CornerRadius = new CornerRadius(Radius),
 		Padding = new Thickness(padding)
 	};
 
-	public const uint SwitchOnArgb = 0xFF03B4C9;
-	public const uint SwitchOffArgb = 0xFF263538;
+	// v2.0 switches: light teal with a white knob when on, warm grey with a pale knob when off.
+	public const uint SwitchOnArgb = 0xFF5CE1E6;
+	public const uint SwitchOffArgb = 0xFF666258;
 
 	private static ControlTheme? _switch;
 
@@ -109,7 +112,7 @@ public static class RouteBarLook
 				{
 					bool on = box.IsChecked == true;
 					track.Background = UiTheme.Brush(on ? SwitchOnArgb : SwitchOffArgb);
-					knob.Fill = on ? Brushes.White : UiTheme.Brush(0xFFCFE9F5);
+					knob.Fill = on ? Brushes.White : UiTheme.Brush(0xFFE6E4DE);
 					knob.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
 					grid.Opacity = box.IsEnabled ? 1.0 : 0.45;
 					content.IsVisible = box.Content != null;

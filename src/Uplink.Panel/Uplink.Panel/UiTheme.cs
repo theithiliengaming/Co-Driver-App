@@ -46,7 +46,29 @@ public static class UiTheme
 
 	public static Avalonia.Media.Color ColorOf(uint argb)
 	{
+		argb = V2(argb);
 		return Avalonia.Media.Color.FromUInt32(_light ? Map(argb) : argb);
+	}
+
+	/// <summary>
+	/// v2.0 dark palette (owner's swatches, Dec 2026): the older accent and status colors move to the new ones, so every
+	/// screen picks them up. Backgrounds, lines and text were already the same. Alpha is kept.
+	/// Accents #5ce1e6 #3dc9d6 #fd904c #ff7700 · status #5fe0a0 #ff5f6d #ffe55f #ff7700.
+	/// </summary>
+	public static uint V2(uint argb)
+	{
+		uint a = argb & 0xFF000000u;
+		uint rgb = argb & 0x00FFFFFFu;
+		uint to = rgb switch
+		{
+			0x03B4C9u => 0x3DC9D6u, // accent teal
+			0xFF914Du => 0xFD904Cu, // light orange
+			0xFFD666u => 0xFFE55Fu, // yellow
+			0xFFB347u => 0xFFE55Fu, // amber warning → status yellow
+			0xFF6B6Bu => 0xFF5F6Du, // red
+			_ => rgb
+		};
+		return a | to;
 	}
 
 	public static Avalonia.Media.Color Parse(string hex)
