@@ -104,9 +104,18 @@ public static class RailIcons
 		["settings"] = new[] { new Part("F0 " + Cog(9.6, 14, 7.4, 5.6, 2.4, 8) + Cog(17.6, 6.6, 4.6, 3.4, 1.4, 6), true) }
 	};
 
-	/// <summary>The icon for a menu item, drawn at <paramref name="size"/> px in <paramref name="brush"/>.</summary>
+	/// <summary>
+	/// The icon for a menu item at <paramref name="size"/> px in <paramref name="brush"/>: the owner's artwork (Brand/icon-*.png,
+	/// cut from the v2.0 icon sheets as masks so any color can fill them), else the drawn shape.
+	/// </summary>
 	public static Control Make(string id, IBrush brush, double size = 24.0)
 	{
+		if (AppShell.Brand("icon-" + id) is { } art)
+			return new Border
+			{
+				Width = size, Height = size, Background = brush, HorizontalAlignment = HorizontalAlignment.Center,
+				OpacityMask = new ImageBrush(art) { Stretch = Stretch.Uniform }
+			};
 		Canvas canvas = new Canvas { Width = 24, Height = 24 };
 		if (All.TryGetValue(id, out Part[]? parts))
 			foreach (Part p in parts)
@@ -119,6 +128,7 @@ public static class RailIcons
 	/// <summary>Recolors an icon made by <see cref="Make"/>.</summary>
 	public static void Paint(Control icon, IBrush brush)
 	{
+		if (icon is Border { OpacityMask: not null } art) { art.Background = brush; return; }
 		if (icon is not Viewbox { Child: Canvas c }) return;
 		foreach (Path p in c.Children.OfType<Path>())
 		{

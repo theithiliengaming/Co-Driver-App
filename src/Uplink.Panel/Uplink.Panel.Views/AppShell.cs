@@ -48,8 +48,10 @@ public sealed class AppShell : UserControl
 	private static readonly IBrush Faint = UiTheme.Brush(0xFF908C80u);
 	private static readonly IBrush Selected = UiTheme.Brush(0x33FF7700u);
 	private static readonly IBrush SelectedEdge = UiTheme.Brush(0xFFFF7700u);
-	private static readonly IBrush RailIcon = UiTheme.Brush(0xFFC7C4BAu);
-	private static readonly IBrush Brand2 = UiTheme.Brush(0xFFFF7700u);
+	/// <summary>Menu icons (owner's icon sheets): grey, orange when the page is open; teal in the light look.</summary>
+	private static readonly IBrush RailIcon = UiTheme.Light ? new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFF5CE1E6u)) : UiTheme.Brush(0xFFC7C4BAu);
+	private static readonly IBrush RailText = UiTheme.Light ? UiTheme.Brush(0xFFE6E4DEu) : UiTheme.Brush(0xFFC7C4BAu);
+	private static readonly IBrush Brand2 = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFFFF7700u));
 	private static readonly IBrush Hover = UiTheme.Brush(0x14CFE9F5u);
 	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
 	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
@@ -348,7 +350,7 @@ public sealed class AppShell : UserControl
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label)
 	{
 		Control glyph = RailIcons.Make(id, RailIcon, 26.0);
-		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailIcon, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
+		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailText, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 		Border item = new Border
 		{
 			CornerRadius = new CornerRadius(RouteBarLook.Radius),
@@ -398,7 +400,7 @@ public sealed class AppShell : UserControl
 			item.BorderBrush = on ? SelectedEdge : Brushes.Transparent;
 			(Control glyph, TextBlock text) = ((Control, TextBlock))item.Tag!;
 			RailIcons.Paint(glyph, on ? Brand2 : RailIcon);
-			text.Foreground = on ? UiTheme.Text : RailIcon;
+			text.Foreground = on ? UiTheme.Text : RailText;
 			text.FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 		}
 	}
