@@ -7,6 +7,59 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.3
+
+Industry events in Co-Driver, and one example of each kind that you can remove.
+
+### Industry events (new)
+- **Race ▸ Industry** is the panel for the Industry Series and the Industrial Sprint Series: the event's clock, what
+  counts and how it's scored, your team's score, place and points, the standings, and the brief.
+- **Register with the event key** (IN-XXXX-XXXX): solo, or the captain registers a team from Account ▸ Teams and ticks
+  who flies (up to 3). Team size locks at registration. Everyone registered sees the event in their panel.
+- **Log a run** while the clock runs, with the fields the event scores - salvage (collected, SCU, wreck size, salvage
+  type, sale value), cargo (contract, rank, distance, size, payout, from and to) or mining (ore, tier, method, SCU, sale
+  value, quality). Before you send it, the panel shows what the run is worth, with your team multiplier.
+- **Screenshots:** **Use Latest Screenshot** takes the newest picture in Star Citizen's ScreenShots folder (Print
+  Screen in the game), or **Choose File…**. It goes to the server with the run. No screenshot, no count. A run without
+  one can get it later with **Add Screenshot**.
+- **Your runs** show their state: waiting, needs its screenshot, accepted, or rejected with the reason. You can delete
+  a run while it's waiting.
+- **Pop Out HUD ⧉** opens the event in a small window that stays on top of the game: the clock, your score and the log
+  form.
+- **Race Control ▸ Industry** (staff): make an event from a preset, with the scoring set up:
+  - **Sprints (3 h):** Salvage, Cargo and Mining.
+  - **Freight Frenzy:** Standard, The Long Haul, Bulk or Bust, Pyro Circuit, Senior Circuit.
+  - **Mining Mayhem:** Standard, Quantanium Rush, Purity Challenge, Multi-Crew Only, Refinery Run (48 h).
+  - **Salvage Scramble:** Standard, In The Wake, Component Hunt, and Salvation Sprint (first to 500 SCU).
+- **Running an event:** Open Registration ▸ Staging (T-30, sign-ups close and teams are told) ▸ Start Clock ▸ it closes
+  by itself when time runs out (or Close Now) ▸ Publish Final Results.
+- **Teams and runs (staff):** check teams in, disqualify or remove them, and **add a team by name** for pilots without
+  Co-Driver (staff log their runs). **Review runs:** accept, reject with a reason, or open the screenshot.
+- **Scoring:**
+  - Sprints use the team size multiplier (Solo ×2.0, Duo ×1.4, Trio ×1.0).
+  - The top team gets 100 points and the rest are scaled.
+  - The Salvation Sprint scores by place (100 / 75 / 55 / 40 / 30 / 15). Teams that don't reach the target get their
+    share of 14.
+  - Theme bonuses and limits are applied for you, e.g. In the Wake of Disaster +20%, Pyro Circuit needs a Pyro endpoint.
+
+### Examples
+- **One example of each kind**, all by Shubin SCD-1 on Daymar:
+  - the route "Example · Daymar dune sprint";
+  - the flight course "Example · Shubin figure 8";
+  - the terrain "Example · Shubin terrain" (under both);
+  - the Rally Cards deck "Interstellar Rally Deck - Example" (written for the route).
+- The extra examples from earlier versions (Shubin loop, crater circuit, Kareah ring) are taken out once when you update.
+- **Settings ▸ Routes ▸ Remove the Examples** deletes all of them in one go; **Put the Examples Back** brings them
+  back. Any example can still be deleted on its own where it lives.
+- **Tracks ▸ Shipped with Co-Driver:** **Hide** takes a shipped track off the list (routes built on it keep working);
+  **Show Hidden Tracks** brings them back.
+
+### For server admins
+- Upgrade the server kit for Industry events. Optional: to post every logged run with its screenshot to your event-log
+  channel (e.g. #📒-event-logs), add `Core__DiscordIndustryWebhookUrl=` to `/etc/uplink-core.env`, then restart the
+  server. Screenshots are kept in the server's data folder under `industry/`.
+- Public standings for live and finished Industry events: `GET /api/industry` (team names and scores, no accounts).
+
 ## v1.4.2
 
 Panels shown as sample cards, a speedometer, right-click menus, Rally Cards from a route, terrain mapping that's all

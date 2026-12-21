@@ -85,7 +85,40 @@ sees is what is logged.
 *Back to setup* cancels a ready check. An event can be edited until it starts; deleted before it starts or once it
 is finished (its results stay).
 
-## Website pages## Website pages
+## Industry events (Industry Series and Sprint Series)
+
+Teams of 1-3 log runs (salvage, hauling contracts or mining) with a screenshot each, inside a live window: 3 hours for a
+sprint, 24 or 48 hours for a series event.
+
+**Staff: Race Control ▸ Industry**
+1. **New Industry Event** ▸ pick a preset (Salvage / Cargo / Mining Sprint, or one of the Freight Frenzy, Mining Mayhem
+   and Salvage Scramble themes). The scoring, length and brief are filled in from the series plans. Set the code
+   (e.g. `SS_001`), start time, prize and anything else, then **Make Event**.
+2. **Open Registration** and post the key (`IN-XXXX-XXXX`, **Copy Key**). Pilots without Co-Driver: **Add Team** by name;
+   staff log their runs.
+3. **Staging (T-30):** sign-ups close and every team is told to get in voice and share screens. **Check In** each team.
+4. **Start Clock:** the clock runs for the event's hours and closes by itself (**Close Now** ends it early).
+5. **Review Runs:** accept, reject with a reason, or **View Shot**. A run counts unless it's rejected, as long as its
+   screenshot is in (staff can accept one without, e.g. seen on stream). **DQ** a team with a reason if needed.
+6. **Publish Final Results** locks the standings. They're public at `GET /api/industry`.
+
+**Teams: Race ▸ Industry**
+- Enter the key and **Register**: solo, or the captain picks a team from Account ▸ Teams and who flies. Team size is
+  locked at registration.
+- Once the clock runs, fill in **Log a Run** (the panel shows what it's worth), add the screenshot (**Use Latest
+  Screenshot** or **Choose File…**) and press **Log Run**. **Pop Out HUD ⧉** keeps it on top of the game.
+
+**Scoring** (`src/Uplink.Protocol/Uplink.Protocol/Industry.cs`):
+- Salvage Sprint: SCU of RMC. Cargo Sprint: Σ(Rank × Distance × Size × Payout). Mining Sprint: Σ(SCU × Ore Tier). Each
+  is × the team size multiplier (Solo 2.0, Duo 1.4, Trio 1.0).
+- Series events use the full weighted formulas: Freight Frenzy Rank × Distance × Size × Payout; Mining Mayhem Tier ×
+  Method × SCU × Sale Value (× Quality in Purity Challenge); Salvage Scramble Wreck Size × Type × SCU × Sale Value.
+  Theme bonuses multiply the run (In the Wake +20%, Long Haul Pyro/Nyx +30%, Large/Capital components +30%).
+- The top team gets 100 points and the rest are scaled. Salvation Sprint: first to the target SCU, 100 / 75 / 55 / 40 /
+  30, then 15 for other finishers; teams short of it get their share of 14.
+- Discord: set `Core__DiscordIndustryWebhookUrl` to post every run with its screenshot to the event-log channel.
+
+## Website pages
 
 | Page | Code | Who |
 |---|---|---|
