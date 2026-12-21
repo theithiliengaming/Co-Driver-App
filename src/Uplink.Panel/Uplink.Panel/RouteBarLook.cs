@@ -1,3 +1,4 @@
+using Avalonia.Media.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -31,10 +32,34 @@ public static class RouteBarLook
 	/// <summary>The route bar's label colour (#CFE9F5) at three quarters.</summary>
 	public const uint LabelArgb = 0xBFCFE9F5;
 
+	/// <summary>
+	/// v2.0: the theme's accent is the Interstellar teal (#3dc9d6) - accent buttons, selections, sliders and focus all take it,
+	/// with dark text on teal buttons (owner's mockups).
+	/// </summary>
+	public static void AddResources(IResourceDictionary resources)
+	{
+		Color teal = UiTheme.ColorOf(0xFF3DC9D6);
+		resources["SystemAccentColor"] = teal;
+		resources["SystemAccentColorDark1"] = UiTheme.ColorOf(0xFF23B2BF);
+		resources["SystemAccentColorDark2"] = UiTheme.ColorOf(0xFF1B8F99);
+		resources["SystemAccentColorDark3"] = UiTheme.ColorOf(0xFF136A72);
+		resources["SystemAccentColorLight1"] = UiTheme.ColorOf(0xFF5CE1E6);
+		resources["SystemAccentColorLight2"] = UiTheme.ColorOf(0xFF8AEAEE);
+		resources["SystemAccentColorLight3"] = UiTheme.ColorOf(0xFFB8F3F5);
+		var dark = new ImmutableSolidColorBrush(Color.FromUInt32(0xFF050C0D));
+		resources["AccentButtonForeground"] = dark;
+		resources["AccentButtonForegroundPointerOver"] = dark;
+		resources["AccentButtonForegroundPressed"] = dark;
+		resources["AccentButtonBackground"] = new ImmutableSolidColorBrush(teal);
+		resources["AccentButtonBackgroundPointerOver"] = new ImmutableSolidColorBrush(UiTheme.ColorOf(0xFF5CE1E6));
+		resources["AccentButtonBackgroundPressed"] = new ImmutableSolidColorBrush(UiTheme.ColorOf(0xFF23B2BF));
+	}
+
 	public static void AddTo(Styles styles)
 	{
 		var radius = new CornerRadius(Radius);
-		var topEdge = new Thickness(0, Edge, 0, 0);
+		// v2.0: cards wear their colored edge down the left side.
+		var topEdge = new Thickness(Edge, 0, 0, 0);
 
 		Add(styles, Sel.OfType(typeof(Border)).Class("card"),
 			(Border.BackgroundProperty, UiTheme.Brush(PanelArgb)),
@@ -69,13 +94,15 @@ public static class RouteBarLook
 	{
 		Background = UiTheme.Brush(PanelArgb),
 		BorderBrush = edge ?? UiTheme.Brush(AccentArgb),
-		BorderThickness = new Thickness(0, Edge, 0, 0),
+		// v2.0: the colored edge runs down the left side (it ran along the top before).
+		BorderThickness = new Thickness(Edge, 0, 0, 0),
 		CornerRadius = new CornerRadius(Radius),
 		Padding = new Thickness(padding)
 	};
 
-	public const uint SwitchOnArgb = 0xFF03B4C9;
-	public const uint SwitchOffArgb = 0xFF263538;
+	// v2.0 switches: light teal with a white knob when on, warm grey with a pale knob when off.
+	public const uint SwitchOnArgb = 0xFF5CE1E6;
+	public const uint SwitchOffArgb = 0xFF666258;
 
 	private static ControlTheme? _switch;
 
@@ -109,7 +136,7 @@ public static class RouteBarLook
 				{
 					bool on = box.IsChecked == true;
 					track.Background = UiTheme.Brush(on ? SwitchOnArgb : SwitchOffArgb);
-					knob.Fill = on ? Brushes.White : UiTheme.Brush(0xFFCFE9F5);
+					knob.Fill = on ? Brushes.White : UiTheme.Brush(0xFFE6E4DE);
 					knob.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
 					grid.Opacity = box.IsEnabled ? 1.0 : 0.45;
 					content.IsVisible = box.Content != null;

@@ -81,11 +81,11 @@ public sealed class TerrainCard : Border
 			Spacing = 8,
 			Children =
 			{
-				Fold.Section("terrain.mark", "MARK MY LOCATION", true, false,
+				Fold.Section("terrain.mark", "Mark My Location", true, false,
 					Note("Stand on the ground (or park on it) and mark where you are: that spot of the ground map is taken as exact and the mesh is rebuilt around it. Mark a peak's top or a valley's floor the same way."),
 					new WrapPanel { Children = { Gap(mark), Gap(_markKind), Gap(_markName) } },
 					_marks),
-				Fold.Section("terrain.capture", "TERRAIN CAPTURE", true, false,
+				Fold.Section("terrain.capture", "Terrain Capture", true, false,
 					Note("Map the ground until Surveyor is ready: press Record, fly or drive over the area, then Stop. Its points build the mesh in the 3D view, and it saves as a terrain file of its own."),
 					_fly,
 					_drive,
@@ -94,7 +94,7 @@ public sealed class TerrainCard : Border
 					_name,
 					new WrapPanel { Children = { Gap(_record), Gap(discard), Gap(import) } },
 					_live),
-				Fold.Section("terrain.saved", "SAVED TERRAIN", true, true, _saved),
+				Fold.Section("terrain.saved", "Saved Terrain", true, true, _saved),
 				Fold.Card("terrain.ground", GroundMapSection())
 			}
 		};
@@ -332,7 +332,7 @@ public sealed class TerrainCard : Border
 			Margin = new Thickness(0, 8, 0, 0),
 			Children =
 			{
-				new TextBlock { Text = "GROUND MAP", Classes = { "section" } },
+				new TextBlock { Text = "Ground Map", Classes = { "section" } },
 				Note("A running map of the ground for each moon and planet, built from where you've driven, plus every terrain capture. Kept on this PC; the driven part can be shared."),
 				map,
 				new WrapPanel { Children = { Gap(foot), Gap(show) } },
@@ -382,7 +382,7 @@ public sealed class TerrainCard : Border
 			Margin = new Thickness(0, 6, 0, 0),
 			Children =
 			{
-				new TextBlock { Text = "FOR RHINO, CAD AND YOUR OWN PIPELINES", FontSize = 11, Foreground = Muted },
+				new TextBlock { Text = "For Rhino, CAD and Your Own Pipelines", FontSize = 11, Foreground = Muted },
 				Note("Files on this PC in metres - X east, Y north, Z up - from a fixed point on this moon or planet, so everything you export lines up, whenever you export it. Each file's header says where that point is."),
 				new WrapPanel { Children = { Gap(obj), Gap(xyz), Gap(dxf) } },
 				drivenOnly,

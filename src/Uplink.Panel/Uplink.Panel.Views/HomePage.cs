@@ -39,10 +39,10 @@ public sealed class HomePage : UserControl
 		_shell = shell;
 		_desk = desk;
 		DataContext = shell;
-		_game = Tile("GAME");
-		_reader = Tile("SCREEN READER");
-		_server = Tile("SERVER");
-		_mode = Tile("MODE");
+		_game = Tile("Game");
+		_reader = Tile("Screen Reader");
+		_server = Tile("Server");
+		_mode = Tile("Mode");
 
 
 		Grid tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
@@ -81,7 +81,7 @@ public sealed class HomePage : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "RACE", Classes = { "section" } },
+				new TextBlock { Text = "Race", Classes = { "section" } },
 				new TextBlock { Text = "Start, practise, race your party or an event from the Race page: one tab per mode, each with its own start button.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.5 },
 				go
 			}
@@ -106,7 +106,7 @@ public sealed class HomePage : UserControl
 		row.Children.Add(Switch("Game HUD", "Time, next place and messages over the game.", "Settings.HudVisible"));
 		row.Children.Add(Switch("Game overlay", "Markers on your route, places and party.", "Settings.NavOverlayVisible"));
 		if (_shell.CaptureToolsVisible) row.Children.Add(Switch("Capture", "Saves the debug text for checking the reader.", "CaptureOn"));
-		card.Child = new StackPanel { Spacing = 10.0, Children = { new TextBlock { Text = "ON THE GAME", Classes = { "section" } }, row } };
+		card.Child = new StackPanel { Spacing = 10.0, Children = { new TextBlock { Text = "On the Game", Classes = { "section" } }, row } };
 		return card;
 	}
 
@@ -125,7 +125,7 @@ public sealed class HomePage : UserControl
 		Border card = RouteBarLook.Panel(Orange);
 		Button open = new Button { Content = "Go to my events (Race ▸ Race)" };
 		open.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("race", "event");
-		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "YOUR EVENTS", Classes = { "section" } }, _events, open } };
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Your Events", Classes = { "section" } }, _events, open } };
 		return card;
 	}
 

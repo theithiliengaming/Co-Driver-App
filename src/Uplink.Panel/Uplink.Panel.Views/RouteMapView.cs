@@ -101,7 +101,7 @@ public sealed class RouteMapView : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "LAYERS", Classes = { "section" } },
+				new TextBlock { Text = "Layers", Classes = { "section" } },
 				new TextBlock { Text = "Up to 5 routes from My Routes. NAV: the route you navigate by (when Panels / HUD ▸ Route overlay navigates from the Route Map); the other shown layers are reference marks. ✎ Edit route before changing one - only that route can change. Each layer is colored or ghosted, at its own opacity (⚙).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				_layers
 			}
@@ -461,7 +461,7 @@ public sealed class RouteMapView : UserControl
 		if (PendingPoint is Vec3 pending && EditingRoute is { } into)
 		{
 			StackPanel nb = new StackPanel { Spacing = 6.0, Width = 260 };
-			nb.Children.Add(new TextBlock { Text = "NEW POINT · " + into.Name, FontWeight = FontWeight.Bold, FontSize = 13 });
+			nb.Children.Add(new TextBlock { Text = "New Point · " + into.Name, FontWeight = FontWeight.Bold, FontSize = 13 });
 			TextBox newName = new TextBox { MaxLength = RouteLayer.MaxNameLength, Watermark = "name (optional)" };
 			nb.Children.Add(newName);
 			nb.Children.Add(new TextBlock { Text = "Its height is guessed from the points around it until you re-log it in the game.", Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap });

@@ -65,7 +65,7 @@ public static class TeamsPartyPage
 				: shell.Core.HasKey ? "Not connected to the server right now - your ID shows once you are." : "No login on this PC yet: sign in under Account (or join a party with its key - no account needed).";
 		}
 		StackPanel line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Children = { handle, copy, connect } };
-		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "YOUR RACER ID", Classes = { "section" } }, line, detail, DiscordInvite.Compact("Find people to race with, our events, and help.") } };
+		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Your Racer ID", Classes = { "section" } }, line, detail, DiscordInvite.Compact("Find people to race with, our events, and help.") } };
 		DispatcherTimer tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Fill());
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Fill(); tick.Start(); };
 		card.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();
@@ -87,7 +87,7 @@ public static class TeamsPartyPage
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "ON THE GAME", Classes = { "section" } },
+				new TextBlock { Text = "On the Game", Classes = { "section" } },
 				new TextBlock { Text = "Small panels over the game. Party status: who's online, roles, how far away, and party race standings. Team status: in a team event, who's driving and each member's role.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				party,
 				team,

@@ -54,7 +54,7 @@ public sealed class GhostCard : UserControl
 			Spacing = 10.0,
 			Children =
 			{
-				new TextBlock { Text = "RACE AGAINST A RUN", Classes = { "section" } },
+				new TextBlock { Text = "Race Against a Run", Classes = { "section" } },
 				new TextBlock { Text = "Every practice race is recorded. Save one, then race against it: its ^ marker drives along with your clock, your Position shows P1 or P2, and each checkpoint you both pass is paired with the time gap. Checkpoints are the waypoints of the route you're using (pass within 120 m, in order). A run from another route works too - see which route is faster.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
 				_last,
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Race against", VerticalAlignment = VerticalAlignment.Center, Width = 96.0 }, _runs, load, stop } },

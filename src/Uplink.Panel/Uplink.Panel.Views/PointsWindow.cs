@@ -456,7 +456,7 @@ public class PointsWindow : Window
 		children2.Add(textBlock);
 		DockPanel.SetDock(textBlock2, Dock.Top);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "PLACES";
+		textBlock2.Text = "Places";
 		textBlock2.Margin = new Thickness(0.0, 0.0, 0.0, 8.0);
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = dockPanel4.Children;
@@ -600,7 +600,7 @@ public class PointsWindow : Window
 		((ISupportInitialize)textBlock12).BeginInit();
 		children8.Add(textBlock12);
 		textBlock13.Classes.Add("section");
-		textBlock13.Text = "WHAT IT IS";
+		textBlock13.Text = "What It Is";
 		((ISupportInitialize)textBlock13).EndInit();
 		Controls children9 = stackPanel5.Children;
 		Grid grid11;
@@ -724,7 +724,7 @@ public class PointsWindow : Window
 		((ISupportInitialize)textBlock20).BeginInit();
 		children16.Add(textBlock20);
 		textBlock21.Classes.Add("section");
-		textBlock21.Text = "WHERE IT IS";
+		textBlock21.Text = "Where It Is";
 		textBlock21.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
 		((ISupportInitialize)textBlock21).EndInit();
 		Controls children17 = stackPanel5.Children;
@@ -1057,7 +1057,7 @@ public class PointsWindow : Window
 		((ISupportInitialize)textBlock42).BeginInit();
 		children38.Add(textBlock42);
 		textBlock43.Classes.Add("section");
-		textBlock43.Text = "THE SAME PLACE, NOW";
+		textBlock43.Text = "The Same Place, Now";
 		textBlock43.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
 		((ISupportInitialize)textBlock43).EndInit();
 		Controls children39 = stackPanel5.Children;

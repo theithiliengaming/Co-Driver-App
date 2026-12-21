@@ -73,7 +73,7 @@ public sealed class TracksView : UserControl
 		});
 		_body.Children.Add(_note);
 
-		_body.Children.Add(Section("FROM RACE CONTROL", "Tracks on the Interstellar Core you're connected to. Every racer on it may race on these; only Race Control changes them.", _vm.FromTheCore, "None yet - connect to the server (Settings ▸ Server) to see them."));
+		_body.Children.Add(Section("From Race Control", "Tracks on the Interstellar Core you're connected to. Every racer on it may race on these; only Race Control changes them.", _vm.FromTheCore, "None yet - connect to the server (Settings ▸ Server) to see them."));
 		Control? showHidden = null;
 		if (HiddenTracks.Count > 0)
 		{
@@ -81,15 +81,15 @@ public sealed class TracksView : UserControl
 			show.Click += (object? _, RoutedEventArgs _) => { HiddenTracks.ShowAll(); Build(); };
 			showHidden = show;
 		}
-		_body.Children.Add(Section("SHIPPED WITH CO-DRIVER", "The tracks that come with the app, kept up to date by updates. Hide any you don't use; routes built on one keep working.", _vm.Shipped.Where(r => !HiddenTracks.IsHidden(r.Entry.Map.Id)), "None shown.", showHidden));
+		_body.Children.Add(Section("Shipped with Co-Driver", "The tracks that come with the app, kept up to date by updates. Hide any you don't use; routes built on one keep working.", _vm.Shipped.Where(r => !HiddenTracks.IsHidden(r.Entry.Map.Id)), "None shown.", showHidden));
 		if (_vm.InLobbies.Count > 0 || _vm.InALobby)
-			_body.Children.Add(Section("SHARED IN YOUR LOBBIES", "Tracks shared into a lobby you're in. Whoever shared one, or the lobby's host, may take it out.", _vm.InLobbies, "None shared yet."));
+			_body.Children.Add(Section("Shared in Your Lobbies", "Tracks shared into a lobby you're in. Whoever shared one, or the lobby's host, may take it out.", _vm.InLobbies, "None shared yet."));
 
 		// Track files Race Control handed out (imported), and the lobby picker for sharing them.
 		Button import = new Button { Content = "Import a track file (.pfmap)…" };
 		ToolTip.SetTip(import, "A track file from Race Control or an event's organisers");
 		import.Click += async (object? _, RoutedEventArgs _) => await _vm.ImportCommand.ExecuteAsync(null);
-		_body.Children.Add(Section("TRACK FILES YOU IMPORTED", "Track files you were given. Share one into a lobby you're in, or delete it here.", _vm.Mine, "None.",
+		_body.Children.Add(Section("Track Files You Imported", "Track files you were given. Share one into a lobby you're in, or delete it here.", _vm.Mine, "None.",
 			new WrapPanel { Children = { Spaced(import), Spaced(LobbyPicker()) } }));
 
 		if (_vm.Problems.Length > 0)

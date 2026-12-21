@@ -136,7 +136,7 @@ public static class RaceModesPage
 	{
 		Border card = RouteBarLook.Panel();
 		StackPanel s = new StackPanel { Spacing = 10.0 };
-		s.Children.Add(new TextBlock { Text = "TRACK & ROUTE", Classes = { "section" } });
+		s.Children.Add(new TextBlock { Text = "Track & Route", Classes = { "section" } });
 
 		ComboBox map = new ComboBox { MinWidth = 300.0, PlaceholderText = "choose a track", DataContext = shell.Settings };
 		map[!ItemsControl.ItemsSourceProperty] = new Binding("NavigationMaps");
@@ -206,7 +206,7 @@ public static class RaceModesPage
 		Border card = RouteBarLook.Panel();
 		StackPanel s = new StackPanel { Spacing = 8.0 };
 		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-		head.Children.Add(new TextBlock { Text = "ON THE GAME", Classes = { "section" }, VerticalAlignment = VerticalAlignment.Center });
+		head.Children.Add(new TextBlock { Text = "On the Game", Classes = { "section" }, VerticalAlignment = VerticalAlignment.Center });
 		Button configure = new Button { Content = "Configure Screen Overlay…" };
 		configure.Click += (object? _, RoutedEventArgs _) => OverlayLayoutWindow.Open(configure, shell);
 		Grid.SetColumn(configure, 1);
@@ -235,7 +235,7 @@ public static class RaceModesPage
 			Grid.SetColumn(values[i], 1);
 			g.Children.Add(values[i]);
 		}
-		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "LIVE READOUT", Classes = { "section" } }, g } };
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Live Readout", Classes = { "section" } }, g } };
 		DispatcherTimer tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250.0), DispatcherPriority.Background, (object? _, EventArgs _) =>
 		{
 			values[0].Text = c.GlobalText;

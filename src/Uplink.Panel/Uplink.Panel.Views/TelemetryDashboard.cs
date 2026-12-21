@@ -86,11 +86,11 @@ public sealed class TelemetryDashboard : UserControl
 		_chooser.Children.Clear();
 		// The switches come first so they stay at the left edge; the panel's name follows them.
 		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };
-		head.Children.Add(new TextBlock { Text = "IN THE APP", FontSize = 10, Foreground = Muted });
-		TextBlock onGame = new TextBlock { Text = "ON THE GAME", FontSize = 10, Foreground = Muted };
+		head.Children.Add(new TextBlock { Text = "In the App", FontSize = 10, Foreground = Muted });
+		TextBlock onGame = new TextBlock { Text = "On the Game", FontSize = 10, Foreground = Muted };
 		Grid.SetColumn(onGame, 1);
 		head.Children.Add(onGame);
-		TextBlock panelHead = new TextBlock { Text = "PANEL", FontSize = 10, Foreground = Muted };
+		TextBlock panelHead = new TextBlock { Text = "Panel", FontSize = 10, Foreground = Muted };
 		Grid.SetColumn(panelHead, 2);
 		head.Children.Add(panelHead);
 		_chooser.Children.Add(head);

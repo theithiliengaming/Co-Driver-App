@@ -81,7 +81,7 @@ public class RaceCardsView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "RACE";
+		textBlock2.Text = "Race";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
 		Grid grid2;
@@ -202,7 +202,7 @@ public class RaceCardsView : UserControl
 		((ISupportInitialize)textBlock16).BeginInit();
 		children8.Add(textBlock16);
 		textBlock17.Classes.Add("section");
-		textBlock17.Text = "READY";
+		textBlock17.Text = "Ready";
 		((ISupportInitialize)textBlock17).EndInit();
 		Controls children9 = stackPanel13.Children;
 		TextBlock textBlock19;
@@ -407,7 +407,7 @@ public class RaceCardsView : UserControl
 		((ISupportInitialize)textBlock30).BeginInit();
 		children21.Add(textBlock30);
 		textBlock31.Classes.Add("section");
-		textBlock31.Text = "LOBBY CONTROL";
+		textBlock31.Text = "Lobby Control";
 		((ISupportInitialize)textBlock31).EndInit();
 		Controls children22 = stackPanel25.Children;
 		StackPanel stackPanel27;
@@ -636,7 +636,7 @@ public class RaceCardsView : UserControl
 		((ISupportInitialize)textBlock50).BeginInit();
 		children33.Add(textBlock50);
 		textBlock51.Classes.Add("section");
-		textBlock51.Text = "JOIN ANOTHER CORE";
+		textBlock51.Text = "Join Another Core";
 		((ISupportInitialize)textBlock51).EndInit();
 		Controls children34 = stackPanel33.Children;
 		TextBlock textBlock53;
@@ -746,7 +746,7 @@ public class RaceCardsView : UserControl
 		((ISupportInitialize)textBlock58).BeginInit();
 		children40.Add(textBlock58);
 		textBlock59.Classes.Add("section");
-		textBlock59.Text = "FROM THE OFFICIALS";
+		textBlock59.Text = "From the Officials";
 		((ISupportInitialize)textBlock59).EndInit();
 		Controls children41 = stackPanel41.Children;
 		TextBlock textBlock61;

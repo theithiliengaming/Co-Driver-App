@@ -136,7 +136,7 @@ public class CaptureView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "WHAT THIS IS";
+		textBlock2.Text = "What This Is";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel7.Children;
 		TextBlock textBlock4;
@@ -183,7 +183,7 @@ public class CaptureView : UserControl
 		((ISupportInitialize)textBlock7).BeginInit();
 		children6.Add(textBlock7);
 		textBlock8.Classes.Add("section");
-		textBlock8.Text = "CAPTURE";
+		textBlock8.Text = "Capture";
 		((ISupportInitialize)textBlock8).EndInit();
 		Controls children7 = stackPanel11.Children;
 		TextBlock textBlock10;
@@ -397,7 +397,7 @@ public class CaptureView : UserControl
 		((ISupportInitialize)textBlock20).BeginInit();
 		children20.Add(textBlock20);
 		textBlock21.Classes.Add("section");
-		textBlock21.Text = "CAPTURE PLAY";
+		textBlock21.Text = "Capture Play";
 		((ISupportInitialize)textBlock21).EndInit();
 		Controls children21 = stackPanel19.Children;
 		Grid grid11;
@@ -629,7 +629,7 @@ public class CaptureView : UserControl
 		((ISupportInitialize)textBlock30).BeginInit();
 		children33.Add(textBlock30);
 		textBlock31.Classes.Add("section");
-		textBlock31.Text = "STATE";
+		textBlock31.Text = "State";
 		((ISupportInitialize)textBlock31).EndInit();
 		Controls children34 = stackPanel31.Children;
 		TextBlock textBlock33;

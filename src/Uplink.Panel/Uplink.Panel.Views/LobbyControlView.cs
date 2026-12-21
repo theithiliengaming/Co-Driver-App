@@ -703,7 +703,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock6).BeginInit();
 		children3.Add(textBlock6);
 		textBlock7.Classes.Add("section");
-		textBlock7.Text = "YOUR LOBBY";
+		textBlock7.Text = "Your Lobby";
 		((ISupportInitialize)textBlock7).EndInit();
 		Controls children4 = stackPanel9.Children;
 		TextBlock textBlock9;
@@ -946,7 +946,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock14).BeginInit();
 		children15.Add(textBlock14);
 		textBlock15.Classes.Add("section");
-		textBlock15.Text = "THE LOBBY YOU ARE IN";
+		textBlock15.Text = "The Lobby You Are In";
 		((ISupportInitialize)textBlock15).EndInit();
 		Controls children16 = stackPanel13.Children;
 		ComboBox comboBox7;
@@ -1085,7 +1085,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock28).BeginInit();
 		children21.Add(textBlock28);
 		textBlock29.Classes.Add("section");
-		textBlock29.Text = "YOUR LOOK";
+		textBlock29.Text = "Your Look";
 		textBlock29.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
 		((ISupportInitialize)textBlock29).EndInit();
 		Controls children22 = stackPanel13.Children;
@@ -1237,7 +1237,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock32).BeginInit();
 		children28.Add(textBlock32);
 		textBlock33.Classes.Add("section");
-		textBlock33.Text = "MEMBERS";
+		textBlock33.Text = "Members";
 		((ISupportInitialize)textBlock33).EndInit();
 		Controls children29 = stackPanel17.Children;
 		ItemsControl itemsControl7;
@@ -1313,7 +1313,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock38).BeginInit();
 		children32.Add(textBlock38);
 		textBlock39.Classes.Add("section");
-		textBlock39.Text = "INVITE";
+		textBlock39.Text = "Invite";
 		((ISupportInitialize)textBlock39).EndInit();
 		Controls children33 = stackPanel21.Children;
 		TextBox textBox7;
@@ -1410,7 +1410,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock42).BeginInit();
 		children37.Add(textBlock42);
 		textBlock43.Classes.Add("section");
-		textBlock43.Text = "LOBBY SETTINGS";
+		textBlock43.Text = "Lobby Settings";
 		((ISupportInitialize)textBlock43).EndInit();
 		Controls children38 = stackPanel25.Children;
 		Grid grid19;
@@ -1614,7 +1614,7 @@ public class LobbyControlView : UserControl
 		((ISupportInitialize)textBlock56).BeginInit();
 		children49.Add(textBlock56);
 		textBlock57.Classes.Add("section");
-		textBlock57.Text = "RUN";
+		textBlock57.Text = "Run";
 		((ISupportInitialize)textBlock57).EndInit();
 		Controls children50 = stackPanel33.Children;
 		TextBlock textBlock59;

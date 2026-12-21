@@ -640,7 +640,7 @@ public class CaptureAreaWindow : Window
 		((ISupportInitialize)textBlock).BeginInit();
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "CAPTURE AREA";
+		textBlock2.Text = "Capture Area";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel5.Children;
 		TextBlock textBlock4;
@@ -769,7 +769,7 @@ public class CaptureAreaWindow : Window
 		((ISupportInitialize)textBlock12).BeginInit();
 		children11.Add(textBlock12);
 		textBlock13.Classes.Add("section");
-		textBlock13.Text = "THE GRABBED BOX";
+		textBlock13.Text = "The Grabbed Box";
 		textBlock13.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)textBlock13).EndInit();
 		Controls children12 = grid15.Children;
@@ -992,7 +992,7 @@ public class CaptureAreaWindow : Window
 		((ISupportInitialize)textBlock24).BeginInit();
 		children28.Add(textBlock24);
 		textBlock25.Classes.Add("section");
-		textBlock25.Text = "WHAT IT READ";
+		textBlock25.Text = "What It Read";
 		((ISupportInitialize)textBlock25).EndInit();
 		Controls children29 = stackPanel15.Children;
 		Grid grid21;
@@ -1172,7 +1172,7 @@ public class CaptureAreaWindow : Window
 		((ISupportInitialize)textBlock48).BeginInit();
 		children39.Add(textBlock48);
 		textBlock49.Classes.Add("section");
-		textBlock49.Text = "THE BOX";
+		textBlock49.Text = "The Box";
 		((ISupportInitialize)textBlock49).EndInit();
 		Controls children40 = stackPanel23.Children;
 		TextBlock textBlock51;
@@ -1345,7 +1345,7 @@ public class CaptureAreaWindow : Window
 		((ISupportInitialize)textBlock64).BeginInit();
 		children51.Add(textBlock64);
 		textBlock65.Classes.Add("section");
-		textBlock65.Text = "THE LINES";
+		textBlock65.Text = "The Lines";
 		((ISupportInitialize)textBlock65).EndInit();
 		Controls children52 = stackPanel27.Children;
 		TextBlock textBlock67;
@@ -1497,7 +1497,7 @@ public class CaptureAreaWindow : Window
 		((ISupportInitialize)textBlock76).BeginInit();
 		children62.Add(textBlock76);
 		textBlock77.Classes.Add("section");
-		textBlock77.Text = "PROBLEMS";
+		textBlock77.Text = "Problems";
 		textBlock77.Foreground = UiTheme.Brush(4294937210u);
 		((ISupportInitialize)textBlock77).EndInit();
 		Controls children63 = stackPanel31.Children;

@@ -109,7 +109,7 @@ public sealed class OverlayLayoutWindow : Window
 		close.Click += (object? _, RoutedEventArgs _) => Close();
 
 		StackPanel left = new StackPanel { Spacing = 8.0 };
-		left.Children.Add(new TextBlock { Text = "YOUR SCREEN", Classes = { "section" } });
+		left.Children.Add(new TextBlock { Text = "Your Screen", Classes = { "section" } });
 		left.Children.Add(_gameLine);
 		// The screen size to lay out on while the game isn't running: your main display, or a common size.
 		ComboBox size = new ComboBox { MinWidth = 230.0 };
@@ -165,9 +165,9 @@ public sealed class OverlayLayoutWindow : Window
 		leftGrid.Children.Add(bottom);
 
 		StackPanel right = new StackPanel { Spacing = 14.0, Margin = new Thickness(8.0, 14.0, 16.0, 14.0) };
-		right.Children.Add(Card("SELECTED", _selected));
-		right.Children.Add(Fold.Card("overlay-groups", Card("GROUPS", _groups)));
-		right.Children.Add(Fold.Card("overlay-library", Card("PANEL LIBRARY", _library)));
+		right.Children.Add(Card("Selected", _selected));
+		right.Children.Add(Fold.Card("overlay-groups", Card("Groups", _groups)));
+		right.Children.Add(Fold.Card("overlay-library", Card("Panel Library", _library)));
 		ScrollViewer rightScroll = new ScrollViewer { Content = right, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 
 		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,320") };

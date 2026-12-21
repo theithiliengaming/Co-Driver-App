@@ -431,6 +431,7 @@ jobs:
             @('TEAMS', @('--page','teams')),
             @('SUPPORT', @('--page','settings','support','--page-demo')),
             @('INDUSTRY', @('--page','race','industry','--page-demo')),
+            @('PLUGINS', @('--page','plugins')),
             @('RCIND', @('--page','racecontrol','industry','--page-demo')),
             @('LRCIND', @('--light','--page','racecontrol','industry','--page-demo')),
             @('INDHUD', @('--page','home','--page-demo','--industry-hud-preview')),

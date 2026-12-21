@@ -126,7 +126,7 @@ public static class ScreenAreaPanel
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "MONITOR & SCREEN AREA", Classes = { "section" } },
+				new TextBlock { Text = "Monitor & Screen Area", Classes = { "section" } },
 				new TextBlock { Text = "Set your monitor size (or leave it on Automatic) and how far in from the edge panels stay. Configure Screen Overlay keeps panels inside the green area.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				body
 			}

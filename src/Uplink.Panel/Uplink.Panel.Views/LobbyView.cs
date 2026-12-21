@@ -228,7 +228,7 @@ public class LobbyView : UserControl
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
 		textBlock2.Foreground = UiTheme.Brush(4294932224u);
-		textBlock2.Text = "RECORDINGS";
+		textBlock2.Text = "Recordings";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
 		TextBlock textBlock4;
@@ -277,7 +277,7 @@ public class LobbyView : UserControl
 		((ISupportInitialize)textBlock8).BeginInit();
 		children5.Add(textBlock8);
 		textBlock9.Classes.Add("section");
-		textBlock9.Text = "VIEW";
+		textBlock9.Text = "View";
 		((ISupportInitialize)textBlock9).EndInit();
 		Controls children6 = stackPanel13.Children;
 		TextBlock textBlock11;
@@ -479,7 +479,7 @@ public class LobbyView : UserControl
 		((ISupportInitialize)textBlock22).BeginInit();
 		children15.Add(textBlock22);
 		textBlock23.Classes.Add("section");
-		textBlock23.Text = "THIS SCREEN";
+		textBlock23.Text = "This Screen";
 		((ISupportInitialize)textBlock23).EndInit();
 		Controls children16 = stackPanel21.Children;
 		WrapPanel wrapPanel2;
@@ -732,7 +732,7 @@ public class LobbyView : UserControl
 		((ISupportInitialize)textBlock28).BeginInit();
 		children31.Add(textBlock28);
 		textBlock29.Classes.Add("section");
-		textBlock29.Text = "LOADED IN THE VIEW";
+		textBlock29.Text = "Loaded in the View";
 		((ISupportInitialize)textBlock29).EndInit();
 		Controls children32 = stackPanel33.Children;
 		TextBlock textBlock31;
@@ -822,7 +822,7 @@ public class LobbyView : UserControl
 		children36.Add(textBlock38);
 		Grid.SetColumn(textBlock39, 0);
 		textBlock39.Classes.Add("section");
-		textBlock39.Text = "WATCH A RACE BACK";
+		textBlock39.Text = "Watch a Race Back";
 		textBlock39.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)textBlock39).EndInit();
 		Controls children37 = grid5.Children;
@@ -929,7 +929,7 @@ public class LobbyView : UserControl
 		((ISupportInitialize)textBlock44).BeginInit();
 		children41.Add(textBlock44);
 		textBlock45.Classes.Add("section");
-		textBlock45.Text = "LOBBIES";
+		textBlock45.Text = "Lobbies";
 		((ISupportInitialize)textBlock45).EndInit();
 		Controls children42 = stackPanel41.Children;
 		Grid grid7;

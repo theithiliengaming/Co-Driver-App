@@ -166,13 +166,13 @@ public sealed class AboutPanel : UserControl
 
 		Border card = RouteBarLook.Panel();
 		StackPanel words = new StackPanel { Spacing = 8.0 };
-		words.Children.Add(new TextBlock { Text = "INTERSTELLAR ESPORTS", FontSize = 18.0, FontWeight = FontWeight.Black, LetterSpacing = 1.0 });
+		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 18.0, FontWeight = FontWeight.Black, LetterSpacing = 1.0 });
 		foreach (var (heading, text) in Message)
 		{
 			if (heading != null) words.Children.Add(new TextBlock { Text = heading, Classes = { "section" }, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 			words.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = TypeScale.Body, LineHeight = 19.0 });
 		}
-		words.Children.Add(new TextBlock { Text = "Co-Driver " + AppUpdate.Current.Label, Foreground = Muted, FontSize = TypeScale.Note, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		words.Children.Add(new TextBlock { Text = "Interstellar Uplink " + AppUpdate.Current.Short + (AppUpdate.Current.Version == "dev" ? " · development build" : "") + (AppUpdate.Current.Build > 0 ? $" (build {AppUpdate.Current.Build})" : ""), Foreground = Muted, FontSize = TypeScale.Note, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		card.Child = words;
 		body.Children.Add(card);
 		body.Children.Add(LooksCard());

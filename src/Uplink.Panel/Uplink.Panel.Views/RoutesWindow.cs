@@ -625,7 +625,7 @@ public sealed class RoutesView : UserControl
 			{
 				_detail.Children.Add(Heading("NO ROUTE YET"));
 				_detail.Children.Add(Hint("Pick the track under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and color, reordered, hidden or deleted here."));
-				StackPanel startBox = Card("ROUTE TOOLS");
+				StackPanel startBox = Card("Route Tools");
 				WrapPanel makers = new WrapPanel { Orientation = Orientation.Horizontal };
 				foreach (Control c in new Control[] { NewRouteButton(), FromPlacesButton(), RecordButton() }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); makers.Children.Add(c); }
 				startBox.Children.Add(makers);
@@ -644,10 +644,10 @@ public sealed class RoutesView : UserControl
 	private void Detail(RouteLayer layer)
 	{
 		bool active = _vm.Store.ActiveId == layer.Id;
-		StackPanel routeBox = Card("ROUTE");
-		StackPanel useBox = Card("USE");
-		StackPanel addBox = Card("ADD POINTS");
-		StackPanel toolsBox = Card("ROUTE TOOLS");
+		StackPanel routeBox = Card("Route");
+		StackPanel useBox = Card("Use");
+		StackPanel addBox = Card("Add Points");
+		StackPanel toolsBox = Card("Route Tools");
 		TextBox name = new TextBox
 		{
 			Text = layer.Name,
@@ -786,7 +786,7 @@ public sealed class RoutesView : UserControl
 		addBox.Children.Add(Hint("The mark key adds your position to the route in use; Mark here now does it from here. New points go where \"Insert\" says."));
 		toolsBox.Children.Add(SaveRow(layer));
 		toolsBox.Children.Add(tools);
-		StackPanel pointsBox = Card("CURRENT ROUTE EDITOR · " + layer.Points.Count + " POINT" + (layer.Points.Count == 1 ? "" : "S"));
+		StackPanel pointsBox = Card("Current Route Editor · " + layer.Points.Count + " POINT" + (layer.Points.Count == 1 ? "" : "S"));
 		if (layer.Points.Count == 0)
 		{
 			pointsBox.Children.Add(Hint("No points yet. With this route in use as your overlay layer, drive to a spot and press the mark key; each mark is added to the end of the list."));

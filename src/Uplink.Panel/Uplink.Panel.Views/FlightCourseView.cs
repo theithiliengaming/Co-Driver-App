@@ -97,11 +97,11 @@ public sealed class FlightCourseView : UserControl
 		left.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _view });
 
 		Border pickCard = RouteBarLook.Panel();
-		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "FLIGHT COURSE", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } }, new WrapPanel { Children = { Spaced(save), Spaced(copy), Spaced(export), Spaced(import) } } } };
+		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "Flight Course", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } }, new WrapPanel { Children = { Spaced(save), Spaced(copy), Spaced(export), Spaced(import) } } } };
 		Border groundCard = RouteBarLook.Panel();
 		groundCard.Child = new StackPanel { Spacing = 6, Children =
 		{
-			new TextBlock { Text = "THE GROUND IN 3D", Classes = { "section" } },
+			new TextBlock { Text = "The Ground in 3D", Classes = { "section" } },
 			Note("Maps are the ground itself: your terrain captures and ground maps, drawn as a mesh with contour lines. Routes and flight courses are drawn on top of them. Everything here stays on your PC.")
 		} };
 		Border underCourse = RouteBarLook.Panel();
@@ -216,9 +216,9 @@ public sealed class FlightCourseView : UserControl
 		{
 			new TextBlock { Text = "3D VIEW", Classes = { "section" } },
 			Note("Your recorded points - the ground map, terrain captures and marks - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
-			Fold.Section("view.draw", "DRAW", true, true, Line(style, "View"), Line(colour, "Mesh Color"), Line(tall, "Height"), grid),
-			Fold.Section("view.mesh", "MESH", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"), build, _meshStatus),
-			Fold.Section("view.marks", "MARK COLORS", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
+			Fold.Section("view.draw", "Draw", true, true, Line(style, "View"), Line(colour, "Mesh Color"), Line(tall, "Height"), grid),
+			Fold.Section("view.mesh", "Mesh", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"), build, _meshStatus),
+			Fold.Section("view.marks", "Mark Colors", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
 		} };
 		return Fold.Card("view.card", card);
 	}
@@ -492,7 +492,7 @@ public sealed class FlightCourseView : UserControl
 		FlightCourse? c = _course;
 		if (c == null)
 		{
-			_side.Children.Add(Card("NO COURSE", Note("Start from a route (each point becomes a sphere gate), or make an empty course and add gates where you are in the game.")));
+			_side.Children.Add(Card("No Course", Note("Start from a route (each point becomes a sphere gate), or make an empty course and add gates where you are in the game.")));
 			_view.InvalidateVisual();
 			return;
 		}
@@ -508,7 +508,7 @@ public sealed class FlightCourseView : UserControl
 			_course = null; _path = null; FillPicker(); DrawSide();
 		};
 		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? NavMapNotes.BodyName(c.Container) : "(no moon or planet yet)") : "In space (global)";
-		_side.Children.Add(Card("COURSE", name, Note(where), Row("Grace", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s outside a limit before it's logged")), delete));
+		_side.Children.Add(Card("Course", name, Note(where), Row("Grace", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s outside a limit before it's logged")), delete));
 
 		// Gates.
 		StackPanel gates = new StackPanel { Spacing = 4 };
@@ -529,7 +529,7 @@ public sealed class FlightCourseView : UserControl
 		Button addHere = new Button { Content = "Add a gate where I am" };
 		ToolTip.SetTip(addHere, "A sphere gate at your position in the game now");
 		addHere.Click += (object? _, RoutedEventArgs _) => AddGateHere(c);
-		_side.Children.Add(Card("GATES · " + c.Gates.Count, Note("Spheres count anywhere through them; planes are upright rectangles you fly through. Click one to edit it."), gates, addHere));
+		_side.Children.Add(Card("Gates · " + c.Gates.Count, Note("Spheres count anywhere through them; planes are upright rectangles you fly through. Click one to edit it."), gates, addHere));
 
 		// Steps: the order, a gate may come up again.
 		StackPanel steps = new StackPanel { Spacing = 2 };
@@ -553,7 +553,7 @@ public sealed class FlightCourseView : UserControl
 		ComboBox addStep = new ComboBox { PlaceholderText = "+ Add a step (pick a gate)", HorizontalAlignment = HorizontalAlignment.Stretch };
 		foreach (FlightGate g in c.Gates) addStep.Items.Add(new ComboBoxItem { Content = g.Name, Tag = g.Id });
 		addStep.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((addStep.SelectedItem as ComboBoxItem)?.Tag is string id) Dispatcher.UIThread.Post(() => { c.Steps.Add(id); Save(); }); };
-		_side.Children.Add(Card("ORDER · " + c.Steps.Count + " STEPS", Note("The order gates are passed in: the first is the start, the last the finish. A gate can come up more than once (a crossover), but not twice in a row. Only the next gate in the order counts."), steps, addStep));
+		_side.Children.Add(Card("Order · " + c.Steps.Count + " STEPS", Note("The order gates are passed in: the first is the start, the last the finish. A gate can come up more than once (a crossover), but not twice in a row. Only the next gate in the order counts."), steps, addStep));
 
 		// Laps.
 		CheckBox lapsOn = new CheckBox { Content = "Laps", IsChecked = c.Laps != null };
@@ -570,7 +570,7 @@ public sealed class FlightCourseView : UserControl
 					Row("Laps", Number(laps.Count, 1, 100, 1, "0", v => laps.Count = (int)v))
 				} }
 			: new StackPanel();
-		_side.Children.Add(Card("LAPS", Note("Steps 'from' to 'to' repeat as laps. A lap ends at 'to' and the next starts right after, so a figure-8 is: Start, Cross (enter), [Loop 1, Cross, Loop 2, Cross] x laps, then out to the finish."), lapsOn, lapRows));
+		_side.Children.Add(Card("Laps", Note("Steps 'from' to 'to' repeat as laps. A lap ends at 'to' and the next starts right after, so a figure-8 is: Start, Cross (enter), [Loop 1, Cross, Loop 2, Cross] x laps, then out to the finish."), lapsOn, lapRows));
 
 		// Height limits.
 		StackPanel limits = new StackPanel { Spacing = 6 };
@@ -597,7 +597,7 @@ public sealed class FlightCourseView : UserControl
 			c.Limits.Add(new HeightLimit { Id = c.NewId("h"), Name = "Ceiling", Kind = LimitKinds.Ceiling, X = p.X, Y = p.Y, Z = p.Z, OffsetM = 0, RadiusM = 1500 });
 			Save();
 		};
-		_side.Children.Add(Card("CEILING AND FLOOR · " + c.Limits.Count,
+		_side.Children.Add(Card("Ceiling and Floor · " + c.Limits.Count,
 			Note("A limit is a level disk at a point's height (plus the offset), reaching out its radius. Over the disk, a ceiling can't be flown above and a floor can't be flown below. A breach is logged only when it lasts longer than the grace time."),
 			limits, addLimit, limitHere));
 
@@ -609,7 +609,7 @@ public sealed class FlightCourseView : UserControl
 			if ((runs.SelectedItem as ComboBoxItem)?.Tag is not GhostRun r) return;
 			Dispatcher.UIThread.Post(() => { _run = r; Recheck(); DrawSide(); _view.InvalidateVisual(); });
 		};
-		_side.Children.Add(Card("CHECK A RUN", Note("Fly the course in Race ▸ Practice and save the run (or import one), then check it here: its path is drawn in the view, with each pass, lap time and breach."), runs, Results()));
+		_side.Children.Add(Card("Check a Run", Note("Fly the course in Race ▸ Practice and save the run (or import one), then check it here: its path is drawn in the view, with each pass, lap time and breach."), runs, Results()));
 		_view.InvalidateVisual();
 	}
 

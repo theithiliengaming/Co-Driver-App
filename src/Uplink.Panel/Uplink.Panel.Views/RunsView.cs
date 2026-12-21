@@ -284,7 +284,7 @@ public class RunsView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		children3.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "RECORDED RUNS";
+		textBlock2.Text = "Recorded Runs";
 		textBlock2.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children4 = grid4.Children;
@@ -397,7 +397,7 @@ public class RunsView : UserControl
 		((ISupportInitialize)textBlock7).BeginInit();
 		expander4.Header = textBlock7;
 		textBlock8.Classes.Add("section");
-		textBlock8.Text = "CAPTURE TOOLS";
+		textBlock8.Text = "Capture Tools";
 		((ISupportInitialize)textBlock8).EndInit();
 		CaptureView captureView2;
 		CaptureView captureView = (captureView2 = new CaptureView());

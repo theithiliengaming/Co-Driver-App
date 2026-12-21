@@ -46,8 +46,12 @@ public sealed class AppShell : UserControl
 	private static readonly IBrush Line = UiTheme.Brush(0x1FCFE9F5u);
 	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
 	private static readonly IBrush Faint = UiTheme.Brush(0xFF908C80u);
-	private static readonly IBrush Selected = UiTheme.Brush(0x2EFF914Du);
-	private static readonly IBrush SelectedEdge = UiTheme.Brush(0xFFFF914Du);
+	private static readonly IBrush Selected = UiTheme.Brush(0x33FF7700u);
+	private static readonly IBrush SelectedEdge = UiTheme.Brush(0xFFFF7700u);
+	/// <summary>Menu icons (owner's icon sheets): grey, orange when the page is open; teal in the light look.</summary>
+	private static readonly IBrush RailIcon = UiTheme.Light ? new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFF5CE1E6u)) : UiTheme.Brush(0xFFC7C4BAu);
+	private static readonly IBrush RailText = UiTheme.Light ? UiTheme.Brush(0xFFE6E4DEu) : UiTheme.Brush(0xFFC7C4BAu);
+	private static readonly IBrush Brand2 = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFFFF7700u));
 	private static readonly IBrush Hover = UiTheme.Brush(0x14CFE9F5u);
 	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
 	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
@@ -67,6 +71,8 @@ public sealed class AppShell : UserControl
 	private readonly Ellipse _serverDot = new Ellipse { Width = 8.0, Height = 8.0, VerticalAlignment = VerticalAlignment.Center };
 	private readonly TextBlock _gameText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, Foreground = Muted };
 	private readonly Ellipse _gameDot = new Ellipse { Width = 8.0, Height = 8.0, VerticalAlignment = VerticalAlignment.Center };
+	private readonly Ellipse _teleDot = new Ellipse { Width = 8.0, Height = 8.0, VerticalAlignment = VerticalAlignment.Center };
+	private readonly TextBlock _teleText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, Foreground = Muted };
 	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
 	private readonly Button _dismiss = new Button { Content = "✕", FontSize = 10.0, Padding = new Thickness(6.0, 1.0), IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
 	private readonly StackPanel _keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, VerticalAlignment = VerticalAlignment.Center };
@@ -107,12 +113,12 @@ public sealed class AppShell : UserControl
 		};
 		Background = PageBack;
 
-		Grid root = new Grid { RowDefinitions = new RowDefinitions("58,*,30"), ColumnDefinitions = new ColumnDefinitions("80,*") };
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("56,*,30"), ColumnDefinitions = new ColumnDefinitions("78,*") };
 		Control title = TitleBar();
 		Grid.SetColumnSpan(title, 2);
 		root.Children.Add(title);
 
-		Grid railGrid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(8.0, 6.0) };
+		Grid railGrid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(5.0, 8.0) };
 		railGrid.Children.Add(new ScrollViewer { Content = _rail, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden });
 		Grid.SetRow(_railBottom, 1);
 		railGrid.Children.Add(_railBottom);
@@ -136,8 +142,10 @@ public sealed class AppShell : UserControl
 		Content = root;
 
 		BuildMenu();
-		AddItem(_railBottom, "account", "Account", Icons.Account);
-		AddItem(_railBottom, "settings", "Settings", Icons.Settings);
+		AddItem(_railBottom, "account", "Account");
+		AddItem(_railBottom, "settings", "Settings");
+		Plugins.Changed += () => Dispatcher.UIThread.Post(PluginsChanged);
+		if (AppFlavour.Current != Plugins.Flavour) { AppFlavour.Set(Plugins.Flavour); FlavourChanged(); }
 
 		AppNavigator.Handler = (page, tab) => Show(page, tab);
 		Dispatcher.UIThread.Post(() => Show(StartPage, StartTab), DispatcherPriority.Background);
@@ -149,31 +157,6 @@ public sealed class AppShell : UserControl
 	}
 
 	// ───────────────────────── frame
-
-	/// <summary>
-	/// Co-Driver | Co-Pilot: one app, two faces. Same reading, routes, server and panels; the switch changes the name and
-	/// which tabs come first (Co-Pilot opens Maps on Flight Course).
-	/// </summary>
-	private Control FlavourSwitch(TextBlock brandName)
-	{
-		Avalonia.Controls.Primitives.ToggleButton driver = new Avalonia.Controls.Primitives.ToggleButton { Content = "Co-Driver", Padding = new Thickness(10.0, 2.0), FontSize = 12.0 };
-		Avalonia.Controls.Primitives.ToggleButton pilot = new Avalonia.Controls.Primitives.ToggleButton { Content = "Co-Pilot", Padding = new Thickness(10.0, 2.0), FontSize = 12.0 };
-		ToolTip.SetTip(driver, AppLook.CoDriver.Tip);
-		ToolTip.SetTip(pilot, AppLook.CoPilot.Tip);
-		void Paint()
-		{
-			driver.IsChecked = AppLook.Current == AppLook.CoDriver;
-			pilot.IsChecked = AppLook.Current == AppLook.CoPilot;
-			brandName.Text = AppLook.Current.Name.ToUpperInvariant();
-			if (_brandLogo != null) _brandLogo.Source = Mark();
-			if (Mark() is { } icon) _window.Icon = new WindowIcon(icon);
-			_window.Title = AppLook.Current.Name;
-		}
-		driver.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Driver); Paint(); FlavourChanged(); };
-		pilot.Click += (object? _, RoutedEventArgs _) => { AppFlavour.Set(AppFlavour.Pilot); Paint(); FlavourChanged(); };
-		Paint();
-		return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14.0, 0.0, 0.0, 0.0), Children = { driver, pilot } };
-	}
 
 	/// <summary>
 	/// After the switch: Maps opens on the face's own tab (Tracks or Flight Course); Race and Panels / HUD are made again so
@@ -197,42 +180,64 @@ public sealed class AppShell : UserControl
 		}
 	}
 
+	/// <summary>
+	/// v2.0 frame (owner's mockup): the Interstellar mark, INTERSTELLAR UPLINK (UPLINK in orange), "Interstellar eSports" and
+	/// the version under it; on the right the Server, Game and Telemetry lights, help and the window buttons, with the
+	/// GitHub repository link under them.
+	/// </summary>
 	private Control TitleBar()
 	{
-		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = RailBack };
-		// The Interstellar badge, CO-DRIVER and "Interstellar eSports" under it.
-		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9.0, Margin = new Thickness(18.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		Image brandLogo = new Image { Source = Mark(), Width = 38.0, Height = 38.0, VerticalAlignment = VerticalAlignment.Center };
+		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Background = RailBack };
+		// The logo and the two lines line up (owner's mockup): the name's top with the logo's top, the second line's bottom with its bottom.
+		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Margin = new Thickness(12.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
+		Image brandLogo = new Image { Source = Mark(), Width = 43.0, Height = 43.0, VerticalAlignment = VerticalAlignment.Center };
 		_brandLogo = brandLogo;
 		brand.Children.Add(brandLogo);
-		StackPanel words = new StackPanel { Spacing = -3.0, VerticalAlignment = VerticalAlignment.Center };
-		TextBlock brandName = new TextBlock { Text = AppLook.Current.Name.ToUpperInvariant(), FontSize = 19.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.1 };
-		words.Children.Add(brandName);
-		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text });
-		brand.Children.Add(words);
-		TextBlock version = new TextBlock { Text = AppUpdate.Current.Label, FontSize = 11.0, Foreground = Faint, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6.0, 0.0, 0.0, 9.0) };
-		brand.Children.Add(version);
-		brand.Children.Add(FlavourSwitch(brandName));
+		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 23.0, LineHeight = 28.0 };
+		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("INTERSTELLAR ") { Foreground = UiTheme.Text });
+		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("UPLINK") { Foreground = Brand2 });
+		Grid sub = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), VerticalAlignment = VerticalAlignment.Bottom };
+		sub.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text });
+		TextBlock version = new TextBlock { Text = AppUpdate.Current.Short, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(14, 0, 0, 0) };
+		ToolTip.SetTip(version, "Interstellar Uplink " + AppUpdate.Current.Label + " - Settings ▸ About");
+		Grid.SetColumn(version, 2);
+		sub.Children.Add(version);
+		Grid lines = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto"), VerticalAlignment = VerticalAlignment.Center };
+		lines.Children.Add(name);
+		Grid.SetRow(sub, 1);
+		lines.Children.Add(sub);
+		brand.Children.Add(lines);
 		bar.Children.Add(brand);
 
-		StackPanel chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 0.0) };
-		chips.Children.Add(ThemeToggle.Make(compact: true));
-		chips.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _gameDot, _gameText } });
-		// The server chip: always there; click it for Settings ▸ Server.
-		Border serverChip = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, _serverText } } };
+		// Right: the lights and window buttons, the repository link under them.
+		StackPanel lights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16.0, VerticalAlignment = VerticalAlignment.Center };
+		TextBlock Word(string w) => new TextBlock { Text = w, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text, VerticalAlignment = VerticalAlignment.Center };
+		Border serverChip = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, Word("SERVER") } } };
 		serverChip.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; Show("settings", "server"); };
-		ToolTip.SetTip(serverChip, "Server connection - click for Settings ▸ Server");
-		chips.Children.Add(serverChip);
-		Grid.SetColumn(chips, 2);
-		bar.Children.Add(chips);
-
-		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 6.0, 0.0) };
+		_serverChip = serverChip;
+		Border gameChip = new Border { Background = Brushes.Transparent, Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _gameDot, Word("GAME") } } };
+		_gameChip = gameChip;
+		Border teleChip = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _teleDot, Word("TELEMETRY") } } };
+		teleChip.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; Show("telemetry"); };
+		_teleChip = teleChip;
+		lights.Children.Add(serverChip);
+		lights.Children.Add(gameChip);
+		lights.Children.Add(teleChip);
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0.0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10.0, 0.0, 0.0, 0.0) };
 		buttons.Children.Add(Chrome("?", "Help - which version this is", OpenHelp));
 		buttons.Children.Add(Chrome("–", "Minimise", () => _window.WindowState = WindowState.Minimized));
 		buttons.Children.Add(Chrome("□", "Maximise", () => _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized));
-		buttons.Children.Add(Chrome("✕", "Close", () => _window.Close()));
-		Grid.SetColumn(buttons, 3);
-		bar.Children.Add(buttons);
+		Button close = Chrome("✕", "Close", () => _window.Close());
+		// Close goes red under the pointer, as in Windows.
+		close.PointerEntered += (object? _, PointerEventArgs _) => { close.Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFFE81123u)); close.Foreground = Brushes.White; };
+		close.PointerExited += (object? _, PointerEventArgs _) => { close.Background = Brushes.Transparent; close.ClearValue(Button.ForegroundProperty); };
+		buttons.Children.Add(close);
+		Control repo = IconButtons.Link("github.com/theithiliengaming/Co-Driver-App", "https://github.com/theithiliengaming/Co-Driver-App", 9.5);
+		repo.HorizontalAlignment = HorizontalAlignment.Right;
+		repo.Margin = new Thickness(0, 0, 8, 0);
+		StackPanel right = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0), Children = { new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { lights, buttons } }, repo } };
+		Grid.SetColumn(right, 2);
+		bar.Children.Add(right);
 
 		bar.PointerPressed += (object? _, PointerPressedEventArgs e) =>
 		{
@@ -240,7 +245,31 @@ public sealed class AppShell : UserControl
 			if (e.ClickCount == 2) _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 			else _window.BeginMoveDrag(e);
 		};
-		return new Border { BorderBrush = Line, BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Child = bar };
+		_window.Title = "Interstellar Uplink";
+		if (Mark() is { } icon) _window.Icon = new WindowIcon(icon);
+		return new Border { BorderBrush = UiTheme.Brush(0xFF1B525Cu), BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Child = bar };
+	}
+
+	private Border? _serverChip, _gameChip, _teleChip;
+
+	/// <summary>A plugin was switched on or off: the look follows (Co-Pilot alone leads with flight), and Panels / HUD is made again.</summary>
+	private void PluginsChanged()
+	{
+		foreach (OverlayPanel p in OverlayPanels.All(_shell, PanelList.ScreenOf(_host)))
+			if (!Plugins.On(Plugins.OfPanel(p.Id)) && p.GetShown()) p.SetShown(false);
+		if (AppFlavour.Current != Plugins.Flavour) { AppFlavour.Set(Plugins.Flavour); FlavourChanged(); }
+		if (_pages.Remove("hud")) { _tabs.Remove("hud"); if (_page == "hud") Show("hud"); }
+	}
+
+	/// <summary>Plugins ▸ ⚙: where each plugin's settings are.</summary>
+	private void PluginSettings(string id)
+	{
+		switch (id)
+		{
+			case Plugins.CoPilot: Show("routes", "flight"); break;
+			case Plugins.Industry: Show("race", "industry"); break;
+			default: Show("hud"); break;
+		}
 	}
 
 	private static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> _brand = new(StringComparer.Ordinal);
@@ -270,9 +299,10 @@ public sealed class AppShell : UserControl
 
 	private Image? _brandLogo;
 
+	/// <summary>A caption button the size Windows uses (46 × the title bar's top row), with a normal-size glyph.</summary>
 	private static Button Chrome(string text, string tip, Action click)
 	{
-		Button b = new Button { Content = text, Width = 34.0, Height = 28.0, Padding = new Thickness(0.0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
+		Button b = new Button { Content = text, Width = 46.0, Height = 30.0, FontSize = 13.0, Padding = new Thickness(0.0), CornerRadius = new CornerRadius(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
 		ToolTip.SetTip(b, tip);
 		b.Click += (object? _, RoutedEventArgs _) => click();
 		return b;
@@ -299,47 +329,52 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>Every left-menu item there is: label and icon. Which show, and in what order, is the look's (AppLook.Menu).</summary>
-	private static readonly Dictionary<string, (string Label, string Icon)> MenuItems = new()
+	private static readonly Dictionary<string, string> MenuItems = new()
 	{
-		["home"] = ("Home", Icons.Home),
-		["telemetry"] = ("Telemetry", Icons.Telemetry),
-		["race"] = ("Race", Icons.Race),
-		["teams"] = ("Teams &\nParty", Icons.Team),
-		["hud"] = ("Panels /\nHUD", Icons.Hud),
-		["maps"] = ("Maps", Icons.Maps),
-		["tracks"] = ("Tracks", Icons.Tracks),
-		["routes"] = ("Routes", Icons.Routes),
-		["activity"] = ("Activity", Icons.Activity),
-		["racecontrol"] = ("Race\nControl", Icons.Shield)
+		["home"] = "Home",
+		["telemetry"] = "Telemetry",
+		["race"] = "Race",
+		["teams"] = "Teams &\nParty",
+		["hud"] = "Panels / HUD",
+		["maps"] = "Maps",
+		["tracks"] = "Tracks",
+		["routes"] = "Routes",
+		["activity"] = "Activity",
+		["racecontrol"] = "Race\nControl",
+		["plugins"] = "Plugins"
 	};
+
+	/// <summary>v2.0: one menu for Uplink, whichever plugins are on (owner's mockup order).</summary>
+	private static readonly string[] MenuOrder = { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol", "plugins" };
 
 	/// <summary>The left menu in the look's order (made again when the look changes).</summary>
 	private void BuildMenu()
 	{
 		foreach (string id in MenuItems.Keys) _items.Remove(id);
 		_rail.Children.Clear();
-		foreach (string id in AppLook.Current.Menu)
-			if (MenuItems.TryGetValue(id, out var item))
-				AddItem(_rail, id, item.Label, item.Icon);
+		foreach (string id in MenuOrder)
+			if (MenuItems.TryGetValue(id, out string? label))
+				AddItem(_rail, id, label);
 		Highlight();
 	}
 
-	private void AddItem(Avalonia.Controls.Panel into, string id, string label, string icon)
+	private void AddItem(Avalonia.Controls.Panel into, string id, string label)
 	{
-		Path glyph = new Path { Data = Geometry.Parse(icon), Stroke = Muted, StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 20.0, Height = 20.0, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
-		TextBlock text = new TextBlock { Text = label, FontSize = 10.0, LineHeight = 11.5, Foreground = Muted, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
+		Control glyph = RailIcons.Make(id, RailIcon, 23.0);
+		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailText, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 		Border item = new Border
 		{
 			CornerRadius = new CornerRadius(RouteBarLook.Radius),
-			Padding = new Thickness(3.0, 7.0, 3.0, 6.0),
+			Padding = new Thickness(2.0, 5.0, 2.0, 4.0),
+			Margin = new Thickness(0, 0, 0, 1),
 			Background = Brushes.Transparent,
 			BorderThickness = new Thickness(3.0, 0.0, 0.0, 0.0),
 			BorderBrush = Brushes.Transparent,
 			Cursor = new Cursor(StandardCursorType.Hand),
-			Child = new StackPanel { Spacing = 4.0, Children = { glyph, text } },
+			Child = new StackPanel { Spacing = 3.0, Children = { glyph, text } },
 			Tag = (glyph, text)
 		};
-		ToolTip.SetTip(item, label);
+		ToolTip.SetTip(item, label.Replace("\n", " "));
 		item.PointerEntered += (object? _, PointerEventArgs _) => { if (_page != id) item.Background = Hover; };
 		item.PointerExited += (object? _, PointerEventArgs _) => { if (_page != id) item.Background = Brushes.Transparent; };
 		item.PointerPressed += (object? _, PointerPressedEventArgs e) => { if (e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) Show(id); };
@@ -351,7 +386,7 @@ public sealed class AppShell : UserControl
 	public void Show(string id, string? tab = null)
 	{
 		// Rule 5 of AppLook: a page this look leaves out of its menu still opens when something links to it.
-		if (!_items.ContainsKey(id) && !AppLook.AllPages.Contains(id)) id = "home";
+		if (!_items.ContainsKey(id) && !AppLook.AllPages.Contains(id) && id != "plugins") id = "home";
 		if (!_pages.TryGetValue(id, out Control? page))
 		{
 			page = Build(id);
@@ -374,9 +409,9 @@ public sealed class AppShell : UserControl
 			bool on = key == _page;
 			item.Background = on ? Selected : Brushes.Transparent;
 			item.BorderBrush = on ? SelectedEdge : Brushes.Transparent;
-			(Path glyph, TextBlock text) = ((Path, TextBlock))item.Tag!;
-			glyph.Stroke = on ? Orange : Muted;
-			text.Foreground = on ? UiTheme.Text : Muted;
+			(Control glyph, TextBlock text) = ((Control, TextBlock))item.Tag!;
+			RailIcons.Paint(glyph, on ? Brand2 : RailIcon);
+			text.Foreground = on ? UiTheme.Text : RailText;
 			text.FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal;
 		}
 	}
@@ -388,12 +423,19 @@ public sealed class AppShell : UserControl
 		bool wanted = _shell.CoreVisible || core.HasKey && SavedCoordinatorKey.Get() != null;
 		_serverDot.Fill = connected ? Good : core.IsRejected ? Bad : core.LinkConnecting ? Warn : wanted ? Warn : Faint;
 		_serverText.Text = connected ? "Server · connected" : core.IsRejected ? "Server · login refused" : core.LinkConnecting ? "Server · connecting…" : wanted ? "Server · not connected" : "Server · offline";
+		if (_serverChip != null) ToolTip.SetTip(_serverChip, _serverText.Text + " - click for Settings ▸ Server");
+		var tele = _shell.Telemetry.Status;
+		_teleDot.Fill = tele == Uplink.Telemetry.TelemetryStatus.Connected ? (_shell.Telemetry.Fresh(DateTime.UtcNow) != null ? Good : Warn)
+			: tele == Uplink.Telemetry.TelemetryStatus.Off ? Faint : tele == Uplink.Telemetry.TelemetryStatus.Connecting ? Brand2 : Bad;
+		_teleText.Text = "Telemetry · " + _shell.Telemetry.StatusText;
+		if (_teleChip != null) ToolTip.SetTip(_teleChip, _teleText.Text + " - click for Telemetry");
 		string game = _shell.Control.GameStatus;
 		int cut = game.IndexOf(" - ", StringComparison.Ordinal);
 		// The game's own telemetry, when connected (Settings ▸ Telemetry): in menus, loading, in game, paused.
 		string? word = Uplink.Telemetry.TelemetryText.GameWord(_shell.Telemetry.Latest, DateTime.UtcNow);
 		_gameText.Text = "Game · " + (cut > 0 ? game[..cut] : game) + (word != null ? " · " + word : "");
 		ToolTip.SetTip(_gameText, game + (word != null ? "\nGame telemetry: " + word : ""));
+		if (_gameChip != null) ToolTip.SetTip(_gameChip, _gameText.Text + (game.Length > 0 ? "\n" + game : ""));
 		_gameDot.Fill = _shell.Control.GameStatusBrush;
 		_status.Text = _shell.Control.StatusLine;
 		ToolTip.SetTip(_status, _shell.Control.StatusFull);
@@ -487,32 +529,32 @@ public sealed class AppShell : UserControl
 		"racecontrol" => new RaceControlPage(_window, _desk),
 		"account" => AccountPage(),
 		"settings" => SettingsPage(),
+		"plugins" => Page("Plugins", "Switch on what you use. Each plugin brings its own pages, panels and settings.", PluginsPage.Build(PluginSettings)),
 		_ => new TextBlock { Text = id }
 	};
 
-	/// <summary>A page: big title, a one-line description, then the content.</summary>
+	/// <summary>
+	/// A page (v2.0): the title big and orange in the display font, its one- or two-line description beside it, an optional
+	/// control at the right, a thin line under the header, then the content.
+	/// </summary>
 	internal static Control Page(string title, string description, Control content, bool scroll = true, Control? headerRight = null)
 	{
 		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(24.0, 18.0, 24.0, 10.0) };
-		head.Children.Add(new StackPanel
-		{
-			Spacing = 3.0,
-			Children =
-			{
-				new TextBlock { Text = title.ToUpperInvariant(), FontSize = TypeScale.Title, FontWeight = FontWeight.Black, LetterSpacing = 1.0, Foreground = UiTheme.Text },
-				new TextBlock { Text = description, FontSize = TypeScale.Note, Foreground = Muted, TextWrapping = TextWrapping.Wrap, IsVisible = description.Length > 0 }
-			}
-		});
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(10.0, 10.0, 16.0, 8.0) };
+		head.Children.Add(new TextBlock { Text = title, FontFamily = UiFonts.Display, FontSize = 31.0, Foreground = UiTheme.Brush(0xFFFF7700u), VerticalAlignment = VerticalAlignment.Center });
+		TextBlock about = new TextBlock { Text = description, FontSize = 11.5, Foreground = UiTheme.Brush(0xFFE6E4DEu), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.WordEllipsis, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12.0, 4.0, 12.0, 0.0), IsVisible = description.Length > 0 };
+		ToolTip.SetTip(about, description);
+		Grid.SetColumn(about, 1);
+		head.Children.Add(about);
 		if (headerRight != null)
 		{
 			headerRight.VerticalAlignment = VerticalAlignment.Center;
-			Grid.SetColumn(headerRight, 1);
+			Grid.SetColumn(headerRight, 2);
 			head.Children.Add(headerRight);
 		}
-		g.Children.Add(head);
-		Control body = scroll ? new ScrollViewer { Content = new Border { Padding = new Thickness(24.0, 0.0, 24.0, 24.0), Child = content }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }
-			: new Border { Padding = new Thickness(12.0, 0.0, 12.0, 6.0), Child = content };
+		g.Children.Add(new Border { BorderBrush = UiTheme.Brush(0xFF1B525Cu), BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(10, 0, 10, 0), Child = head });
+		Control body = scroll ? new ScrollViewer { Content = new Border { Padding = new Thickness(10.0, 10.0, 16.0, 24.0), Child = content }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }
+			: new Border { Padding = new Thickness(4.0, 6.0, 4.0, 6.0), Child = content };
 		Grid.SetRow(body, 1);
 		g.Children.Add(body);
 		return g;
@@ -531,8 +573,9 @@ public sealed class AppShell : UserControl
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		view.ShowSections(SettingsView.HudSections);
 
-		Button configure = new Button { Content = "Configure Screen Overlay…", Padding = new Thickness(14.0, 6.0) };
-		configure.Classes.Add("accent");
+		Button configure = new Button { Content = "Config. Overlay", Padding = new Thickness(14.0, 5.0), CornerRadius = new CornerRadius(14), FontWeight = FontWeight.SemiBold,
+			Background = UiTheme.Brush(0xFF3DC9D6u), Foreground = UiTheme.Brush(0xFF050C0Du) };
+		ToolTip.SetTip(configure, "Configure Screen Overlay: place, size and group every panel on the game");
 		configure.Click += (object? _, RoutedEventArgs _) =>
 		{
 			if (_shell.Core.ConfigLockedBy is { } ev) return;
@@ -546,8 +589,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "PANELS ON THE GAME", Classes = { "section" } },
-				new TextBlock { Text = "Switch a panel on to put it on the game. ✓ working · ⚠ missing something (hover it to see what) · ↻ refresh a panel that looks stuck. Configure Screen Overlay places, sizes and joins them; each card shows a sample of the panel.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Panels on the Game", Classes = { "section" } },
 				PanelList.Build(_shell, compact: false)
 			}
 		};
@@ -603,16 +645,22 @@ public sealed class AppShell : UserControl
 		// The section order is the look's (AppLook.HudSections): Co-Pilot puts the flight panels first.
 		StackPanel top = new StackPanel { Spacing = 12.0 };
 		// Long sections fold (click the title), so what you use stays near the top.
-		foreach (Border card in new[] { panels, screenArea, flight, heading, routeOverlay, navTo, tripCard, speedoCard, rally })
+		foreach (Border card in new[] { screenArea, flight, heading, routeOverlay, navTo, tripCard, speedoCard, rally })
 			Fold.Card("hud." + (card.Child is StackPanel { Children.Count: > 0 } sp && sp.Children[0] is TextBlock t ? t.Text : card.GetHashCode().ToString()), card);
 		foreach (Control section in AppLook.InOrder(AppLook.Current.HudSections, new (string, Control)[]
 		{
-			("panels", panels), ("gears", gearsRow), ("screen", screenArea), ("flight", flight), ("heading", heading),
+			("gears", gearsRow), ("screen", screenArea), ("flight", flight), ("heading", heading),
 			("route", routeOverlay), ("navto", navTo), ("trip", trip), ("rally", rally), ("lock", lockNote)
 		}))
 			top.Children.Add(section);
 		view.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
-		StackPanel settingsPart = new StackPanel { Children = { top, view } };
+		// v2.0: the cards by plugin come first; every other setting is under Overlay Settings (each card's ⚙ opens its own).
+		Control cards = PanelCards.Build(_shell);
+		cards.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		StackPanel overlaySettings = new StackPanel { Spacing = 12.0, Children = { top, view } };
+		Control more = Fold.Section("hud.overlay-settings", "Overlay Settings", false, false, overlaySettings);
+		more.Margin = new Thickness(14.0, 14.0, 14.0, 0.0);
+		StackPanel settingsPart = new StackPanel { Children = { cards, more } };
 		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
 		void PaintLock()
 		{
@@ -628,7 +676,12 @@ public sealed class AppShell : UserControl
 		all.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Start();
 		all.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => lockTick.Stop();
 		ScrollViewer scroller = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-		return Page("Panels / HUD", AppLook.Current.HudBlurb, scroller, scroll: false, headerRight: configure);
+		StackPanel right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children =
+		{
+			new TextBlock { Text = "Fully configure your\nentire overlay here", FontSize = 11.0, TextAlignment = TextAlignment.Right, Foreground = UiTheme.Brush(0xFFE6E4DEu), VerticalAlignment = VerticalAlignment.Center },
+			configure
+		} };
+		return Page("Panels / HUD", "Choose what panels are shown over the game.\nRace Control may decide which overlays are allowed for certain events.", scroller, scroll: false, headerRight: right);
 	}
 
 	/// <summary>One panel's settings on their own (the gear on the panel over the game): the same controls as Panels / HUD.</summary>
@@ -649,11 +702,11 @@ public sealed class AppShell : UserControl
 		}
 		return id switch
 		{
-			"hud" => Section("GAME HUD"),
-			"overlay" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("GAME OVERLAY")! } },
-			"routebar" or "position" or "notes" or "turn" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("ROUTES")! } },
-			"navmap" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("NAV MAP")!, Card(NavToPanel()) } },
-			"racepanel" => Section("RACE PANEL"),
+			"hud" => Section("Game HUD"),
+			"overlay" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("Game Overlay")! } },
+			"routebar" or "position" or "notes" or "turn" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("Routes")! } },
+			"navmap" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("Nav Map")!, Card(NavToPanel()) } },
+			"racepanel" => Section("Race Panel"),
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),
 			"speedo" => Card(SpeedoHud()),
@@ -700,7 +753,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "ROUTE ON THE GAME", Classes = { "section" } },
+				new TextBlock { Text = "Route on the Game", Classes = { "section" } },
 				new TextBlock { Text = "The route the Nav Map, the overlay markers and the route bar show (the same choice as Routes ▸ While driving). Layers in Maps ▸ Route Map are for looking and comparing - use Underlay below to put one under the Nav Map.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				pick
 			}
@@ -718,7 +771,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "NAV TO", Classes = { "section" } },
+				new TextBlock { Text = "Nav To", Classes = { "section" } },
 				new TextBlock { Text = "Pick any point of the route on the game or of your other routes on this moon or planet, or a party member nearby: the Nav Map draws a straight line to it with the distance. The bar puts the same pick on the game.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				bar,
 				pick
@@ -787,7 +840,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "FLIGHT HUD", Classes = { "section" } },
+				new TextBlock { Text = "Flight HUD", Classes = { "section" } },
 				new TextBlock { Text = "For ship racing (Co-Pilot). With a flight course armed in Race ▸ Practice: the clock, the next gate (how far, how much higher or lower, which way to turn), your split against your best at each gate, and TOO HIGH / TOO LOW when you go past a ceiling or floor (amber when you're within 50 m of one). Without a course it shows your altitude and heading. On the game: drag to move, Ctrl + wheel for size, right-click to restart the course.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				rearm,
@@ -834,7 +887,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "HEADING TAPE", Classes = { "section" } },
+				new TextBlock { Text = "Heading Tape", Classes = { "section" } },
 				new TextBlock { Text = "A wide compass strip like the game's, but bigger and always there - ground vehicles lose the game's heading. It follows your direction of travel on a moon or planet (the camera's when you stand still). Put it across the top; on the game, drag to move, Ctrl + wheel for size, Shift + wheel for width.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				MarkersToggle(),
@@ -867,7 +920,7 @@ public sealed class AppShell : UserControl
 		preview.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed += changed;
 		preview.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed -= changed;
 		static Control Line(Control box, string label) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
-		return new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "SPEEDOMETER", Classes = { "section" } }, new Grid
+		return new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Speedometer", Classes = { "section" } }, new Grid
 		{
 			ColumnDefinitions = new ColumnDefinitions("Auto,*"),
 			Children =
@@ -937,7 +990,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "TRIP METER", Classes = { "section" } },
+				new TextBlock { Text = "Trip Meter", Classes = { "section" } },
 				new TextBlock { Text = "Like a rally car's trip computer: Trip A and Trip B count the distance you drive (from the position Co-Driver reads, on a moon or planet), and each resets to 0 when you like. It shows no route or race data, so events can allow it even when blind or transponder. On the game: drag to move, Ctrl + wheel to resize, right-click a trip to reset it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				Row("Trip A", a, resetA),
@@ -1015,7 +1068,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "RALLY CARDS", Classes = { "section" } },
+				new TextBlock { Text = "Rally Cards", Classes = { "section" } },
 				new TextBlock { Text = "Your own pace-note cards in a window on the game, one card at a time with no live data. Drag its bottom bar to move it, Ctrl + wheel resizes, the wheel flips cards. They work in transponder events too, unless the event turns them off.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				Row("Size", size, sizeText),
@@ -1023,7 +1076,7 @@ public sealed class AppShell : UserControl
 				next,
 				Row("Next size", nextSize, nextSizeText),
 				Row("Corner", corner, new TextBlock()),
-				new TextBlock { Text = "KEYS", Foreground = Muted, FontSize = 12.0, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) },
+				new TextBlock { Text = "Keys", Foreground = Muted, FontSize = 12.0, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) },
 				keys,
 				decks
 			}
@@ -1095,7 +1148,7 @@ public sealed class AppShell : UserControl
 		Border moved = RouteBarLook.Panel();
 		Button teams = new Button { Content = "Open Teams & Party" };
 		teams.Click += (object? _, RoutedEventArgs _) => Show("teams");
-		moved.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "TEAMS & PARTY", Classes = { "section" } }, new TextBlock { Text = "Your racer ID, party and teams have their own page now.", Foreground = Muted }, teams } };
+		moved.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Teams & Party", Classes = { "section" } }, new TextBlock { Text = "Your racer ID, party and teams have their own page now.", Foreground = Muted }, teams } };
 		body.Children.Add(moved);
 		return Page("Account", "Your server login, what you share, and your event staff identity.", body);
 	}
@@ -1115,7 +1168,7 @@ public sealed class AppShell : UserControl
 		}
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
 		_desk.Changed += () => Dispatcher.UIThread.Post(Fill);
-		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "EVENT STAFF", Classes = { "section" } }, who, go } };
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Event Staff", Classes = { "section" } }, who, go } };
 		return card;
 	}
 
@@ -1125,7 +1178,7 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game Check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My Files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
@@ -1140,9 +1193,9 @@ public sealed class AppShell : UserControl
 		{
 			if (groups[i].Name == "Telemetry") host.Content = telemetry;
 			else if (groups[i].Name == "Server") host.Content = server;
-			else if (groups[i].Name == "Game check") host.Content = gameCheck;
+			else if (groups[i].Name == "Game Check") host.Content = gameCheck;
 			else if (groups[i].Name == "Routes") host.Content = routes;
-			else if (groups[i].Name == "My files") host.Content = myFiles;
+			else if (groups[i].Name == "My Files") host.Content = myFiles;
 			else if (groups[i].Name == "Support") host.Content = support;
 			else if (groups[i].Name == "About") host.Content = about;
 			else
@@ -1168,7 +1221,7 @@ public sealed class AppShell : UserControl
 		g.Children.Add(new Border { Padding = new Thickness(12.0, 4.0, 0.0, 0.0), Child = list });
 		Grid.SetColumn(host, 1);
 		g.Children.Add(host);
-		Pick(Array.FindIndex(groups, x => x.Name == "Game check"));
+		Pick(Array.FindIndex(groups, x => x.Name == "Game Check"));
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
 	}
@@ -1177,7 +1230,7 @@ public sealed class AppShell : UserControl
 	private Control MyFilesPanel()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "MY FILES", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "My Files", Classes = { "section" } });
 		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Everything starts in your Co-Driver folder, which belongs to your Windows user - not the folder the program is in - so updating, reinstalling or downloading Co-Driver again keeps your login, telemetry, settings and files. Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		p.Children.Add(HomeFolderCard());
 		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
@@ -1296,12 +1349,12 @@ public sealed class AppShell : UserControl
 	{
 		var store = _shell.Routes;
 		StackPanel p = new StackPanel { Spacing = 10.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "NEW POINTS", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "New Points", Classes = { "section" } });
 		CheckBox copy = new CheckBox { Content = "New points copy the icon and color of the last point I marked", IsChecked = store.CopyLastStyle };
 		copy.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetCopyLastStyle(copy.IsChecked == true);
 		p.Children.Add(copy);
 		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
-		p.Children.Add(new TextBlock { Text = "EXAMPLES", Classes = { "section" }, Margin = new Thickness(0, 10, 0, 0) });
+		p.Children.Add(new TextBlock { Text = "Examples", Classes = { "section" }, Margin = new Thickness(0, 10, 0, 0) });
 		p.Children.Add(new TextBlock { Text = "Co-Driver comes with one example of each kind to try the modes, all by Shubin SCD-1 on Daymar: " + ExampleContent.Names + ". Delete any of them where it lives, remove them all here, or put them back.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		TextBlock exampleSaid = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 		Button examples = new Button { Content = "Put the Examples Back" };
@@ -1327,7 +1380,7 @@ public sealed class AppShell : UserControl
 	private Control GameCheckPanel()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "GAME CHECK", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "Game Check", Classes = { "section" } });
 		p.Children.Add(new TextBlock { Text = "Co-Driver reads your position from the game's debug text. These three checks are all it needs.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 
 		Control Check(Control lead, string title, Control detail, Control? action)
@@ -1443,7 +1496,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "SERVER", Classes = { "section" } },
+				new TextBlock { Text = "Server", Classes = { "section" } },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children = { dot, line } },
 				who,
 				when,
@@ -1534,7 +1587,7 @@ public sealed class PageTabs : UserControl
 	{
 		_compact = true;
 		if (title != null)
-			_row.Children.Insert(0, new TextBlock { Text = title.ToUpperInvariant(), FontSize = TypeScale.Title - 4, FontWeight = FontWeight.Black, LetterSpacing = 1.0, Foreground = UiTheme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 14.0, 2.0) });
+			_row.Children.Insert(0, new TextBlock { Text = title, FontFamily = UiFonts.Display, FontSize = 27.0, Foreground = UiTheme.Brush(0xFFFF7700u), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 14.0, 2.0) });
 		_row.Margin = new Thickness(0.0, 0.0, 0.0, 2.0);
 		_right.Content = right;
 	}

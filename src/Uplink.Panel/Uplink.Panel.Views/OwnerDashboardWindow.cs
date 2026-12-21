@@ -72,7 +72,7 @@ public sealed class OwnerDashboardWindow : Window
 		discard.Click += (object? _, RoutedEventArgs _) => { _queue.Clear(); DrawPending(); };
 
 		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(18.0) };
-		body.Children.Add(new TextBlock { Text = "OWNER DASHBOARD", FontSize = 20.0, FontWeight = FontWeight.Black, Foreground = Accent });
+		body.Children.Add(new TextBlock { Text = "Owner Dashboard", FontSize = 20.0, FontWeight = FontWeight.Black, Foreground = Accent });
 		body.Children.Add(_head);
 		body.Children.Add(Head("PEOPLE"));
 		body.Children.Add(Columns("NAME", "ROLE", "KEY", "PASSPHRASE", "LAST ON", ""));

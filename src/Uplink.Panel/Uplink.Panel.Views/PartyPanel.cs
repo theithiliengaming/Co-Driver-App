@@ -86,7 +86,7 @@ public sealed class PartyPanel : UserControl
 		_drawnKey = key;
 		_distances.Clear();
 		_body.Children.Clear();
-		_body.Children.Add(new TextBlock { Text = "PARTY", Classes = { "section" } });
+		_body.Children.Add(new TextBlock { Text = "Party", Classes = { "section" } });
 		_body.Children.Add(Note("See your friends on your overlay and Nav Map, and they see you: names, roles and colors, wherever you are on a moon or planet. Positions go through your Co-Driver server about once a second."));
 		_body.Children.Add(YouSection(party));
 		if (party is { InParty: true } && _source.Connected)
@@ -105,7 +105,7 @@ public sealed class PartyPanel : UserControl
 
 	private Control YouSection(PartyState? party)
 	{
-		StackPanel box = Section("YOU");
+		StackPanel box = Section("You");
 		PartyMemberInfo? me = party?.Members.FirstOrDefault((PartyMemberInfo m) => m.Uuid == _source.SelfUuid);
 		// What you've typed survives a redraw (picking a colour redraws the panel), until it is saved or you leave the page.
 		TextBox name = new TextBox { Text = _typedName ?? me?.Name ?? _source.Local.MyName, Width = 220.0, Watermark = "your name (2-24 characters)" };
@@ -183,7 +183,7 @@ public sealed class PartyPanel : UserControl
 
 	private Control HostSection()
 	{
-		StackPanel box = Section("HOST A PARTY");
+		StackPanel box = Section("Host a Party");
 		if (!_source.Connected)
 		{
 			box.Children.Add(Note("Hosting needs Co-Driver connected to your server with your own key (SETUP). To join a friend's party you need no key - use Join below."));
@@ -211,7 +211,7 @@ public sealed class PartyPanel : UserControl
 
 	private Control JoinSection()
 	{
-		StackPanel box = Section("JOIN A PARTY");
+		StackPanel box = Section("Join a Party");
 		TextBox key = new TextBox { Width = 220.0, Watermark = "CD-XXXX-XXXX", FontFamily = Mono };
 		Button join = new Button { Content = "Join" };
 		join.Classes.Add("accent");
@@ -275,7 +275,7 @@ public sealed class PartyPanel : UserControl
 			setSize.Click += async (object? _, RoutedEventArgs _) => await Ask(new PartyRequest { Action = PartyRequest.Size, MaxSize = (int)(size.Value ?? party.MaxSize) });
 			box.Children.Add(Row(Label("Up to"), size, Note("people"), setSize));
 		}
-		box.Children.Add(new TextBlock { Text = "MEMBERS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		box.Children.Add(new TextBlock { Text = "Members", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		foreach (PartyMemberInfo m in party.Members)
 		{
 			box.Children.Add(MemberRow(party, m, isHost));

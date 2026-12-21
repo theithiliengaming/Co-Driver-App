@@ -45,7 +45,7 @@ public sealed class TeamsCard : UserControl
 			Spacing = 10.0,
 			Children =
 			{
-				new TextBlock { Text = "TEAMS", Classes = { "section" } },
+				new TextBlock { Text = "Teams", Classes = { "section" } },
 				new TextBlock { Text = "Teams race team events together: one clock, any member whose role may drive can take over, and the team's time stops when its driver finishes. The captain enters the team under Race ▸ Event.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				_teams,
 				new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(name), Spaced(create), Spaced(key), Spaced(join) } },
@@ -76,7 +76,7 @@ public sealed class TeamsCard : UserControl
 		StackPanel box = new StackPanel { Spacing = 6.0 };
 		StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0 };
 		head.Children.Add(new TextBlock { Text = t.Name, FontSize = 16.0, FontWeight = FontWeight.Bold });
-		if (t.IAmCaptain) head.Children.Add(new Border { Background = UiTheme.Brush(0x3CFF914Du), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 1.0), Child = new TextBlock { Text = "CAPTAIN", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = Orange }, VerticalAlignment = VerticalAlignment.Center });
+		if (t.IAmCaptain) head.Children.Add(new Border { Background = UiTheme.Brush(0x3CFF914Du), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 1.0), Child = new TextBlock { Text = "Captain", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = Orange }, VerticalAlignment = VerticalAlignment.Center });
 		box.Children.Add(head);
 		WrapPanel members = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (RacingTeamMember m in t.Members)

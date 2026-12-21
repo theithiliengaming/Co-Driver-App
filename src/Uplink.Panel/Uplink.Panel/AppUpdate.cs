@@ -25,6 +25,12 @@ public sealed record AppVersionInfo
 
 	public string Label => (Version == "dev" ? "development build" : "v" + Version) + (Build > 0 ? $" (build {Build})" : "");
 
+	/// <summary>The release line a development build belongs to (shown in the title bar instead of "development build").</summary>
+	public const string Line = "1.4";
+
+	/// <summary>Only the version, for the title bar (v2.0 design): "v2.0.1", or the release line for a development build.</summary>
+	public string Short => "v" + (Version == "dev" ? Line : Version);
+
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
 	public static AppVersionInfo? Parse(string json)
