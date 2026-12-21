@@ -38,6 +38,26 @@ The new Interstellar Uplink look (the v2.0 design, brought forward).
 - **Config. Overlay** opens Configure Screen Overlay. The other overlay settings are under **Overlay Settings** at the
   bottom.
 
+### Panels on the game, in the app, or in a window
+- **Every panel can show in three places**, chosen on its card in Panels / HUD (Game · App · Window):
+  - **On the Game:** drawn over Star Citizen, as before.
+  - **In the App:** in the **In-App Panels** sheet beside every page, live and working, without anything over the game.
+    Fold the sheet with ».
+  - **In a Window:** its own window you can move, size (the panel scales with it) and keep on top, e.g. on a second
+    screen. Closing it puts the panel in the app.
+- The Game Overlay (markers on the game) can only be drawn over the game.
+
+### Events decide where panels may be
+- **Race Control ▸ event ▸ Panels Drivers May Use** (and **Panels Teams May Use** for Industry events): for each
+  plugin, and for each panel, choose **Allowed Anywhere**, **In the App Only** or **Not Allowed**.
+- The rules go with the event key to every linked driver or registered team. For a race event they apply from the ready
+  check until the event is over; for an Industry event, from Staging until it closes.
+- **In the App Only** moves a panel that's on the game into the app (or keeps it in its window). **Not Allowed**
+  switches it off everywhere.
+- In more than one event at once, the strictest rule wins.
+- The panel's card shows 🔒 with the event's rule while it applies.
+- Older events' "panels on the game" ticks still work: an unticked panel is Not Allowed.
+
 ### Plugins (new page)
 - Co-Driver and Co-Pilot are plugins. Each card has its logo, a switch, ⚙ (its settings) and ⓘ (what it is).
 - Switching a plugin off takes its panels off the game and out of Panels / HUD; your routes, courses and decks stay
