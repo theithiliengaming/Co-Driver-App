@@ -1123,7 +1123,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(inJoined.Ok && inJoined.Detail!.Contains("Duo"), $"Industry: the captain registers the team as a duo ({inJoined.Detail ?? inJoined.Error})");
 	var inMateView = await Eventually(() => qMate.EventDesk?.Industry.FirstOrDefault(v => v.Event.Id == inMade.EventId && v.Role == "team" && v.MyTeamId != null), "the teammate sees the event in their Industry panel");
 	Check(inMateView.Event.Staff.Count == 0 && inMateView.Event.Teams.Count == 1, "a team sees the event, not its staff");
-	Check(inMateView.Event.PanelRules is { Count: 1 } pr && pr["plugin:codriver"] == EventPanels.AppOnly, "Industry: the event's panel rules reach the team (unknown ones dropped)");
+	Check(inMateView.Event.PanelRules is { Count: 1 } inRules && inRules["plugin:codriver"] == EventPanels.AppOnly, "Industry: the event's panel rules reach the team (unknown ones dropped)");
 	var inTooSoon = await qMate.EventAsync(new EventRequest { Action = EventRequest.IndustryLog, EventId = inMade.EventId, Run = new IndustryRun { Ship = "Vulture", Material = "RMC", Scu = 10 } });
 	Check(!inTooSoon.Ok, $"Industry: nothing is logged before the clock starts ({inTooSoon.Error})");
 	var inSolo = await lead.EventAsync(new EventRequest { Action = EventRequest.IndustryAddTeam, EventId = inMade.EventId, Name = "Solo Steel", Count = 1 });
