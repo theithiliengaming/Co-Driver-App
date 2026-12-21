@@ -216,6 +216,7 @@ public sealed class AppShell : UserControl
 		bar.Children.Add(brand);
 
 		StackPanel chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 0.0) };
+		chips.Children.Add(ThemeToggle.Make(compact: true));
 		chips.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _gameDot, _gameText } });
 		// The server chip: always there; click it for Settings ▸ Server.
 		Border serverChip = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, _serverText } } };
@@ -247,6 +248,8 @@ public sealed class AppShell : UserControl
 	/// <summary>An image from Brand/ embedded in the app (co-driver-logo, interstellar-rounded, discord-white, made-by-community, invite-racer).</summary>
 	public static Avalonia.Media.Imaging.Bitmap? Brand(string name)
 	{
+		// Light mode: every Interstellar logo is the light-background mark (owner's logo, Dec 2026).
+		if (UiTheme.Light && name.StartsWith("interstellar-", StringComparison.Ordinal)) name = "interstellar-mark-light";
 		if (_brand.TryGetValue(name, out var have)) return have;
 		Avalonia.Media.Imaging.Bitmap? bitmap = null;
 		try

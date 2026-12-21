@@ -54,6 +54,11 @@ Industry events in Co-Driver, and one example of each kind that you can remove.
 - **Tracks ▸ Shipped with Co-Driver:** **Hide** takes a shipped track off the list (routes built on it keep working);
   **Show Hidden Tracks** brings them back.
 
+### Light and dark
+- **Light Mode is a toggle:** in the title bar (☀ Light) and in Settings ▸ General ▸ Appearance. Flipping it saves the
+  choice and restarts Co-Driver to apply it, so don't use it during a race. The Game HUD and overlay stay dark.
+- **Light mode uses the light Interstellar logo:** in the title bar, the window icon, About and the invite card.
+
 ### For server admins
 - Upgrade the server kit for Industry events. Optional: to post every logged run with its screenshot to your event-log
   channel (e.g. #📒-event-logs), add `Core__DiscordIndustryWebhookUrl=` to `/etc/uplink-core.env`, then restart the
