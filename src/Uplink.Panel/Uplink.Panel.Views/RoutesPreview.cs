@@ -630,12 +630,59 @@ public static class RoutesPreview
 		desk.Name = "Ithi1ien";
 		if (desk.Linked.Count == 0)
 			desk.Linked.Add(new LinkedEvent { EventId = "e9", EventName = "Enduro Rally · Stage 2", Name = "Ithi1ien", Phase = EventPhases.Setup, Order = 7, Of = 24, Coordinator = "Rook", StartUtc = DateTime.UtcNow.Date.AddDays(3).AddHours(20) });
+		desk.Industry = DemoIndustry(DateTime.UtcNow, staff);
 		if (!staff)
 		{
 			desk.IsCoordinator = desk.IsLead = desk.IsOwner = false;
 			desk.Events.Clear();
 		}
 		return new PreviewEventDeskSource(desk, new List<RouteLayer>());
+	}
+
+	/// <summary>Made-up Industry events: a live Salvage Sprint race control runs, and a Cargo Sprint the racer's duo is in.</summary>
+	public static List<IndustryView> DemoIndustry(DateTime now, bool staff)
+	{
+		IndustryEvent Make(string presetId, string id, string code, double hoursIn, string[] teams, int[] sizes, double[][] runs)
+		{
+			var p = IndustryPresets.All.First(x => x.Id == presetId);
+			var ev = new IndustryEvent
+			{
+				Id = id, Key = "K7MPQ2RD", Code = code, Name = p.Name, Theme = p.Theme, Brief = p.Brief, Prize = p.Prize, Hours = p.Hours,
+				StartsUtc = now.AddHours(-hoursIn), StartedUtc = now.AddHours(-hoursIn), ClosesUtc = now.AddHours(p.Hours - hoursIn),
+				Phase = IndustryPhases.Running, Rules = p.Rules(), CoordinatorName = "Ithi1ien", CreatedUtc = now.AddDays(-5)
+			};
+			for (int i = 0; i < teams.Length; i++)
+			{
+				var team = new IndustryTeam { Id = "t" + i, Name = teams[i], Size = sizes[i], CheckedIn = true, RegisteredUtc = now.AddDays(-2).AddMinutes(i) };
+				for (int m = 0; m < sizes[i]; m++) team.Members.Add(new IndustryMember { Uuid = i == 0 && m == 0 ? "me" : $"u{i}{m}", Name = i == 0 && m == 0 ? "Ithi1ien" : new[] { "Wren", "Kestrel", "Sable", "Rook", "Moth", "Finch" }[(i + m) % 6] });
+				team.CaptainUuid = team.Members[0].Uuid;
+				ev.Teams.Add(team);
+				int n = 0;
+				foreach (double amount in runs[i])
+				{
+					n++;
+					var r = presetId.StartsWith("ff", StringComparison.Ordinal)
+						? new IndustryRun { Contract = new[] { "Covalex Direct Haul", "Red Wind Bulk Freight", "Ling Family Interstellar" }[n % 3], Contractor = IndustryTables.Contractors[n % 3], Rank = IndustryTables.Ranks[(n + i) % 7].Name, Distance = IndustryTables.Distances[n % 3].Name, Size = IndustryTables.CargoSizes[(n + 1) % 4].Name, ValueAuec = (long)amount, From = "Lorville", FromSystem = "Stanton", To = n % 3 == 2 ? "Ruin Station" : "Area18", ToSystem = n % 3 == 2 ? "Pyro" : "Stanton", Ship = "C2 Hercules" }
+						: new IndustryRun { Ship = n % 2 == 0 ? "Vulture" : "Salvation", Material = n == 3 && i == 1 ? IndustryTables.ConstructionMaterials : IndustryTables.Rmc, Scu = amount, Location = "Yela · OM-3" };
+					r.Id = $"r{i}{n}"; r.TeamId = team.Id; r.Number = n; r.ByUuid = team.Members[n % sizes[i]].Uuid; r.ByName = team.Members[n % sizes[i]].Name;
+					r.LoggedUtc = now.AddMinutes(-hoursIn * 60 + n * 23 + i * 4);
+					r.Shot = !(i == 2 && n == runs[i].Length);
+					r.State = n <= 1 ? IndustryRunStates.Accepted : i == 3 && n == 2 ? IndustryRunStates.Rejected : IndustryRunStates.Pending;
+					if (r.State == IndustryRunStates.Rejected) r.Reason = "screenshot shows a different ship";
+					(r.Score, r.NotCounted) = IndustryScoring.Score(ev.Rules, r);
+					ev.Runs.Add(r);
+				}
+			}
+			return ev;
+		}
+		var salvage = Make("ss-sprint", "in1", "SS_002", 1.3, new[] { "Quantum Industries", "Scrap Rats", "Solo Steel", "Hull Hounds", "Night Shift" }, new[] { 3, 2, 1, 2, 3 },
+			new[] { new[] { 64.0, 58, 71 }, new[] { 40.0, 52, 30 }, new[] { 38.0, 44 }, new[] { 61.0, 47 }, new[] { 55.0 } });
+		var cargo = Make("ff-sprint", "in2", "FF_SPRINT_02", 2.1, new[] { "Dust Devils", "Covalex Crew", "Long Haul Larry" }, new[] { 2, 3, 1 },
+			new[] { new[] { 315_000.0, 2_100_000, 640_000 }, new[] { 1_200_000.0, 480_000 }, new[] { 820_000.0 } });
+		var list = new List<IndustryView>();
+		if (staff) list.Add(new IndustryView { Event = salvage, Standings = IndustryScoring.Standings(salvage), Role = "staff" });
+		list.Add(new IndustryView { Event = cargo, Standings = IndustryScoring.Standings(cargo), Role = "team", MyTeamId = "t0" });
+		return list;
 	}
 
 	/// <summary>Race Control with the made-up live event, its log and stream kit.</summary>
@@ -761,6 +808,7 @@ public static class RoutesPreview
 		public Task ConfirmReadyAsync() => Task.CompletedTask;
 		public string? ServerAddress => "https://164-92-114-108.sslip.io";
 		public Task<byte[]?> GetAsync(string path) => Task.FromResult<byte[]?>(null);
+		public Task<(bool Ok, string Message)> PostAsync(string path, byte[] body) => Task.FromResult((true, "(preview)"));
 		public string? LoginKey => "5b1c0e2a-1f4d-4c7e-9a1b-7d2e3f4a5b6c:preview-key:D8F7414B3239";
 		public Task<(bool Ok, string Message)> UseLoginKeyAsync(string pairing) => Task.FromResult((true, "(preview)"));
 		public Task<bool> EnsureConnectedAsync() => Task.FromResult(true);

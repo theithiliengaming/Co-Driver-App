@@ -1018,6 +1018,8 @@ public class App : Application
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowOwnerDashboard(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);
 			}
+			if (array.Contains("--industry-hud-preview"))
+				Dispatcher.UIThread.Post(() => IndustryHudWindow.Open(classicDesktopStyleApplicationLifetime.MainWindow, RoutesPreview.DemoDeskSource(staff: true), "in2"), DispatcherPriority.Background);
 			if (array.Contains("--racecontrol-preview") || array.Contains("--racehud-preview") || array.Contains("--racecontrol-kit-preview"))
 			{
 				bool control = array.Contains("--racecontrol-preview");

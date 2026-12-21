@@ -40,6 +40,7 @@ public static class RaceModesPage
 		})).ToArray()));
 		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new PartyRaceCard(shell), MapAndRoute(shell, finish: false), new ControlView { DataContext = shell.Control }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
+		strip.Add("industry", "Industry", () => new IndustryPanel(desk, staffSide: false));
 		return strip;
 	}
 

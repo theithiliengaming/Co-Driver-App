@@ -1183,6 +1183,8 @@ public interface IEventDeskSource
 	Task<IReadOnlyList<(bool Ok, string Text)>> CheckUplinkAsync();
 	/// <summary>An HTTPS GET on the server (a path like /api/…); null when it fails.</summary>
 	Task<byte[]?> GetAsync(string path);
+	/// <summary>An HTTPS POST of raw bytes (an Industry run's screenshot); whether it worked and the server's answer.</summary>
+	Task<(bool Ok, string Message)> PostAsync(string path, byte[] body);
 	/// <summary>This Co-Driver's login as a full pairing string, or null.</summary>
 	string? LoginKey { get; }
 	/// <summary>Signs in with a login key (a pairing string) from another Co-Driver.</summary>
@@ -1250,6 +1252,28 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
 		{
 			return null;
+		}
+	}
+
+	private static readonly System.Net.Http.HttpClient Upload = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+
+	public async Task<(bool Ok, string Message)> PostAsync(string path, byte[] body)
+	{
+		if (ServerAddress is not { } web) return (false, "no server set up");
+		try
+		{
+			using var content = new System.Net.Http.ByteArrayContent(body);
+			content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+			using var response = await Upload.PostAsync(web + path, content);
+			string text = await response.Content.ReadAsStringAsync();
+			if (response.IsSuccessStatusCode) return (true, "sent");
+			try { using var doc = System.Text.Json.JsonDocument.Parse(text); if (doc.RootElement.TryGetProperty("error", out var e)) return (false, e.GetString() ?? "refused"); }
+			catch (System.Text.Json.JsonException) { }
+			return (false, $"the server answered {(int)response.StatusCode}");
+		}
+		catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+		{
+			return (false, ex.Message);
 		}
 	}
 
