@@ -71,7 +71,7 @@ public class SettingsView : UserControl
 	}
 
 	/// <summary>Starts a new Uplink and closes this one, so a new look (UiTheme) takes effect.</summary>
-	private static void RestartUplink(TextBlock note)
+	internal static void RestartUplink(TextBlock note)
 	{
 		try
 		{
@@ -110,67 +110,20 @@ public class SettingsView : UserControl
 			}
 		};
 		card.Classes.Add("card");
-		ComboBox choice = new ComboBox
-		{
-			Items =
-			{
-				(object)new ComboBoxItem { Content = "Dark" },
-				(object)new ComboBoxItem { Content = "Light" }
-			},
-			SelectedIndex = UiTheme.SavedLight ? 1 : 0,
-			MinWidth = 160.0
-		};
 		TextBlock note = new TextBlock
 		{
 			TextWrapping = TextWrapping.Wrap,
-			Text = "The look of the panel and its windows. Applies the next time Co-Driver starts. The Game HUD and Game Overlay stay dark either way, so they read over the game."
+			Text = "Switch between the dark and light look. Co-Driver restarts to apply it (not during a race). The Game HUD and Game Overlay stay dark either way, so they read over the game."
 		};
 		note.Classes.Add("value-dim");
-		choice.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
-		{
-			bool light = choice.SelectedIndex == 1;
-			if (!UiTheme.Save(light))
-			{
-				note.Text = "Could not save the choice (appearance.json beside the app is not writable).";
-			}
-			else if (light != UiTheme.Light)
-			{
-				note.Text = (light ? "Light" : "Dark") + " from the next start - close Co-Driver and open it again.";
-			}
-			else
-			{
-				note.Text = "The look of the panel and its windows. Applies the next time Co-Driver starts. The Game HUD and Game Overlay stay dark either way, so they read over the game.";
-			}
-		};
 		StackPanel row = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
 			Spacing = 10.0,
-			Children =
-			{
-				(Control)new TextBlock
-				{
-					Text = "theme",
-					VerticalAlignment = VerticalAlignment.Center,
-					Classes = { "label" }
-				},
-				(Control)choice
-			}
+			Children = { ThemeToggle.Make(compact: false, note) }
 		};
-		Button restart = new Button
-		{
-			Content = "Restart Co-Driver now",
-			IsVisible = UiTheme.SavedLight != UiTheme.Light
-		};
-		ToolTip.SetTip(restart, "Closes Co-Driver and opens it again with the chosen look. Don't use it during a race.");
-		restart.Click += (object? _, RoutedEventArgs _) =>
-		{
-			RestartUplink(note);
-		};
-		choice.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
-		{
-			restart.IsVisible = (choice.SelectedIndex == 1) != UiTheme.Light;
-		};
+		Button restart = new Button { Content = "Restart Co-Driver Now", IsVisible = false };
+		restart.Click += (object? _, RoutedEventArgs _) => RestartUplink(note);
 		row.Children.Add(restart);
 		// Uplink is now Co-Driver: bring settings, routes and places over from an old Uplink folder.
 		TextBlock carried = new TextBlock

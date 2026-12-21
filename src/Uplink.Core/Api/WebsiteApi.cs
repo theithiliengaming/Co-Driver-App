@@ -170,6 +170,25 @@ public static class WebsiteApi
 		api.MapGet("/event-files/{token}", (string token, CoreHub hub) =>
 			hub.EventFilesZip(token) is { } zip ? Results.File(zip.Zip, "application/zip", zip.FileName) : Results.NotFound(new { error = "that download link has expired - ask for a new one in Co-Driver" }));
 
+		// Industry events: a run's screenshot goes up (and staff view it) with a one-time link the app gets over the live link.
+		api.MapPost("/industry-shot/{token}", async (string token, CoreHub hub, HttpContext http) =>
+		{
+			if (http.Request.ContentLength is > Uplink.Core.Industry.IndustryStore.MaxShotBytes) return Results.Json(new { error = "screenshot too big" }, statusCode: 413);
+			using var buffer = new MemoryStream();
+			var body = http.Request.Body;
+			var chunk = new byte[81920];
+			int read;
+			while ((read = await body.ReadAsync(chunk)) > 0)
+			{
+				buffer.Write(chunk, 0, read);
+				if (buffer.Length > Uplink.Core.Industry.IndustryStore.MaxShotBytes) return Results.Json(new { error = "screenshot too big" }, statusCode: 413);
+			}
+			return hub.IndustryShotIn(token, buffer.ToArray()) is { } problem ? Results.Json(new { error = problem }, statusCode: 400) : Results.Ok(new { ok = true });
+		});
+		api.MapGet("/industry-shot/{token}", (string token, CoreHub hub) =>
+			hub.IndustryShotOut(token) is { } shot ? Results.File(shot.Bytes, shot.Type) : Results.NotFound(new { error = "that link has expired - open the screenshot again in Co-Driver" }));
+		api.MapGet("/industry", (CoreHub hub) => Results.Ok(hub.IndustryPublic()));
+
 		api.MapGet("/live", (CoreHub hub) => Results.Ok(hub.Lobbies
 			.Where(x => hub.PublicLive(x.Lobby.Id, out _))
 			.Select(x => new { lobbyId = x.Lobby.Id, name = x.Lobby.Name, eventId = x.Lobby.EventId, phase = x.Race.Phase.ToString(), race = x.Race.MatchName, trackId = x.Race.MapId })));

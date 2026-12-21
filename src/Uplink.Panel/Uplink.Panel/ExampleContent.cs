@@ -10,11 +10,11 @@ using Uplink.Panel.RallyCards;
 namespace Uplink.Panel;
 
 /// <summary>
-/// Example tracks that come with the app, so anyone can try the modes without making their own first:
-/// a ground route by Shubin Mining Facility SCD-1 on Daymar (Co-Driver), a figure-8 flight course with laps, a ceiling
-/// and a floor there too, and a ring of gates around Security Post Kareah (Co-Pilot).
-/// They're put in once (examples-installed.txt remembers), so deleting one keeps it deleted; Settings can put them back.
-/// Heights of the ground points are a guess (the facility's height) until re-logged in the game.
+/// One example of each kind, all on Daymar by Shubin Mining Facility SCD-1, so anyone can try the modes without making their own first:
+/// a ground route (the dune sprint), a figure-8 flight course with laps, a ceiling and a floor, made-up terrain under both
+/// (Maps ▸ 3D (Terrain)) and a Rally Cards deck written for the route.
+/// They're put in once (examples-installed.txt remembers), so deleting one keeps it deleted; Settings ▸ Routes can remove them all
+/// or put them back. Heights of the route's points are a guess (the facility's height) until re-logged in the game.
 /// </summary>
 public static class ExampleContent
 {
@@ -23,11 +23,20 @@ public static class ExampleContent
 	public const string Container = "OOC_Stanton_2b_Daymar";
 	/// <summary>Shubin Mining Facility SCD-1, from the shipped Daymar track.</summary>
 	public static readonly Vec3 Shubin = new Vec3(126.025172, -149.581469, 221.253344);
-	public const string KareahContainer = "OOC_Stanton_2a_Cellin";
-	/// <summary>Security Post Kareah, from the shipped Kareah track.</summary>
-	public static readonly Vec3 Kareah = new Vec3(11.6357, -419.8373, 200.1292);
 
 	private static string Marker142 => Path.Combine(Uplink.Contracts.UserData.Folder, "examples-1.4.2.txt");
+	private static string Marker143 => Path.Combine(Uplink.Contracts.UserData.Folder, "examples-1.4.3.txt");
+
+	public const string SprintName = "Example · Daymar dune sprint";
+	public const string Figure8Name = "Example · Shubin figure 8";
+	public const string TerrainName = "Example · Shubin terrain";
+	public const string DeckName = "Interstellar Rally Deck - Example";
+	/// <summary>Examples of earlier versions, taken out in v1.4.3 (one of each kind is enough).</summary>
+	public static readonly string[] OldRouteNames = { "Example · Shubin loop", "Example · Daymar crater circuit" };
+	public const string OldKareahName = "Example · Kareah ring";
+
+	/// <summary>The examples, for Settings and the help text.</summary>
+	public static string Names => $"'{SprintName}' (Routes and the Route Map), '{Figure8Name}' (Routes ▸ Flight Course), '{TerrainName}' (Maps ▸ 3D (Terrain)) and '{DeckName}' (Routes ▸ Rally Cards)";
 
 	public static void InstallOnce(RouteStore routes)
 	{
@@ -42,6 +51,12 @@ public static class ExampleContent
 			InstallNew(routes);
 		}
 		Mark(Marker142);
+		if (!File.Exists(Marker143))
+		{
+			// v1.4.3: one example of each kind - the extra routes and the Kareah ring go.
+			RemoveOld(routes);
+			Mark(Marker143);
+		}
 	}
 
 	private static void Mark(string path)
@@ -54,37 +69,49 @@ public static class ExampleContent
 	public static string Install(RouteStore routes)
 	{
 		int made = 0;
-		if (routes.All.FirstOrDefault(r => r.Name == GroundName) is { } old) routes.Delete(old.Id, out _);
-		RouteLayer ground = routes.Create(GroundName, null, "Daymar", Container);
-		AddGroundPoints(ground);
-		if (routes.Save(ground, out string _)) made++;
 		if (FlightCourseStore.Save(Figure8()).Path != null) made++;
-		if (FlightCourseStore.Save(KareahRing()).Path != null) made++;
 		made += InstallNew(routes);
-		return $"{made} examples put in: '{GroundName}', '{SprintName}' and '{CraterName}' (Routes and the Route Map), '{Figure8Name}' and '{KareahName}' (Routes ▸ Flight Course), '{TerrainName}' (Maps ▸ 3D (Terrain)) and '{DeckName}' (Routes ▸ Rally Cards)";
+		return $"{made} examples put in: {Names}";
 	}
 
-	public const string SprintName = "Example · Daymar dune sprint";
-	public const string CraterName = "Example · Daymar crater circuit";
-	public const string TerrainName = "Example · Shubin terrain";
-	public const string DeckName = "Interstellar Rally Deck - Example";
+	/// <summary>Takes every example out: the route, the flight course, the terrain and the deck (and older examples). Your own files stay.</summary>
+	public static string RemoveAll(RouteStore routes)
+	{
+		int gone = RemoveOld(routes);
+		foreach (RouteLayer r in routes.All.Where(r => r.Name == SprintName).ToList()) if (routes.Delete(r.Id, out _)) gone++;
+		try
+		{
+			foreach (var (path, _) in FlightCourseStore.All().Where(x => x.Course.Name == Figure8Name).ToList()) { FlightCourseStore.Delete(path); gone++; }
+			foreach (var (path, _) in TerrainStore.All().Where(x => x.Layer.Name == TerrainName).ToList()) { TerrainStore.Delete(path); gone++; }
+			foreach (RallyDeck d in RallyDeckStore.List().Where(d => d.Name == DeckName).ToList()) { RallyDeckStore.Delete(d.Id); gone++; }
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"Removed {gone}; some files couldn't be deleted ({ex.Message})"; }
+		return gone == 0 ? "No examples to remove" : $"Removed {gone} example{(gone == 1 ? "" : "s")}. Put them back any time here";
+	}
 
-	/// <summary>v1.4.2's examples: two more Daymar routes, example terrain under the figure 8, and a Rally Cards deck.</summary>
+	/// <summary>The examples earlier versions put in that v1.4.3 no longer ships (by name).</summary>
+	private static int RemoveOld(RouteStore routes)
+	{
+		int gone = 0;
+		foreach (RouteLayer r in routes.All.Where(r => OldRouteNames.Contains(r.Name)).ToList()) if (routes.Delete(r.Id, out _)) gone++;
+		try { foreach (var (path, _) in FlightCourseStore.All().Where(x => x.Course.Name == OldKareahName).ToList()) { FlightCourseStore.Delete(path); gone++; } }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+		return gone;
+	}
+
+	/// <summary>The route, the terrain and the Rally Cards deck (v1.4.2's examples).</summary>
 	public static int InstallNew(RouteStore routes)
 	{
 		int made = 0;
-		foreach (var (name, spots) in new[] { (SprintName, SprintSpots), (CraterName, CraterSpots) })
-		{
-			if (routes.All.FirstOrDefault(r => r.Name == name) is { } old) routes.Delete(old.Id, out _);
-			RouteLayer layer = routes.Create(name, null, "Daymar", Container);
-			AddPoints(layer, spots);
-			if (routes.Save(layer, out string _)) made++;
-		}
+		if (routes.All.FirstOrDefault(r => r.Name == SprintName) is { } old) routes.Delete(old.Id, out _);
+		RouteLayer layer = routes.Create(SprintName, null, "Daymar", Container);
+		AddPoints(layer, SprintSpots);
+		if (routes.Save(layer, out string _)) made++;
 		try
 		{
 			foreach (var (oldPath, _) in TerrainStore.All().Where(x => x.Layer.Name == TerrainName).ToList()) TerrainStore.Delete(oldPath);
 			if (TerrainStore.Save(ShubinTerrain()).Path != null) made++;
-			foreach (RallyDeck old in RallyDeckStore.List().Where(d => d.Name == DeckName).ToList()) RallyDeckStore.Delete(old.Id);
+			foreach (RallyDeck oldDeck in RallyDeckStore.List().Where(d => d.Name == DeckName).ToList()) RallyDeckStore.Delete(oldDeck.Id);
 			RallyDeckStore.Save(ExampleDeck());
 			made++;
 		}
@@ -103,17 +130,8 @@ public static class ExampleContent
 		("Finish - east flats", "finish", "#5BE37D", 8.0, -2.8, "")
 	};
 
-	private static readonly (string Name, string Icon, string Colour, double E, double N, string Note)[] CraterSpots =
-	{
-		("Start - crater rim", "start", "#5BE37D", -1.5, -2.0, "Example route: heights are a guess until you re-log the points"),
-		("Rim run west", "waypoint", "#7FE3FF", -3.0, -2.4, ""),
-		("Drop in", "canyon", "#FF4D4D", -3.8, -3.4, "steep - brake early"),
-		("Crater floor", "waypoint", "#7FE3FF", -3.0, -4.5, ""),
-		("Rocks", "caution-2", "#FF8A3D", -1.9, -4.8, "go right of them"),
-		("Climb out", "crest", "#FFB020", -1.0, -3.9, "full throttle"),
-		("Hairpin left", "left", "#5BE37D", -0.9, -2.8, ""),
-		("Finish - crater rim", "finish", "#5BE37D", -1.4, -2.1, "")
-	};
+	/// <summary>The example route's points.</summary>
+	public static void AddSprintPoints(RouteLayer layer) => AddPoints(layer, SprintSpots);
 
 	private static void AddPoints(RouteLayer layer, (string Name, string Icon, string Colour, double E, double N, string Note)[] spots)
 	{
@@ -181,34 +199,8 @@ public static class ExampleContent
 		return deck;
 	}
 
-	public const string GroundName = "Example · Shubin loop";
-	public const string Figure8Name = "Example · Shubin figure 8";
-	public const string KareahName = "Example · Kareah ring";
-
 	private static Vec3 At(Vec3 centre, double eastKm, double northKm, double upM) =>
 		NavMapProjection.Unproject(centre, eastKm, northKm, Vec.Length(centre) + upM / 1000.0);
-
-	/// <summary>A loop of about 9 km starting just north of Shubin SCD-1: waypoints, cautions and a few notes.</summary>
-	public static void AddGroundPoints(RouteLayer layer)
-	{
-		(string Name, string Icon, string Colour, double E, double N, string Note)[] spots =
-		{
-			("Start - Shubin north gate", "start", "#5BE37D", 0.0, 0.4, "Example route: heights are a guess until you re-log the points"),
-			("Flat run north", "waypoint", "#7FE3FF", 0.2, 1.6, ""),
-			("Dune crest", "crest", "#FFB020", 0.9, 2.6, "blind - lift off"),
-			("Hard right", "right", "#5BE37D", 1.8, 3.0, ""),
-			("Rock field", "caution-2", "#FF8A3D", 2.6, 2.4, "stay left"),
-			("Valley drop", "canyon", "#FF4D4D", 2.9, 1.2, "brake before the lip"),
-			("Long left", "left", "#5BE37D", 2.4, 0.1, ""),
-			("Back straight", "waypoint", "#7FE3FF", 1.2, -0.3, ""),
-			("Finish - Shubin north gate", "finish", "#5BE37D", 0.1, 0.3, "")
-		};
-		foreach (var s in spots)
-		{
-			Vec3 p = At(Shubin, s.E, s.N, 0);
-			layer.Points.Add(new RoutePoint { Id = layer.NewPointId(), Name = s.Name, Icon = s.Icon, Colour = s.Colour, Note = s.Note, X = p.X, Y = p.Y, Z = p.Z, MarkedUtc = DateTime.UtcNow, HeightGuessed = true });
-		}
-	}
 
 	private static FlightGate Sphere(string id, string name, Vec3 centre, double e, double n, double upM, double radiusM = 100) =>
 		new FlightGate { Id = id, Name = name, Shape = GateShapes.Sphere, X = At(centre, e, n, upM).X, Y = At(centre, e, n, upM).Y, Z = At(centre, e, n, upM).Z, RadiusM = radiusM };
@@ -240,24 +232,6 @@ public static class ExampleContent
 		Vec3 level = At(c, 0, 0, 0);
 		course.Limits.Add(new HeightLimit { Id = "h1", Name = "Ceiling", Kind = LimitKinds.Ceiling, X = level.X, Y = level.Y, Z = level.Z, OffsetM = 900, RadiusM = 4500 });
 		course.Limits.Add(new HeightLimit { Id = "h2", Name = "Floor", Kind = LimitKinds.Floor, X = level.X, Y = level.Y, Z = level.Z, OffsetM = 250, RadiusM = 4500 });
-		return course;
-	}
-
-	/// <summary>Eight gates in a ring 2 km around Security Post Kareah, rising and falling, two laps; plane gates at the start.</summary>
-	public static FlightCourse KareahRing()
-	{
-		var course = new FlightCourse { Name = KareahName, Container = KareahContainer, GraceSeconds = 3 };
-		for (int i = 0; i < 8; i++)
-		{
-			double a = i * Math.PI / 4;
-			course.Gates.Add(Sphere("r" + (i + 1), "Ring " + (i + 1), Kareah, Math.Sin(a) * 2.0, Math.Cos(a) * 2.0, i % 2 == 0 ? 300 : -100, 120));
-		}
-		Vec3 start = At(Kareah, -0.6, 2.0, 300);
-		course.Gates.Insert(0, new FlightGate { Id = "S", Name = "Start / finish", Shape = GateShapes.Plane, HeadingDeg = 90, WidthM = 250, HeightM = 250, X = start.X, Y = start.Y, Z = start.Z });
-		course.Steps.Add("S");
-		for (int i = 0; i < 8; i++) course.Steps.Add("r" + (i + 1));
-		course.Steps.Add("S");
-		course.Laps = new FlightLaps { From = 1, To = 8, Count = 2 };
 		return course;
 	}
 }

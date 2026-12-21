@@ -31,6 +31,7 @@ builder.Services.AddSingleton<EventStore>();
 builder.Services.AddSingleton<CoordinatorKeyStore>();
 builder.Services.AddSingleton<Uplink.Core.Racers.TeamStore>();
 builder.Services.AddSingleton<Uplink.Core.Support.SupportStore>();
+builder.Services.AddSingleton<Uplink.Core.Industry.IndustryStore>();
 builder.Services.AddSingleton<EventFiles>();
 builder.Services.AddSingleton<CoreHub>();
 builder.Services.AddSingleton<LiveFeed>();

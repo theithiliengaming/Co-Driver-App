@@ -186,6 +186,7 @@ public sealed partial class CoreHub
 		var racer = _racers.Find(uuid);
 		if (racer == null) return Fail("no account");
 		if (TeamRequest(uuid, r, outbound) is { } teamReply) return teamReply;
+		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
 
 		switch (r.Action)
 		{
@@ -1179,6 +1180,7 @@ public sealed partial class CoreHub
 		if (now - _lastDesk < TimeSpan.FromSeconds(1)) return;
 		_lastDesk = now;
 		LightTick();
+		IndustryTick(outbound);
 		DeskFrames(outbound, force: false);
 	}
 
@@ -1300,7 +1302,8 @@ public sealed partial class CoreHub
 				Expired = k.UsedBy == null && Now - k.MadeUtc > CoordinatorKeyStore.Lifetime
 			}).ToList();
 		state.Teams = TeamsOf(uuid);
-		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0) return null;
+		state.Industry = IndustryFor(racer);
+		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0 && state.Industry.Count == 0) return null;
 		return state;
 	}
 

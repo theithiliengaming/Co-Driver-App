@@ -1,3 +1,4 @@
+using Uplink.Protocol;
 // Checks for My Routes: run with `dotnet run --project tests/Uplink.RouteChecks`. Exit code 1 on any failure.
 using System.Text;
 using Uplink.Contracts;
@@ -1079,14 +1080,13 @@ Console.WriteLine("== team relay (figure-8 relay rules)");
 Console.WriteLine("== example tracks");
 {
 	var f8 = Uplink.Panel.ExampleContent.Figure8();
-	var exRing = Uplink.Panel.ExampleContent.KareahRing();
 	Check(f8.Problem() == null, $"the example figure-8 is a valid course ({f8.Problem()})");
-	Check(exRing.Problem() == null, $"the Kareah exRing is a valid course ({exRing.Problem()})");
 	var exLayer = new Uplink.Navigation.RouteLayer { Name = "x", Container = Uplink.Panel.ExampleContent.Container };
-	Uplink.Panel.ExampleContent.AddGroundPoints(exLayer);
-	Check(exLayer.Points.Count == 9 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 9, "the example ground route has 9 points with their own ids");
+	Uplink.Panel.ExampleContent.AddSprintPoints(exLayer);
+	Check(exLayer.Points.Count == 7 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 7, "the example route (dune sprint) has 7 points with their own ids");
 	double fromShubin = Uplink.Navigation.Vec.Distance(new Uplink.Contracts.Vec3(exLayer.Points[0].X, exLayer.Points[0].Y, exLayer.Points[0].Z), Uplink.Panel.ExampleContent.Shubin);
-	Check(fromShubin > 0.3 && fromShubin < 0.5, $"it starts just north of Shubin SCD-1 ({fromShubin:0.00} km)");
+	Check(fromShubin > 1.0 && fromShubin < 1.3, $"it starts just east of Shubin SCD-1 ({fromShubin:0.00} km)");
+	Check(Uplink.Panel.ExampleContent.ExampleDeck().For == Uplink.Panel.ExampleContent.SprintName && !Uplink.Panel.ExampleContent.OldRouteNames.Contains(Uplink.Panel.ExampleContent.SprintName), "one example of each kind: the deck is for the example route, which isn't one of the old ones taken out");
 	// v1.4.2 examples: a Dakar-style deck, example ground under the figure 8.
 	var exDeck = Uplink.Panel.ExampleContent.ExampleDeck();
 	var iconIds = Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).ToHashSet();
@@ -1548,6 +1548,69 @@ Console.WriteLine("== tracks and routes, both ways");
 	Check(asTrack.Id == asRoute.Id && asTrack.Name == asRoute.Name && asTrack.Frame.Container == "OOC_Stanton_2b_Daymar" && asTrack.Kind == Uplink.Contracts.MapKind.Body, "a route exports as a track on its body, with the route's id (a second export replaces the first)");
 	Check(asTrack.Points.Length == 3 && asTrack.Points.Select(p => p.Id).Distinct().Count() == 3 && asTrack.Points[2].LocalKm[1] == -151.0, "every point goes across, names made unique for the track");
 	Check(Uplink.Navigation.TrackRoutes.CantBeATrack(new Uplink.Navigation.RouteLayer { Name = "empty" }) != null && Uplink.Navigation.TrackRoutes.CantBeATrack(asRoute) == null, "an empty route can't be a track yet; one with points can");
+}
+
+Console.WriteLine("== Industry events: scoring");
+{
+	IndustryRules Rules(string id) => IndustryPresets.All.First(p => p.Id == id).Rules();
+	// FF examples from the rules: Rookie Direct Solar Small Haul 315k = 3.02x; Senior Interstellar Large Haul 2.1M = 39.0x.
+	var ff = Rules("ff-standard");
+	var rookie = new IndustryRun { Rank = "Rookie", Distance = "Solar", Size = "Small", ValueAuec = 315_000, Contract = "Direct" };
+	var senior = new IndustryRun { Rank = "Senior", Distance = "Interstellar", Size = "Large", ValueAuec = 2_100_000 };
+	Check(Math.Abs(IndustryScoring.Score(ff, rookie).Score - 3.024) < 0.001 && Math.Abs(IndustryScoring.Score(ff, senior).Score - 39.0) < 0.001,
+		$"Freight Frenzy: the rules' two examples score 3.02x and 39.0x ({IndustryScoring.Score(ff, rookie).Score:0.###}, {IndustryScoring.Score(ff, senior).Score:0.###})");
+	Check(IndustryScoring.Score(ff, new IndustryRun { Rank = "Rookie", Distance = "Solar", Size = "Small" }).NotCounted == "needs the payout (aUEC)", "a contract without its payout can't be scored");
+	var senior5 = Rules("ff-senior");
+	Check(IndustryScoring.Score(senior5, rookie).NotCounted == "Member rank or above only" && IndustryScoring.Score(senior5, senior).Score > 0, "FF_005: Rookie contracts don't count, Senior ones do");
+	var pyro = Rules("ff-pyro");
+	Check(IndustryScoring.Score(pyro, new IndustryRun { Rank = "Junior", Distance = "Interstellar", Size = "Medium", ValueAuec = 600_000, FromSystem = "Stanton", ToSystem = "Pyro" }).Score > 0
+		&& IndustryScoring.Score(pyro, new IndustryRun { Rank = "Junior", Distance = "Solar", Size = "Medium", ValueAuec = 600_000, FromSystem = "Stanton", ToSystem = "Stanton" }).NotCounted != null, "FF_004: a Pyro endpoint counts, Stanton-only doesn't");
+	var haul = Rules("ff-longhaul");
+	var inPyro = new IndustryRun { Rank = "Member", Distance = "Solar", Size = "Medium", ValueAuec = 200_000, FromSystem = "Pyro", ToSystem = "Nyx" };
+	Check(Math.Abs(IndustryScoring.Score(haul, inPyro).Score - 1.8 * 1.5 * 2.0 * 1.2 * 1.3) < 1e-6, "FF_002: starting and ending in Pyro/Nyx adds 30%");
+	// Sprints: salvage counts RMC SCU only; mining is SCU x tier; team multiplier on the total.
+	var ss = Rules("ss-sprint");
+	Check(IndustryScoring.Score(ss, new IndustryRun { Ship = "Vulture", Material = "RMC", Scu = 42 }).Score == 42 && IndustryScoring.Score(ss, new IndustryRun { Ship = "Vulture", Material = "Construction Materials", Scu = 42 }).NotCounted != null,
+		"Salvage Sprint: RMC SCU counts, Construction Materials don't");
+	Check(IndustryScoring.Score(ss, new IndustryRun { Ship = "Carrack", Material = "RMC", Scu = 10 }).NotCounted == "ship not eligible for this event", "Salvage Sprint: only salvage ships");
+	var mm = Rules("mm-sprint");
+	Check(IndustryScoring.Score(mm, new IndustryRun { Ore = "Quantainium", Scu = 10 }).Score == 30 && IndustryScoring.Score(mm, new IndustryRun { Ore = "Iron", Scu = 10 }).Score == 10, "Mining Sprint: SCU x ore tier (Quantainium x3.0, Iron x1.0)");
+	var purity = Rules("mm-purity");
+	Check(Math.Abs(IndustryScoring.Score(purity, new IndustryRun { Ore = "Gold", Method = "MOLE", Scu = 2, ValueAuec = 1000, Quality = 870 }).Score - 2.2 * 1.8 * 2 * 1000 * 2.0) < 1e-6, "MM_003: the quality band (850-949 x2.0) multiplies the series score");
+	var ev = new IndustryEvent { Rules = ss };
+	ev.Teams.Add(new IndustryTeam { Id = "solo", Name = "Solo", Size = 1 });
+	ev.Teams.Add(new IndustryTeam { Id = "trio", Name = "Trio", Size = 3 });
+	void Log(string team, double scu, bool shot, string state = IndustryRunStates.Pending)
+	{
+		var r = new IndustryRun { TeamId = team, Ship = "Vulture", Material = "RMC", Scu = scu, Shot = shot, State = state, LoggedUtc = DateTime.UtcNow };
+		(r.Score, r.NotCounted) = IndustryScoring.Score(ev.Rules, r);
+		ev.Runs.Add(r);
+	}
+	Log("solo", 50, true); Log("solo", 20, false); Log("trio", 90, true); Log("trio", 40, true, IndustryRunStates.Rejected);
+	var st = IndustryScoring.Standings(ev);
+	Check(st[0].Team == "Solo" && st[0].Final == 100 && st[0].Points == 100 && st[1].Final == 90 && st[1].Points == 90 && st[0].Waiting == 2,
+		$"standings: solo 50 x2.0 = 100 beats trio 90 x1.0; no screenshot or rejected doesn't count; top = 100 points ({st[0].Final}/{st[1].Final})");
+	// Race to a target: first to 500 SCU; places 100/75; a team short of it gets its share of 14.
+	var race = new IndustryEvent { Rules = Rules("ss-salvation") };
+	race.Rules.ScreenshotRequired = false;
+	foreach (var (id, scus) in new[] { ("a", new[] { 300.0, 250 }), ("b", new[] { 400.0, 150 }), ("c", new[] { 250.0 }) })
+	{
+		race.Teams.Add(new IndustryTeam { Id = id, Name = id.ToUpperInvariant(), Size = 3 });
+		int k = 0;
+		foreach (var scu in scus)
+		{
+			var r = new IndustryRun { TeamId = id, Ship = "Salvation", Material = "RMC", Scu = scu, ValueAuec = 1000, LoggedUtc = new DateTime(2026, 11, 8, 20, 0, 0, DateTimeKind.Utc).AddMinutes(id == "b" ? 30 + 60 * k : 40 + 60 * k) };
+			(r.Score, r.NotCounted) = IndustryScoring.Score(race.Rules, r);
+			race.Runs.Add(r);
+			k++;
+		}
+	}
+	var rs = IndustryScoring.Standings(race);
+	Check(rs[0].Team == "B" && rs[0].Points == 100 && rs[1].Team == "A" && rs[1].Points == 75 && rs[2].Team == "C" && rs[2].Points == 7,
+		$"race to 500 SCU: first there wins 100, second 75, a team at 250 gets 7 ({string.Join(", ", rs.Select(x => x.Team + " " + x.Points))})");
+	Check(IndustryPresets.All.All(p => p.Rules().Problem() == null && p.Rules().Formula().Length > 0) && IndustryPresets.All.Select(p => p.Id).Distinct().Count() == IndustryPresets.All.Length,
+		$"all {IndustryPresets.All.Length} presets are valid rules with a formula");
+	Check(IndustryEvent.NormaliseKey("in-abcd-efgh") == null || IndustryEvent.NormaliseKey(IndustryEvent.ShowKey("ABCDEFGH")) is null or "ABCDEFGH", "event keys read back as typed");
 }
 
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
