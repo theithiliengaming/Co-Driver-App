@@ -571,31 +571,4 @@ public static class OverlayPanels
 		},
 		Problem = () => !shell.GameRect.Found ? "Star Citizen isn't running (or Co-Driver can't find its window)" : problem()
 	};
-
-	// ───────────────────────── joins (overlay-layout.json)
-
-	private static string LayoutPath => Path.Combine(Uplink.Contracts.UserData.Folder, "overlay-layout.json");
-
-	private sealed class LayoutFile
-	{
-		public List<List<string>> Groups { get; set; } = new();
-	}
-
-	/// <summary>Groups of panels joined into one (they move together, edge to edge).</summary>
-	public static List<List<string>> LoadGroups()
-	{
-		try
-		{
-			if (File.Exists(LayoutPath) && JsonSerializer.Deserialize<LayoutFile>(File.ReadAllText(LayoutPath), new JsonSerializerOptions(JsonSerializerDefaults.Web)) is { } f)
-				return f.Groups.Where(g => g.Count > 1).Select(g => g.Distinct().ToList()).ToList();
-		}
-		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
-		return new();
-	}
-
-	public static void SaveGroups(List<List<string>> groups)
-	{
-		try { File.WriteAllText(LayoutPath, JsonSerializer.Serialize(new LayoutFile { Groups = groups.Where(g => g.Count > 1).ToList() }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true })); }
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-	}
 }
