@@ -312,6 +312,31 @@ public sealed class EventRequest
 	/// </summary>
 	public const string SetReady = "setready";
 
+	// Industry events (Industry.cs): Race Control makes and runs them, teams log runs from the Industry panel.
+	/// <summary>Staff: make or change an Industry event (<see cref="Industry"/>; <see cref="EventId"/> empty makes a new one).</summary>
+	public const string IndustrySave = "insave";
+	public const string IndustryDelete = "indelete";
+	/// <summary>Staff: move the event on (<see cref="Status"/>: registration, staging, start, close, reopen, final, setup).</summary>
+	public const string IndustryPhase = "inphase";
+	/// <summary>A captain registers with the event key (<see cref="Key"/>): solo (<see cref="TeamId"/> empty) or one of their teams with the members who fly (<see cref="Members"/>).</summary>
+	public const string IndustryJoin = "injoin";
+	/// <summary>The captain takes the team out, before the start.</summary>
+	public const string IndustryLeave = "inleave";
+	/// <summary>Staff: add a team by name (<see cref="Name"/>, size <see cref="Count"/>) for pilots without Co-Driver - staff log their runs.</summary>
+	public const string IndustryAddTeam = "inaddteam";
+	/// <summary>Staff: remove a team (<see cref="TeamId"/>), or disqualify it (<see cref="On"/> true, reason <see cref="Note"/>; false clears it), or check it in (<see cref="Mode"/> "checkin").</summary>
+	public const string IndustryTeam = "inteam";
+	/// <summary>A team member (or staff, for <see cref="TeamId"/>) logs a run (<see cref="Run"/>). The reply's <see cref="EventReply.Key"/> uploads its screenshot.</summary>
+	public const string IndustryLog = "inlog";
+	/// <summary>Delete a run (<see cref="RunId"/>): its team while it's pending and the event is live, or staff.</summary>
+	public const string IndustryDeleteRun = "indelrun";
+	/// <summary>Staff: accept (<see cref="On"/> true) or reject (false, reason <see cref="Note"/>) a run; <see cref="Mode"/> "pending" puts it back.</summary>
+	public const string IndustryReview = "inreview";
+	/// <summary>A one-time link for a run's screenshot (<see cref="RunId"/>): <see cref="Mode"/> "upload" (its team, or staff) or "view" (staff, or its team).</summary>
+	public const string IndustryShot = "inshot";
+	/// <summary>Owner, lead or the event's coordinator: add (<see cref="On"/> true) or remove a coordinator (<see cref="Uuid"/>) as staff.</summary>
+	public const string IndustryStaff = "instaff";
+
 	public string RequestId { get; set; } = "";
 	public string Action { get; set; } = "";
 	public string? EventId { get; set; }
@@ -380,6 +405,13 @@ public sealed class EventRequest
 	public bool? Watching { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
+	/// <summary>Industry: the event being saved.</summary>
+	public IndustryEvent? Industry { get; set; }
+	/// <summary>Industry: the run being logged.</summary>
+	public IndustryRun? Run { get; set; }
+	public string? RunId { get; set; }
+	/// <summary>Industry join: the members of the captain's team who fly (account ids, the captain included).</summary>
+	public List<string>? Members { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventRequest? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventRequest>(bytes);
@@ -402,6 +434,8 @@ public sealed class EventReply
 	/// <summary>TeamLookup: the event's name and team rules.</summary>
 	public TeamRules? Rules { get; set; }
 	public string? EventName { get; set; }
+	/// <summary>Industry log: the run just made.</summary>
+	public string? RunId { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventReply? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventReply>(bytes);
@@ -855,6 +889,8 @@ public sealed class EventDeskState
 	public List<SupportTicket> Support { get; set; } = new();
 	/// <summary>This person's own support requests, recent first.</summary>
 	public List<SupportTicket> MySupport { get; set; } = new();
+	/// <summary>Industry events this person runs or whose team is in one.</summary>
+	public List<IndustryView> Industry { get; set; } = new();
 	public DateTime ServerUtc { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);

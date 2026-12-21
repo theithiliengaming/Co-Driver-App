@@ -51,6 +51,9 @@ public sealed class CoreOptions
 	/// <summary>Who support posts ping, e.g. "&lt;@&amp;123&gt;" for a moderator role (empty = no ping).</summary>
 	public string DiscordSupportMention { get; set; } = "";
 
+	/// <summary>Discord: a webhook for the Industry event-log channel (#📒-event-logs): each logged run is posted with its screenshot (empty = not posted).</summary>
+	public string DiscordIndustryWebhookUrl { get; set; } = "";
+
 	/// <summary>The public site for links in Discord posts, e.g. the website's Uplink page.</summary>
 	public string WebsiteUrl { get; set; } = "";
 

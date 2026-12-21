@@ -36,6 +36,8 @@ public sealed class DiscordNotifier : BackgroundService
 		_log = log;
 		if (!string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl))
 			hub.SupportRequested += t => _queue.Writer.TryWrite(new SupportPost(t));
+		if (!string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl))
+			hub.IndustryRunReady += (ev, team, run, shot) => _queue.Writer.TryWrite(IndustryLog(ev, team, run, shot));
 		if (!Enabled) return;
 		hub.RaceFinished += r => { if (r.EventId != null && r.Public) _queue.Writer.TryWrite(r); };
 		hub.EventStarted += e => _queue.Writer.TryWrite(Started(e));
@@ -43,7 +45,7 @@ public sealed class DiscordNotifier : BackgroundService
 
 	protected override async Task ExecuteAsync(CancellationToken token)
 	{
-		if (!Enabled && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl)) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
+		if (!Enabled && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl) && string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl)) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
 		await foreach (var item in _queue.Reader.ReadAllAsync(token))
 		{
 			try
@@ -54,6 +56,7 @@ public sealed class DiscordNotifier : BackgroundService
 					if (result.SeriesId != null) await Post(SeasonMessage(result.SeriesId), token);
 				}
 				else if (item is SupportPost support) await Post(SupportMessage(support.Ticket), token, _options.DiscordSupportWebhookUrl);
+				else if (item is IndustryPost industry) await PostIndustry(industry, token);
 				else await Post(item, token);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
@@ -65,6 +68,42 @@ public sealed class DiscordNotifier : BackgroundService
 	}
 
 	private sealed record SupportPost(SupportTicket Ticket);
+
+	/// <summary>A logged Industry run, copied when it was ready, and its screenshot file (or null).</summary>
+	private sealed record IndustryPost(string Title, string Description, string? Shot);
+
+	/// <summary>The run in the event-log format: [Run #] - [what] - [Team], then team size, ship, amounts and the score.</summary>
+	private static IndustryPost IndustryLog(IndustryEvent ev, IndustryTeam team, IndustryRun run, string? shot)
+	{
+		string what = ev.Rules.Kind switch
+		{
+			IndustryKinds.Cargo => run.Contract ?? "Contract",
+			IndustryKinds.Mining => run.Ore ?? run.Tier ?? "Ore",
+			_ => run.Material ?? "Salvage"
+		};
+		var lines = new List<string> { $"Team Size: {IndustryTables.TeamSize(team.Size)}" };
+		if (run.Ship != null) lines.Add($"Ship: {run.Ship}");
+		lines.Add(run.Summary(ev.Rules.Kind));
+		if (run.Location != null) lines.Add($"Location: {run.Location}");
+		lines.Add(run.NotCounted != null ? $"Doesn't count: {run.NotCounted}" : $"Score: {IndustryScoring.Show(run.Score)}");
+		lines.Add($"Logged by {run.ByName} in Co-Driver");
+		return new IndustryPost($"[{run.Number}] - {what} - {team.Name} · {ev.Code}", string.Join("\n", lines).Replace("@", "@\u200b"), shot);
+	}
+
+	private async Task PostIndustry(IndustryPost post, CancellationToken token)
+	{
+		var embed = new { title = post.Title.Length > 250 ? post.Title[..250] : post.Title, description = post.Description, color = Cyan, footer = Footer, image = post.Shot != null ? new { url = "attachment://shot" + Path.GetExtension(post.Shot) } : null };
+		var payload = new { embeds = new[] { embed }, allowed_mentions = new { parse = Array.Empty<string>() } };
+		if (post.Shot == null || !File.Exists(post.Shot)) { await Post(payload, token, _options.DiscordIndustryWebhookUrl); return; }
+		using var form = new MultipartFormDataContent();
+		form.Add(new StringContent(System.Text.Json.JsonSerializer.Serialize(payload), System.Text.Encoding.UTF8, "application/json"), "payload_json");
+		var file = new ByteArrayContent(await File.ReadAllBytesAsync(post.Shot, token));
+		file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(post.Shot.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg");
+		form.Add(file, "files[0]", "shot" + Path.GetExtension(post.Shot));
+		using var response = await _http.PostAsync(_options.DiscordIndustryWebhookUrl, form, token);
+		if (!response.IsSuccessStatusCode)
+			_log.LogWarning("Discord answered {Status}: {Body}", (int)response.StatusCode, await response.Content.ReadAsStringAsync(token));
+	}
 
 	/// <summary>A support request, for the staff channel: who, the topic, and what they wrote (mentions in it can't ping anyone).</summary>
 	private object SupportMessage(SupportTicket t) => new
