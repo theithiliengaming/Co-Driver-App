@@ -1656,5 +1656,21 @@ Console.WriteLine("== overlay groups (docking)");
 	Check(dockMade.Root!.Dir == "v" && dockMade.Panels().First() == "C" && Math.Abs(at["A"].W - at["C"].W) < 1e-6, "grouping panels stacked on screen makes a column in screen order, all one width");
 }
 
+Console.WriteLine("== event panel rules (where panels may be)");
+{
+	var rules = new Dictionary<string, string> { ["plugin:codriver"] = EventPanels.AppOnly, ["navmap"] = EventPanels.None };
+	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
+		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly,
+		"a plugin-wide rule covers its panels (the route bar's parts too); a panel's own rule wins; other plugins stay allowed");
+	Check(EventPanels.RuleFor(null, new List<string> { "hud" }, EventModes.Full, "hud") == EventPanels.None && EventPanels.RuleFor(null, null, EventModes.Transponder, "navmap") == EventPanels.None
+		&& EventPanels.RuleFor(null, null, EventModes.Transponder, "tripmeter") == EventPanels.Any, "older hidden lists and transponder defaults still switch panels off");
+	Check(EventPanels.RuleFor(new() { ["telemetry"] = EventPanels.AppOnly }, null, EventModes.Full, "tele-speed") == EventPanels.AppOnly, "one rule covers every telemetry panel");
+	Check(EventPanels.Strictest(EventPanels.Any, EventPanels.AppOnly) == EventPanels.AppOnly && EventPanels.Strictest(EventPanels.AppOnly, EventPanels.None) == EventPanels.None, "the strictest rule in force wins");
+	var cleaned = EventPanels.CleanRules(new() { ["speedo"] = "app", ["bogus"] = "none", ["plugin:copilot"] = "none", ["navmap"] = "maybe" });
+	Check(cleaned.Count == 2 && cleaned["speedo"] == "app" && cleaned["plugin:copilot"] == "none", "unknown panels and rules are dropped");
+	Check(Uplink.Panel.PanelPlaces.Effective("speedo", EventPanels.AppOnly) is "app" or "window" && Uplink.Panel.PanelPlaces.Effective("speedo", EventPanels.None) == null
+		&& Uplink.Panel.PanelPlaces.Effective("overlay", EventPanels.AppOnly) == null, "In the App Only moves a game panel into the app; Not Allowed switches it off; game-only panels can't move");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

@@ -689,6 +689,12 @@ public sealed class IndustryPanel : UserControl
 			+ (e.Rules.Ships.Count > 0 ? " · Ships: " + string.Join(", ", e.Rules.Ships) : "")
 			+ (e.Rules.Require.Count > 0 ? " · Only: " + (e.Rules.RequireText ?? "see rules") : "")
 			+ string.Concat(e.Rules.Bonuses.Select(b => $" · {b.Label} +{b.Add * 100:0}%"))));
+		// Where teams' panels may be while the event stages and runs (v1.4.5); goes with the event key to every team.
+		PanelRulesEditor panelRules = new PanelRulesEditor(e.PanelRules, null, EventModes.Full, true);
+		panelRules.Changed += () => e.PanelRules = panelRules.Rules is { Count: > 0 } r ? r : null;
+		s.Children.Add(Fold.Section("industry-panel-rules", "Panels Teams May Use", false, false,
+			Note("Allowed Anywhere: on the game, in the app or in a window. In the App Only: never drawn over the game. Not Allowed: off everywhere. Applies to every registered team from Staging until the event closes."),
+			panelRules));
 		TextBox brief = new TextBox { Text = e.Brief ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90.0, MaxLength = 3000, Watermark = "The brief and rules teams see in the panel" };
 		brief.TextChanged += (object? _, TextChangedEventArgs _) => e.Brief = brief.Text;
 		s.Children.Add(new TextBlock { Text = "Brief", FontSize = 11.0, Foreground = Muted });

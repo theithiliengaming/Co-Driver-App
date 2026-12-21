@@ -683,6 +683,34 @@ public class MainWindow : Window
 		SyncTurn();
 		SyncNavMap();
 		SyncRaceHud();
+		if (Shell is { } shr) RoutePanels(shr);
+	}
+
+	/// <summary>
+	/// v1.4.5: every panel goes where the racer put it - on the game, in the app's In-App Panels sheet, or in a window of its
+	/// own - within what the events in force allow (Views.PanelRouter).
+	/// </summary>
+	private void RoutePanels(ShellViewModel shell)
+	{
+		var seen = new List<string>();
+		void One(string id, string name, Window? w) { seen.Add(id); Views.PanelRouter.Apply(shell, id, name, w); }
+		One("hud", "Game HUD", _hud);
+		One("routebar", "Route Bar", _turn);
+		One("navmap", "Nav Map", _navMap);
+		One("racepanel", "Race Panel", _raceHud);
+		One("rallycards", "Rally Cards", _rallyCards);
+		One("tripmeter", "Trip Meter", _tripMeter);
+		One("heading", "Heading Tape", _headingTape);
+		One("flighthud", "Flight HUD", _flightHud);
+		One("speedo", "Speedometer", _speedo);
+		One("party", "Party Status", _partyStatus);
+		One("team", "Team Status", _teamStatus);
+		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
+		{
+			_teleWindows.TryGetValue(info.Id, out Views.TelemetryOverlayWindow? tw);
+			One(info.Id, info.Name, tw);
+		}
+		Views.PanelRouter.Forget(seen);
 	}
 
 	private RaceHudWindow? _raceHud;

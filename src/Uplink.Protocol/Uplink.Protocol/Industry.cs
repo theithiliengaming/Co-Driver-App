@@ -401,6 +401,8 @@ public sealed class IndustryEvent
 	public string CoordinatorUuid { get; set; } = "";
 	public string CoordinatorName { get; set; } = "";
 	public List<string> Staff { get; set; } = new();
+	/// <summary>Where panels may be while the event is staging or live (<see cref="EventPanels.RuleFor"/>): per panel or per plugin ("plugin:id").</summary>
+	public Dictionary<string, string>? PanelRules { get; set; }
 	public List<IndustryTeam> Teams { get; set; } = new();
 	public List<IndustryRun> Runs { get; set; } = new();
 	public DateTime CreatedUtc { get; set; }

@@ -224,6 +224,7 @@ public sealed partial class CoreHub
 		ev.Hours = hours;
 		ev.StagingMinutes = Math.Clamp(draft.StagingMinutes, 0, 240);
 		ev.Rules = rules;
+		ev.PanelRules = EventPanels.CleanRules(draft.PanelRules) is { Count: > 0 } panelRules ? panelRules : null;
 		if (ev.Phase == IndustryPhases.Running && ev.StartedUtc is { } started) ev.ClosesUtc = started.AddHours(hours);
 		Rescore(ev);
 		if (fresh) _industry.Add(ev); else _industry.Save();
@@ -454,7 +455,7 @@ public sealed partial class CoreHub
 	{
 		Id = ev.Id, Key = ev.Key, Code = ev.Code, Name = ev.Name, Theme = ev.Theme, Brief = ev.Brief, Prize = ev.Prize, StartsUtc = ev.StartsUtc,
 		Hours = ev.Hours, StagingMinutes = ev.StagingMinutes, Phase = ev.Phase, StartedUtc = ev.StartedUtc, ClosesUtc = ev.ClosesUtc, ClosedUtc = ev.ClosedUtc,
-		SeriesId = ev.SeriesId, Rules = ev.Rules, CoordinatorName = ev.CoordinatorName, CreatedUtc = ev.CreatedUtc,
+		SeriesId = ev.SeriesId, Rules = ev.Rules, PanelRules = ev.PanelRules, CoordinatorName = ev.CoordinatorName, CreatedUtc = ev.CreatedUtc,
 		Teams = ev.Teams.Select(t => t.Id == mine.Id ? t : new IndustryTeam { Id = t.Id, Name = t.Name, Size = t.Size, CheckedIn = t.CheckedIn, Disqualified = t.Disqualified, RegisteredUtc = t.RegisteredUtc }).ToList(),
 		Runs = ev.Runs.Where(x => x.TeamId == mine.Id).ToList()
 	};

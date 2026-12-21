@@ -1008,6 +1008,12 @@ public class App : Application
 				};
 				cycle.Start();
 			}
+			if (array.Contains("--inapp-preview"))
+			{
+				// CI: the speedometer in the In-App Panels sheet, the trip meter in a window of its own.
+				SpeedometerSettings.Set(SpeedometerSettings.Current with { Shown = true });
+				PanelPlaces.Set("speedo", PanelPlaces.App);
+			}
 			if (array.Contains("--layout-preview"))
 			{
 				OverlayLayoutWindow.PreviewGroup = true;
