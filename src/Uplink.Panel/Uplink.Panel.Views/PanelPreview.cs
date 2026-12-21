@@ -36,7 +36,7 @@ public static class PanelPreview
 			"routebar" => RouteBar(),
 			"position" => Rows(("P", "2 / 4"), ("GAP", "+2.4")),
 			"notes" => Big("BRAKE BEFORE THE LIP", Orange),
-			"turn" => Big("↱ HARD RIGHT · 340 m", Brushes.White),
+			"turn" => TurnCards(),
 			"navmap" => NavMap(),
 			"hud" => Lines(("POS", "Daymar · 126.0 -149.6 221.3"), ("SPD", "87 km/h"), ("HDG", "042°"), ("NEXT", "Dune crest · 1.2 km")),
 			"overlay" => Markers(),
@@ -94,6 +94,21 @@ public static class PanelPreview
 				new TextBlock { Text = value, Foreground = Brushes.White, FontSize = 12, FontFamily = Mono }
 			} });
 		return Panel(s, 250);
+	}
+
+	/// <summary>The real pace-note turn cards, as the Turn Card panel draws them: a left (teal) and a right (orange) with their distances.</summary>
+	private static Control TurnCards()
+	{
+		StackPanel Card(Uplink.Navigation.TurnCall call, double angle, string distance) => new StackPanel
+		{
+			Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center,
+			Children =
+			{
+				PacePlate.Create(call, angle, 64.0),
+				new TextBlock { Text = distance, FontSize = 14, FontWeight = FontWeight.Bold, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center }
+			}
+		};
+		return Panel(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Children = { Card(Uplink.Navigation.TurnCall.Left60, -62, "340 m"), Card(Uplink.Navigation.TurnCall.Right90, 88, "1.2 km") } }, 0);
 	}
 
 	private static Control Big(string text, IBrush colour) => Panel(new TextBlock { Text = text, Foreground = colour, FontSize = 20, FontWeight = FontWeight.Bold }, 0);
