@@ -408,7 +408,7 @@ public sealed class IndustryPanel : UserControl
 		buttons.Children.Add(latest);
 		buttons.Children.Add(choose);
 		StackPanel body = new StackPanel { Spacing = 6.0, Children = { fields, worth, buttons, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { thumb, shotText } } } };
-		return compact ? body : Fold.Section("industry-log-" + (staff ? "staff" : "team"), staff ? "LOG A RUN FOR A TEAM" : "LOG A RUN", true, false, body);
+		return compact ? body : Fold.Section("industry-log-" + (staff ? "staff" : "team"), staff ? "Log a Run for a Team" : "Log a Run", true, false, body);
 	}
 
 	/// <summary>One labelled input for a run field.</summary>
@@ -541,7 +541,7 @@ public sealed class IndustryPanel : UserControl
 			list.Children.Add(SettingRow.Make(words, null, buttons.ToArray()));
 		}
 		if (compact) return list;
-		return Fold.Section("industry-runs-" + (staff ? "staff" : "team"), staff ? "RUNS" : $"OUR RUNS ({runs.Count})", true, true, list);
+		return Fold.Section("industry-runs-" + (staff ? "staff" : "team"), staff ? "Runs" : $"Our Runs ({runs.Count})", true, true, list);
 	}
 
 	private Control Standings(IndustryView v)
@@ -637,7 +637,7 @@ public sealed class IndustryPanel : UserControl
 		bool isNew = string.IsNullOrEmpty(e.Id);
 		Border card = RouteBarLook.Panel(Orange);
 		StackPanel s = new StackPanel { Spacing = 8.0 };
-		s.Children.Add(new TextBlock { Text = isNew ? "NEW INDUSTRY EVENT" : "EDIT " + e.Code, Classes = { "section" } });
+		s.Children.Add(new TextBlock { Text = isNew ? "New Industry Event" : "Edit " + e.Code, Classes = { "section" } });
 		if (isNew)
 		{
 			ComboBox preset = new ComboBox { MinWidth = 300.0 };
@@ -780,7 +780,7 @@ public sealed class IndustryPanel : UserControl
 		// Teams.
 		Border teamsCard = RouteBarLook.Panel();
 		StackPanel teams = new StackPanel { Spacing = 4.0 };
-		teams.Children.Add(new TextBlock { Text = $"TEAMS ({ev.Teams.Count})", Classes = { "section" } });
+		teams.Children.Add(new TextBlock { Text = $"Teams ({ev.Teams.Count})", Classes = { "section" } });
 		foreach (var t in ev.Teams.OrderBy(t => t.RegisteredUtc))
 		{
 			string teamId = t.Id;
@@ -820,7 +820,7 @@ public sealed class IndustryPanel : UserControl
 		Border reviewCard = RouteBarLook.Panel();
 		StackPanel review = new StackPanel { Spacing = 6.0 };
 		int waiting = ev.Runs.Count(r => r.State == IndustryRunStates.Pending);
-		review.Children.Add(new TextBlock { Text = $"REVIEW RUNS ({waiting} waiting)", Classes = { "section" } });
+		review.Children.Add(new TextBlock { Text = $"Review Runs ({waiting} waiting)", Classes = { "section" } });
 		ComboBox filter = new ComboBox { Items = { "Waiting for review", "All runs", "Rejected" }, SelectedIndex = _reviewFilter switch { "all" => 1, "rejected" => 2, _ => 0 } };
 		filter.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { _reviewFilter = filter.SelectedIndex switch { 1 => "all", 2 => "rejected", _ => "waiting" }; _shape = "-"; Dispatcher.UIThread.Post(Fill); };
 		review.Children.Add(filter);
