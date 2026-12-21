@@ -958,7 +958,7 @@ public class SimpleView : UserControl
 		((ISupportInitialize)textBlock54).BeginInit();
 		children42.Add(textBlock54);
 		textBlock55.Classes.Add("section");
-		textBlock55.Text = "THE ORGANISER";
+		textBlock55.Text = "The Organiser";
 		((ISupportInitialize)textBlock55).EndInit();
 		Controls children43 = stackPanel41.Children;
 		TextBlock textBlock57;

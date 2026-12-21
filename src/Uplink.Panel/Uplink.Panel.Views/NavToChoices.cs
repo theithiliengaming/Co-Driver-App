@@ -7,7 +7,7 @@ using Uplink.Panel.ViewModels;
 
 namespace Uplink.Panel.Views;
 
-/// <summary>The "Nav to" pick-list: nothing, any point of the route on the game, or a party member nearby.</summary>
+/// <summary>The "Nav To" pick-list: nothing, any point of the route on the game, or a party member nearby.</summary>
 public static class NavToChoices
 {
 	public static ComboBox Combo(ShellViewModel shell, bool compact = false)

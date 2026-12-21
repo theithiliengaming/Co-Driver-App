@@ -32,7 +32,7 @@ public static class UpdatePanel
 	/// <summary>Settings ▸ UPDATES.</summary>
 	public static Control Card()
 	{
-		Expander card = new Expander { IsExpanded = true, Header = new TextBlock { Text = "UPDATES", Classes = { "section" } } };
+		Expander card = new Expander { IsExpanded = true, Header = new TextBlock { Text = "Updates", Classes = { "section" } } };
 		card.Classes.Add("card");
 		TextBlock current = new TextBlock { Text = "This Co-Driver: " + AppUpdate.Current.Label + (AppUpdate.Current.Commit.Length > 0 ? " · " + AppUpdate.Current.Commit : "") };
 		TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Dim };

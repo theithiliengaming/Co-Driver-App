@@ -40,7 +40,7 @@ public sealed class SavedRunsView : UserControl
 			Spacing = 10.0,
 			Children =
 			{
-				new TextBlock { Text = "SAVED RUNS", Classes = { "section" } },
+				new TextBlock { Text = "Saved Runs", Classes = { "section" } },
 				new TextBlock { Text = "Runs you saved in Race ▸ Practice, and run files friends shared with you (.ghost.json). Race any of them in Practice: on the same route each checkpoint pairs up; on another route the finish decides it, so you can test which route is faster.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { import } },
 				_list,

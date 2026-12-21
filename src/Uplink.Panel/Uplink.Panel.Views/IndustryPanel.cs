@@ -222,7 +222,7 @@ public sealed class IndustryPanel : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "JOIN AN INDUSTRY EVENT", Classes = { "section" } },
+				new TextBlock { Text = "Join an Industry Event", Classes = { "section" } },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { register, key, who } },
 				members,
 				Note("Enter the event key from the event's post or staff. Solo, Duo or Trio - your team's captain registers the team (make one in Account ▸ Teams). Everyone registered sees the event here: the clock, the scoring, and where to log runs.")
@@ -256,8 +256,8 @@ public sealed class IndustryPanel : UserControl
 		s.Children.Add(Runs(v, ev.Runs.Where(r => r.TeamId == v.MyTeamId).OrderByDescending(r => r.Number).ToList(), staff: false, compact));
 		if (!compact)
 		{
-			s.Children.Add(Fold.Section("industry-standings-" + ev.Id, "STANDINGS", true, true, Standings(v)));
-			if (ev.Brief != null) s.Children.Add(Fold.Section("industry-brief-" + ev.Id, "BRIEF & RULES", false, true, new SelectableTextBlock { Text = ev.Brief, TextWrapping = TextWrapping.Wrap, FontSize = 12.5 }));
+			s.Children.Add(Fold.Section("industry-standings-" + ev.Id, "Standings", true, true, Standings(v)));
+			if (ev.Brief != null) s.Children.Add(Fold.Section("industry-brief-" + ev.Id, "Brief & Rules", false, true, new SelectableTextBlock { Text = ev.Brief, TextWrapping = TextWrapping.Wrap, FontSize = 12.5 }));
 			StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
 			Button pop = new Button { Content = "Pop Out HUD ⧉" };
 			ToolTip.SetTip(pop, "This event in a small window that stays on top of the game: the clock, your score and the log form.");
@@ -595,7 +595,7 @@ public sealed class IndustryPanel : UserControl
 		Button make = new Button { Content = "New Industry Event" };
 		make.Classes.Add("accent");
 		make.Click += (object? _, RoutedEventArgs _) => { _draft = FromPreset(IndustryPresets.All[0]); _draftPreset = IndustryPresets.All[0].Id; _selected = null; _shape = "-"; Fill(); };
-		list.Children.Add(new TextBlock { Text = "INDUSTRY EVENTS", Classes = { "section" } });
+		list.Children.Add(new TextBlock { Text = "Industry Events", Classes = { "section" } });
 		list.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { make } });
 		foreach (var v in views)
 		{
@@ -839,7 +839,7 @@ public sealed class IndustryPanel : UserControl
 		}
 
 		Border standCard = RouteBarLook.Panel();
-		standCard.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "STANDINGS", Classes = { "section" } }, Standings(v) } };
+		standCard.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Standings", Classes = { "section" } }, Standings(v) } };
 		yield return Fold.Card("industry-staff-standings", standCard);
 	}
 

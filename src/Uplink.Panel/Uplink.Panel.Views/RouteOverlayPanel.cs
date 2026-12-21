@@ -111,7 +111,7 @@ public static class RouteOverlayPanel
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "ROUTE OVERLAY", Classes = { "section" } },
+				new TextBlock { Text = "Route Overlay", Classes = { "section" } },
 				new TextBlock { Text = "The route on the game - its markers, the route bar, the Nav Map and the heading tape - comes from the Route Map (the layer ticked NAV, with the other layers as reference marks) or from My Routes. Edits show straight away; Refresh on game remakes the panels with the latest.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				LabelRow("Navigate from", source),
 				listBox,

@@ -391,7 +391,7 @@ public class ControlView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		expander5.Header = textBlock;
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "RACE TIME";
+		textBlock2.Text = "Race Time";
 		((ISupportInitialize)textBlock2).EndInit();
 		StackPanel stackPanel7;
 		StackPanel stackPanel6 = (stackPanel7 = new StackPanel());
@@ -496,7 +496,7 @@ public class ControlView : UserControl
 		((ISupportInitialize)textBlock12).BeginInit();
 		expander9.Header = textBlock12;
 		textBlock13.Classes.Add("section");
-		textBlock13.Text = "LIVE READOUT";
+		textBlock13.Text = "Live Readout";
 		((ISupportInitialize)textBlock13).EndInit();
 		Grid grid2;
 		Grid grid = (grid2 = new Grid());
@@ -736,7 +736,7 @@ public class ControlView : UserControl
 		((ISupportInitialize)textBlock50).BeginInit();
 		expander13.Header = textBlock50;
 		textBlock51.Classes.Add("section");
-		textBlock51.Text = "NAVIGATION";
+		textBlock51.Text = "Navigation";
 		((ISupportInitialize)textBlock51).EndInit();
 		StackPanel stackPanel11;
 		StackPanel stackPanel10 = (stackPanel11 = new StackPanel());
@@ -1160,7 +1160,7 @@ public class ControlView : UserControl
 		((ISupportInitialize)textBlock92).BeginInit();
 		expander17.Header = textBlock92;
 		textBlock93.Classes.Add("section");
-		textBlock93.Text = "THIS SESSION";
+		textBlock93.Text = "This Session";
 		((ISupportInitialize)textBlock93).EndInit();
 		Grid grid15;
 		Grid grid14 = (grid15 = new Grid());
@@ -1469,7 +1469,7 @@ public class ControlView : UserControl
 		((ISupportInitialize)textBlock142).BeginInit();
 		expander21.Header = textBlock142;
 		textBlock143.Classes.Add("section");
-		textBlock143.Text = "UNREADABLE FRAMES";
+		textBlock143.Text = "Unreadable Frames";
 		((ISupportInitialize)textBlock143).EndInit();
 		StackPanel stackPanel15;
 		StackPanel stackPanel14 = (stackPanel15 = new StackPanel());
@@ -1526,7 +1526,7 @@ public class ControlView : UserControl
 		((ISupportInitialize)textBlock150).BeginInit();
 		expander25.Header = textBlock150;
 		textBlock151.Classes.Add("section");
-		textBlock151.Text = "MESSAGES";
+		textBlock151.Text = "Messages";
 		((ISupportInitialize)textBlock151).EndInit();
 		StackPanel stackPanel19;
 		StackPanel stackPanel18 = (stackPanel19 = new StackPanel());

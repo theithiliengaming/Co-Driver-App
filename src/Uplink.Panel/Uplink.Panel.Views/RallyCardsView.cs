@@ -947,7 +947,7 @@ public class RallyCardsView : UserControl
 		((ISupportInitialize)textBlock40).BeginInit();
 		children21.Add(textBlock40);
 		textBlock41.Classes.Add("section");
-		textBlock41.Text = "CREW";
+		textBlock41.Text = "Crew";
 		((ISupportInitialize)textBlock41).EndInit();
 		Controls children22 = stackPanel25.Children;
 		ItemsControl itemsControl2;
@@ -1283,7 +1283,7 @@ public class RallyCardsView : UserControl
 		((ISupportInitialize)textBlock52).BeginInit();
 		children39.Add(textBlock52);
 		textBlock53.Classes.Add("section");
-		textBlock53.Text = "REQUESTS";
+		textBlock53.Text = "Requests";
 		textBlock53.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)textBlock53).EndInit();
 		Controls children40 = grid21.Children;
@@ -1532,7 +1532,7 @@ public class RallyCardsView : UserControl
 		((ISupportInitialize)textBlock56).BeginInit();
 		children51.Add(textBlock56);
 		textBlock57.Classes.Add("section");
-		textBlock57.Text = "TEAM";
+		textBlock57.Text = "Team";
 		((ISupportInitialize)textBlock57).EndInit();
 		Controls children52 = stackPanel33.Children;
 		ItemsControl itemsControl11;
@@ -1636,7 +1636,7 @@ public class RallyCardsView : UserControl
 		((ISupportInitialize)textBlock58).BeginInit();
 		children57.Add(textBlock58);
 		textBlock59.Classes.Add("section");
-		textBlock59.Text = "RADAR";
+		textBlock59.Text = "Radar";
 		((ISupportInitialize)textBlock59).EndInit();
 		Controls children58 = stackPanel37.Children;
 		Grid grid35;
@@ -1763,7 +1763,7 @@ public class RallyCardsView : UserControl
 		((ISupportInitialize)textBlock66).BeginInit();
 		children65.Add(textBlock66);
 		textBlock67.Classes.Add("section");
-		textBlock67.Text = "COURSE";
+		textBlock67.Text = "Course";
 		((ISupportInitialize)textBlock67).EndInit();
 		Controls children66 = grid41.Children;
 		TextBlock textBlock69;

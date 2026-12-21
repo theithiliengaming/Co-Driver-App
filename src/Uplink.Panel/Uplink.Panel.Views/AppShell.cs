@@ -689,11 +689,11 @@ public sealed class AppShell : UserControl
 		}
 		return id switch
 		{
-			"hud" => Section("GAME HUD"),
-			"overlay" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("GAME OVERLAY")! } },
-			"routebar" or "position" or "notes" or "turn" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("ROUTES")! } },
-			"navmap" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("NAV MAP")!, Card(NavToPanel()) } },
-			"racepanel" => Section("RACE PANEL"),
+			"hud" => Section("Game HUD"),
+			"overlay" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("Game Overlay")! } },
+			"routebar" or "position" or "notes" or "turn" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("Routes")! } },
+			"navmap" => new StackPanel { Spacing = 10, Children = { Card(RouteOverlayPanel.Build(_shell)), Section("Nav Map")!, Card(NavToPanel()) } },
+			"racepanel" => Section("Race Panel"),
 			"rallycards" => Card(RallyCardsHud()),
 			"tripmeter" => Card(TripMeterHud()),
 			"speedo" => Card(SpeedoHud()),
@@ -740,7 +740,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "ROUTE ON THE GAME", Classes = { "section" } },
+				new TextBlock { Text = "Route on the Game", Classes = { "section" } },
 				new TextBlock { Text = "The route the Nav Map, the overlay markers and the route bar show (the same choice as Routes ▸ While driving). Layers in Maps ▸ Route Map are for looking and comparing - use Underlay below to put one under the Nav Map.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				pick
 			}
@@ -758,7 +758,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8,
 			Children =
 			{
-				new TextBlock { Text = "NAV TO", Classes = { "section" } },
+				new TextBlock { Text = "Nav To", Classes = { "section" } },
 				new TextBlock { Text = "Pick any point of the route on the game or of your other routes on this moon or planet, or a party member nearby: the Nav Map draws a straight line to it with the distance. The bar puts the same pick on the game.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				bar,
 				pick
@@ -827,7 +827,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "FLIGHT HUD", Classes = { "section" } },
+				new TextBlock { Text = "Flight HUD", Classes = { "section" } },
 				new TextBlock { Text = "For ship racing (Co-Pilot). With a flight course armed in Race ▸ Practice: the clock, the next gate (how far, how much higher or lower, which way to turn), your split against your best at each gate, and TOO HIGH / TOO LOW when you go past a ceiling or floor (amber when you're within 50 m of one). Without a course it shows your altitude and heading. On the game: drag to move, Ctrl + wheel for size, right-click to restart the course.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				rearm,
@@ -874,7 +874,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "HEADING TAPE", Classes = { "section" } },
+				new TextBlock { Text = "Heading Tape", Classes = { "section" } },
 				new TextBlock { Text = "A wide compass strip like the game's, but bigger and always there - ground vehicles lose the game's heading. It follows your direction of travel on a moon or planet (the camera's when you stand still). Put it across the top; on the game, drag to move, Ctrl + wheel for size, Shift + wheel for width.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				MarkersToggle(),
@@ -907,7 +907,7 @@ public sealed class AppShell : UserControl
 		preview.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed += changed;
 		preview.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => SpeedometerSettings.Changed -= changed;
 		static Control Line(Control box, string label) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
-		return new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "SPEEDOMETER", Classes = { "section" } }, new Grid
+		return new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Speedometer", Classes = { "section" } }, new Grid
 		{
 			ColumnDefinitions = new ColumnDefinitions("Auto,*"),
 			Children =
@@ -977,7 +977,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "TRIP METER", Classes = { "section" } },
+				new TextBlock { Text = "Trip Meter", Classes = { "section" } },
 				new TextBlock { Text = "Like a rally car's trip computer: Trip A and Trip B count the distance you drive (from the position Co-Driver reads, on a moon or planet), and each resets to 0 when you like. It shows no route or race data, so events can allow it even when blind or transponder. On the game: drag to move, Ctrl + wheel to resize, right-click a trip to reset it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				Row("Trip A", a, resetA),
@@ -1055,7 +1055,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "RALLY CARDS", Classes = { "section" } },
+				new TextBlock { Text = "Rally Cards", Classes = { "section" } },
 				new TextBlock { Text = "Your own pace-note cards in a window on the game, one card at a time with no live data. Drag its bottom bar to move it, Ctrl + wheel resizes, the wheel flips cards. They work in transponder events too, unless the event turns them off.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				Row("Size", size, sizeText),
@@ -1135,7 +1135,7 @@ public sealed class AppShell : UserControl
 		Border moved = RouteBarLook.Panel();
 		Button teams = new Button { Content = "Open Teams & Party" };
 		teams.Click += (object? _, RoutedEventArgs _) => Show("teams");
-		moved.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "TEAMS & PARTY", Classes = { "section" } }, new TextBlock { Text = "Your racer ID, party and teams have their own page now.", Foreground = Muted }, teams } };
+		moved.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Teams & Party", Classes = { "section" } }, new TextBlock { Text = "Your racer ID, party and teams have their own page now.", Foreground = Muted }, teams } };
 		body.Children.Add(moved);
 		return Page("Account", "Your server login, what you share, and your event staff identity.", body);
 	}
@@ -1155,7 +1155,7 @@ public sealed class AppShell : UserControl
 		}
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
 		_desk.Changed += () => Dispatcher.UIThread.Post(Fill);
-		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "EVENT STAFF", Classes = { "section" } }, who, go } };
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Event Staff", Classes = { "section" } }, who, go } };
 		return card;
 	}
 
@@ -1165,7 +1165,7 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game Check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My Files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
@@ -1180,9 +1180,9 @@ public sealed class AppShell : UserControl
 		{
 			if (groups[i].Name == "Telemetry") host.Content = telemetry;
 			else if (groups[i].Name == "Server") host.Content = server;
-			else if (groups[i].Name == "Game check") host.Content = gameCheck;
+			else if (groups[i].Name == "Game Check") host.Content = gameCheck;
 			else if (groups[i].Name == "Routes") host.Content = routes;
-			else if (groups[i].Name == "My files") host.Content = myFiles;
+			else if (groups[i].Name == "My Files") host.Content = myFiles;
 			else if (groups[i].Name == "Support") host.Content = support;
 			else if (groups[i].Name == "About") host.Content = about;
 			else
@@ -1208,7 +1208,7 @@ public sealed class AppShell : UserControl
 		g.Children.Add(new Border { Padding = new Thickness(12.0, 4.0, 0.0, 0.0), Child = list });
 		Grid.SetColumn(host, 1);
 		g.Children.Add(host);
-		Pick(Array.FindIndex(groups, x => x.Name == "Game check"));
+		Pick(Array.FindIndex(groups, x => x.Name == "Game Check"));
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
 		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
 	}
@@ -1217,7 +1217,7 @@ public sealed class AppShell : UserControl
 	private Control MyFilesPanel()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "MY FILES", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "My Files", Classes = { "section" } });
 		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Everything starts in your Co-Driver folder, which belongs to your Windows user - not the folder the program is in - so updating, reinstalling or downloading Co-Driver again keeps your login, telemetry, settings and files. Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		p.Children.Add(HomeFolderCard());
 		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
@@ -1336,12 +1336,12 @@ public sealed class AppShell : UserControl
 	{
 		var store = _shell.Routes;
 		StackPanel p = new StackPanel { Spacing = 10.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "NEW POINTS", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "New Points", Classes = { "section" } });
 		CheckBox copy = new CheckBox { Content = "New points copy the icon and color of the last point I marked", IsChecked = store.CopyLastStyle };
 		copy.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetCopyLastStyle(copy.IsChecked == true);
 		p.Children.Add(copy);
 		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
-		p.Children.Add(new TextBlock { Text = "EXAMPLES", Classes = { "section" }, Margin = new Thickness(0, 10, 0, 0) });
+		p.Children.Add(new TextBlock { Text = "Examples", Classes = { "section" }, Margin = new Thickness(0, 10, 0, 0) });
 		p.Children.Add(new TextBlock { Text = "Co-Driver comes with one example of each kind to try the modes, all by Shubin SCD-1 on Daymar: " + ExampleContent.Names + ". Delete any of them where it lives, remove them all here, or put them back.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		TextBlock exampleSaid = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 		Button examples = new Button { Content = "Put the Examples Back" };
@@ -1367,7 +1367,7 @@ public sealed class AppShell : UserControl
 	private Control GameCheckPanel()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "GAME CHECK", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "Game Check", Classes = { "section" } });
 		p.Children.Add(new TextBlock { Text = "Co-Driver reads your position from the game's debug text. These three checks are all it needs.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 
 		Control Check(Control lead, string title, Control detail, Control? action)
@@ -1483,7 +1483,7 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "SERVER", Classes = { "section" } },
+				new TextBlock { Text = "Server", Classes = { "section" } },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children = { dot, line } },
 				who,
 				when,

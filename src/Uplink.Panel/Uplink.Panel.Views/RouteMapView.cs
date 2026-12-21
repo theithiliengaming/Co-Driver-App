@@ -101,7 +101,7 @@ public sealed class RouteMapView : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "LAYERS", Classes = { "section" } },
+				new TextBlock { Text = "Layers", Classes = { "section" } },
 				new TextBlock { Text = "Up to 5 routes from My Routes. NAV: the route you navigate by (when Panels / HUD ▸ Route overlay navigates from the Route Map); the other shown layers are reference marks. ✎ Edit route before changing one - only that route can change. Each layer is colored or ghosted, at its own opacity (⚙).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				_layers
 			}

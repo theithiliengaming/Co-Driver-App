@@ -458,7 +458,7 @@ public class MapsView : UserControl, IMapFiles
 		((ISupportInitialize)textBlock).BeginInit();
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "MY MAPS";
+		textBlock2.Text = "My Maps";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
 		TextBlock textBlock4;
@@ -750,7 +750,7 @@ public class MapsView : UserControl, IMapFiles
 		((ISupportInitialize)textBlock16).BeginInit();
 		children17.Add(textBlock16);
 		textBlock17.Classes.Add("section");
-		textBlock17.Text = "THE CORE'S MAPS";
+		textBlock17.Text = "The Core's Maps";
 		((ISupportInitialize)textBlock17).EndInit();
 		Controls children18 = stackPanel13.Children;
 		TextBlock textBlock19;
@@ -815,7 +815,7 @@ public class MapsView : UserControl, IMapFiles
 		((ISupportInitialize)textBlock20).BeginInit();
 		children21.Add(textBlock20);
 		textBlock21.Classes.Add("section");
-		textBlock21.Text = "SHARED IN YOUR LOBBIES";
+		textBlock21.Text = "Shared in Your Lobbies";
 		((ISupportInitialize)textBlock21).EndInit();
 		Controls children22 = stackPanel17.Children;
 		TextBlock textBlock23;
@@ -880,7 +880,7 @@ public class MapsView : UserControl, IMapFiles
 		((ISupportInitialize)textBlock24).BeginInit();
 		children25.Add(textBlock24);
 		textBlock25.Classes.Add("section");
-		textBlock25.Text = "SHIPPED WITH THE PANEL";
+		textBlock25.Text = "Shipped with the Panel";
 		((ISupportInitialize)textBlock25).EndInit();
 		Controls children26 = stackPanel21.Children;
 		ItemsControl itemsControl15;

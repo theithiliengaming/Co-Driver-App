@@ -108,7 +108,7 @@ public class CoreSettingsView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "CORE";
+		textBlock2.Text = "Core";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
 		StackPanel stackPanel11;
@@ -659,7 +659,7 @@ public class CoreSettingsView : UserControl
 		((ISupportInitialize)textBlock46).BeginInit();
 		children35.Add(textBlock46);
 		textBlock47.Classes.Add("section");
-		textBlock47.Text = "AFTER THE EVENT";
+		textBlock47.Text = "After the Event";
 		((ISupportInitialize)textBlock47).EndInit();
 		Controls children36 = stackPanel33.Children;
 		TextBlock textBlock49;
@@ -715,7 +715,7 @@ public class CoreSettingsView : UserControl
 		((ISupportInitialize)textBlock50).BeginInit();
 		children39.Add(textBlock50);
 		textBlock51.Classes.Add("section");
-		textBlock51.Text = "TIME";
+		textBlock51.Text = "Time";
 		((ISupportInitialize)textBlock51).EndInit();
 		Controls children40 = stackPanel37.Children;
 		TextBlock textBlock53;
@@ -810,7 +810,7 @@ public class CoreSettingsView : UserControl
 		((ISupportInitialize)textBlock62).BeginInit();
 		children45.Add(textBlock62);
 		textBlock63.Classes.Add("section");
-		textBlock63.Text = "YOUR RUNS";
+		textBlock63.Text = "Your Runs";
 		((ISupportInitialize)textBlock63).EndInit();
 		Controls children46 = stackPanel41.Children;
 		TextBlock textBlock65;

@@ -255,7 +255,7 @@ public class SetupView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		children3.Add(textBlock);
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "SETUP";
+		textBlock2.Text = "Setup";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children4 = grid5.Children;
 		TextBlock textBlock4;

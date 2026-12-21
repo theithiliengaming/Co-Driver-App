@@ -320,11 +320,11 @@ public sealed partial class EventDeskView : UserControl
 
 	private Control UnlockSection()
 	{
-		StackPanel box = Section("EVENT COORDINATOR · SIGN IN");
+		StackPanel box = Section("Event Coordinator · Sign In");
 		TextBox key = new TextBox { Width = 210.0, Watermark = "CO-XXXX-XXXX-XXXX", FontFamily = Mono, Text = SavedCoordinatorKey.Get() ?? "" };
 		TextBox name = new TextBox { Width = 180.0, Watermark = "your name", Text = SavedCoordinatorKey.Name() ?? "" };
 		TextBox pass = new TextBox { Width = 200.0, Watermark = "passphrase (moderators, owner)", PasswordChar = '•' };
-		Button unlock = new Button { Content = "Sign in" };
+		Button unlock = new Button { Content = "Sign In" };
 		unlock.Classes.Add("accent");
 		unlock.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -415,7 +415,7 @@ public sealed partial class EventDeskView : UserControl
 	/// <summary>Event staff: coordinators added to this event as marshals.</summary>
 	private Control MarshalsSection(DeskEvent e)
 	{
-		StackPanel box = Section("MARSHALS");
+		StackPanel box = Section("Marshals");
 		foreach (DeskCoordinator m in e.Staff)
 		{
 			string uuid = m.Uuid;
@@ -469,7 +469,7 @@ public sealed partial class EventDeskView : UserControl
 		{
 			if (Chosen() is { } n && linked.FirstOrDefault(x => x.Name == n) is { } driver) await AdjustTimes(e, driver);
 		};
-		StackPanel box = Section("RULINGS");
+		StackPanel box = Section("Rulings");
 		box.Children.Add(Row(Label("Driver"), who, Note("seconds"), seconds, penalty, dnf, adjust));
 		return box;
 	}

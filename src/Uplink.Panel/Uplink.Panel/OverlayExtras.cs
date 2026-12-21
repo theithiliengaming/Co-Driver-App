@@ -9,7 +9,7 @@ public sealed record OverlayExtras
 {
 	/// <summary>A gear on each panel while you're out of the game (Alt+Tab), opening that panel's settings.</summary>
 	public bool PanelGears { get; init; } = true;
-	/// <summary>The Nav Map's "Nav to" bar: pick a route point or a party member and get a straight line to it.</summary>
+	/// <summary>The Nav Map's "Nav To" bar: pick a route point or a party member and get a straight line to it.</summary>
 	public bool NavToBar { get; init; }
 	/// <summary>Heading tape: show the route's points on it, at their bearing.</summary>
 	public bool HeadingMarkers { get; init; } = true;
@@ -78,7 +78,7 @@ public sealed record OverlayExtras
 }
 
 /// <summary>
-/// What "Nav to" points at, if anything: a point of the route on the game ("route:&lt;point id&gt;") or a party member
+/// What "Nav To" points at, if anything: a point of the route on the game ("route:&lt;point id&gt;") or a party member
 /// ("party:&lt;uuid&gt;"). Kept for this session only.
 /// </summary>
 public static class NavTo

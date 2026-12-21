@@ -67,7 +67,7 @@ public sealed class PartyRaceCard : UserControl
 		_body.Children.Clear();
 		if (!_shell.Core.IsConnected)
 		{
-			_body.Children.Add(Card("PARTY RACE", Note("A party race needs Co-Driver connected to the server. You can stay in Navigate or Practice: being in a party keeps you connected."),
+			_body.Children.Add(Card("Party Race", Note("A party race needs Co-Driver connected to the server. You can stay in Navigate or Practice: being in a party keeps you connected."),
 				Btn("Connect", async () => { bool ok = await _shell.Core.EnsureConnectedAsync(); Say(ok ? "Connected." : "Couldn't connect - check Settings ▸ Server.", !ok); }, accent: true)));
 			_body.Children.Add(_status);
 			return;
@@ -77,7 +77,7 @@ public sealed class PartyRaceCard : UserControl
 			WrapPanel start = new WrapPanel { Orientation = Orientation.Horizontal };
 			start.Children.Add(Spaced(Btn("Race on my own (test)", () => Ask(new PartyRequest { Action = PartyRequest.Create, Text = "Solo test", MaxSize = 2 }), accent: true)));
 			start.Children.Add(Spaced(Btn("Open Teams & Party", () => { AppNavigator.Go("teams"); return Task.CompletedTask; })));
-			_body.Children.Add(Card("PARTY RACE", Note("Race your friends: join or host a party under Teams & Party, then the host sets a course from one of their routes and starts the race here. Everyone ready starts together on a countdown, and the server times each driver through the checkpoints."),
+			_body.Children.Add(Card("Party Race", Note("Race your friends: join or host a party under Teams & Party, then the host sets a course from one of their routes and starts the race here. Everyone ready starts together on a countdown, and the server times each driver through the checkpoints."),
 				Note("On your own? \"Race on my own\" hosts a party just for you, so you can try the whole thing - course, ready check, countdown, timing - alone. Leave it under Teams & Party when you're done."),
 				start));
 			_body.Children.Add(_status);
@@ -125,7 +125,7 @@ public sealed class PartyRaceCard : UserControl
 			add.Children.Add(Spaced(Btn("Add and use it", () => { AddCourse(p.Course, use: true); return Task.CompletedTask; }, accent: !host)));
 			box.Children.Add(add);
 		}
-		return Card("COURSE", box);
+		return Card("Course", box);
 	}
 
 	/// <summary>Makes the party's course into one of your routes (a new route; yours to edit or add notes to).</summary>
@@ -199,7 +199,7 @@ public sealed class PartyRaceCard : UserControl
 		box.Children.Add(Note(host
 			? "Ready check → everyone goes to the start and presses ready (or Ctrl+" + _shell.CurrentSettings.ReadyHotkey + ") → Start. Anyone not ready at GO doesn't start. The race ends by itself when everyone is done, and is logged."
 			: "When the host calls a ready check, go to the start and press I'm ready (or Ctrl+" + _shell.CurrentSettings.ReadyHotkey + "). Your race panel shows the countdown, GO and each checkpoint."));
-		return Card("PARTY RACE", box);
+		return Card("Party Race", box);
 	}
 
 	private Control Standings(PartyState p, PartyRace race)

@@ -122,7 +122,7 @@ public sealed class TelemetryPanel : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "GAME TELEMETRY", Classes = { "section" } },
+				new TextBlock { Text = "Game Telemetry", Classes = { "section" } },
 				Note("Star Citizen 5.0 and later can send its own readings to apps on this PC: game state, your vehicle, heading, speed, altitude, and events like dying or leaving a seat. It doesn't send your position - Co-Driver still reads that from r_DisplayInfo."),
 				Note("Everything it sends stays on this PC. Co-Driver shows it to you here and on your panels, and never sends it to the Interstellar server or anyone else. It never sends anything to the game either."),
 				on,
@@ -132,9 +132,9 @@ public sealed class TelemetryPanel : UserControl
 				Row("Address", address, save, retry),
 				Row("", sample, tab),
 				_said,
-				new TextBlock { Text = "SWITCH IT ON IN THE GAME", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
+				new TextBlock { Text = "Switch It On in the Game", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
 				Note("1. Options ▸ Comms, FOIP, VR & Head Tracking, scroll to the end. 2. Local Services Access: Local Only. 3. Game Telemetry: Yes (leave Game Telemetry Actions off - Co-Driver doesn't use them). 4. Click Game Telemetry Passphrase to copy it, paste it above, and Save and connect. Or put server.game.telemetry.enabled = 1 and server.game.telemetry.passphrase = your-own-passphrase in StarCitizen\\LIVE\\user.cfg. Regenerate in the game cuts Co-Driver off until you paste the new one."),
-				new TextBlock { Text = "WHAT IT CHANGES", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
+				new TextBlock { Text = "What It Changes", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
 				heading,
 				instruments,
 				breaks,
@@ -200,14 +200,14 @@ public sealed class TelemetryPanel : UserControl
 			});
 		}
 		Border card = RouteBarLook.Panel();
-		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "LIVE", Classes = { "section" } }, tiles } };
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Live", Classes = { "section" } }, tiles } };
 		return card;
 	}
 
 	private Control EventsCard()
 	{
 		Border card = RouteBarLook.Panel();
-		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "EVENTS", Classes = { "section" } }, Note("What the game reported since Co-Driver started, newest first (your local time)."), _events } };
+		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Events", Classes = { "section" } }, Note("What the game reported since Co-Driver started, newest first (your local time)."), _events } };
 		return card;
 	}
 
@@ -224,7 +224,7 @@ public sealed class TelemetryPanel : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "EVERY FIELD", Classes = { "section" } },
+				new TextBlock { Text = "Every Field", Classes = { "section" } },
 				Note("Every value in the game's latest frame, as its schema names it. A part shows only while it applies (vehicle while you're at the controls, weapons while you have weapons)."),
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { _part, _filter } },
 				_fields

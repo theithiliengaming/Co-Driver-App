@@ -72,7 +72,7 @@ public sealed class FlightPracticeCard : UserControl
 			Spacing = 10.0,
 			Children =
 			{
-				new TextBlock { Text = "FLIGHT COURSE PRACTICE", Classes = { "section" } },
+				new TextBlock { Text = "Flight Course Practice", Classes = { "section" } },
 				new TextBlock { Text = "Pick a flight course and Arm it. The clock starts when you fly through the start gate and stops at the finish; every gate in between counts only in order (laps too). Each gate shows your split against your best run on the course, and time spent above a ceiling or below a floor for longer than the course's grace time is logged. Make courses in Maps ▸ Flight Course; the example (Shubin figure 8) is there to try.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { _courses, arm, restart, stop, edit } },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16.0, Children = { _clock, new StackPanel { Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Children = { _status, _next } } } },

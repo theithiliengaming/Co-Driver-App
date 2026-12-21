@@ -35,19 +35,19 @@ public class SettingsView : UserControl
 	}
 
 	/// <summary>The cards the Panels / HUD page shows: what is drawn on the game.</summary>
-	public static readonly string[] HudSections = { "GAME HUD", "GAME OVERLAY", "ROUTES", "NAV MAP", "RACE PANEL" };
+	public static readonly string[] HudSections = { "Game HUD", "Game Overlay", "Routes", "Nav Map", "Race Panel" };
 
 	/// <summary>The cards the Account page shows (beside the server login).</summary>
-	public static readonly string[] AccountSections = { "CORE & PRIVACY" };
+	public static readonly string[] AccountSections = { "Core & Privacy" };
 
 	/// <summary>The Settings page's categories, each a set of cards.</summary>
 	public static readonly (string Name, string[] Sections)[] SettingsGroups =
 	{
-		("General", new[] { "APPEARANCE", "UPDATES" }),
-		("Reading the game", new[] { "OCR GAME INFO", "DEBUG TEXT CAPTURE" }),
-		("Race & recording", new[] { "RACE", "MAP & RACE", "RECORDING" }),
-		("Hotkeys", new[] { "HOTKEYS" }),
-		("Data & storage", new[] { "STORAGE", "GAME DATA DATABASE" })
+		("General", new[] { "Appearance", "Updates" }),
+		("Reading the Game", new[] { "OCR Game Info", "Debug Text Capture" }),
+		("Race & Recording", new[] { "Race", "Map & Race", "Recording" }),
+		("Hotkeys", new[] { "Hotkeys" }),
+		("Data & Storage", new[] { "Storage", "Game Data Database" })
 	};
 
 	/// <summary>Shows only the cards whose titles are given (the rest are hidden, not removed).</summary>
@@ -58,12 +58,13 @@ public class SettingsView : UserControl
 		foreach (Control card in cards.Children)
 		{
 			string? title = TitleOf(card);
-			card.IsVisible = title != null && Array.IndexOf(titles, title) >= 0;
+			// Titles match whatever their case (v2.0 headings are Title Case).
+			card.IsVisible = title != null && titles.Any(t => string.Equals(t, title, StringComparison.OrdinalIgnoreCase));
 		}
 		// In the order given.
 		for (int i = titles.Length - 1; i >= 0; i--)
 		{
-			Control? card = cards.Children.FirstOrDefault(c => TitleOf(c) == titles[i]);
+			Control? card = cards.Children.FirstOrDefault(c => string.Equals(TitleOf(c), titles[i], StringComparison.OrdinalIgnoreCase));
 			if (card == null) continue;
 			cards.Children.Remove(card);
 			cards.Children.Insert(0, card);
@@ -105,7 +106,7 @@ public class SettingsView : UserControl
 			IsExpanded = true,
 			Header = new TextBlock
 			{
-				Text = "APPEARANCE",
+				Text = "Appearance",
 				Classes = { "section" }
 			}
 		};
@@ -182,7 +183,7 @@ public class SettingsView : UserControl
 	/// <summary>RACE PANEL: the panel on the game during a race (start number, STANDBY, 3·2·1·GO, time, logged checkpoints).</summary>
 	private static Control RacePanelCard()
 	{
-		Expander card = new Expander { IsExpanded = true, Header = new TextBlock { Text = "RACE PANEL", Classes = { "section" } } };
+		Expander card = new Expander { IsExpanded = true, Header = new TextBlock { Text = "Race Panel", Classes = { "section" } } };
 		card.Classes.Add("card");
 		RaceHudSettings now = RaceHudSettings.Current;
 		CheckBox shown = new CheckBox { Content = "Show the race panel on the game", IsChecked = now.Shown };
@@ -243,7 +244,7 @@ public class SettingsView : UserControl
 			IsExpanded = true,
 			Header = new TextBlock
 			{
-				Text = "ROUTES",
+				Text = "Routes",
 				Classes = { "section" }
 			}
 		};
@@ -269,7 +270,7 @@ public class SettingsView : UserControl
 			IsExpanded = true,
 			Header = new TextBlock
 			{
-				Text = "NAV MAP",
+				Text = "Nav Map",
 				Classes = { "section" }
 			}
 		};
@@ -408,7 +409,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock).BeginInit();
 		expander5.Header = textBlock;
 		textBlock2.Classes.Add("section");
-		textBlock2.Text = "OCR GAME INFO";
+		textBlock2.Text = "OCR Game Info";
 		((ISupportInitialize)textBlock2).EndInit();
 		StackPanel stackPanel7;
 		StackPanel stackPanel6 = (stackPanel7 = new StackPanel());
@@ -489,7 +490,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock7).BeginInit();
 		border2.Child = textBlock7;
 		textBlock8.Classes.Add("subhead");
-		textBlock8.Text = "DEBUG TEXT CAPTURE";
+		textBlock8.Text = "Debug Text Capture";
 		((ISupportInitialize)textBlock8).EndInit();
 		((ISupportInitialize)border2).EndInit();
 		Controls children7 = stackPanel9.Children;
@@ -602,7 +603,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock18).BeginInit();
 		border4.Child = textBlock18;
 		textBlock19.Classes.Add("subhead");
-		textBlock19.Text = "RECORDING";
+		textBlock19.Text = "Recording";
 		((ISupportInitialize)textBlock19).EndInit();
 		((ISupportInitialize)border4).EndInit();
 		Controls children15 = stackPanel9.Children;
@@ -709,7 +710,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock24).BeginInit();
 		expander9.Header = textBlock24;
 		textBlock25.Classes.Add("section");
-		textBlock25.Text = "MAP & RACE";
+		textBlock25.Text = "Map & Race";
 		((ISupportInitialize)textBlock25).EndInit();
 		StackPanel stackPanel23;
 		StackPanel stackPanel22 = (stackPanel23 = new StackPanel());
@@ -798,7 +799,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock30).BeginInit();
 		border8.Child = textBlock30;
 		textBlock31.Classes.Add("subhead");
-		textBlock31.Text = "RACE";
+		textBlock31.Text = "Race";
 		((ISupportInitialize)textBlock31).EndInit();
 		context.PopParent();
 		((ISupportInitialize)border7).EndInit();
@@ -961,7 +962,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock38).BeginInit();
 		expander13.Header = textBlock38;
 		textBlock39.Classes.Add("section");
-		textBlock39.Text = "GAME HUD";
+		textBlock39.Text = "Game HUD";
 		((ISupportInitialize)textBlock39).EndInit();
 		StackPanel stackPanel31;
 		StackPanel stackPanel30 = (stackPanel31 = new StackPanel());
@@ -1206,7 +1207,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock54).BeginInit();
 		expander17.Header = textBlock54;
 		textBlock55.Classes.Add("section");
-		textBlock55.Text = "GAME OVERLAY";
+		textBlock55.Text = "Game Overlay";
 		((ISupportInitialize)textBlock55).EndInit();
 		StackPanel stackPanel35;
 		StackPanel stackPanel34 = (stackPanel35 = new StackPanel());
@@ -1385,7 +1386,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock66).BeginInit();
 		expander21.Header = textBlock66;
 		textBlock67.Classes.Add("section");
-		textBlock67.Text = "HOTKEYS";
+		textBlock67.Text = "Hotkeys";
 		((ISupportInitialize)textBlock67).EndInit();
 		StackPanel stackPanel43;
 		StackPanel stackPanel42 = (stackPanel43 = new StackPanel());
@@ -2055,7 +2056,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock92).BeginInit();
 		expander25.Header = textBlock92;
 		textBlock93.Classes.Add("section");
-		textBlock93.Text = "CORE & PRIVACY";
+		textBlock93.Text = "Core & Privacy";
 		((ISupportInitialize)textBlock93).EndInit();
 		StackPanel stackPanel47;
 		StackPanel stackPanel46 = (stackPanel47 = new StackPanel());
@@ -2110,7 +2111,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock96).BeginInit();
 		expander29.Header = textBlock96;
 		textBlock97.Classes.Add("section");
-		textBlock97.Text = "STORAGE";
+		textBlock97.Text = "Storage";
 		((ISupportInitialize)textBlock97).EndInit();
 		StackPanel stackPanel51;
 		StackPanel stackPanel50 = (stackPanel51 = new StackPanel());
@@ -2306,7 +2307,7 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock118).BeginInit();
 		expander33.Header = textBlock118;
 		textBlock119.Classes.Add("section");
-		textBlock119.Text = "GAME DATA DATABASE";
+		textBlock119.Text = "Game Data Database";
 		((ISupportInitialize)textBlock119).EndInit();
 		StackPanel stackPanel55;
 		StackPanel stackPanel54 = (stackPanel55 = new StackPanel());

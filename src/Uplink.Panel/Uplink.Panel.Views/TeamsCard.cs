@@ -45,7 +45,7 @@ public sealed class TeamsCard : UserControl
 			Spacing = 10.0,
 			Children =
 			{
-				new TextBlock { Text = "TEAMS", Classes = { "section" } },
+				new TextBlock { Text = "Teams", Classes = { "section" } },
 				new TextBlock { Text = "Teams race team events together: one clock, any member whose role may drive can take over, and the team's time stops when its driver finishes. The captain enters the team under Race ▸ Event.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				_teams,
 				new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(name), Spaced(create), Spaced(key), Spaced(join) } },
