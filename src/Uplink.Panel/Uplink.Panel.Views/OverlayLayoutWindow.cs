@@ -229,7 +229,16 @@ public sealed class OverlayLayoutWindow : Window
 		if (PreviewGroup && _docks.Count == 0)
 		{
 			var first = _items.Values.Where(i => i.Shown).Take(3).ToList();
-			if (first.Count >= 2) _docks.Add(OverlayDocks.FromPanels(NewId(), "Telemetry Group", first.Select((i, n) => (i.Panel.Id, _area.X + 40.0, _area.Y + 60.0 + n * 200, i.W, i.H)).ToList(), Base));
+			if (first.Count >= 2)
+			{
+				var demo = OverlayDocks.FromPanels(NewId(), "Driving Group", first.Select((i, n) => (i.Panel.Id, _area.X + 40.0, _area.Y + 260.0 + n * 200, i.W, i.H)).ToList(), Base);
+				demo.Width = Math.Min(demo.Width, 360);
+				demo.X = _area.X + 20;
+				demo.Y = _area.Y + _area.H * 0.3;
+				_docks.Add(demo);
+				Relayout();
+				FitDock(demo);
+			}
 		}
 		_picks.Clear();
 		_pick = null;
@@ -288,6 +297,9 @@ public sealed class OverlayLayoutWindow : Window
 	{
 		if (d.Root == null) return;
 		var b = OverlayDocks.Bounds(d, Base);
+		// Bigger than the screen: the whole group shrinks to fit.
+		double fit = Math.Min(1, Math.Min(_area.W / Math.Max(1, b.W), _area.H / Math.Max(1, b.H)));
+		if (fit < 0.999) { d.Width *= fit; b = OverlayDocks.Bounds(d, Base); }
 		double sx = b.X < _area.X ? _area.X - b.X : b.X + b.W > _area.X + _area.W ? _area.X + _area.W - (b.X + b.W) : 0;
 		double sy = b.Y < _area.Y ? _area.Y - b.Y : b.Y + b.H > _area.Y + _area.H ? _area.Y + _area.H - (b.Y + b.H) : 0;
 		d.X += sx; d.Y += sy;
