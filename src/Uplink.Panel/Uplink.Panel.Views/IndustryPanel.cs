@@ -504,7 +504,7 @@ public sealed class IndustryPanel : UserControl
 				if (r.State != IndustryRunStates.Accepted) buttons.Add(Small("✓ Accept", async () => await Ask(new EventRequest { Action = EventRequest.IndustryReview, EventId = ev.Id, RunId = runId, On = true })));
 				if (r.State != IndustryRunStates.Rejected)
 				{
-					TextBox why = new TextBox { Watermark = "reason", Width = 150.0, FontSize = 11.0 };
+					TextBox why = new TextBox { Watermark = "reason", Width = 150.0, FontSize = 11.0, MinHeight = 22.0, Padding = new Thickness(6.0, 1.0) };
 					buttons.Add(Small("✗ Reject", async () => await Ask(new EventRequest { Action = EventRequest.IndustryReview, EventId = ev.Id, RunId = runId, On = false, Note = why.Text })));
 					buttons.Add(why);
 				}
@@ -788,7 +788,7 @@ public sealed class IndustryPanel : UserControl
 			buttons.Add(Small(t.CheckedIn ? "✓ In" : "Check In", async () => await Ask(new EventRequest { Action = EventRequest.IndustryTeam, EventId = id, TeamId = teamId, Mode = "checkin", On = !t.CheckedIn })));
 			if (t.Disqualified == null)
 			{
-				TextBox why = new TextBox { Watermark = "reason", Width = 140.0, FontSize = 11.0 };
+				TextBox why = new TextBox { Watermark = "reason", Width = 140.0, FontSize = 11.0, MinHeight = 22.0, Padding = new Thickness(6.0, 1.0) };
 				buttons.Add(Small("DQ", async () => await Ask(new EventRequest { Action = EventRequest.IndustryTeam, EventId = id, TeamId = teamId, On = true, Note = why.Text })));
 				buttons.Add(why);
 			}
