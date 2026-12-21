@@ -349,13 +349,13 @@ public sealed class AppShell : UserControl
 
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label)
 	{
-		Control glyph = RailIcons.Make(id, RailIcon, 26.0);
+		Control glyph = RailIcons.Make(id, RailIcon, 23.0);
 		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailText, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 		Border item = new Border
 		{
 			CornerRadius = new CornerRadius(RouteBarLook.Radius),
-			Padding = new Thickness(2.0, 7.0, 2.0, 6.0),
-			Margin = new Thickness(0, 0, 0, 2),
+			Padding = new Thickness(2.0, 5.0, 2.0, 4.0),
+			Margin = new Thickness(0, 0, 0, 1),
 			Background = Brushes.Transparent,
 			BorderThickness = new Thickness(3.0, 0.0, 0.0, 0.0),
 			BorderBrush = Brushes.Transparent,
@@ -562,8 +562,8 @@ public sealed class AppShell : UserControl
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		view.ShowSections(SettingsView.HudSections);
 
-		Button configure = new Button { Content = "Config. Overlay", Padding = new Thickness(14.0, 5.0), CornerRadius = new CornerRadius(14), FontWeight = FontWeight.SemiBold };
-		configure.Classes.Add("accent");
+		Button configure = new Button { Content = "Config. Overlay", Padding = new Thickness(14.0, 5.0), CornerRadius = new CornerRadius(14), FontWeight = FontWeight.SemiBold,
+			Background = UiTheme.Brush(0xFF3DC9D6u), Foreground = UiTheme.Brush(0xFF050C0Du) };
 		ToolTip.SetTip(configure, "Configure Screen Overlay: place, size and group every panel on the game");
 		configure.Click += (object? _, RoutedEventArgs _) =>
 		{

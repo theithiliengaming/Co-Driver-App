@@ -62,7 +62,7 @@ public static class PanelCards
 			CheckBox toggle = new CheckBox { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(toggle, "Show the " + p.Name + " on the game");
 			toggle.IsCheckedChanged += (object? _, RoutedEventArgs _) => { if (!filling) { p.SetShown(toggle.IsChecked == true); Fill(); } };
-			TextBlock name = new TextBlock { Text = p.Name, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+			TextBlock name = new TextBlock { Text = p.Name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
 			Control gear = IconButtons.Gear("Settings for the " + p.Name, () => PanelSettingsUi.Show(id, p.Name));
 			gear.Margin = new Thickness(0, 0, 4, 0);
 			Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
@@ -81,7 +81,7 @@ public static class PanelCards
 			TextBlock what = new TextBlock { Text = p.What, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Height = 44 };
 			Border card = new Border
 			{
-				Width = 170, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 8, 10, 8),
+				Width = 186, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 8, 10, 8),
 				Background = UiTheme.Brush(RouteBarLook.PanelArgb), CornerRadius = new CornerRadius(RouteBarLook.Radius),
 				BorderThickness = new Thickness(RouteBarLook.Edge, 0, 0, 0),
 				Child = new StackPanel { Spacing = 6, Children = { head, preview, what } }
@@ -106,9 +106,10 @@ public static class PanelCards
 					if (toggle.IsChecked != on) toggle.IsChecked = on;
 					string? problem = on ? p.Problem() : null;
 					card.BorderBrush = on ? OnEdge : OffEdge;
-					name.Text = (problem != null ? "⚠ " : "") + p.Name;
+					string shortName = p.Name.Contains(" · ") ? p.Name[(p.Name.LastIndexOf(" · ", StringComparison.Ordinal) + 3)..] : p.Name;
+					name.Text = (problem != null ? "⚠ " : "") + shortName;
 					name.Foreground = problem != null ? Warn : UiTheme.Text;
-					ToolTip.SetTip(name, problem != null ? "Missing: " + problem : on ? p.Name + ": on the game" : p.Name + ": off");
+					ToolTip.SetTip(name, p.Name + (problem != null ? " - missing: " + problem : on ? ": on the game" : ": off"));
 				}
 			}
 			finally { filling = false; }
@@ -152,7 +153,7 @@ public static class PluginsPage
 	{
 		Image logo = new Image { Source = AppShell.Brand(plugin.Logo), Width = 56, Height = 56 };
 		Border logoBox = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = logo, VerticalAlignment = VerticalAlignment.Top };
-		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 30, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, -4, 0, 0) };
+		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 27, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, -4, 0, 0) };
 		if (plugin.Lead.Length > 0) name.Inlines!.Add(new Avalonia.Controls.Documents.Run(plugin.Lead) { Foreground = Orange });
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run(plugin.Name[plugin.Lead.Length..]) { Foreground = UiTheme.Text });
 		CheckBox toggle = new CheckBox { IsChecked = Plugins.On(plugin.Id), MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
@@ -168,7 +169,7 @@ public static class PluginsPage
 		bottom.Children.Add(info);
 		Border card = new Border
 		{
-			Width = 190, Margin = new Thickness(0, 0, 14, 14), Padding = new Thickness(12, 9, 12, 9),
+			Width = 204, Margin = new Thickness(0, 0, 14, 14), Padding = new Thickness(12, 9, 12, 9),
 			Background = UiTheme.Brush(RouteBarLook.PanelArgb), CornerRadius = new CornerRadius(RouteBarLook.Radius),
 			BorderThickness = new Thickness(RouteBarLook.Edge, 0, 0, 0),
 			BorderBrush = toggle.IsChecked == true ? OnEdge : OffEdge,
