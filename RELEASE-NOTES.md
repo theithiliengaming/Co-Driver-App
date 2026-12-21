@@ -16,7 +16,7 @@ about the ground, and ready-made examples.
 - **Panels on the game is a grid of cards**, like the Telemetry dashboard: each card has its switch and ↻ refresh at
   the left, its status (✓ working, ⚠ missing something), what it shows, and **a sample of the panel** with made-up
   figures. **Show a sample** switches the samples off and on.
-- **Speedometer** (new panel): a round dial in the Interstellar colours - cyan ticks, the speed arc turning orange near
+- **Speedometer** (new panel): a round dial in the Interstellar colors - cyan ticks, the speed arc turning orange near
   the top, an orange needle and big figures. It uses the game's speed when game telemetry sends it, otherwise it works it
   out from your position. Units (km/h, mph, m/s), dial top (or one that grows with you) and see-through are under
   Panels / HUD ▸ Speedometer; drag it to move, Ctrl + wheel to resize.
@@ -59,9 +59,9 @@ about the ground, and ready-made examples.
 - **3D VIEW** card, every box first at the left:
   - **View:** Shaded (the mesh, lit, with topo lines), Hidden line (the mesh as lines, the ground behind hidden) or
     Linework (topo lines only).
-  - **Mesh colour:** White, Grey, Green, Tan or Brown - shaded by the light, no longer coloured by height.
+  - **Mesh color:** White, Grey, Green, Tan or Brown - shaded by the light, no longer colored by height.
   - **Background grid** on or off, and **Height** (×1-×10).
-  - **Mark colours** for points, peaks and valleys.
+  - **Mark colors** for points, peaks and valleys.
   - Mesh detail, Fill between points and Topo lines every, as before.
 - The preview's example ground is smaller (about 1.2 km, a 22 m hill and a 9 m hollow) so the 1 m lines show, and it's
   no longer put in twice.
@@ -278,13 +278,13 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
   elsewhere, but only go to the file when you press Save. Discarding asks first, and so does closing Co-Driver or
   stopping editing a route on the Route Map with unsaved changes. The auto-save switch is gone.
 - **Route overlay (Panels / HUD):** navigate from the **Route Map** (the layer ticked NAV is your route; the other shown
-  layers are reference marks on the Nav Map, the markers and the heading tape, coloured or ghosted as on the Route Map)
+  layers are reference marks on the Nav Map, the markers and the heading tape, colored or ghosted as on the Route Map)
   or from **My Routes** (pick a route; Compare with and Underlay as before). "Follow the route open in the editor" is
   gone.
 - **Ctrl+Shift+F8** hides the route on the game without touching the route's file.
 - **Route Map:**
   - Each layer has **NAV** (one at a time: the route you navigate by), **✎** (edit this route; nothing else can
-    change), 💾 Save, ↻ Refresh, ✕, 👁, **Coloured / Ghosted**, and **⚙** for its opacity. The ▲▼ order arrows are
+    change), 💾 Save, ↻ Refresh, ✕, 👁, **Colored / Ghosted**, and **⚙** for its opacity. The ▲▼ order arrows are
     gone.
   - While editing: drag a point to move it, click one to edit it, **+ Point** then click the map to drop one (it
     waits for **Confirm**), **📍 Mark my location**. A plain click on the map never adds a point.
@@ -393,17 +393,17 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
 ### Party and Lobby
 - **Disband party:** the host can end the party for everyone with one button, instead of each person leaving.
 - **Race on my own (test):** Race ▸ Lobby can host a party just for you, so you can try a party race alone.
-- Picking a colour no longer loses the name you typed.
+- Picking a color no longer loses the name you typed.
 
 ### Routes
 - **Add their spot:** add where a party member is right now to your route (Add points).
 - **Refresh on game** (Route tools): shows your latest edits on the game straight away.
 - **Merge…** (Route tools): makes a new route from this one and others you tick, in order, with names, notes, icons
-  and colours, ready to reorder and edit.
+  and colors, ready to reorder and edit.
 - Notes save as you type (after a short pause) and show on the route bar without leaving the box; clicking elsewhere no
   longer loses what you typed.
 - **While driving** brightness settings lined up in two columns.
-- **New points copy the last one:** a newly marked point takes the icon and colour of the point you marked last (the
+- **New points copy the last one:** a newly marked point takes the icon and color of the point you marked last (the
   first point is still a blue waypoint). On by default; turn it off in **Settings ▸ Routes**.
 - **Copy points from…** (Route tools): pick another route, tick the points you want, and they're added to the end of the
   route in the editor.
@@ -481,10 +481,10 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
 
 ### Route Map (new: Maps ▸ Route Map)
 - A big top-down map of your routes, drawn like the Nav Map. Drag to pan, wheel to zoom, **Fit** and **Me** to jump.
-- **Layers:** up to 5 routes. The selected layer is in colour and is the one you edit; the others are grey so they sit
+- **Layers:** up to 5 routes. The selected layer is in color and is the one you edit; the others are grey so they sit
   back. Each layer has its own opacity, can be hidden, and moves up or down with ▲▼.
 - **Edit route:** click the map to add a point to the selected route, drag a point to move it, click one to edit its
-  name, icon, colour and note (or hide or delete it). The side list sets the order with ▲▼. Everything saves as you go.
+  name, icon, color and note (or hide or delete it). The side list sets the order with ▲▼. Everything saves as you go.
 - **Heights:** a flat map doesn't know how high the ground is, so a point placed or moved on the map gets a height
   guessed from the points around it and shows dashed ("~h" in the list). **Re-log in the game**, then go there and press
   the mark key: the point moves to where you are, with its real height.

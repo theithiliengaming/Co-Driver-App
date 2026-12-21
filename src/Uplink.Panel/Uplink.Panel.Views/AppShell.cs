@@ -876,7 +876,7 @@ public sealed class AppShell : UserControl
 					Margin = new Thickness(16, 0, 0, 0),
 					Children =
 					{
-						new TextBlock { Text = "A round speedometer for the game, in the Interstellar colours. It uses the game's own speed when game telemetry sends it (Settings ▸ Telemetry), and otherwise works it out from your position. Drag it to move; Ctrl + wheel to resize.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+						new TextBlock { Text = "A round speedometer for the game, in the Interstellar colors. It uses the game's own speed when game telemetry sends it (Settings ▸ Telemetry), and otherwise works it out from your position. Drag it to move; Ctrl + wheel to resize.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 						shown,
 						Line(units, "Units"),
 						Line(top, "Dial top"),
@@ -1294,7 +1294,7 @@ public sealed class AppShell : UserControl
 		var store = _shell.Routes;
 		StackPanel p = new StackPanel { Spacing = 10.0, Margin = new Thickness(14.0, 0.0, 14.0, 14.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
 		p.Children.Add(new TextBlock { Text = "NEW POINTS", Classes = { "section" } });
-		CheckBox copy = new CheckBox { Content = "New points copy the icon and colour of the last point I marked", IsChecked = store.CopyLastStyle };
+		CheckBox copy = new CheckBox { Content = "New points copy the icon and color of the last point I marked", IsChecked = store.CopyLastStyle };
 		copy.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetCopyLastStyle(copy.IsChecked == true);
 		p.Children.Add(copy);
 		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });

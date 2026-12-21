@@ -34,7 +34,7 @@ public static class RouteOverlayPanel
 		Button openMap = new Button { Content = "Open the Route Map" };
 		openMap.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("maps", "routemap");
 		Grid listBox = LabelRow("Route", pick);
-		StackPanel mapBox = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Tick NAV on a Route Map layer to navigate by it. The other shown layers are reference marks on the Nav Map, the markers and the heading tape, looking as they do on the Route Map (coloured or ghosted, at their opacity).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap }, openMap } };
+		StackPanel mapBox = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Tick NAV on a Route Map layer to navigate by it. The other shown layers are reference marks on the Nav Map, the markers and the heading tape, looking as they do on the Route Map (colored or ghosted, at their opacity).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap }, openMap } };
 		Grid compareRow = new Grid();
 		bool filling = false;
 

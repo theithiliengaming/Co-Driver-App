@@ -228,7 +228,7 @@ public sealed class RallyDeckEditor : UserControl
 		}
 		_tools.Children.Add(tools);
 
-		_tools.Children.Add(Label("COLOUR"));
+		_tools.Children.Add(Label("COLOR"));
 		WrapPanel colors = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (string c in Palette)
 		{

@@ -87,7 +87,7 @@ public sealed class PartyPanel : UserControl
 		_distances.Clear();
 		_body.Children.Clear();
 		_body.Children.Add(new TextBlock { Text = "PARTY", Classes = { "section" } });
-		_body.Children.Add(Note("See your friends on your overlay and Nav Map, and they see you: names, roles and colours, wherever you are on a moon or planet. Positions go through your Co-Driver server about once a second."));
+		_body.Children.Add(Note("See your friends on your overlay and Nav Map, and they see you: names, roles and colors, wherever you are on a moon or planet. Positions go through your Co-Driver server about once a second."));
 		_body.Children.Add(YouSection(party));
 		if (party is { InParty: true } && _source.Connected)
 		{
@@ -141,7 +141,7 @@ public sealed class PartyPanel : UserControl
 			else Say("Saved - your party will see you as " + n + ".", bad: false);
 		};
 		box.Children.Add(Row(Label("Name"), name, saveName));
-		ComboBox colour = ColourChoice(_source.Local.MyColour ?? me?.Colour, "No colour of my own");
+		ComboBox colour = ColourChoice(_source.Local.MyColour ?? me?.Colour, "No color of my own");
 		colour.SelectionChanged += async (object? _, SelectionChangedEventArgs _) =>
 		{
 			string? hex = ChosenColour(colour);
@@ -156,7 +156,7 @@ public sealed class PartyPanel : UserControl
 			}
 			_typedName = null;
 		};
-		box.Children.Add(Row(Label("My colour"), colour, Note("how your party sees you, unless they change it")));
+		box.Children.Add(Row(Label("My color"), colour, Note("how your party sees you, unless they change it")));
 		CheckBox shown = new CheckBox { Content = "Party markers on", IsChecked = _source.Local.Shown };
 		ToolTip.SetTip(shown, "On: your position goes to your party and theirs show on your overlay, Nav Map and HUD - in every mode, Nav included. Off: neither. In a live event the event decides.");
 		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => _source.Local.SetShown(shown.IsChecked == true);
@@ -280,7 +280,7 @@ public sealed class PartyPanel : UserControl
 		{
 			box.Children.Add(MemberRow(party, m, isHost));
 		}
-		box.Children.Add(Note("Colours here are what YOU see: pick one for anyone, or keep theirs. Roles are set by the host and everyone sees them under the name."));
+		box.Children.Add(Note("Colors here are what YOU see: pick one for anyone, or keep theirs. Roles are set by the host and everyone sees them under the name."));
 		Button leave = new Button { Content = isHost ? "Leave party (hands it to the next person)" : "Leave party" };
 		leave.Click += async (object? _, RoutedEventArgs _) => await Ask(new PartyRequest { Action = PartyRequest.Leave });
 		box.Children.Add(leave);
@@ -342,7 +342,7 @@ public sealed class PartyPanel : UserControl
 		}
 		if (!me)
 		{
-			ComboBox colour = ColourChoice(_source.Local.HasOverride(m.Uuid) ? colourNow : null, "Their colour");
+			ComboBox colour = ColourChoice(_source.Local.HasOverride(m.Uuid) ? colourNow : null, "Their color");
 			colour.SelectionChanged += (object? _, SelectionChangedEventArgs _) => _source.Local.SetColour(m.Uuid, ChosenColour(colour));
 			Place(row, colour, 3);
 		}

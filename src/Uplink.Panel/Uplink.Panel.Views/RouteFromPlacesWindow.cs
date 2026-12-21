@@ -119,7 +119,7 @@ public sealed class RouteFromPlacesWindow : Window
 		top.Children.Add(Row(Label("Places"), _source, fromFile, mine));
 		top.Children.Add(new TextBlock
 		{
-			Text = "Ticked places on the track's moon become route points in this order (oldest first to start with; ▲▼ to change it). Each keeps its name and note; cautions get the Hazard icon. Icons, colours and notes can be changed afterwards in My Routes.",
+			Text = "Ticked places on the track's moon become route points in this order (oldest first to start with; ▲▼ to change it). Each keeps its name and note; cautions get the Hazard icon. Icons, colors and notes can be changed afterwards in My Routes.",
 			TextWrapping = TextWrapping.Wrap,
 			Foreground = DimBrush,
 			FontSize = 12.0

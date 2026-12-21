@@ -253,7 +253,7 @@ public sealed class RoutesView : UserControl
 			new RouteRecorderWindow(_vm, (RouteLayer made) =>
 			{
 				_selected = made.Id;
-				Say("'" + made.Name + "' recorded - " + made.Points.Count + " points. Set icons, colours and notes below.");
+				Say("'" + made.Name + "' recorded - " + made.Points.Count + " points. Set icons, colors and notes below.");
 				Redraw();
 			}).Show(Host!);
 		});
@@ -407,7 +407,7 @@ public sealed class RoutesView : UserControl
 		Window dialog = new Window { Title = "Co-Driver · Merge routes", Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("MERGE ROUTES"));
-		body.Children.Add(Hint("A new route: '" + first.Name + "' first, then the routes you tick, in the order shown. Names, notes, icons and colours come along; the original routes stay as they are. Points on another moon or planet are left out."));
+		body.Children.Add(Hint("A new route: '" + first.Name + "' first, then the routes you tick, in the order shown. Names, notes, icons and colors come along; the original routes stay as they are. Points on another moon or planet are left out."));
 		List<(CheckBox Box, RouteLayer Layer)> picks = new();
 		foreach (RouteLayer other in others)
 		{
@@ -474,7 +474,7 @@ public sealed class RoutesView : UserControl
 		Window dialog = new Window { Title = "Co-Driver · Copy points from another route", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("COPY POINTS FROM ANOTHER ROUTE"));
-		body.Children.Add(Hint("Pick a route, tick the points you want, and they're added to the end of '" + into.Name + "' (names, notes, icons and colours come along). The other route isn't changed."));
+		body.Children.Add(Hint("Pick a route, tick the points you want, and they're added to the end of '" + into.Name + "' (names, notes, icons and colors come along). The other route isn't changed."));
 		ComboBox from = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a route" };
 		foreach (RouteLayer o in others) from.Items.Add(new ComboBoxItem { Content = $"{o.Name}  ·  {o.Points.Count} points", Tag = o });
 		ContentControl pickerHost = new ContentControl();
@@ -541,7 +541,7 @@ public sealed class RoutesView : UserControl
 		RouteFromPlacesWindow window = new RouteFromPlacesWindow(_vm, into, (RouteLayer made) =>
 		{
 			_selected = made.Id;
-			Say(((into == null) ? "'" + made.Name + "' made from places - " : "places added - ") + made.Points.Count + " points. Set icons, colours and notes below.");
+			Say(((into == null) ? "'" + made.Name + "' made from places - " : "places added - ") + made.Points.Count + " points. Set icons, colors and notes below.");
 			Redraw();
 		});
 		if (Host is { } host) window.ShowDialog(host);
@@ -624,7 +624,7 @@ public sealed class RoutesView : UserControl
 			if (selected == null)
 			{
 				_detail.Children.Add(Heading("NO ROUTE YET"));
-				_detail.Children.Add(Hint("Pick the track under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and colour, reordered, hidden or deleted here."));
+				_detail.Children.Add(Hint("Pick the track under Race ▸ Navigate, press New route, then drive the stage and press the mark key (Ctrl+F8 unless changed) at every spot worth remembering. Points can be renamed, given an icon and color, reordered, hidden or deleted here."));
 				StackPanel startBox = Card("ROUTE TOOLS");
 				WrapPanel makers = new WrapPanel { Orientation = Orientation.Horizontal };
 				foreach (Control c in new Control[] { NewRouteButton(), FromPlacesButton(), RecordButton() }) { c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0); makers.Children.Add(c); }

@@ -102,7 +102,7 @@ public sealed class RouteMapView : UserControl
 			Children =
 			{
 				new TextBlock { Text = "LAYERS", Classes = { "section" } },
-				new TextBlock { Text = "Up to 5 routes from My Routes. NAV: the route you navigate by (when Panels / HUD ▸ Route overlay navigates from the Route Map); the other shown layers are reference marks. ✎ Edit route before changing one - only that route can change. Each layer is coloured or ghosted, at its own opacity (⚙).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Up to 5 routes from My Routes. NAV: the route you navigate by (when Panels / HUD ▸ Route overlay navigates from the Route Map); the other shown layers are reference marks. ✎ Edit route before changing one - only that route can change. Each layer is colored or ghosted, at its own opacity (⚙).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				_layers
 			}
 		};
@@ -369,8 +369,8 @@ public sealed class RouteMapView : UserControl
 			CheckBox shown = new CheckBox { IsChecked = l.Shown, Content = "👁" };
 			ToolTip.SetTip(shown, "Show this layer");
 			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Shown = shown.IsChecked == true } : x).ToList() });
-			ToggleButton look = new ToggleButton { Content = l.Ghosted ? "Ghosted" : "Coloured", IsChecked = !l.Ghosted, Padding = new Thickness(6, 1), FontSize = 11 };
-			ToolTip.SetTip(look, "Coloured: in the points' own colours. Ghosted: grey and dashed, to sit back.");
+			ToggleButton look = new ToggleButton { Content = l.Ghosted ? "Ghosted" : "Colored", IsChecked = !l.Ghosted, Padding = new Thickness(6, 1), FontSize = 11 };
+			ToolTip.SetTip(look, "Colored: in the points' own colors. Ghosted: grey and dashed, to sit back.");
 			look.Click += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Ghosted = !x.Ghosted } : x).ToList() });
 			Slider opacity = new Slider { Minimum = 10, Maximum = 100, Value = l.Opacity * 100, Width = 180 };
 			TextBlock opacityText = new TextBlock { Text = $"{l.Opacity * 100:0}%", VerticalAlignment = VerticalAlignment.Center };

@@ -22,8 +22,8 @@ never changed, and timing still uses only the track's gates.
      * *Terrain*: Rocks, Steep slope, Cliff / drop, Canyon, Mountain / ridge, Crest (blind), Bump,
        Dip / ditch, Rough ground, Water / mud, Jump
      * *Directions & notes*: Turn left, Turn right, Note
-   * given a **colour**. Picking an icon gives a point its usual colour (cautions yellow to red, water blue,
-     and so on) unless you chose a colour yourself;
+   * given a **color**. Picking an icon gives a point its usual color (cautions yellow to red, water blue,
+     and so on) unless you chose a color yourself;
    * **moved** up or down (▲ ▼). This sets the order the route is driven in. On the game, markers, the route
      bar and the HUD use each point's **own name** (a point named "1" shows as `1`), never its place in the list;
    * **shown or hidden** (or **Show all / Hide all**);
@@ -60,10 +60,10 @@ never changed, and timing still uses only the track's gates.
      * **Turn card on the right**, behind a divider. This is a rally **pace-note card** for the rough way to
        the next point, with the distance below it. A gentle curve means **30**, a firmer one **60**, a square
        corner **90**, and a hairpin (**Hp**) means turn around, with the number in the corner. The
-       **colour gives the side**: teal for left and orange for right, deeper as the turn gets sharper.
+       **color gives the side**: teal for left and orange for right, deeper as the turn gets sharper.
        Straight on is a light grey trapezoid. Right cards lean right edge up, and left cards are mirrored.
-     * **Both halves are the same height**, under one coloured edge along the top in the next point's
-       colour. A point with no note still shows its name, distance and heading in the Notes panel.
+     * **Both halves are the same height**, under one colored edge along the top in the next point's
+       color. A point with no note still shows its name, distance and heading in the Notes panel.
      * While you move, the turn is measured against your **direction of travel** over the last few seconds,
        so free-look doesn't swing it. When standing still, it's measured against where the camera looks.
        Calls change only 5° past a boundary, so they don't flicker.
@@ -77,7 +77,7 @@ never changed, and timing still uses only the track's gates.
      out, in large type, like a co-driver's call. With full labels, a point without a note shows no banner. The
      navigation card in the app always shows the next point and its distance.
 6. **Race day:** choose the track on SETUP and leave your route ticked as **Use as my overlay layer**. The
-   overlay draws the track's points plus your shown points, each with its icon, colour and number. The
+   overlay draws the track's points plus your shown points, each with its icon, color and number. The
    navigation card shows `Daymar · chosen on SETUP  +  route My Daymar line`.
 
 **Switches in the window**
@@ -226,7 +226,7 @@ My Routes ▸ **Record a route…**:
    (or the window) is used for it.
 4. **❚❚ Pause / ▶ Resume** at any time. The path flown while paused is not counted.
 5. **■ Stop**, name the route, then **Save route**. It's saved as a normal `.route.json` (Start,
-   numbered waypoints, your marks as checkpoints, Finish) and becomes your overlay layer. Icons, colours,
+   numbered waypoints, your marks as checkpoints, Finish) and becomes your overlay layer. Icons, colors,
    notes and order can then be changed as for any route.
 
 Keep the window open while recording. It can sit behind the game. Points are local to the planet or moon,
@@ -246,7 +246,7 @@ My Routes ▸ **New route from places…** (or **Add places…** on a route) ope
 4. Put them in order with ▲▼. They start out oldest first.
 5. Click **Create route** or **Add to route**.
 
-Names and notes carry over, and cautions get the Hazard icon. Icons, colours and notes can then be set
+Names and notes carry over, and cautions get the Hazard icon. Icons, colors and notes can then be set
 for each point in My Routes.
 
 ## Places from PathFinder

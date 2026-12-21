@@ -1,6 +1,6 @@
 # Brand assets Co-Driver needs
 
-Colours: Interstellar Reference palette (teal `#03b4c9` / `#5ce1e6`, orange `#ff7700` / `#ff914d`,
+Colors: Interstellar Reference palette (teal `#03b4c9` / `#5ce1e6`, orange `#ff7700` / `#ff914d`,
 neutral `#e6e4de` / `#faf7ee`). Supply one master; the other sizes are made from it.
 
 ## Required

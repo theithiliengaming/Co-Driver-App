@@ -118,7 +118,7 @@ public sealed partial class CoreHub
 				MemberRecord(party, uuid).Colour = PartyJson.Colour(r.ColourHex);
 				_lobbies.Save();
 				PartyChanged(party, outbound);
-				return Done("Colour saved.");
+				return Done("Color saved.");
 			case PartyRequest.Ready:
 			{
 				var race = RaceOf(party.Id, party.Id);

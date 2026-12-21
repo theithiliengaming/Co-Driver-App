@@ -5,7 +5,7 @@ See your friends on your overlay and Nav Map, and they see you, wherever you are
 
 ## Hosting
 
-1. **YOU ▸ Name**: the name your party sees you by. **My colour**: the colour they see you in by default.
+1. **YOU ▸ Name**: the name your party sees you by. **My color**: the color they see you in by default.
 2. **HOST A PARTY**: a party name (optional) and **Up to** N people (2-32, you included) ▸ **Host party**.
 3. You get a key like `CD-7KQ4-M2XF`. **Copy** it and send it to your friends.
    * **New key** makes a new one; the old one stops working (people already in stay in).
@@ -28,12 +28,12 @@ Put your name in (YOU ▸ Name ▸ Save name), paste the key under **JOIN A PART
 
 ## On the game
 
-* Party members are drawn in their colour with their **name, distance and role** under it.
+* Party members are drawn in their color with their **name, distance and role** under it.
 * Someone out of view gets an **arrow at the edge of the screen** pointing their way, with their name and distance —
   also when they are behind you (the arrow sits low on the side they are).
-* They show on the **Nav Map** too, as dots in their colour, always named.
-* **Colours**: each player picks their own (everyone sees it); in the member list you can pick a different colour for
-  anyone, on your screen only (*Their colour* goes back).
+* They show on the **Nav Map** too, as dots in their color, always named.
+* **Colors**: each player picks their own (everyone sees it); in the member list you can pick a different color for
+  anyone, on your screen only (*Their color* goes back).
 * **Party markers on** (YOU): on, your position goes to the party and theirs show here — in every mode, Nav included.
   Off: neither.
 
@@ -48,9 +48,9 @@ ends.
 
 * The app sends its position to the server about once a second (topic `racer/<uuid>/pos`, as for races).
 * Every half second the server sends each online member the fresh positions of the rest of their party on that
-  member's own topic `racer/<uuid>/party/pos`. Party state (names, roles, colours, online, the key for the host) is
+  member's own topic `racer/<uuid>/party/pos`. Party state (names, roles, colors, online, the key for the host) is
   on `racer/<uuid>/party` (retained); requests go on `racer/<uuid>/party/req`, answers on `racer/<uuid>/party/ack`.
 * Guests join with `POST /api/party/join {key, name}` and get a pairing string back.
 * A party is a lobby on the server marked as a party; it never appears among racing lobbies and has no race.
-* Choices kept on your computer: `party-local.json` beside the app (markers on/off, your colours for others, your
-  name and colour).
+* Choices kept on your computer: `party-local.json` beside the app (markers on/off, your colors for others, your
+  name and color).

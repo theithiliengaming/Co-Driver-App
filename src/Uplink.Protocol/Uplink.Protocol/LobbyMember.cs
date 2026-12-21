@@ -184,7 +184,7 @@ public sealed class LobbyMember : IEquatable<LobbyMember>
 		builder.Append(IsLead.ToString());
 		builder.Append(", HeldByEvent = ");
 		builder.Append(HeldByEvent.ToString());
-		builder.Append(", Colour = ");
+		builder.Append(", Color = ");
 		builder.Append((object?)Colour);
 		builder.Append(", Shape = ");
 		builder.Append(Shape.ToString());
