@@ -188,19 +188,25 @@ public sealed class AppShell : UserControl
 	private Control TitleBar()
 	{
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Background = RailBack };
+		// The logo and the two lines line up (owner's mockup): the name's top with the logo's top, the second line's bottom with its bottom.
 		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Margin = new Thickness(10.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		Image brandLogo = new Image { Source = Mark(), Width = 52.0, Height = 52.0, VerticalAlignment = VerticalAlignment.Center };
+		Image brandLogo = new Image { Source = Mark(), Width = 54.0, Height = 54.0, VerticalAlignment = VerticalAlignment.Center };
 		_brandLogo = brandLogo;
 		brand.Children.Add(brandLogo);
-		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 27.0, LineHeight = 30.0 };
+		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 29.0, LineHeight = 31.0, Margin = new Thickness(0, -3, 0, 0) };
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("INTERSTELLAR ") { Foreground = UiTheme.Text });
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("UPLINK") { Foreground = Brand2 });
-		StackPanel sub = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22.0, Children =
-		{
-			new TextBlock { Text = "Interstellar eSports", FontSize = 15.0, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
-			new TextBlock { Text = AppUpdate.Current.Label, FontSize = 15.0, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text }
-		} };
-		brand.Children.Add(new StackPanel { Spacing = -2.0, VerticalAlignment = VerticalAlignment.Center, Children = { name, sub } });
+		Grid sub = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), VerticalAlignment = VerticalAlignment.Bottom };
+		sub.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 16.0, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text });
+		TextBlock version = new TextBlock { Text = AppUpdate.Current.Short, FontSize = 16.0, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(14, 0, 0, 0) };
+		ToolTip.SetTip(version, "Interstellar Uplink " + AppUpdate.Current.Label + " - Settings ▸ About");
+		Grid.SetColumn(version, 2);
+		sub.Children.Add(version);
+		Grid lines = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Height = 54.0, VerticalAlignment = VerticalAlignment.Center };
+		lines.Children.Add(name);
+		Grid.SetRow(sub, 1);
+		lines.Children.Add(sub);
+		brand.Children.Add(lines);
 		bar.Children.Add(brand);
 
 		// Right: the lights and window buttons, the repository link under them.
