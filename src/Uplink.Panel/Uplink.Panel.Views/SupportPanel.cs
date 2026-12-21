@@ -64,7 +64,7 @@ public sealed class SupportPanel : UserControl
 				message,
 				send,
 				_status,
-				new TextBlock { Text = "YOUR REQUESTS", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Muted, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) },
+				new TextBlock { Text = "Your Requests", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Muted, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) },
 				_mine,
 				DiscordInvite.Compact("We encourage you to use the Discord ticket system in our server as well.")
 			}

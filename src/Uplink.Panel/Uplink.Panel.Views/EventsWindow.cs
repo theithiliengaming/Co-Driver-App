@@ -160,7 +160,7 @@ public sealed partial class EventDeskView : UserControl
 		{
 			_drawnShape = shape;
 			_top.Children.Clear();
-			if (desk is not { IsCoordinator: true }) _top.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 13.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+			if (desk is not { IsCoordinator: true }) _top.Children.Add(new TextBlock { Text = "Events", FontSize = 13.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 			if (desk is { IsCoordinator: true })
 			{
 				_top.Children.Add(CoordinatorList(desk));
@@ -254,7 +254,7 @@ public sealed partial class EventDeskView : UserControl
 	private Control VideoBox(LinkedEvent l)
 	{
 		StackPanel box = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
-		box.Children.Add(new TextBlock { Text = "VIDEO OF YOUR RUN", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		box.Children.Add(new TextBlock { Text = "Video of Your Run", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		TextBox url = new TextBox { Text = l.VideoUrl ?? "", Watermark = "https://youtu.be/... (unlisted is fine)", Width = 330.0, MaxLength = 300 };
 		Button send = new Button { Content = l.VideoUrl == null ? "Send link" : "Update link" };
 		send.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.VideoLink, EventId = l.EventId, Note = url.Text });
@@ -621,7 +621,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(Label("Gap"), gap, Note("s between starts (staggered)"), countdown, Note("s countdown")));
 
 		// The course: from one of the coordinator's routes.
-		box.Children.Add(new TextBlock { Text = "COURSE", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
+		box.Children.Add(new TextBlock { Text = "Course", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
 		ComboBox route = new ComboBox { Width = 420.0, IsEnabled = !listOnly };
 		if (!fresh) route.Items.Add(new ComboBoxItem { Content = "Keep the current course (" + EventCourseFromRoute.Describe(e!.Course) + ")", Tag = null });
 		foreach (RouteLayer r in _source.Routes)
@@ -658,7 +658,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(points);
 		box.Children.Add(Row(Label("Gates"), width, Note("m wide - how close to each checkpoint and the finish a driver must pass (200 m tall)")));
 
-		box.Children.Add(new TextBlock { Text = "DRIVERS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
+		box.Children.Add(new TextBlock { Text = "Drivers", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
 		List<string> roster = e?.Entrants.Select(x => x.Name).ToList() ?? new List<string>();
 		Dictionary<string, string?> streamIds = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 		foreach (DeskEntrant x in e?.Entrants ?? new List<DeskEntrant>()) streamIds[x.Name] = x.StreamId;
@@ -813,7 +813,7 @@ public sealed partial class EventDeskView : UserControl
 		ToolTip.SetTip(delay, "Stream-sniper protection: public overlays run this far behind. Stream-kit links with the stream key are real time - use them only when OBS delays the stream at least as much.");
 		box.Children.Add(Row(Label("Stream delay"), delay, Note("s behind real time for public overlays")));
 
-		box.Children.Add(new TextBlock { Text = "PENALTIES", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
+		box.Children.Add(new TextBlock { Text = "Penalties", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) });
 		List<PenaltyType> penalties = (e?.PenaltyTypes is { Count: > 0 } had ? had : PenaltyType.Defaults()).Select(t => new PenaltyType { Name = t.Name, Seconds = t.Seconds }).ToList();
 		StackPanel penaltyRows = new StackPanel { Spacing = 2.0 };
 		void DrawPenalties()
@@ -966,7 +966,7 @@ public sealed partial class EventDeskView : UserControl
 			};
 			box.Children.Add(Row(new TextBlock { Text = shown, FontFamily = Mono, FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy));
 		}
-		box.Children.Add(new TextBlock { Text = "COORDINATORS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		box.Children.Add(new TextBlock { Text = "Coordinators", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		foreach (DeskCoordinator c in desk.Coordinators)
 		{
 			bool me = c.Uuid == desk.Uuid;
@@ -989,7 +989,7 @@ public sealed partial class EventDeskView : UserControl
 		List<DeskKey> keys = desk.Keys.Where(k => !k.Revoked && !k.Expired && (!k.Owner || desk.IsOwner)).ToList();
 		if (keys.Count > 0)
 		{
-			box.Children.Add(new TextBlock { Text = "KEYS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+			box.Children.Add(new TextBlock { Text = "Keys", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 			foreach (DeskKey k in keys.Take(15))
 			{
 				string state = k.Revoked ? "revoked" : k.UsedBy != null ? $"{k.UsedBy}'s key" + (k.HolderUuid == desk.Uuid ? " (yours)" : "") : k.Expired ? "never used, lapsed" : "not used yet";

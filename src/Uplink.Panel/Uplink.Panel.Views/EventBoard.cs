@@ -148,7 +148,7 @@ public sealed partial class EventDeskView
 	private Control DeckPicker(LinkedEvent l)
 	{
 		StackPanel box = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
-		box.Children.Add(new TextBlock { Text = "RALLY CARDS DECK", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		box.Children.Add(new TextBlock { Text = "Rally Cards Deck", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		ComboBox decks = new ComboBox { MinWidth = 260.0, IsEnabled = !l.Ready, PlaceholderText = "No deck" };
 		decks.Items.Add(new ComboBoxItem { Content = "No deck", Tag = "" });
 		foreach (RallyCards.RallyDeck d in RallyCards.RallyDeckStore.List()) decks.Items.Add(new ComboBoxItem { Content = $"{d.Name} · {d.Cards.Count} cards", Tag = d.Id });
@@ -175,7 +175,7 @@ public sealed partial class EventDeskView
 	private Control ReportBox(LinkedEvent l)
 	{
 		StackPanel box = new StackPanel { Spacing = 6.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
-		box.Children.Add(new TextBlock { Text = "REPORT STATUS", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		box.Children.Add(new TextBlock { Text = "Report Status", FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		WrapPanel buttons = new WrapPanel { Orientation = Orientation.Horizontal };
 		TextBox note = new TextBox { Watermark = "Note for race control (optional)", MaxLength = 120, Width = 330.0 };
 		foreach ((string id, string label, string _) in RacerStatuses.All)
@@ -205,7 +205,7 @@ public sealed partial class EventDeskView
 	{
 		// Wraps on a narrow window instead of running off its edge.
 		WrapPanel head = new WrapPanel { Orientation = Orientation.Horizontal };
-		head.Children.Add(new TextBlock { Text = "EVENTS", FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
+		head.Children.Add(new TextBlock { Text = "Events", FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
 		ComboBox pick = new ComboBox { Width = 300.0, Margin = new Thickness(0.0, 0.0, 10.0, 4.0), VerticalAlignment = VerticalAlignment.Center, PlaceholderText = "Select from my events" };
 		foreach (DeskEvent e in desk.Events)
 		{
@@ -766,7 +766,7 @@ public sealed partial class EventDeskView
 		if (e.TeamRules is not { } rules) return;
 		Window dialog = new Window { Title = "Co-Driver · Edit team " + x.Name, Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
-		body.Children.Add(new TextBlock { Text = "EDIT TEAM · " + x.Name.ToUpperInvariant(), FontWeight = FontWeight.Bold, Foreground = Teal });
+		body.Children.Add(new TextBlock { Text = "Edit Team · " + x.Name.ToUpperInvariant(), FontWeight = FontWeight.Bold, Foreground = Teal });
 		Dictionary<string, ComboBox> roles = new Dictionary<string, ComboBox>();
 		foreach (TeamSeat m in x.TeamMembers)
 		{

@@ -39,10 +39,10 @@ public sealed class HomePage : UserControl
 		_shell = shell;
 		_desk = desk;
 		DataContext = shell;
-		_game = Tile("GAME");
-		_reader = Tile("SCREEN READER");
-		_server = Tile("SERVER");
-		_mode = Tile("MODE");
+		_game = Tile("Game");
+		_reader = Tile("Screen Reader");
+		_server = Tile("Server");
+		_mode = Tile("Mode");
 
 
 		Grid tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };

@@ -461,7 +461,7 @@ public sealed class RouteMapView : UserControl
 		if (PendingPoint is Vec3 pending && EditingRoute is { } into)
 		{
 			StackPanel nb = new StackPanel { Spacing = 6.0, Width = 260 };
-			nb.Children.Add(new TextBlock { Text = "NEW POINT · " + into.Name, FontWeight = FontWeight.Bold, FontSize = 13 });
+			nb.Children.Add(new TextBlock { Text = "New Point · " + into.Name, FontWeight = FontWeight.Bold, FontSize = 13 });
 			TextBox newName = new TextBox { MaxLength = RouteLayer.MaxNameLength, Watermark = "name (optional)" };
 			nb.Children.Add(newName);
 			nb.Children.Add(new TextBlock { Text = "Its height is guessed from the points around it until you re-log it in the game.", Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap });

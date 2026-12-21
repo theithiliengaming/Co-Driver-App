@@ -2809,6 +2809,7 @@ public class App : Application
 		style94.Add(setter269);
 		styles94.Add(style94);
 		RouteBarLook.AddTo(app2.Styles);
+		RouteBarLook.AddResources(app2.Resources);
 		context.PopParent();
 		if ((object)app is StyledElement styled)
 		{

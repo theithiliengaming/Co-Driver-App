@@ -113,7 +113,7 @@ public sealed class AppShell : UserControl
 		};
 		Background = PageBack;
 
-		Grid root = new Grid { RowDefinitions = new RowDefinitions("72,*,30"), ColumnDefinitions = new ColumnDefinitions("78,*") };
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("56,*,30"), ColumnDefinitions = new ColumnDefinitions("78,*") };
 		Control title = TitleBar();
 		Grid.SetColumnSpan(title, 2);
 		root.Children.Add(title);
@@ -189,20 +189,20 @@ public sealed class AppShell : UserControl
 	{
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Background = RailBack };
 		// The logo and the two lines line up (owner's mockup): the name's top with the logo's top, the second line's bottom with its bottom.
-		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Margin = new Thickness(10.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
-		Image brandLogo = new Image { Source = Mark(), Width = 54.0, Height = 54.0, VerticalAlignment = VerticalAlignment.Center };
+		StackPanel brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Margin = new Thickness(12.0, 0.0, 14.0, 0.0), VerticalAlignment = VerticalAlignment.Center };
+		Image brandLogo = new Image { Source = Mark(), Width = 43.0, Height = 43.0, VerticalAlignment = VerticalAlignment.Center };
 		_brandLogo = brandLogo;
 		brand.Children.Add(brandLogo);
-		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 29.0, LineHeight = 31.0, Margin = new Thickness(0, -3, 0, 0) };
+		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 23.0, LineHeight = 24.0, Margin = new Thickness(0, -3, 0, 0) };
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("INTERSTELLAR ") { Foreground = UiTheme.Text });
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("UPLINK") { Foreground = Brand2 });
 		Grid sub = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), VerticalAlignment = VerticalAlignment.Bottom };
-		sub.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 16.0, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text });
-		TextBlock version = new TextBlock { Text = AppUpdate.Current.Short, FontSize = 16.0, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(14, 0, 0, 0) };
+		sub.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text });
+		TextBlock version = new TextBlock { Text = AppUpdate.Current.Short, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(14, 0, 0, 0) };
 		ToolTip.SetTip(version, "Interstellar Uplink " + AppUpdate.Current.Label + " - Settings ▸ About");
 		Grid.SetColumn(version, 2);
 		sub.Children.Add(version);
-		Grid lines = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Height = 54.0, VerticalAlignment = VerticalAlignment.Center };
+		Grid lines = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Height = 43.0, VerticalAlignment = VerticalAlignment.Center };
 		lines.Children.Add(name);
 		Grid.SetRow(sub, 1);
 		lines.Children.Add(sub);
@@ -211,7 +211,7 @@ public sealed class AppShell : UserControl
 
 		// Right: the lights and window buttons, the repository link under them.
 		StackPanel lights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16.0, VerticalAlignment = VerticalAlignment.Center };
-		TextBlock Word(string w) => new TextBlock { Text = w, FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text, VerticalAlignment = VerticalAlignment.Center };
+		TextBlock Word(string w) => new TextBlock { Text = w, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = UiTheme.Text, VerticalAlignment = VerticalAlignment.Center };
 		Border serverChip = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { _serverDot, Word("SERVER") } } };
 		serverChip.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; Show("settings", "server"); };
 		_serverChip = serverChip;
@@ -223,15 +223,19 @@ public sealed class AppShell : UserControl
 		lights.Children.Add(serverChip);
 		lights.Children.Add(gameChip);
 		lights.Children.Add(teleChip);
-		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10.0, 0.0, 0.0, 0.0) };
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0.0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10.0, 0.0, 0.0, 0.0) };
 		buttons.Children.Add(Chrome("?", "Help - which version this is", OpenHelp));
 		buttons.Children.Add(Chrome("–", "Minimise", () => _window.WindowState = WindowState.Minimized));
 		buttons.Children.Add(Chrome("□", "Maximise", () => _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized));
-		buttons.Children.Add(Chrome("✕", "Close", () => _window.Close()));
-		Control repo = IconButtons.Link("github.com/theithiliengaming/Co-Driver-App", "https://github.com/theithiliengaming/Co-Driver-App");
+		Button close = Chrome("✕", "Close", () => _window.Close());
+		// Close goes red under the pointer, as in Windows.
+		close.PointerEntered += (object? _, PointerEventArgs _) => { close.Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFFE81123u)); close.Foreground = Brushes.White; };
+		close.PointerExited += (object? _, PointerEventArgs _) => { close.Background = Brushes.Transparent; close.ClearValue(Button.ForegroundProperty); };
+		buttons.Children.Add(close);
+		Control repo = IconButtons.Link("github.com/theithiliengaming/Co-Driver-App", "https://github.com/theithiliengaming/Co-Driver-App", 9.5);
 		repo.HorizontalAlignment = HorizontalAlignment.Right;
-		repo.Margin = new Thickness(0, 2, 6, 0);
-		StackPanel right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Children = { new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { lights, buttons } }, repo } };
+		repo.Margin = new Thickness(0, 0, 8, 0);
+		StackPanel right = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0), Children = { new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { lights, buttons } }, repo } };
 		Grid.SetColumn(right, 2);
 		bar.Children.Add(right);
 
@@ -295,9 +299,10 @@ public sealed class AppShell : UserControl
 
 	private Image? _brandLogo;
 
+	/// <summary>A caption button the size Windows uses (46 × the title bar's top row), with a normal-size glyph.</summary>
 	private static Button Chrome(string text, string tip, Action click)
 	{
-		Button b = new Button { Content = text, Width = 34.0, Height = 28.0, Padding = new Thickness(0.0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
+		Button b = new Button { Content = text, Width = 46.0, Height = 30.0, FontSize = 13.0, Padding = new Thickness(0.0), CornerRadius = new CornerRadius(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
 		ToolTip.SetTip(b, tip);
 		b.Click += (object? _, RoutedEventArgs _) => click();
 		return b;
@@ -1071,7 +1076,7 @@ public sealed class AppShell : UserControl
 				next,
 				Row("Next size", nextSize, nextSizeText),
 				Row("Corner", corner, new TextBlock()),
-				new TextBlock { Text = "KEYS", Foreground = Muted, FontSize = 12.0, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) },
+				new TextBlock { Text = "Keys", Foreground = Muted, FontSize = 12.0, Margin = new Thickness(0.0, 4.0, 0.0, 0.0) },
 				keys,
 				decks
 			}

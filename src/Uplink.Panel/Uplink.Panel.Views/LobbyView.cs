@@ -228,7 +228,7 @@ public class LobbyView : UserControl
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
 		textBlock2.Foreground = UiTheme.Brush(4294932224u);
-		textBlock2.Text = "RECORDINGS";
+		textBlock2.Text = "Recordings";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
 		TextBlock textBlock4;

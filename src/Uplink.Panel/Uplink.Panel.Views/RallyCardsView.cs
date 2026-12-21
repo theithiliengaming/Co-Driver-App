@@ -626,7 +626,7 @@ public class RallyCardsView : UserControl
 		children2.Add(textBlock);
 		textBlock2.Classes.Add("section");
 		textBlock2.Classes.Add("bad");
-		textBlock2.Text = "YOUR TEAM IS OUT";
+		textBlock2.Text = "Your Team Is Out";
 		((ISupportInitialize)textBlock2).EndInit();
 		Controls children3 = stackPanel9.Children;
 		TextBlock textBlock4;
@@ -810,7 +810,7 @@ public class RallyCardsView : UserControl
 		((ISupportInitialize)textBlock26).BeginInit();
 		children14.Add(textBlock26);
 		textBlock27.Classes.Add("label");
-		textBlock27.Text = "TEAM";
+		textBlock27.Text = "Team";
 		textBlock27.HorizontalAlignment = HorizontalAlignment.Right;
 		((ISupportInitialize)textBlock27).EndInit();
 		Controls children15 = stackPanel21.Children;

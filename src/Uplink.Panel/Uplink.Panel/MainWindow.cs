@@ -1844,7 +1844,7 @@ public class MainWindow : Window
 		((ISupportInitialize)textBlock32).BeginInit();
 		children33.Add(textBlock32);
 		textBlock33.Classes.Add("chipkey");
-		textBlock33.Text = "GAME";
+		textBlock33.Text = "Game";
 		((ISupportInitialize)textBlock33).EndInit();
 		Controls children34 = grid25.Children;
 		TextBlock textBlock35;
@@ -2051,7 +2051,7 @@ public class MainWindow : Window
 		((ISupportInitialize)textBlock52).BeginInit();
 		children42.Add(textBlock52);
 		textBlock53.Classes.Add("chipkey");
-		textBlock53.Text = "CORE";
+		textBlock53.Text = "Core";
 		((ISupportInitialize)textBlock53).EndInit();
 		Controls children43 = grid37.Children;
 		TextBlock textBlock55;

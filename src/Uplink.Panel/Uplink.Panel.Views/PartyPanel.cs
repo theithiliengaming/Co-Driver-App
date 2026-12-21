@@ -275,7 +275,7 @@ public sealed class PartyPanel : UserControl
 			setSize.Click += async (object? _, RoutedEventArgs _) => await Ask(new PartyRequest { Action = PartyRequest.Size, MaxSize = (int)(size.Value ?? party.MaxSize) });
 			box.Children.Add(Row(Label("Up to"), size, Note("people"), setSize));
 		}
-		box.Children.Add(new TextBlock { Text = "MEMBERS", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		box.Children.Add(new TextBlock { Text = "Members", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		foreach (PartyMemberInfo m in party.Members)
 		{
 			box.Children.Add(MemberRow(party, m, isHost));

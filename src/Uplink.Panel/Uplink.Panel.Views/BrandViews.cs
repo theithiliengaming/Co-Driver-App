@@ -166,7 +166,7 @@ public sealed class AboutPanel : UserControl
 
 		Border card = RouteBarLook.Panel();
 		StackPanel words = new StackPanel { Spacing = 8.0 };
-		words.Children.Add(new TextBlock { Text = "INTERSTELLAR ESPORTS", FontSize = 18.0, FontWeight = FontWeight.Black, LetterSpacing = 1.0 });
+		words.Children.Add(new TextBlock { Text = "Interstellar eSports", FontSize = 18.0, FontWeight = FontWeight.Black, LetterSpacing = 1.0 });
 		foreach (var (heading, text) in Message)
 		{
 			if (heading != null) words.Children.Add(new TextBlock { Text = heading, Classes = { "section" }, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });

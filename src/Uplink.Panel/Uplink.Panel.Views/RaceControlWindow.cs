@@ -230,7 +230,7 @@ public sealed class RaceControlView : UserControl
 	private Control LeftColumn()
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0) };
-		if (_kitInRight) p.Children.Add(new TextBlock { Text = "RACE CONTROL", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Accent });
+		if (_kitInRight) p.Children.Add(new TextBlock { Text = "Race Control", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Accent });
 		p.Children.Add(Row(_linkDot, _linkText));
 		p.Children.Add(Head("SERVER UPLINK"));
 		Button check = new Button { Content = "Check Server Uplink", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
