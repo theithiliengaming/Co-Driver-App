@@ -72,11 +72,11 @@ public sealed class RaceControlPage : UserControl
 		tabs.Add("events", "Events", () => _control!);
 		tabs.Add("map", "Live Map", () => Titled(_control!.MapPanel));
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
-		tabs.Add("checks", "Checks & files", () => Titled(_control!.ChecksPanel));
+		tabs.Add("checks", "Checks & Files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
 		tabs.Add("feed", "Feed Check", () => new FeedCheckView(_desk, () => _control!.SelectedEvent));
 		tabs.Add("industry", "Industry", () => new IndustryPanel(_desk, staffSide: true));
-		tabs.Add("server", "Server & you", () => _control!.ServerPanel);
+		tabs.Add("server", "Server & You", () => _control!.ServerPanel);
 		return new Border { Padding = new Thickness(12.0, 8.0, 12.0, 6.0), Child = tabs };
 	}
 

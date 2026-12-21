@@ -193,7 +193,7 @@ public sealed class AppShell : UserControl
 		Image brandLogo = new Image { Source = Mark(), Width = 43.0, Height = 43.0, VerticalAlignment = VerticalAlignment.Center };
 		_brandLogo = brandLogo;
 		brand.Children.Add(brandLogo);
-		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 23.0, LineHeight = 24.0, Margin = new Thickness(0, -3, 0, 0) };
+		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 23.0, LineHeight = 28.0 };
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("INTERSTELLAR ") { Foreground = UiTheme.Text });
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run("UPLINK") { Foreground = Brand2 });
 		Grid sub = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), VerticalAlignment = VerticalAlignment.Bottom };
@@ -202,7 +202,7 @@ public sealed class AppShell : UserControl
 		ToolTip.SetTip(version, "Interstellar Uplink " + AppUpdate.Current.Label + " - Settings ▸ About");
 		Grid.SetColumn(version, 2);
 		sub.Children.Add(version);
-		Grid lines = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Height = 43.0, VerticalAlignment = VerticalAlignment.Center };
+		Grid lines = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto"), VerticalAlignment = VerticalAlignment.Center };
 		lines.Children.Add(name);
 		Grid.SetRow(sub, 1);
 		lines.Children.Add(sub);
