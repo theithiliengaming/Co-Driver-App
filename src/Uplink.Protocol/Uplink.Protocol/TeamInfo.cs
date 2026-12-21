@@ -91,7 +91,7 @@ public sealed class TeamInfo : IEquatable<TeamInfo>
 		builder.Append((object?)Uuid);
 		builder.Append(", Name = ");
 		builder.Append((object?)Name);
-		builder.Append(", Colour = ");
+		builder.Append(", Color = ");
 		builder.Append((object?)Colour);
 		return true;
 	}

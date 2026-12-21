@@ -54,7 +54,7 @@ Check(RouteFile.TryRead(bytes, out var back, out var problem), "reads its own fi
 Check(back!.Id == layer.Id && back.Name == layer.Name && back.ForMapId == daymarId && back.Container == Daymar, "keeps id, name, track and container");
 Check(back.Points.Select(p => p.Id).SequenceEqual(layer.Points.Select(p => p.Id)), "keeps the order");
 var b3 = back.Points.First(p => p.Id == p3.Id);
-Check(b3.Icon == "cliff" && b3.Colour == "#FF4D4D" && b3.X == 202 && b3.Z == 191, "keeps icon, colour and position");
+Check(b3.Icon == "cliff" && b3.Colour == "#FF4D4D" && b3.X == 202 && b3.Z == 191, "keeps icon, color and position");
 var b1 = back.Points.First(p => p.Id == p1.Id);
 Check(!b1.Shown && b1.Note == "stay left of the boulder", "keeps on/off and the note");
 
@@ -64,8 +64,8 @@ var mapJson = File.Exists("maps/daymar/map.json") ? File.ReadAllBytes("maps/daym
 Check(!RouteFile.TryRead(mapJson, out _, out var notRoute) && notRoute!.Contains("track"), "a track's map.json is refused with a pointer to the Maps page");
 Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes(text.Replace("\"localKm\": [", "\"localKm\": [\"x\",")), out _, out _), "refuses a point without three numbers");
 var loose = text.Replace("\"icon\": \"cliff\"", "\"icon\": \"spaceship\"").Replace("#FF4D4D", "purple");
-Check(RouteFile.TryRead(Encoding.UTF8.GetBytes(loose), out var looseBack, out _) && looseBack!.Points.First(p => p.Id == p3.Id) is { Icon: "waypoint", Colour: RouteColours.Default }, "an unknown icon or colour falls back to the default");
-Check(RouteColours.Normalise("ffb020") == "#FFB020" && RouteColours.Normalise("#12345") == null, "colour checks");
+Check(RouteFile.TryRead(Encoding.UTF8.GetBytes(loose), out var looseBack, out _) && looseBack!.Points.First(p => p.Id == p3.Id) is { Icon: "waypoint", Colour: RouteColours.Default }, "an unknown icon or color falls back to the default");
+Check(RouteColours.Normalise("ffb020") == "#FFB020" && RouteColours.Normalise("#12345") == null, "color checks");
 Check(RouteFile.FileNameFor(layer) == "my-daymar-line.route.json", "export file name");
 
 // Overlay targets
@@ -170,14 +170,14 @@ Check(RouteIcons.All.Select(i => i.Id).Distinct().Count() == RouteIcons.All.Coun
 
 Check(RouteIcons.All.All(i => RouteIcons.Groups.Contains(i.Group)) && RouteIcons.Groups.All(g => RouteIcons.InGroup(g).Any()), "every icon is in a listed group, and no group is empty");
 Check(RouteIcons.All.All(i => i.Shape != null || i.Line != null), "every icon draws something");
-Check(RouteIcons.All.All(i => i.SuggestedColour == null || RouteColours.Normalise(i.SuggestedColour) != null), "suggested colours are colours");
+Check(RouteIcons.All.All(i => i.SuggestedColour == null || RouteColours.Normalise(i.SuggestedColour) != null), "suggested colors are colors");
 var wp = RouteIcons.Find("waypoint");
 var d3 = RouteIcons.Find("caution-3");
 var nav = RouteIcons.Find("wp-navigation");
-Check(RouteIcons.ColourAfterChange(RouteColours.Default, wp, d3) == "#FF4D4D", "a default-coloured point takes the new icon's colour");
-Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, nav) == "#FF6BD6", "a point still in the old icon's colour takes the new one's");
-Check(RouteIcons.ColourAfterChange("#5BE37D", d3, nav) == "#5BE37D", "a colour the racer chose is kept");
-Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, wp) == RouteColours.Default, "back to a plain icon, back to the default colour");
+Check(RouteIcons.ColourAfterChange(RouteColours.Default, wp, d3) == "#FF4D4D", "a default-colored point takes the new icon's color");
+Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, nav) == "#FF6BD6", "a point still in the old icon's color takes the new one's");
+Check(RouteIcons.ColourAfterChange("#5BE37D", d3, nav) == "#5BE37D", "a color the racer chose is kept");
+Check(RouteIcons.ColourAfterChange("#FF4D4D", d3, wp) == RouteColours.Default, "back to a plain icon, back to the default color");
 Check(RouteIcons.Find("caution-2").Shape!.Split('M').Length - 1 == 4, "caution 2 is two marks (bar and dot each)");
 var fiaLayer = new RouteLayer { Name = "FIA", Container = Daymar };
 fiaLayer.Points.Add(new RoutePoint { Id = "p1", Icon = "canyon", Colour = "#FFE45C" });
@@ -641,7 +641,7 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Check(Uplink.Protocol.PartyKeys.Normalise("CD-7KQ4-M2X") == null && Uplink.Protocol.PartyKeys.Normalise("CD-7KQ0-M2XF") == null && Uplink.Protocol.PartyKeys.Normalise("") == null, "not-a-key is refused (wrong length, 0/O/1/I/L never used)");
 	Check(Uplink.Protocol.PartyRoles.Normalise("co-driver") == "Co-Driver" && Uplink.Protocol.PartyRoles.Normalise("Pilot") == null && Uplink.Protocol.PartyRoles.All.Count == 6, "roles: Driver, Co-Driver, Support, Security, Media, Spectator");
 	Check(Uplink.Protocol.PartyJson.Name(" Wren ") == "Wren" && Uplink.Protocol.PartyJson.Name("W") == null && Uplink.Protocol.PartyJson.Name(new string('x', 25)) == null, "names are 2-24 characters");
-	Check(Uplink.Protocol.PartyJson.Colour("#33ccff") == "#33CCFF" && Uplink.Protocol.PartyJson.Colour("blue") == null, "colours are #RRGGBB");
+	Check(Uplink.Protocol.PartyJson.Colour("#33ccff") == "#33CCFF" && Uplink.Protocol.PartyJson.Colour("blue") == null, "colors are #RRGGBB");
 	var ps = new Uplink.Protocol.PartyState { PartyId = "p1", Name = "Crew", HostUuid = "h", Key = "CD-7KQ4-M2XF", MaxSize = 4,
 		Members = { new Uplink.Protocol.PartyMemberInfo { Uuid = "h", Name = "Host", IsHost = true, Role = "Driver", Colour = "#FF8A3D", Online = true } } };
 	var psBack = Uplink.Protocol.PartyState.FromBytes(ps.ToBytes());
@@ -675,16 +675,16 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	var lf = Path.Combine(Path.GetTempPath(), "uplink-partylocal-" + Guid.NewGuid().ToString("N"));
 	Directory.CreateDirectory(lf);
 	var pl = new Uplink.Panel.PartyLocal(lf);
-	Check(pl.Shown && pl.ColourFor("w", "#33ccff") == "#33CCFF", "by default you see a member in their own colour");
+	Check(pl.Shown && pl.ColourFor("w", "#33ccff") == "#33CCFF", "by default you see a member in their own color");
 	var auto1 = pl.ColourFor("k", null);
-	Check(auto1 == pl.ColourFor("k", null) && Uplink.Panel.PartyLocal.Palette.Contains(auto1), "no colour of their own: one from the palette, the same every time");
+	Check(auto1 == pl.ColourFor("k", null) && Uplink.Panel.PartyLocal.Palette.Contains(auto1), "no color of their own: one from the palette, the same every time");
 	pl.SetColour("w", "#5be37d");
 	pl.SetShown(false);
 	pl.SetMe("Ithilien", "#FF8A3D");
 	var pl2 = new Uplink.Panel.PartyLocal(lf);
-	Check(pl2.ColourFor("w", "#33CCFF") == "#5BE37D" && pl2.HasOverride("w") && !pl2.Shown && pl2.MyName == "Ithilien" && pl2.MyColour == "#FF8A3D", "your colour for a member, markers on/off, your name and colour are remembered");
+	Check(pl2.ColourFor("w", "#33CCFF") == "#5BE37D" && pl2.HasOverride("w") && !pl2.Shown && pl2.MyName == "Ithilien" && pl2.MyColour == "#FF8A3D", "your color for a member, markers on/off, your name and color are remembered");
 	pl2.SetColour("w", null);
-	Check(pl2.ColourFor("w", "#33CCFF") == "#33CCFF", "back to their colour");
+	Check(pl2.ColourFor("w", "#33CCFF") == "#33CCFF", "back to their color");
 	Directory.Delete(lf, true);
 }
 
@@ -913,9 +913,9 @@ Console.WriteLine("== Rally Cards decks (v1.1)");
 	var items = deck.Cards[0].Items;
 	Check(deck.Name == "Stage 1 notes", $"deck names are trimmed and cleaned ({deck.Name})");
 	Check(items.Count == 3, "unknown item kinds are dropped from shared decks");
-	Check(items[0].Color == "#111111" && items[0].Points.Count == 4 && items[0].Points[3] == -200 && items[0].Width == 120, "bad colours, odd or non-numbers and huge widths are fixed");
+	Check(items[0].Color == "#111111" && items[0].Points.Count == 4 && items[0].Points[3] == -200 && items[0].Width == 120, "bad colors, odd or non-numbers and huge widths are fixed");
 	Check(items[1].IconId == Uplink.Panel.RallyCards.RallyIcons.All[0].Id && items[1].X == 1200, "unknown icons and positions off the card are fixed");
-	Check(items[2].Words!.Length == Uplink.Panel.RallyCards.RallyDeckStore.MaxWords && items[2].Size == "L" && items[2].Color == "#00FF7F", "text is capped; sizes and colours kept sane");
+	Check(items[2].Words!.Length == Uplink.Panel.RallyCards.RallyDeckStore.MaxWords && items[2].Size == "L" && items[2].Color == "#00FF7F", "text is capped; sizes and colors kept sane");
 	var (bad, deckProblem) = Uplink.Panel.RallyCards.RallyDeckStore.Import(System.Text.Encoding.UTF8.GetBytes("{\"not\":\"a deck\""));
 	Check(bad == null && deckProblem != null, $"a file that isn't a deck is refused ({deckProblem})");
 	Check(Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).Distinct().Count() == Uplink.Panel.RallyCards.RallyIcons.All.Count && Uplink.Panel.RallyCards.RallyIcons.All.Count >= 26, "26 built-in icons with unique ids");
@@ -948,7 +948,7 @@ Console.WriteLine("== v1.1.2: card icons, event panels, copy-last style");
 	var fresh = new Uplink.Navigation.RoutePoint { Id = "b", MarkedUtc = new DateTime(2026, 1, 2) };
 	clLayer.Points.Add(fresh);
 	clStore.StyleLikeLast(clLayer, fresh);
-	Check(fresh.Icon == "hazard" && fresh.Colour == "#FF8A3D", "a new point copies the last point's icon and colour");
+	Check(fresh.Icon == "hazard" && fresh.Colour == "#FF8A3D", "a new point copies the last point's icon and color");
 	clStore.SetCopyLastStyle(false);
 	var third = new Uplink.Navigation.RoutePoint { Id = "c" };
 	clLayer.Points.Add(third);

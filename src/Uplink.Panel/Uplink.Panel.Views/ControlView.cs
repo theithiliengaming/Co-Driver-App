@@ -1106,14 +1106,14 @@ public class ControlView : UserControl
 		routesButton.Classes.Add("ghost");
 		routesButton.HorizontalAlignment = HorizontalAlignment.Left;
 		routesButton.Content = "My routes…";
-		ToolTip.SetTip(routesButton, "Your own points on top of the track: mark, name, colour, reorder, hide, export");
+		ToolTip.SetTip(routesButton, "Your own points on top of the track: mark, name, color, reorder, hide, export");
 		routesButton.Click += (object? sender, RoutedEventArgs e) => { if (!AppNavigator.Go("routes")) context.RootObject.OpenRoutes(sender, e); };
 		Button partyButton = new Button();
 		children38.Add(partyButton);
 		partyButton.Classes.Add("ghost");
 		partyButton.HorizontalAlignment = HorizontalAlignment.Left;
 		partyButton.Content = "Party…";
-		ToolTip.SetTip(partyButton, "Host or join a party: see your friends on your overlay and Nav Map, with names, roles and colours");
+		ToolTip.SetTip(partyButton, "Host or join a party: see your friends on your overlay and Nav Map, with names, roles and colors");
 		partyButton.Click += (object? _, RoutedEventArgs _) => PartyWindow.Open(partyButton);
 		partyButton.IsVisible = false; // Race ▸ Party in the menu
 		Button eventsButton = new Button();

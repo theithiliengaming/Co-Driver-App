@@ -21,7 +21,7 @@ HTTP API for the website. Data is JSON files under `data/`, written atomically.
 |---|---|
 | `hello`, `status` | Presence: who is online, app version, activity. |
 | `pos` | Live position. Collected per lobby and sent to watchers as one frame per lobby several times a second (`race/p/<lobby>/positions`); also feeds race timing and the website live feed. |
-| `cmd` → `cmdres` | Lobby host commands: create lobby, invite / kick by RSI handle, leave, delete, live view, publish consent, collect runs, racer looks (colour, marker), ask everyone to go live, and race control — prepare (name + track), countdown, finish, reset, set a racer's standing. |
+| `cmd` → `cmdres` | Lobby host commands: create lobby, invite / kick by RSI handle, leave, delete, live view, publish consent, collect runs, racer looks (color, marker), ask everyone to go live, and race control — prepare (name + track), countdown, finish, reset, set a racer's standing. |
 | `ready` | Ready confirmation for the current race generation. |
 | `map/req` → `map/res` | Serves track packages (Core tracks and maps shared into a lobby) in chunks. |
 | `map/up` → `map/upres` | A lobby member shares a map into the lobby, or takes one out. |

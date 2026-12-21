@@ -183,9 +183,9 @@ public sealed class FlightCourseView : UserControl
 		// Icon colours: a few that read well on the dark view.
 		(string, string)[] swatches = { ("Cyan", "#7FE3FF"), ("Gold", "#FFD666"), ("Blue", "#5AA0FF"), ("Orange", "#FF8A3D"), ("Green", "#5BE37D"), ("Red", "#FF6B6B"), ("Magenta", "#E07BFF"), ("White", "#FFFFFF") };
 		GroundMapSettings m = GroundMapSettings.Current;
-		Control style = Pick("Shaded: the mesh in one colour, lit, with topo lines. Hidden line: the mesh as lines, with the ground behind it hidden. Linework: only the topo lines.",
+		Control style = Pick("Shaded: the mesh in one color, lit, with topo lines. Hidden line: the mesh as lines, with the ground behind it hidden. Linework: only the topo lines.",
 			new[] { ("Shaded", "shaded"), ("Hidden line", "hidden"), ("Linework", "lines") }, m.ViewStyle, (x, v) => x with { ViewStyle = v });
-		Control colour = Pick("The mesh's colour - shaded by the light, not by height",
+		Control colour = Pick("The mesh's color - shaded by the light, not by height",
 			Viewport.MeshColours.Select(c => (c.Name, c.Id)).ToArray(), m.MeshColour, (x, v) => x with { MeshColour = v });
 		Control detail = Pick("How far apart the mesh's points are. Automatic follows how much ground you've recorded.",
 			new[] { ("Automatic", 0.0), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("25 m", 25.0), ("50 m", 50.0) }, m.MeshStepM, (x, v) => x with { MeshStepM = v });
@@ -195,9 +195,9 @@ public sealed class FlightCourseView : UserControl
 			new[] { ("1 m", 1.0), ("0.5 m", 0.5), ("2 m", 2.0), ("5 m", 5.0), ("10 m", 10.0), ("Automatic", 0.0) }, m.ContourM, (x, v) => x with { ContourM = v });
 		Control tall = Pick("Draw heights taller so gentle ground shows its shape. Only the view - files and exports stay true to scale.",
 			new[] { ("× 1 (true)", 1.0), ("× 2", 2.0), ("× 3", 3.0), ("× 5", 5.0), ("× 10", 10.0) }, m.HeightScale, (x, v) => x with { HeightScale = v });
-		Control point = Pick("Colour of point marks", swatches, m.PointColour, (x, v) => x with { PointColour = v });
-		Control peak = Pick("Colour of peak marks (▲)", swatches, m.PeakColour, (x, v) => x with { PeakColour = v });
-		Control valley = Pick("Colour of valley marks (▼)", swatches, m.ValleyColour, (x, v) => x with { ValleyColour = v });
+		Control point = Pick("Color of point marks", swatches, m.PointColour, (x, v) => x with { PointColour = v });
+		Control peak = Pick("Color of peak marks (▲)", swatches, m.PeakColour, (x, v) => x with { PeakColour = v });
+		Control valley = Pick("Color of valley marks (▼)", swatches, m.ValleyColour, (x, v) => x with { ValleyColour = v });
 		CheckBox grid = new CheckBox { Content = "Background Grid", IsChecked = m.ShowGrid };
 		grid.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = grid.IsChecked == true }); Changed(); };
 		CheckBox captures = new CheckBox { Content = "Use the Terrain Captures Shown", IsChecked = m.MeshFromCaptures };
@@ -216,9 +216,9 @@ public sealed class FlightCourseView : UserControl
 		{
 			new TextBlock { Text = "3D VIEW", Classes = { "section" } },
 			Note("Your recorded points - the ground map, terrain captures and marks - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
-			Fold.Section("view.draw", "DRAW", true, true, Line(style, "View"), Line(colour, "Mesh Colour"), Line(tall, "Height"), grid),
+			Fold.Section("view.draw", "DRAW", true, true, Line(style, "View"), Line(colour, "Mesh Color"), Line(tall, "Height"), grid),
 			Fold.Section("view.mesh", "MESH", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"), build, _meshStatus),
-			Fold.Section("view.marks", "MARK COLOURS", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
+			Fold.Section("view.marks", "MARK COLORS", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
 		} };
 		return Fold.Card("view.card", card);
 	}

@@ -129,7 +129,7 @@ public sealed class RacerPresentation : IEquatable<RacerPresentation>
 		builder.Append((object?)TeamUuid);
 		builder.Append(", Shape = ");
 		builder.Append(Shape.ToString());
-		builder.Append(", Colour = ");
+		builder.Append(", Color = ");
 		builder.Append((object?)Colour);
 		return true;
 	}

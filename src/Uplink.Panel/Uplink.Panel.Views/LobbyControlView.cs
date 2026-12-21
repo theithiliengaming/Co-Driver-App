@@ -383,7 +383,7 @@ public class LobbyControlView : UserControl
 			CompiledBindingExtension compiledBindingExtension7 = compiledBindingExtension6.ProvideValue(context);
 			context.ProvideTargetProperty = null;
 			XamlDynamicSetters._003C_003EXamlDynamicSetter_6(comboBox5, compiledBindingExtension7);
-			ToolTip.SetTip(comboBox5, "Their colour on this lobby's view. Auto lets the view pick.");
+			ToolTip.SetTip(comboBox5, "Their color on this lobby's view. Auto lets the view pick.");
 			DataTemplate dataTemplate;
 			DataTemplate itemTemplate = (dataTemplate = new DataTemplate());
 			context.PushParent(dataTemplate);
@@ -1141,7 +1141,7 @@ public class LobbyControlView : UserControl
 		CompiledBindingExtension compiledBindingExtension27 = compiledBindingExtension26.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		XamlDynamicSetters._003C_003EXamlDynamicSetter_6(comboBox13, compiledBindingExtension27);
-		ToolTip.SetTip(comboBox13, "Auto lets the view pick the next colour in its palette.");
+		ToolTip.SetTip(comboBox13, "Auto lets the view pick the next color in its palette.");
 		DataTemplate itemTemplate4 = (dataTemplate = new DataTemplate());
 		context.PushParent(dataTemplate);
 		DataTemplate dataTemplate5 = dataTemplate;

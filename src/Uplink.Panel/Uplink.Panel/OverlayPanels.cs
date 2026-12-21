@@ -412,7 +412,7 @@ public static class OverlayPanels
 		{
 			Id = "speedo",
 			Name = "Speedometer",
-			What = "A round speedometer in the Interstellar colours - the game's speed when telemetry sends it, otherwise worked out from your position",
+			What = "A round speedometer in the Interstellar colors - the game's speed when telemetry sends it, otherwise worked out from your position",
 			GetShown = () => SpeedometerSettings.Current.Shown,
 			SetShown = on => SpeedometerSettings.Set(SpeedometerSettings.Current with { Shown = on }),
 			BaseSize = () => (SpeedometerSettings.BaseSize, SpeedometerSettings.BaseSize),
