@@ -1079,14 +1079,13 @@ Console.WriteLine("== team relay (figure-8 relay rules)");
 Console.WriteLine("== example tracks");
 {
 	var f8 = Uplink.Panel.ExampleContent.Figure8();
-	var exRing = Uplink.Panel.ExampleContent.KareahRing();
 	Check(f8.Problem() == null, $"the example figure-8 is a valid course ({f8.Problem()})");
-	Check(exRing.Problem() == null, $"the Kareah exRing is a valid course ({exRing.Problem()})");
 	var exLayer = new Uplink.Navigation.RouteLayer { Name = "x", Container = Uplink.Panel.ExampleContent.Container };
-	Uplink.Panel.ExampleContent.AddGroundPoints(exLayer);
-	Check(exLayer.Points.Count == 9 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 9, "the example ground route has 9 points with their own ids");
+	Uplink.Panel.ExampleContent.AddSprintPoints(exLayer);
+	Check(exLayer.Points.Count == 7 && exLayer.Points.Select(p => p.Id).Distinct().Count() == 7, "the example route (dune sprint) has 7 points with their own ids");
 	double fromShubin = Uplink.Navigation.Vec.Distance(new Uplink.Contracts.Vec3(exLayer.Points[0].X, exLayer.Points[0].Y, exLayer.Points[0].Z), Uplink.Panel.ExampleContent.Shubin);
-	Check(fromShubin > 0.3 && fromShubin < 0.5, $"it starts just north of Shubin SCD-1 ({fromShubin:0.00} km)");
+	Check(fromShubin > 1.0 && fromShubin < 1.3, $"it starts just east of Shubin SCD-1 ({fromShubin:0.00} km)");
+	Check(Uplink.Panel.ExampleContent.ExampleDeck().For == Uplink.Panel.ExampleContent.SprintName && !Uplink.Panel.ExampleContent.OldRouteNames.Contains(Uplink.Panel.ExampleContent.SprintName), "one example of each kind: the deck is for the example route, which isn't one of the old ones taken out");
 	// v1.4.2 examples: a Dakar-style deck, example ground under the figure 8.
 	var exDeck = Uplink.Panel.ExampleContent.ExampleDeck();
 	var iconIds = Uplink.Panel.RallyCards.RallyIcons.All.Select(i => i.Id).ToHashSet();

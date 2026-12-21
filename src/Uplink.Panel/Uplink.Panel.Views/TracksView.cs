@@ -61,7 +61,7 @@ public sealed class TracksView : UserControl
 
 	private void Build()
 	{
-		string shape = string.Join(",", new[] { _vm.FromTheCore, _vm.Shipped, _vm.InLobbies, _vm.Mine }.SelectMany(c => c).Select(r => r.Entry.Map.Id + r.Entry.Source.ToString() + r.Entry.Revision)) + "|" + _vm.Lobbies.Count;
+		string shape = string.Join(",", new[] { _vm.FromTheCore, _vm.Shipped, _vm.InLobbies, _vm.Mine }.SelectMany(c => c).Select(r => r.Entry.Map.Id + r.Entry.Source.ToString() + r.Entry.Revision)) + "|" + _vm.Lobbies.Count + "|" + HiddenTracks.Count;
 		if (shape == _built && _body.Children.Count > 0) return;
 		_built = shape;
 		_body.Children.Clear();
@@ -74,7 +74,14 @@ public sealed class TracksView : UserControl
 		_body.Children.Add(_note);
 
 		_body.Children.Add(Section("FROM RACE CONTROL", "Tracks on the Interstellar Core you're connected to. Every racer on it may race on these; only Race Control changes them.", _vm.FromTheCore, "None yet - connect to the server (Settings ▸ Server) to see them."));
-		_body.Children.Add(Section("SHIPPED WITH CO-DRIVER", "The tracks that come with the app, kept up to date by updates.", _vm.Shipped, "None."));
+		Control? showHidden = null;
+		if (HiddenTracks.Count > 0)
+		{
+			Button show = new Button { Content = $"Show Hidden Tracks ({HiddenTracks.Count})" };
+			show.Click += (object? _, RoutedEventArgs _) => { HiddenTracks.ShowAll(); Build(); };
+			showHidden = show;
+		}
+		_body.Children.Add(Section("SHIPPED WITH CO-DRIVER", "The tracks that come with the app, kept up to date by updates. Hide any you don't use; routes built on one keep working.", _vm.Shipped.Where(r => !HiddenTracks.IsHidden(r.Entry.Map.Id)), "None shown.", showHidden));
 		if (_vm.InLobbies.Count > 0 || _vm.InALobby)
 			_body.Children.Add(Section("SHARED IN YOUR LOBBIES", "Tracks shared into a lobby you're in. Whoever shared one, or the lobby's host, may take it out.", _vm.InLobbies, "None shared yet."));
 
@@ -132,6 +139,14 @@ public sealed class TracksView : UserControl
 			delete.Click += (object? _, RoutedEventArgs _) => { row.DeleteCommand.Execute(null); delete.Content = row.DeleteText; };
 			buttons.Add(share);
 			buttons.Add(delete);
+		}
+		if (row.Entry.Source == MapSource.Shipped)
+		{
+			Button hide = new Button { Content = "Hide" };
+			ToolTip.SetTip(hide, "Take it off this list. The file stays with the app, so routes built on it keep working; Show Hidden Tracks brings it back.");
+			Guid hideId = track.Id;
+			hide.Click += (object? _, RoutedEventArgs _) => { HiddenTracks.Hide(hideId); Build(); };
+			buttons.Add(hide);
 		}
 		if (row.CanUnshare)
 		{

@@ -1299,11 +1299,20 @@ public sealed class AppShell : UserControl
 		p.Children.Add(copy);
 		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		p.Children.Add(new TextBlock { Text = "EXAMPLES", Classes = { "section" }, Margin = new Thickness(0, 10, 0, 0) });
-		p.Children.Add(new TextBlock { Text = "Co-Driver comes with examples to try the modes: '" + ExampleContent.GroundName + "' (a ground route by Shubin SCD-1 on Daymar), '" + ExampleContent.Figure8Name + "' (a figure-8 flight course with laps, a ceiling and a floor) and '" + ExampleContent.KareahName + "' (a ring of gates around Security Post Kareah). Deleted one? Put them back here.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(new TextBlock { Text = "Co-Driver comes with one example of each kind to try the modes, all by Shubin SCD-1 on Daymar: " + ExampleContent.Names + ". Delete any of them where it lives, remove them all here, or put them back.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		TextBlock exampleSaid = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
-		Button examples = new Button { Content = "Put the examples back" };
+		Button examples = new Button { Content = "Put the Examples Back" };
 		examples.Click += (object? _, RoutedEventArgs _) => exampleSaid.Text = ExampleContent.Install(store) + ".";
-		p.Children.Add(examples);
+		Button removeExamples = new Button { Content = "Remove the Examples" };
+		ToolTip.SetTip(removeExamples, "Deletes the example route, flight course, terrain and Rally Cards deck. Your own files stay.");
+		removeExamples.Click += (object? _, RoutedEventArgs _) =>
+		{
+			if (!Equals(removeExamples.Tag, "sure")) { removeExamples.Tag = "sure"; removeExamples.Content = "Really remove them?"; return; }
+			removeExamples.Tag = null;
+			removeExamples.Content = "Remove the Examples";
+			exampleSaid.Text = ExampleContent.RemoveAll(store) + ".";
+		};
+		p.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { removeExamples, examples } });
 		p.Children.Add(exampleSaid);
 		return p;
 	}
