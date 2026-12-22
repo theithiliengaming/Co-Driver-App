@@ -49,10 +49,10 @@ public static class PanelList
 			panels = AppLook.Current.PanelOrder(panels, p => p.Id).ToList();
 			foreach (OverlayPanel p in panels)
 			{
-				TextBlock mark = new TextBlock { FontSize = 15.0, FontWeight = FontWeight.Bold, Width = 22.0, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
-				TextBlock detail = new TextBlock { FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
-				StackPanel words = new StackPanel { Spacing = 1.0, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = p.Name, FontWeight = FontWeight.SemiBold } } };
-				if (!compact) words.Children.Add(new TextBlock { Text = p.What, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+				TextBlock mark = new TextBlock { FontSize = 15.5, FontWeight = FontWeight.Bold, Width = 22.0, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center };
+				TextBlock detail = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+				StackPanel words = new StackPanel { Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = p.Name, FontWeight = FontWeight.SemiBold } } };
+				if (!compact) words.Children.Add(new TextBlock { Text = p.What, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
 				words.Children.Add(detail);
 				Button refresh = new Button { Content = "↻", Padding = new Thickness(8.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
 				ToolTip.SetTip(refresh, "Refresh: close and remake the " + p.Name + " (if it looks stuck or is in the wrong place)");
@@ -146,8 +146,8 @@ public static class PanelList
 				Button refresh = new Button { Content = "↻", Padding = new Thickness(8.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
 				ToolTip.SetTip(refresh, "Refresh: close and remake the " + p.Name + " (if it looks stuck or is in the wrong place)");
 				refresh.Click += (object? _, RoutedEventArgs _) => OverlayPanels.Refresh(id);
-				TextBlock mark = new TextBlock { FontSize = 15.0, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-				TextBlock detail = new TextBlock { FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+				TextBlock mark = new TextBlock { FontSize = 15.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+				TextBlock detail = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 				Control preview = PanelPreview.For(id);
 				preview.IsVisible = ShowSamples;
 				preview.HorizontalAlignment = HorizontalAlignment.Left;
@@ -155,8 +155,8 @@ public static class PanelList
 				{
 					Width = 300,
 					Margin = new Thickness(0, 0, 12, 12),
-					Padding = new Thickness(12, 10),
-					CornerRadius = new CornerRadius(8),
+					Padding = new Thickness(12, 12),
+					CornerRadius = new CornerRadius(6),
 					Background = new SolidColorBrush(Color.FromArgb(22, 207, 233, 245)),
 					BorderThickness = new Thickness(1),
 					Child = new StackPanel
@@ -164,9 +164,9 @@ public static class PanelList
 						Spacing = 6,
 						Children =
 						{
-							new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { toggle, refresh, mark, new TextBlock { Text = p.Name, FontWeight = FontWeight.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 } } },
+							new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { toggle, refresh, mark, new TextBlock { Text = p.Name, FontWeight = FontWeight.SemiBold, FontSize = 13.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 } } },
 							preview,
-							new TextBlock { Text = p.What, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap },
+							new TextBlock { Text = p.What, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap },
 							detail
 						}
 					}
@@ -194,7 +194,7 @@ public static class PanelList
 			finally { filling = false; }
 		}
 
-		StackPanel all = new StackPanel { Spacing = 10, Children = { sample, grid } };
+		StackPanel all = new StackPanel { Spacing = 12, Children = { sample, grid } };
 		DispatcherTimer tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Fill());
 		all.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Make(); Fill(); tick.Start(); };
 		all.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();

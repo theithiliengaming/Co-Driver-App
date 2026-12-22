@@ -66,6 +66,11 @@ public static class UiTheme
 			0xFFD666u => 0xFFE55Fu, // yellow
 			0xFFB347u => 0xFFE55Fu, // amber warning → status yellow
 			0xFF6B6Bu => 0xFF5F6Du, // red
+			// v1.5 UI pass: the Routes page's own shades onto the palette.
+			0x1E9EA6u => 0x3DC9D6u, // routes teal → accent teal
+			0xFF8A3Du => 0xFD904Cu, // routes orange → light orange
+			0x3DDC84u => 0x5FE0A0u, // save green → status green
+			0x0B1418u => 0x050C0Du, // ink → page dark
 			_ => rgb
 		};
 		return a | to;

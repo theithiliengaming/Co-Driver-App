@@ -26,7 +26,7 @@ public sealed class TelemetryDashboard : UserControl
 	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
 
 	private readonly GameTelemetryHub _hub;
-	private readonly WrapPanel _panels = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 14, 16) };
+	private readonly WrapPanel _panels = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 16, 16) };
 	private readonly List<TelemetryModuleView> _views = new();
 	private readonly Ellipse _dot = new Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center };
 	private readonly TextBlock _status = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -44,7 +44,7 @@ public sealed class TelemetryDashboard : UserControl
 		sample.Click += (object? _, RoutedEventArgs _) => _hub.ShowSample();
 		Button retry = new Button { Content = "↻ Reconnect" };
 		retry.Click += (object? _, RoutedEventArgs _) => _hub.Reconnect();
-		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(14, 0, 14, 10) };
+		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(16, 0, 16, 12) };
 		bar.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _dot, _status } });
 		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { sample, retry, panels } };
 		Grid.SetColumn(buttons, 2);
@@ -76,7 +76,7 @@ public sealed class TelemetryDashboard : UserControl
 		_views.Clear();
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All.Where(p => s.InApp(p.Id)))
 		{
-			TelemetryModuleView v = new TelemetryModuleView(info, onGame: false) { Margin = new Thickness(0, 0, 10, 10), VerticalAlignment = VerticalAlignment.Top };
+			TelemetryModuleView v = new TelemetryModuleView(info, onGame: false) { Margin = new Thickness(0, 0, 12, 12), VerticalAlignment = VerticalAlignment.Top };
 			_views.Add(v);
 			_panels.Children.Add(v);
 		}
@@ -86,11 +86,11 @@ public sealed class TelemetryDashboard : UserControl
 		_chooser.Children.Clear();
 		// The switches come first so they stay at the left edge; the panel's name follows them.
 		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };
-		head.Children.Add(new TextBlock { Text = "In the App", FontSize = 10, Foreground = Muted });
-		TextBlock onGame = new TextBlock { Text = "On the Game", FontSize = 10, Foreground = Muted };
+		head.Children.Add(new TextBlock { Text = "In the App", FontSize = 9.5, Foreground = Muted });
+		TextBlock onGame = new TextBlock { Text = "On the Game", FontSize = 9.5, Foreground = Muted };
 		Grid.SetColumn(onGame, 1);
 		head.Children.Add(onGame);
-		TextBlock panelHead = new TextBlock { Text = "Panel", FontSize = 10, Foreground = Muted };
+		TextBlock panelHead = new TextBlock { Text = "Panel", FontSize = 9.5, Foreground = Muted };
 		Grid.SetColumn(panelHead, 2);
 		head.Children.Add(panelHead);
 		_chooser.Children.Add(head);

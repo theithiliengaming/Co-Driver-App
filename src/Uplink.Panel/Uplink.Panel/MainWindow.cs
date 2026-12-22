@@ -78,7 +78,7 @@ public class MainWindow : Window
 			StackPanel stackPanel = (StackPanel)obj;
 			context.PushParent(stackPanel);
 			stackPanel.HorizontalAlignment = HorizontalAlignment.Center;
-			stackPanel.Spacing = 1.0;
+			stackPanel.Spacing = 2.0;
 			Controls children = stackPanel.Children;
 			Border border2;
 			Border border = (border2 = new Border());
@@ -104,7 +104,7 @@ public class MainWindow : Window
 			context.ProvideTargetProperty = null;
 			AvaloniaObjectExtensions.Bind(textBlock5, textProperty, binding);
 			textBlock5.FontFamily = new FontFamily(((IUriContext)context).BaseUri, "Consolas, Cascadia Mono, monospace");
-			textBlock5.FontSize = 10.0;
+			textBlock5.FontSize = 9.5;
 			textBlock5.Foreground = UiTheme.Brush(4287663232u);
 			context.PopParent();
 			((ISupportInitialize)textBlock3).EndInit();
@@ -124,7 +124,7 @@ public class MainWindow : Window
 			CompiledBindingExtension binding2 = compiledBindingExtension2.ProvideValue(context);
 			context.ProvideTargetProperty = null;
 			AvaloniaObjectExtensions.Bind(textBlock9, textProperty2, binding2);
-			textBlock9.FontSize = 10.5;
+			textBlock9.FontSize = 11.0;
 			textBlock9.Foreground = UiTheme.Brush(4287663232u);
 			textBlock9.HorizontalAlignment = HorizontalAlignment.Center;
 			context.PopParent();
@@ -147,7 +147,7 @@ public class MainWindow : Window
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(14.0, GridUnitType.Pixel)));
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 			grid.ColumnDefinitions = columnDefinitions;
-			grid.Margin = new Thickness(0.0, 0.0, 0.0, 5.0);
+			grid.Margin = new Thickness(0.0, 0.0, 0.0, 6.0);
 			Controls children = grid.Children;
 			TextBlock textBlock2;
 			TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -1251,7 +1251,7 @@ public class MainWindow : Window
 		children3.Add(textBlock);
 		textBlock2.Classes.Add("heading");
 		textBlock2.Text = "CO-DRIVER";
-		textBlock2.Margin = new Thickness(14.0, 0.0, 12.0, 0.0);
+		textBlock2.Margin = new Thickness(16.0, 0.0, 12.0, 0.0);
 		textBlock2.VerticalAlignment = VerticalAlignment.Center;
 		textBlock2.FontSize = 12.0;
 		((ISupportInitialize)textBlock2).EndInit();
@@ -1431,7 +1431,7 @@ public class MainWindow : Window
 		context.PushParent(textBlock6);
 		TextBlock textBlock7 = textBlock6;
 		textBlock7.Classes.Add("label");
-		textBlock7.FontSize = 10.0;
+		textBlock7.FontSize = 9.5;
 		textBlock7.Text = "as";
 		textBlock7.VerticalAlignment = VerticalAlignment.Center;
 		StyledProperty<bool> isVisibleProperty4 = Visual.IsVisibleProperty;
@@ -1540,7 +1540,7 @@ public class MainWindow : Window
 		border9.Background = UiTheme.Brush(4278587667u);
 		border9.BorderBrush = UiTheme.Brush(4279385927u);
 		border9.BorderThickness = new Thickness(0.0, 1.0, 0.0, 1.0);
-		border9.Padding = new Thickness(14.0, 8.0, 14.0, 10.0);
+		border9.Padding = new Thickness(16.0, 8.0, 16.0, 12.0);
 		StackPanel stackPanel17;
 		StackPanel stackPanel16 = (stackPanel17 = new StackPanel());
 		((ISupportInitialize)stackPanel16).BeginInit();
@@ -1618,8 +1618,8 @@ public class MainWindow : Window
 		TextBlock textBlock19 = textBlock6;
 		Grid.SetColumn(textBlock19, 1);
 		textBlock19.Classes.Add("label");
-		textBlock19.FontSize = 11.5;
-		textBlock19.Margin = new Thickness(10.0, 0.0, 10.0, 0.0);
+		textBlock19.FontSize = 12.0;
+		textBlock19.Margin = new Thickness(12.0, 0.0, 12.0, 0.0);
 		textBlock19.VerticalAlignment = VerticalAlignment.Center;
 		textBlock19.TextWrapping = TextWrapping.Wrap;
 		textBlock19.MaxLines = 2;
@@ -1691,7 +1691,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock23, textProperty4, binding15);
 		textBlock23.Width = 52.0;
-		textBlock23.FontSize = 10.5;
+		textBlock23.FontSize = 11.0;
 		textBlock23.FontWeight = FontWeight.Bold;
 		textBlock23.LetterSpacing = 1.0;
 		textBlock23.Foreground = UiTheme.Brush(4294938957u);
@@ -1737,7 +1737,7 @@ public class MainWindow : Window
 		columnDefinitions3.Add(new ColumnDefinition(new GridLength(11.0, GridUnitType.Star)));
 		columnDefinitions3.Add(new ColumnDefinition(new GridLength(20.0, GridUnitType.Star)));
 		grid17.ColumnDefinitions = columnDefinitions3;
-		grid17.ColumnSpacing = 10.0;
+		grid17.ColumnSpacing = 12.0;
 		Controls children28 = grid17.Children;
 		Button button23;
 		Button button22 = (button23 = new Button());
@@ -1798,7 +1798,7 @@ public class MainWindow : Window
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock27, textProperty5, binding18);
 		textBlock27.FontWeight = FontWeight.Bold;
-		textBlock27.FontSize = 14.0;
+		textBlock27.FontSize = 13.0;
 		textBlock27.LetterSpacing = 1.0;
 		textBlock27.HorizontalAlignment = HorizontalAlignment.Center;
 		textBlock27.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -1847,8 +1847,8 @@ public class MainWindow : Window
 		rowDefinitions2.Add(new RowDefinition(new GridLength(1.0, GridUnitType.Star)));
 		rowDefinitions2.Add(new RowDefinition(new GridLength(1.0, GridUnitType.Star)));
 		grid21.RowDefinitions = rowDefinitions2;
-		grid21.ColumnSpacing = 5.0;
-		grid21.RowSpacing = 5.0;
+		grid21.ColumnSpacing = 6.0;
+		grid21.RowSpacing = 6.0;
 		Controls children32 = grid21.Children;
 		Border border15;
 		Border border14 = (border15 = new Border());
@@ -2134,7 +2134,7 @@ public class MainWindow : Window
 		columnDefinitions9.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		columnDefinitions9.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid41.ColumnDefinitions = columnDefinitions9;
-		grid41.ColumnSpacing = 14.0;
+		grid41.ColumnSpacing = 16.0;
 		Controls children45 = grid41.Children;
 		ToggleSwitch toggleSwitch7;
 		ToggleSwitch toggleSwitch6 = (toggleSwitch7 = new ToggleSwitch());
@@ -2747,7 +2747,7 @@ public class MainWindow : Window
 		border37.Background = UiTheme.Brush(4278455567u);
 		border37.BorderBrush = UiTheme.Brush(4279385927u);
 		border37.BorderThickness = new Thickness(0.0, 1.0, 0.0, 0.0);
-		border37.Padding = new Thickness(8.0, 5.0, 8.0, 5.0);
+		border37.Padding = new Thickness(8.0, 6.0, 8.0, 6.0);
 		ItemsControl itemsControl2;
 		ItemsControl itemsControl = (itemsControl2 = new ItemsControl());
 		((ISupportInitialize)itemsControl).BeginInit();
@@ -2795,7 +2795,7 @@ public class MainWindow : Window
 		CompiledBindingExtension binding69 = compiledBindingExtension107.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(border41, isVisibleProperty25, binding69);
-		border41.Padding = new Thickness(18.0, 40.0, 18.0, 18.0);
+		border41.Padding = new Thickness(16.0, 40.0, 16.0, 16.0);
 		Border border43;
 		Border border42 = (border43 = new Border());
 		((ISupportInitialize)border42).BeginInit();
@@ -2818,7 +2818,7 @@ public class MainWindow : Window
 		StackPanel stackPanel30 = (stackPanel4 = stackPanel29);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel31 = stackPanel4;
-		stackPanel31.Spacing = 10.0;
+		stackPanel31.Spacing = 12.0;
 		Controls children71 = stackPanel31.Children;
 		TextBlock textBlock63;
 		TextBlock textBlock62 = (textBlock63 = new TextBlock());

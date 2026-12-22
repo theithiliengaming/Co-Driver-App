@@ -28,7 +28,7 @@ public sealed class PanelRulesEditor : StackPanel
 
 	public PanelRulesEditor(Dictionary<string, string>? rules, List<string>? hidden, string mode, bool enabled, params string[] skip)
 	{
-		Spacing = 3;
+		Spacing = 4;
 		Touched = rules != null || hidden != null;
 		foreach (var (plugin, pluginName) in EventPanels.Plugins)
 		{
@@ -80,7 +80,7 @@ public sealed class PanelRulesEditor : StackPanel
 
 	private static Control Row(ComboBox c, string name, bool bold, double indent)
 	{
-		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(indent, bold ? 6 : 0, 0, 0) };
+		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(indent, bold ? 6 : 0, 0, 0) };
 		row.Children.Add(c);
 		row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal });
 		return row;

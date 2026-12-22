@@ -23,13 +23,13 @@ public static class SettingRow
 			c.VerticalAlignment = VerticalAlignment.Top;
 			left.Children.Add(c);
 		}
-		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(mark != null ? "Auto,26,*" : "Auto,*"), Margin = new Thickness(0.0, 1.0) };
+		Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions(mark != null ? "Auto,26,*" : "Auto,*"), Margin = new Thickness(0.0, 2.0) };
 		g.Children.Add(left);
 		int at = 1;
 		if (mark != null)
 		{
 			mark.VerticalAlignment = VerticalAlignment.Top;
-			mark.Margin = new Thickness(4.0, 5.0, 0.0, 0.0);
+			mark.Margin = new Thickness(4.0, 6.0, 0.0, 0.0);
 			Grid.SetColumn(mark, at++);
 			g.Children.Add(mark);
 		}
@@ -42,9 +42,9 @@ public static class SettingRow
 	/// <summary>A name in semi-bold with a muted note under it.</summary>
 	public static StackPanel Words(string name, string? note)
 	{
-		StackPanel s = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 5.0, 0.0, 0.0) };
+		StackPanel s = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) };
 		s.Children.Add(new TextBlock { Text = name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
-		if (!string.IsNullOrEmpty(note)) s.Children.Add(new TextBlock { Text = note, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+		if (!string.IsNullOrEmpty(note)) s.Children.Add(new TextBlock { Text = note, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
 		return s;
 	}
 }

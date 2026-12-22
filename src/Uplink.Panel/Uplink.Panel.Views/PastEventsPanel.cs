@@ -66,7 +66,7 @@ public sealed class PastEventsPanel : UserControl
 		Content = new ScrollViewer
 		{
 			HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-			Content = new StackPanel { Spacing = 10.0, Margin = new Thickness(14.0, 6.0), Children = { _status, saveCard, libCard } }
+			Content = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0, 6.0), Children = { _status, saveCard, libCard } }
 		};
 		_tick = new DispatcherTimer(TimeSpan.FromSeconds(2.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); _shape = "-"; Refresh(); };
@@ -100,7 +100,7 @@ public sealed class PastEventsPanel : UserControl
 			_toSave.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children =
 			{
 				save,
-				new TextBlock { Text = $"{e.Name} · {EventKinds.Label(e.Kind)} · {e.Phase}" + (saved ? " · in the library" : ""), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 }
+				new TextBlock { Text = $"{e.Name} · {EventKinds.Label(e.Kind)} · {e.Phase}" + (saved ? " · in the library" : ""), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.0 }
 			} });
 		}
 		if (_toSave.Children.Count == 0) _toSave.Children.Add(new TextBlock { Text = "No events of yours on the server right now.", Foreground = Muted, FontSize = 12.0 });
@@ -126,7 +126,7 @@ public sealed class PastEventsPanel : UserControl
 			_list.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children =
 			{
 				show, delete,
-				new TextBlock { Text = $"{name} · {info.Length / 1024.0:0} KB", VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 }
+				new TextBlock { Text = $"{name} · {info.Length / 1024.0:0} KB", VerticalAlignment = VerticalAlignment.Center, FontSize = 12.0 }
 			} });
 		}
 		if (_list.Children.Count == 0) _list.Children.Add(new TextBlock { Text = "No past events yet. They appear here when they finish.", Foreground = Muted, FontSize = 12.0 });

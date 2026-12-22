@@ -88,7 +88,7 @@ public class MapsView : UserControl, IMapFiles
 			context.PushParent(textBlock4);
 			TextBlock textBlock5 = textBlock4;
 			textBlock5.Classes.Add("value");
-			textBlock5.FontSize = 12.5;
+			textBlock5.FontSize = 12.0;
 			StyledProperty<string?> textProperty = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EPanelMapRow_002CUplink_002EPanel_002ETitle_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -432,8 +432,8 @@ public class MapsView : UserControl, IMapFiles
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());

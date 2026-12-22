@@ -73,6 +73,7 @@ public static class RouteFile
 				if (p.Group.Length > 0) w.WriteString("group", p.Group);
 				if (p.Locked) w.WriteBoolean("locked", true);
 				if (p.HeightGuessed) w.WriteBoolean("heightGuessed", true);
+				if (p.Unmarked) w.WriteBoolean("unmarked", true);
 				w.WriteStartArray("localKm");
 				w.WriteNumberValue(p.X);
 				w.WriteNumberValue(p.Y);
@@ -165,6 +166,7 @@ public static class RouteFile
 						Locked = Bool(e, "locked") ?? false,
 						X = xyz[0], Y = xyz[1], Z = xyz[2],
 						HeightGuessed = Bool(e, "heightGuessed") ?? false,
+						Unmarked = Bool(e, "unmarked") ?? false,
 					};
 					if (point.Note.Length > 500) point.Note = point.Note[..500];
 					if (DateTime.TryParse(Str(e, "markedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var marked))

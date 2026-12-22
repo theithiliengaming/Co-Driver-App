@@ -649,7 +649,7 @@ public class LobbyControlView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
 		stackPanel5.Margin = new Thickness(12.0, 12.0, 12.0, 12.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		TextBlock textBlock2;
 		TextBlock textBlock = (textBlock2 = new TextBlock());

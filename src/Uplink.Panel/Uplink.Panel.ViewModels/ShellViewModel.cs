@@ -430,13 +430,19 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public bool NavigationOn => (object)NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map != null;
 
+	/// <summary>
+	/// The overlay guides you: a navigation track is chosen, or (v1.5) a route is active and shown. An active route is drawn
+	/// without a track; a track only adds its own places, and hides routes made for another track.
+	/// </summary>
+	public bool GuidanceOn => NavigationOn || Routes.Active is { Shown: true } active && active.Points.Count > 0;
+
 	/// <summary>The track navigation uses (chosen on SETUP, or the race's), for the Nav Map's notes.</summary>
 	public MapDefinition? NavigationMap => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map;
 
 	/// <summary>The game has the keyboard (false when you've Alt+Tabbed out).</summary>
 	public bool GameForeground => _gameWindow.IsForeground;
 
-	public bool NavOverlayWanted => NavigationOverlay.Wanted(NavigationOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
+	public bool NavOverlayWanted => NavigationOverlay.Wanted(GuidanceOn, _settings.NavOverlayVisible, _game.Found, _gameWindow.IsForeground, _settings.NavOverlayKeepsUp);
 
 	public GameWindowState GameRect => _game;
 
@@ -1438,7 +1444,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			Dispatcher.UIThread.Post(OnRoutesChanged);
 		};
 		Alignments.Load();
-		Nav = new NavigationViewModel(Points, () => NavigationOn, () => _navSession)
+		Nav = new NavigationViewModel(Points, () => GuidanceOn, () => _navSession)
 		{
 			Frames = () => _frames,
 			Latest = () => (!_session.TryGetLatest(out PositionSample sample)) ? null : sample,
@@ -1449,7 +1455,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			},
 			Map = () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap),
 			SurfaceDistance = () => _settings.NavSurfaceDistance,
-			Route = (MapDefinition? map) => RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
+			Route = (MapDefinition? map) => map == null || RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
 			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
 			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
 			RouteBrightnessSetting = () => Routes.Brightness,
@@ -1711,9 +1717,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			return "route '" + active.Name + "' is hidden - My Routes: Show this layer";
 		}
-		if (!NavigationOn)
+		if (!GuidanceOn)
 		{
-			return "navigation is off - choose the track on SETUP";
+			return "navigation is off - make a route active, or choose a track on SETUP";
 		}
 		if (active.Points.Count == 0)
 		{
@@ -1749,7 +1755,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			return "route " + active.Name + " (hidden)";
 		}
-		return RouteTargets.AppliesTo(active, map) ? ("route " + active.Name) : ("route " + active.Name + " is for another track");
+		return map == null || RouteTargets.AppliesTo(active, map) ? ("route " + active.Name) : ("route " + active.Name + " is for another track");
 	}
 
 	/// <summary>The tracks this Co-Driver has (for making an event's course from a route).</summary>

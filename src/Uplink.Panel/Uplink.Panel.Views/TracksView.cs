@@ -26,7 +26,7 @@ public sealed class TracksView : UserControl
 
 	private readonly ShellViewModel _shell;
 	private readonly MapsViewModel _vm;
-	private readonly StackPanel _body = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 16.0), MaxWidth = 980.0, HorizontalAlignment = HorizontalAlignment.Left };
+	private readonly StackPanel _body = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0, 0.0, 16.0, 16.0), MaxWidth = 980.0, HorizontalAlignment = HorizontalAlignment.Left };
 	private readonly TextBlock _note = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 
 	public TracksView(ShellViewModel shell)
@@ -155,7 +155,7 @@ public sealed class TracksView : UserControl
 			buttons.Add(unshare);
 		}
 		StackPanel words = SettingRow.Words(row.Title, row.Detail);
-		words.Margin = new Thickness(0.0, 5.0, 0.0, 0.0);
+		words.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
 		Grid g = SettingRow.Make(words, null, buttons.ToArray());
 		g.Margin = new Thickness(0.0, 2.0);
 		return g;

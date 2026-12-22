@@ -100,8 +100,8 @@ public sealed class RouteFromPlacesWindow : Window
 	{
 		StackPanel top = new StackPanel
 		{
-			Spacing = 10.0,
-			Margin = new Thickness(14.0, 12.0, 14.0, 6.0)
+			Spacing = 12.0,
+			Margin = new Thickness(16.0, 12.0, 16.0, 6.0)
 		};
 		top.Children.Add(Row(Label("Track"), _track));
 		Button fromFile = new Button { Content = "Load a places file…" };
@@ -127,7 +127,7 @@ public sealed class RouteFromPlacesWindow : Window
 		StackPanel bottom = new StackPanel
 		{
 			Spacing = 8.0,
-			Margin = new Thickness(14.0, 6.0, 14.0, 12.0)
+			Margin = new Thickness(16.0, 6.0, 16.0, 12.0)
 		};
 		Button all = new Button { Content = "Tick all" };
 		all.Click += (object? _, RoutedEventArgs _) => SetAll(true);
@@ -152,7 +152,7 @@ public sealed class RouteFromPlacesWindow : Window
 		dock.Children.Add(new ScrollViewer
 		{
 			Content = _list,
-			Margin = new Thickness(14.0, 0.0),
+			Margin = new Thickness(16.0, 0.0),
 			HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
 		});
 		return dock;
@@ -332,7 +332,7 @@ public sealed class RouteFromPlacesWindow : Window
 		Button button = new Button
 		{
 			Content = text,
-			Padding = new Thickness(4.0, 1.0),
+			Padding = new Thickness(4.0, 2.0),
 			IsEnabled = enabled,
 			VerticalAlignment = VerticalAlignment.Center
 		};

@@ -61,7 +61,7 @@ public sealed class OverlayLayoutWindow : Window
 	private readonly Border _frame = new Border { BorderThickness = new Thickness(1.0), CornerRadius = new CornerRadius(6.0), ClipToBounds = true };
 	private readonly StackPanel _library = new StackPanel { Spacing = 6.0 };
 	private readonly StackPanel _selected = new StackPanel { Spacing = 8.0 };
-	private readonly StackPanel _groups = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _groups = new StackPanel { Spacing = 12.0 };
 	private readonly TextBlock _gameLine = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private (double X, double Y, double W, double H, bool Found) _game;
@@ -100,7 +100,7 @@ public sealed class OverlayLayoutWindow : Window
 		_frame.Child = _canvas;
 		_frame.SizeChanged += (object? _, SizeChangedEventArgs _) => Draw();
 
-		Button apply = new Button { Content = "Update Screen", Padding = new Thickness(16.0, 6.0) };
+		Button apply = Ui.Big(new Button { Content = "Update Screen" });
 		apply.Classes.Add("accent");
 		apply.Click += (object? _, RoutedEventArgs _) => Apply();
 		Button revert = new Button { Content = "Undo Changes" };
@@ -147,7 +147,7 @@ public sealed class OverlayLayoutWindow : Window
 			Say(moved == 0 ? "Every panel is already on the screen." : $"{moved} panel{(moved == 1 ? "" : "s")} or group{(moved == 1 ? "" : "s")} brought back on. Press Update Screen to put them there on the game.");
 		};
 		left.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Monitor size", VerticalAlignment = VerticalAlignment.Center }, size, onScreen } });
-		Grid leftGrid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(16.0, 14.0, 8.0, 14.0) };
+		Grid leftGrid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(16.0, 16.0, 8.0, 16.0) };
 		leftGrid.Children.Add(left);
 		Grid.SetRow(_frame, 1);
 		_frame.Margin = new Thickness(0.0, 8.0);
@@ -155,16 +155,16 @@ public sealed class OverlayLayoutWindow : Window
 		TextBlock help = new TextBlock
 		{
 			Text = "Drag a panel to move it · drag its corner ◢ to size it · drop a panel against another panel or a group to join them: side by side they share one height, stacked they share one width · drag a group by its ⠿ tab, size it by its corner · drag a panel out of a group to take it out · Ctrl+click picks several: Ctrl+G groups them, Ctrl+Shift+G ungroups · right-click for more · the red box is the debug text Co-Driver reads, so panels are kept off it.",
-			FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap
+			FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap
 		};
 		Grid.SetRow(help, 2);
 		leftGrid.Children.Add(help);
-		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0.0, 10.0, 0.0, 0.0), Children = { apply, revert, close } };
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0.0, 12.0, 0.0, 0.0), Children = { apply, revert, close } };
 		StackPanel bottom = new StackPanel { Spacing = 6.0, Children = { buttons, _status } };
 		Grid.SetRow(bottom, 3);
 		leftGrid.Children.Add(bottom);
 
-		StackPanel right = new StackPanel { Spacing = 14.0, Margin = new Thickness(8.0, 14.0, 16.0, 14.0) };
+		StackPanel right = new StackPanel { Spacing = 16.0, Margin = new Thickness(8.0, 16.0, 16.0, 16.0) };
 		right.Children.Add(Card("Selected", _selected));
 		right.Children.Add(Fold.Card("overlay-groups", Card("Groups", _groups)));
 		right.Children.Add(Fold.Card("overlay-library", Card("Panel Library", _library)));
@@ -346,7 +346,7 @@ public sealed class OverlayLayoutWindow : Window
 			Border focus = new Border
 			{
 				Width = f.W * _k, Height = f.H * _k, BorderBrush = Fixed(0xAAFFFFFFu), BorderThickness = new Thickness(1.5), IsHitTestVisible = false,
-				Child = new TextBlock { Text = "party / team markers in focus", FontSize = 10.0, Foreground = Fixed(0xCCFFFFFFu), Margin = new Thickness(4.0, 2.0) }
+				Child = new TextBlock { Text = "party / team markers in focus", FontSize = 9.5, Foreground = Fixed(0xCCFFFFFFu), Margin = new Thickness(4.0, 2.0) }
 			};
 			Canvas.SetLeft(focus, f.X * _k);
 			Canvas.SetTop(focus, f.Y * _k);
@@ -359,7 +359,7 @@ public sealed class OverlayLayoutWindow : Window
 				Width = z.W * _k, Height = z.H * _k,
 				Background = Fixed(0x33FF5F6Du),
 				BorderBrush = Fixed(0xFFFF5F6Du), BorderThickness = new Thickness(1.5),
-				Child = new TextBlock { Text = "DEBUG TEXT · keep clear", FontSize = 10.0, Foreground = Fixed(0xFFFFB3BAu), Margin = new Thickness(4.0, 2.0), TextTrimming = TextTrimming.CharacterEllipsis },
+				Child = new TextBlock { Text = "DEBUG TEXT · keep clear", FontSize = 9.5, Foreground = Fixed(0xFFFFB3BAu), Margin = new Thickness(4.0, 2.0), TextTrimming = TextTrimming.CharacterEllipsis },
 				IsHitTestVisible = false
 			};
 			ToolTip.SetTip(zone, "Co-Driver reads your position from the game's debug text here. Panels can't go on it.");
@@ -379,13 +379,13 @@ public sealed class OverlayLayoutWindow : Window
 		bool custom = dock != null && OverlayDocks.LeafOf(dock, it.Panel.Id)?.CustomW is > 0;
 		string? problem = it.Panel.Problem();
 		TextBlock name = new TextBlock { Text = it.Panel.Name, FontWeight = FontWeight.Bold, FontSize = Math.Clamp(13 * _k / 0.45, 9, 14), Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
-		TextBlock size = new TextBlock { Text = $"{it.W:0}×{it.H:0}" + (custom ? " · own width" : "") + (it.Clamped ? " · at its limit" : "") + (problem != null ? "  ⚠" : ""), FontSize = 10.0, Foreground = problem != null || it.Clamped ? Fixed(0xFFFFB347u) : Fixed(0xAACFE9F5u) };
+		TextBlock size = new TextBlock { Text = $"{it.W:0}×{it.H:0}" + (custom ? " · own width" : "") + (it.Clamped ? " · at its limit" : "") + (problem != null ? "  ⚠" : ""), FontSize = 9.5, Foreground = problem != null || it.Clamped ? Fixed(0xFFFFB347u) : Fixed(0xAACFE9F5u) };
 		if (problem != null) ToolTip.SetTip(size, "Missing: " + problem);
 		else if (it.Clamped) ToolTip.SetTip(size, "The group wants this panel bigger or smaller than it can go, so it doesn't quite line up. Size the group, or give the panel its own width (right-click).");
 		Border grip = new Border { Width = 12, Height = 12, Background = Fixed(picked ? 0xFFFF914Du : 0xFF03B4C9u), CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = new Cursor(StandardCursorType.BottomRightCorner) };
 		ToolTip.SetTip(grip, dock == null ? "Drag to size the " + it.Panel.Name : custom ? "Drag to set this panel's own width" : "Drag to size the whole group");
 		Grid inner = new Grid();
-		inner.Children.Add(new StackPanel { Margin = new Thickness(6.0, 4.0), Spacing = 1.0, Children = { name, size } });
+		inner.Children.Add(new StackPanel { Margin = new Thickness(6.0, 4.0), Spacing = 2.0, Children = { name, size } });
 		inner.Children.Add(grip);
 		Border box = new Border
 		{
@@ -422,9 +422,9 @@ public sealed class OverlayLayoutWindow : Window
 		string dir = d.Root!.IsPanel ? "" : d.Root.Dir == OverlayDocks.Horizontal ? " ⇆" : " ⇅";
 		Border tab = new Border
 		{
-			Background = Fixed(0xEE03B4C9u), CornerRadius = new CornerRadius(4, 4, 0, 0), Padding = new Thickness(6, 1),
+			Background = Fixed(0xEE03B4C9u), CornerRadius = new CornerRadius(4, 4, 0, 0), Padding = new Thickness(6, 2),
 			Cursor = new Cursor(StandardCursorType.SizeAll),
-			Child = new TextBlock { Text = "⠿ " + d.Name + dir, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = Fixed(0xFF061012u) }
+			Child = new TextBlock { Text = "⠿ " + d.Name + dir, FontSize = 11.0, FontWeight = FontWeight.Bold, Foreground = Fixed(0xFF061012u) }
 		};
 		ToolTip.SetTip(tab, $"{d.Name}: drag to move the group · right-click for its menu");
 		tab.Measure(Size.Infinity);
@@ -433,7 +433,7 @@ public sealed class OverlayLayoutWindow : Window
 		DragDock(tab, d, resize: false);
 		tab.ContextMenu = DockMenu(d);
 		yield return tab;
-		Border grip = new Border { Width = 14, Height = 14, Background = Fixed(0xFF5CE1E6u), CornerRadius = new CornerRadius(3), Cursor = new Cursor(StandardCursorType.BottomRightCorner) };
+		Border grip = new Border { Width = 14, Height = 14, Background = Fixed(0xFF5CE1E6u), CornerRadius = new CornerRadius(4), Cursor = new Cursor(StandardCursorType.BottomRightCorner) };
 		ToolTip.SetTip(grip, $"Drag to size {d.Name}");
 		Canvas.SetLeft(grip, (b.X + b.W) * _k - 4);
 		Canvas.SetTop(grip, (b.Y + b.H) * _k - 4);
@@ -868,7 +868,7 @@ public sealed class OverlayLayoutWindow : Window
 		var picked = _picks.Where(p => _items.TryGetValue(p, out var x) && x.Shown).ToList();
 		if (picked.Count > 1)
 		{
-			_selected.Children.Add(new TextBlock { Text = $"{picked.Count} panels picked", FontSize = 15.0, FontWeight = FontWeight.Bold });
+			_selected.Children.Add(new TextBlock { Text = $"{picked.Count} panels picked", FontSize = 15.5, FontWeight = FontWeight.Bold });
 			_selected.Children.Add(new TextBlock { Text = string.Join(", ", picked.Select(p => _items[p].Panel.Name)), FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
 			Button group = new Button { Content = "Group Them (Ctrl+G)" };
 			group.Classes.Add("accent");
@@ -884,7 +884,7 @@ public sealed class OverlayLayoutWindow : Window
 		else
 		{
 			OverlayDock? dock = DockOf(it.Panel.Id);
-			_selected.Children.Add(new TextBlock { Text = it.Panel.Name, FontSize = 15.0, FontWeight = FontWeight.Bold });
+			_selected.Children.Add(new TextBlock { Text = it.Panel.Name, FontSize = 15.5, FontWeight = FontWeight.Bold });
 			_selected.Children.Add(new TextBlock { Text = it.Panel.What, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
 			if (it.Panel.Problem() is { } problem) _selected.Children.Add(new TextBlock { Text = "⚠ " + problem, FontSize = 12.0, Foreground = Warn, TextWrapping = TextWrapping.Wrap });
 			if (dock == null)
@@ -980,7 +980,7 @@ public sealed class OverlayLayoutWindow : Window
 		foreach (OverlayDock d in _docks.ToList())
 		{
 			OverlayDock dock = d;
-			StackPanel g = new StackPanel { Spacing = 5.0, Margin = new Thickness(0, 6, 0, 0) };
+			StackPanel g = new StackPanel { Spacing = 6.0, Margin = new Thickness(0, 6, 0, 0) };
 			TextBox name = new TextBox { Text = d.Name, MaxLength = 40, MinWidth = 150 };
 			name.LostFocus += (object? _, RoutedEventArgs _) =>
 			{
@@ -1004,7 +1004,7 @@ public sealed class OverlayLayoutWindow : Window
 			foreach (string pid in d.Panels())
 			{
 				string id = pid;
-				Button remove = new Button { Content = "Remove", FontSize = 11.0, Padding = new Thickness(6, 1) };
+				Button remove = new Button { Content = "Remove", FontSize = 11.0, Padding = new Thickness(6, 2) };
 				remove.Click += (object? _, RoutedEventArgs _) => TakeOut(id, nudge: true);
 				Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 				row.Children.Add(remove);
@@ -1031,7 +1031,7 @@ public sealed class OverlayLayoutWindow : Window
 			// The button first (it stays at the left): Add puts a panel on the preview, Del takes it off (v1.4.2).
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 			Item item = i;
-			Button b = new Button { Content = i.Shown ? "Del" : "Add", Width = 56, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 10, 0) };
+			Button b = new Button { Content = i.Shown ? "Del" : "Add", Width = 56, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 12, 0) };
 			ToolTip.SetTip(b, i.Shown ? "Take it off the screen (Update Screen to make it so on the game)" : "Put it on the screen, then drag it where you want it");
 			if (!i.Shown) b.Classes.Add("accent");
 			b.Click += (object? _, RoutedEventArgs _) =>
@@ -1049,7 +1049,7 @@ public sealed class OverlayLayoutWindow : Window
 			string where = DockOf(i.Panel.Id) is { } d ? " · in " + d.Name : i.Shown ? " · on screen" : "";
 			StackPanel words = new StackPanel
 			{
-				Spacing = 1.0,
+				Spacing = 2.0,
 				Children =
 				{
 					new TextBlock { Text = i.Panel.Name + where, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },

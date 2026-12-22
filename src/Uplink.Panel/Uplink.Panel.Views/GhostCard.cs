@@ -51,7 +51,7 @@ public sealed class GhostCard : UserControl
 		Border card = RouteBarLook.Panel();
 		card.Child = new StackPanel
 		{
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children =
 			{
 				new TextBlock { Text = "Race Against a Run", Classes = { "section" } },
@@ -143,7 +143,7 @@ public sealed class GhostCard : UserControl
 		}
 		void Cell(string text, int col, IBrush? brush = null, bool bold = false)
 		{
-			TextBlock t = new TextBlock { Text = text, FontFamily = col > 0 ? Mono : FontFamily.Default, Foreground = brush ?? UiTheme.Text, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, Margin = new Thickness(0, 1) };
+			TextBlock t = new TextBlock { Text = text, FontFamily = col > 0 ? Mono : FontFamily.Default, Foreground = brush ?? UiTheme.Text, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, Margin = new Thickness(0, 2) };
 			Grid.SetRow(t, row);
 			Grid.SetColumn(t, col);
 			_pairs.Children.Add(t);

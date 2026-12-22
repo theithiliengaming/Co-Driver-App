@@ -596,7 +596,7 @@ public class CaptureAreaWindow : Window
 		style8.Add(setter24);
 		Setter setter25 = new Setter();
 		setter25.Property = Border.BorderThicknessProperty;
-		setter25.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter25.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style8.Add(setter25);
 		Setter setter26 = new Setter();
 		setter26.Property = Border.CornerRadiusProperty;
@@ -604,7 +604,7 @@ public class CaptureAreaWindow : Window
 		style8.Add(setter26);
 		Setter setter27 = new Setter();
 		setter27.Property = Decorator.PaddingProperty;
-		setter27.Value = new Thickness(10.0, 10.0, 10.0, 10.0);
+		setter27.Value = new Thickness(12.0, 12.0, 12.0, 12.0);
 		style8.Add(setter27);
 		styles8.Add(style8);
 		Grid grid2;
@@ -615,7 +615,7 @@ public class CaptureAreaWindow : Window
 		Grid grid3 = (grid4 = grid2);
 		context.PushParent(grid4);
 		Grid grid5 = grid4;
-		grid5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
+		grid5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
 		RowDefinitions rowDefinitions = new RowDefinitions();
 		rowDefinitions.Capacity = 3;
 		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
@@ -633,7 +633,7 @@ public class CaptureAreaWindow : Window
 		StackPanel stackPanel5 = stackPanel4;
 		Grid.SetRow(stackPanel5, 0);
 		stackPanel5.Spacing = 4.0;
-		stackPanel5.Margin = new Thickness(0.0, 0.0, 0.0, 10.0);
+		stackPanel5.Margin = new Thickness(0.0, 0.0, 0.0, 12.0);
 		Controls children2 = stackPanel5.Children;
 		TextBlock textBlock2;
 		TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -1148,7 +1148,7 @@ public class CaptureAreaWindow : Window
 		StackPanel stackPanel18 = (stackPanel4 = stackPanel17);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel19 = stackPanel4;
-		stackPanel19.Spacing = 10.0;
+		stackPanel19.Spacing = 12.0;
 		Controls children38 = stackPanel19.Children;
 		Border border9;
 		Border border8 = (border9 = new Border());
@@ -1538,7 +1538,7 @@ public class CaptureAreaWindow : Window
 		StackPanel stackPanel35 = stackPanel4;
 		Grid.SetRow(stackPanel35, 2);
 		stackPanel35.Spacing = 8.0;
-		stackPanel35.Margin = new Thickness(0.0, 10.0, 0.0, 0.0);
+		stackPanel35.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
 		Controls children65 = stackPanel35.Children;
 		Avalonia.Controls.Panel panel2;
 		Avalonia.Controls.Panel panel = (panel2 = new Avalonia.Controls.Panel());

@@ -23,6 +23,22 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Panel ⚙ only where you point:** after you Alt+Tab out of the game, a panel's settings gear shows only while the cursor is over that panel.
 - **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
 
+### Look (the UI pass)
+- **Two button sizes:** every standard button, dropdown and text box is **24 px** tall with 12 px text, so a row of them lines up. Main actions (Mark Here, New Route, Race this mode, Download, Update Screen) are **52 px** - two small buttons stacked with a 4 px gap.
+- **Corners:** 6 px on everything you click or read in (buttons, dropdowns, boxes, cards, map frames, dialogs); 4 px on small parts inside a card (swatches, tags, chips). Only switches are round. The Config. Overlay pill, the round panel ⚙ and the round Rally Card colour swatches are now rounded squares.
+- **Spacing and text on one scale:** gaps and insets snap to 2 · 4 · 6 · 8 · 12 · 16 · 24 and text to 9.5 · 11 · 12 · 13 · 15.5 · 17 (and the display sizes), across the app's pages and windows. The panels on the game keep their own in-game look.
+
+### Routes ▸ My Routes
+- **New Route and Mark Here** sit inside the editor, on the title's row (they no longer hang past its edge).
+- **The Route List widens:** drag its right edge (from its narrowest, 260 px). The editor and the map make room, and the width is remembered.
+- **Mark beside an attached hazard or obstacle:** + makes it at its mark, unmarked (an orange Mark button). Go to it in the game and press Mark to take where you are, in 3D, on the route's moon or planet. Mark again any time to move it.
+- **Saving with unmarked points** still saves, with a warning naming the points whose location is undefined.
+- **An active route shows without a navigation track:** making a route active draws it on the overlay even with no track chosen on SETUP. A track still adds its own places, and hides a route made for another track (the editor says so, and what to do).
+- **Closing the app with unsaved route changes** asks Save / Discard over the main window even when the Routes page isn't open; before, the question could fail to appear and the app wouldn't close.
+
+### Race
+- **One key box for every event:** the Industry tab is gone. Race ▸ Race takes race keys (EV-…) and Industry Series keys (IN-…) in Enter Event and Register for New Event; an Industry key opens the Industry join card there, and once you're in an Industry event its card (clock, runs) shows on Race too.
+
 ### Command Ribbons
 - **Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map** each have a ribbon across the top, like Rhino or AutoCAD: every tool for that panel in one strip, in labelled groups, with an icon over each name. Switches light up while they're on. On a narrow window the ribbon scrolls sideways.
 - **3D (Terrain):** Capture (Record / Stop and Save, Discard, Mark My Location), Ground Map (Map as I Drive, On Foot Too, Show in 3D), 3D View (Reset View, Grid, Build Mesh), Files (Import Capture, Import Ground, Export Ground) and Export for CAD (Mesh .obj, Points .xyz, Topo .dxf). The cards on the right keep the settings behind them, and both stay in step.

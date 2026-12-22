@@ -65,9 +65,9 @@ public sealed class RallyDeckEditor : UserControl
 	private readonly RallyCardCanvas _canvas = new RallyCardCanvas { Grid = true };
 	private readonly Canvas _overlay = new Canvas();
 	private readonly TextBlock _status = new TextBlock { Foreground = Muted, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
-	private readonly Border _lockNote = new Border { Padding = new Thickness(10.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0x3CFF914Du), IsVisible = false };
+	private readonly Border _lockNote = new Border { Padding = new Thickness(12.0, 6.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0x3CFF914Du), IsVisible = false };
 	private readonly TextBlock _lockText = new TextBlock { TextWrapping = TextWrapping.Wrap };
-	private readonly StackPanel _tools = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _tools = new StackPanel { Spacing = 12.0 };
 	private readonly Dictionary<Tool, Button> _toolButtons = new();
 	private readonly CheckBox _raceWindow = new CheckBox { Content = "Rally Cards window on the game" };
 	private TextBox? _editing;
@@ -194,7 +194,7 @@ public sealed class RallyDeckEditor : UserControl
 		body.Children.Add(right);
 
 		_lockNote.Child = _lockText;
-		DockPanel page = new DockPanel { Margin = new Thickness(14.0, 0.0, 14.0, 10.0) };
+		DockPanel page = new DockPanel { Margin = new Thickness(16.0, 0.0, 16.0, 12.0) };
 		StackPanel top = new StackPanel { Spacing = 2.0, Children = { deckBar, nameBar, _lockNote } };
 		DockPanel.SetDock(top, Dock.Top);
 		DockPanel.SetDock(_status, Dock.Bottom);
@@ -233,7 +233,7 @@ public sealed class RallyDeckEditor : UserControl
 		foreach (string c in Palette)
 		{
 			string pick = c;
-			Border swatch = new Border { Width = 28.0, Height = 28.0, CornerRadius = new CornerRadius(14.0), Margin = new Thickness(0.0, 0.0, 6.0, 6.0), Background = new SolidColorBrush(Color.Parse(c)), BorderThickness = new Thickness(2.0), Cursor = new Cursor(StandardCursorType.Hand), Tag = c };
+			Border swatch = new Border { Width = 28.0, Height = 28.0, CornerRadius = new CornerRadius(4.0), Margin = new Thickness(0.0, 0.0, 6.0, 6.0), Background = new SolidColorBrush(Color.Parse(c)), BorderThickness = new Thickness(2.0), Cursor = new Cursor(StandardCursorType.Hand), Tag = c };
 			swatch.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; SetColor(pick); };
 			colors.Children.Add(swatch);
 		}
@@ -296,7 +296,7 @@ public sealed class RallyDeckEditor : UserControl
 			string id = icon.Id;
 			Shape glyph = new Shape { Data = Geometry.Parse(icon.Path), Stroke = UiTheme.Text, StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 24.0, Height = 24.0, Stretch = Stretch.None };
 			if (icon.Mirror) glyph.RenderTransform = new ScaleTransform(-1, 1);
-			Button b = new Button { Content = glyph, Padding = new Thickness(5.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
+			Button b = new Button { Content = glyph, Padding = new Thickness(6.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
 			ToolTip.SetTip(b, icon.Label);
 			b.Click += (object? _, RoutedEventArgs _) => { _icon = id; _tool = Tool.Icon; _selected = null; PaintTools(); };
 			icons.Children.Add(b);
@@ -307,7 +307,7 @@ public sealed class RallyDeckEditor : UserControl
 		foreach (Uplink.Navigation.RouteIcon marker in Uplink.Navigation.RouteIcons.All)
 		{
 			string id = RallyIcons.MarkerPrefix + marker.Id;
-			Button b = new Button { Content = RouteIconControl.Create(marker, new SolidColorBrush(Color.FromRgb(235, 235, 235)), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 22.0), Padding = new Thickness(5.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
+			Button b = new Button { Content = RouteIconControl.Create(marker, new SolidColorBrush(Color.FromRgb(235, 235, 235)), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 22.0), Padding = new Thickness(6.0), Margin = new Thickness(0.0, 0.0, 4.0, 4.0), Tag = "icon:" + id };
 			ToolTip.SetTip(b, marker.Name + " (the same icon as on your route markers)");
 			b.Click += (object? _, RoutedEventArgs _) => { _icon = id; _tool = Tool.Icon; _selected = null; PaintTools(); };
 			markers.Children.Add(b);
@@ -920,12 +920,12 @@ public sealed class RallyDeckEditor : UserControl
 				CornerRadius = new CornerRadius(6.0),
 				Padding = new Thickness(2.0),
 				Cursor = new Cursor(StandardCursorType.Hand),
-				Child = new Grid { Children = { thumb, new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = UiTheme.Text } } } }
+				Child = new Grid { Children = { thumb, new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 2.0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = (i + 1).ToString(), FontSize = 11.0, Foreground = UiTheme.Text } } } }
 			};
 			ToolTip.SetTip(frame, "Click to edit · drag up or down to reorder · right-click for more");
 			frame.ContextMenu = CardMenu(at);
 			if (_deck.Cards[i].Locked)
-				((Grid)frame.Child!).Children.Add(new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(5.0, 1.0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = "🔒", FontSize = 11.0 } });
+				((Grid)frame.Child!).Children.Add(new Border { Background = UiTheme.Brush(0xC80A1618u), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 2.0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = "🔒", FontSize = 11.0 } });
 			frame.PointerPressed += (object? _, PointerPressedEventArgs e) =>
 			{
 				// Right-click opens the card's menu; only the left button selects and drags.
@@ -1016,7 +1016,7 @@ public sealed class RallyDeckEditor : UserControl
 		Button no = new Button { Content = "No" };
 		ok.Click += (object? _, RoutedEventArgs _) => { yes = true; dialog.Close(); };
 		no.Click += (object? _, RoutedEventArgs _) => dialog.Close();
-		dialog.Content = new StackPanel { Margin = new Thickness(18.0), Spacing = 12.0, Children = { new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { ok, no } } } };
+		dialog.Content = new StackPanel { Margin = new Thickness(16.0), Spacing = 12.0, Children = { new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { ok, no } } } };
 		await dialog.ShowDialog(owner);
 		return yes;
 	}

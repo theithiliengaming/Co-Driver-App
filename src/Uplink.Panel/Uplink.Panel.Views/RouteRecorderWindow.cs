@@ -158,7 +158,7 @@ public sealed class RouteRecorderWindow : Window
 	{
 		StackPanel root = new StackPanel
 		{
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Margin = new Thickness(16.0, 12.0)
 		};
 		MapDefinition track = _vm.Track;

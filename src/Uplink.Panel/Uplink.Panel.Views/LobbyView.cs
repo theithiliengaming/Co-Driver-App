@@ -52,7 +52,7 @@ public class LobbyView : UserControl
 			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 			context.PushParent(stackPanel4);
 			Grid.SetColumn(stackPanel4, 0);
-			stackPanel4.Spacing = 1.0;
+			stackPanel4.Spacing = 2.0;
 			Controls children2 = stackPanel4.Children;
 			TextBlock textBlock2;
 			TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -193,8 +193,8 @@ public class LobbyView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());
@@ -505,7 +505,7 @@ public class LobbyView : UserControl
 		CompiledBindingExtension binding16 = compiledBindingExtension16.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(checkBox5, isCheckedProperty, binding16);
-		checkBox5.Margin = new Thickness(0.0, 0.0, 14.0, 0.0);
+		checkBox5.Margin = new Thickness(0.0, 0.0, 16.0, 0.0);
 		ToolTip.SetTip(checkBox5, "The full path behind each racer");
 		context.PopParent();
 		((ISupportInitialize)checkBox3).EndInit();
@@ -524,7 +524,7 @@ public class LobbyView : UserControl
 		CompiledBindingExtension binding17 = compiledBindingExtension17.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(checkBox9, isCheckedProperty2, binding17);
-		checkBox9.Margin = new Thickness(0.0, 0.0, 14.0, 0.0);
+		checkBox9.Margin = new Thickness(0.0, 0.0, 16.0, 0.0);
 		ToolTip.SetTip(checkBox9, "The thickened recent stretch, which is what makes the direction of travel readable on a still frame");
 		context.PopParent();
 		((ISupportInitialize)checkBox8).EndInit();
@@ -543,7 +543,7 @@ public class LobbyView : UserControl
 		CompiledBindingExtension binding18 = compiledBindingExtension18.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(checkBox13, isCheckedProperty3, binding18);
-		checkBox13.Margin = new Thickness(0.0, 0.0, 14.0, 0.0);
+		checkBox13.Margin = new Thickness(0.0, 0.0, 16.0, 0.0);
 		ToolTip.SetTip(checkBox13, "Draw the race's track - the station and its grid - and the body the run is on");
 		context.PopParent();
 		((ISupportInitialize)checkBox12).EndInit();
@@ -562,7 +562,7 @@ public class LobbyView : UserControl
 		CompiledBindingExtension binding19 = compiledBindingExtension19.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(checkBox17, isCheckedProperty4, binding19);
-		checkBox17.Margin = new Thickness(0.0, 0.0, 14.0, 0.0);
+		checkBox17.Margin = new Thickness(0.0, 0.0, 16.0, 0.0);
 		ToolTip.SetTip(checkBox17, "For a recording loaded into the view. The live stream's own set is the Core's decision.");
 		context.PopParent();
 		((ISupportInitialize)checkBox16).EndInit();
@@ -595,7 +595,7 @@ public class LobbyView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel25 = stackPanel4;
 		stackPanel25.Orientation = Orientation.Horizontal;
-		stackPanel25.Spacing = 10.0;
+		stackPanel25.Spacing = 12.0;
 		Controls children23 = stackPanel25.Children;
 		TextBlock textBlock25;
 		TextBlock textBlock24 = (textBlock25 = new TextBlock());
@@ -671,7 +671,7 @@ public class LobbyView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel29 = stackPanel4;
 		stackPanel29.Orientation = Orientation.Horizontal;
-		stackPanel29.Spacing = 10.0;
+		stackPanel29.Spacing = 12.0;
 		Controls children28 = stackPanel29.Children;
 		TextBlock textBlock27;
 		TextBlock textBlock26 = (textBlock27 = new TextBlock());
@@ -949,7 +949,7 @@ public class LobbyView : UserControl
 		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid9.RowDefinitions = rowDefinitions;
-		grid9.ColumnSpacing = 10.0;
+		grid9.ColumnSpacing = 12.0;
 		grid9.RowSpacing = 4.0;
 		Controls children43 = grid9.Children;
 		TextBlock textBlock47;

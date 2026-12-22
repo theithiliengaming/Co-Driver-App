@@ -37,7 +37,7 @@ public sealed class SavedRunsView : UserControl
 		Border card = RouteBarLook.Panel();
 		card.Child = new StackPanel
 		{
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children =
 			{
 				new TextBlock { Text = "Saved Runs", Classes = { "section" } },
@@ -47,7 +47,7 @@ public sealed class SavedRunsView : UserControl
 				_status
 			}
 		};
-		Content = new ScrollViewer { Content = new Border { Padding = new Thickness(14.0, 0.0, 14.0, 14.0), Child = card }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		Content = new ScrollViewer { Content = new Border { Padding = new Thickness(16.0, 0.0, 16.0, 16.0), Child = card }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 		Action changed = () => Dispatcher.UIThread.Post(Fill);
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Fill(); GhostStore.Changed += changed; };
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => GhostStore.Changed -= changed;
@@ -71,7 +71,7 @@ public sealed class SavedRunsView : UserControl
 		foreach (var (path, run) in runs)
 		{
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-			StackPanel text = new StackPanel { Spacing = 1.0 };
+			StackPanel text = new StackPanel { Spacing = 2.0 };
 			text.Children.Add(new TextBlock { Text = run.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
 			string bits = string.Join("  ·  ", new[]
 			{

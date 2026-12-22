@@ -58,7 +58,7 @@ public static class ScreenAreaPanel
 			void Box(ScreenBox b, uint fill, uint edge, string text, IBrush ink)
 			{
 				Border r = new Border { Width = Math.Max(0, b.W * k), Height = Math.Max(0, b.H * k), Background = UiTheme.Brush(fill), BorderBrush = UiTheme.Brush(edge), BorderThickness = new Thickness(1) };
-				if (text.Length > 0) r.Child = new TextBlock { Text = text, FontSize = 9.5, Foreground = ink, Margin = new Thickness(3, 1), TextWrapping = TextWrapping.Wrap };
+				if (text.Length > 0) r.Child = new TextBlock { Text = text, FontSize = 9.5, Foreground = ink, Margin = new Thickness(4, 2), TextWrapping = TextWrapping.Wrap };
 				Canvas.SetLeft(r, b.X * k);
 				Canvas.SetTop(r, b.Y * k);
 				picture.Children.Add(r);
@@ -70,7 +70,7 @@ public static class ScreenAreaPanel
 			if (e.PartyFocus) Box(ScreenArea.Focus(full, e.FocusWidthPct, e.FocusHeightPct), 0xFFFFFFFFu, 0xFF000000u, "markers in focus", Brushes.Black);
 			var zone = OverlayPanels.CaptureZone(shell, screen.W, screen.H);
 			if (zone is { } z) Box(new ScreenBox(z.X, z.Y, z.W, z.H), 0xFFFF5757u, 0xFF000000u, "debug text", Brushes.Black);
-			TextBlock dims = new TextBlock { Text = $"{screen.W:0} × {screen.H:0}  ·  buffer {e.Buffer} px", FontSize = 9.5, Foreground = Brushes.Black, Margin = new Thickness(3, 1) };
+			TextBlock dims = new TextBlock { Text = $"{screen.W:0} × {screen.H:0}  ·  buffer {e.Buffer} px", FontSize = 9.5, Foreground = Brushes.Black, Margin = new Thickness(4, 2) };
 			Canvas.SetTop(dims, picture.Height - 15);
 			picture.Children.Add(dims);
 			fw.IsEnabled = fh.IsEnabled = e.PartyFocus;

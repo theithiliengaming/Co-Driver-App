@@ -267,6 +267,27 @@ public sealed class RoutesViewModel
 		return (point, "added '" + point.Name + "' (height is a guess until you re-log it in the game)");
 	}
 
+	/// <summary>Mark (v1.5): puts this point where you are in the game now, on the route's moon or planet (an attached hazard's Mark button).</summary>
+	public string MarkPointHere(RouteLayer layer, RoutePoint point)
+	{
+		if (point.Locked) return (point.Name.Length > 0 ? point.Name : "the point") + " is locked - unlock it to mark it";
+		if (_latest() is not { Local: { } here } sample)
+			return "mark: no position from the game yet";
+		if (layer.Container.Length > 0 && !string.Equals(sample.ContainerClassification, layer.Container, StringComparison.Ordinal))
+			return "mark: you're not on " + layer.Container + " (the route's moon or planet)";
+		point.X = here.X;
+		point.Y = here.Y;
+		point.Z = here.Z;
+		point.HeightGuessed = false;
+		point.Unmarked = false;
+		point.MarkedUtc = sample.TimestampUtc;
+		Save(layer);
+		return "marked " + (point.Name.Length > 0 ? point.Name : "the point") + " where you are";
+	}
+
+	/// <summary>The points still to be marked in the game (attached hazards and obstacles made with +).</summary>
+	public static List<RoutePoint> Unmarked(RouteLayer layer) => layer.Points.Where(p => p.Unmarked).ToList();
+
 	public string MarkInto(RouteLayer layer, string? name)
 	{
 		// Re-log waiting: move that point here instead of adding one.
@@ -278,6 +299,7 @@ public sealed class RoutesViewModel
 			moving.Y = here.Y;
 			moving.Z = here.Z;
 			moving.HeightGuessed = false;
+			moving.Unmarked = false;
 			moving.MarkedUtc = sample.TimestampUtc;
 			Store.ClearRelog();
 			Save(relogLayer);
@@ -326,16 +348,13 @@ public sealed class RoutesViewModel
 	public string TrackWarning(RouteLayer layer)
 	{
 		MapDefinition track = Track;
-		if (track == null)
-		{
-			return "No track is chosen on SETUP - the layer is drawn once one is.";
-		}
-		if (RouteTargets.AppliesTo(layer, track) || layer.Container.Length == 0)
+		// v1.5: with no navigation track an active route is drawn on its own, so there is nothing to warn about.
+		if (track == null || RouteTargets.AppliesTo(layer, track) || layer.Container.Length == 0)
 		{
 			return "";
 		}
 		string forWhat = (layer.ForMapName.Length > 0) ? layer.ForMapName : layer.Container;
-		return "Made for " + forWhat + "; the track now is " + track.Name + ", so this layer is not drawn.";
+		return "Made for " + forWhat + ", but the navigation track on SETUP is " + track.Name + ", so the overlay hides this route. Choose " + forWhat + "'s track (or no track) on SETUP to see it.";
 	}
 
 	private string UniqueName(string name)

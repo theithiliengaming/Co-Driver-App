@@ -44,7 +44,7 @@ public sealed class CommandRibbon : Border
 		}
 		Grid g = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(2, 0, 2, 0) };
 		g.Children.Add(row);
-		TextBlock caption = new TextBlock { Text = title, FontSize = 10, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
+		TextBlock caption = new TextBlock { Text = title, FontSize = 9.5, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
 		Grid.SetRow(caption, 1);
 		g.Children.Add(caption);
 		_groups.Children.Add(g);
@@ -53,18 +53,18 @@ public sealed class CommandRibbon : Border
 
 	public static Control Face(string glyph, string label) => new StackPanel
 	{
-		Spacing = 1,
+		Spacing = 2,
 		Children =
 		{
 			new TextBlock { Text = glyph, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, Height = 22, TextAlignment = TextAlignment.Center },
-			new TextBlock { Text = label, FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 78 }
+			new TextBlock { Text = label, FontSize = 11.0, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 78 }
 		}
 	};
 
 	private static void Look(ContentControl b)
 	{
 		b.MinWidth = 54;
-		b.Padding = new Thickness(6, 3);
+		b.Padding = new Thickness(6, 4);
 		b.Background = Brushes.Transparent;
 		b.BorderThickness = new Thickness(0);
 		b.VerticalAlignment = VerticalAlignment.Top;
@@ -112,6 +112,6 @@ public sealed class CommandRibbon : Border
 		box.Width = width;
 		box.HorizontalAlignment = HorizontalAlignment.Left;
 		if (box is ComboBox cb) cb.FontSize = 12;
-		return new StackPanel { Spacing = 2, Margin = new Thickness(4, 2, 4, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new TextBlock { Text = label, FontSize = 10.5, Foreground = Muted }, box } };
+		return new StackPanel { Spacing = 2, Margin = new Thickness(4, 2, 4, 0), VerticalAlignment = VerticalAlignment.Top, Children = { new TextBlock { Text = label, FontSize = 11.0, Foreground = Muted }, box } };
 	}
 }

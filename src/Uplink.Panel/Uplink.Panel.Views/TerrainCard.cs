@@ -75,7 +75,7 @@ public sealed class TerrainCard : Border
 
 		CornerRadius = new CornerRadius(RouteBarLook.Radius);
 		Background = RouteBarLook.Panel().Background;
-		Padding = new Thickness(14, 12);
+		Padding = new Thickness(16, 12);
 		Child = new StackPanel
 		{
 			Spacing = 8,
@@ -155,7 +155,7 @@ public sealed class TerrainCard : Border
 		foreach (TerrainMark m in TerrainMarks.All.OrderByDescending(m => m.MarkedUtc).Take(12))
 		{
 			string id = m.Id;
-			Button remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 1) };
+			Button remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 2) };
 			remove.Click += (object? _, RoutedEventArgs _) => { TerrainMarks.Remove(id); _redraw(); };
 			string label = (m.Name.Length > 0 ? m.Name + " · " : "") + TerrainMarkKinds.Label(m.Kind) + " on " + m.Body + " · " + m.MarkedUtc.ToLocalTime().ToString("d MMM HH:mm");
 			_marks.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { remove, new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } } });
@@ -241,10 +241,10 @@ public sealed class TerrainCard : Border
 				if (show.IsChecked == true) TerrainStore.Hidden.Remove(id); else TerrainStore.Hidden.Add(id);
 				_redraw();
 			};
-			Button export = new Button { Content = "Export…", IsEnabled = layer.Shareable, FontSize = 11, Padding = new Thickness(6, 1) };
+			Button export = new Button { Content = "Export…", IsEnabled = layer.Shareable, FontSize = 11, Padding = new Thickness(6, 2) };
 			ToolTip.SetTip(export, layer.Shareable ? "Save as a file to share (.terrain.json)" : "Flown terrain comes from game telemetry, which stays on this PC, so it can't be exported for sharing");
 			export.Click += async (object? _, RoutedEventArgs _) => await ExportAsync(layer);
-			Button delete = new Button { Content = "Delete", FontSize = 11, Padding = new Thickness(6, 1) };
+			Button delete = new Button { Content = "Delete", FontSize = 11, Padding = new Thickness(6, 2) };
 			delete.Click += (object? _, RoutedEventArgs _) =>
 			{
 				if (!_confirm.Remove(id)) { _confirm[id] = path; delete.Content = "Really delete?"; return; }
@@ -259,7 +259,7 @@ public sealed class TerrainCard : Border
 				Padding = new Thickness(8, 6),
 				Child = new StackPanel
 				{
-					Spacing = 3,
+					Spacing = 4,
 					Children =
 					{
 						new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { show, new TextBlock { Text = layer.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 250 } } },
@@ -335,13 +335,13 @@ public sealed class TerrainCard : Border
 			if (foot.IsChecked != now.OnFootToo) foot.IsChecked = now.OnFootToo;
 			if (show.IsChecked != now.ShowIn3D) show.IsChecked = now.ShowIn3D;
 		});
-		Button export = new Button { Content = "Export driven ground…", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button export = new Button { Content = "Export driven ground…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(export, "Save this map's driven cells as a file to share. Cells from flying (game telemetry) are left out - they stay on this PC.");
 		export.Click += async (object? _, RoutedEventArgs _) => await ExportMapAsync();
-		Button import = new Button { Content = "Import a ground map…", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button import = new Button { Content = "Import a ground map…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(import, "Add someone's shared ground map into yours (cells already mapped get the extra points)");
 		import.Click += async (object? _, RoutedEventArgs _) => await ImportMapAsync();
-		Button clear = new Button { Content = "Clear this map", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button clear = new Button { Content = "Clear this map", FontSize = 11, Padding = new Thickness(6, 2) };
 		clear.Click += (object? _, RoutedEventArgs _) =>
 		{
 			if (_body.SelectedItem as string is not string b) return;
@@ -376,13 +376,13 @@ public sealed class TerrainCard : Border
 	{
 		CheckBox drivenOnly = _drivenOnly;
 		ToolTip.SetTip(drivenOnly, "Flown ground comes from game telemetry, which stays on your PC - tick this before you give the files to anyone");
-		Button obj = new Button { Content = "Mesh (.obj)…", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button obj = new Button { Content = "Mesh (.obj)…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(obj, "The ground mesh, as the 3D view builds it - opens in Rhino, Blender and most 3D tools");
 		obj.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("obj", drivenOnly.IsChecked == true);
-		Button xyz = new Button { Content = "Points (.xyz)…", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button xyz = new Button { Content = "Points (.xyz)…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(xyz, "One ground point per mapped cell, 'east north up' per line - build your own mesh from them (Rhino: Import, then MeshPatch or Drape; Grasshopper: Read File → Delaunay Mesh)");
 		xyz.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("xyz", drivenOnly.IsChecked == true);
-		Button dxf = new Button { Content = "Topo lines (.dxf)…", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button dxf = new Button { Content = "Topo lines (.dxf)…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(dxf, "The contour lines at their heights (major lines on their own layer) - opens in Rhino and CAD");
 		dxf.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("dxf", drivenOnly.IsChecked == true);
 		CheckBox live = new CheckBox { Content = "Live points file while I map", IsChecked = GroundMapSettings.Current.LiveFile };
@@ -392,7 +392,7 @@ public sealed class TerrainCard : Border
 			GroundMapSettings.Set(GroundMapSettings.Current with { LiveFile = live.IsChecked == true });
 			if (live.IsChecked != true) _shell.Ground.CloseLive();
 		};
-		Button folder = new Button { Content = "Open the live folder", FontSize = 11, Padding = new Thickness(6, 1) };
+		Button folder = new Button { Content = "Open the live folder", FontSize = 11, Padding = new Thickness(6, 2) };
 		folder.Click += (object? _, RoutedEventArgs _) =>
 		{
 			try
@@ -501,9 +501,9 @@ public sealed class TerrainCard : Border
 		_live.Foreground = bad ? Bad : Good;
 	}
 
-	private static TextBlock Note(string text) => new TextBlock { Text = text, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+	private static TextBlock Note(string text) => new TextBlock { Text = text, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 
-	private static Control Gap(Control c) { c.Margin = new Thickness(0, 0, 10, 4); return c; }
+	private static Control Gap(Control c) { c.Margin = new Thickness(0, 0, 12, 4); return c; }
 
 	/// <summary>The box first, at the left, then what it is (v1.4.2: settings line up on the left).</summary>
 	private static Control Row(string label, Control input, string tip)
