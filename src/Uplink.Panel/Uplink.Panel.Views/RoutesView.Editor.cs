@@ -606,7 +606,7 @@ public sealed partial class RoutesView
 			_editorHead.Children.Add(CardTitle("Current Route Editor"));
 			_editorHead.Children.Add(Hint("No route open. Press New Route, record one, or pick a route in the Route List and press Edit →. Then go to each spot in the game and press Mark Here (or the mark key, Ctrl+F8 unless changed)."));
 			WrapPanel start = new WrapPanel { Orientation = Orientation.Horizontal };
-			Button make = HeadButton("New Route", Teal, Brushes.White, (object? _, RoutedEventArgs _) => NewRouteNow());
+			Button make = HeadButton("New Route", Teal, Ink, (object? _, RoutedEventArgs _) => NewRouteNow());
 			foreach (Control c in new Control[] { make, MakeButton("Record a Route…", (object? _, RoutedEventArgs _) => OpenRecorder()), MakeButton("New Route from Places…", (object? _, RoutedEventArgs _) => OpenFromPlaces(null)) })
 			{
 				c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0);
@@ -639,7 +639,7 @@ public sealed partial class RoutesView
 		forLine.Margin = new Thickness(8.0, 0.0, 0.0, 0.0);
 		Grid.SetColumn(forLine, 1);
 		nameRow.Children.Add(forLine);
-		Button newRoute = HeadButton("New Route", Teal, Brushes.White, (object? _, RoutedEventArgs _) => NewRouteNow());
+		Button newRoute = HeadButton("New Route", Teal, Ink, (object? _, RoutedEventArgs _) => NewRouteNow());
 		ToolTip.SetTip(newRoute, "Make a new, empty route in the Route List and open it here");
 		Button markHere = HeadButton("Mark Here", ActiveOrange, Ink, (object? _, RoutedEventArgs _) => Say(_vm.MarkInto(layer, null)));
 		ToolTip.SetTip(markHere, "Add where you are in the game now as a mark (it goes where \"new places go\" says)");
