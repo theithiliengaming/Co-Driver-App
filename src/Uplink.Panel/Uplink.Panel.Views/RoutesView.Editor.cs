@@ -80,9 +80,14 @@ public sealed partial class RoutesView
 		overlaySettings.Margin = new Thickness(0.0, 0.0, 0.0, 8.0);
 		ToolTip.SetTip(overlaySettings, "Which route is on the game (the Route List's orange route), comparing routes, the mark key, and the route overlay's look");
 
+		// The editor never grows past 640 (a wide window gives the room to the previewer); on a small window both shrink.
+		ColumnDefinitions columns = new ColumnDefinitions("260,14,3*,14,2*");
+		columns[2].MaxWidth = 640.0;
+		columns[2].MinWidth = 480.0;
+		columns[4].MinWidth = 240.0;
 		Grid grid = new Grid
 		{
-			ColumnDefinitions = new ColumnDefinitions("260,14,640,14,*"),
+			ColumnDefinitions = columns,
 			RowDefinitions = new RowDefinitions("Auto,*"),
 			Margin = new Thickness(14.0, 4.0, 14.0, 14.0)
 		};
@@ -639,7 +644,7 @@ public sealed partial class RoutesView
 			tools.Children.Add(b);
 		}
 		IReadOnlyList<PartySpot> spots = _vm.PartySpots();
-		ComboBox who = new ComboBox { Width = 170.0, FontSize = 11.0, PlaceholderText = spots.Count == 0 ? "no party members nearby" : "choose a party member", IsEnabled = spots.Count > 0, VerticalAlignment = VerticalAlignment.Center };
+		ComboBox who = new ComboBox { Width = 140.0, FontSize = 11.0, PlaceholderText = spots.Count == 0 ? "no party members nearby" : "choose a party member", IsEnabled = spots.Count > 0, VerticalAlignment = VerticalAlignment.Center };
 		foreach (PartySpot spot in spots) who.Items.Add(new ComboBoxItem { Content = spot.Name, Tag = spot });
 		Button markParty = SmallTool("Mark Party", (object? _, RoutedEventArgs _) =>
 		{
