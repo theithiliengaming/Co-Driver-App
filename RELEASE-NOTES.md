@@ -7,6 +7,17 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.4.4
+
+### Fixes
+- **Flight courses and terrain maps work anywhere, with no map chosen:** Co-Driver now knows which moon or planet you're on
+  (and where) even when no navigation track is chosen, so **Add a gate here**, terrain **Record** and **Mark**, and the
+  ground map work on any moon or planet - Bloom included - instead of saying "No position on a moon or planet right now".
+
+### Updating
+- **Server:** upgrade it with the attached Uplink-kit.zip so the apps can download this version.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+
 ## v1.4.3
 
 Everything since v1.4.2: Industry events, overlay groups, the new Interstellar Uplink look, and panels on the game, in the app or in a window with event rules. One example of each kind, all removable.
