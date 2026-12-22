@@ -8,7 +8,7 @@ using Uplink.Protocol;
 namespace Uplink.Panel;
 
 /// <summary>
-/// Where each panel shows (v1.4.5): on the game (the overlay, as before), in the app (the In-App Panels sheet beside every
+/// Where each panel shows (v1.4.3): on the game (the overlay, as before), in the app (the In-App Panels sheet beside every
 /// page), or in a window of its own. Saved in panel-places.json. An event in force can narrow it: "In the App Only" moves an
 /// overlay panel into the app, "Not Allowed" switches it off everywhere (<see cref="EventPanels.RuleFor"/>).
 /// </summary>

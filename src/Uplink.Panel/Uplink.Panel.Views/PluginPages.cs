@@ -80,7 +80,7 @@ public static class PanelCards
 				Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(6), Child = sample }
 			};
 			TextBlock what = new TextBlock { Text = p.What, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Height = 44 };
-			// Where it shows: on the game, in the app's In-App Panels sheet, or in a window of its own (v1.4.5).
+			// Where it shows: on the game, in the app's In-App Panels sheet, or in a window of its own (v1.4.3).
 			Button[] places = PanelPlaces.All.Select(place =>
 			{
 				Button b = new Button { Content = PanelPlaces.Short(place), FontSize = 11, Padding = new Thickness(7, 1), MinWidth = 0, Margin = new Thickness(0, 0, 4, 0), Tag = place };

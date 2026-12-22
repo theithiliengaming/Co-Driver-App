@@ -540,7 +540,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(Label("Timing"), timing));
 		CheckBox rallyCards = new CheckBox { Content = "Rally Cards allowed (drivers' own hand-made pace-note cards; no live data)", IsChecked = e?.RallyCards ?? true, IsEnabled = !listOnly };
 		box.Children.Add(rallyCards);
-		// Panels on the drivers' screens (v1.4.5): per plugin and per panel, allowed anywhere, only in the app, or not at all.
+		// Panels on the drivers' screens (v1.4.3): per plugin and per panel, allowed anywhere, only in the app, or not at all.
 		// Transponder events start with only the race panel, Rally Cards, the trip meter and the heading tape allowed.
 		PanelRulesEditor panelRules = new PanelRulesEditor(e?.PanelRules, e?.HiddenPanels, e?.Mode ?? EventModes.Full, !listOnly, "rallycards");
 		timing.SelectionChanged += (object? _, SelectionChangedEventArgs _) => panelRules.Defaults((timing.SelectedItem as ComboBoxItem)?.Tag as string ?? EventModes.Full);

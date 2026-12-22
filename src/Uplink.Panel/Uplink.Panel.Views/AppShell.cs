@@ -131,7 +131,7 @@ public sealed class AppShell : UserControl
 		Grid.SetColumn(_host, 1);
 		root.Children.Add(_host);
 
-		// v1.4.5: panels the racer put "In the App" live here, beside every page.
+		// v1.4.3: panels the racer put "In the App" live here, beside every page.
 		if (PanelRouter.Sheet.Parent is Avalonia.Controls.Panel oldParent) oldParent.Children.Remove(PanelRouter.Sheet);
 		Grid.SetRow(PanelRouter.Sheet, 1);
 		Grid.SetRowSpan(PanelRouter.Sheet, 2);

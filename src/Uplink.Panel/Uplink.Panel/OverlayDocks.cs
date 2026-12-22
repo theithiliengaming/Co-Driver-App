@@ -304,7 +304,7 @@ public static class OverlayDocks
 
 	private sealed class LayoutFile
 	{
-		/// <summary>Before v1.4.4: pairs of joined panels.</summary>
+		/// <summary>Before v1.4.3: pairs of joined panels.</summary>
 		public List<List<string>>? Groups { get; set; }
 		public List<OverlayDock>? Docks { get; set; }
 	}

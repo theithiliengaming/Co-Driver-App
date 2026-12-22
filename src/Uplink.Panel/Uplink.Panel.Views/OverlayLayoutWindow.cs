@@ -17,7 +17,7 @@ namespace Uplink.Panel.Views;
 /// <summary>
 /// Configure Screen Overlay: the game's screen in miniature with every panel Co-Driver draws on it. Drag a panel to move it,
 /// drag its corner to size it. Panels snap to each other and to the screen's edges.
-/// <para>Groups (v1.4.4): drop a panel against another panel or a group and they join into a group - side by side they
+/// <para>Groups (v1.4.3): drop a panel against another panel or a group and they join into a group - side by side they
 /// share one height, stacked they share one width. A group moves and sizes as one (drag its ⠿ tab and its corner), can be
 /// stacked or side by side, renamed, and has panels added or taken out (right-click, or the Groups list). Dragging a panel
 /// out of a group takes it out; dropping it on a group's edge puts it back there - above a row it spans the whole row. A
