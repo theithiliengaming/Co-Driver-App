@@ -155,12 +155,17 @@ public sealed class RaceControlView : UserControl
 		{
 			if (Clipboard != null && _obsLink.Text is { Length: > 0 } link) { await Clipboard.SetTextAsync(link); copyObs.Content = "Copied"; DispatcherTimer.RunOnce(() => copyObs.Content = "Copy", TimeSpan.FromSeconds(1.5)); }
 		};
-		mapTab.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children =
-		{
-			new TextBlock { Text = "Stream Overlay for OBS", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
-			_obsLink, copyObs,
-			new TextBlock { Text = "Browser source, 460 × 500 (follows the broadcast delay)", Foreground = Dim, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center }
-		} });
+		Grid obsRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), MaxWidth = 900.0, HorizontalAlignment = HorizontalAlignment.Left };
+		TextBlock obsTitle = new TextBlock { Text = "Stream Overlay for OBS", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 8.0, 0.0) };
+		_obsLink.Width = double.NaN;
+		Grid.SetColumn(_obsLink, 1);
+		copyObs.Margin = new Thickness(8.0, 0.0, 0.0, 0.0);
+		Grid.SetColumn(copyObs, 2);
+		obsRow.Children.Add(obsTitle);
+		obsRow.Children.Add(_obsLink);
+		obsRow.Children.Add(copyObs);
+		mapTab.Children.Add(obsRow);
+		mapTab.Children.Add(new TextBlock { Text = "Add it in OBS as a Browser source, 460 × 500. It shows the course and the drivers on it, and follows the event's broadcast delay.", Foreground = Dim, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
 		mapTab.Children.Add(new Border { Background = UiTheme.Brush(0x1E000000u), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);
 		ScrollViewer mapScroll = new ScrollViewer { Content = mapTab };

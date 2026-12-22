@@ -207,9 +207,11 @@ public sealed partial class EventDeskView : UserControl
 	private Control DriverSection(EventDeskState? desk)
 	{
 		StackPanel box = Section(desk is { IsCoordinator: true } ? "AS A DRIVER" : "JOIN AN EVENT");
+		// v1.5: Enter Event and Register for New Event come first; the events you're in follow.
+		StackPanel linkedCards = new StackPanel { Spacing = 8.0, Margin = new Thickness(0.0, 10.0, 0.0, 0.0) };
 		foreach (LinkedEvent l in desk?.Linked ?? new List<LinkedEvent>())
 		{
-			box.Children.Add(LinkedCard(l));
+			linkedCards.Children.Add(LinkedCard(l));
 		}
 		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-XXXX-XXXX", FontFamily = Mono };
 		TextBox name = new TextBox { Width = 200.0, Watermark = "the name you registered with" };
@@ -248,6 +250,7 @@ public sealed partial class EventDeskView : UserControl
 		enterForm.Children.Add(Note("Registered, or on race control's list? Enter with the event key and the name you registered with (or gave race control) to get ready for the start - the server checks they match, and race control sees you in."
 			+ (_source.HasAccount ? "" : " No Co-Driver login needed: one is made for you.")));
 		box.Children.Add(DriverForms(desk, enterForm));
+		if (linkedCards.Children.Count > 0) box.Children.Add(linkedCards);
 		return box;
 	}
 
