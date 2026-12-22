@@ -86,9 +86,9 @@ public static class RouteBarLook
 			Add(styles, Sel.OfType(type), (ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Center));
 		}
 		Add(styles, Sel.OfType(typeof(TextBox)), (TemplatedControl.PaddingProperty, new Thickness(8.0, 2.0)));
-		Add(styles, Sel.OfType(typeof(TextBox)), (TemplatedControl.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+		Add(styles, Sel.OfType(typeof(TextBox)), (TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center));
 		Add(styles, Sel.OfType(typeof(ComboBox)), (TemplatedControl.PaddingProperty, new Thickness(8.0, 2.0, 4.0, 2.0)));
-		Add(styles, Sel.OfType(typeof(ComboBox)), (TemplatedControl.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+		Add(styles, Sel.OfType(typeof(ComboBox)), (ComboBox.VerticalContentAlignmentProperty, VerticalAlignment.Center));
 
 		Add(styles, Sel.OfType(typeof(TextBlock)).Class("label"), (TextBlock.ForegroundProperty, UiTheme.Brush(LabelArgb)));
 

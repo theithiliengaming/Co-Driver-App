@@ -60,7 +60,7 @@ public static class Ui
 	public const double Slider = 260.0;
 
 	/// <summary>A large (52 px) button: a main action, as tall as two small buttons stacked.</summary>
-	public static T Big<T>(T control) where T : Avalonia.Controls.Primitives.TemplatedControl
+	public static T Big<T>(T control) where T : ContentControl
 	{
 		control.Height = Large;
 		control.MinHeight = Large;
@@ -72,7 +72,7 @@ public static class Ui
 	}
 
 	/// <summary>A small (24 px) control, for one that set its own size before.</summary>
-	public static T Little<T>(T control) where T : Avalonia.Controls.Primitives.TemplatedControl
+	public static T Little<T>(T control) where T : ContentControl
 	{
 		control.Height = Small;
 		control.MinHeight = Small;
