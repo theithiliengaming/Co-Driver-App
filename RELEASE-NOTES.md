@@ -7,21 +7,9 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
-## v1.5
+## v1.5.1
 
-### Routes ▸ My Routes, rebuilt
-- **Three columns:** the **Route List**, the **Current Route Editor** and a live **Route Map Previewer**, with **Route Overlay Settings** on top.
-- **Route List:** click a route to pick it (blue), **double-click** to put it on the game (orange) - the Route List is where the overlay's route is chosen. **Import**, **Export**, **Export Points** and **Edit →** (opens the picked route in the editor). Right-click a route for rename, merge, copy points, show/hide all, send to Race Control, remove or delete.
-- **Current Route Editor:** **New Route** and **Mark Here** on top; **Save** (writes the route's file), **Save as**, **Undo** (step by step; right-click it to discard everything since the last save), **Clear**, **Show All** and **Record**; **Mark Party** for a party member's spot; **Add Places**, and where new places go.
-- **One row per mark:** its number, an **icon** square and a **color** swatch (click either for every icon or color), name, note, **+** to attach a hazard or obstacle, an on/off switch (HUD, Nav Map and maps), delete, and **≡ to drag** it to a new place (no more ▲▼). Hidden marks are dimmed.
-- **Attached points** sit indented under their mark with a **−** to remove them. They're never waypoints, they show with their mark, and they move with it.
-- **Sort list by:** route order, newest at the top, from the finish, or hazards first - only how the list is shown; the driving order changes only by dragging.
-- **Right-click a mark:** attach a hazard or obstacle, clear attached points, group it with the mark above or below (a group moves as one), lock or unlock its position (a locked mark can't be moved, dragged, re-logged or deleted), and **Location…** (also when you hover over its number).
-- Older Co-Driver versions read these routes too; they show attached points as ordinary marks.
-
-### Panels
-- **Panel ⚙ only where you point:** after you Alt+Tab out of the game, a panel's settings gear shows only while the cursor is over that panel.
-- **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
+Fixes and polish after v1.5: Routes ▸ My Routes, one key box on Race, and a pass over the whole app's look.
 
 ### Look (the UI pass)
 - **Two button sizes:** every standard button, dropdown and text box is **24 px** tall with 12 px text, so a row of them lines up. Main actions (Mark Here, New Route, Race this mode, Download, Update Screen) are **52 px** - two small buttons stacked with a 4 px gap.
@@ -38,6 +26,22 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ### Race
 - **One key box for every event:** the Industry tab is gone. Race ▸ Race takes race keys (EV-…) and Industry Series keys (IN-…) in Enter Event and Register for New Event; an Industry key opens the Industry join card there, and once you're in an Industry event its card (clock, runs) shows on Race too.
+
+## v1.5
+
+### Routes ▸ My Routes, rebuilt
+- **Three columns:** the **Route List**, the **Current Route Editor** and a live **Route Map Previewer**, with **Route Overlay Settings** on top.
+- **Route List:** click a route to pick it (blue), **double-click** to put it on the game (orange) - the Route List is where the overlay's route is chosen. **Import**, **Export**, **Export Points** and **Edit →** (opens the picked route in the editor). Right-click a route for rename, merge, copy points, show/hide all, send to Race Control, remove or delete.
+- **Current Route Editor:** **New Route** and **Mark Here** on top; **Save** (writes the route's file), **Save as**, **Undo** (step by step; right-click it to discard everything since the last save), **Clear**, **Show All** and **Record**; **Mark Party** for a party member's spot; **Add Places**, and where new places go.
+- **One row per mark:** its number, an **icon** square and a **color** swatch (click either for every icon or color), name, note, **+** to attach a hazard or obstacle, an on/off switch (HUD, Nav Map and maps), delete, and **≡ to drag** it to a new place (no more ▲▼). Hidden marks are dimmed.
+- **Attached points** sit indented under their mark with a **−** to remove them. They're never waypoints, they show with their mark, and they move with it.
+- **Sort list by:** route order, newest at the top, from the finish, or hazards first - only how the list is shown; the driving order changes only by dragging.
+- **Right-click a mark:** attach a hazard or obstacle, clear attached points, group it with the mark above or below (a group moves as one), lock or unlock its position (a locked mark can't be moved, dragged, re-logged or deleted), and **Location…** (also when you hover over its number).
+- Older Co-Driver versions read these routes too; they show attached points as ordinary marks.
+
+### Panels
+- **Panel ⚙ only where you point:** after you Alt+Tab out of the game, a panel's settings gear shows only while the cursor is over that panel.
+- **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
 
 ### Command Ribbons
 - **Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map** each have a ribbon across the top, like Rhino or AutoCAD: every tool for that panel in one strip, in labelled groups, with an icon over each name. Switches light up while they're on. On a narrow window the ribbon scrolls sideways.
