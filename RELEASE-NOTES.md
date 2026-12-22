@@ -29,6 +29,20 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Flight Course:** Course (open a course, New from a Route, New, Save, Save a Copy), Files (Import, Export), Build Here (Gate Here, Ceiling Here) and View (Reset View).
 - **Route Map:** View (Fit, Me, Names), Edit Route (Add Point, Mark My Location) and Layers (jump to the layers or the points).
 
+### Event Registration
+- **Racers register themselves.** Race Control can let an event take registrations with its key: a **Registration Opens** and **Registration Closes** time, or **Open Registration** (no close time - it takes racers until race control presses **Close Registration** on the board, or the race starts).
+- **While registration is open** the key registers racers (solo) and teams (by their captain). **Once it closes** the key registers no one: it only enters registered racers, and race control confirms, verifies and logs results as before.
+- **Racers Can Enter From:** an optional time before which registered racers can't enter yet (the key tells them when).
+- **Classes for solo events:** racers pick one when they register (team events keep their own classes).
+- **Race ▸ Race** has two buttons: **Enter Event** (the key and your name, as before) and **Register for New Event** (the key → the event's details → your name, class, or your team's members and roles → **Register**). It answers **Registered** or **Registration Failed** with the reason.
+- **Home ▸ My Events** (in place of Your Events): every event you're registered or entered in, newest first - when you registered, the event, your class or team, and where it stands (registered, entered, racing, finished with your place). **Edit** changes your class or your team (not the name or the key) and **Delete** takes the registration back, after "Are you sure?" - both while registration is open.
+
+### Race Control
+- **+ New Event asks the kind of event first:** Rally / Ground Race, Flight Course Race (Sprint or Pyromaniac), Ultra Marathon (Exo Terra Series) or Industry Series Event. Its form follows; the type can change until the start.
+- **Industry events** are now a kind of event under Events (+ New Event, or **Industry Events** beside it) instead of a tab of their own.
+- **Past Events** (in place of the Industry tab): the library of past events on this PC, one file per event - the event as race control saw it (settings, course, entrants, results, penalties and the log) and the server's raw files. Finished events are saved by themselves; **Save Now** saves any of your events again.
+- **Live Map:** fills the tab, as large as it fits, with its **Stream Overlay for OBS** link (and Copy) above it.
+
 ### Rally Cards
 - **Hold Shift with the Pen or Marker** for straight lines in 15° steps (let go of Shift to draw freehand again).
 

@@ -949,6 +949,9 @@ public class App : Application
 			if (array.Contains("--page-demo")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: true);
 			if (array.Contains("--page-demo")) AppShell.PreviewTelemetrySample = true;
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
+			// v1.5 previews: Race Control's kind-of-event picker, and Race ▸ Race's registration form for a made-up event.
+			if (array.Contains("--kinds-preview")) Uplink.Panel.Views.EventDeskView.PreviewKindPicker = true;
+			if (array.Contains("--register-preview")) Uplink.Panel.Views.EventDeskView.PendingRegistrationKey = "EV-Q9RT-4HXC";
 			// Closing the main window ends Co-Driver: no HUD, panel, gear or settings window may keep it running (v1.4).
 			classicDesktopStyleApplicationLifetime.ShutdownMode = ShutdownMode.OnMainWindowClose;
 			classicDesktopStyleApplicationLifetime.MainWindow = new MainWindow

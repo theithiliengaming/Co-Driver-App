@@ -94,6 +94,7 @@ public sealed class RaceControlView : UserControl
 	private readonly TextBlock _myKey = new TextBlock { FontSize = 12.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace") };
 	private readonly Canvas _map = new Canvas { Width = 400.0, Height = 400.0, ClipToBounds = true };
 	private readonly TextBlock _mapNote = new TextBlock { FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap };
+	private readonly TextBox _obsLink = new TextBox { IsReadOnly = true, Width = 460.0, FontSize = 12.0, Watermark = "pick an event under Events" };
 	private readonly StackPanel _log = new StackPanel { Spacing = 2.0 };
 	private readonly StackPanel _kit = new StackPanel { Spacing = 6.0 };
 	private readonly StackPanel _checks = new StackPanel { Spacing = 6.0 };
@@ -147,16 +148,40 @@ public sealed class RaceControlView : UserControl
 		_source = source;
 		_kitInRight = kitInRightColumn;
 		KitPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } };
+		// The Live Map (v1.5) fills the tab (square, as big as it fits) and has its stream overlay link for OBS above it.
 		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
+		Button copyObs = new Button { Content = "Copy", FontSize = 12.0, Padding = new Thickness(10.0, 2.0) };
+		copyObs.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (Clipboard != null && _obsLink.Text is { Length: > 0 } link) { await Clipboard.SetTextAsync(link); copyObs.Content = "Copied"; DispatcherTimer.RunOnce(() => copyObs.Content = "Copy", TimeSpan.FromSeconds(1.5)); }
+		};
+		Grid obsRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), MaxWidth = 900.0, HorizontalAlignment = HorizontalAlignment.Left };
+		TextBlock obsTitle = new TextBlock { Text = "Stream Overlay for OBS", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 8.0, 0.0) };
+		_obsLink.Width = double.NaN;
+		Grid.SetColumn(_obsLink, 1);
+		copyObs.Margin = new Thickness(8.0, 0.0, 0.0, 0.0);
+		Grid.SetColumn(copyObs, 2);
+		obsRow.Children.Add(obsTitle);
+		obsRow.Children.Add(_obsLink);
+		obsRow.Children.Add(copyObs);
+		mapTab.Children.Add(obsRow);
+		mapTab.Children.Add(new TextBlock { Text = "Add it in OBS as a Browser source, 460 × 500. It shows the course and the drivers on it, and follows the event's broadcast delay.", Foreground = Dim, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
 		mapTab.Children.Add(new Border { Background = UiTheme.Brush(0x1E000000u), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);
-		MapPanel = new ScrollViewer { Content = mapTab };
+		ScrollViewer mapScroll = new ScrollViewer { Content = mapTab };
+		mapScroll.SizeChanged += (object? _, SizeChangedEventArgs a) =>
+		{
+			double side = Math.Max(400.0, Math.Min(a.NewSize.Width - 24.0, a.NewSize.Height - 90.0));
+			if (Math.Abs(side - _map.Width) > 4.0) { _map.Width = side; _map.Height = side; }
+		};
+		MapPanel = mapScroll;
 		LogPanel = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(6.0), Children = { Note("Every action and every checkpoint the server timed, newest first. The full log is in the event's files."), _log } } };
 		ChecksPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _checks } };
 		_desk = new EventDeskView(source, select, raceControl: true);
 		_desk.SelectedChanged += e =>
 		{
 			_event = e;
+			_obsLink.Text = e != null && _source.ServerAddress is { } web ? $"{web.TrimEnd('/')}/overlay/overlay.html?view=map&event={Uri.EscapeDataString(e.Id)}" : "";
 			_kitFor = "";
 			_logShape = "";
 			_checks.Children.Clear();

@@ -631,6 +631,12 @@ public static class RoutesPreview
 		if (desk.Linked.Count == 0)
 			desk.Linked.Add(new LinkedEvent { EventId = "e9", EventName = "Enduro Rally · Stage 2", Name = "Ithi1ien", Phase = EventPhases.Setup, Order = 7, Of = 24, Coordinator = "Rook", StartUtc = DateTime.UtcNow.Date.AddDays(3).AddHours(20) });
 		desk.Industry = DemoIndustry(DateTime.UtcNow, staff);
+		// Home ▸ My Events (v1.5): a solo registration that can still change, a team entry and a finished event.
+		DateTime t0 = DateTime.UtcNow;
+		desk.Mine.Add(new MyEvent { EventId = "e2", EventName = "Yela Night Run", Kind = EventKinds.Rally, Key = "EV-Q9RT-4HXC", Coordinator = "Ithilien", Name = "Ithi1ien", RegisteredUtc = t0.AddHours(-3), Class = "Ursa", SelfRegistered = true, Registration = RegistrationStates.Open, ClosesUtc = t0.Date.AddDays(5).AddHours(20) });
+		desk.Mine.Add(new MyEvent { EventId = "e9", EventName = "Enduro Rally · Stage 2", Kind = EventKinds.Ultra, Key = "EV-HX4M-9QPT", Coordinator = "Rook", Name = "Night Owls", TeamId = "t1", TeamName = "Night Owls", Captain = true, SelfRegistered = true, RegisteredUtc = t0.AddDays(-2),
+			Seats = new List<TeamSeat> { new TeamSeat { Uuid = "me", Name = "Ithi1ien", Role = "Driver" }, new TeamSeat { Uuid = "w", Name = "Wren", Role = "Navigator" } }, Class = "Pro", Entered = true, Registration = RegistrationStates.Closed });
+		desk.Mine.Add(new MyEvent { EventId = "e0", EventName = "Pyro Gauntlet", Kind = EventKinds.FlightPyro, Key = "EV-2PZ7-KD4R", Coordinator = "Sable", Name = "Ithi1ien", RegisteredUtc = t0.AddDays(-12), Entered = true, Phase = EventPhases.Finished, Registration = RegistrationStates.Closed, Position = 3, ElapsedMs = 412_300 });
 		if (!staff)
 		{
 			desk.IsCoordinator = desk.IsLead = desk.IsOwner = false;
@@ -781,7 +787,8 @@ public static class RoutesPreview
 			new EventLogLine { Utc = now.AddSeconds(-23), Kind = "finish", Text = "FINISH Eager Flats at 5:12.4", Driver = names[0], By = "server" }
 		});
 		desk.Events.Add(live);
-		desk.Events.Add(new DeskEvent { Id = "e2", Name = "Yela Night Run", Key = "EV-Q9RT-4HXC", Phase = EventPhases.Setup, Coordinator = "Ithilien", Mine = true, Course = course });
+		desk.Events.Add(new DeskEvent { Id = "e2", Name = "Yela Night Run", Key = "EV-Q9RT-4HXC", Phase = EventPhases.Setup, Coordinator = "Ithilien", Mine = true, Course = course,
+			SelfRegister = true, RegistrationOpen = true, RegistrationClosesUtc = now.Date.AddDays(5).AddHours(20), EntryOpensUtc = now.Date.AddDays(6).AddHours(19), Classes = new List<string> { "Ursa", "Cyclone", "Open" } });
 		desk.Coordinators.Add(new DeskCoordinator { Uuid = "me", Name = "Ithilien", Lead = true, Online = true });
 		desk.Coordinators.Add(new DeskCoordinator { Uuid = "r", Name = "Rook", Online = true });
 		desk.Coordinators.Add(new DeskCoordinator { Uuid = "s", Name = "Sable", Online = false });
@@ -802,7 +809,18 @@ public static class RoutesPreview
 		public IReadOnlyList<RouteLayer> Routes { get; }
 		public IReadOnlyList<MapDefinition> Tracks => Array.Empty<MapDefinition>();
 		public event Action? Changed { add { } remove { } }
-		public Task<EventReply> AskAsync(EventRequest request) => Task.FromResult(new EventReply { Ok = true, Detail = "(preview)" });
+		public Task<EventReply> AskAsync(EventRequest request) => Task.FromResult(request.Action == EventRequest.RegLookup
+			? new EventReply
+			{
+				Ok = true, EventId = "e2", EventName = "Yela Night Run",
+				Registration = new RegistrationInfo
+				{
+					EventId = "e2", EventName = "Yela Night Run", Kind = EventKinds.Rally, Coordinator = "Ithilien", State = RegistrationStates.Open,
+					ClosesUtc = DateTime.UtcNow.Date.AddDays(5).AddHours(20), EntryOpensUtc = DateTime.UtcNow.Date.AddDays(6).AddHours(19),
+					Classes = new List<string> { "Ursa", "Cyclone", "Open" }, Registered = 14, MaxEntrants = 40
+				}
+			}
+			: new EventReply { Ok = true, Detail = "(preview)" });
 		public Task<(bool Ok, string Message)> LinkWithoutAccountAsync(string key, string name) => Task.FromResult((true, "(preview)"));
 		public Task<(bool Ok, string Message)> ClaimWithoutAccountAsync(string key, string name, string? passphrase = null) => Task.FromResult((true, "(preview)"));
 		public Task ConfirmReadyAsync() => Task.CompletedTask;

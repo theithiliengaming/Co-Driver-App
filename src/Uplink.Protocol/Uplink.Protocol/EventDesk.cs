@@ -374,6 +374,19 @@ public sealed class EventRequest
 	/// </summary>
 	public const string SetReady = "setready";
 
+	// Registration (v1.5): racers sign up themselves while the event's registration window is open.
+	/// <summary>Anyone: what registering for the event with this key (<see cref="Key"/>) asks for. The reply carries <see cref="EventReply.Registration"/>.</summary>
+	public const string RegLookup = "reglookup";
+	/// <summary>
+	/// A racer registers on their own (<see cref="Key"/>, <see cref="Name"/>, <see cref="Class"/>) while registration is open, or changes
+	/// their class (same key again). Teams register with <see cref="TeamRegister"/>.
+	/// </summary>
+	public const string Register = "register";
+	/// <summary>A racer takes their registration back (<see cref="EventId"/>), or a captain their team's (<see cref="TeamId"/>), before the start.</summary>
+	public const string Unregister = "unregister";
+	/// <summary>Staff: open (<see cref="On"/> true) or close (false) the event's registration now.</summary>
+	public const string RegistrationState = "regstate";
+
 	// Industry events (Industry.cs): Race Control makes and runs them, teams log runs from the Industry panel.
 	/// <summary>Staff: make or change an Industry event (<see cref="Industry"/>; <see cref="EventId"/> empty makes a new one).</summary>
 	public const string IndustrySave = "insave";
@@ -477,6 +490,17 @@ public sealed class EventRequest
 	/// <summary>Industry join: the members of the captain's team who fly (account ids, the captain included).</summary>
 	public List<string>? Members { get; set; }
 
+	/// <summary>Save: the kind of event (<see cref="EventKinds"/>).</summary>
+	public string? Kind { get; set; }
+	/// <summary>Save: racers register themselves with the key while registration is open (false: only the drivers race control lists).</summary>
+	public bool? SelfRegister { get; set; }
+	/// <summary>Save: when registration opens (null: keep; <see cref="DateTime.MinValue"/>: open now).</summary>
+	public DateTime? RegistrationOpensUtc { get; set; }
+	/// <summary>Save: when registered racers can enter with the key, to get ready for the start (null: keep; <see cref="DateTime.MinValue"/>: any time).</summary>
+	public DateTime? EntryOpensUtc { get; set; }
+	/// <summary>Save: the classes a solo racer picks from when registering (team events use <see cref="TeamRules.Classes"/>).</summary>
+	public List<string>? Classes { get; set; }
+
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventRequest? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventRequest>(bytes);
 }
@@ -500,6 +524,8 @@ public sealed class EventReply
 	public string? EventName { get; set; }
 	/// <summary>Industry log: the run just made.</summary>
 	public string? RunId { get; set; }
+	/// <summary>RegLookup: what the event asks of a racer registering.</summary>
+	public RegistrationInfo? Registration { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventReply? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventReply>(bytes);
@@ -649,6 +675,17 @@ public sealed class DeskEvent
 	public string FinishBy { get; set; } = EventClock.EndGate;
 	/// <summary>Team events: when captains can no longer enter or change their team (null: until the start).</summary>
 	public DateTime? RegistrationClosesUtc { get; set; }
+	/// <summary>The kind of event (<see cref="EventKinds"/>).</summary>
+	public string Kind { get; set; } = EventKinds.Rally;
+	/// <summary>Racers register themselves with the key (<see cref="EventRequest.Register"/>).</summary>
+	public bool SelfRegister { get; set; }
+	public DateTime? RegistrationOpensUtc { get; set; }
+	/// <summary>Race control closed registration by hand (open registration takes racers until this).</summary>
+	public bool RegistrationClosed { get; set; }
+	/// <summary>Whether the key registers racers right now.</summary>
+	public bool RegistrationOpen { get; set; }
+	public DateTime? EntryOpensUtc { get; set; }
+	public List<string> Classes { get; set; } = new();
 	public TeamRules? TeamRules { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
@@ -696,6 +733,103 @@ public sealed class DeskKey
 }
 
 /// <summary>An event this driver is linked to.</summary>
+/// <summary>The kinds of event Race Control makes (v1.5). The kind is picked first; it sets the fields that follow and the panels' defaults.</summary>
+public static class EventKinds
+{
+	/// <summary>Rally or ground race: a course of gates driven on the ground.</summary>
+	public const string Rally = "rally";
+	/// <summary>Flight Course Race: Sprint.</summary>
+	public const string FlightSprint = "flight-sprint";
+	/// <summary>Flight Course Race: Pyromaniac.</summary>
+	public const string FlightPyro = "flight-pyro";
+	/// <summary>Ultra Marathon (Exo Terra Series).</summary>
+	public const string Ultra = "ultra";
+	/// <summary>Industry Series Event (made and run in the Industry editor, <see cref="IndustryEvent"/>).</summary>
+	public const string Industry = "industry";
+
+	public static readonly string[] All = { Rally, FlightSprint, FlightPyro, Ultra, Industry };
+
+	public static string Normalise(string? kind) => All.FirstOrDefault(k => string.Equals(k, kind?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Rally;
+
+	public static string Label(string? kind) => Normalise(kind) switch
+	{
+		FlightSprint => "Flight Course Race · Sprint",
+		FlightPyro => "Flight Course Race · Pyromaniac",
+		Ultra => "Ultra Marathon · Exo Terra Series",
+		Industry => "Industry Series Event",
+		_ => "Rally / Ground Race"
+	};
+
+	/// <summary>Flight kinds fly a flight course; the others drive.</summary>
+	public static bool Flies(string? kind) => Normalise(kind) is FlightSprint or FlightPyro;
+}
+
+/// <summary>Where an event's registration stands (<see cref="RegistrationInfo.State"/>).</summary>
+public static class RegistrationStates
+{
+	/// <summary>The event doesn't take registrations: race control lists its drivers.</summary>
+	public const string None = "none";
+	public const string NotYet = "not-yet";
+	public const string Open = "open";
+	public const string Closed = "closed";
+}
+
+/// <summary>What registering for an event asks of a racer (the reply to <see cref="EventRequest.RegLookup"/>).</summary>
+public sealed class RegistrationInfo
+{
+	public string EventId { get; set; } = "";
+	public string EventName { get; set; } = "";
+	public string Kind { get; set; } = EventKinds.Rally;
+	public string Coordinator { get; set; } = "";
+	/// <summary><see cref="RegistrationStates"/>.</summary>
+	public string State { get; set; } = RegistrationStates.None;
+	public DateTime? OpensUtc { get; set; }
+	public DateTime? ClosesUtc { get; set; }
+	/// <summary>When registered racers can enter with the key (null: any time).</summary>
+	public DateTime? EntryOpensUtc { get; set; }
+	/// <summary>Team events: the rules teams register by (null: solo).</summary>
+	public TeamRules? TeamRules { get; set; }
+	/// <summary>Solo events: the classes to pick from (none: no class).</summary>
+	public List<string> Classes { get; set; } = new();
+	/// <summary>Already registered: the name, class and team they registered with.</summary>
+	public string? MyName { get; set; }
+	public string? MyClass { get; set; }
+	public string? MyTeamId { get; set; }
+	public int Registered { get; set; }
+	public int? MaxEntrants { get; set; }
+}
+
+/// <summary>One row of Home ▸ My Events.</summary>
+public sealed class MyEvent
+{
+	public string EventId { get; set; } = "";
+	public string EventName { get; set; } = "";
+	public string Kind { get; set; } = EventKinds.Rally;
+	public string Key { get; set; } = "";
+	public string Coordinator { get; set; } = "";
+	/// <summary>The name they registered (or entered) with.</summary>
+	public string Name { get; set; } = "";
+	public DateTime RegisteredUtc { get; set; }
+	public string? Class { get; set; }
+	/// <summary>Team events: the team, its seats, and whether this racer is its captain (who edits or withdraws it).</summary>
+	public string? TeamId { get; set; }
+	public string? TeamName { get; set; }
+	public List<TeamSeat> Seats { get; set; } = new();
+	public bool Captain { get; set; }
+	/// <summary>Registered with the key (rather than listed by race control).</summary>
+	public bool SelfRegistered { get; set; }
+	/// <summary>Entered: linked to the event with the key and their name (ready to race).</summary>
+	public bool Entered { get; set; }
+	public string Phase { get; set; } = EventPhases.Setup;
+	/// <summary><see cref="RegistrationStates"/>: a registration can be changed or deleted only while it is open.</summary>
+	public string Registration { get; set; } = RegistrationStates.None;
+	public DateTime? ClosesUtc { get; set; }
+	public DateTime? EntryOpensUtc { get; set; }
+	/// <summary>Finished: their place and time.</summary>
+	public int? Position { get; set; }
+	public long? ElapsedMs { get; set; }
+}
+
 public sealed class LinkedEvent
 {
 	public string EventId { get; set; } = "";
@@ -951,6 +1085,8 @@ public sealed class EventDeskState
 	public List<DeskEvent> Events { get; set; } = new();
 	public List<DeskCoordinator> Coordinators { get; set; } = new();
 	public List<LinkedEvent> Linked { get; set; } = new();
+	/// <summary>Home ▸ My Events: every event this racer is registered or entered in (or was), newest registration first.</summary>
+	public List<MyEvent> Mine { get; set; } = new();
 	/// <summary>My teams (Account ▸ Teams).</summary>
 	public List<RacingTeamInfo> Teams { get; set; } = new();
 	/// <summary>Moderators and the owner: open support requests (newest first).</summary>
