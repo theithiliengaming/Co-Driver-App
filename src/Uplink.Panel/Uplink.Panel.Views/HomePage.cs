@@ -181,7 +181,7 @@ public sealed class HomePage : UserControl
 	{
 		string state = m.Phase switch
 		{
-			EventPhases.Finished => m.Position is { } p ? $"finished · P{p}" + (m.ElapsedMs is { } ms ? $" · {TimeSpan.FromMilliseconds(ms):h\:mm\:ss\.f}" : "") : "finished",
+			EventPhases.Finished => m.Position is { } p ? $"finished · P{p}" + (m.ElapsedMs is { } ms ? " · " + TimeSpan.FromMilliseconds(ms).ToString(@"h\:mm\:ss\.f") : "") : "finished",
 			EventPhases.Started or EventPhases.Stopped => "racing",
 			EventPhases.ReadyCheck => "ready check",
 			_ => m.Entered ? "entered - ready for the start" : "registered"
