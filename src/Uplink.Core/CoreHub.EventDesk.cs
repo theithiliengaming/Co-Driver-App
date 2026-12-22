@@ -187,6 +187,7 @@ public sealed partial class CoreHub
 		if (racer == null) return Fail("no account");
 		if (TeamRequest(uuid, r, outbound) is { } teamReply) return teamReply;
 		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
+		if (RegistrationRequest(racer, r, outbound) is { } registrationReply) return registrationReply;
 
 		switch (r.Action)
 		{
@@ -651,6 +652,13 @@ public sealed partial class CoreHub
 		if (r.ClockStartGate is int csg) ev.ClockStartGate = csg < 0 ? null : Math.Min(csg, EventCourse.MaxPoints);
 		if (r.FinishBy != null) ev.FinishBy = EventClock.Normalise(r.FinishBy);
 		if (r.RegistrationClosesUtc is { } closes) ev.RegistrationClosesUtc = closes == DateTime.MinValue ? null : DateTime.SpecifyKind(closes, DateTimeKind.Utc);
+		// Registration (v1.5).
+		if (r.Kind != null) ev.Kind = Uplink.Protocol.EventKinds.Normalise(r.Kind) is var kind && kind == Uplink.Protocol.EventKinds.Industry ? Uplink.Protocol.EventKinds.Rally : kind;
+		if (r.SelfRegister is { } self) ev.SelfRegister = self;
+		if (r.RegistrationOpensUtc is { } opens) ev.RegistrationOpensUtc = opens == DateTime.MinValue ? null : DateTime.SpecifyKind(opens, DateTimeKind.Utc);
+		if (r.EntryOpensUtc is { } entryFrom) ev.EntryOpensUtc = entryFrom == DateTime.MinValue ? null : DateTime.SpecifyKind(entryFrom, DateTimeKind.Utc);
+		if (r.Classes is { } classes) ev.Classes = CleanClasses(classes);
+		if (ev.RegistrationOpensUtc is { } o2 && ev.RegistrationClosesUtc is { } c2 && c2 <= o2) return "registration must close after it opens";
 		if (r.GapSeconds is { } gap) ev.StartGapSeconds = Math.Clamp(gap, 5, 3600);
 		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
 		if (r.SeeEachOther is { } see) ev.RacersSeeEachOther = see;
@@ -988,6 +996,8 @@ public sealed partial class CoreHub
 		if (entry.Disconnected) return $"{entry.GivenName} races disconnected (no Co-Driver) in {ev.Name} - ask race control to switch them to connected first";
 		if (entry.Uuid == uuid) return null;
 		if (entry.Uuid.Length > 0) return $"{entry.GivenName} is already linked to someone else - ask the coordinator to unlink it";
+		if (entry.OwnerUuid != null && entry.OwnerUuid != uuid) return $"{entry.GivenName} was registered from another account - enter from the account that registered it";
+		if (ev.EntryOpensUtc is { } entryOpens && Now < entryOpens) return $"racers can enter {ev.Name} from {entryOpens:yyyy-MM-dd HH:mm} UTC - you're registered; come back then to get ready";
 		if (EntryOf(ev, uuid) is { } other) return $"you are already in {ev.Name} as {other.GivenName}";
 		if (entry.TeamId != null || ev.TeamRules != null && entry.Uuid.Length == 0 && _teams.All.Any(t => EventNames.Same(t.Name, entry.GivenName)))
 			return $"{entry.GivenName} is a team - its captain enters it under Race ▸ Event ▸ Enter a team";
@@ -1232,6 +1242,7 @@ public sealed partial class CoreHub
 			MySupport = _support.Of(uuid).ToList()
 		};
 		if (racer.LeadCoordinator || racer.Owner) state.Support = _support.Open.ToList();
+		state.Mine = MyEventsOf(uuid);
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;
@@ -1323,6 +1334,13 @@ public sealed partial class CoreHub
 			ClockStartGate = ev.ClockStartGate,
 			FinishBy = ev.FinishBy,
 			RegistrationClosesUtc = ev.RegistrationClosesUtc,
+			Kind = ev.Kind,
+			SelfRegister = ev.SelfRegister,
+			RegistrationOpensUtc = ev.RegistrationOpensUtc,
+			RegistrationClosed = ev.RegistrationClosed,
+			RegistrationOpen = RegistrationOf(ev) == Uplink.Protocol.RegistrationStates.Open,
+			EntryOpensUtc = ev.EntryOpensUtc,
+			Classes = ev.Classes,
 			GapSeconds = ev.StartGapSeconds,
 			CountdownSeconds = ev.CountdownSeconds,
 			SeeEachOther = ev.RacersSeeEachOther,

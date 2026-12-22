@@ -222,10 +222,15 @@ public sealed partial class EventDeskView
 			}
 		};
 		head.Children.Add(pick);
-		Button add = new Button { Content = "+ New event", Margin = new Thickness(0.0, 0.0, 16.0, 4.0), VerticalAlignment = VerticalAlignment.Center };
+		Button add = new Button { Content = "+ New Event", Margin = new Thickness(0.0, 0.0, 16.0, 4.0), VerticalAlignment = VerticalAlignment.Center };
 		add.Classes.Add("accent");
-		add.Click += (object? _, RoutedEventArgs _) => OpenEditor(null);
+		add.Click += (object? _, RoutedEventArgs _) => OpenKindPicker();
 		head.Children.Add(add);
+		// Industry Series events are made and run in the Industry editor (v1.5: here, in place of a tab of their own).
+		Button industry = new Button { Content = "Industry Events", Margin = new Thickness(0.0, 0.0, 16.0, 4.0), VerticalAlignment = VerticalAlignment.Center };
+		ToolTip.SetTip(industry, "Make and run Industry Series events: mining, salvage and freight runs");
+		industry.Click += (object? _, RoutedEventArgs _) => OpenIndustry();
+		head.Children.Add(industry);
 
 		StackPanel box = new StackPanel { Spacing = 6.0 };
 		box.Children.Add(head);
@@ -255,6 +260,7 @@ public sealed partial class EventDeskView
 		groups.Children.Add(Group("EVENT KEY", KeyBox(e, marshal)));
 		if (e.Mode == EventModes.Transponder) groups.Children.Add(Group("MY STATION", StationPicker(e)));
 		box.Children.Add(groups);
+		if (RegistrationBar(e) is { } registration) box.Children.Add(registration);
 		box.Children.Add(new Border { Height = 1.0, Background = Line });
 		box.Children.Add(Clocks(e));
 		box.Children.Add(new Border { Height = 1.0, Background = Line });

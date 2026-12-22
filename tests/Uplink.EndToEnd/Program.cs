@@ -1105,6 +1105,41 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(deskDeleted.Ok, $"the coordinator deletes the finished event ({deskDeleted.Detail ?? deskDeleted.Error})");
 	await Eventually(() => lead.EventDesk?.Events.All(e => e.Id != deskEvent.Id) == true ? "y" : null, "the event leaves the desk");
 
+	// Registration (v1.5): an Ultra event that takes registrations; racers register with its key while it's open, then only enter.
+	var regMade = await lead.EventAsync(new EventRequest { Action = EventRequest.Save, Name = "Reg Run " + suffix, Kind = EventKinds.Ultra, SelfRegister = true, RegistrationOpensUtc = DateTime.UtcNow.AddHours(1), Classes = ["Ursa", "Open", "ursa"], Course = deskCourse });
+	Check(regMade.Ok && regMade.EventId != null, $"Registration: race control makes an event that takes registrations ({regMade.Detail ?? regMade.Error})");
+	var regView = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == regMade.EventId), "the registration event on the desk");
+	Check(regView.Kind == EventKinds.Ultra && regView.SelfRegister && !regView.RegistrationOpen && regView.Classes.Count == 2, "Registration: the kind and classes are kept (duplicate class dropped); not open before its time");
+	var regEarly = await qMate.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "Mate Reg", Class = "Ursa" });
+	Check(!regEarly.Ok && regEarly.Error!.Contains("opens"), $"Registration: no registering before it opens ({regEarly.Error})");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.Save, EventId = regMade.EventId, Name = "Reg Run " + suffix, RegistrationOpensUtc = DateTime.MinValue })).Ok, "Registration: race control opens it now");
+	var regLook = await qMate.EventAsync(new EventRequest { Action = EventRequest.RegLookup, Key = regView.Key });
+	Check(regLook.Ok && regLook.Registration is { State: RegistrationStates.Open, Kind: EventKinds.Ultra, TeamRules: null } && regLook.Registration.Classes.Count == 2, "Registration: the key says what registering asks (solo, its classes, open)");
+	var regNoClass = await qMate.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "Mate Reg" });
+	Check(!regNoClass.Ok, $"Registration: a class must be picked when the event has classes ({regNoClass.Error})");
+	var regOk = await qMate.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "Mate Reg", Class = "ursa" });
+	Check(regOk.Ok && regOk.Detail!.Contains("Registered"), $"Registration: a racer registers ({regOk.Detail ?? regOk.Error})");
+	await Eventually(() => qMate.EventDesk?.Mine.FirstOrDefault(m => m.EventId == regMade.EventId && m.Class == "Ursa" && m.SelfRegistered && !m.Entered && m.Registration == RegistrationStates.Open), "the registration under My Events");
+	var regTaken = await qCap.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "mate reg", Class = "Open" });
+	Check(!regTaken.Ok, $"Registration: a name registers once ({regTaken.Error})");
+	var regChange = await qMate.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Class = "Open" });
+	Check(regChange.Ok, $"Registration: registering again changes the class ({regChange.Detail ?? regChange.Error})");
+	await Eventually(() => qMate.EventDesk?.Mine.FirstOrDefault(m => m.EventId == regMade.EventId && m.Class == "Open"), "the new class under My Events");
+	var regStealEntry = await qCap.EventAsync(new EventRequest { Action = EventRequest.Link, Key = regView.Key, Name = "Mate Reg" });
+	Check(!regStealEntry.Ok, $"Registration: only the account that registered a name enters as it ({regStealEntry.Error})");
+	var regCloseByMarshal = await qCap.EventAsync(new EventRequest { Action = EventRequest.RegistrationState, EventId = regMade.EventId, On = false });
+	Check(!regCloseByMarshal.Ok, "Registration: only race control closes it");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.RegistrationState, EventId = regMade.EventId, On = false })).Ok, "Registration: race control closes it");
+	var regLate = await qCap.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "Cap Late" });
+	Check(!regLate.Ok && regLate.Error!.Contains("closed"), $"Registration: once closed the key registers no one ({regLate.Error})");
+	var regEnter = await qMate.EventAsync(new EventRequest { Action = EventRequest.Link, Key = regView.Key, Name = "Mate Reg" });
+	Check(regEnter.Ok, $"Registration: after it closes the key still enters a registered racer ({regEnter.Detail ?? regEnter.Error})");
+	await Eventually(() => qMate.EventDesk?.Mine.FirstOrDefault(m => m.EventId == regMade.EventId && m.Entered && m.Registration == RegistrationStates.Closed), "entered, under My Events");
+	var regGone = await qMate.EventAsync(new EventRequest { Action = EventRequest.Unregister, EventId = regMade.EventId });
+	Check(regGone.Ok, $"Registration: the racer deletes their registration before the start ({regGone.Detail ?? regGone.Error})");
+	await Eventually(() => qMate.EventDesk?.Mine.All(m => m.EventId != regMade.EventId) == true ? "y" : null, "the registration leaves My Events");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = regMade.EventId })).Ok, "Registration: the event is deleted");
+
 	// Industry events: a Salvage Sprint made from the preset; a duo registers with its key, logs runs with screenshots; staff review.
 	var inPreset = IndustryPresets.All.First(p => p.Id == "ss-sprint");
 	var inDraft = new IndustryEvent { Code = "SS_E2E", Name = "Salvage Sprint " + suffix, Theme = inPreset.Theme, Brief = inPreset.Brief, Hours = 3, StartsUtc = DateTime.UtcNow.AddHours(1), Rules = inPreset.Rules(), PanelRules = new() { ["plugin:codriver"] = EventPanels.AppOnly, ["bogus"] = "none" } };

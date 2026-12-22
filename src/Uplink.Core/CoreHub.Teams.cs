@@ -212,6 +212,8 @@ public sealed partial class CoreHub
 		if (team == null || team.CaptainUuid != uuid) return "only the team's captain can enter it";
 		if (ev.FirstStartUtc != null) return $"{ev.Name} has already started";
 		if (ev.RegistrationClosesUtc is { } closed && Now > closed) return $"entries for {ev.Name} closed at {closed:yyyy-MM-dd HH:mm} UTC - ask race control to change your team";
+		// Events that take registrations (v1.5): a team registers, changes or withdraws only while registration is open.
+		if (ev.SelfRegister && RegistrationShut(ev) is { } shut) return shut;
 		// The team's entry, or its name on the coordinator's list (not linked yet).
 		var entry = ev.Entries.FirstOrDefault(e => e.TeamId == team.Id && !e.Withdrawn)
 			?? ev.Entries.FirstOrDefault(e => !e.Withdrawn && e.Uuid.Length == 0 && EventNames.Same(e.GivenName ?? e.RsiHandle, team.Name));
@@ -257,7 +259,7 @@ public sealed partial class CoreHub
 		{
 			string name = team.Name;
 			for (int n = 2; ev.Entries.Any(x => !x.Withdrawn && EventNames.Same(x.GivenName ?? x.RsiHandle, name)); n++) name = $"{team.Name} ({n})";
-			entry = new EventEntry { Uuid = TeamPrefix + Secret(8), GivenName = name, RsiHandle = name, DisplayName = name, TeamId = team.Id, RegisteredUtc = Now, StreamId = Secret(6) };
+			entry = new EventEntry { Uuid = TeamPrefix + Secret(8), GivenName = name, RsiHandle = name, DisplayName = name, TeamId = team.Id, RegisteredUtc = Now, StreamId = Secret(6), SelfRegistered = ev.SelfRegister };
 			ev.Entries.Add(entry);
 		}
 		var before = entry.Seats.Select(s => s.Uuid).ToList();

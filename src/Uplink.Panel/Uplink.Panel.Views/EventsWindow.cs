@@ -91,6 +91,7 @@ public sealed partial class EventDeskView : UserControl
 			_source.Changed += OnChanged;
 			_tick.Start();
 			Redraw(force: true);
+			if (PreviewKindPicker && _raceControl) { PreviewKindPicker = false; OpenKindPicker(); }
 			_ = AutoSignInAsync();
 		};
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
@@ -187,11 +188,13 @@ public sealed partial class EventDeskView : UserControl
 		s.Append(d.IsCoordinator).Append(d.IsLead).Append('|');
 		foreach (DeskEvent e in d.Events)
 		{
+			s.Append(e.SelfRegister).Append(e.RegistrationOpen).Append(e.RegistrationClosed).Append(e.Kind);
 			s.Append(e.Id).Append(e.Role).Append(string.Join(",", e.Staff.Select(m => m.Uuid + m.Online))).Append(e.Name).Append(e.Key).Append(e.Phase).Append(e.Format).Append(e.GapSeconds).Append(e.CountdownSeconds).Append(e.TrackName).Append(e.Entrants.Count).Append(e.LinkedCount);
 			foreach (DeskEntrant x in e.Entrants) s.Append(x.Name).Append(x.Linked).Append(x.State == "Unlinked" ? 'u' : x.State is "Finished" or "Withdrawn" or "DidNotStart" ? 'f' : 'x');
 			s.Append(';');
 		}
 		foreach (LinkedEvent l in d.Linked) s.Append(l.EventId).Append(l.Phase).Append(l.Order).Append(l.Of).Append(l.StartUtc).Append(l.ReportUtc).Append(l.Ready).Append(l.DeckName).Append(l.RallyCards).Append(l.DriverUuid).Append(string.Join(",", l.Seats.Select(t => t.Uuid + t.Role))).Append(';');
+		foreach (MyEvent m in d.Mine) s.Append(m.EventId).Append(m.Registration).Append(m.Class).Append(m.Entered).Append(';');
 		foreach (RacingTeamInfo t in d.Teams) s.Append(t.Id).Append(t.IAmCaptain).Append(t.Members.Count).Append(';');
 		foreach (DeskCoordinator c in d.Coordinators) s.Append(c.Uuid).Append(c.Lead).Append(c.Owner).Append(c.Online);
 		s.Append(d.IsOwner).Append(d.HasOwner);
@@ -209,8 +212,8 @@ public sealed partial class EventDeskView : UserControl
 			box.Children.Add(LinkedCard(l));
 		}
 		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-XXXX-XXXX", FontFamily = Mono };
-		TextBox name = new TextBox { Width = 200.0, Watermark = "the name you gave the host" };
-		Button link = new Button { Content = "Link" };
+		TextBox name = new TextBox { Width = 200.0, Watermark = "the name you registered with" };
+		Button link = new Button { Content = "Enter" };
 		link.Classes.Add("accent");
 		link.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -240,10 +243,11 @@ public sealed partial class EventDeskView : UserControl
 				Say(message, !ok);
 			});
 		};
-		box.Children.Add(Row(Label("Event key"), key, Note("Your name"), name, link));
-		box.Children.Add(Note("Signed up for an event? The coordinator sends you its key. Enter it with the name you gave them - the server checks they match, and the coordinator sees you linked."
+		StackPanel enterForm = new StackPanel { Spacing = 6.0 };
+		enterForm.Children.Add(Row(Label("Event key"), key, Note("Your name"), name, link));
+		enterForm.Children.Add(Note("Registered, or on race control's list? Enter with the event key and the name you registered with (or gave race control) to get ready for the start - the server checks they match, and race control sees you in."
 			+ (_source.HasAccount ? "" : " No Co-Driver login needed: one is made for you.")));
-		if (desk?.Teams.Any(t => t.IAmCaptain) == true) box.Children.Add(TeamEntryForm(desk));
+		box.Children.Add(DriverForms(desk, enterForm));
 		return box;
 	}
 
@@ -498,7 +502,7 @@ public sealed partial class EventDeskView : UserControl
 		Redraw(force: true);
 	}
 
-	private Control Editor(DeskEvent? e, bool importList = false)
+	private Control Editor(DeskEvent? e, bool importList = false, string? kind = null)
 	{
 		bool fresh = e == null;
 		bool listOnly = e?.Phase == EventPhases.ReadyCheck;
@@ -511,6 +515,12 @@ public sealed partial class EventDeskView : UserControl
 		}
 		TextBox name = new TextBox { Text = e?.Name ?? "", Width = 320.0, Watermark = "e.g. Daymar Flats Sprint", IsEnabled = !listOnly };
 		box.Children.Add(Row(Label("Name"), name));
+		// The kind of event (v1.5): picked first for a new event; it can change until the start.
+		ComboBox kindBox = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
+		foreach (string k in EventKinds.All.Where(k => k != EventKinds.Industry)) kindBox.Items.Add(new ComboBoxItem { Content = EventKinds.Label(k), Tag = k });
+		string kindNow = EventKinds.Normalise(e?.Kind ?? kind);
+		kindBox.SelectedIndex = Math.Max(0, Array.IndexOf(EventKinds.All.Where(k => k != EventKinds.Industry).ToArray(), kindNow));
+		box.Children.Add(Row(Label("Type"), kindBox));
 
 		ComboBox format = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
 		format.Items.Add(new ComboBoxItem { Content = "Staggered - one at a time", Tag = EventFormats.Staggered });
@@ -589,15 +599,40 @@ public sealed partial class EventDeskView : UserControl
 		TextBox classes = new TextBox { Text = string.Join(", ", teamRules.Classes), Watermark = "Race classes, comma separated (empty: one class)", Width = 420.0, IsEnabled = !listOnly };
 		teamBox.Children.Add(vehicles);
 		teamBox.Children.Add(classes);
-		// When captains can no longer enter or change their team (race control still can, until the start).
-		CheckBox closesOn = new CheckBox { Content = "Entries close at (your time)", IsChecked = e?.RegistrationClosesUtc != null, IsEnabled = !listOnly };
-		DateTime closesLocal = (e?.RegistrationClosesUtc ?? DateTime.UtcNow.AddDays(1)).ToLocalTime();
-		CalendarDatePicker closesDate = new CalendarDatePicker { SelectedDate = closesLocal.Date, IsEnabled = !listOnly, Width = 150.0 };
-		TimePicker closesTime = new TimePicker { SelectedTime = closesLocal.TimeOfDay, ClockIdentifier = "24HourClock", IsEnabled = !listOnly };
-		teamBox.Children.Add(Row(closesOn, closesDate, closesTime));
-		teamBox.Children.Add(Note("Until then captains can enter their team and change who's in it (Race ▸ Race ▸ Enter a team). After that, race control can still change a team on the board (Edit team…) until it starts."));
+		teamBox.Children.Add(Note("Captains enter their team and change who's in it until registration closes (Registration, below). After that, race control can still change a team on the board (Edit team…) until it starts."));
 		box.Children.Add(teamOn);
 		box.Children.Add(teamBox);
+
+		// Registration (v1.5): racers and teams sign up with the key while it's open; afterwards the key only enters them.
+		(CheckBox On, CalendarDatePicker Date, TimePicker Time, Control Row) When(string label, DateTime? utc, double addDays)
+		{
+			CheckBox on = new CheckBox { Content = label, IsChecked = utc != null, IsEnabled = !listOnly, MinWidth = 190.0 };
+			DateTime local = (utc ?? DateTime.UtcNow.AddDays(addDays)).ToLocalTime();
+			CalendarDatePicker date = new CalendarDatePicker { SelectedDate = local.Date, IsEnabled = !listOnly, Width = 150.0 };
+			TimePicker time = new TimePicker { SelectedTime = local.TimeOfDay, ClockIdentifier = "24HourClock", IsEnabled = !listOnly };
+			return (on, date, time, Row(on, date, time));
+		}
+		static DateTime? Picked(CheckBox on, CalendarDatePicker date, TimePicker time) =>
+			on.IsChecked == true && date.SelectedDate is { } d ? (d.Date + (time.SelectedTime ?? TimeSpan.Zero)).ToUniversalTime() : DateTime.MinValue;
+		box.Children.Add(new TextBlock { Text = "Registration", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		CheckBox regOn = new CheckBox { Content = "Racers Register With the Event Key (Race ▸ Race ▸ Register for New Event)", IsChecked = e?.SelfRegister ?? false, IsEnabled = !listOnly };
+		box.Children.Add(regOn);
+		StackPanel regBox = new StackPanel { Spacing = 4.0, Margin = new Thickness(16.0, 0.0, 0.0, 0.0) };
+		var opens = When("Registration Opens", e?.RegistrationOpensUtc, 0);
+		var closes = When("Registration Closes", e?.RegistrationClosesUtc, 7);
+		var enters = When("Racers Can Enter From", e?.EntryOpensUtc, 7);
+		regBox.Children.Add(opens.Row);
+		regBox.Children.Add(closes.Row);
+		regBox.Children.Add(Note("With no close time this is Open Registration: it takes racers until you press Close Registration on the board (or the race starts). Times are your local time."));
+		regBox.Children.Add(enters.Row);
+		regBox.Children.Add(Note("Registered racers press Enter Event with the key and their name to get ready; before this time the key tells them when. Unticked: any time."));
+		TextBox soloClasses = new TextBox { Text = string.Join(", ", e?.Classes ?? new List<string>()), Watermark = "Classes racers pick from, comma separated (empty: no class)", Width = 420.0, IsEnabled = !listOnly, IsVisible = e?.TeamRules == null };
+		teamOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => soloClasses.IsVisible = teamOn.IsChecked != true;
+		regBox.Children.Add(soloClasses);
+		regBox.Children.Add(Note("Once registration closes the key registers no one: it only enters registered racers, and you confirm, verify and log results as before. Racers see their registration under Home ▸ My Events."));
+		box.Children.Add(regBox);
+		regBox.IsVisible = regOn.IsChecked == true;
+		regOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => regBox.IsVisible = regOn.IsChecked == true;
 		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes, tracks and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
@@ -862,9 +897,12 @@ public sealed partial class EventDeskView : UserControl
 				HiddenPanels = panelRules.Hidden,
 				PanelRules = panelRules.Rules,
 				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
-				RegistrationClosesUtc = listOnly || teamOn.IsChecked != true ? null
-					: closesOn.IsChecked == true && closesDate.SelectedDate is { } cd ? (cd.Date + (closesTime.SelectedTime ?? TimeSpan.Zero)).ToUniversalTime()
-					: DateTime.MinValue,
+				Kind = listOnly ? null : (kindBox.SelectedItem as ComboBoxItem)?.Tag as string,
+				SelfRegister = listOnly ? null : regOn.IsChecked == true,
+				RegistrationOpensUtc = listOnly ? null : Picked(opens.On, opens.Date, opens.Time),
+				RegistrationClosesUtc = listOnly ? null : Picked(closes.On, closes.Date, closes.Time),
+				EntryOpensUtc = listOnly ? null : Picked(enters.On, enters.Date, enters.Time),
+				Classes = listOnly || teamOn.IsChecked == true ? null : (soloClasses.Text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList(),
 				Rules = listOnly || teamOn.IsChecked != true ? null : new TeamRules
 				{
 					MinMembers = teamRules.MinMembers, MaxMembers = teamRules.MaxMembers, RolesLocked = teamRules.RolesLocked, Roles = teamRules.Roles,

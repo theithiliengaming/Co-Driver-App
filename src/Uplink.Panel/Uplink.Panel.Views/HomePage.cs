@@ -120,12 +120,13 @@ public sealed class HomePage : UserControl
 		return row;
 	}
 
+	/// <summary>Home ▸ My Events (v1.5): every event you're registered or entered in, newest registration first.</summary>
 	private Control EventsCard()
 	{
 		Border card = RouteBarLook.Panel(Orange);
-		Button open = new Button { Content = "Go to my events (Race ▸ Race)" };
+		Button open = new Button { Content = "Enter or Register (Race ▸ Race)" };
 		open.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("race", "event");
-		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "Your Events", Classes = { "section" } }, _events, open } };
+		card.Child = new StackPanel { Spacing = 8.0, Children = { new TextBlock { Text = "My Events", Classes = { "section" } }, _events, open } };
 		return card;
 	}
 
@@ -163,27 +164,90 @@ public sealed class HomePage : UserControl
 	private void DrawEvents()
 	{
 		EventDeskState? desk = _desk.Desk;
-		string shape = desk == null ? "" : string.Join(";", desk.Linked.Select(l => l.EventId + l.Phase + l.Order + l.Of + l.StartUtc));
+		string shape = desk == null ? "" : string.Join(";", desk.Mine.Select(m => m.EventId + m.Phase + m.Registration + m.Class + m.Entered + m.TeamName + m.Seats.Count + m.Position))
+			+ "|" + string.Join(";", desk.Linked.Select(l => l.EventId + l.Order + l.Of + l.StartUtc));
 		if (shape == _eventsShape) return;
 		_eventsShape = shape;
 		_events.Children.Clear();
-		if (desk == null || desk.Linked.Count == 0)
+		if (desk == null || desk.Mine.Count == 0)
 		{
-			_events.Children.Add(new TextBlock { Text = "You're not linked to an event. Got an event key from a coordinator? Log in under Race ▸ Event with the key and the name you gave them.", TextWrapping = TextWrapping.Wrap, Foreground = Muted });
+			_events.Children.Add(new TextBlock { Text = "You're not registered for an event. Got an event key? Register under Race ▸ Race ▸ Register for New Event, or Enter Event if race control listed you.", TextWrapping = TextWrapping.Wrap, Foreground = Muted });
 			return;
 		}
-		foreach (LinkedEvent l in desk.Linked)
+		foreach (MyEvent m in desk.Mine) _events.Children.Add(MyEventRow(m, desk.Linked.FirstOrDefault(l => l.EventId == m.EventId)));
+	}
+
+	private Control MyEventRow(MyEvent m, LinkedEvent? linked)
+	{
+		string state = m.Phase switch
 		{
-			string when = l.StartUtc is { } at ? "starts " + at.ToLocalTime().ToString("ddd d MMM, HH:mm") : "start time not set";
-			_events.Children.Add(new StackPanel
+			EventPhases.Finished => m.Position is { } p ? $"finished · P{p}" + (m.ElapsedMs is { } ms ? $" · {TimeSpan.FromMilliseconds(ms):h\:mm\:ss\.f}" : "") : "finished",
+			EventPhases.Started or EventPhases.Stopped => "racing",
+			EventPhases.ReadyCheck => "ready check",
+			_ => m.Entered ? "entered - ready for the start" : "registered"
+		};
+		string who = m.TeamName != null ? $"{m.TeamName} ({string.Join(", ", m.Seats.Select(x => x.Name + " · " + x.Role))})" : "as " + m.Name;
+		string when = linked?.StartUtc is { } at ? " · starts " + at.ToLocalTime().ToString("ddd d MMM, HH:mm") : "";
+		string reg = m.Registration switch
+		{
+			RegistrationStates.Open => m.ClosesUtc is { } c ? " · registration open until " + c.ToLocalTime().ToString("ddd d MMM, HH:mm") : " · registration open",
+			RegistrationStates.Closed when m.Phase == EventPhases.Setup => m.EntryOpensUtc is { } e && e > DateTime.UtcNow ? " · enter from " + e.ToLocalTime().ToString("ddd d MMM, HH:mm") : " · registration closed - enter with the key",
+			_ => ""
+		};
+		StackPanel words = new StackPanel
+		{
+			Spacing = 1.0,
+			Children =
 			{
-				Spacing = 1.0,
-				Children =
-				{
-					new TextBlock { Text = l.EventName, FontSize = 15.0, FontWeight = FontWeight.SemiBold },
-					new TextBlock { Text = $"as {l.Name} · {l.Phase.ToLowerInvariant()} · start #{l.Order} of {l.Of} · {when} · run by {l.Coordinator}", FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
-				}
-			});
+				new TextBlock { Text = m.EventName, FontSize = 15.0, FontWeight = FontWeight.SemiBold },
+				new TextBlock { Text = $"{EventKinds.Label(m.Kind)} · {who}" + (m.Class != null ? $" · class {m.Class}" : "") + $" · {state}{when}", FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = $"Registered {m.RegisteredUtc.ToLocalTime():ddd d MMM yyyy, HH:mm} · run by {m.Coordinator}{reg}", FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+			}
+		};
+		// A registration changes or goes only while it's open (a team's, by its captain).
+		bool mayChange = m.Registration == RegistrationStates.Open && m.Phase is EventPhases.Setup or EventPhases.ReadyCheck && (m.TeamId == null ? m.SelfRegistered : m.Captain);
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, VerticalAlignment = VerticalAlignment.Top };
+		if (mayChange)
+		{
+			Button edit = new Button { Content = m.TeamId != null ? "Edit Team" : "Edit", FontSize = 12.0, Padding = new Thickness(8.0, 2.0) };
+			ToolTip.SetTip(edit, m.TeamId != null ? "Change who's in the team, their roles and the class (not the name or the key)" : "Change your class (not the name or the key)");
+			edit.Click += (object? _, RoutedEventArgs _) =>
+			{
+				EventDeskView.PendingRegistrationKey = m.Key;
+				AppNavigator.Go("race", "event");
+			};
+			Button delete = new Button { Content = "Delete", FontSize = 12.0, Padding = new Thickness(8.0, 2.0) };
+			delete.Click += async (object? _, RoutedEventArgs _) =>
+			{
+				string what = m.TeamName != null ? $"{m.TeamName}'s registration" : "your registration";
+				if (!await AreYouSure($"Are you sure? This deletes {what} for {m.EventName}. You can register again while registration is open.")) return;
+				EventReply reply = await _desk.AskAsync(new EventRequest { Action = EventRequest.Unregister, EventId = m.EventId, TeamId = m.TeamId });
+				_eventsShape = "-";
+				if (!reply.Ok) _events.Children.Insert(0, new TextBlock { Text = reply.Error ?? "The server said no.", Foreground = UiTheme.Brush(0xFFFF5F6Du), TextWrapping = TextWrapping.Wrap });
+			};
+			buttons.Children.Add(edit);
+			buttons.Children.Add(delete);
 		}
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0.0, 0.0, 0.0, 4.0) };
+		buttons.Margin = new Thickness(0.0, 2.0, 10.0, 0.0);
+		row.Children.Add(buttons);
+		Grid.SetColumn(words, 1);
+		row.Children.Add(words);
+		return row;
+	}
+
+	private async System.Threading.Tasks.Task<bool> AreYouSure(string question)
+	{
+		Window dialog = new Window { Title = "Interstellar Uplink", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		bool answer = false;
+		Button yes = new Button { Content = "Yes, Delete" };
+		yes.Classes.Add("accent");
+		Button no = new Button { Content = "Cancel" };
+		yes.Click += (object? _, RoutedEventArgs _) => { answer = true; dialog.Close(); };
+		no.Click += (object? _, RoutedEventArgs _) => dialog.Close();
+		dialog.Content = new StackPanel { Margin = new Thickness(16.0), Spacing = 12.0, Children = { new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { yes, no } } } };
+		if (TopLevel.GetTopLevel(this) is not Window owner) return false;
+		await dialog.ShowDialog(owner);
+		return answer;
 	}
 }

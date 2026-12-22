@@ -27,6 +27,9 @@ public enum EventStatus
 
 public sealed class EventEntry
 {
+	/// <summary>Registered with the key (v1.5): the account that registered this name - only it can enter the event as it.</summary>
+	public string? OwnerUuid { get; set; }
+	public bool SelfRegistered { get; set; }
 	/// <summary>The driver's account; empty until they link (events made in Co-Driver list names first).</summary>
 	public string Uuid { get; set; } = "";
 	/// <summary>Events made in Co-Driver: the name the coordinator wrote, which the driver types to link.</summary>
@@ -155,6 +158,18 @@ public sealed class RaceEvent
 	public Dictionary<string, string>? PanelRules { get; set; }
 	/// <summary>Team events: when captains can no longer enter or change their team (null: until the start). Staff can still.</summary>
 	public DateTime? RegistrationClosesUtc { get; set; }
+	/// <summary>The kind of event (Uplink.Protocol.EventKinds), picked first in Race Control (v1.5).</summary>
+	public string Kind { get; set; } = Uplink.Protocol.EventKinds.Rally;
+	/// <summary>Racers register themselves with the key while registration is open (v1.5).</summary>
+	public bool SelfRegister { get; set; }
+	/// <summary>When registration opens (null: as soon as the event is made).</summary>
+	public DateTime? RegistrationOpensUtc { get; set; }
+	/// <summary>Race control closed registration by hand: open registration takes racers until this.</summary>
+	public bool RegistrationClosed { get; set; }
+	/// <summary>When registered racers can enter with the key (null: any time).</summary>
+	public DateTime? EntryOpensUtc { get; set; }
+	/// <summary>Solo events: the classes a racer picks from when registering.</summary>
+	public List<string> Classes { get; set; } = [];
 	/// <summary>Heats: drivers start a heat at a time (each entry's <see cref="EventEntry.Heat"/>), a gap apart.</summary>
 	public bool HeatStart { get; set; }
 	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>
