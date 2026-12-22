@@ -274,7 +274,7 @@ public sealed class AppShell : UserControl
 		switch (id)
 		{
 			case Plugins.CoPilot: Show("routes", "flight"); break;
-			case Plugins.Industry: Show("race", "industry"); break;
+			case Plugins.Industry: Show("race", "event"); break;
 			default: Show("hud"); break;
 		}
 	}

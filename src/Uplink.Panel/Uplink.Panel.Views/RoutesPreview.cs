@@ -1136,7 +1136,7 @@ public static class RoutesPreview
 			});
 		}
 		// The v1.5 editor: a hazard attached to the crest (indented under it), two marks grouped, one locked.
-		layer.Attach("p3", new RoutePoint { Id = "h1", Name = "Loose gravel past the crest", Icon = "hazard", Colour = "#FFB020", Note = "ease off the throttle", X = 202.2, Y = -107.1, Z = 188.0, MarkedUtc = DateTime.UtcNow });
+		layer.Attach("p3", new RoutePoint { Id = "h1", Name = "Loose gravel past the crest", Icon = "hazard", Colour = "#FFB020", Note = "ease off the throttle", X = 202.2, Y = -107.1, Z = 188.0, MarkedUtc = DateTime.UtcNow, Unmarked = true });
 		layer.GroupWith("p5", "p6");
 		layer.Points[0].Locked = true;
 		store.Save(layer, out string _);

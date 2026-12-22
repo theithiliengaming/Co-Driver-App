@@ -56,6 +56,11 @@ public sealed class RoutePoint
 	/// there and press the mark key) to make it exact.
 	/// </summary>
 	public bool HeightGuessed { get; set; }
+	/// <summary>
+	/// Not marked yet (v1.5): an attached hazard or obstacle made with + sits at its mark until Mark puts it where it really
+	/// is in the game. Saving still works, with a warning that its location is undefined.
+	/// </summary>
+	public bool Unmarked { get; set; }
 
 	public RoutePoint Clone() => (RoutePoint)MemberwiseClone();
 }

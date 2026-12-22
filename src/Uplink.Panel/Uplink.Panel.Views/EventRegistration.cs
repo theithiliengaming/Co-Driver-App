@@ -30,6 +30,26 @@ public sealed partial class EventDeskView
 	private string? _regClass;
 	private string? _regName;
 	private (bool Ok, string Text)? _regResult;
+	private IndustryPanel? _industryRacer;
+
+	/// <summary>Industry Series keys look like IN-XXXX-XXXX; everything else is a race key (EV-…).</summary>
+	internal static bool IsIndustryKey(string? key) => (key ?? "").Trim().StartsWith("IN", StringComparison.OrdinalIgnoreCase) && !(key ?? "").Trim().StartsWith("INV", StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>The Industry side for racers (join, the clock, logging runs), kept between redraws so typing isn't lost.</summary>
+	private IndustryPanel IndustryRacer()
+	{
+		_industryRacer ??= new IndustryPanel(_source, staffSide: false);
+		if (_industryRacer.Parent is Avalonia.Controls.Panel old) old.Children.Remove(_industryRacer);
+		return _industryRacer;
+	}
+
+	/// <summary>An Industry key typed into either form: open the Industry join card with it.</summary>
+	private void OpenIndustryKey(string? key)
+	{
+		_driverForm = "industry";
+		IndustryRacer().JoinKey = (key ?? "").Trim().ToUpperInvariant();
+		Redraw(force: true);
+	}
 
 	/// <summary>The two buttons at the top of the racer's side, and the form picked.</summary>
 	private Control DriverForms(EventDeskState? desk, Control enterForm)
@@ -53,6 +73,15 @@ public sealed partial class EventDeskView
 		StackPanel box = new StackPanel { Spacing = 8.0 };
 		box.Children.Add(Row(enter, register));
 		box.Children.Add(_driverForm == "register" ? RegisterForm(desk) : enterForm);
+		// Industry Series events (v1.5): joined with the same key box; once in one, its card (clock, runs) shows here too.
+		bool inIndustry = desk?.Industry.Any(v => v.MyTeamId != null) == true;
+		if (_driverForm == "industry" || inIndustry)
+		{
+			box.Children.Add(new TextBlock { Text = "INDUSTRY SERIES", FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = Dim, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) });
+			IndustryPanel industry = IndustryRacer();
+			industry.Margin = new Thickness(-12.0, -6.0, -12.0, 0.0);
+			box.Children.Add(industry);
+		}
 		return box;
 	}
 
@@ -82,12 +111,18 @@ public sealed partial class EventDeskView
 	private Control RegisterForm(EventDeskState? desk)
 	{
 		StackPanel box = new StackPanel { Spacing = 6.0 };
-		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-XXXX-XXXX", FontFamily = Mono, Text = _regKey };
+		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-… or IN-…", FontFamily = Mono, Text = _regKey };
 		Button look = new Button { Content = "Next" };
 		look.Classes.Add("accent");
-		look.Click += async (object? _, RoutedEventArgs _) => { _regKey = key.Text; _regResult = null; await Busy(LookUpRegistration); };
+		look.Click += async (object? _, RoutedEventArgs _) =>
+		{
+			if (IsIndustryKey(key.Text)) { OpenIndustryKey(key.Text); return; }
+			_regKey = key.Text;
+			_regResult = null;
+			await Busy(LookUpRegistration);
+		};
 		box.Children.Add(Row(Label("Event key"), key, look));
-		box.Children.Add(Note("The event's key comes from race control (Discord, the event page). Registering works while the event's registration is open."));
+		box.Children.Add(Note("Any event's key: races, rallies, flight courses and ultras (EV-…) or Industry Series (IN-…). It comes from race control (Discord, the event page); registering works while the event's registration is open."));
 
 		if (_regLookup?.Registration is { } info)
 		{

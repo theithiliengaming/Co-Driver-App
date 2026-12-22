@@ -430,7 +430,7 @@ jobs:
             @('RACELOB', @('--page','race','lobby')),
             @('TEAMS', @('--page','teams')),
             @('SUPPORT', @('--page','settings','support','--page-demo')),
-            @('INDUSTRY', @('--page','race','industry','--page-demo')),
+            @('INDUSTRY', @('--page','race','event','--page-demo')),
             @('PLUGINS', @('--page','plugins')),
             @('INAPP', @('--page','hud','--inapp-preview')),
             @('RCPAST', @('--page','racecontrol','past','--page-demo')),

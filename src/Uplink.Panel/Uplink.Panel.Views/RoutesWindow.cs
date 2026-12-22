@@ -607,6 +607,9 @@ public sealed partial class RoutesView : UserControl
 	private void Say(string? text)
 	{
 		_status.Text = text ?? "";
+		// Warnings (an unmarked point, a failed mark) stand out.
+		bool warn = text != null && (text.Contains("warning:", StringComparison.Ordinal) || text.StartsWith("mark:", StringComparison.Ordinal));
+		_status.Foreground = warn ? WarnBrush : DimBrush;
 	}
 
 	private static int IndexOf(IReadOnlyList<RouteIcon> icons, RouteIcon icon)
@@ -893,7 +896,10 @@ public sealed partial class RoutesView : UserControl
 				(Control)buttons
 			}
 		};
-		if (Host is not { } host) return false;
+		// The Routes page may not be on screen yet (closing from another page): ask over the main window instead. Without any
+		// window to ask over, don't hold the app open - keep the changes as unsaved (they're still in the route store).
+		Window? host = Host ?? (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+		if (host == null || !host.IsVisible) return true;
 		await ask.ShowDialog(host);
 		if (choice == "keep")
 		{

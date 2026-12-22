@@ -81,7 +81,10 @@ public sealed partial class RoutesView
 		ToolTip.SetTip(overlaySettings, "Which route is on the game (the Route List's orange route), comparing routes, the mark key, and the route overlay's look");
 
 		// The editor never grows past 640 (a wide window gives the room to the previewer); on a small window both shrink.
+		// v1.5: the Route List is as wide as you drag it (its right edge, from 260 px up); the editor and the map make room.
 		ColumnDefinitions columns = new ColumnDefinitions("260,14,3*,14,2*");
+		columns[0].Width = new GridLength(Math.Max(MinListWidth, _listWidth));
+		columns[0].MinWidth = MinListWidth;
 		columns[2].MaxWidth = 640.0;
 		columns[2].MinWidth = 480.0;
 		columns[4].MinWidth = 240.0;
@@ -96,6 +99,10 @@ public sealed partial class RoutesView
 		Control left = RouteListCard();
 		Grid.SetRow(left, 1);
 		grid.Children.Add(left);
+		Control splitter = ListSplitter(grid, columns);
+		Grid.SetRow(splitter, 1);
+		Grid.SetColumn(splitter, 1);
+		grid.Children.Add(splitter);
 		Control editor = EditorCard();
 		Grid.SetRow(editor, 1);
 		Grid.SetColumn(editor, 2);
@@ -104,8 +111,60 @@ public sealed partial class RoutesView
 		Grid.SetRow(preview, 1);
 		Grid.SetColumn(preview, 4);
 		grid.Children.Add(preview);
-		// A window too narrow for all three columns scrolls sideways instead of cutting the editor off.
-		return new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		// A window too narrow for all three columns scrolls sideways instead of cutting the editor off. The grid gets the
+		// window's width (at least what the columns need), so the star columns share real room instead of growing to their content.
+		ScrollViewer scroller = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		void Fit(double width) => grid.Width = Math.Max(width, columns[0].Width.Value + 14.0 + 480.0 + 14.0 + 240.0 + 28.0);
+		scroller.SizeChanged += (object? _, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
+		_refit = () => Fit(scroller.Bounds.Width);
+		return scroller;
+	}
+
+	private const double MinListWidth = 260.0;
+	private static double _listWidth = RouteListWidth.Load();
+	private Action? _refit;
+
+	/// <summary>The Route List's right edge: drag it to widen the list (never below 260 px); the editor and the map shrink.</summary>
+	private Control ListSplitter(Grid grid, ColumnDefinitions columns)
+	{
+		Border grip = new Border { Width = 4.0, CornerRadius = new CornerRadius(2.0), Background = RuleLine, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(0.0, 40.0) };
+		Border hit = new Border { Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeWestEast), Child = grip };
+		ToolTip.SetTip(hit, "Drag to make the Route List wider or narrower (double-click: back to its narrowest)");
+		double? startX = null;
+		double startWidth = 0.0;
+		hit.PointerEntered += (object? _, PointerEventArgs _) => grip.Background = Teal;
+		hit.PointerExited += (object? _, PointerEventArgs _) => { if (startX == null) grip.Background = RuleLine; };
+		hit.PointerPressed += (object? _, PointerPressedEventArgs e) =>
+		{
+			if (e.ClickCount == 2) { SetListWidth(columns, MinListWidth); RouteListWidth.Save(_listWidth); e.Handled = true; return; }
+			startX = e.GetPosition(grid).X;
+			startWidth = columns[0].ActualWidth;
+			e.Pointer.Capture(hit);
+			e.Handled = true;
+		};
+		hit.PointerMoved += (object? _, PointerEventArgs e) =>
+		{
+			if (startX is not double x0) return;
+			// The most it can take: what's left once the editor (480) and the map (240) have their least.
+			double most = Math.Max(MinListWidth, grid.Bounds.Width - 28.0 - 28.0 - 480.0 - 240.0);
+			SetListWidth(columns, Math.Clamp(startWidth + e.GetPosition(grid).X - x0, MinListWidth, most));
+		};
+		hit.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
+		{
+			if (startX == null) return;
+			startX = null;
+			grip.Background = RuleLine;
+			e.Pointer.Capture(null);
+			RouteListWidth.Save(_listWidth);
+		};
+		return hit;
+	}
+
+	private void SetListWidth(ColumnDefinitions columns, double width)
+	{
+		_listWidth = width;
+		columns[0].Width = new GridLength(width);
+		_refit?.Invoke();
 	}
 
 	private static TextBlock CardTitle(string text) => new TextBlock { Text = text, FontSize = 14.0, FontWeight = FontWeight.Bold };
@@ -558,12 +617,12 @@ public sealed partial class RoutesView
 			return;
 		}
 
-		// Title, name, New Route and Mark Here.
-		Grid top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-		StackPanel titles = new StackPanel { Spacing = 4.0 };
+		// Title with New Route and Mark Here on its right (inside the card); the name and its moon below.
 		_countText = CardTitle(CountText(layer));
-		titles.Children.Add(_countText);
-		TextBox name = new TextBox { Text = layer.Name, FontSize = 12.0, Watermark = "route name", MinWidth = 220.0, MaxWidth = 300.0, MaxLength = RouteLayer.MaxNameLength, HorizontalAlignment = HorizontalAlignment.Left };
+		_countText.VerticalAlignment = VerticalAlignment.Center;
+		_countText.TextTrimming = TextTrimming.CharacterEllipsis;
+		StackPanel titles = new StackPanel { Spacing = 4.0 };
+		TextBox name = new TextBox { Text = layer.Name, FontSize = 12.0, Watermark = "route name", MinWidth = 200.0, MaxWidth = 300.0, MaxLength = RouteLayer.MaxNameLength, HorizontalAlignment = HorizontalAlignment.Left };
 		Commit(name, (string text) =>
 		{
 			if (RouteLayer.Trimmed(text).Length > 0 && RouteLayer.Trimmed(text) != layer.Name)
@@ -573,16 +632,25 @@ public sealed partial class RoutesView
 			}
 		});
 		string forText = (layer.ForMapName.Length > 0 ? "for " + layer.ForMapName : "any track on its moon") + (layer.Container.Length > 0 ? " · " + layer.Container : "");
-		titles.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { name, new TextBlock { Text = forText, FontSize = 11.0, Foreground = DimBrush, VerticalAlignment = VerticalAlignment.Center } } });
-		top.Children.Add(titles);
+		TextBlock forLine = new TextBlock { Text = forText, FontSize = 11.0, Foreground = DimBrush, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+		ToolTip.SetTip(forLine, forText);
+		Grid nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		nameRow.Children.Add(name);
+		forLine.Margin = new Thickness(8.0, 0.0, 0.0, 0.0);
+		Grid.SetColumn(forLine, 1);
+		nameRow.Children.Add(forLine);
 		Button newRoute = HeadButton("New Route", Teal, Brushes.White, (object? _, RoutedEventArgs _) => NewRouteNow());
 		ToolTip.SetTip(newRoute, "Make a new, empty route in the Route List and open it here");
 		Button markHere = HeadButton("Mark Here", ActiveOrange, Ink, (object? _, RoutedEventArgs _) => Say(_vm.MarkInto(layer, null)));
 		ToolTip.SetTip(markHere, "Add where you are in the game now as a mark (it goes where \"new places go\" says)");
 		StackPanel heads = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, VerticalAlignment = VerticalAlignment.Top, Children = { newRoute, markHere } };
+		Grid top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		top.Children.Add(_countText);
 		Grid.SetColumn(heads, 1);
 		top.Children.Add(heads);
 		_editorHead.Children.Add(top);
+		titles.Children.Add(nameRow);
+		_editorHead.Children.Add(titles);
 
 		// Save, Save as, Undo, Clear, Show All, Record · party member + Mark Party.
 		bool hasFile = _vm.Store.FileOf(layer.Id) != null && !_vm.Store.IsMissing(layer.Id);
@@ -591,7 +659,7 @@ public sealed partial class RoutesView
 			FlushPending();
 			RouteLayer current = _vm.Store.Find(layer.Id) ?? layer;
 			var (_, message) = await RouteFiles.SaveAsync(this, _vm.Store, current);
-			Say(message);
+			Say(message + UnmarkedWarning(current));
 		});
 		save.Background = SaveGreen;
 		save.Foreground = Ink;
@@ -601,7 +669,7 @@ public sealed partial class RoutesView
 			FlushPending();
 			RouteLayer current = _vm.Store.Find(layer.Id) ?? layer;
 			var (_, message) = await RouteFiles.SaveAsync(this, _vm.Store, current, saveAs: true);
-			Say(message);
+			Say(message + UnmarkedWarning(current));
 		});
 		ToolTip.SetTip(saveAs, "Save the route to a new file; that file is its file from now on.");
 		Button undo = SmallTool("Undo", (object? _, RoutedEventArgs _) => Undo(layer));
@@ -690,6 +758,15 @@ public sealed partial class RoutesView
 			return;
 		}
 		DrawRows(layer);
+	}
+
+	/// <summary>Saving works with points not yet marked, but says which are still undefined.</summary>
+	private static string UnmarkedWarning(RouteLayer layer)
+	{
+		List<RoutePoint> unmarked = RoutesViewModel.Unmarked(layer);
+		if (unmarked.Count == 0) return "";
+		string names = string.Join(", ", unmarked.Take(4).Select(p => p.Name.Length > 0 ? p.Name : "(unnamed)")) + (unmarked.Count > 4 ? $" and {unmarked.Count - 4} more" : "");
+		return $" - warning: {unmarked.Count} attached point{(unmarked.Count == 1 ? " is" : "s are")} not marked yet, so {(unmarked.Count == 1 ? "its" : "their")} location is undefined ({names}). Go to each in the game and press Mark.";
 	}
 
 	private static Grid SplitRow(Control left, Control right)
@@ -836,6 +913,28 @@ public sealed partial class RoutesView
 		Grid.SetColumnSpan(note, 2);
 		Place(row, note, 4);
 		Place(row, ShowToggle(p.Shown, (bool on) => { p.Shown = on; _vm.Save(layer); }), 6);
+		// Mark (v1.5): capture where the hazard or obstacle really is, from the game, in 3D.
+		Button mark3d = new Button
+		{
+			Content = "Mark",
+			FontSize = 11.0,
+			Padding = new Thickness(4.0, 2.0),
+			MinWidth = 46.0,
+			IsEnabled = !p.Locked,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			HorizontalContentAlignment = HorizontalAlignment.Center,
+			Background = p.Unmarked ? ActiveOrange : Brushes.Transparent,
+			Foreground = p.Unmarked ? Ink : DimBrush,
+			FontWeight = p.Unmarked ? FontWeight.Bold : FontWeight.Normal,
+			Margin = new Thickness(4.0, 0.0, 0.0, 0.0)
+		};
+		ToolTip.SetTip(mark3d, p.Unmarked
+			? "Not marked yet - its location is undefined. Go to it in the game and press Mark: it takes where you are (in 3D) on the route's moon or planet."
+			: "Mark it again where you are in the game now. " + Location(layer, p));
+		mark3d.Click += (object? _, RoutedEventArgs _) => Say(_vm.MarkPointHere(layer, p));
+		Grid.SetColumnSpan(mark3d, 2);
+		Place(row, mark3d, 7);
 		ContextMenu menu = PointMenu.For(row, _vm, layer, p, canChange: true, edit: null, startEditing: null, centre: () => _previewMap?.CentreOn(p), say: Say);
 		if (menu.ItemsSource is List<object> items)
 		{
@@ -1072,11 +1171,12 @@ public sealed partial class RoutesView
 			Y = mark.Y,
 			Z = mark.Z,
 			HeightGuessed = mark.HeightGuessed,
+			Unmarked = true,
 			MarkedUtc = DateTime.UtcNow
 		};
 		if (!layer.Attach(mark.Id, child)) { Say("can't attach here (an attached point can't take its own, or the route is full)"); return; }
 		_vm.Save(layer);
-		Say("hazard attached to " + NameOnly(mark) + " - set its icon, name and note. It sits at the mark; right-click ▸ Re-log in the Game puts it where it really is.");
+		Say("hazard attached to " + NameOnly(mark) + " - set its icon, name and note, then go to it in the game and press Mark beside it. Until then it sits at the mark and its location is undefined.");
 	}
 
 	// ───────────────────────── drag to reorder

@@ -40,7 +40,7 @@ public static class RaceModesPage
 		})).ToArray()));
 		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new PartyRaceCard(shell), MapAndRoute(shell, finish: false), new ControlView { DataContext = shell.Control }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
-		strip.Add("industry", "Industry", () => new IndustryPanel(desk, staffSide: false));
+		// v1.5: no Industry tab - Race takes every kind of event key (an Industry key opens the Industry join card there).
 		return strip;
 	}
 

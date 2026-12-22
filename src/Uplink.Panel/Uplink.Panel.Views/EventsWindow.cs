@@ -213,12 +213,14 @@ public sealed partial class EventDeskView : UserControl
 		{
 			linkedCards.Children.Add(LinkedCard(l));
 		}
-		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-XXXX-XXXX", FontFamily = Mono };
+		TextBox key = new TextBox { Width = 170.0, Watermark = "EV-… or IN-…", FontFamily = Mono };
 		TextBox name = new TextBox { Width = 200.0, Watermark = "the name you registered with" };
 		Button link = new Button { Content = "Enter" };
 		link.Classes.Add("accent");
 		link.Click += async (object? _, RoutedEventArgs _) =>
 		{
+			// One key box for every kind of event (v1.5): an Industry key opens the Industry join card.
+			if (IsIndustryKey(key.Text)) { OpenIndustryKey(key.Text); return; }
 			if (EventKeys.Normalise(key.Text) == null)
 			{
 				Say("That is not an event key - it looks like EV-XXXX-XXXX.", bad: true);

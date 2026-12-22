@@ -63,6 +63,9 @@ public sealed class IndustryPanel : UserControl
 
 	// Join form.
 	private string _joinKey = "";
+
+	/// <summary>Race ▸ Race (v1.5): an Industry key (IN-…) typed into Enter Event or Register goes into the join card here.</summary>
+	public string JoinKey { set { _joinKey = value ?? ""; _shape = "-"; Fill(); } }
 	private string? _joinTeam;
 	private readonly HashSet<string> _joinMembers = new();
 
@@ -167,7 +170,7 @@ public sealed class IndustryPanel : UserControl
 		foreach (var v in views) _body.Children.Add(TeamCard(v, compact: false));
 		_body.Children.Add(JoinCard(d, views.Count == 0));
 		if (d.Industry.Any(v => v.Role == "staff" && v.MyTeamId == null))
-			_body.Children.Add(Note($"You run {d.Industry.Count(v => v.Role == "staff")} Industry event(s): Race Control ▸ Industry."));
+			_body.Children.Add(Note($"You run {d.Industry.Count(v => v.Role == "staff")} Industry event(s): Race Control ▸ Events ▸ Industry Events."));
 	}
 
 	private Control JoinCard(EventDeskState d, bool open)
@@ -580,7 +583,7 @@ public sealed class IndustryPanel : UserControl
 
 	private void FillStaff(EventDeskState d)
 	{
-		if (!d.IsCoordinator) { _body.Children.Add(Note("Race Control ▸ Industry is for event staff: unlock Race Control with a coordinator key.")); return; }
+		if (!d.IsCoordinator) { _body.Children.Add(Note("Industry events are run by event staff: unlock Race Control with a coordinator key.")); return; }
 		var views = Views();
 		if (_selected != null && views.All(v => v.Event.Id != _selected)) _selected = null;
 		// The first time, open the event that's live (or the only one).
@@ -779,7 +782,7 @@ public sealed class IndustryPanel : UserControl
 			if (TopLevel.GetTopLevel(this)?.Clipboard is { } clip) { await clip.SetTextAsync(shownKey); Say("Key copied: " + shownKey); }
 		};
 		h.Children.Add(SettingRow.Make(new TextBlock { Text = shownKey, FontFamily = Mono, FontSize = 16.0, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 4, 0, 0) }, null, copy));
-		h.Children.Add(Note("Teams register with this key in Co-Driver (Race ▸ Industry) while registration is open."));
+		h.Children.Add(Note("Teams register with this key in the app (Race ▸ Race ▸ Register for New Event) while registration is open."));
 		head.Child = h;
 		yield return head;
 
