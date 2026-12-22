@@ -25,6 +25,8 @@ public static class PanelRouter
 		public required Control Content;
 		public string Place = PanelPlaces.Game;
 		public PopOutWindow? Pop;
+		/// <summary>The content's own Width/Height before it was lifted (NaN: it filled its window).</summary>
+		public double OwnW = double.NaN, OwnH = double.NaN;
 	}
 
 	private static readonly Dictionary<string, Hosted> _hosted = new(StringComparer.Ordinal);
@@ -60,15 +62,19 @@ public static class PanelRouter
 		if (h == null)
 		{
 			if (window.Content is not Control content) return;
+			h = new Hosted { Source = window, Content = content, OwnW = content.Width, OwnH = content.Height };
+			Size(window, content);
 			window.Content = null;
-			h = new Hosted { Source = window, Content = content };
 			_hosted[id] = h;
 		}
 		else if (window.Content is Control again && !ReferenceEquals(again, h.Content))
 		{
 			// The window rebuilt its content: take the new one.
-			window.Content = null;
 			Detach(h);
+			h.OwnW = again.Width;
+			h.OwnH = again.Height;
+			Size(window, again);
+			window.Content = null;
 			h.Content = again;
 			h.Place = "";
 		}
@@ -88,6 +94,24 @@ public static class PanelRouter
 		}
 		if (place == PanelPlaces.App) Sheet.Status(id, live, note);
 		else h.Pop?.Status(live, note);
+	}
+
+	/// <summary>
+	/// Content that filled its overlay window has no size of its own: give it the window's (so it draws at the same size in
+	/// the app or a window, scaled from there).
+	/// </summary>
+	private static void Size(Window window, Control content)
+	{
+		double w = window.ClientSize.Width > 1 ? window.ClientSize.Width : window.Width;
+		double h = window.ClientSize.Height > 1 ? window.ClientSize.Height : window.Height;
+		if (double.IsNaN(content.Width) && w > 1 && !double.IsNaN(w)) content.Width = w;
+		if (double.IsNaN(content.Height) && h > 1 && !double.IsNaN(h)) content.Height = h;
+		if (double.IsNaN(content.Width) || double.IsNaN(content.Height))
+		{
+			content.Measure(Avalonia.Size.Infinity);
+			if (double.IsNaN(content.Width) && content.DesiredSize.Width > 1) content.Width = content.DesiredSize.Width;
+			if (double.IsNaN(content.Height) && content.DesiredSize.Height > 1) content.Height = content.DesiredSize.Height;
+		}
 	}
 
 	/// <summary>Every panel not listed this tick (its window was closed for good) goes back.</summary>
@@ -113,7 +137,12 @@ public static class PanelRouter
 		h.Place = "";
 		_hosted.Remove(id);
 		Sheet.Remove(id);
-		if (giveBack && h.Source.Content == null) h.Source.Content = h.Content;
+		if (giveBack && h.Source.Content == null)
+		{
+			h.Content.Width = h.OwnW;
+			h.Content.Height = h.OwnH;
+			h.Source.Content = h.Content;
+		}
 		if (giveBack) h.Source.Opacity = 1;
 	}
 }
