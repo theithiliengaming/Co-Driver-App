@@ -87,17 +87,23 @@ public sealed class FlightCourseView : UserControl
 		Button reset = new Button { Content = "Reset view" };
 		reset.Click += (object? _, RoutedEventArgs _) => _view.ResetCamera();
 
-		StackPanel top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 6), Children = { reset } };
+		// v1.5: the command ribbon - Flight Course's tools, or (Maps ▸ 3D (Terrain)) the ground's.
+		Control top = _groundOnly ? TerrainRibbon(reset) : new CommandRibbon()
+			.Group("Course", CommandRibbon.Field("Open", _pick, 190),
+				CommandRibbon.Adopt(fromRoute, "⤳", "New from a Route"), CommandRibbon.Adopt(blank, "＋", "New"),
+				CommandRibbon.Adopt(save, "💾", "Save"), CommandRibbon.Adopt(copy, "⧉", "Save a Copy"))
+			.Group("Files", CommandRibbon.Adopt(import, "⤓", "Import"), CommandRibbon.Adopt(export, "⤒", "Export"))
+			.Group("Build Here", CommandRibbon.Cmd("◯", "Gate Here", "A sphere gate at your position in the game now", () => { if (_course is { } c) AddGateHere(c); else Say("Make or open a course first.", bad: true); }),
+				CommandRibbon.Cmd("⌃", "Ceiling Here", "A ceiling at your height in the game now (1.5 km across)", () => { if (_course is { } c) CeilingHere(c); else Say("Make or open a course first.", bad: true); }))
+			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"));
 		DockPanel left = new DockPanel();
-		DockPanel.SetDock(top, Dock.Top);
-		left.Children.Add(top);
 		DockPanel.SetDock(_status, Dock.Bottom);
 		_status.Margin = new Thickness(0, 6, 0, 0);
 		left.Children.Add(_status);
 		left.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _view });
 
 		Border pickCard = RouteBarLook.Panel();
-		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "Flight Course", Classes = { "section" } }, _pick, new WrapPanel { Children = { Spaced(fromRoute), Spaced(blank) } }, new WrapPanel { Children = { Spaced(save), Spaced(copy), Spaced(export), Spaced(import) } } } };
+		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "Flight Course", Classes = { "section" } }, Note("Open, make, save, import and export courses in the ribbon above the view.") } };
 		Border groundCard = RouteBarLook.Panel();
 		groundCard.Child = new StackPanel { Spacing = 6, Children =
 		{
@@ -111,9 +117,14 @@ public sealed class FlightCourseView : UserControl
 			: new StackPanel { Spacing = 10, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
-		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), Margin = new Thickness(14, 0, 14, 14) };
+		// The ribbon runs across the whole panel, above the view and the cards.
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(14, 0, 14, 14) };
+		Grid.SetColumnSpan(top, 3);
+		root.Children.Add(top);
+		Grid.SetRow(left, 1);
 		root.Children.Add(left);
 		Grid.SetColumn(side, 2);
+		Grid.SetRow(side, 1);
 		root.Children.Add(side);
 		Content = root;
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) =>
@@ -126,7 +137,61 @@ public sealed class FlightCourseView : UserControl
 		};
 	}
 
-	private static Control Spaced(Control c) { c.Margin = new Thickness(0, 0, 8, 6); return c; }
+	/// <summary>
+	/// Maps ▸ 3D (Terrain)'s command ribbon (v1.5): capture, the ground map, the 3D view and files, along the top.
+	/// The cards on the right keep the settings behind each command.
+	/// </summary>
+	private Control TerrainRibbon(Button reset)
+	{
+		GroundMapSettings g = GroundMapSettings.Current;
+		void Redraw() { _surface = null; _view.InvalidateVisual(); }
+		Button record = CommandRibbon.Cmd("●", "Record", "Start a terrain capture: fly or drive over the area, then press again to stop and save it", () => _terrain.RecordOrStop());
+		_terrain.RecordingChanged += on => record.Content = CommandRibbon.Face(on ? "■" : "●", on ? "Stop and Save" : "Record");
+		ToggleButton drive = CommandRibbon.Toggle("🚙", "Map as I Drive", "Every position while you drive a ground vehicle adds to the map of the moon or planet you're on", g.MapWhileDriving,
+			on => GroundMapSettings.Set(GroundMapSettings.Current with { MapWhileDriving = on }));
+		ToggleButton foot = CommandRibbon.Toggle("🚶", "On Foot Too", "Count positions on foot as well", g.OnFootToo,
+			on => GroundMapSettings.Set(GroundMapSettings.Current with { OnFootToo = on }));
+		ToggleButton show = CommandRibbon.Toggle("👁", "Show in 3D", "Draw the ground map in the 3D view", g.ShowIn3D,
+			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
+		ToggleButton grid = CommandRibbon.Toggle("▦", "Grid", "The background grid under the ground", g.ShowGrid,
+			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
+		// The same switches are in the cards on the right: both follow the setting.
+		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
+		{
+			GroundMapSettings now = GroundMapSettings.Current;
+			if (drive.IsChecked != now.MapWhileDriving) drive.IsChecked = now.MapWhileDriving;
+			if (foot.IsChecked != now.OnFootToo) foot.IsChecked = now.OnFootToo;
+			if (show.IsChecked != now.ShowIn3D) show.IsChecked = now.ShowIn3D;
+			if (grid.IsChecked != now.ShowGrid) grid.IsChecked = now.ShowGrid;
+		});
+		return new CommandRibbon()
+			.Group("Capture",
+				record,
+				CommandRibbon.Cmd("✕", "Discard", "Stop the capture without saving it", () => _terrain.DiscardCapture()),
+				CommandRibbon.Cmd("◎", "Mark My Location", "Stand (or park) on the ground: this spot is taken as exact and a mark is shown in 3D", () => _terrain.MarkMyLocation()))
+			.Group("Ground Map", drive, foot, show)
+			.Group("3D View",
+				CommandRibbon.Adopt(reset, "⟲", "Reset View"),
+				grid,
+				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
+			.Group("Files",
+				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
+				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()),
+				CommandRibbon.Cmd("⤒", "Export Ground", "Save this map's driven cells as a file to share (flown cells stay on this PC)", () => _ = _terrain.ExportGroundAsync()))
+			.Group("Export for CAD",
+				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
+				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
+				CommandRibbon.Cmd("〰", "Topo .dxf", "The contour lines at their heights, for Rhino and CAD", () => _ = _terrain.ExportFileAsync("dxf")));
+	}
+
+	/// <summary>A ceiling at your height in the game now, 1.5 km across.</summary>
+	private void CeilingHere(FlightCourse c)
+	{
+		if (Here(c) is not { } p) return;
+		c.Limits.Add(new HeightLimit { Id = c.NewId("h"), Name = "Ceiling", Kind = LimitKinds.Ceiling, X = p.X, Y = p.Y, Z = p.Z, OffsetM = 0, RadiusM = 1500 });
+		Save();
+	}
+
 
 	internal FlightCourse? Course => _course;
 
@@ -200,6 +265,7 @@ public sealed class FlightCourseView : UserControl
 		Control valley = Pick("Color of valley marks (▼)", swatches, m.ValleyColour, (x, v) => x with { ValleyColour = v });
 		CheckBox grid = new CheckBox { Content = "Background Grid", IsChecked = m.ShowGrid };
 		grid.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = grid.IsChecked == true }); Changed(); };
+		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (grid.IsChecked != GroundMapSettings.Current.ShowGrid) grid.IsChecked = GroundMapSettings.Current.ShowGrid; });
 		CheckBox captures = new CheckBox { Content = "Use the Terrain Captures Shown", IsChecked = m.MeshFromCaptures };
 		captures.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { MeshFromCaptures = captures.IsChecked == true }); Changed(); };
 		Button build = new Button { Content = "Build 3D mesh" };
@@ -591,12 +657,7 @@ public sealed class FlightCourseView : UserControl
 			});
 		};
 		Button limitHere = new Button { Content = "Add a ceiling where I am" };
-		limitHere.Click += (object? _, RoutedEventArgs _) =>
-		{
-			if (Here(c) is not { } p) return;
-			c.Limits.Add(new HeightLimit { Id = c.NewId("h"), Name = "Ceiling", Kind = LimitKinds.Ceiling, X = p.X, Y = p.Y, Z = p.Z, OffsetM = 0, RadiusM = 1500 });
-			Save();
-		};
+		limitHere.Click += (object? _, RoutedEventArgs _) => CeilingHere(c);
 		_side.Children.Add(Card("Ceiling and Floor · " + c.Limits.Count,
 			Note("A limit is a level disk at a point's height (plus the offset), reaching out its radius. Over the disk, a ceiling can't be flown above and a floor can't be flown below. A breach is logged only when it lasts longer than the grace time."),
 			limits, addLimit, limitHere));

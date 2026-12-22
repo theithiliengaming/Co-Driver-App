@@ -23,6 +23,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Panel ⚙ only where you point:** after you Alt+Tab out of the game, a panel's settings gear shows only while the cursor is over that panel.
 - **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
 
+### Command Ribbons
+- **Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map** each have a ribbon across the top, like Rhino or AutoCAD: every tool for that panel in one strip, in labelled groups, with an icon over each name. Switches light up while they're on. On a narrow window the ribbon scrolls sideways.
+- **3D (Terrain):** Capture (Record / Stop and Save, Discard, Mark My Location), Ground Map (Map as I Drive, On Foot Too, Show in 3D), 3D View (Reset View, Grid, Build Mesh), Files (Import Capture, Import Ground, Export Ground) and Export for CAD (Mesh .obj, Points .xyz, Topo .dxf). The cards on the right keep the settings behind them, and both stay in step.
+- **Flight Course:** Course (open a course, New from a Route, New, Save, Save a Copy), Files (Import, Export), Build Here (Gate Here, Ceiling Here) and View (Reset View).
+- **Route Map:** View (Fit, Me, Names), Edit Route (Add Point, Mark My Location) and Layers (jump to the layers or the points).
+
 ### Rally Cards
 - **Hold Shift with the Pen or Marker** for straight lines in 15° steps (let go of Shift to draw freehand again).
 

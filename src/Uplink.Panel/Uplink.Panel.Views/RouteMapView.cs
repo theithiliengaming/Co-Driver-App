@@ -78,7 +78,18 @@ public sealed class RouteMapView : UserControl
 			RouteMapSettings.Set(RouteMapSettings.Current with { ShowNames = names.IsChecked == true });
 			_map.InvalidateVisual();
 		};
-		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Margin = new Thickness(0, 0, 0, 6), Children = { fit, me, names, _addTool, _markMe } };
+		// v1.5: the Route Map's command ribbon.
+		CommandRibbon.Adopt(fit, "⤢", "Fit");
+		CommandRibbon.Adopt(me, "◎", "Me");
+		CommandRibbon.Adopt(names, "Aa", "Names");
+		CommandRibbon.Adopt(_addTool, "＋", "Add Point");
+		CommandRibbon.Adopt(_markMe, "📍", "Mark My Location");
+		Button layersTop = CommandRibbon.Cmd("☰", "Layers", "Jump to the layers list: show up to 5 routes, pick the one you navigate by, ✎ edit one", () => _layers.BringIntoView());
+		Button pointsTop = CommandRibbon.Cmd("⋮", "Points", "Jump to the points of the route being edited", () => _points.BringIntoView());
+		CommandRibbon bar = new CommandRibbon()
+			.Group("View", fit, me, names)
+			.Group("Edit Route", _addTool, _markMe)
+			.Group("Layers", layersTop, pointsTop);
 
 		Grid mapArea = new Grid();
 		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _map });
@@ -88,8 +99,6 @@ public sealed class RouteMapView : UserControl
 		mapArea.Children.Add(_editor);
 
 		DockPanel left = new DockPanel();
-		DockPanel.SetDock(bar, Dock.Top);
-		left.Children.Add(bar);
 		DockPanel.SetDock(_status, Dock.Bottom);
 		_status.Margin = new Thickness(0, 6, 0, 0);
 		left.Children.Add(_status);
@@ -114,9 +123,14 @@ public sealed class RouteMapView : UserControl
 			HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
 		};
 
-		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,320"), Margin = new Thickness(14, 0, 14, 14) };
+		// The ribbon runs across the whole panel, above the view and the cards.
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,320"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(14, 0, 14, 14) };
+		Grid.SetColumnSpan(bar, 3);
+		root.Children.Add(bar);
+		Grid.SetRow(left, 1);
 		root.Children.Add(left);
 		Grid.SetColumn(side, 2);
+		Grid.SetRow(side, 1);
 		root.Children.Add(side);
 		Content = root;
 
