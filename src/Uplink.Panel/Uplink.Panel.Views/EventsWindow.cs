@@ -291,7 +291,7 @@ public sealed partial class EventDeskView : UserControl
 			EventPhases.ReadyCheck => l.Format == EventFormats.Together ? "READY CHECK - mark yourself ready."
 				: l.Format == EventFormats.Heats ? $"READY CHECK - you're in heat {l.Heat} of {l.HeatCount}. Mark yourself ready."
 				: $"READY CHECK - you start #{l.Order} of {l.Of}. Mark yourself ready.",
-			EventPhases.Started => l.StartUtc is { } s ? $"Started. Your start: {s.ToLocalTime():HH:mm:ss} ({(l.Format == EventFormats.Heats ? $"heat {l.Heat} of {l.HeatCount}" : $"#{l.Order} of {l.Of}")}) - watch the HUD for STANDBY and your countdown." : "Started - watch the HUD.",
+			EventPhases.Started => l.StartUtc is { } s ? $"Started. Your start: {EventTime.BothClock(s)} · {(l.Format == EventFormats.Heats ? $"heat {l.Heat} of {l.HeatCount}" : $"#{l.Order} of {l.Of}")} - watch the HUD for STANDBY and your countdown." : "Started - watch the HUD.",
 			_ => "Finished - results are on the server's site."
 		};
 		TextBlock state = new TextBlock { Text = where, TextWrapping = TextWrapping.Wrap, Foreground = l.Phase == EventPhases.ReadyCheck ? Warn : Dim };
@@ -612,13 +612,13 @@ public sealed partial class EventDeskView : UserControl
 		(CheckBox On, CalendarDatePicker Date, TimePicker Time, Control Row) When(string label, DateTime? utc, double addDays)
 		{
 			CheckBox on = new CheckBox { Content = label, IsChecked = utc != null, IsEnabled = !listOnly, MinWidth = 190.0 };
-			DateTime local = (utc ?? DateTime.UtcNow.AddDays(addDays)).ToLocalTime();
-			CalendarDatePicker date = new CalendarDatePicker { SelectedDate = local.Date, IsEnabled = !listOnly, Width = 150.0 };
-			TimePicker time = new TimePicker { SelectedTime = local.TimeOfDay, ClockIdentifier = "24HourClock", IsEnabled = !listOnly };
-			return (on, date, time, Row(on, date, time));
+			DateTime at = utc ?? DateTime.UtcNow.AddDays(addDays); // set and shown in UTC, like every event time
+			CalendarDatePicker date = new CalendarDatePicker { SelectedDate = at.Date, IsEnabled = !listOnly, Width = 150.0 };
+			TimePicker time = new TimePicker { SelectedTime = at.TimeOfDay, ClockIdentifier = "24HourClock", IsEnabled = !listOnly };
+			return (on, date, time, Row(on, date, time, Note("UTC")));
 		}
 		static DateTime? Picked(CheckBox on, CalendarDatePicker date, TimePicker time) =>
-			on.IsChecked == true && date.SelectedDate is { } d ? (d.Date + (time.SelectedTime ?? TimeSpan.Zero)).ToUniversalTime() : DateTime.MinValue;
+			on.IsChecked == true && date.SelectedDate is { } d ? DateTime.SpecifyKind(d.Date + (time.SelectedTime ?? TimeSpan.Zero), DateTimeKind.Utc) : DateTime.MinValue;
 		box.Children.Add(new TextBlock { Text = "Registration", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		CheckBox regOn = new CheckBox { Content = "Racers Register With the Event Key (Race ▸ Race ▸ Register for New Event)", IsChecked = e?.SelfRegister ?? false, IsEnabled = !listOnly };
 		box.Children.Add(regOn);
@@ -628,7 +628,7 @@ public sealed partial class EventDeskView : UserControl
 		var enters = When("Racers Can Enter From", e?.EntryOpensUtc, 7);
 		regBox.Children.Add(opens.Row);
 		regBox.Children.Add(closes.Row);
-		regBox.Children.Add(Note("With no close time this is Open Registration: it takes racers until you press Close Registration on the board (or the race starts). Times are your local time."));
+		regBox.Children.Add(Note("With no close time this is Open Registration: it takes racers until you press Close Registration on the board (or the race starts). Times are UTC; racers also see them in their own time."));
 		regBox.Children.Add(enters.Row);
 		regBox.Children.Add(Note("Registered racers press Enter Event with the key and their name to get ready; before this time the key tells them when. Unticked: any time."));
 		TextBox soloClasses = new TextBox { Text = string.Join(", ", e?.Classes ?? new List<string>()), Watermark = "Classes racers pick from, comma separated (empty: no class)", Width = 420.0, IsEnabled = !listOnly, IsVisible = e?.TeamRules == null };
@@ -1094,7 +1094,7 @@ public sealed partial class EventDeskView : UserControl
 
 	private void Say(string text, bool bad)
 	{
-		_status.Text = text;
+		_status.Text = EventTime.WithMine(text);
 		_status.Foreground = bad ? Bad : Dim;
 	}
 

@@ -187,11 +187,11 @@ public sealed class HomePage : UserControl
 			_ => m.Entered ? "entered - ready for the start" : "registered"
 		};
 		string who = m.TeamName != null ? $"{m.TeamName} ({string.Join(", ", m.Seats.Select(x => x.Name + " · " + x.Role))})" : "as " + m.Name;
-		string when = linked?.StartUtc is { } at ? " · starts " + at.ToLocalTime().ToString("ddd d MMM, HH:mm") : "";
+		string when = linked?.StartUtc is { } at ? " · starts " + Uplink.Contracts.EventTime.Both(at) : "";
 		string reg = m.Registration switch
 		{
-			RegistrationStates.Open => m.ClosesUtc is { } c ? " · registration open until " + c.ToLocalTime().ToString("ddd d MMM, HH:mm") : " · registration open",
-			RegistrationStates.Closed when m.Phase == EventPhases.Setup => m.EntryOpensUtc is { } e && e > DateTime.UtcNow ? " · enter from " + e.ToLocalTime().ToString("ddd d MMM, HH:mm") : " · registration closed - enter with the key",
+			RegistrationStates.Open => m.ClosesUtc is { } c ? " · registration open until " + Uplink.Contracts.EventTime.Both(c) : " · registration open",
+			RegistrationStates.Closed when m.Phase == EventPhases.Setup => m.EntryOpensUtc is { } e && e > DateTime.UtcNow ? " · enter from " + Uplink.Contracts.EventTime.Both(e) : " · registration closed - enter with the key",
 			_ => ""
 		};
 		StackPanel words = new StackPanel
@@ -201,7 +201,7 @@ public sealed class HomePage : UserControl
 			{
 				new TextBlock { Text = m.EventName, FontSize = 15.5, FontWeight = FontWeight.SemiBold },
 				new TextBlock { Text = $"{EventKinds.Label(m.Kind)} · {who}" + (m.Class != null ? $" · class {m.Class}" : "") + $" · {state}{when}", FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
-				new TextBlock { Text = $"Registered {m.RegisteredUtc.ToLocalTime():ddd d MMM yyyy, HH:mm} · run by {m.Coordinator}{reg}", FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+				new TextBlock { Text = $"Registered {Uplink.Contracts.EventTime.Both(m.RegisteredUtc)} · run by {m.Coordinator}{reg}", FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
 			}
 		};
 		// A registration changes or goes only while it's open (a team's, by its captain).

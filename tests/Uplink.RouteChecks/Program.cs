@@ -1719,5 +1719,17 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		&& Uplink.Panel.PanelPlaces.Effective("overlay", EventPanels.AppOnly) == null, "In the App Only moves a game panel into the app; Not Allowed switches it off; game-only panels can't move");
 }
 
+// Event times: UTC for everyone, and the racer's own time beside it.
+{
+	var ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+	var feb = new DateTime(2027, 2, 27, 19, 0, 0, DateTimeKind.Utc);
+	Check(EventTime.Both(feb, ny) == "Sat 27 Feb, 19:00 UTC (Sat 27 Feb, 14:00 your time)", "event times: UTC and the racer's time in winter");
+	Check(EventTime.Both(new DateTime(2027, 6, 26, 19, 0, 0, DateTimeKind.Utc), ny).EndsWith("15:00 your time)"), "event times: daylight saving on the event's own date");
+	Check(EventTime.Both(feb, TimeZoneInfo.FindSystemTimeZoneById("Australia/Sydney")).Contains("(Sun 28 Feb, 06:00 your time)"), "event times: the racer's own day too");
+	Check(EventTime.Both(feb, TimeZoneInfo.Utc) == "Sat 27 Feb, 19:00 UTC", "event times: a PC on UTC sees it once");
+	Check(EventTime.WithMine("registration opens 2027-01-30 17:00 UTC", ny) == "registration opens Sat 30 Jan, 17:00 UTC (Sat 30 Jan, 12:00 your time)", "event times: the server's answers get the racer's time too");
+	Check(EventTime.WithMine("no event has that key", ny) == "no event has that key", "event times: other answers are left alone");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

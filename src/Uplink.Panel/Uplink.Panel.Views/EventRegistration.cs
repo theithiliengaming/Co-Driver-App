@@ -97,7 +97,7 @@ public sealed partial class EventDeskView
 		Redraw(force: true);
 	}
 
-	private static string When(DateTime? utc) => utc is { } t ? t.ToLocalTime().ToString("ddd d MMM, HH:mm") : "";
+	private static string When(DateTime? utc) => utc is { } t ? Uplink.Contracts.EventTime.Both(t) : "";
 
 	/// <summary>Where the event's registration stands, in words.</summary>
 	internal static string RegistrationWords(string state, DateTime? opens, DateTime? closes) => state switch
@@ -178,7 +178,7 @@ public sealed partial class EventDeskView
 				Background = UiTheme.Brush(result.Ok ? 0x2233D17Au : 0x22FF5F6Du),
 				BorderBrush = UiTheme.Brush(result.Ok ? 0xFF33D17Au : 0xFFFF5F6Du),
 				BorderThickness = new Thickness(1.0),
-				Child = new TextBlock { Text = (result.Ok ? "✓ Registered - " : "✕ Registration Failed - ") + result.Text, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold }
+				Child = new TextBlock { Text = (result.Ok ? "✓ Registered - " : "✕ Registration Failed - ") + Uplink.Contracts.EventTime.WithMine(result.Text), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold }
 			};
 			box.Children.Add(said);
 		}
