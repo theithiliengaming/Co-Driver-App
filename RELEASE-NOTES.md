@@ -7,6 +7,29 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.5
+
+### Routes ▸ My Routes, rebuilt
+- **Three columns:** the **Route List**, the **Current Route Editor** and a live **Route Map Previewer**, with **Route Overlay Settings** on top.
+- **Route List:** click a route to pick it (blue), **double-click** to put it on the game (orange) - the Route List is where the overlay's route is chosen. **Import**, **Export**, **Export Points** and **Edit →** (opens the picked route in the editor). Right-click a route for rename, merge, copy points, show/hide all, send to Race Control, remove or delete.
+- **Current Route Editor:** **New Route** and **Mark Here** on top; **Save** (writes the route's file), **Save as**, **Undo** (step by step; right-click it to discard everything since the last save), **Clear**, **Show All** and **Record**; **Mark Party** for a party member's spot; **Add Places**, and where new places go.
+- **One row per mark:** its number, an **icon** square and a **color** swatch (click either for every icon or color), name, note, **+** to attach a hazard or obstacle, an on/off switch (HUD, Nav Map and maps), delete, and **≡ to drag** it to a new place (no more ▲▼). Hidden marks are dimmed.
+- **Attached points** sit indented under their mark with a **−** to remove them. They're never waypoints, they show with their mark, and they move with it.
+- **Sort list by:** route order, newest at the top, from the finish, or hazards first - only how the list is shown; the driving order changes only by dragging.
+- **Right-click a mark:** attach a hazard or obstacle, clear attached points, group it with the mark above or below (a group moves as one), lock or unlock its position (a locked mark can't be moved, dragged, re-logged or deleted), and **Location…** (also when you hover over its number).
+- Older Co-Driver versions read these routes too; they show attached points as ordinary marks.
+
+### Panels
+- **Panel ⚙ only where you point:** after you Alt+Tab out of the game, a panel's settings gear shows only while the cursor is over that panel.
+- **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
+
+### Rally Cards
+- **Hold Shift with the Pen or Marker** for straight lines in 15° steps (let go of Shift to draw freehand again).
+
+### Updating
+- **Server:** upgrade it with the attached Uplink-kit.zip so the apps can download this version.
+- **Apps:** the start-up prompt offers it (or Settings ▸ Updates ▸ Update now). Settings and routes are kept.
+
 ## v1.4.4
 
 ### Fixes

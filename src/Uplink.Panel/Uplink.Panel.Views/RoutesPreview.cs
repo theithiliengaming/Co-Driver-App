@@ -1117,16 +1117,20 @@ public static class RoutesPreview
 				MarkedUtc = DateTime.UtcNow
 			});
 		}
+		// The v1.5 editor: a hazard attached to the crest (indented under it), two marks grouped, one locked.
+		layer.Attach("p3", new RoutePoint { Id = "h1", Name = "Loose gravel past the crest", Icon = "hazard", Colour = "#FFB020", Note = "ease off the throttle", X = 202.2, Y = -107.1, Z = 188.0, MarkedUtc = DateTime.UtcNow });
+		layer.GroupWith("p5", "p6");
+		layer.Points[0].Locked = true;
 		store.Save(layer, out string _);
 		store.SetActive(layer.Id);
 		// Obstacles not waypoints: the canyon shows with waypoints 1 through 2; then one unsaved edit, auto-save off.
 		store.SetAutoSave(true);
 		layer.ObstaclesAreWaypoints = false;
-		layer.Points[3].TieFrom = "p1";
-		layer.Points[3].TieTo = "p6";
+		layer.Points[layer.IndexOf("p4")].TieFrom = "p1";
+		layer.Points[layer.IndexOf("p4")].TieTo = "p6";
 		store.Save(layer, out string _);
 		store.SetAutoSave(false);
-		layer.Points[5].Name = "Hard left at the ridge (edited)";
+		layer.Points[layer.IndexOf("p6")].Name = "Hard left at the ridge (edited)";
 		store.Edited(layer, out string _);
 		// A second route, so CI can click from one to the other (the v1.1.1 crash).
 		RouteLayer second = store.Create("Shubin sprint", track?.Id, track?.Name ?? "Daymar", "OOC_Stanton_2b_Daymar");

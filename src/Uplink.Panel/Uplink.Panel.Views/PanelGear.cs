@@ -9,7 +9,7 @@ using Avalonia.Media;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// The gear on each panel over the game: shown when you Alt+Tab out of the game, it opens that panel's own settings -
+/// The gear on a panel over the game: shown when you Alt+Tab out of the game and point at that panel, it opens that panel's own settings -
 /// the same controls as in Panels / HUD, so a change in either place shows in both.
 /// </summary>
 public static class PanelSettingsUi

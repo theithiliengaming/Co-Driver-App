@@ -436,8 +436,8 @@ public sealed class RouteMapView : UserControl
 			Button pick = new Button { Content = label, Background = Brushes.Transparent, Padding = new Thickness(4, 2), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
 			if (p.HeightGuessed) ToolTip.SetTip(pick, "Height is a guess - re-log it in the game to make it exact");
 			pick.Click += (object? _, RoutedEventArgs _) => { SelectedPoint = p.Id; _map.CentreOn(p); Redraw(); };
-			Button up = Small("▲", "Earlier in the route", at > 0, () => { route.Move(p.Id, -1); _vm.Save(route); });
-			Button down = Small("▼", "Later in the route", at < route.Points.Count - 1, () => { route.Move(p.Id, 1); _vm.Save(route); });
+			Button up = Small("▲", "Earlier in the route", at > 0 && !p.Locked, () => { route.Move(p.Id, -1); _vm.Save(route); });
+			Button down = Small("▼", "Later in the route", at < route.Points.Count - 1 && !p.Locked, () => { route.Move(p.Id, 1); _vm.Save(route); });
 			up.IsVisible = down.IsVisible = Editing;
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
 			row.Children.Add(pick);
@@ -827,9 +827,9 @@ public sealed class RouteMapView : UserControl
 			Point p = e.GetPosition(this);
 			if (!_moved && Math.Abs(p.X - press.X) + Math.Abs(p.Y - press.Y) < 4) return;
 			_moved = true;
-			if (_dragPoint != null && _owner.SelectedRoute is { } route && route.Points.FirstOrDefault(x => x.Id == _dragPoint) is { } pt)
+			if (_dragPoint != null && _owner.SelectedRoute is { } route && route.Points.FirstOrDefault(x => x.Id == _dragPoint) is { Locked: false } pt)
 			{
-				// Move the point on the map, keeping its height (now a guess, as the ground there may differ).
+				// Move the point on the map (locked marks stay put), keeping its height (now a guess, as the ground there may differ).
 				Vec3 moved = At(p, Vec.Length(V(pt)));
 				pt.X = moved.X; pt.Y = moved.Y; pt.Z = moved.Z;
 				pt.HeightGuessed = true;

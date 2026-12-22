@@ -10,8 +10,9 @@ namespace Uplink.Navigation;
 /// </summary>
 public static class RouteTies
 {
-	/// <summary>Whether a point is one you drive to in order (it can be the next point).</summary>
-	public static bool IsWaypoint(RouteLayer layer, RoutePoint point) => layer.ObstaclesAreWaypoints || !MarkerBrightness.IsObstacle(point.Icon);
+	/// <summary>Whether a point is one you drive to in order (it can be the next point). A point attached to another mark never is.</summary>
+	public static bool IsWaypoint(RouteLayer layer, RoutePoint point) =>
+		!layer.IsAttached(point) && (layer.ObstaclesAreWaypoints || !MarkerBrightness.IsObstacle(point.Icon));
 
 	/// <summary>The shown waypoints of the layer, in route order.</summary>
 	public static List<RoutePoint> Waypoints(RouteLayer layer) => layer.Points.Where(p => p.Shown && IsWaypoint(layer, p)).ToList();
@@ -24,6 +25,9 @@ public static class RouteTies
 	{
 		var waypoints = Waypoints(layer);
 		if (waypoints.Count == 0) return waypoints;
+		// Attached to a mark: shows with that mark (while it is a shown waypoint).
+		if (layer.IsAttached(obstacle) && waypoints.FirstOrDefault(w => w.Id == obstacle.AttachedTo) is { } mark)
+			return new List<RoutePoint> { mark };
 		int from = waypoints.FindIndex(p => p.Id == obstacle.TieFrom);
 		if (from >= 0)
 		{

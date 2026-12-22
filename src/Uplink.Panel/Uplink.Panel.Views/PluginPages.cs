@@ -39,7 +39,7 @@ public static class PanelCards
 			var panels = AppLook.Current.PanelOrder(OverlayPanels.All(shell, PanelList.ScreenOf(all)), p => p.Id).ToList();
 			var groups = new[] { Plugins.CoDriver, Plugins.CoPilot, Plugins.Uplink }
 				.Where(Plugins.On)
-				.Select(g => (Plugin: g, Panels: panels.Where(p => Plugins.OfPanel(p.Id) == g).ToList()))
+				.Select(g => (Plugin: g, Panels: panels.Where(p => Plugins.PluginsOfPanel(p.Id).Contains(g)).ToList()))
 				.Where(g => g.Panels.Count > 0).ToList();
 			bool first = true;
 			foreach (var (plugin, list) in groups)

@@ -263,7 +263,7 @@ public sealed class AppShell : UserControl
 	private void PluginsChanged()
 	{
 		foreach (OverlayPanel p in OverlayPanels.All(_shell, PanelList.ScreenOf(_host)))
-			if (!Plugins.On(Plugins.OfPanel(p.Id)) && p.GetShown()) p.SetShown(false);
+			if (!Plugins.PanelOn(p.Id) && p.GetShown()) p.SetShown(false);
 		if (AppFlavour.Current != Plugins.Flavour) { AppFlavour.Set(Plugins.Flavour); FlavourChanged(); }
 		if (_pages.Remove("hud")) { _tabs.Remove("hud"); if (_page == "hud") Show("hud"); }
 	}
@@ -614,7 +614,7 @@ public sealed class AppShell : UserControl
 		Border routeOverlay = RouteBarLook.Panel();
 		routeOverlay.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		routeOverlay.Child = RouteOverlayPanel.Build(_shell);
-		CheckBox gears = new CheckBox { Content = "Put a ⚙ on each panel when I Alt+Tab out of the game (opens just that panel's settings)", IsChecked = OverlayExtras.Current.PanelGears, Margin = new Thickness(14.0, 0.0, 14.0, 0.0) };
+		CheckBox gears = new CheckBox { Content = "Show a ⚙ on a panel when I point at it after I Alt+Tab out of the game (opens just that panel's settings)", IsChecked = OverlayExtras.Current.PanelGears, Margin = new Thickness(14.0, 0.0, 14.0, 0.0) };
 		gears.IsCheckedChanged += (object? _, RoutedEventArgs _) => OverlayExtras.Set(OverlayExtras.Current with { PanelGears = gears.IsChecked == true });
 
 		Border tripCard = RouteBarLook.Panel();
