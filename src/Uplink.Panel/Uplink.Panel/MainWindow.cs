@@ -536,25 +536,36 @@ public class MainWindow : Window
 		if (IsVisible && game.Found && !shell.GameForeground && OverlayExtras.Current.PanelGears && shell.Core.ConfigLockedBy == null)
 		{
 			var screen = Screens.Primary?.Bounds is { } sb ? ((double)sb.Width, (double)sb.Height) : (1920.0, 1080.0);
+			(int X, int Y)? cursor = Uplink.Panel.Interop.Win32Cursor.Position();
 			foreach (OverlayPanel p in OverlayPanels.All(shell, screen))
 			{
 				if (!p.Placeable || !p.GetShown() || shell.Core.PanelBlockedBy(p.Id) != null) continue;
 				OverlayRect r = p.GetRect();
 				if (r.W < 30 || r.H < 20) continue;
+				// Where the panel really is on the screen (its own window when open), in screen pixels.
+				PixelPoint at;
+				(int L, int T, int R, int B) box;
+				if (PanelWindow(p.Id) is { IsVisible: true } pw && pw.Bounds.Width > 0)
+				{
+					double sc = pw.RenderScaling > 0 ? pw.RenderScaling : 1.0;
+					int w = (int)Math.Round(pw.Bounds.Width * sc), h = (int)Math.Round(pw.Bounds.Height * sc);
+					at = new PixelPoint(pw.Position.X + w - (int)Math.Round(30 * sc), pw.Position.Y + (int)Math.Round(4 * sc));
+					box = (pw.Position.X, pw.Position.Y, pw.Position.X + w, pw.Position.Y + h);
+				}
+				else
+				{
+					at = new PixelPoint((int)Math.Round(game.X + r.X + r.W - 30), (int)Math.Round(game.Y + r.Y + 4));
+					box = ((int)Math.Round(game.X + r.X), (int)Math.Round(game.Y + r.Y), (int)Math.Round(game.X + r.X + r.W), (int)Math.Round(game.Y + r.Y + r.H));
+				}
+				// Only while the cursor is over that panel (or the gear itself): no gears cluttering every panel at once.
+				const int Slack = 6;
+				if (cursor is { } c && (c.X < box.L - Slack || c.X > box.R + Slack || c.Y < box.T - Slack || c.Y > box.B + Slack)) continue;
 				wanted.Add(p.Id);
 				if (!_gears.TryGetValue(p.Id, out var gear))
 				{
 					gear = new Views.PanelGearWindow(p.Id, p.Name);
 					_gears[p.Id] = gear;
 				}
-				// Pinned to the panel's real window (where it actually is and how big it is), its top-right corner.
-				PixelPoint at;
-				if (PanelWindow(p.Id) is { IsVisible: true } pw && pw.Bounds.Width > 0)
-				{
-					double sc = pw.RenderScaling > 0 ? pw.RenderScaling : 1.0;
-					at = new PixelPoint(pw.Position.X + (int)Math.Round(pw.Bounds.Width * sc) - (int)Math.Round(30 * sc), pw.Position.Y + (int)Math.Round(4 * sc));
-				}
-				else at = new PixelPoint((int)Math.Round(game.X + r.X + r.W - 30), (int)Math.Round(game.Y + r.Y + 4));
 				if (gear.Position != at) gear.Position = at;
 				if (!gear.IsVisible) gear.Show();
 			}

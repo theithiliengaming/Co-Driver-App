@@ -69,6 +69,9 @@ public static class RouteFile
 				if (p.Note.Length > 0) w.WriteString("note", p.Note);
 				if (p.TieFrom.Length > 0) w.WriteString("tieFrom", p.TieFrom);
 				if (p.TieTo.Length > 0) w.WriteString("tieTo", p.TieTo);
+				if (p.AttachedTo.Length > 0) w.WriteString("attachedTo", p.AttachedTo);
+				if (p.Group.Length > 0) w.WriteString("group", p.Group);
+				if (p.Locked) w.WriteBoolean("locked", true);
 				if (p.HeightGuessed) w.WriteBoolean("heightGuessed", true);
 				w.WriteStartArray("localKm");
 				w.WriteNumberValue(p.X);
@@ -157,6 +160,9 @@ public static class RouteFile
 						Shown = Bool(e, "show") ?? true,
 						TieFrom = Tie(Str(e, "tieFrom")),
 						TieTo = Tie(Str(e, "tieTo")),
+						AttachedTo = Tie(Str(e, "attachedTo")),
+						Group = Tie(Str(e, "group")),
+						Locked = Bool(e, "locked") ?? false,
 						X = xyz[0], Y = xyz[1], Z = xyz[2],
 						HeightGuessed = Bool(e, "heightGuessed") ?? false,
 					};

@@ -30,6 +30,8 @@ public static class PointMenu
 		}
 		void Changed(string what) { vm.Save(route); say(what); }
 		int index = route.Points.IndexOf(p);
+		// Locked marks keep their place and position (Routes ▸ right-click ▸ Lock Position).
+		bool movable = canChange && !p.Locked;
 
 		items.Add(new MenuItem { Header = (p.Name.Length > 0 ? p.Name : "(no name)") + "  ·  point " + (index + 1) + " of " + route.Points.Count, IsEnabled = false });
 		items.Add(new Separator());
@@ -37,10 +39,10 @@ public static class PointMenu
 		if (edit != null) Item(canChange ? "Edit Point…" : "Show Point Details", true, edit);
 		if (centre != null) Item("Centre the Map Here", true, centre);
 		items.Add(new Separator());
-		Item("Move Earlier", canChange && index > 0, () => { if (route.Move(p.Id, -1)) Changed($"'{p.Name}' moved earlier."); });
-		Item("Move Later", canChange && index < route.Points.Count - 1, () => { if (route.Move(p.Id, 1)) Changed($"'{p.Name}' moved later."); });
-		Item("Move to Start", canChange && index > 0, () => { route.Points.Remove(p); route.Points.Insert(0, p); Changed($"'{p.Name}' is the first point now."); });
-		Item("Move to End", canChange && index < route.Points.Count - 1, () => { route.Points.Remove(p); route.Points.Add(p); Changed($"'{p.Name}' is the last point now."); });
+		Item("Move Earlier", movable && index > 0, () => { if (route.Move(p.Id, -1)) Changed($"'{p.Name}' moved earlier."); });
+		Item("Move Later", movable && index < route.Points.Count - 1, () => { if (route.Move(p.Id, 1)) Changed($"'{p.Name}' moved later."); });
+		Item("Move to Start", movable && index > 0, () => { route.Points.Remove(p); route.Points.Insert(0, p); Changed($"'{p.Name}' is the first point now."); });
+		Item("Move to End", movable && index < route.Points.Count - 1, () => { route.Points.Remove(p); route.Points.Add(p); Changed($"'{p.Name}' is the last point now."); });
 		items.Add(new Separator());
 		Item("Duplicate", canChange && route.Points.Count < RouteLayer.MaxPoints, () =>
 		{
@@ -51,7 +53,7 @@ public static class PointMenu
 			Changed($"'{p.Name}' duplicated (the copy is next in the route).");
 		});
 		Item(p.Shown ? "Hide" : "Show", canChange, () => { p.Shown = !p.Shown; Changed(p.Shown ? $"'{p.Name}' shown." : $"'{p.Name}' hidden."); });
-		Item("Re-log in the Game", canChange, () =>
+		Item("Re-log in the Game", movable, () =>
 		{
 			vm.Store.SetRelog(route.Id, p.Id);
 			say("Go to '" + p.Name + "' in the game and press the mark key: it will move there with its real height.");
@@ -63,7 +65,7 @@ public static class PointMenu
 			say("Copied: " + text);
 		});
 		items.Add(new Separator());
-		Item("Delete Point", canChange, () =>
+		Item("Delete Point", movable, () =>
 		{
 			route.Remove(p.Id);
 			Changed($"'{p.Name}' deleted.");

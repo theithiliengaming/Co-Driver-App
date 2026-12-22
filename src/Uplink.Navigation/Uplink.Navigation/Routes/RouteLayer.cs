@@ -32,6 +32,18 @@ public sealed class RoutePoint
 
 	public string TieTo { get; set; } = "";
 
+	/// <summary>
+	/// Attached to another mark (its id): a hazard or obstacle that belongs to that mark. It is never a waypoint, shows
+	/// with that mark, sits indented under it in the editor and moves with it. Empty: a mark of its own.
+	/// </summary>
+	public string AttachedTo { get; set; } = "";
+
+	/// <summary>A group of marks (its id) that move together as one bundle. Empty: not in a group.</summary>
+	public string Group { get; set; } = "";
+
+	/// <summary>Locked: the mark keeps its place in the list and its position - it can't be moved, dragged, re-logged or deleted until unlocked.</summary>
+	public bool Locked { get; set; }
+
 	public double X { get; set; }
 
 	public double Y { get; set; }
@@ -128,6 +140,125 @@ public sealed class RouteLayer
 	}
 
 	public bool Remove(string pointId) => Points.RemoveAll(p => p.Id == pointId) > 0;
+
+	/// <summary>The marks attached to <paramref name="pointId"/>, in list order.</summary>
+	public List<RoutePoint> AttachedOf(string pointId) => Points.Where(p => p.AttachedTo == pointId && p.Id != pointId).ToList();
+
+	/// <summary>Whether a point is attached to a mark that is still on the route.</summary>
+	public bool IsAttached(RoutePoint p) => p.AttachedTo.Length > 0 && p.AttachedTo != p.Id && Points.Any(o => o.Id == p.AttachedTo);
+
+	/// <summary>
+	/// Attaches <paramref name="child"/> to the mark <paramref name="parentId"/>: it goes straight after the mark and its other
+	/// attached points. False when the mark is unknown, is itself attached, or the route is full.
+	/// </summary>
+	public bool Attach(string parentId, RoutePoint child)
+	{
+		int at = IndexOf(parentId);
+		if (at < 0 || Points.Count >= MaxPoints || IsAttached(Points[at])) return false;
+		child.AttachedTo = parentId;
+		child.Group = "";
+		int after = at;
+		for (int i = 0; i < Points.Count; i++)
+			if (Points[i].AttachedTo == parentId) after = Math.Max(after, i);
+		Points.Insert(after + 1, child);
+		return true;
+	}
+
+	/// <summary>Removes every point attached to <paramref name="pointId"/> (locked ones stay). Returns how many went.</summary>
+	public int ClearAttached(string pointId) => Points.RemoveAll(p => p.AttachedTo == pointId && p.Id != pointId && !p.Locked);
+
+	/// <summary>
+	/// What moves together with <paramref name="pointId"/>: its group (or just it), plus every point attached to them, in
+	/// list order. An attached point brings its mark's whole bundle.
+	/// </summary>
+	public List<RoutePoint> Bundle(string pointId)
+	{
+		int at = IndexOf(pointId);
+		if (at < 0) return new List<RoutePoint>();
+		RoutePoint p = Points[at];
+		if (IsAttached(p)) return Bundle(p.AttachedTo);
+		var heads = p.Group.Length > 0 ? Points.Where(o => o.Group == p.Group && !IsAttached(o)).ToList() : new List<RoutePoint> { p };
+		var ids = new HashSet<string>(heads.Select(h => h.Id));
+		return Points.Where(o => ids.Contains(o.Id) || (IsAttached(o) && ids.Contains(o.AttachedTo))).ToList();
+	}
+
+	/// <summary>
+	/// Moves <paramref name="pointId"/>'s bundle (<see cref="Bundle"/>) so it sits just before <paramref name="beforeId"/>
+	/// (null or "" = the end). Refused when anything in the bundle is locked, or the target is inside the bundle.
+	/// </summary>
+	public bool MoveBundle(string pointId, string? beforeId)
+	{
+		var bundle = Bundle(pointId);
+		if (bundle.Count == 0 || bundle.Any(b => b.Locked)) return false;
+		if (!string.IsNullOrEmpty(beforeId))
+		{
+			if (bundle.Any(b => b.Id == beforeId) || IndexOf(beforeId) < 0) return false;
+			// Dropping onto an attached point means before its mark's whole bundle.
+			if (Points[IndexOf(beforeId)] is { } target && IsAttached(target)) beforeId = Bundle(target.Id)[0].Id;
+		}
+		var before = Points.ToList();
+		foreach (var b in bundle) Points.Remove(b);
+		int to = string.IsNullOrEmpty(beforeId) ? Points.Count : IndexOf(beforeId);
+		Points.InsertRange(to, bundle);
+		return !before.SequenceEqual(Points);
+	}
+
+	/// <summary>Removes a mark and its attached points. Nothing is removed when it (or one of them) is locked; returns how many went.</summary>
+	public int RemoveWithAttached(string pointId)
+	{
+		int at = IndexOf(pointId);
+		if (at < 0) return 0;
+		var gone = new List<RoutePoint> { Points[at] };
+		gone.AddRange(AttachedOf(pointId));
+		if (gone.Any(g => g.Locked)) return 0;
+		foreach (var g in gone) Points.Remove(g);
+		return gone.Count;
+	}
+
+	/// <summary>
+	/// Puts <paramref name="pointId"/> in one group with <paramref name="otherId"/> (joining the other's group if it has one),
+	/// and moves it next to them. False when either is unknown, attached, or locked in place.
+	/// </summary>
+	public bool GroupWith(string pointId, string otherId)
+	{
+		int a = IndexOf(pointId), b = IndexOf(otherId);
+		if (a < 0 || b < 0 || a == b || IsAttached(Points[a]) || IsAttached(Points[b])) return false;
+		RoutePoint p = Points[a], other = Points[b];
+		if (p.Group.Length > 0 && p.Group == other.Group) return true;
+		string group = other.Group.Length > 0 ? other.Group : p.Group.Length > 0 ? p.Group : NewGroupId();
+		string oldGroup = p.Group;
+		// Keep the bundle together in the list: this mark (and its own group) goes right after the other's bundle, or before it.
+		var otherBundle = Bundle(otherId);
+		var mine = Bundle(pointId);
+		if (!mine.Any(m => m.Locked))
+		{
+			foreach (var m in mine) Points.Remove(m);
+			int otherStart = IndexOf(otherBundle[0].Id), otherEnd = IndexOf(otherBundle[^1].Id);
+			Points.InsertRange(a < b ? otherStart : otherEnd + 1, mine);
+		}
+		foreach (var o in Points.Where(o => !IsAttached(o) && (o.Id == p.Id || o.Id == other.Id || (oldGroup.Length > 0 && o.Group == oldGroup) || (other.Group.Length > 0 && o.Group == other.Group))))
+			o.Group = group;
+		return true;
+	}
+
+	/// <summary>Takes a mark out of its group (a group of one left behind is dissolved). False when it isn't in one.</summary>
+	public bool Ungroup(string pointId)
+	{
+		int at = IndexOf(pointId);
+		if (at < 0 || Points[at].Group.Length == 0) return false;
+		string group = Points[at].Group;
+		Points[at].Group = "";
+		var left = Points.Where(o => o.Group == group).ToList();
+		if (left.Count == 1) left[0].Group = "";
+		return true;
+	}
+
+	private string NewGroupId()
+	{
+		int n = 1;
+		while (Points.Any(p => p.Group == "g" + n.ToString(CultureInfo.InvariantCulture))) n++;
+		return "g" + n.ToString(CultureInfo.InvariantCulture);
+	}
 
 	public string NewPointId()
 	{

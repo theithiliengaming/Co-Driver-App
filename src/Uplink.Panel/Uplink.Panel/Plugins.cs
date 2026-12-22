@@ -104,6 +104,19 @@ public static class Plugins
 		_ => Uplink
 	};
 
+	/// <summary>
+	/// Every plugin that offers a panel. The Nav Map and the heading tape are one panel each (one window, one set of
+	/// settings), offered by both Co-Driver and Co-Pilot: listed under both, and on while either plugin is.
+	/// </summary>
+	public static IReadOnlyList<string> PluginsOfPanel(string panelId) => panelId switch
+	{
+		"navmap" or "heading" => new[] { CoDriver, CoPilot },
+		_ => new[] { OfPanel(panelId) }
+	};
+
+	/// <summary>Whether a panel's plugin (either one, for a shared panel) is on.</summary>
+	public static bool PanelOn(string panelId) => PluginsOfPanel(panelId).Any(On);
+
 	/// <summary>The heading for a group of panels.</summary>
 	public static string Title(string id) => id == Uplink ? "Interstellar Uplink" : Find(id)?.Name ?? id;
 }

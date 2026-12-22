@@ -444,6 +444,47 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 }
 
 
+Console.WriteLine("== attached points, groups and locks (Routes editor)");
+{
+	var al = new RouteLayer { Name = "Attach", Container = "pyro3" };
+	RoutePoint A(string id) { var p = new RoutePoint { Id = id, Name = id, Icon = "waypoint" }; al.Points.Add(p); return p; }
+	A("w1"); A("w2"); A("w3"); A("w4");
+	Check(al.Attach("w2", new RoutePoint { Id = "h1", Icon = "caution" }) && al.Attach("w2", new RoutePoint { Id = "h2", Icon = "rocks" }),
+		"marks take attached points");
+	Check(al.Points.Select(p => p.Id).SequenceEqual(new[] { "w1", "w2", "h1", "h2", "w3", "w4" }), "attached points sit straight after their mark, in the order added");
+	Check(!RouteTies.IsWaypoint(al, al.Points[2]) && RouteTies.Waypoints(al).Select(p => p.Id).SequenceEqual(new[] { "w1", "w2", "w3", "w4" }),
+		"attached points are never waypoints, even with obstacles as waypoints");
+	Check(RouteTies.ShowsWith(al, al.Points[3]).Single().Id == "w2", "an attached point shows with its mark");
+	Check(!al.Attach("h1", new RoutePoint { Id = "x", Icon = "caution" }), "an attached point can't take attached points of its own");
+	Check(al.MoveBundle("w2", null) && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w1", "w3", "w4", "w2", "h1", "h2" }),
+		"dragging a mark moves its attached points with it");
+	Check(al.MoveBundle("h2", "w1") && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w2", "h1", "h2", "w1", "w3", "w4" }),
+		"dragging an attached point moves its whole mark");
+	Check(al.MoveBundle("w3", "h1") && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w3", "w2", "h1", "h2", "w1", "w4" }),
+		"dropping before an attached point lands before its mark, never between them");
+	var alTargets = RouteTargets.From(al);
+	Check(alTargets.Count(t => t.Waypoint) == 4 && alTargets.Where(t => !t.Waypoint).All(t => t.ShowsWith.Single() == alTargets.Single(x => x.Name == "w2").Point.Id),
+		"the overlay treats attached points as obstacles of their mark");
+	al.Points.Single(p => p.Id == "w4").Locked = true;
+	Check(!al.MoveBundle("w4", "w3") && al.RemoveWithAttached("w4") == 0, "a locked mark can't be moved or deleted");
+	Check(al.MoveBundle("w1", "w3") && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w1", "w3", "w2", "h1", "h2", "w4" }),
+		"other marks still move around a locked one");
+	Check(al.GroupWith("w3", "w1") && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w1", "w3", "w2", "h1", "h2", "w4" })
+		&& al.Points.Single(p => p.Id == "w1").Group.Length > 0 && al.Points.Single(p => p.Id == "w1").Group == al.Points.Single(p => p.Id == "w3").Group,
+		"grouping puts two marks side by side in one group");
+	Check(al.MoveBundle("w3", "w4") && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w2", "h1", "h2", "w1", "w3", "w4" }), "a group moves as one bundle");
+	Check(al.Ungroup("w3") && al.Points.All(p => p.Group.Length == 0), "ungrouping a group of two dissolves it");
+	var round = RouteFile.TryRead(RouteFile.Write(al), out var alBack, out _) ? alBack! : null;
+	Check(round != null && round.Points.Single(p => p.Id == "h1").AttachedTo == "w2" && round.Points.Single(p => p.Id == "w4").Locked,
+		"attached points and locks are kept in the route file");
+	Check(al.RemoveWithAttached("w2") == 3 && al.Points.Select(p => p.Id).SequenceEqual(new[] { "w1", "w3", "w4" }), "deleting a mark deletes its attached points");
+	al.Attach("w1", new RoutePoint { Id = "h3", Icon = "caution" });
+	Check(al.ClearAttached("w1") == 1 && al.Points.Count == 3, "clear attached points removes them all");
+	var orphan = new RoutePoint { Id = "o", Icon = "caution", AttachedTo = "gone" };
+	al.Points.Add(orphan);
+	Check(!al.IsAttached(orphan) && RouteTies.IsWaypoint(al, orphan), "a point whose mark is gone is a mark of its own again");
+}
+
 // Obstacles that are not waypoints, and saving edits by hand.
 {
 	var tl = new RouteLayer { Name = "Ties", Container = "OOC_Stanton_2b_Daymar" };
@@ -1665,6 +1706,12 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	Check(EventPanels.RuleFor(null, new List<string> { "hud" }, EventModes.Full, "hud") == EventPanels.None && EventPanels.RuleFor(null, null, EventModes.Transponder, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(null, null, EventModes.Transponder, "tripmeter") == EventPanels.Any, "older hidden lists and transponder defaults still switch panels off");
 	Check(EventPanels.RuleFor(new() { ["telemetry"] = EventPanels.AppOnly }, null, EventModes.Full, "tele-speed") == EventPanels.AppOnly, "one rule covers every telemetry panel");
+	Check(EventPanels.PluginsOf("navmap").SequenceEqual(new[] { "codriver", "copilot" }) && EventPanels.PluginsOf("heading").Count == 2 && EventPanels.PluginsOf("speedo").Single() == "codriver",
+		"the Nav Map and heading tape are offered by both Co-Driver and Co-Pilot");
+	Check(EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.AppOnly }, null, EventModes.Full, "navmap") == EventPanels.AppOnly
+		&& EventPanels.RuleFor(new() { ["plugin:codriver"] = EventPanels.None, ["plugin:copilot"] = EventPanels.AppOnly }, null, EventModes.Full, "heading") == EventPanels.None
+		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None, ["heading"] = EventPanels.Any }, null, EventModes.Full, "heading") == EventPanels.Any,
+		"a shared panel follows the strictest of both plugins' rules; its own rule still wins");
 	Check(EventPanels.Strictest(EventPanels.Any, EventPanels.AppOnly) == EventPanels.AppOnly && EventPanels.Strictest(EventPanels.AppOnly, EventPanels.None) == EventPanels.None, "the strictest rule in force wins");
 	var cleaned = EventPanels.CleanRules(new() { ["speedo"] = "app", ["bogus"] = "none", ["plugin:copilot"] = "none", ["navmap"] = "maybe" });
 	Check(cleaned.Count == 2 && cleaned["speedo"] == "app" && cleaned["plugin:copilot"] == "none", "unknown panels and rules are dropped");

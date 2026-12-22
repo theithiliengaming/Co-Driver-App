@@ -213,8 +213,8 @@ public sealed class RallyDeckEditor : UserControl
 		{
 			(Tool.Select, "Select", "Click an item to select it; drag to move. Delete removes it; double-click a text box to edit it."),
 			(Tool.Text, "Text", "Click the card to add a text box."),
-			(Tool.Pen, "Pen", "Draw lines - smoothed as you let go; solid, dashed or dotted (LINE, below)."),
-			(Tool.Marker, "Marker", "Wide, see-through highlighter."),
+			(Tool.Pen, "Pen", "Draw lines - smoothed as you let go; solid, dashed or dotted (LINE, below). Hold Shift for straight lines in 15° steps."),
+			(Tool.Marker, "Marker", "Wide, see-through highlighter. Hold Shift for straight lines in 15° steps."),
 			(Tool.Eraser, "Eraser", "Click or drag over items to remove them."),
 			(Tool.Icon, "Icon", "Pick an icon below, then click the card to place it. Over the card: Ctrl + wheel sizes it, Shift + wheel steps through the icons.")
 		})
@@ -668,6 +668,8 @@ public sealed class RallyDeckEditor : UserControl
 		{
 			case Tool.Pen:
 			case Tool.Marker:
+				_shiftAnchor = -1;
+				_strokeStraight = false;
 				_canvas.Drawing = new CardItem { Kind = _tool == Tool.Pen ? CardItem.Pen : CardItem.Marker, Color = _color, Width = _tool == Tool.Marker ? _penWidth * 4 : _penWidth, Line = _tool == Tool.Pen ? _line : CardItem.Solid, Points = { p.X, p.Y } };
 				e.Pointer.Capture(_overlay);
 				break;
@@ -705,6 +707,22 @@ public sealed class RallyDeckEditor : UserControl
 		}
 	}
 
+	/// <summary>While Shift is held on a pen or marker stroke: the index (in Points) of the point the straight line starts from, or -1.</summary>
+	private int _shiftAnchor = -1;
+
+	/// <summary>The stroke being drawn used Shift (it has straight, snapped parts).</summary>
+	private bool _strokeStraight;
+
+	/// <summary>The point at the cursor's distance from (ax, ay), on the nearest direction that is a whole number of <paramref name="stepDegrees"/>.</summary>
+	internal static (double X, double Y) SnapAngle(double ax, double ay, double x, double y, double stepDegrees)
+	{
+		double dx = x - ax, dy = y - ay, len = Math.Sqrt(dx * dx + dy * dy);
+		if (len < 1e-9) return (ax, ay);
+		double step = stepDegrees * Math.PI / 180.0;
+		double angle = Math.Round(Math.Atan2(dy, dx) / step) * step;
+		return (ax + len * Math.Cos(angle), ay + len * Math.Sin(angle));
+	}
+
 	private void OnMove(object? sender, PointerEventArgs e)
 	{
 		Point p = e.GetPosition(_overlay);
@@ -712,6 +730,20 @@ public sealed class RallyDeckEditor : UserControl
 		else if (_canvas.Preview != null) { _previewAt = null; RefreshPreview(); }
 		if (_canvas.Drawing is { } stroke)
 		{
+			// Shift: a straight line from where Shift went down, at 0°, 15°, 30°… (let go of Shift to draw freehand again).
+			if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+			{
+				if (_shiftAnchor < 0 || _shiftAnchor > stroke.Points.Count - 2) _shiftAnchor = stroke.Points.Count - 2;
+				_strokeStraight = true;
+				double ax = stroke.Points[_shiftAnchor], ay = stroke.Points[_shiftAnchor + 1];
+				(double sx, double sy) = SnapAngle(ax, ay, p.X, p.Y, 15.0);
+				stroke.Points.RemoveRange(_shiftAnchor + 2, stroke.Points.Count - _shiftAnchor - 2);
+				stroke.Points.Add(Math.Clamp(sx, 0, 1000));
+				stroke.Points.Add(Math.Clamp(sy, 0, 1000));
+				_canvas.InvalidateVisual();
+				return;
+			}
+			if (_shiftAnchor >= 0) _shiftAnchor = -1;
 			int n = stroke.Points.Count;
 			if (n >= 2 && Math.Abs(stroke.Points[n - 2] - p.X) + Math.Abs(stroke.Points[n - 1] - p.Y) < 3) return;
 			if (n / 2 >= RallyDeckStore.MaxPoints) return;
@@ -783,7 +815,8 @@ public sealed class RallyDeckEditor : UserControl
 		if (_canvas.Drawing is { } stroke)
 		{
 			_canvas.Drawing = null;
-			if (stroke.Kind == CardItem.Pen || stroke.Kind == CardItem.Marker) stroke.Points = CardItem.Smooth(stroke.Points, _smooth);
+			// A stroke with Shift-straight parts keeps its sharp corners (smoothing would round them off).
+			if ((stroke.Kind == CardItem.Pen || stroke.Kind == CardItem.Marker) && !_strokeStraight) stroke.Points = CardItem.Smooth(stroke.Points, _smooth);
 			RallyCard? card = Current(_deck);
 			if (card != null && stroke.Points.Count >= 2) Change(_ => card.Items.Add(stroke));
 		}

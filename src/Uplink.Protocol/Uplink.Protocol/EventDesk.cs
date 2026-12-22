@@ -211,6 +211,13 @@ public static class EventPanels
 		_ => "uplink"
 	};
 
+	/// <summary>
+	/// Every plugin that offers a panel: the Nav Map and the heading tape are one panel each, offered by both Co-Driver and
+	/// Co-Pilot; the rest by one plugin.
+	/// </summary>
+	public static IReadOnlyList<string> PluginsOf(string panelId) =>
+		Owner(panelId) is "navmap" or "heading" ? new[] { "codriver", "copilot" } : new[] { PluginOf(panelId) };
+
 	public static readonly (string Id, string Name)[] Plugins = { ("codriver", "Co-Driver"), ("copilot", "Co-Pilot"), ("uplink", "Interstellar Uplink") };
 
 	/// <summary>
@@ -222,8 +229,13 @@ public static class EventPanels
 		string owner = Owner(panelId);
 		if (rules == null && Hidden(hidden, mode).Contains(owner)) return None;
 		if (hidden != null && hidden.Contains(owner)) return None;
-		if (rules != null && (rules.TryGetValue(owner, out var r) || rules.TryGetValue("plugin:" + PluginOf(panelId), out r)) && Rules.Contains(r)) return r;
-		return Any;
+		if (rules == null) return Any;
+		if (rules.TryGetValue(owner, out var r) && Rules.Contains(r)) return r;
+		// A panel both plugins offer follows the strictest of their plugin-wide rules.
+		string? byPlugin = null;
+		foreach (string plugin in PluginsOf(panelId))
+			if (rules.TryGetValue("plugin:" + plugin, out var pr) && Rules.Contains(pr)) byPlugin = byPlugin == null ? pr : Strictest(byPlugin, pr);
+		return byPlugin ?? Any;
 	}
 
 	/// <summary>The stricter of two rules (none over app over any).</summary>
