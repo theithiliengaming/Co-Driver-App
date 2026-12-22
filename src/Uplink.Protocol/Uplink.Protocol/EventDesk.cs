@@ -185,8 +185,58 @@ public static class EventPanels
 		("heading", "Heading tape"),
 		("flighthud", "Flight HUD (Co-Pilot: next gate, splits, ceiling and floor)"),
 		("party", "Party status"),
-		("team", "Team status")
+		("team", "Team status"),
+		("speedo", "Speedometer"),
+		("telemetry", "Telemetry panels (game readouts)")
 	};
+
+	// ── Where a panel may be (v1.4.5): an event can allow a panel anywhere, only inside the app (not drawn over the game),
+	// or not at all - per panel, or for all of a plugin's panels ("plugin:codriver"). The strictest rule in force wins.
+	public const string Any = "any";
+	public const string AppOnly = "app";
+	public const string None = "none";
+	public static readonly string[] Rules = { Any, AppOnly, None };
+
+	public static string RuleLabel(string? rule) => rule switch { AppOnly => "In the App Only", None => "Not Allowed", _ => "Allowed Anywhere" };
+
+	/// <summary>The panel an event rule covers: the route bar's parts go with the route bar, every telemetry panel with "telemetry".</summary>
+	public static string Owner(string panelId) =>
+		panelId is "position" or "notes" or "turn" ? "routebar" : panelId.StartsWith("tele-", StringComparison.Ordinal) ? "telemetry" : panelId;
+
+	/// <summary>The plugin a panel belongs to: codriver, copilot or uplink (Uplink's own).</summary>
+	public static string PluginOf(string panelId) => Owner(panelId) switch
+	{
+		"routebar" or "navmap" or "rallycards" or "tripmeter" or "speedo" => "codriver",
+		"flighthud" or "heading" => "copilot",
+		_ => "uplink"
+	};
+
+	public static readonly (string Id, string Name)[] Plugins = { ("codriver", "Co-Driver"), ("copilot", "Co-Pilot"), ("uplink", "Interstellar Uplink") };
+
+	/// <summary>
+	/// What an event allows for a panel: its rule for the panel, else for the panel's plugin, else allowed anywhere. The older
+	/// hidden-panels list (and a transponder event's defaults when there are no rules at all) mean "not allowed".
+	/// </summary>
+	public static string RuleFor(Dictionary<string, string>? rules, List<string>? hidden, string mode, string panelId)
+	{
+		string owner = Owner(panelId);
+		if (rules == null && Hidden(hidden, mode).Contains(owner)) return None;
+		if (hidden != null && hidden.Contains(owner)) return None;
+		if (rules != null && (rules.TryGetValue(owner, out var r) || rules.TryGetValue("plugin:" + PluginOf(panelId), out r)) && Rules.Contains(r)) return r;
+		return Any;
+	}
+
+	/// <summary>The stricter of two rules (none over app over any).</summary>
+	public static string Strictest(string a, string b) => a == None || b == None ? None : a == AppOnly || b == AppOnly ? AppOnly : Any;
+
+	/// <summary>Keeps known panels ("plugin:" ones too) and known rules.</summary>
+	public static Dictionary<string, string> CleanRules(Dictionary<string, string>? rules)
+	{
+		var clean = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (var (k, v) in rules ?? new())
+			if ((All.Any(p => p.Id == k) || Plugins.Any(p => "plugin:" + p.Id == k)) && Rules.Contains(v) && clean.Count < 64) clean[k] = v;
+		return clean;
+	}
 
 	public static readonly string[] TransponderHidden = { "hud", "overlay", "routebar", "navmap", "party", "team", "flighthud" };
 
@@ -402,6 +452,8 @@ public sealed class EventRequest
 	public DateTime? RegistrationClosesUtc { get; set; }
 	/// <summary>Save: the panels this event switches off on the drivers' screens (<see cref="EventPanels"/> ids).</summary>
 	public List<string>? HiddenPanels { get; set; }
+	/// <summary>Save: where each panel (or plugin, "plugin:id") may be during the event: any, app or none (<see cref="EventPanels"/>).</summary>
+	public Dictionary<string, string>? PanelRules { get; set; }
 	public bool? Watching { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
@@ -576,6 +628,8 @@ public sealed class DeskEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Panels this event switches off (null: the defaults for its mode, <see cref="EventPanels"/>).</summary>
 	public List<string>? HiddenPanels { get; set; }
+	/// <summary>Where panels may be during the event (<see cref="EventPanels.RuleFor"/>).</summary>
+	public Dictionary<string, string>? PanelRules { get; set; }
 	/// <summary>Team events: the rules (null for a solo event).</summary>
 	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>
 	public int? ClockStartGate { get; set; }
@@ -652,6 +706,8 @@ public sealed class LinkedEvent
 	public bool RallyCards { get; set; } = true;
 	/// <summary>Panels this event switches off on this driver's screen (null: the defaults for its mode, <see cref="EventPanels"/>).</summary>
 	public List<string>? HiddenPanels { get; set; }
+	/// <summary>Where panels may be on this driver's screen during the event (<see cref="EventPanels.RuleFor"/>).</summary>
+	public Dictionary<string, string>? PanelRules { get; set; }
 	/// <summary>The video of their run this driver sent (https link), if any.</summary>
 	public string? VideoUrl { get; set; }
 	/// <summary>Heats events: this driver's heat and how many heats there are (0 when not a heats event).</summary>

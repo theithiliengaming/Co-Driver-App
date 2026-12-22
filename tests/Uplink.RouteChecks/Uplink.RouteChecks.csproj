@@ -22,6 +22,7 @@
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/FlightCourseStore.cs" Link="FlightCourseStore.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/ExampleContent.cs" Link="ExampleContent.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/OverlayDocks.cs" Link="OverlayDocks.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PanelPlaces.cs" Link="PanelPlaces.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/TerrainStore.cs" Link="TerrainStore.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/RallyCards/RallyAutoDeck.cs" Link="RallyAutoDeck.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/FeedCheck/FeedDetector.cs" Link="FeedDetector.cs" />

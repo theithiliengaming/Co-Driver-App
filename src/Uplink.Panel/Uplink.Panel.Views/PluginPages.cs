@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Uplink.Panel.ViewModels;
+using Uplink.Protocol;
 
 namespace Uplink.Panel.Views;
 
@@ -28,7 +29,7 @@ public static class PanelCards
 	public static Control Build(ShellViewModel shell)
 	{
 		StackPanel all = new StackPanel { Spacing = 0 };
-		var cards = new List<(OverlayPanel Panel, CheckBox Switch, Border Card, TextBlock Name)>();
+		var cards = new List<(OverlayPanel Panel, CheckBox Switch, Border Card, TextBlock Name, Button[] Places, TextBlock Rule)>();
 		bool filling = false;
 
 		void Make()
@@ -79,19 +80,30 @@ public static class PanelCards
 				Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(6), Child = sample }
 			};
 			TextBlock what = new TextBlock { Text = p.What, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Height = 44 };
+			// Where it shows: on the game, in the app's In-App Panels sheet, or in a window of its own (v1.4.5).
+			Button[] places = PanelPlaces.All.Select(place =>
+			{
+				Button b = new Button { Content = PanelPlaces.Short(place), FontSize = 11, Padding = new Thickness(7, 1), MinWidth = 0, Margin = new Thickness(0, 0, 4, 0), Tag = place };
+				ToolTip.SetTip(b, PanelPlaces.Label(place) + (place == PanelPlaces.App ? " - the In-App Panels sheet beside every page" : place == PanelPlaces.Window ? " - its own window you can move, size and keep on top" : " - drawn over the game"));
+				b.Click += (object? _, RoutedEventArgs _) => { PanelPlaces.Set(id, place); if (!p.GetShown()) p.SetShown(true); Fill(); };
+				return b;
+			}).ToArray();
+			StackPanel placeRow = new StackPanel { Orientation = Orientation.Horizontal, IsVisible = !PanelPlaces.GameOnly(id) };
+			foreach (Button b in places) placeRow.Children.Add(b);
+			TextBlock rule = new TextBlock { FontSize = 11, Foreground = Warn, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 			Border card = new Border
 			{
 				Width = 186, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 8, 10, 8),
 				Background = UiTheme.Brush(RouteBarLook.PanelArgb), CornerRadius = new CornerRadius(RouteBarLook.Radius),
 				BorderThickness = new Thickness(RouteBarLook.Edge, 0, 0, 0),
-				Child = new StackPanel { Spacing = 6, Children = { head, preview, what } }
+				Child = new StackPanel { Spacing = 6, Children = { head, preview, what, placeRow, rule } }
 			};
 			MenuItem refresh = new MenuItem { Header = "Refresh on the Game" };
 			refresh.Click += (object? _, RoutedEventArgs _) => OverlayPanels.Refresh(id);
 			MenuItem settings = new MenuItem { Header = "Settings…" };
 			settings.Click += (object? _, RoutedEventArgs _) => PanelSettingsUi.Show(id, p.Name);
 			card.ContextMenu = new ContextMenu { ItemsSource = new object[] { settings, refresh } };
-			cards.Add((p, toggle, card, name));
+			cards.Add((p, toggle, card, name, places, rule));
 			return card;
 		}
 
@@ -100,8 +112,22 @@ public static class PanelCards
 			filling = true;
 			try
 			{
-				foreach (var (p, toggle, card, name) in cards)
+				foreach (var (p, toggle, card, name, places, rule) in cards)
 				{
+					var (eventRule, by) = shell.Core.PanelRule(p.Id);
+					string? effective = PanelPlaces.Effective(p.Id, eventRule);
+					string mine = PanelPlaces.Get(p.Id);
+					foreach (Button b in places)
+					{
+						string place = (string)b.Tag!;
+						bool chosen = place == mine;
+						bool allowed = eventRule == EventPanels.Any || (eventRule == EventPanels.AppOnly && place != PanelPlaces.Game);
+						b.Background = chosen ? UiTheme.Brush(0xFF3DC9D6u) : UiTheme.Brush(0xFF0E2226u);
+						b.Foreground = chosen ? UiTheme.Brush(0xFF050C0Du) : UiTheme.Text;
+						b.Opacity = allowed ? 1 : 0.45;
+					}
+					rule.Text = by == null || eventRule == EventPanels.Any ? "" : $"🔒 {by}: {EventPanels.RuleLabel(eventRule)}" + (effective != null && effective != mine ? $" - showing {PanelPlaces.Label(effective).ToLowerInvariant()}" : "");
+					rule.IsVisible = rule.Text.Length > 0;
 					bool on = p.GetShown();
 					if (toggle.IsChecked != on) toggle.IsChecked = on;
 					string? problem = on ? p.Problem() : null;

@@ -1257,15 +1257,39 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	public LinkedEvent? EventInForce => !IsConnected ? null : EventDesk?.Linked.FirstOrDefault(l => l.Phase is EventPhases.ReadyCheck or EventPhases.Started or EventPhases.Stopped);
 
 	/// <summary>
-	/// The event that switches this panel off right now (its name), or null. The route bar's parts (position, notes, turn)
-	/// go with the route bar.
+	/// What the events in force allow for a panel right now, and which event sets it (the strictest wins): the linked race
+	/// event from its ready check until it is over, and an Industry event your team is in while it stages or runs.
+	/// </summary>
+	public (string Rule, string? By) PanelRule(string id)
+	{
+		string rule = EventPanels.Any;
+		string? by = null;
+		void Take(string r, string name)
+		{
+			string was = rule;
+			rule = EventPanels.Strictest(rule, r);
+			if (rule != was) by = name;
+		}
+		if (EventInForce is { } ev)
+		{
+			Take(EventPanels.RuleFor(ev.PanelRules, ev.HiddenPanels, ev.Mode, id), ev.EventName);
+			if (EventPanels.Owner(id) == "rallycards" && !ev.RallyCards) Take(EventPanels.None, ev.EventName);
+		}
+		if (IsConnected && EventDesk?.Industry is { } industry)
+			foreach (var v in industry.Where(v => v.MyTeamId != null && v.Event.Phase is IndustryPhases.Staging or IndustryPhases.Running))
+				Take(EventPanels.RuleFor(v.Event.PanelRules, null, EventModes.Full, id), v.Event.Code + " " + v.Event.Name);
+		return (rule, by);
+	}
+
+	/// <summary>
+	/// The event that keeps this panel off the game right now (its name), or null. "In the App Only" panels aren't blocked:
+	/// they move into the app (<see cref="PanelPlaces.Effective"/>) - except ones that can only be drawn over the game.
 	/// </summary>
 	public string? PanelBlockedBy(string id)
 	{
-		if (EventInForce is not { } ev) return null;
-		var hidden = EventPanels.Hidden(ev.HiddenPanels, ev.Mode);
-		string owner = id is "position" or "notes" or "turn" ? "routebar" : id;
-		if (hidden.Contains(owner) || (owner == "rallycards" && !ev.RallyCards)) return ev.EventName;
+		var (rule, by) = PanelRule(id);
+		if (rule == EventPanels.None) return by;
+		if (rule == EventPanels.AppOnly && PanelPlaces.GameOnly(id)) return by;
 		return null;
 	}
 

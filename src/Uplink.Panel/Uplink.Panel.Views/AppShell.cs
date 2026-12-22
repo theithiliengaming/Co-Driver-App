@@ -113,9 +113,9 @@ public sealed class AppShell : UserControl
 		};
 		Background = PageBack;
 
-		Grid root = new Grid { RowDefinitions = new RowDefinitions("56,*,30"), ColumnDefinitions = new ColumnDefinitions("78,*") };
+		Grid root = new Grid { RowDefinitions = new RowDefinitions("56,*,30"), ColumnDefinitions = new ColumnDefinitions("78,*,Auto") };
 		Control title = TitleBar();
-		Grid.SetColumnSpan(title, 2);
+		Grid.SetColumnSpan(title, 3);
 		root.Children.Add(title);
 
 		Grid railGrid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(5.0, 8.0) };
@@ -131,13 +131,20 @@ public sealed class AppShell : UserControl
 		Grid.SetColumn(_host, 1);
 		root.Children.Add(_host);
 
+		// v1.4.5: panels the racer put "In the App" live here, beside every page.
+		if (PanelRouter.Sheet.Parent is Avalonia.Controls.Panel oldParent) oldParent.Children.Remove(PanelRouter.Sheet);
+		Grid.SetRow(PanelRouter.Sheet, 1);
+		Grid.SetRowSpan(PanelRouter.Sheet, 2);
+		Grid.SetColumn(PanelRouter.Sheet, 2);
+		root.Children.Add(PanelRouter.Sheet);
+
 		Control status = StatusBar();
 		Grid.SetRow(status, 2);
 		Grid.SetColumn(status, 1);
 		root.Children.Add(status);
 
 		Grid.SetRowSpan(_sheet, 3);
-		Grid.SetColumnSpan(_sheet, 2);
+		Grid.SetColumnSpan(_sheet, 3);
 		root.Children.Add(_sheet);
 		Content = root;
 
