@@ -23,6 +23,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Panel ⚙ only where you point:** after you Alt+Tab out of the game, a panel's settings gear shows only while the cursor is over that panel.
 - **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
 
+### Look (the UI pass)
+- **Two button sizes:** every standard button, dropdown and text box is **24 px** tall with 12 px text, so a row of them lines up. Main actions (Mark Here, New Route, Race this mode, Download, Update Screen) are **52 px** - two small buttons stacked with a 4 px gap.
+- **Corners:** 6 px on everything you click or read in (buttons, dropdowns, boxes, cards, map frames, dialogs); 4 px on small parts inside a card (swatches, tags, chips). Only switches are round. The Config. Overlay pill, the round panel ⚙ and the round Rally Card colour swatches are now rounded squares.
+- **Spacing and text on one scale:** gaps and insets snap to 2 · 4 · 6 · 8 · 12 · 16 · 24 and text to 9.5 · 11 · 12 · 13 · 15.5 · 17 (and the display sizes), across the app's pages and windows. The panels on the game keep their own in-game look.
+
 ### Routes ▸ My Routes
 - **New Route and Mark Here** sit inside the editor, on the title's row (they no longer hang past its edge).
 - **The Route List widens:** drag its right edge (from its narrowest, 260 px). The editor and the map make room, and the width is remembered.

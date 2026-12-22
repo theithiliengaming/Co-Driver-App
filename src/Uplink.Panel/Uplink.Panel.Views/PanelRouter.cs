@@ -153,7 +153,7 @@ public static class PanelRouter
 /// </summary>
 public sealed class InAppSheet : Border
 {
-	private readonly StackPanel _list = new StackPanel { Spacing = 10 };
+	private readonly StackPanel _list = new StackPanel { Spacing = 12 };
 	private readonly Dictionary<string, (Border Card, Border Slot, TextBlock Note)> _cards = new(StringComparer.Ordinal);
 	private readonly ScrollViewer _scroll;
 	private readonly TextBlock _title = new TextBlock { Text = "In-App Panels", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -166,7 +166,7 @@ public sealed class InAppSheet : Border
 		Background = UiTheme.Brush(0xFF071012u);
 		BorderBrush = UiTheme.Brush(0xFF1B525Cu);
 		BorderThickness = new Thickness(1, 0, 0, 0);
-		Button fold = new Button { Content = "»", Padding = new Thickness(8, 1), FontSize = 13 };
+		Button fold = new Button { Content = "»", Padding = new Thickness(8, 2), FontSize = 13 };
 		ToolTip.SetTip(fold, "Fold the sheet away (the panels keep running)");
 		fold.Click += (object? _, RoutedEventArgs _) =>
 		{
@@ -176,12 +176,12 @@ public sealed class InAppSheet : Border
 			_title.IsVisible = !_folded;
 			_scroll!.IsVisible = !_folded;
 		};
-		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(6, 8, 10, 6) };
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(6, 8, 12, 6) };
 		head.Children.Add(fold);
 		_title.Margin = new Thickness(8, 0, 0, 0);
 		Grid.SetColumn(_title, 1);
 		head.Children.Add(_title);
-		_scroll = new ScrollViewer { Content = new Border { Padding = new Thickness(10, 0, 10, 12), Child = _list }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+		_scroll = new ScrollViewer { Content = new Border { Padding = new Thickness(12, 0, 12, 12), Child = _list }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 		DockPanel dock = new DockPanel();
 		DockPanel.SetDock(head, Dock.Top);
 		dock.Children.Add(head);
@@ -264,9 +264,9 @@ public sealed class PopOutWindow : Window
 		if (AppShell.Brand("interstellar-mark") is { } icon) Icon = new WindowIcon(icon);
 		CheckBox top = new CheckBox { Content = "Keep on Top", IsChecked = false };
 		top.IsCheckedChanged += (object? _, RoutedEventArgs _) => Topmost = top.IsChecked == true;
-		Button app = new Button { Content = "In the App", Padding = new Thickness(8, 1), FontSize = 11 };
+		Button app = new Button { Content = "In the App", Padding = new Thickness(8, 2), FontSize = 11 };
 		app.Click += (object? _, RoutedEventArgs _) => PanelPlaces.Set(id, PanelPlaces.App);
-		Button game = new Button { Content = "On the Game", Padding = new Thickness(8, 1), FontSize = 11 };
+		Button game = new Button { Content = "On the Game", Padding = new Thickness(8, 2), FontSize = 11 };
 		game.Click += (object? _, RoutedEventArgs _) => PanelPlaces.Set(id, PanelPlaces.Game);
 		StackPanel bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 6), Children = { top, app, game } };
 		_box = new Viewbox { Stretch = Stretch.Uniform, Child = content, Margin = new Thickness(8) };

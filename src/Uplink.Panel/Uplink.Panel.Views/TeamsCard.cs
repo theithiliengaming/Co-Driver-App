@@ -25,7 +25,7 @@ public sealed class TeamsCard : UserControl
 	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
 
 	private readonly IEventDeskSource _desk;
-	private readonly StackPanel _teams = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _teams = new StackPanel { Spacing = 12.0 };
 	private readonly TextBlock _status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 	private string _shape = "";
 
@@ -42,7 +42,7 @@ public sealed class TeamsCard : UserControl
 		Border card = RouteBarLook.Panel();
 		card.Child = new StackPanel
 		{
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children =
 			{
 				new TextBlock { Text = "Teams", Classes = { "section" } },
@@ -74,19 +74,19 @@ public sealed class TeamsCard : UserControl
 	private Control TeamRow(RacingTeamInfo t)
 	{
 		StackPanel box = new StackPanel { Spacing = 6.0 };
-		StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0 };
-		head.Children.Add(new TextBlock { Text = t.Name, FontSize = 16.0, FontWeight = FontWeight.Bold });
-		if (t.IAmCaptain) head.Children.Add(new Border { Background = UiTheme.Brush(0x3CFF914Du), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 1.0), Child = new TextBlock { Text = "Captain", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = Orange }, VerticalAlignment = VerticalAlignment.Center });
+		StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0 };
+		head.Children.Add(new TextBlock { Text = t.Name, FontSize = 15.5, FontWeight = FontWeight.Bold });
+		if (t.IAmCaptain) head.Children.Add(new Border { Background = UiTheme.Brush(0x3CFF914Du), CornerRadius = new CornerRadius(4.0), Padding = new Thickness(6.0, 2.0), Child = new TextBlock { Text = "Captain", FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = Orange }, VerticalAlignment = VerticalAlignment.Center });
 		box.Children.Add(head);
 		WrapPanel members = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (RacingTeamMember m in t.Members)
 		{
-			StackPanel chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5.0, Margin = new Thickness(0.0, 0.0, 14.0, 4.0) };
+			StackPanel chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) };
 			chip.Children.Add(new Ellipse { Width = 8.0, Height = 8.0, Fill = m.Online ? Good : Muted, VerticalAlignment = VerticalAlignment.Center });
 			chip.Children.Add(new TextBlock { Text = (m.Captain ? "★ " : "") + m.Name, VerticalAlignment = VerticalAlignment.Center });
 			if (t.IAmCaptain && !m.Captain)
 			{
-				Button remove = new Button { Content = "✕", Padding = new Thickness(5.0, 0.0), FontSize = 11.0 };
+				Button remove = new Button { Content = "✕", Padding = new Thickness(6.0, 0.0), FontSize = 11.0 };
 				ToolTip.SetTip(remove, "Remove " + m.Name + " from the team");
 				remove.Click += async (object? _, RoutedEventArgs _) => await Act(new EventRequest { Action = EventRequest.TeamRemove, TeamId = t.Id, Uuid = m.Uuid });
 				chip.Children.Add(remove);
@@ -128,7 +128,7 @@ public sealed class TeamsCard : UserControl
 		leave.Click += async (object? _, RoutedEventArgs _) => await Act(new EventRequest { Action = EventRequest.TeamLeave, TeamId = t.Id });
 		actions.Children.Add(Spaced(leave));
 		box.Children.Add(actions);
-		return new Border { Padding = new Thickness(10.0, 8.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0x2803B4C9u), Child = box };
+		return new Border { Padding = new Thickness(12.0, 8.0), CornerRadius = new CornerRadius(6.0), Background = UiTheme.Brush(0x2803B4C9u), Child = box };
 	}
 
 	private async Task Act(EventRequest request)

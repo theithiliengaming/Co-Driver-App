@@ -29,7 +29,7 @@ public static class RouteOverlayPanel
 		source.Items.Add(new ComboBoxItem { Content = "My Routes - pick a route", Tag = NavSources.MyRoutes });
 		ToolTip.SetTip(source, "Route Map: the Route Map's layer ticked NAV is your route, and its other shown layers are reference marks. My Routes: one route you pick.");
 		ComboBox pick = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 420.0, MaxDropDownHeight = 420, PlaceholderText = "pick a route" };
-		TextBlock now = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+		TextBlock now = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 		TextBlock said = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 		Button openMap = new Button { Content = "Open the Route Map" };
 		openMap.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("maps", "routemap");

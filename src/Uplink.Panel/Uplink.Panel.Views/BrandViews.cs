@@ -38,7 +38,7 @@ public static class DiscordInvite
 		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0 };
 		if (Picture("interstellar-rounded", size) is { } i) row.Children.Add(i);
 		if (Picture("discord-white", size * 0.9) is { } d) { d.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(d); }
-		return new Border { Background = Slate, CornerRadius = new CornerRadius(10.0), Padding = new Thickness(8.0, 6.0), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
+		return new Border { Background = Slate, CornerRadius = new CornerRadius(6.0), Padding = new Thickness(8.0, 6.0), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
 	}
 
 	/// <summary>Logos above an "Interstellar Discord" button, with a note beside the button.</summary>
@@ -90,7 +90,7 @@ public static class DiscordInvite
 		{
 			Content = new TextBlock { Text = "Accept Invite!", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Brushes.White },
 			Padding = new Thickness(36.0, 10.0),
-			CornerRadius = new CornerRadius(14.0),
+			CornerRadius = new CornerRadius(6.0),
 			HorizontalAlignment = HorizontalAlignment.Center,
 			BorderThickness = new Thickness(0.0),
 			Background = new LinearGradientBrush
@@ -105,7 +105,7 @@ public static class DiscordInvite
 		right.Children.Add(accept);
 		Grid.SetColumn(right, 1);
 		g.Children.Add(right);
-		return new Border { Background = Slate, CornerRadius = new CornerRadius(12.0), Child = g };
+		return new Border { Background = Slate, CornerRadius = new CornerRadius(6.0), Child = g };
 	}
 }
 

@@ -75,9 +75,20 @@ public static class RouteBarLook
 		foreach (var type in new[] { typeof(Button), typeof(ToggleButton), typeof(TextBox), typeof(ComboBox), typeof(NumericUpDown), typeof(AutoCompleteBox), typeof(CalendarDatePicker), typeof(TimePicker) })
 		{
 			Add(styles, Sel.OfType(type), (TemplatedControl.CornerRadiusProperty, radius));
-			// Body size: below page titles, tabs and section headings (see TypeScale).
-			Add(styles, Sel.OfType(type), (TemplatedControl.FontSizeProperty, Uplink.Panel.Views.TypeScale.Body));
+			// v1.5 (owner's 24 / 52 standard): every button, dropdown and text box is the small height, 24 px, with 12 px text,
+			// so a row of them lines up. Big main actions are Ui.Large (52 = two small stacked with a 4 px gap).
+			Add(styles, Sel.OfType(type), (TemplatedControl.FontSizeProperty, Ui.TextControl));
+			Add(styles, Sel.OfType(type), (Layoutable.MinHeightProperty, Ui.Small));
 		}
+		foreach (var type in new[] { typeof(Button), typeof(ToggleButton) })
+		{
+			Add(styles, Sel.OfType(type), (TemplatedControl.PaddingProperty, Ui.SmallPadding));
+			Add(styles, Sel.OfType(type), (ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+		}
+		Add(styles, Sel.OfType(typeof(TextBox)), (TemplatedControl.PaddingProperty, new Thickness(8.0, 2.0)));
+		Add(styles, Sel.OfType(typeof(TextBox)), (TemplatedControl.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+		Add(styles, Sel.OfType(typeof(ComboBox)), (TemplatedControl.PaddingProperty, new Thickness(8.0, 2.0, 4.0, 2.0)));
+		Add(styles, Sel.OfType(typeof(ComboBox)), (TemplatedControl.VerticalContentAlignmentProperty, VerticalAlignment.Center));
 
 		Add(styles, Sel.OfType(typeof(TextBlock)).Class("label"), (TextBlock.ForegroundProperty, UiTheme.Brush(LabelArgb)));
 

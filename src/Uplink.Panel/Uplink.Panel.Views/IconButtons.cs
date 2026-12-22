@@ -35,7 +35,7 @@ public static class IconButtons
 	{
 		Grid glyph = new Grid { Width = 20, Height = 20 };
 		glyph.Children.Add(new Ellipse { Width = 18, Height = 18, Stroke = Teal, StrokeThickness = 1.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-		glyph.Children.Add(new TextBlock { Text = "i", FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Teal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1) });
+		glyph.Children.Add(new TextBlock { Text = "i", FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = Teal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 2) });
 		Border b = Round(glyph, "About " + title);
 		Flyout flyout = new Flyout
 		{
@@ -48,8 +48,8 @@ public static class IconButtons
 					Spacing = 6,
 					Children =
 					{
-						new TextBlock { Text = title, FontWeight = FontWeight.Bold, FontSize = 14 },
-						new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Foreground = UiTheme.Brush(0xFFE6E4DEu) }
+						new TextBlock { Text = title, FontWeight = FontWeight.Bold, FontSize = 13.0 },
+						new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = UiTheme.Brush(0xFFE6E4DEu) }
 					}
 				}
 			}

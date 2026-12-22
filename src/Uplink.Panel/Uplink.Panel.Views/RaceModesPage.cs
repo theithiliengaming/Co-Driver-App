@@ -57,7 +57,7 @@ public static class RaceModesPage
 	{
 		Grid g = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
 		Control head = Header(shell, PanelMode.Remote);
-		head.Margin = new Thickness(12.0, 10.0, 12.0, 4.0);
+		head.Margin = new Thickness(12.0, 12.0, 12.0, 4.0);
 		g.Children.Add(head);
 		Control events = new EventDeskView(desk, racerOnly: true);
 		Grid.SetRow(events, 1);
@@ -67,7 +67,7 @@ public static class RaceModesPage
 
 	private static Control Scroll(params Control[] items)
 	{
-		StackPanel s = new StackPanel { Spacing = 12.0, Margin = new Thickness(12.0, 10.0, 12.0, 16.0), MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
+		StackPanel s = new StackPanel { Spacing = 12.0, Margin = new Thickness(12.0, 12.0, 12.0, 16.0), MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
 		foreach (Control c in items) s.Children.Add(c);
 		return new ScrollViewer { Content = s, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 	}
@@ -78,11 +78,11 @@ public static class RaceModesPage
 	{
 		Border card = RouteBarLook.Panel(Orange);
 		TextBlock title = new TextBlock { Text = PanelModes.Name(mode).ToUpperInvariant(), Classes = { "section" } };
-		TextBlock about = new TextBlock { Text = PanelModes.Description(mode), TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.5 };
+		TextBlock about = new TextBlock { Text = PanelModes.Description(mode), TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 };
 		TextBlock state = new TextBlock { FontSize = 12.0, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
 		TextBlock refusal = new TextBlock { FontSize = 12.0, Foreground = Orange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
-		Button useIt = new Button { Content = "Race this mode", Padding = new Thickness(16.0, 8.0) };
+		Button useIt = Ui.Big(new Button { Content = "Race this mode" });
 		useIt.Classes.Add("accent");
 		useIt.Click += (object? _, RoutedEventArgs _) =>
 		{
@@ -94,9 +94,9 @@ public static class RaceModesPage
 			shell.Settings.SelectedMode = choice;
 		};
 
-		TextBlock bigText = new TextBlock { FontSize = 16.0, FontWeight = FontWeight.Bold };
+		TextBlock bigText = new TextBlock { FontSize = 15.5, FontWeight = FontWeight.Bold };
 		TextBlock bigDetail = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
-		Button big = new Button { MinWidth = 220.0, Padding = new Thickness(16.0, 8.0), HorizontalContentAlignment = HorizontalAlignment.Left, Content = new StackPanel { Spacing = 3.0, Children = { bigText, bigDetail } } };
+		Button big = new Button { MinWidth = 220.0, Padding = new Thickness(16.0, 8.0), HorizontalContentAlignment = HorizontalAlignment.Left, Content = new StackPanel { Spacing = 4.0, Children = { bigText, bigDetail } } };
 		big.Click += (object? _, RoutedEventArgs _) => shell.PressBigButtonCommand.Execute(null);
 
 		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -135,7 +135,7 @@ public static class RaceModesPage
 	private static Control MapAndRoute(ShellViewModel shell, bool finish)
 	{
 		Border card = RouteBarLook.Panel();
-		StackPanel s = new StackPanel { Spacing = 10.0 };
+		StackPanel s = new StackPanel { Spacing = 12.0 };
 		s.Children.Add(new TextBlock { Text = "Track & Route", Classes = { "section" } });
 
 		ComboBox map = new ComboBox { MinWidth = 300.0, PlaceholderText = "choose a track", DataContext = shell.Settings };
@@ -193,7 +193,7 @@ public static class RaceModesPage
 		control.VerticalAlignment = VerticalAlignment.Center;
 		Grid.SetColumn(control, 1);
 		g.Children.Add(control);
-		TextBlock n = new TextBlock { Text = note, Foreground = Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12.0, 0.0, 0.0, 0.0) };
+		TextBlock n = new TextBlock { Text = note, Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12.0, 0.0, 0.0, 0.0) };
 		Grid.SetColumn(n, 2);
 		g.Children.Add(n);
 		return g;

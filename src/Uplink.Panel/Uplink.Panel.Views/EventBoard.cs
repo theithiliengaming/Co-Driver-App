@@ -66,7 +66,7 @@ public sealed partial class EventDeskView
 	/// <summary>On a team's linked event: the team, its seats, who is driving, and "I'm driving" for members whose role may drive.</summary>
 	private Control TeamBlock(LinkedEvent l)
 	{
-		StackPanel box = new StackPanel { Spacing = 3.0, Margin = new Thickness(0.0, 4.0, 0.0, 4.0) };
+		StackPanel box = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 4.0, 0.0, 4.0) };
 		box.Children.Add(new TextBlock { Text = $"TEAM {l.TeamName}" + (l.Class != null ? $" · class {l.Class}" : "") + (l.MyRole != null ? $" · you: {l.MyRole}" : ""), FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		foreach (TeamSeat s in l.Seats)
 			box.Children.Add(new TextBlock { Text = (s.Uuid == l.DriverUuid ? "▶ " : "   ") + $"{s.Name} · {s.Role}" + (s.Uuid == l.DriverUuid ? " - driving" : ""), FontSize = 12.0, Foreground = s.Uuid == l.DriverUuid ? Good : Dim });
@@ -205,8 +205,8 @@ public sealed partial class EventDeskView
 	{
 		// Wraps on a narrow window instead of running off its edge.
 		WrapPanel head = new WrapPanel { Orientation = Orientation.Horizontal };
-		head.Children.Add(new TextBlock { Text = "Events", FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
-		ComboBox pick = new ComboBox { Width = 300.0, Margin = new Thickness(0.0, 0.0, 10.0, 4.0), VerticalAlignment = VerticalAlignment.Center, PlaceholderText = "Select from my events" };
+		head.Children.Add(new TextBlock { Text = "Events", FontSize = 17.0, FontWeight = FontWeight.Bold, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 16.0, 4.0) });
+		ComboBox pick = new ComboBox { Width = 300.0, Margin = new Thickness(0.0, 0.0, 12.0, 4.0), VerticalAlignment = VerticalAlignment.Center, PlaceholderText = "Select from my events" };
 		foreach (DeskEvent e in desk.Events)
 		{
 			pick.Items.Add(new ComboBoxItem { Content = $"{e.Name}  ·  {PhaseText(e)}  ·  {e.LinkedCount}/{e.Entrants.Count} linked" + (e.Mine ? "" : "  ·  " + e.Coordinator), Tag = e.Id });
@@ -250,7 +250,7 @@ public sealed partial class EventDeskView
 		if (e == null || _source.Desk is not { IsCoordinator: true }) return;
 		bool marshal = e.Role == DeskRoles.Marshal;
 		Border card = Card();
-		card.Padding = new Thickness(16.0, 10.0, 16.0, 12.0);
+		card.Padding = new Thickness(16.0, 12.0, 16.0, 12.0);
 		StackPanel box = new StackPanel { Spacing = 8.0 };
 
 		WrapPanel groups = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -291,8 +291,8 @@ public sealed partial class EventDeskView
 	private static Control Captioned(Button b, string caption)
 	{
 		b.HorizontalContentAlignment = HorizontalAlignment.Center;
-		b.FontSize = 12.5;
-		b.Padding = new Thickness(10.0, 4.0);
+		b.FontSize = 12.0;
+		b.Padding = new Thickness(12.0, 2.0);
 		b.MinWidth = 80.0;
 		b.Margin = new Thickness(0.0, 0.0, 6.0, 4.0);
 		if (ToolTip.GetTip(b) is string tip && tip.Length > 0) caption = tip + " - " + caption;
@@ -424,7 +424,7 @@ public sealed partial class EventDeskView
 		{
 			if ((sort.SelectedItem as ComboBoxItem)?.Tag is string id) { _sort = id; DrawTable(); }
 		};
-		sort.FontSize = 12.5;
+		sort.FontSize = 12.0;
 		ToolTip.SetTip(sort, "Keep racing on top, by start order, only active, only finished");
 		return sort;
 	}
@@ -432,7 +432,7 @@ public sealed partial class EventDeskView
 	private Control KeyBox(DeskEvent e, bool marshal)
 	{
 		WrapPanel row = ButtonRow();
-		row.Children.Add(new SelectableTextBlock { Text = e.Key, FontSize = 15.0, FontWeight = FontWeight.Bold, Foreground = Accent, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center });
+		row.Children.Add(new SelectableTextBlock { Text = e.Key, FontSize = 15.5, FontWeight = FontWeight.Bold, Foreground = Accent, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center });
 		Button copy = new Button { Content = "Copy" };
 		copy.Click += async (object? _, RoutedEventArgs _) =>
 		{
@@ -460,7 +460,7 @@ public sealed partial class EventDeskView
 		foreach (Control c in row.Children)
 		{
 			c.Margin = new Thickness(0.0, 0.0, 6.0, 4.0);
-			if (c is Button b) { b.FontSize = 12.5; b.Padding = new Thickness(10.0, 4.0); }
+			if (c is Button b) { b.FontSize = 12.0; b.Padding = new Thickness(12.0, 2.0); }
 		}
 		return row;
 	}
@@ -496,7 +496,7 @@ public sealed partial class EventDeskView
 	{
 		big.Foreground = colour;
 		if (big.Parent is Avalonia.Controls.Panel old) old.Children.Remove(big);
-		return new StackPanel { Margin = new Thickness(40.0, 0.0, 0.0, 0.0), Spacing = -4.0, Children = { big, new TextBlock { Text = caption, FontSize = 10.5, Foreground = Dim } } };
+		return new StackPanel { Margin = new Thickness(40.0, 0.0, 0.0, 0.0), Spacing = -4.0, Children = { big, new TextBlock { Text = caption, FontSize = 11.0, Foreground = Dim } } };
 	}
 
 	private static string Since(TimeSpan t) => $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}";
@@ -519,7 +519,7 @@ public sealed partial class EventDeskView
 		heads.Add("CHECKPOINTS");
 		heads.Add("VERIFY");
 		for (int i = 0; i < heads.Count; i++)
-			Place(g, new TextBlock { Text = heads[i].ToUpperInvariant(), FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = White, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis }, i);
+			Place(g, new TextBlock { Text = heads[i].ToUpperInvariant(), FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = White, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis }, i);
 		ToolTip.SetTip(g, "Timed by: Co-Driver (the driver links), or voice calls (disconnected: no app). Penalties: each press adds or takes off one of that penalty type. Checkpoints: auto logged for connected drivers; for disconnected drivers click each box as they call it in voice.");
 		return g;
 	}
@@ -564,11 +564,11 @@ public sealed partial class EventDeskView
 			IBrush rowInk = out_ ? Red : x.State == "Finished" ? Good : x.State == "Racing" ? Teal : White;
 			Place(g, Cell(x.Order.ToString(CultureInfo.InvariantCulture) + (e.Format == EventFormats.Heats ? " · H" + x.Heat.ToString(CultureInfo.InvariantCulture) : ""), White, bold: true, size: e.Format == EventFormats.Heats ? 12.0 : 15.0), 0);
 
-			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7.0, VerticalAlignment = VerticalAlignment.Center };
+			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, VerticalAlignment = VerticalAlignment.Center };
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Disconnected ? Accent : x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(dot, x.Disconnected ? "disconnected: no Co-Driver - timed from their voice calls" : x.Online ? "linked, online" : x.Linked ? "linked, Co-Driver not connected" : "not linked yet");
 			who.Children.Add(dot);
-			TextBlock nameText = new TextBlock { Text = x.Name, FontSize = 15.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 };
+			TextBlock nameText = new TextBlock { Text = x.Name, FontSize = 15.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 };
 			if (x.DeckName != null) ToolTip.SetTip(nameText, "Rally Cards deck: " + x.DeckName);
 			StackPanel nameStack = new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center, Children = { nameText } };
 			if (x.Team)
@@ -578,7 +578,7 @@ public sealed partial class EventDeskView
 				{
 					bool driving = seat.Name == x.DriverName;
 					bool mayDrive = e.TeamRules?.MayDrive(seat.Role) == true;
-					TextBlock line = new TextBlock { Text = (driving ? "▶ " : "· ") + seat.Name + " · " + seat.Role, FontSize = 10.0, Foreground = driving ? Teal : Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170.0 };
+					TextBlock line = new TextBlock { Text = (driving ? "▶ " : "· ") + seat.Name + " · " + seat.Role, FontSize = 9.5, Foreground = driving ? Teal : Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170.0 };
 					if (!driving && mayDrive && e.Phase is not EventPhases.Finished)
 					{
 						// Race control can change who is driving: click a member whose role may drive.
@@ -592,20 +592,20 @@ public sealed partial class EventDeskView
 					}
 					nameStack.Children.Add(line);
 				}
-				if (x.Class != null) nameStack.Children.Add(new TextBlock { Text = "class " + x.Class, FontSize = 10.0, Foreground = Dim });
+				if (x.Class != null) nameStack.Children.Add(new TextBlock { Text = "class " + x.Class, FontSize = 9.5, Foreground = Dim });
 				if (e.Phase is EventPhases.Setup or EventPhases.ReadyCheck && x.TeamMembers.Count > 0 && e.TeamRules != null)
 				{
 					// Race control changes who is in the team and their roles (before the team starts).
-					TextBlock edit = new TextBlock { Text = "✎ Edit team…", FontSize = 10.0, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+					TextBlock edit = new TextBlock { Text = "✎ Edit team…", FontSize = 9.5, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
 					edit.PointerPressed += (object? _, Avalonia.Input.PointerPressedEventArgs _) => EditTeam(e, x);
 					nameStack.Children.Add(edit);
 				}
 			}
-			if (x.DeckName != null) nameStack.Children.Add(new TextBlock { Text = "▦ " + x.DeckName, FontSize = 10.0, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
+			if (x.DeckName != null) nameStack.Children.Add(new TextBlock { Text = "▦ " + x.DeckName, FontSize = 9.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 });
 			if (x.VideoUrl is { } video)
 			{
 				// The driver sent a video of their run: click to open it.
-				TextBlock vid = new TextBlock { Text = "▶ video" + (x.VideoUtc is { } vt ? " · " + vt.ToLocalTime().ToString("MMM d HH:mm", CultureInfo.InvariantCulture) : ""), FontSize = 10.0, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+				TextBlock vid = new TextBlock { Text = "▶ video" + (x.VideoUtc is { } vt ? " · " + vt.ToLocalTime().ToString("MMM d HH:mm", CultureInfo.InvariantCulture) : ""), FontSize = 9.5, Foreground = Teal, TextDecorations = TextDecorations.Underline, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
 				ToolTip.SetTip(vid, video);
 				vid.PointerPressed += (object? _, Avalonia.Input.PointerPressedEventArgs _) =>
 				{
@@ -628,7 +628,7 @@ public sealed partial class EventDeskView
 			if (timed && x.Report != null && x.ReportUtc is { } reported && (x.Report != RacerStatuses.Racing || now - reported < TimeSpan.FromMinutes(2)))
 			{
 				TimeSpan ago = now - reported;
-				TextBlock line = new TextBlock { Text = $"{RacerStatuses.Board(x.Report)} · {Clock(ago < TimeSpan.Zero ? TimeSpan.Zero : ago)} ago", FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = x.Report == RacerStatuses.Racing ? Teal : Warn, Margin = new Thickness(2.0, 2.0, 0.0, 3.0) };
+				TextBlock line = new TextBlock { Text = $"{RacerStatuses.Board(x.Report)} · {Clock(ago < TimeSpan.Zero ? TimeSpan.Zero : ago)} ago", FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = x.Report == RacerStatuses.Racing ? Teal : Warn, Margin = new Thickness(2.0, 2.0, 0.0, 4.0) };
 				ToolTip.SetTip(line, "The driver's own status report (see the Log tab for the time and place).");
 				pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, line } };
 			}
@@ -700,7 +700,7 @@ public sealed partial class EventDeskView
 		BorderThickness = new Thickness(1.5),
 		Background = filled || flash ? (flash ? Red : RedFill) : Brushes.Transparent,
 		CornerRadius = new CornerRadius(6.0),
-		Padding = new Thickness(9.0, 3.0),
+		Padding = new Thickness(8.0, 4.0),
 		HorizontalAlignment = HorizontalAlignment.Left,
 		VerticalAlignment = VerticalAlignment.Center,
 		Child = new TextBlock { Text = text, FontSize = 12.0, Foreground = filled || flash ? White : colour }
@@ -750,12 +750,12 @@ public sealed partial class EventDeskView
 		StackPanel line = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
-			Spacing = 5.0,
-			Margin = new Thickness(2.0, 3.0, 0.0, 3.0),
+			Spacing = 6.0,
+			Margin = new Thickness(2.0, 4.0, 0.0, 4.0),
 			Children =
 			{
 				new Ellipse { Width = 10.0, Height = 10.0, Fill = ink, Opacity = flash ? 0.4 : 1.0, VerticalAlignment = VerticalAlignment.Center },
-				new TextBlock { Text = text, FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center }
+				new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center }
 			}
 		};
 		ToolTip.SetTip(line, (x.LightSource == "feed" ? "Feed check (race control looks at their VDO.Ninja feed). " : "DisplayInfo check (Co-Driver looks at the game window only). ") + " Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Co-Driver not connected, not checking, or the game window can't be seen.\n"
@@ -812,12 +812,12 @@ public sealed partial class EventDeskView
 		int at = x.Marked.IndexOf(station);
 		if (at >= 0)
 		{
-			Button undo = new Button { Content = "✓ undo", FontSize = 11.0, Padding = new Thickness(6.0, 1.0), Foreground = Good, VerticalAlignment = VerticalAlignment.Center };
+			Button undo = new Button { Content = "✓ undo", FontSize = 11.0, Padding = new Thickness(6.0, 2.0), Foreground = Good, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(undo, $"Marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}. Click to take the mark back.");
 			undo.Click += async (object? _, RoutedEventArgs _) => await Confirm($"Take back {x.Name}'s mark at {e.Stations[station]}?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = station, On = false });
 			return undo;
 		}
-		Button mark = new Button { Content = "MARK", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(10.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
+		Button mark = new Button { Content = "MARK", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(12.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
 		mark.Classes.Add("accent");
 		ToolTip.SetTip(mark, $"{x.Name} passes {e.Stations[station]} now");
 		mark.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = station });
@@ -854,7 +854,7 @@ public sealed partial class EventDeskView
 		if (!byHand && e.FinishBy == EventClock.EndStaff && x.State == "Racing" && e.Phase == EventPhases.Started)
 		{
 			// Runs ended by race control: a Finish button on the driver's line.
-			Button fin = new Button { Content = "FINISH", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(10.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
+			Button fin = new Button { Content = "FINISH", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(12.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
 			fin.Classes.Add("accent");
 			ToolTip.SetTip(fin, $"End {x.Name}'s run now: their time stops at this moment (checkpoints are still logged by their Co-Driver).");
 			fin.Click += async (object? _, RoutedEventArgs _) => await Confirm($"End {x.Name}'s run now?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = Math.Max(0, e.Stations.Count - 1) });
@@ -864,7 +864,7 @@ public sealed partial class EventDeskView
 		{
 			string text = x.Linked ? "AUTO LOGGED - CONNECTED" : "AUTO LOGGED - NOT LINKED YET";
 			if (!raced || !x.Linked) return Cell(text, Dim, size: 10.0);
-			Button review = new Button { Content = new TextBlock { Text = text + "  ✎", FontSize = 10.0, Foreground = Dim }, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0), Padding = new Thickness(0.0), VerticalAlignment = VerticalAlignment.Center };
+			Button review = new Button { Content = new TextBlock { Text = text + "  ✎", FontSize = 9.5, Foreground = Dim }, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0), Padding = new Thickness(0.0), VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(review, "Logged by their Co-Driver. Click to adjust a time after video review.");
 			review.Click += async (object? _, RoutedEventArgs _) => await AdjustTimes(e, x);
 			return review;
@@ -896,14 +896,14 @@ public sealed partial class EventDeskView
 				Padding = new Thickness(0.0),
 				MinWidth = 0.0,
 				MinHeight = 0.0,
-				CornerRadius = new CornerRadius(5.0),
+				CornerRadius = new CornerRadius(Ui.RadiusInner),
 				BorderThickness = new Thickness(1.5),
 				BorderBrush = marked ? Teal : onCourse ? White : Dim,
 				Background = marked ? Teal : Brushes.Transparent,
 				IsEnabled = onCourse || marked && raced,
 				HorizontalContentAlignment = HorizontalAlignment.Center,
 				VerticalContentAlignment = VerticalAlignment.Center,
-				Content = new TextBlock { Text = finish ? "F" : (i + 1).ToString(CultureInfo.InvariantCulture), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = marked ? Brushes.Black : onCourse ? White : Dim }
+				Content = new TextBlock { Text = finish ? "F" : (i + 1).ToString(CultureInfo.InvariantCulture), FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = marked ? Brushes.Black : onCourse ? White : Dim }
 			};
 			ToolTip.SetTip(box, marked
 				? $"{e.Stations[i]} at {split}, marked by {(at < x.MarkedBy.Count ? x.MarkedBy[at] : "?")}" + (x.Adjusted.Contains(i) ? " (adjusted after video review)" : "") + ". Click to adjust the time or take it back."
@@ -927,8 +927,8 @@ public sealed partial class EventDeskView
 		if (TopLevel.GetTopLevel(this) is not Window owner) return;
 		bool byHand = x.Disconnected || e.Mode == EventModes.Transponder;
 		Window dialog = new Window { Title = "Adjust times · " + x.Name, Width = 600.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-		StackPanel p = new StackPanel { Margin = new Thickness(18.0), Spacing = 8.0 };
-		p.Children.Add(new TextBlock { Text = $"{x.Name} · checkpoint times", FontSize = 16.0, FontWeight = FontWeight.Bold });
+		StackPanel p = new StackPanel { Margin = new Thickness(16.0), Spacing = 8.0 };
+		p.Children.Add(new TextBlock { Text = $"{x.Name} · checkpoint times", FontSize = 15.5, FontWeight = FontWeight.Bold });
 		p.Children.Add(Note("Race clock from their start, as their video shows it (with r_DisplayInfo on, the place can be checked too). Type m:ss.f or h:mm:ss.f, then Save. How close a video must match is the race director's call. Every change is logged with the old and new time and who made it."));
 		TextBox reason = new TextBox { Watermark = "Reason (optional), e.g. video review - dispute 3", MaxLength = 120, Width = 520.0 };
 		p.Children.Add(reason);
@@ -1002,8 +1002,8 @@ public sealed partial class EventDeskView
 	/// <summary>A − n + counter for one penalty type.</summary>
 	private static Control Stepper(int n, PenaltyType type, Func<int, Task> set)
 	{
-		Button minus = new Button { Content = "−", Padding = new Thickness(7.0, 0.0), FontSize = 14.0, IsEnabled = n > 0, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
-		Button plus = new Button { Content = "+", Padding = new Thickness(7.0, 0.0), FontSize = 14.0, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
+		Button minus = new Button { Content = "−", Padding = new Thickness(8.0, 0.0), FontSize = 13.0, IsEnabled = n > 0, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
+		Button plus = new Button { Content = "+", Padding = new Thickness(8.0, 0.0), FontSize = 13.0, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0) };
 		minus.Click += async (object? _, RoutedEventArgs _) => await set(n - 1);
 		plus.Click += async (object? _, RoutedEventArgs _) => await set(n + 1);
 		ToolTip.SetTip(plus, $"Add one {type.Name} ({type.Seconds} s)");
@@ -1013,7 +1013,7 @@ public sealed partial class EventDeskView
 			Orientation = Orientation.Horizontal,
 			Spacing = 2.0,
 			VerticalAlignment = VerticalAlignment.Center,
-			Children = { minus, new TextBlock { Text = n.ToString(CultureInfo.InvariantCulture), FontSize = 15.0, FontWeight = FontWeight.Bold, MinWidth = 18.0, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = n > 0 ? Warn : White }, plus }
+			Children = { minus, new TextBlock { Text = n.ToString(CultureInfo.InvariantCulture), FontSize = 15.5, FontWeight = FontWeight.Bold, MinWidth = 18.0, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = n > 0 ? Warn : White }, plus }
 		};
 	}
 
@@ -1052,7 +1052,7 @@ public sealed partial class EventDeskView
 
 	private static Button PillButton(string text, IBrush colour, bool filled) => new Button
 	{
-		Content = new TextBlock { Text = text, FontSize = 10.5, Foreground = filled ? White : colour },
+		Content = new TextBlock { Text = text, FontSize = 11.0, Foreground = filled ? White : colour },
 		BorderBrush = colour,
 		BorderThickness = new Thickness(1.5),
 		Background = filled ? RedFill : Brushes.Transparent,
@@ -1073,8 +1073,8 @@ public sealed partial class EventDeskView
 			return;
 		}
 		DriverCheck? c = reply.Checks?.FirstOrDefault();
-		StackPanel p = new StackPanel { Margin = new Thickness(18.0), Spacing = 8.0 };
-		p.Children.Add(new TextBlock { Text = $"{x.Name} · {x.State}" + (x.ElapsedMs is { } ms ? " · " + Elapsed(ms) : ""), FontSize = 16.0, FontWeight = FontWeight.Bold });
+		StackPanel p = new StackPanel { Margin = new Thickness(16.0), Spacing = 8.0 };
+		p.Children.Add(new TextBlock { Text = $"{x.Name} · {x.State}" + (x.ElapsedMs is { } ms ? " · " + Elapsed(ms) : ""), FontSize = 15.5, FontWeight = FontWeight.Bold });
 		if (transponder)
 		{
 			// Transponder: the marshals' marks are the record; there is no position track to check.

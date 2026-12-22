@@ -25,7 +25,7 @@ public sealed class SupportPanel : UserControl
 
 	private readonly IEventDeskSource _desk;
 	private readonly StackPanel _mine = new StackPanel { Spacing = 6.0 };
-	private readonly StackPanel _staff = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _staff = new StackPanel { Spacing = 12.0 };
 	private readonly Border _staffCard;
 	private readonly TextBlock _status = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap, Foreground = Muted };
 	private string _shape = "-";
@@ -120,12 +120,12 @@ public sealed class SupportPanel : UserControl
 			};
 			_staff.Children.Add(new StackPanel
 			{
-				Spacing = 3.0,
+				Spacing = 4.0,
 				Children =
 				{
 					new TextBlock { Text = $"{t.RsiHandle} ({t.Name}) · {t.Topic}", FontWeight = FontWeight.SemiBold },
 					new TextBlock { Text = $"{t.CreatedUtc.ToLocalTime():ddd d MMM HH:mm} · request {t.Id}", FontSize = 11.0, Foreground = Muted },
-					new SelectableTextBlock { Text = t.Message, TextWrapping = TextWrapping.Wrap, FontSize = 12.5 },
+					new SelectableTextBlock { Text = t.Message, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 },
 					done
 				}
 			});

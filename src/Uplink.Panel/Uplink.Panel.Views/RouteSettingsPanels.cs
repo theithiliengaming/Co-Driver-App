@@ -442,7 +442,7 @@ public static class RouteSettingsPanels
 	/// </summary>
 	private static Control Rule(CheckBox? toggle, string label, TextBox box, string unit, bool indent = false)
 	{
-		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("48,104,Auto,*"), Margin = new Thickness(0.0, 1.0) };
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("48,104,Auto,*"), Margin = new Thickness(0.0, 2.0) };
 		if (toggle != null)
 		{
 			toggle.Content = null;
@@ -473,7 +473,7 @@ public static class RouteSettingsPanels
 		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control item in items)
 		{
-			item.Margin = new Thickness(0.0, 1.0, 6.0, 1.0);
+			item.Margin = new Thickness(0.0, 2.0, 6.0, 2.0);
 			row.Children.Add(item);
 		}
 		return row;

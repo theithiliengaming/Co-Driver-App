@@ -44,7 +44,7 @@ public static class PanelCards
 			bool first = true;
 			foreach (var (plugin, list) in groups)
 			{
-				StackPanel group = new StackPanel { Spacing = 10, Margin = new Thickness(0, first ? 2 : 14, 0, 14) };
+				StackPanel group = new StackPanel { Spacing = 12, Margin = new Thickness(0, first ? 2 : 14, 0, 14) };
 				group.Children.Add(new TextBlock { Text = Plugins.Title(plugin), FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text });
 				WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
 				foreach (OverlayPanel p in list) row.Children.Add(Card(p));
@@ -79,11 +79,11 @@ public static class PanelCards
 				Height = 122, CornerRadius = new CornerRadius(4), Background = PreviewBack, ClipToBounds = true,
 				Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(6), Child = sample }
 			};
-			TextBlock what = new TextBlock { Text = p.What, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Height = 44 };
+			TextBlock what = new TextBlock { Text = p.What, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Height = 44 };
 			// Where it shows: on the game, in the app's In-App Panels sheet, or in a window of its own (v1.4.3).
 			Button[] places = PanelPlaces.All.Select(place =>
 			{
-				Button b = new Button { Content = PanelPlaces.Short(place), FontSize = 11, Padding = new Thickness(7, 1), MinWidth = 0, Margin = new Thickness(0, 0, 4, 0), Tag = place };
+				Button b = new Button { Content = PanelPlaces.Short(place), FontSize = 11, Padding = new Thickness(8, 2), MinWidth = 0, Margin = new Thickness(0, 0, 4, 0), Tag = place };
 				ToolTip.SetTip(b, PanelPlaces.Label(place) + (place == PanelPlaces.App ? " - the In-App Panels sheet beside every page" : place == PanelPlaces.Window ? " - its own window you can move, size and keep on top" : " - drawn over the game"));
 				b.Click += (object? _, RoutedEventArgs _) => { PanelPlaces.Set(id, place); if (!p.GetShown()) p.SetShown(true); Fill(); };
 				return b;
@@ -93,7 +93,7 @@ public static class PanelCards
 			TextBlock rule = new TextBlock { FontSize = 11, Foreground = Warn, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 			Border card = new Border
 			{
-				Width = 186, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 8, 10, 8),
+				Width = 186, Margin = new Thickness(0, 0, 12, 12), Padding = new Thickness(12, 8, 12, 8),
 				Background = UiTheme.Brush(RouteBarLook.PanelArgb), CornerRadius = new CornerRadius(RouteBarLook.Radius),
 				BorderThickness = new Thickness(RouteBarLook.Edge, 0, 0, 0),
 				Child = new StackPanel { Spacing = 6, Children = { head, preview, what, placeRow, rule } }
@@ -163,7 +163,7 @@ public static class PluginsPage
 	/// <param name="openSettings">⚙: opens a plugin's settings (by plugin id).</param>
 	public static Control Build(Action<string> openSettings)
 	{
-		StackPanel page = new StackPanel { Spacing = 14 };
+		StackPanel page = new StackPanel { Spacing = 16 };
 		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (PluginInfo plugin in Plugins.Ready) row.Children.Add(Card(plugin, openSettings));
 		page.Children.Add(row);
@@ -178,7 +178,7 @@ public static class PluginsPage
 	private static Control Card(PluginInfo plugin, Action<string> openSettings)
 	{
 		Image logo = new Image { Source = AppShell.Brand(plugin.Logo), Width = 56, Height = 56 };
-		Border logoBox = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = logo, VerticalAlignment = VerticalAlignment.Top };
+		Border logoBox = new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = logo, VerticalAlignment = VerticalAlignment.Top };
 		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 27, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, -4, 0, 0) };
 		if (plugin.Lead.Length > 0) name.Inlines!.Add(new Avalonia.Controls.Documents.Run(plugin.Lead) { Foreground = Orange });
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run(plugin.Name[plugin.Lead.Length..]) { Foreground = UiTheme.Text });
@@ -195,7 +195,7 @@ public static class PluginsPage
 		bottom.Children.Add(info);
 		Border card = new Border
 		{
-			Width = 204, Margin = new Thickness(0, 0, 14, 14), Padding = new Thickness(12, 9, 12, 9),
+			Width = 204, Margin = new Thickness(0, 0, 16, 16), Padding = new Thickness(12, 8, 12, 8),
 			Background = UiTheme.Brush(RouteBarLook.PanelArgb), CornerRadius = new CornerRadius(RouteBarLook.Radius),
 			BorderThickness = new Thickness(RouteBarLook.Edge, 0, 0, 0),
 			BorderBrush = toggle.IsChecked == true ? OnEdge : OffEdge,

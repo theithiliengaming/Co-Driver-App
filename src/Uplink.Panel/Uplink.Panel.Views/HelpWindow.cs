@@ -140,7 +140,7 @@ public class HelpWindow : Window
 		TextBlock textBlock9 = textBlock8;
 		Grid.SetColumn(textBlock9, 1);
 		textBlock9.Classes.Add("value");
-		textBlock9.FontSize = 14.0;
+		textBlock9.FontSize = 13.0;
 		textBlock9.FontWeight = FontWeight.Bold;
 		textBlock9.Foreground = UiTheme.Brush(4293321950u);
 		StyledProperty<string?> textProperty = TextBlock.TextProperty;
@@ -172,7 +172,7 @@ public class HelpWindow : Window
 		Grid.SetRow(textBlock15, 1);
 		Grid.SetColumn(textBlock15, 1);
 		textBlock15.Classes.Add("value");
-		textBlock15.FontSize = 14.0;
+		textBlock15.FontSize = 13.0;
 		StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EHelpViewModel_002CUplink_002EPanel_002ECoreVersion_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;

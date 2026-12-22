@@ -46,7 +46,7 @@ public static class PanelSettingsUi
 			Topmost = true,
 			WindowStartupLocation = WindowStartupLocation.CenterScreen,
 			Background = UiTheme.Brush(0xFF0D1B1Eu),
-			Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6, 10), Child = body }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
+			Content = new ScrollViewer { Content = new Border { Padding = new Thickness(6, 12), Child = body }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }
 		};
 		Open[id] = w;
 		w.Closed += (object? _, EventArgs _) => Open.Remove(id);
@@ -74,11 +74,11 @@ public sealed class PanelGearWindow : Window
 		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
 		Border b = new Border
 		{
-			Width = 26, Height = 26, CornerRadius = new CornerRadius(13),
+			Width = 26, Height = 26, CornerRadius = new CornerRadius(6),
 			Background = new SolidColorBrush(Color.FromArgb(225, 10, 22, 24)),
 			BorderBrush = new SolidColorBrush(Color.FromRgb(3, 180, 201)), BorderThickness = new Thickness(1.5),
 			Cursor = new Cursor(StandardCursorType.Hand),
-			Child = new TextBlock { Text = "⚙", Foreground = Brushes.White, FontSize = 15, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }
+			Child = new TextBlock { Text = "⚙", Foreground = Brushes.White, FontSize = 15.5, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }
 		};
 		ToolTip.SetTip(b, name + " settings");
 		b.PointerPressed += (object? _, PointerPressedEventArgs e) => { e.Handled = true; PanelSettingsUi.Show(id, name); };

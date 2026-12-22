@@ -83,7 +83,7 @@ public sealed class RaceControlView : UserControl
 
 	private readonly IEventDeskSource _source;
 	private readonly EventDeskView _desk;
-	private readonly StackPanel _uplink = new StackPanel { Spacing = 3.0 };
+	private readonly StackPanel _uplink = new StackPanel { Spacing = 4.0 };
 	private readonly Ellipse _linkDot = new Ellipse { Width = 10.0, Height = 10.0 };
 	private readonly TextBlock _linkText = new TextBlock { FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center };
 	private readonly StackPanel _storage = new StackPanel { Spacing = 6.0 };
@@ -150,7 +150,7 @@ public sealed class RaceControlView : UserControl
 		KitPanel = new ScrollViewer { Content = new Border { Padding = new Thickness(6.0), Child = _kit } };
 		// The Live Map (v1.5) fills the tab (square, as big as it fits) and has its stream overlay link for OBS above it.
 		StackPanel mapTab = new StackPanel { Spacing = 8.0, Margin = new Thickness(6.0) };
-		Button copyObs = new Button { Content = "Copy", FontSize = 12.0, Padding = new Thickness(10.0, 2.0) };
+		Button copyObs = new Button { Content = "Copy", FontSize = 12.0, Padding = new Thickness(12.0, 2.0) };
 		copyObs.Click += async (object? _, RoutedEventArgs _) =>
 		{
 			if (Clipboard != null && _obsLink.Text is { Length: > 0 } link) { await Clipboard.SetTextAsync(link); copyObs.Content = "Copied"; DispatcherTimer.RunOnce(() => copyObs.Content = "Copy", TimeSpan.FromSeconds(1.5)); }
@@ -165,7 +165,7 @@ public sealed class RaceControlView : UserControl
 		obsRow.Children.Add(_obsLink);
 		obsRow.Children.Add(copyObs);
 		mapTab.Children.Add(obsRow);
-		mapTab.Children.Add(new TextBlock { Text = "Add it in OBS as a Browser source, 460 × 500. It shows the course and the drivers on it, and follows the event's broadcast delay.", Foreground = Dim, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+		mapTab.Children.Add(new TextBlock { Text = "Add it in OBS as a Browser source, 460 × 500. It shows the course and the drivers on it, and follows the event's broadcast delay.", Foreground = Dim, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		mapTab.Children.Add(new Border { Background = UiTheme.Brush(0x1E000000u), CornerRadius = new CornerRadius(RouteBarLook.Radius), Child = _map, HorizontalAlignment = HorizontalAlignment.Left });
 		mapTab.Children.Add(_mapNote);
 		ScrollViewer mapScroll = new ScrollViewer { Content = mapTab };
@@ -254,8 +254,8 @@ public sealed class RaceControlView : UserControl
 
 	private Control LeftColumn()
 	{
-		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0) };
-		if (_kitInRight) p.Children.Add(new TextBlock { Text = "Race Control", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Accent });
+		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0) };
+		if (_kitInRight) p.Children.Add(new TextBlock { Text = "Race Control", FontSize = 17.0, FontWeight = FontWeight.Black, Foreground = Accent });
 		p.Children.Add(Row(_linkDot, _linkText));
 		p.Children.Add(Head("SERVER UPLINK"));
 		Button check = new Button { Content = "Check Server Uplink", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -319,10 +319,10 @@ public sealed class RaceControlView : UserControl
 	private Control RightColumn()
 	{
 		TabControl tabs = _tabs = new TabControl { Margin = new Thickness(6.0) };
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Live map", Content = MapPanel });
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Log", Content = LogPanel });
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Stream kit", Content = KitPanel });
-		tabs.Items.Add(new TabItem { FontSize = 14.0, Header = "Checks & files", Content = ChecksPanel });
+		tabs.Items.Add(new TabItem { FontSize = 13.0, Header = "Live map", Content = MapPanel });
+		tabs.Items.Add(new TabItem { FontSize = 13.0, Header = "Log", Content = LogPanel });
+		tabs.Items.Add(new TabItem { FontSize = 13.0, Header = "Stream kit", Content = KitPanel });
+		tabs.Items.Add(new TabItem { FontSize = 13.0, Header = "Checks & files", Content = ChecksPanel });
 		return tabs;
 	}
 
@@ -424,7 +424,7 @@ public sealed class RaceControlView : UserControl
 			};
 			StackPanel line = new StackPanel { Spacing = 0.0, Margin = new Thickness(0.0, 2.0) };
 			line.Children.Add(Row(new TextBlock { Text = l.Utc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture), FontFamily = Mono, FontSize = 11.0, Foreground = Dim },
-				new TextBlock { Text = l.Kind.ToUpperInvariant(), FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = tone },
+				new TextBlock { Text = l.Kind.ToUpperInvariant(), FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = tone },
 				new TextBlock { Text = l.Driver ?? "", FontWeight = FontWeight.SemiBold, FontSize = 12.0 }));
 			line.Children.Add(new TextBlock { Text = l.Text + (l.By is { } by && by != "server" && by != l.Driver ? $"  · by {by}" : ""), TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Margin = new Thickness(62.0, 0.0, 0.0, 0.0) });
 			_log.Children.Add(line);
@@ -544,7 +544,7 @@ public sealed class RaceControlView : UserControl
 	private Control CheckCard(DriverCheck c)
 	{
 		IBrush tone = c.Verdict == "clean" ? Good : c.Verdict == "check" ? Warn : Dim;
-		StackPanel p = new StackPanel { Spacing = 3.0 };
+		StackPanel p = new StackPanel { Spacing = 4.0 };
 		p.Children.Add(Row(new TextBlock { Text = c.Name, FontWeight = FontWeight.Bold }, new TextBlock { Text = c.Verdict.ToUpperInvariant(), Foreground = tone, FontWeight = FontWeight.Bold }, Note(c.State)));
 		foreach (CheckpointCheck cp in c.Checkpoints)
 		{
@@ -654,7 +654,7 @@ public sealed class RaceControlView : UserControl
 			Canvas.SetLeft(mark, px - 5);
 			Canvas.SetTop(mark, py - 5);
 			_map.Children.Add(mark);
-			TextBlock label = new TextBlock { Text = name, FontSize = 10.0, Foreground = Dim };
+			TextBlock label = new TextBlock { Text = name, FontSize = 9.5, Foreground = Dim };
 			Canvas.SetLeft(label, px + 7);
 			Canvas.SetTop(label, py - 6);
 			_map.Children.Add(label);

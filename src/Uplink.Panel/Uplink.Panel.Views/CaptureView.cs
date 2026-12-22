@@ -117,8 +117,8 @@ public class CaptureView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());
@@ -273,7 +273,7 @@ public class CaptureView : UserControl
 		columnDefinitions2.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		columnDefinitions2.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		grid9.ColumnDefinitions = columnDefinitions2;
-		grid9.ColumnSpacing = 10.0;
+		grid9.ColumnSpacing = 12.0;
 		Controls children13 = grid9.Children;
 		StackPanel stackPanel13;
 		StackPanel stackPanel12 = (stackPanel13 = new StackPanel());
@@ -660,7 +660,7 @@ public class CaptureView : UserControl
 		context.PushParent(textBlock16);
 		TextBlock textBlock39 = textBlock16;
 		textBlock39.Classes.Add("value");
-		textBlock39.FontSize = 14.0;
+		textBlock39.FontSize = 13.0;
 		StyledProperty<string?> textProperty6 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension21 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECaptureViewModel_002CUplink_002EPanel_002EStatus_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;

@@ -56,7 +56,7 @@ public sealed class TelemetryPanel : UserControl
 		_live = live;
 		_eventsShown = events;
 		_fieldsShown = fields;
-		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(14.0, 0.0, 14.0, 16.0), MaxWidth = 980.0, HorizontalAlignment = HorizontalAlignment.Left };
+		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0, 0.0, 16.0, 16.0), MaxWidth = 980.0, HorizontalAlignment = HorizontalAlignment.Left };
 		if (connection) body.Children.Add(ConnectCard(openTab));
 		if (live) body.Children.Add(DashboardCard());
 		if (events) body.Children.Add(EventsCard());
@@ -126,7 +126,7 @@ public sealed class TelemetryPanel : UserControl
 				Note("Star Citizen 5.0 and later can send its own readings to apps on this PC: game state, your vehicle, heading, speed, altitude, and events like dying or leaving a seat. It doesn't send your position - Co-Driver still reads that from r_DisplayInfo."),
 				Note("Everything it sends stays on this PC. Co-Driver shows it to you here and on your panels, and never sends it to the Interstellar server or anyone else. It never sends anything to the game either."),
 				on,
-				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children = { _dot, _status } },
+				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Children = { _dot, _status } },
 				_detail,
 				Row("Passphrase", pass, show),
 				Row("Address", address, save, retry),
@@ -193,10 +193,10 @@ public sealed class TelemetryPanel : UserControl
 			{
 				Background = Tile,
 				CornerRadius = new CornerRadius(6.0),
-				Padding = new Thickness(10.0, 6.0),
+				Padding = new Thickness(12.0, 6.0),
 				Margin = new Thickness(0, 0, 6, 6),
 				Width = 224.0,
-				Child = new StackPanel { Spacing = 2.0, Children = { new TextBlock { Text = label, FontSize = 10.0, Foreground = Muted, LetterSpacing = 1.0 }, value } }
+				Child = new StackPanel { Spacing = 2.0, Children = { new TextBlock { Text = label, FontSize = 9.5, Foreground = Muted, LetterSpacing = 1.0 }, value } }
 			});
 		}
 		Border card = RouteBarLook.Panel();
@@ -291,7 +291,7 @@ public sealed class TelemetryPanel : UserControl
 			_events.Children.Add(new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
-				Spacing = 10.0,
+				Spacing = 12.0,
 				Children =
 				{
 					new TextBlock { Text = e.ReceivedUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture), Foreground = Muted, FontSize = 12.0, Width = 64.0 },
@@ -316,7 +316,7 @@ public sealed class TelemetryPanel : UserControl
 			if (shown.Count == 0) _fields.Children.Add(Note(all.Count == 0 ? "No frame yet - switch it on above and start the game." : "Nothing matches."));
 			foreach (TelemetryField f in shown)
 			{
-				Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,260"), Margin = new Thickness(0, 1, 0, 1) };
+				Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,260"), Margin = new Thickness(0, 2, 0, 2) };
 				row.Children.Add(new TextBlock { Text = f.Path, FontSize = 12.0, Foreground = Muted, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), TextTrimming = TextTrimming.CharacterEllipsis });
 				TextBlock value = new TextBlock { FontSize = 12.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
 				Grid.SetColumn(value, 1);

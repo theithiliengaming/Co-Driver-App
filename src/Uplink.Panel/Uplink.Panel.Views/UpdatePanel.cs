@@ -175,7 +175,7 @@ public static class UpdatePanel
 				};
 				StackPanel notes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { new TextBlock { Text = "See release notes:" }, notesLink } };
 				TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Dim };
-				Button download = new Button { Content = "Download", FontSize = 15.0, Padding = new Thickness(18.0, 8.0) };
+				Button download = Ui.Big(new Button { Content = "Download" });
 				download.Classes.Add("accent");
 				Button later = new Button { Content = "Not now" };
 				ToolTip.SetTip(later, $"Keep using this {name}. It may not work with the server until you update (Settings ▸ Updates).");
@@ -187,9 +187,9 @@ public static class UpdatePanel
 				};
 				w.Content = new StackPanel
 				{
-					Margin = new Thickness(20.0),
+					Margin = new Thickness(24.0),
 					Spacing = 12.0,
-					Children = { title, body, notes, versions, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10.0, Children = { download, later } }, status }
+					Children = { title, body, notes, versions, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Children = { download, later } }, status }
 				};
 				await w.ShowDialog(owner);
 			});

@@ -889,7 +889,7 @@ public sealed partial class RoutesView : UserControl
 		ask.Content = new StackPanel
 		{
 			Margin = new Thickness(16.0),
-			Spacing = 14.0,
+			Spacing = 16.0,
 			Children =
 			{
 				(Control)new TextBlock { Text = "Save your changes to " + names + "?", TextWrapping = TextWrapping.Wrap },

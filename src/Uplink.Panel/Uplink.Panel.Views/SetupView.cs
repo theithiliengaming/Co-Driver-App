@@ -42,7 +42,7 @@ public class SetupView : UserControl
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 			grid.ColumnDefinitions = columnDefinitions;
-			grid.Margin = new Thickness(0.0, 1.0, 0.0, 1.0);
+			grid.Margin = new Thickness(0.0, 2.0, 0.0, 2.0);
 			Controls children = grid.Children;
 			RadioButton radioButton2;
 			RadioButton radioButton = (radioButton2 = new RadioButton());
@@ -75,7 +75,7 @@ public class SetupView : UserControl
 			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 			context.PushParent(stackPanel4);
 			Grid.SetColumn(stackPanel4, 1);
-			stackPanel4.Spacing = 1.0;
+			stackPanel4.Spacing = 2.0;
 			Controls children3 = stackPanel4.Children;
 			TextBlock textBlock2;
 			TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -214,8 +214,8 @@ public class SetupView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());
@@ -317,7 +317,7 @@ public class SetupView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel13 = stackPanel4;
 		Grid.SetColumn(stackPanel13, 1);
-		stackPanel13.Spacing = 1.0;
+		stackPanel13.Spacing = 2.0;
 		Controls children8 = stackPanel13.Children;
 		TextBlock textBlock9;
 		TextBlock textBlock8 = (textBlock9 = new TextBlock());
@@ -398,7 +398,7 @@ public class SetupView : UserControl
 		Grid.SetColumn(stackPanel17, 1);
 		Grid.SetColumnSpan(stackPanel17, 2);
 		stackPanel17.Spacing = 8.0;
-		stackPanel17.Margin = new Thickness(0.0, 0.0, 0.0, 10.0);
+		stackPanel17.Margin = new Thickness(0.0, 0.0, 0.0, 12.0);
 		StyledProperty<bool> isVisibleProperty2 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension6 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ESettingsViewModel_002CUplink_002EPanel_002EModePickerOpen_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -446,7 +446,7 @@ public class SetupView : UserControl
 		context.PushParent(textBlock6);
 		TextBlock textBlock19 = textBlock6;
 		textBlock19.Classes.Add("warn");
-		textBlock19.FontSize = 11.5;
+		textBlock19.FontSize = 12.0;
 		textBlock19.TextWrapping = TextWrapping.Wrap;
 		StyledProperty<string?> textProperty4 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension10 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ESettingsViewModel_002CUplink_002EPanel_002EModeWarning_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -474,7 +474,7 @@ public class SetupView : UserControl
 		context.PushParent(textBlock6);
 		TextBlock textBlock23 = textBlock6;
 		textBlock23.Classes.Add("warn");
-		textBlock23.FontSize = 11.5;
+		textBlock23.FontSize = 12.0;
 		StyledProperty<string?> textProperty5 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension12 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ESettingsViewModel_002CUplink_002EPanel_002EModeRefusal_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -608,7 +608,7 @@ public class SetupView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel25 = stackPanel4;
 		Grid.SetColumn(stackPanel25, 1);
-		stackPanel25.Spacing = 1.0;
+		stackPanel25.Spacing = 2.0;
 		Controls children23 = stackPanel25.Children;
 		TextBlock textBlock25;
 		TextBlock textBlock24 = (textBlock25 = new TextBlock());
@@ -721,7 +721,7 @@ public class SetupView : UserControl
 		((ISupportInitialize)stackPanel26).BeginInit();
 		children30.Add(stackPanel26);
 		Grid.SetColumn(stackPanel27, 1);
-		stackPanel27.Spacing = 1.0;
+		stackPanel27.Spacing = 2.0;
 		Controls children31 = stackPanel27.Children;
 		TextBlock textBlock31;
 		TextBlock textBlock30 = (textBlock31 = new TextBlock());
@@ -813,7 +813,7 @@ public class SetupView : UserControl
 		((ISupportInitialize)stackPanel28).BeginInit();
 		children38.Add(stackPanel28);
 		Grid.SetColumn(stackPanel29, 1);
-		stackPanel29.Spacing = 1.0;
+		stackPanel29.Spacing = 2.0;
 		Controls children39 = stackPanel29.Children;
 		TextBlock textBlock35;
 		TextBlock textBlock34 = (textBlock35 = new TextBlock());
@@ -959,7 +959,7 @@ public class SetupView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel33 = stackPanel4;
 		Grid.SetColumn(stackPanel33, 1);
-		stackPanel33.Spacing = 1.0;
+		stackPanel33.Spacing = 2.0;
 		Controls children48 = stackPanel33.Children;
 		TextBlock textBlock39;
 		TextBlock textBlock38 = (textBlock39 = new TextBlock());
@@ -1055,7 +1055,7 @@ public class SetupView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel37 = stackPanel4;
 		Grid.SetColumn(stackPanel37, 1);
-		stackPanel37.Spacing = 1.0;
+		stackPanel37.Spacing = 2.0;
 		Controls children55 = stackPanel37.Children;
 		TextBlock textBlock45;
 		TextBlock textBlock44 = (textBlock45 = new TextBlock());

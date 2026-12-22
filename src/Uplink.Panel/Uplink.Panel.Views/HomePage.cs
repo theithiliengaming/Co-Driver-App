@@ -27,7 +27,7 @@ public sealed class HomePage : UserControl
 	private readonly ShellViewModel _shell;
 	private readonly IEventDeskSource _desk;
 	private readonly Button _big = new Button { HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Left, MinWidth = 220.0, Padding = new Thickness(16.0, 8.0) };
-	private readonly TextBlock _bigText = new TextBlock { FontSize = 16.0, FontWeight = FontWeight.Bold };
+	private readonly TextBlock _bigText = new TextBlock { FontSize = 15.5, FontWeight = FontWeight.Bold };
 	private readonly TextBlock _bigDetail = new TextBlock { FontSize = 12.0, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
 	private readonly (TextBlock Value, TextBlock Detail, Border Card) _game, _reader, _server, _mode;
 	private readonly StackPanel _events = new StackPanel { Spacing = 8.0 };
@@ -54,7 +54,7 @@ public sealed class HomePage : UserControl
 			tiles.Children.Add(cards[i]);
 		}
 
-		StackPanel body = new StackPanel { Spacing = 14.0, MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
+		StackPanel body = new StackPanel { Spacing = 16.0, MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
 		body.Children.Add(UpdatePanel.StartLine(desk.ServerAddress));
 		body.Children.Add(GoRace());
 		body.Children.Add(tiles);
@@ -72,7 +72,7 @@ public sealed class HomePage : UserControl
 	private Control GoRace()
 	{
 		Border card = RouteBarLook.Panel(Orange);
-		Button go = new Button { Padding = new Thickness(16.0, 8.0), MinWidth = 220.0, HorizontalContentAlignment = HorizontalAlignment.Left, Content = new StackPanel { Spacing = 3.0, Children = { _bigText, _bigDetail } } };
+		Button go = new Button { Padding = new Thickness(16.0, 8.0), MinWidth = 220.0, HorizontalContentAlignment = HorizontalAlignment.Left, Content = new StackPanel { Spacing = 4.0, Children = { _bigText, _bigDetail } } };
 		go.Classes.Add("primary");
 		go.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("race");
 		_bigText.Text = "Go to Race";
@@ -82,7 +82,7 @@ public sealed class HomePage : UserControl
 			Children =
 			{
 				new TextBlock { Text = "Race", Classes = { "section" } },
-				new TextBlock { Text = "Start, practise, race your party or an event from the Race page: one tab per mode, each with its own start button.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.5 },
+				new TextBlock { Text = "Start, practise, race your party or an event from the Race page: one tab per mode, each with its own start button.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 },
 				go
 			}
 		};
@@ -91,8 +91,8 @@ public sealed class HomePage : UserControl
 
 	private static (TextBlock, TextBlock, Border) Tile(string label)
 	{
-		TextBlock value = new TextBlock { FontSize = 15.0, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
-		TextBlock detail = new TextBlock { FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxHeight = 48.0 };
+		TextBlock value = new TextBlock { FontSize = 15.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+		TextBlock detail = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxHeight = 48.0 };
 		Border card = RouteBarLook.Panel(null, 12.0);
 		card.Child = new StackPanel { Spacing = 4.0, Children = { new TextBlock { Text = label, Classes = { "section" } }, value, detail } };
 		return (value, detail, card);
@@ -106,7 +106,7 @@ public sealed class HomePage : UserControl
 		row.Children.Add(Switch("Game HUD", "Time, next place and messages over the game.", "Settings.HudVisible"));
 		row.Children.Add(Switch("Game overlay", "Markers on your route, places and party.", "Settings.NavOverlayVisible"));
 		if (_shell.CaptureToolsVisible) row.Children.Add(Switch("Capture", "Saves the debug text for checking the reader.", "CaptureOn"));
-		card.Child = new StackPanel { Spacing = 10.0, Children = { new TextBlock { Text = "On the Game", Classes = { "section" } }, row } };
+		card.Child = new StackPanel { Spacing = 12.0, Children = { new TextBlock { Text = "On the Game", Classes = { "section" } }, row } };
 		return card;
 	}
 
@@ -116,7 +116,7 @@ public sealed class HomePage : UserControl
 		toggle[!ToggleButton.IsCheckedProperty] = new Binding(path) { Mode = BindingMode.TwoWay };
 		Grid row = SettingRow.Make(SettingRow.Words(name, note), null, toggle);
 		row.Width = 270.0;
-		row.Margin = new Thickness(0.0, 0.0, 18.0, 6.0);
+		row.Margin = new Thickness(0.0, 0.0, 16.0, 6.0);
 		return row;
 	}
 
@@ -196,12 +196,12 @@ public sealed class HomePage : UserControl
 		};
 		StackPanel words = new StackPanel
 		{
-			Spacing = 1.0,
+			Spacing = 2.0,
 			Children =
 			{
-				new TextBlock { Text = m.EventName, FontSize = 15.0, FontWeight = FontWeight.SemiBold },
+				new TextBlock { Text = m.EventName, FontSize = 15.5, FontWeight = FontWeight.SemiBold },
 				new TextBlock { Text = $"{EventKinds.Label(m.Kind)} · {who}" + (m.Class != null ? $" · class {m.Class}" : "") + $" · {state}{when}", FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
-				new TextBlock { Text = $"Registered {m.RegisteredUtc.ToLocalTime():ddd d MMM yyyy, HH:mm} · run by {m.Coordinator}{reg}", FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
+				new TextBlock { Text = $"Registered {m.RegisteredUtc.ToLocalTime():ddd d MMM yyyy, HH:mm} · run by {m.Coordinator}{reg}", FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap }
 			}
 		};
 		// A registration changes or goes only while it's open (a team's, by its captain).
@@ -229,7 +229,7 @@ public sealed class HomePage : UserControl
 			buttons.Children.Add(delete);
 		}
 		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0.0, 0.0, 0.0, 4.0) };
-		buttons.Margin = new Thickness(0.0, 2.0, 10.0, 0.0);
+		buttons.Margin = new Thickness(0.0, 2.0, 12.0, 0.0);
 		row.Children.Add(buttons);
 		Grid.SetColumn(words, 1);
 		row.Children.Add(words);

@@ -71,7 +71,7 @@ public sealed class OwnerDashboardWindow : Window
 		Button discard = new Button { Content = "Discard changes" };
 		discard.Click += (object? _, RoutedEventArgs _) => { _queue.Clear(); DrawPending(); };
 
-		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(18.0) };
+		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0) };
 		body.Children.Add(new TextBlock { Text = "Owner Dashboard", FontSize = 20.0, FontWeight = FontWeight.Black, Foreground = Accent });
 		body.Children.Add(_head);
 		body.Children.Add(Head("PEOPLE"));
@@ -277,7 +277,7 @@ public sealed class OwnerDashboardWindow : Window
 				{
 					if (Clipboard != null) await Clipboard.SetTextAsync(key);
 				};
-				line.Children.Add(Row(new TextBlock { Text = "      " + key, FontFamily = Mono, FontSize = 16.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy, Note("shown once - send it privately")));
+				line.Children.Add(Row(new TextBlock { Text = "      " + key, FontFamily = Mono, FontSize = 15.5, FontWeight = FontWeight.Bold, Foreground = Accent }, copy, Note("shown once - send it privately")));
 			}
 			_results.Children.Add(line);
 		}

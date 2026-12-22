@@ -33,7 +33,7 @@ public sealed class FlightPracticeCard : UserControl
 	private readonly TextBlock _status = new TextBlock { FontSize = 13.0, TextWrapping = TextWrapping.Wrap };
 	private readonly TextBlock _next = new TextBlock { FontSize = 13.0, TextWrapping = TextWrapping.Wrap };
 	private readonly TextBlock _warning = new TextBlock { FontSize = 13.0, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-	private readonly TextBlock _best = new TextBlock { FontSize = 12.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+	private readonly TextBlock _best = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private readonly Grid _splits = new Grid { ColumnDefinitions = new ColumnDefinitions("40,*,60,100,90") };
 	private readonly StackPanel _breaches = new StackPanel { Spacing = 2.0 };
 	private readonly DispatcherTimer _tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
@@ -69,7 +69,7 @@ public sealed class FlightPracticeCard : UserControl
 		Border card = RouteBarLook.Panel(Orange);
 		card.Child = new StackPanel
 		{
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children =
 			{
 				new TextBlock { Text = "Flight Course Practice", Classes = { "section" } },
@@ -179,7 +179,7 @@ public sealed class FlightPracticeCard : UserControl
 		if (p == null || p.Passes.Count == 0) return;
 		void Cell(int row, int col, string text, IBrush? brush = null, bool mono = false)
 		{
-			TextBlock t = new TextBlock { Text = text, FontSize = 12.5, Foreground = brush ?? UiTheme.Text, Margin = new Thickness(0, 1) };
+			TextBlock t = new TextBlock { Text = text, FontSize = 12.0, Foreground = brush ?? UiTheme.Text, Margin = new Thickness(0, 2) };
 			if (mono) t.FontFamily = Mono;
 			Grid.SetRow(t, row);
 			Grid.SetColumn(t, col);
@@ -210,8 +210,8 @@ public sealed class FlightPracticeCard : UserControl
 		}
 		List<long> laps = p.LapTimes();
 		if (laps.Count > 0)
-			_breaches.Children.Add(new TextBlock { Text = "Laps: " + string.Join("   ", laps.Select((l, i) => $"{i + 1}: {FlightPracticeRun.Clock(l)}")), FontSize = 12.5, FontFamily = Mono, TextWrapping = TextWrapping.Wrap });
+			_breaches.Children.Add(new TextBlock { Text = "Laps: " + string.Join("   ", laps.Select((l, i) => $"{i + 1}: {FlightPracticeRun.Clock(l)}")), FontSize = 12.0, FontFamily = Mono, TextWrapping = TextWrapping.Wrap });
 		foreach (FlightBreach b in p.Breaches)
-			_breaches.Children.Add(new TextBlock { Text = $"{(b.Kind == LimitKinds.Floor ? "Below the floor" : "Above the ceiling")} '{b.LimitName}'{(b.Lap > 0 ? $" on lap {b.Lap}" : "")}: {b.Seconds:0.0} s, up to {b.WorstM:0} m out", FontSize = 12.5, Foreground = Bad, TextWrapping = TextWrapping.Wrap });
+			_breaches.Children.Add(new TextBlock { Text = $"{(b.Kind == LimitKinds.Floor ? "Below the floor" : "Above the ceiling")} '{b.LimitName}'{(b.Lap > 0 ? $" on lap {b.Lap}" : "")}: {b.Seconds:0.0} s, up to {b.WorstM:0} m out", FontSize = 12.0, Foreground = Bad, TextWrapping = TextWrapping.Wrap });
 	}
 }

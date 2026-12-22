@@ -171,7 +171,7 @@ public class RallyCardsView : UserControl
 			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 			context.PushParent(stackPanel4);
 			stackPanel4.Orientation = Orientation.Horizontal;
-			stackPanel4.Spacing = 5.0;
+			stackPanel4.Spacing = 6.0;
 			Controls children = stackPanel4.Children;
 			TextBlock textBlock2;
 			TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -200,7 +200,7 @@ public class RallyCardsView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock9 = textBlock4;
 			textBlock9.Classes.Add("label");
-			textBlock9.FontSize = 10.0;
+			textBlock9.FontSize = 9.5;
 			textBlock9.VerticalAlignment = VerticalAlignment.Center;
 			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension4 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECrewPersonRow_002CUplink_002EPanel_002ERole_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -480,7 +480,7 @@ public class RallyCardsView : UserControl
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 			grid4.ColumnDefinitions = columnDefinitions;
-			grid4.ColumnSpacing = 10.0;
+			grid4.ColumnSpacing = 12.0;
 			Controls children = grid4.Children;
 			StackPanel stackPanel2;
 			StackPanel stackPanel = (stackPanel2 = new StackPanel());
@@ -499,7 +499,7 @@ public class RallyCardsView : UserControl
 			TextBlock textBlock3 = (textBlock4 = textBlock2);
 			context.PushParent(textBlock4);
 			TextBlock textBlock5 = textBlock4;
-			textBlock5.FontSize = 12.5;
+			textBlock5.FontSize = 12.0;
 			textBlock5.Foreground = UiTheme.Brush(4293321950u);
 			StyledProperty<string?> textProperty = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension5 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ECourseRow_002CUplink_002EPanel_002EName_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -592,7 +592,7 @@ public class RallyCardsView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());
@@ -802,7 +802,7 @@ public class RallyCardsView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel21 = stackPanel4;
 		Grid.SetColumn(stackPanel21, 1);
-		stackPanel21.Spacing = 1.0;
+		stackPanel21.Spacing = 2.0;
 		stackPanel21.HorizontalAlignment = HorizontalAlignment.Right;
 		Controls children14 = stackPanel21.Children;
 		TextBlock textBlock27;
@@ -821,7 +821,7 @@ public class RallyCardsView : UserControl
 		TextBlock textBlock30 = (textBlock6 = textBlock29);
 		context.PushParent(textBlock6);
 		TextBlock textBlock31 = textBlock6;
-		textBlock31.FontSize = 15.0;
+		textBlock31.FontSize = 15.5;
 		textBlock31.FontWeight = FontWeight.DemiBold;
 		textBlock31.Foreground = UiTheme.Brush(4293321950u);
 		StyledProperty<string?> textProperty6 = TextBlock.TextProperty;
@@ -871,7 +871,7 @@ public class RallyCardsView : UserControl
 		columnDefinitions3.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		columnDefinitions3.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		grid13.ColumnDefinitions = columnDefinitions3;
-		grid13.ColumnSpacing = 10.0;
+		grid13.ColumnSpacing = 12.0;
 		Controls children18 = grid13.Children;
 		Button button2;
 		Button button = (button2 = new Button());
@@ -907,7 +907,7 @@ public class RallyCardsView : UserControl
 		TextBlock textBlock39 = textBlock6;
 		Grid.SetColumn(textBlock39, 1);
 		textBlock39.Classes.Add("label");
-		textBlock39.FontSize = 11.5;
+		textBlock39.FontSize = 12.0;
 		textBlock39.VerticalAlignment = VerticalAlignment.Center;
 		textBlock39.TextWrapping = TextWrapping.Wrap;
 		StyledProperty<string?> textProperty8 = TextBlock.TextProperty;
@@ -997,7 +997,7 @@ public class RallyCardsView : UserControl
 		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid17.RowDefinitions = rowDefinitions;
-		grid17.ColumnSpacing = 10.0;
+		grid17.ColumnSpacing = 12.0;
 		grid17.RowSpacing = 6.0;
 		Controls children24 = grid17.Children;
 		TextBlock textBlock43;
@@ -1221,7 +1221,7 @@ public class RallyCardsView : UserControl
 		TextBlock textBlock50 = (textBlock6 = textBlock49);
 		context.PushParent(textBlock6);
 		TextBlock textBlock51 = textBlock6;
-		textBlock51.FontSize = 11.5;
+		textBlock51.FontSize = 12.0;
 		textBlock51.TextWrapping = TextWrapping.Wrap;
 		StyledProperty<string?> textProperty10 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension26 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002ECrewAnswer_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
@@ -1321,7 +1321,7 @@ public class RallyCardsView : UserControl
 		columnDefinitions6.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		columnDefinitions6.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		grid25.ColumnDefinitions = columnDefinitions6;
-		grid25.ColumnSpacing = 10.0;
+		grid25.ColumnSpacing = 12.0;
 		StyledProperty<bool> isVisibleProperty2 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension32 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERallyViewModel_002CUplink_002EPanel_002EHasQuickRequest_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -1651,7 +1651,7 @@ public class RallyCardsView : UserControl
 		columnDefinitions9.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		columnDefinitions9.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		grid37.ColumnDefinitions = columnDefinitions9;
-		grid37.ColumnSpacing = 10.0;
+		grid37.ColumnSpacing = 12.0;
 		Controls children59 = grid37.Children;
 		Button button35;
 		Button button34 = (button35 = new Button());

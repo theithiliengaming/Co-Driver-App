@@ -116,8 +116,8 @@ public class SimpleView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
 		Grid.SetRow(stackPanel5, 0);
-		stackPanel5.Margin = new Thickness(16.0, 12.0, 16.0, 10.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 12.0, 16.0, 12.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children2 = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());
@@ -197,7 +197,7 @@ public class SimpleView : UserControl
 		context.PushParent(textBlock4);
 		TextBlock textBlock9 = textBlock4;
 		textBlock9.Classes.Add("label");
-		textBlock9.FontSize = 12.5;
+		textBlock9.FontSize = 12.0;
 		StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension8 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002ESimpleSub_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -289,7 +289,7 @@ public class SimpleView : UserControl
 		StackPanel stackPanel12 = (stackPanel4 = stackPanel11);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel13 = stackPanel4;
-		stackPanel13.Spacing = 3.0;
+		stackPanel13.Spacing = 4.0;
 		stackPanel13.HorizontalAlignment = HorizontalAlignment.Center;
 		Controls children8 = stackPanel13.Children;
 		TextBlock textBlock11;
@@ -508,7 +508,7 @@ public class SimpleView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel17 = stackPanel4;
 		stackPanel17.Margin = new Thickness(16.0, 12.0, 16.0, 12.0);
-		stackPanel17.Spacing = 10.0;
+		stackPanel17.Spacing = 12.0;
 		Controls children17 = stackPanel17.Children;
 		Grid grid15;
 		Grid grid14 = (grid15 = new Grid());
@@ -524,14 +524,14 @@ public class SimpleView : UserControl
 		columnDefinitions3.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		columnDefinitions3.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid17.ColumnDefinitions = columnDefinitions3;
-		grid17.ColumnSpacing = 10.0;
+		grid17.ColumnSpacing = 12.0;
 		Controls children18 = grid17.Children;
 		TextBlock textBlock23;
 		TextBlock textBlock22 = (textBlock23 = new TextBlock());
 		((ISupportInitialize)textBlock22).BeginInit();
 		children18.Add(textBlock22);
 		textBlock23.Classes.Add("label");
-		textBlock23.FontSize = 12.5;
+		textBlock23.FontSize = 12.0;
 		textBlock23.Text = "Mode";
 		textBlock23.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)textBlock23).EndInit();
@@ -544,7 +544,7 @@ public class SimpleView : UserControl
 		context.PushParent(textBlock4);
 		TextBlock textBlock27 = textBlock4;
 		Grid.SetColumn(textBlock27, 1);
-		textBlock27.FontSize = 14.0;
+		textBlock27.FontSize = 13.0;
 		textBlock27.FontWeight = FontWeight.DemiBold;
 		textBlock27.Foreground = UiTheme.Brush(4293321950u);
 		StyledProperty<string?> textProperty6 = TextBlock.TextProperty;
@@ -566,7 +566,7 @@ public class SimpleView : UserControl
 		TextBlock textBlock31 = textBlock4;
 		Grid.SetColumn(textBlock31, 2);
 		textBlock31.Classes.Add("label");
-		textBlock31.FontSize = 12.5;
+		textBlock31.FontSize = 12.0;
 		StyledProperty<string?> textProperty7 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension34 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002ESimpleModeDescription_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -613,7 +613,7 @@ public class SimpleView : UserControl
 		columnDefinitions4.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 		columnDefinitions4.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid21.ColumnDefinitions = columnDefinitions4;
-		grid21.ColumnSpacing = 10.0;
+		grid21.ColumnSpacing = 12.0;
 		StyledProperty<bool> isVisibleProperty4 = Visual.IsVisibleProperty;
 		CompiledBindingExtension compiledBindingExtension36 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EShellViewModel_002CUplink_002EPanel_002ECaptureToolsVisible_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 		context.ProvideTargetProperty = Visual.IsVisibleProperty;
@@ -626,7 +626,7 @@ public class SimpleView : UserControl
 		((ISupportInitialize)textBlock32).BeginInit();
 		children23.Add(textBlock32);
 		textBlock33.Classes.Add("label");
-		textBlock33.FontSize = 12.5;
+		textBlock33.FontSize = 12.0;
 		textBlock33.Text = "Capture";
 		textBlock33.VerticalAlignment = VerticalAlignment.Center;
 		((ISupportInitialize)textBlock33).EndInit();
@@ -658,7 +658,7 @@ public class SimpleView : UserControl
 		children25.Add(textBlock34);
 		Grid.SetColumn(textBlock35, 2);
 		textBlock35.Classes.Add("label");
-		textBlock35.FontSize = 12.5;
+		textBlock35.FontSize = 12.0;
 		textBlock35.VerticalAlignment = VerticalAlignment.Center;
 		textBlock35.TextTrimming = TextTrimming.CharacterEllipsis;
 		textBlock35.Text = "store images with captured HUD frames, in any mode";
@@ -796,7 +796,7 @@ public class SimpleView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel29 = stackPanel4;
 		Grid.SetColumnSpan(stackPanel29, 2);
-		stackPanel29.Spacing = 3.0;
+		stackPanel29.Spacing = 4.0;
 		Controls children33 = stackPanel29.Children;
 		TextBlock textBlock49;
 		TextBlock textBlock48 = (textBlock49 = new TextBlock());
@@ -847,7 +847,7 @@ public class SimpleView : UserControl
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel33 = stackPanel4;
 		Grid.SetRow(stackPanel33, 1);
-		stackPanel33.Spacing = 3.0;
+		stackPanel33.Spacing = 4.0;
 		Controls children36 = stackPanel33.Children;
 		TextBlock textBlock51;
 		TextBlock textBlock50 = (textBlock51 = new TextBlock());
@@ -890,7 +890,7 @@ public class SimpleView : UserControl
 		StackPanel stackPanel37 = stackPanel4;
 		Grid.SetRow(stackPanel37, 1);
 		Grid.SetColumn(stackPanel37, 1);
-		stackPanel37.Spacing = 3.0;
+		stackPanel37.Spacing = 4.0;
 		Controls children39 = stackPanel37.Children;
 		TextBlock textBlock53;
 		TextBlock textBlock52 = (textBlock53 = new TextBlock());
@@ -1044,7 +1044,7 @@ public class SimpleView : UserControl
 		context.PushParent(textBlock4);
 		TextBlock textBlock63 = textBlock4;
 		textBlock63.Classes.Add("ok");
-		textBlock63.FontSize = 11.5;
+		textBlock63.FontSize = 12.0;
 		textBlock63.VerticalAlignment = VerticalAlignment.Center;
 		textBlock63.Text = "confirmed for this race";
 		StyledProperty<bool> isVisibleProperty7 = Visual.IsVisibleProperty;
@@ -1107,7 +1107,7 @@ public class SimpleView : UserControl
 		context.PushParent(border4);
 		Border border21 = border4;
 		border21.Classes.Add("card");
-		border21.Padding = new Thickness(10.0, 6.0, 10.0, 6.0);
+		border21.Padding = new Thickness(12.0, 6.0, 12.0, 6.0);
 		Grid grid31;
 		Grid grid30 = (grid31 = new Grid());
 		((ISupportInitialize)grid30).BeginInit();
@@ -1132,7 +1132,7 @@ public class SimpleView : UserControl
 		TextBlock textBlock64 = (textBlock65 = new TextBlock());
 		((ISupportInitialize)textBlock64).BeginInit();
 		children52.Add(textBlock64);
-		textBlock65.FontSize = 12.5;
+		textBlock65.FontSize = 12.0;
 		textBlock65.FontWeight = FontWeight.DemiBold;
 		textBlock65.Foreground = UiTheme.Brush(4293321950u);
 		textBlock65.Text = "Game HUD";
@@ -1179,7 +1179,7 @@ public class SimpleView : UserControl
 		Border border25 = border4;
 		Grid.SetColumn(border25, 1);
 		border25.Classes.Add("card");
-		border25.Padding = new Thickness(10.0, 6.0, 10.0, 6.0);
+		border25.Padding = new Thickness(12.0, 6.0, 12.0, 6.0);
 		Grid grid35;
 		Grid grid34 = (grid35 = new Grid());
 		((ISupportInitialize)grid34).BeginInit();
@@ -1204,7 +1204,7 @@ public class SimpleView : UserControl
 		TextBlock textBlock68 = (textBlock69 = new TextBlock());
 		((ISupportInitialize)textBlock68).BeginInit();
 		children57.Add(textBlock68);
-		textBlock69.FontSize = 12.5;
+		textBlock69.FontSize = 12.0;
 		textBlock69.FontWeight = FontWeight.DemiBold;
 		textBlock69.Foreground = UiTheme.Brush(4293321950u);
 		textBlock69.Text = "Game Overlay";
@@ -1246,7 +1246,7 @@ public class SimpleView : UserControl
 		// Co-Driver party: friends on your overlay.
 		Grid partyRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0.0, 4.0, 0.0, 0.0) };
 		StackPanel partyText = new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center };
-		partyText.Children.Add(new TextBlock { Text = "Party", FontSize = 12.5, FontWeight = FontWeight.DemiBold, Foreground = UiTheme.Brush(4293321950u) });
+		partyText.Children.Add(new TextBlock { Text = "Party", FontSize = 12.0, FontWeight = FontWeight.DemiBold, Foreground = UiTheme.Brush(4293321950u) });
 		TextBlock partyLabel = new TextBlock { Text = "your friends on your overlay - host or join with a key" };
 		partyLabel.Classes.Add("label");
 		partyText.Children.Add(partyLabel);
@@ -1259,7 +1259,7 @@ public class SimpleView : UserControl
 		// Events: link with an event key, or run events as a coordinator.
 		Grid eventsRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0.0, 4.0, 0.0, 0.0) };
 		StackPanel eventsText = new StackPanel { Spacing = 0.0, VerticalAlignment = VerticalAlignment.Center };
-		eventsText.Children.Add(new TextBlock { Text = "Events", FontSize = 12.5, FontWeight = FontWeight.DemiBold, Foreground = UiTheme.Brush(4293321950u) });
+		eventsText.Children.Add(new TextBlock { Text = "Events", FontSize = 12.0, FontWeight = FontWeight.DemiBold, Foreground = UiTheme.Brush(4293321950u) });
 		TextBlock eventsLabel = new TextBlock { Text = "link with an event key and your name; coordinators run events here" };
 		eventsLabel.Classes.Add("label");
 		eventsText.Children.Add(eventsLabel);

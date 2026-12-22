@@ -47,7 +47,7 @@ public class RallyView : UserControl
 		RallyCardsView rallyCardsView = (rallyCardsView2 = new RallyCardsView());
 		((ISupportInitialize)rallyCardsView).BeginInit();
 		pageScroller2.Content = rallyCardsView;
-		rallyCardsView2.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
+		rallyCardsView2.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
 		((ISupportInitialize)rallyCardsView2).EndInit();
 		((ISupportInitialize)pageScroller2).EndInit();
 		((ISupportInitialize)P_1).EndInit();

@@ -56,7 +56,7 @@ public class RaceCardsView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());

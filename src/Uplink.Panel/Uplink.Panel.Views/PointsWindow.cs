@@ -82,7 +82,7 @@ public class PointsWindow : Window
 			context.PushParent(textBlock4);
 			TextBlock textBlock9 = textBlock4;
 			textBlock9.Classes.Add("dim");
-			textBlock9.FontSize = 10.0;
+			textBlock9.FontSize = 9.5;
 			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EFrame_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -100,7 +100,7 @@ public class PointsWindow : Window
 			context.PushParent(textBlock4);
 			TextBlock textBlock13 = textBlock4;
 			textBlock13.Classes.Add("dim");
-			textBlock13.FontSize = 10.0;
+			textBlock13.FontSize = 9.5;
 			StyledProperty<string?> textProperty3 = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002ENavigation_002ENavPoint_002CUplink_002ENavigation_002EContainer_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -335,7 +335,7 @@ public class PointsWindow : Window
 		style7.Add(setter24);
 		Setter setter25 = new Setter();
 		setter25.Property = TemplatedControl.BorderThicknessProperty;
-		setter25.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter25.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style7.Add(setter25);
 		Setter setter26 = new Setter();
 		setter26.Property = TemplatedControl.PaddingProperty;
@@ -387,7 +387,7 @@ public class PointsWindow : Window
 		style10.Add(setter34);
 		Setter setter35 = new Setter();
 		setter35.Property = Border.BorderThicknessProperty;
-		setter35.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter35.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style10.Add(setter35);
 		Setter setter36 = new Setter();
 		setter36.Property = Border.CornerRadiusProperty;
@@ -429,7 +429,7 @@ public class PointsWindow : Window
 		rowDefinitions.Add(new RowDefinition(new GridLength(1.0, GridUnitType.Star)));
 		rowDefinitions.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid5.RowDefinitions = rowDefinitions;
-		grid5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
+		grid5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
 		Controls children = grid5.Children;
 		Border border2;
 		Border border = (border2 = new Border());
@@ -593,7 +593,7 @@ public class PointsWindow : Window
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Spacing = 12.0;
 		Controls children8 = stackPanel5.Children;
 		TextBlock textBlock13;
 		TextBlock textBlock12 = (textBlock13 = new TextBlock());
@@ -767,7 +767,7 @@ public class PointsWindow : Window
 		Grid.SetRow(stackPanel9, 0);
 		Grid.SetColumn(stackPanel9, 1);
 		stackPanel9.Orientation = Orientation.Horizontal;
-		stackPanel9.Spacing = 10.0;
+		stackPanel9.Spacing = 12.0;
 		Controls children20 = stackPanel9.Children;
 		ComboBox comboBox7;
 		ComboBox comboBox6 = (comboBox7 = new ComboBox());
@@ -1338,7 +1338,7 @@ public class PointsWindow : Window
 		Grid.SetColumn(textBlock67, 2);
 		textBlock67.Classes.Add("dim");
 		textBlock67.VerticalAlignment = VerticalAlignment.Center;
-		textBlock67.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
+		textBlock67.Margin = new Thickness(16.0, 0.0, 16.0, 0.0);
 		textBlock67.TextTrimming = TextTrimming.CharacterEllipsis;
 		StyledProperty<string?> textProperty15 = TextBlock.TextProperty;
 		CompiledBindingExtension compiledBindingExtension34 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002EPointsViewModel_002CUplink_002EPanel_002EStatus_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());

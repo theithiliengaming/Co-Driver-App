@@ -45,11 +45,11 @@ public sealed partial class EventDeskView : UserControl
 	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
 
 	private readonly IEventDeskSource _source;
-	private readonly StackPanel _top = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _top = new StackPanel { Spacing = 12.0 };
 	private readonly StackPanel _eventArea = new StackPanel { Spacing = 8.0 };
 	private readonly StackPanel _table = new StackPanel { Spacing = 0.0 };
 	private readonly StackPanel _staff = new StackPanel { Spacing = 6.0 };
-	private readonly StackPanel _lower = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _lower = new StackPanel { Spacing = 12.0 };
 	private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0 };
 	private readonly DispatcherTimer _tick;
 	private string _drawnShape = "";
@@ -77,7 +77,7 @@ public sealed partial class EventDeskView : UserControl
 		_racerOnly = racerOnly;
 		_selectedId = select;
 		_raceControl = raceControl;
-		StackPanel body = new StackPanel { Spacing = 10.0, Margin = new Thickness(16.0) };
+		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0) };
 		body.Children.Add(_top);
 		body.Children.Add(_eventArea);
 		body.Children.Add(_lower);
@@ -208,7 +208,7 @@ public sealed partial class EventDeskView : UserControl
 	{
 		StackPanel box = Section(desk is { IsCoordinator: true } ? "AS A DRIVER" : "JOIN AN EVENT");
 		// v1.5: Enter Event and Register for New Event come first; the events you're in follow.
-		StackPanel linkedCards = new StackPanel { Spacing = 8.0, Margin = new Thickness(0.0, 10.0, 0.0, 0.0) };
+		StackPanel linkedCards = new StackPanel { Spacing = 8.0, Margin = new Thickness(0.0, 12.0, 0.0, 0.0) };
 		foreach (LinkedEvent l in desk?.Linked ?? new List<LinkedEvent>())
 		{
 			linkedCards.Children.Add(LinkedCard(l));
@@ -276,7 +276,7 @@ public sealed partial class EventDeskView : UserControl
 	{
 		Border card = Card();
 		StackPanel inner = new StackPanel { Spacing = 4.0 };
-		inner.Children.Add(new TextBlock { Text = l.EventName, FontWeight = FontWeight.Bold, FontSize = 14.0 });
+		inner.Children.Add(new TextBlock { Text = l.EventName, FontWeight = FontWeight.Bold, FontSize = 13.0 });
 		string format = l.Format == EventFormats.Together ? "everyone starts together" : l.Format == EventFormats.Heats ? $"heats · you're in heat {l.Heat} of {l.HeatCount}" : "staggered start";
 		inner.Children.Add(Note($"You are \"{l.Name}\" · {format} · run by {l.Coordinator}"));
 		string clockRule = (l.ClockStartsAt != null ? $"Your clock starts when you pass {l.ClockStartsAt} (GO is still called)." : "Your clock starts at GO.")
@@ -513,7 +513,7 @@ public sealed partial class EventDeskView : UserControl
 		bool listOnly = e?.Phase == EventPhases.ReadyCheck;
 		Border card = Card();
 		StackPanel box = new StackPanel { Spacing = 8.0 };
-		box.Children.Add(new TextBlock { Text = fresh ? "NEW EVENT" : "EDIT · " + e!.Name.ToUpperInvariant(), FontSize = 14.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		box.Children.Add(new TextBlock { Text = fresh ? "NEW EVENT" : "EDIT · " + e!.Name.ToUpperInvariant(), FontSize = 13.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		if (listOnly)
 		{
 			box.Children.Add(Note("The ready check is on: you can change the drivers' list (new names join the ready check when they link; drivers already ready stay ready). For the course and timing, go Back to setup first."));
@@ -586,7 +586,7 @@ public sealed partial class EventDeskView : UserControl
 				count.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => role.Count = (int)(count.Value ?? 0);
 				CheckBox drive = new CheckBox { Content = "may drive", IsChecked = role.MayDrive, IsEnabled = !listOnly, HorizontalAlignment = HorizontalAlignment.Left };
 				drive.IsCheckedChanged += (object? _, RoutedEventArgs _) => role.MayDrive = drive.IsChecked == true;
-				Button rm = new Button { Content = "✕", Padding = new Thickness(6.0, 1.0), IsEnabled = !listOnly && teamRules.Roles.Count > 1 };
+				Button rm = new Button { Content = "✕", Padding = new Thickness(6.0, 2.0), IsEnabled = !listOnly && teamRules.Roles.Count > 1 };
 				rm.Click += (object? _, RoutedEventArgs _) => { teamRules.Roles.Remove(role); DrawRoles(); };
 				roleRows.Children.Add(Row(rname, count, drive, rm));
 			}
@@ -716,9 +716,9 @@ public sealed partial class EventDeskView : UserControl
 				TextBox vdo = new TextBox { Text = streamIds.GetValueOrDefault(roster[i]) ?? "", Width = 170.0, FontSize = 12.0, Watermark = "VDO.Ninja id (auto)" };
 				ToolTip.SetTip(vdo, "This driver's VDO.Ninja stream id for their game feed. Leave empty and the server makes one; type their own id to pair a feed they already use.");
 				vdo.LostFocus += (object? _, RoutedEventArgs _) => streamIds[roster[at]] = string.IsNullOrWhiteSpace(vdo.Text) ? null : vdo.Text.Trim();
-				Button up = new Button { Content = "▲", Padding = new Thickness(6.0, 1.0), IsEnabled = i > 0 };
-				Button down = new Button { Content = "▼", Padding = new Thickness(6.0, 1.0), IsEnabled = i < roster.Count - 1 };
-				Button remove = new Button { Content = "✕", Padding = new Thickness(6.0, 1.0) };
+				Button up = new Button { Content = "▲", Padding = new Thickness(6.0, 2.0), IsEnabled = i > 0 };
+				Button down = new Button { Content = "▼", Padding = new Thickness(6.0, 2.0), IsEnabled = i < roster.Count - 1 };
+				Button remove = new Button { Content = "✕", Padding = new Thickness(6.0, 2.0) };
 				ToolTip.SetTip(remove, "Take this driver off the list (if they had linked, they are unlinked when you save).");
 				up.Click += (object? _, RoutedEventArgs _) => { (roster[at - 1], roster[at]) = (roster[at], roster[at - 1]); DrawRoster(); };
 				down.Click += (object? _, RoutedEventArgs _) => { (roster[at + 1], roster[at]) = (roster[at], roster[at + 1]); DrawRoster(); };
@@ -849,7 +849,7 @@ public sealed partial class EventDeskView : UserControl
 				pname.LostFocus += (object? _, RoutedEventArgs _) => penalties[at].Name = string.IsNullOrWhiteSpace(pname.Text) ? $"Pen.{at + 1}" : pname.Text.Trim();
 				NumericUpDown psec = new NumericUpDown { Minimum = 1, Maximum = 3600, Value = penalties[i].Seconds, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 				psec.ValueChanged += (object? _, NumericUpDownValueChangedEventArgs _) => penalties[at].Seconds = (int)(psec.Value ?? 5);
-				Button premove = new Button { Content = "✕", Padding = new Thickness(6.0, 1.0), IsEnabled = !listOnly && penalties.Count > 1 };
+				Button premove = new Button { Content = "✕", Padding = new Thickness(6.0, 2.0), IsEnabled = !listOnly && penalties.Count > 1 };
 				premove.Click += (object? _, RoutedEventArgs _) => { penalties.RemoveAt(at); DrawPenalties(); };
 				penaltyRows.Children.Add(Row(new TextBlock { Text = (i + 1).ToString(CultureInfo.InvariantCulture), Width = 28.0, Foreground = Dim }, pname, psec, Note("seconds"), premove));
 			}
@@ -991,7 +991,7 @@ public sealed partial class EventDeskView : UserControl
 					Say("Coordinator key copied - send it privately.", bad: false);
 				}
 			};
-			box.Children.Add(Row(new TextBlock { Text = shown, FontFamily = Mono, FontSize = 18.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy));
+			box.Children.Add(Row(new TextBlock { Text = shown, FontFamily = Mono, FontSize = 17.0, FontWeight = FontWeight.Bold, Foreground = Accent }, copy));
 		}
 		box.Children.Add(new TextBlock { Text = "Coordinators", FontSize = 11.0, FontWeight = FontWeight.Bold, Opacity = 0.8, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		foreach (DeskCoordinator c in desk.Coordinators)

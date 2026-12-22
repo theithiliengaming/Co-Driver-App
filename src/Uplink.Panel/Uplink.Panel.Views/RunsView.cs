@@ -36,7 +36,7 @@ public class RunsView : UserControl
 			context.PushParent(border);
 			border.BorderBrush = UiTheme.Brush(4278986026u);
 			border.BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0);
-			border.Padding = new Thickness(0.0, 5.0, 0.0, 5.0);
+			border.Padding = new Thickness(0.0, 6.0, 0.0, 6.0);
 			Grid grid2;
 			Grid grid = (grid2 = new Grid());
 			((ISupportInitialize)grid).BeginInit();
@@ -50,7 +50,7 @@ public class RunsView : UserControl
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 			grid4.ColumnDefinitions = columnDefinitions;
-			grid4.ColumnSpacing = 10.0;
+			grid4.ColumnSpacing = 12.0;
 			Controls children = grid4.Children;
 			StackPanel stackPanel2;
 			StackPanel stackPanel = (stackPanel2 = new StackPanel());
@@ -60,7 +60,7 @@ public class RunsView : UserControl
 			StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 			context.PushParent(stackPanel4);
 			StackPanel stackPanel5 = stackPanel4;
-			stackPanel5.Spacing = 1.0;
+			stackPanel5.Spacing = 2.0;
 			Controls children2 = stackPanel5.Children;
 			TextBlock textBlock2;
 			TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -71,7 +71,7 @@ public class RunsView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock5 = textBlock4;
 			textBlock5.Classes.Add("value");
-			textBlock5.FontSize = 12.5;
+			textBlock5.FontSize = 12.0;
 			StyledProperty<string?> textProperty = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002ERunId_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -109,7 +109,7 @@ public class RunsView : UserControl
 			context.PushParent(stackPanel4);
 			StackPanel stackPanel9 = stackPanel4;
 			Grid.SetColumn(stackPanel9, 1);
-			stackPanel9.Spacing = 1.0;
+			stackPanel9.Spacing = 2.0;
 			stackPanel9.HorizontalAlignment = HorizontalAlignment.Right;
 			Controls children5 = stackPanel9.Children;
 			TextBlock textBlock11;
@@ -120,7 +120,7 @@ public class RunsView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock13 = textBlock4;
 			textBlock13.Classes.Add("value-dim");
-			textBlock13.FontSize = 11.5;
+			textBlock13.FontSize = 12.0;
 			StyledProperty<string?> textProperty3 = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension3 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002EWhen_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -138,7 +138,7 @@ public class RunsView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock17 = textBlock4;
 			textBlock17.Classes.Add("value-dim");
-			textBlock17.FontSize = 11.5;
+			textBlock17.FontSize = 12.0;
 			StyledProperty<string?> textProperty4 = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension4 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ERunRow_002CUplink_002EPanel_002ESize_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -244,8 +244,8 @@ public class RunsView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Border border2;
 		Border border = (border2 = new Border());

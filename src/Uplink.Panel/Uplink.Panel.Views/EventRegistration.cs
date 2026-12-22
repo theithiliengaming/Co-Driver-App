@@ -128,7 +128,7 @@ public sealed partial class EventDeskView
 		{
 			Border card = Card();
 			StackPanel inner = new StackPanel { Spacing = 6.0 };
-			inner.Children.Add(new TextBlock { Text = info.EventName, FontWeight = FontWeight.Bold, FontSize = 15.0 });
+			inner.Children.Add(new TextBlock { Text = info.EventName, FontWeight = FontWeight.Bold, FontSize = 15.5 });
 			inner.Children.Add(Note($"{EventKinds.Label(info.Kind)} · {(info.TeamRules != null ? "team event" : "solo")} · run by {info.Coordinator} · {info.Registered} registered" + (info.MaxEntrants is { } max ? $" of {max}" : "")));
 			bool open = info.State == RegistrationStates.Open;
 			inner.Children.Add(new TextBlock { Text = RegistrationWords(info.State, info.OpensUtc, info.ClosesUtc), Foreground = open ? Accent : Warn, FontWeight = FontWeight.SemiBold });
@@ -173,7 +173,7 @@ public sealed partial class EventDeskView
 		{
 			Border said = new Border
 			{
-				CornerRadius = new CornerRadius(8.0),
+				CornerRadius = new CornerRadius(Ui.Radius),
 				Padding = new Thickness(12.0, 8.0),
 				Background = UiTheme.Brush(result.Ok ? 0x2233D17Au : 0x22FF5F6Du),
 				BorderBrush = UiTheme.Brush(result.Ok ? 0xFF33D17Au : 0xFFFF5F6Du),
@@ -199,8 +199,8 @@ public sealed partial class EventDeskView
 	private Control KindPicker()
 	{
 		Border card = Card();
-		StackPanel box = new StackPanel { Spacing = 10.0 };
-		box.Children.Add(new TextBlock { Text = "NEW EVENT · WHAT KIND?", FontSize = 14.0, FontWeight = FontWeight.Bold, Foreground = Accent });
+		StackPanel box = new StackPanel { Spacing = 12.0 };
+		box.Children.Add(new TextBlock { Text = "NEW EVENT · WHAT KIND?", FontSize = 13.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		box.Children.Add(Note("Pick the kind of event first; the form for it follows."));
 		(string Kind, string Glyph, string Note)[] kinds =
 		{
@@ -217,7 +217,7 @@ public sealed partial class EventDeskView
 			{
 				Width = 210.0,
 				Height = 132.0,
-				Margin = new Thickness(0.0, 0.0, 10.0, 10.0),
+				Margin = new Thickness(0.0, 0.0, 12.0, 12.0),
 				HorizontalContentAlignment = HorizontalAlignment.Left,
 				VerticalContentAlignment = VerticalAlignment.Top,
 				Content = new StackPanel
@@ -227,7 +227,7 @@ public sealed partial class EventDeskView
 					{
 						new TextBlock { Text = glyph, FontSize = 22.0 },
 						new TextBlock { Text = EventKinds.Label(kind), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
-						new TextBlock { Text = note, FontSize = 11.5, Foreground = Dim, TextWrapping = TextWrapping.Wrap }
+						new TextBlock { Text = note, FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap }
 					}
 				}
 			};

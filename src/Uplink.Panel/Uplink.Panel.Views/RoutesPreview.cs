@@ -211,7 +211,7 @@ public static class RoutesPreview
 			Height = 720.0,
 			Position = new PixelPoint(740, 10),
 			WindowStartupLocation = WindowStartupLocation.Manual,
-			Content = new ScrollViewer { Content = new Border { Padding = new Thickness(14.0), Child = RouteSettingsPanels.NavMap(store, () => "map rebuilt from 'Preview' - 19 points") } }
+			Content = new ScrollViewer { Content = new Border { Padding = new Thickness(16.0), Child = RouteSettingsPanels.NavMap(store, () => "map rebuilt from 'Preview' - 19 points") } }
 		};
 		if (owner != null)
 		{
@@ -271,7 +271,7 @@ public static class RoutesPreview
 			Content = new Grid
 			{
 				ColumnDefinitions = new ColumnDefinitions("*,300"),
-				Margin = new Thickness(14.0),
+				Margin = new Thickness(16.0),
 				Children = { (Control)keysAndBar, (Control)brightness }
 			}
 		};
@@ -877,7 +877,7 @@ public static class RoutesPreview
 		StackPanel all = new StackPanel
 		{
 			Spacing = 4.0,
-			Margin = new Thickness(10.0)
+			Margin = new Thickness(12.0)
 		};
 		foreach (string group in RouteIcons.Groups)
 		{
@@ -896,7 +896,7 @@ public static class RoutesPreview
 				StackPanel tile = new StackPanel
 				{
 					Width = 92.0,
-					Spacing = 1.0,
+					Spacing = 2.0,
 					Margin = new Thickness(0.0, 0.0, 4.0, 4.0)
 				};
 				StackPanel pair = new StackPanel
@@ -920,7 +920,7 @@ public static class RoutesPreview
 				tile.Children.Add(new TextBlock
 				{
 					Text = icon.Name,
-					FontSize = 10.0,
+					FontSize = 9.5,
 					TextAlignment = TextAlignment.Center,
 					TextWrapping = TextWrapping.Wrap
 				});

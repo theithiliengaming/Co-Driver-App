@@ -298,7 +298,7 @@ public sealed class PartyRaceCard : UserControl
 	internal static Border Card(string title, params Control[] content)
 	{
 		Border card = RouteBarLook.Panel();
-		StackPanel s = new StackPanel { Spacing = 10.0 };
+		StackPanel s = new StackPanel { Spacing = 12.0 };
 		s.Children.Add(new TextBlock { Text = title, Classes = { "section" } });
 		foreach (Control c in content) s.Children.Add(c);
 		card.Child = s;

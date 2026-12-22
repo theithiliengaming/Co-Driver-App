@@ -33,7 +33,7 @@ public sealed class FlightCourseView : UserControl
 	private readonly ShellViewModel _shell;
 	private readonly Viewport _view;
 	private readonly ComboBox _pick = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a course" };
-	private readonly StackPanel _side = new StackPanel { Spacing = 10 };
+	private readonly StackPanel _side = new StackPanel { Spacing = 12 };
 	private readonly TextBlock _status = new TextBlock { FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private FlightCourse? _course;
 	private string? _path;
@@ -100,7 +100,7 @@ public sealed class FlightCourseView : UserControl
 		DockPanel.SetDock(_status, Dock.Bottom);
 		_status.Margin = new Thickness(0, 6, 0, 0);
 		left.Children.Add(_status);
-		left.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _view });
+		left.Children.Add(new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = _view });
 
 		Border pickCard = RouteBarLook.Panel();
 		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "Flight Course", Classes = { "section" } }, Note("Open, make, save, import and export courses in the ribbon above the view.") } };
@@ -113,12 +113,12 @@ public sealed class FlightCourseView : UserControl
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 10, Children = { groundCard, MeshCard(), _terrain } }
-			: new StackPanel { Spacing = 10, Children = { pickCard, _side, underCourse } };
+			? new StackPanel { Spacing = 12, Children = { groundCard, MeshCard(), _terrain } }
+			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
 		// The ribbon runs across the whole panel, above the view and the cards.
-		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(14, 0, 14, 14) };
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,380"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(16, 0, 16, 16) };
 		Grid.SetColumnSpan(top, 3);
 		root.Children.Add(top);
 		Grid.SetRow(left, 1);
@@ -516,7 +516,7 @@ public sealed class FlightCourseView : UserControl
 
 	private static Button Small(string text, string tip, bool enabled, Action click)
 	{
-		Button b = new Button { Content = text, Padding = new Thickness(6, 1), IsEnabled = enabled, FontSize = 11 };
+		Button b = new Button { Content = text, Padding = new Thickness(6, 2), IsEnabled = enabled, FontSize = 11 };
 		ToolTip.SetTip(b, tip);
 		b.Click += (object? _, RoutedEventArgs _) => click();
 		return b;
@@ -706,7 +706,7 @@ public sealed class FlightCourseView : UserControl
 		shape.Items.Add(new ComboBoxItem { Content = "Plane", Tag = GateShapes.Plane });
 		shape.SelectedIndex = g.Shape == GateShapes.Plane ? 1 : 0;
 		shape.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((shape.SelectedItem as ComboBoxItem)?.Tag is string s && s != g.Shape) { g.Shape = s; Dispatcher.UIThread.Post(() => Save()); } };
-		StackPanel box = new StackPanel { Spacing = 4, Margin = new Thickness(18, 2, 0, 8), Children = { name, Row("Shape", shape) } };
+		StackPanel box = new StackPanel { Spacing = 4, Margin = new Thickness(16, 2, 0, 8), Children = { name, Row("Shape", shape) } };
 		if (g.Shape == GateShapes.Sphere)
 			box.Children.Add(Row("Radius", Number(g.RadiusM, 5, 5000, 5, "0", v => g.RadiusM = v), Note("m")));
 		else

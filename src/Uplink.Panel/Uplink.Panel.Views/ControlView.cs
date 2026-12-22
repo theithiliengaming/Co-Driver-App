@@ -82,7 +82,7 @@ public class ControlView : UserControl
 			context.PushParent(textBlock4);
 			TextBlock textBlock9 = textBlock4;
 			textBlock9.Classes.Add("label");
-			textBlock9.FontSize = 10.0;
+			textBlock9.FontSize = 9.5;
 			StyledProperty<string?> textProperty2 = TextBlock.TextProperty;
 			CompiledBindingExtension compiledBindingExtension2 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ENavTargetViewModel_002CUplink_002EPanel_002EWhere_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
 			context.ProvideTargetProperty = TextBlock.TextProperty;
@@ -147,7 +147,7 @@ public class ControlView : UserControl
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
 			columnDefinitions.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
 			grid.ColumnDefinitions = columnDefinitions;
-			grid.Margin = new Thickness(0.0, 1.0, 0.0, 1.0);
+			grid.Margin = new Thickness(0.0, 2.0, 0.0, 2.0);
 			Controls children = grid.Children;
 			TextBlock textBlock2;
 			TextBlock textBlock = (textBlock2 = new TextBlock());
@@ -367,8 +367,8 @@ public class ControlView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		Expander expander2;
 		Expander expander = (expander2 = new Expander());
@@ -768,7 +768,7 @@ public class ControlView : UserControl
 		rowDefinitions2.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		rowDefinitions2.Add(new RowDefinition(new GridLength(0.0, GridUnitType.Auto)));
 		grid9.RowDefinitions = rowDefinitions2;
-		grid9.RowSpacing = 1.0;
+		grid9.RowSpacing = 2.0;
 		Controls children20 = grid9.Children;
 		TextBlock textBlock53;
 		TextBlock textBlock52 = (textBlock53 = new TextBlock());

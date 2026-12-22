@@ -92,7 +92,7 @@ public sealed partial class RoutesView
 		{
 			ColumnDefinitions = columns,
 			RowDefinitions = new RowDefinitions("Auto,*"),
-			Margin = new Thickness(14.0, 4.0, 14.0, 14.0)
+			Margin = new Thickness(16.0, 4.0, 16.0, 16.0)
 		};
 		Grid.SetColumnSpan(overlaySettings, 5);
 		grid.Children.Add(overlaySettings);
@@ -167,7 +167,7 @@ public sealed partial class RoutesView
 		_refit?.Invoke();
 	}
 
-	private static TextBlock CardTitle(string text) => new TextBlock { Text = text, FontSize = 14.0, FontWeight = FontWeight.Bold };
+	private static TextBlock CardTitle(string text) => new TextBlock { Text = text, FontSize = 13.0, FontWeight = FontWeight.Bold };
 
 	// ───────────────────────── Route List
 
@@ -218,7 +218,7 @@ public sealed partial class RoutesView
 		foreach (Button b in new[] { import, export, exportPoints, edit })
 		{
 			b.FontSize = 12.0;
-			b.Padding = new Thickness(8.0, 3.0);
+			b.Padding = new Thickness(8.0, 2.0);
 			b.Margin = new Thickness(0.0, 0.0, 6.0, 6.0);
 			buttons.Children.Add(b);
 		}
@@ -259,15 +259,15 @@ public sealed partial class RoutesView
 		Guid id = layer.Id;
 		string state = _vm.Store.IsMissing(id) ? "file missing" : _vm.Store.FileOf(id) == null ? "not saved yet" : _vm.Store.HasUnsaved(id) ? "unsaved" : "";
 		TextBlock name = new TextBlock { Text = layer.Name, FontSize = 12.0, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-		TextBlock count = new TextBlock { Text = layer.Points.Count.ToString(CultureInfo.InvariantCulture) + (state.Length > 0 ? " · " + state : ""), FontSize = 10.5, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6.0, 0.0, 0.0, 0.0) };
+		TextBlock count = new TextBlock { Text = layer.Points.Count.ToString(CultureInfo.InvariantCulture) + (state.Length > 0 ? " · " + state : ""), FontSize = 11.0, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6.0, 0.0, 0.0, 0.0) };
 		DockPanel dock = new DockPanel();
 		DockPanel.SetDock(count, Dock.Right);
 		dock.Children.Add(count);
 		dock.Children.Add(name);
 		Border bar = new Border
 		{
-			CornerRadius = new CornerRadius(3.0),
-			Padding = new Thickness(8.0, 5.0),
+			CornerRadius = new CornerRadius(Ui.RadiusInner),
+			Padding = new Thickness(8.0, 6.0),
 			BorderThickness = new Thickness(2.0),
 			Child = dock,
 			Cursor = new Cursor(StandardCursorType.Hand)
@@ -428,7 +428,7 @@ public sealed partial class RoutesView
 		ask.Content = new StackPanel
 		{
 			Margin = new Thickness(16.0),
-			Spacing = 14.0,
+			Spacing = 16.0,
 			Children =
 			{
 				new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
@@ -454,7 +454,7 @@ public sealed partial class RoutesView
 		ask.Content = new StackPanel
 		{
 			Margin = new Thickness(16.0),
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children =
 			{
 				new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap },
@@ -475,7 +475,7 @@ public sealed partial class RoutesView
 		_overlayPanel ??= OverlayChoice();
 		FillOverlay();
 		RouteLayer? editing = _selected is Guid s ? _vm.Store.Find(s) : null;
-		StackPanel body = new StackPanel { Spacing = 10.0, Margin = new Thickness(16.0) };
+		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("ON THE GAME"));
 		body.Children.Add(Hint("The route on the game is the orange one in the Route List (double-click a route there). Or let it follow the route open in the editor."));
 		body.Children.Add(_overlayPanel);
@@ -781,20 +781,18 @@ public sealed partial class RoutesView
 
 	private static Button HeadButton(string text, IBrush back, IBrush fore, EventHandler<RoutedEventArgs> click)
 	{
-		Button b = MakeButton(text, click);
+		// v1.5: the large button (52 = two small buttons stacked with a 4 px gap).
+		Button b = Ui.Big(MakeButton(text, click));
 		b.Background = back;
 		b.Foreground = fore;
 		b.FontWeight = FontWeight.Bold;
-		b.Padding = new Thickness(16.0, 7.0);
 		return b;
 	}
 
 	private static Button SmallTool(string text, EventHandler<RoutedEventArgs> click)
 	{
-		Button b = MakeButton(text, click);
-		b.FontSize = 11.0;
-		b.Padding = new Thickness(9.0, 3.0);
-		return b;
+		// v1.5: the small button (24 px), the same height as the dropdowns and text boxes beside it.
+		return Ui.Little(MakeButton(text, click));
 	}
 
 	/// <summary>The marks as bundles (a mark and its attached points), in the order the sort choice shows them.</summary>
@@ -837,7 +835,7 @@ public sealed partial class RoutesView
 				_rows.Children.Add(tie);
 			}
 			foreach (RoutePoint a in attached) _rows.Children.Add(AttachedRow(layer, a, mark));
-			_rows.Children.Add(new Border { Height = 1.0, Background = RuleLine, Margin = new Thickness(0.0, 5.0) });
+			_rows.Children.Add(new Border { Height = 1.0, Background = RuleLine, Margin = new Thickness(0.0, 6.0) });
 		}
 	}
 
@@ -873,7 +871,7 @@ public sealed partial class RoutesView
 		note.Margin = new Thickness(6.0, 0.0, 0.0, 0.0);
 		Place(row, note, 4);
 		Button attach = RowButton("+", "Attach a hazard or obstacle to this mark (it shows with it and moves with it)", layer.Points.Count < RouteLayer.MaxPoints, (object? _, RoutedEventArgs _) => AttachTo(layer, p));
-		attach.FontSize = 16.0;
+		attach.FontSize = 15.5;
 		Place(row, attach, 5);
 		Place(row, ShowToggle(p.Shown, (bool on) => { p.Shown = on; _vm.Save(layer); }), 6);
 		Button delete = RowButton("x", p.Locked ? "Locked - unlock it to delete it" : "Delete this mark (and the points attached to it)", !p.Locked, (object? _, RoutedEventArgs _) =>
@@ -896,7 +894,7 @@ public sealed partial class RoutesView
 
 	private Control AttachedRow(RouteLayer layer, RoutePoint p, RoutePoint mark)
 	{
-		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions(RowColumns), Margin = new Thickness(26.0, 1.0, 0.0, 1.0), Background = Brushes.Transparent };
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions(RowColumns), Margin = new Thickness(24.0, 2.0, 0.0, 2.0), Background = Brushes.Transparent };
 		double dim = p.Shown && mark.Shown ? 1.0 : 0.45;
 		Button minus = RowButton("—", p.Locked ? "Locked - unlock it to remove it" : "Remove this attached point", !p.Locked, (object? _, RoutedEventArgs _) =>
 		{
@@ -977,7 +975,7 @@ public sealed partial class RoutesView
 
 	private TextBox NameBox(RouteLayer layer, RoutePoint p, string watermark, double dim)
 	{
-		TextBox name = new TextBox { Text = p.Name, Watermark = watermark, FontSize = 12.0, MinHeight = 26.0, Padding = new Thickness(6.0, 3.0), VerticalContentAlignment = VerticalAlignment.Center, Opacity = dim < 1.0 ? 0.6 : 1.0, MaxLength = 80 };
+		TextBox name = new TextBox { Text = p.Name, Watermark = watermark, FontSize = 12.0, MinHeight = Ui.Small, Padding = new Thickness(6.0, 2.0), VerticalContentAlignment = VerticalAlignment.Center, Opacity = dim < 1.0 ? 0.6 : 1.0, MaxLength = 80 };
 		if (dim < 1.0) name.BorderBrush = RuleLine;
 		Commit(name, (string text) =>
 		{
@@ -993,7 +991,7 @@ public sealed partial class RoutesView
 
 	private TextBox NoteBox(RouteLayer layer, RoutePoint p, string watermark, double dim)
 	{
-		TextBox note = new TextBox { Text = p.Note, Watermark = watermark, FontSize = 12.0, MinHeight = 26.0, Padding = new Thickness(6.0, 3.0), VerticalContentAlignment = VerticalAlignment.Center, Opacity = dim < 1.0 ? 0.6 : 1.0 };
+		TextBox note = new TextBox { Text = p.Note, Watermark = watermark, FontSize = 12.0, MinHeight = Ui.Small, Padding = new Thickness(6.0, 2.0), VerticalContentAlignment = VerticalAlignment.Center, Opacity = dim < 1.0 ? 0.6 : 1.0 };
 		if (dim < 1.0) note.BorderBrush = RuleLine;
 		ToolTip.SetTip(note, "Shown in the route bar's Notes panel as you come up to this point");
 		Commit(note, (string text) =>
@@ -1085,7 +1083,7 @@ public sealed partial class RoutesView
 			BorderBrush = dim < 1.0 ? RuleLine : TealEdge,
 			BorderThickness = new Thickness(1.5),
 			VerticalAlignment = VerticalAlignment.Center,
-			Content = new Border { Width = 14.0, Height = 14.0, CornerRadius = new CornerRadius(2.0), Background = Brush(p.Colour), Opacity = dim }
+			Content = new Border { Width = 14.0, Height = 14.0, CornerRadius = new CornerRadius(Ui.RadiusInner), Background = Brush(p.Colour), Opacity = dim }
 		};
 		ToolTip.SetTip(b, RouteColours.NameOf(p.Colour) + " - click for every colour");
 		Flyout flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
@@ -1190,7 +1188,7 @@ public sealed partial class RoutesView
 			Background = Brushes.Transparent,
 			Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
 			VerticalAlignment = VerticalAlignment.Center,
-			Child = new TextBlock { Text = "≡", FontSize = 18.0, Foreground = DimBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+			Child = new TextBlock { Text = "≡", FontSize = 17.0, Foreground = DimBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
 		};
 		ToolTip.SetTip(handle, p.Locked ? "Locked in place" : "Drag to move this mark (and what's attached or grouped with it)");
 		handle.PointerPressed += (object? _, PointerPressedEventArgs e) =>
@@ -1322,7 +1320,7 @@ public sealed partial class RoutesView
 		w.Content = new StackPanel
 		{
 			Margin = new Thickness(16.0),
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children =
 			{
 				new TextBlock { Text = NameOnly(p), FontWeight = FontWeight.Bold },

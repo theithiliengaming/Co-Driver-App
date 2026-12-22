@@ -40,7 +40,7 @@ public sealed class PartyPanel : UserControl
 
 	private readonly IPartySource _source;
 
-	private readonly StackPanel _body = new StackPanel { Spacing = 10.0 };
+	private readonly StackPanel _body = new StackPanel { Spacing = 12.0 };
 
 	private string? _typedName;
 

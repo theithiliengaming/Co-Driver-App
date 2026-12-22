@@ -79,7 +79,7 @@ public sealed class IndustryPanel : UserControl
 		_desk = desk;
 		_staffSide = staffSide;
 		_hudEvent = hudEvent;
-		StackPanel outer = new StackPanel { Spacing = 10.0, Margin = hudEvent != null ? new Thickness(10.0) : new Thickness(12.0, 10.0, 12.0, 16.0), MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
+		StackPanel outer = new StackPanel { Spacing = 12.0, Margin = hudEvent != null ? new Thickness(12.0) : new Thickness(12.0, 12.0, 12.0, 16.0), MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
 		outer.Children.Add(_body);
 		outer.Children.Add(_status);
 		Content = new ScrollViewer { Content = outer, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -260,7 +260,7 @@ public sealed class IndustryPanel : UserControl
 		if (!compact)
 		{
 			s.Children.Add(Fold.Section("industry-standings-" + ev.Id, "Standings", true, true, Standings(v)));
-			if (ev.Brief != null) s.Children.Add(Fold.Section("industry-brief-" + ev.Id, "Brief & Rules", false, true, new SelectableTextBlock { Text = ev.Brief, TextWrapping = TextWrapping.Wrap, FontSize = 12.5 }));
+			if (ev.Brief != null) s.Children.Add(Fold.Section("industry-brief-" + ev.Id, "Brief & Rules", false, true, new SelectableTextBlock { Text = ev.Brief, TextWrapping = TextWrapping.Wrap, FontSize = 12.0 }));
 			StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0 };
 			Button pop = new Button { Content = "Pop Out HUD ⧉" };
 			ToolTip.SetTip(pop, "This event in a small window that stays on top of the game: the clock, your score and the log form.");
@@ -486,7 +486,7 @@ public sealed class IndustryPanel : UserControl
 			case "location": label = "Location"; input = Text(f.Location, x => f.Location = x, rules.Kind == IndustryKinds.Mining ? "planet / moon / belt" : "system · location"); break;
 			default: label = field; input = new TextBlock(); break;
 		}
-		return new StackPanel { Spacing = 2.0, Margin = new Thickness(0, 0, 10, 6), Children = { new TextBlock { Text = label, FontSize = 11.0, Foreground = Muted }, input } };
+		return new StackPanel { Spacing = 2.0, Margin = new Thickness(0, 0, 12, 6), Children = { new TextBlock { Text = label, FontSize = 11.0, Foreground = Muted }, input } };
 	}
 
 	// ───────────────────────────────────────────── runs and standings
@@ -495,7 +495,7 @@ public sealed class IndustryPanel : UserControl
 	private Control Runs(IndustryView v, List<IndustryRun> runs, bool staff, bool compact)
 	{
 		IndustryEvent ev = v.Event;
-		StackPanel list = new StackPanel { Spacing = 3.0 };
+		StackPanel list = new StackPanel { Spacing = 4.0 };
 		if (runs.Count == 0) list.Children.Add(Note(staff ? "Nothing to show." : "No runs logged yet."));
 		foreach (IndustryRun r in runs.Take(compact ? 5 : 200))
 		{
@@ -507,7 +507,7 @@ public sealed class IndustryPanel : UserControl
 				if (r.State != IndustryRunStates.Accepted) buttons.Add(Small("✓ Accept", async () => await Ask(new EventRequest { Action = EventRequest.IndustryReview, EventId = ev.Id, RunId = runId, On = true })));
 				if (r.State != IndustryRunStates.Rejected)
 				{
-					TextBox why = new TextBox { Watermark = "reason", Width = 150.0, FontSize = 11.0, MinHeight = 22.0, Padding = new Thickness(6.0, 1.0) };
+					TextBox why = new TextBox { Watermark = "reason", Width = 150.0, FontSize = 11.0, MinHeight = 22.0, Padding = new Thickness(6.0, 2.0) };
 					buttons.Add(Small("✗ Reject", async () => await Ask(new EventRequest { Action = EventRequest.IndustryReview, EventId = ev.Id, RunId = runId, On = false, Note = why.Text })));
 					buttons.Add(why);
 				}
@@ -518,7 +518,7 @@ public sealed class IndustryPanel : UserControl
 				buttons.Add(Small("Add Screenshot", async () => await AddShot(ev.Id, runId)));
 			if ((staff && ev.Phase != IndustryPhases.Final) || (!staff && r.State == IndustryRunStates.Pending && ev.Phase == IndustryPhases.Running))
 			{
-				Button del = new Button { Content = "Del", FontSize = 11.0, Padding = new Thickness(6.0, 1.0) };
+				Button del = new Button { Content = "Del", FontSize = 11.0, Padding = new Thickness(6.0, 2.0) };
 				del.Click += async (object? _, RoutedEventArgs _) =>
 				{
 					if (!Equals(del.Tag, "sure")) { del.Tag = "sure"; del.Content = "Sure?"; return; }
@@ -534,11 +534,11 @@ public sealed class IndustryPanel : UserControl
 				_ when !r.Shot && ev.Rules.ScreenshotRequired => ("⏳ needs its screenshot", Warn),
 				_ => ("⏳ waiting for review", Muted)
 			};
-			StackPanel words = new StackPanel { Spacing = 1.0, Margin = new Thickness(6, 2, 0, 0) };
+			StackPanel words = new StackPanel { Spacing = 2.0, Margin = new Thickness(6, 2, 0, 0) };
 			words.Children.Add(new TextBlock
 			{
 				Text = $"#{r.Number}" + (staff ? " · " + teamName : "") + " · " + r.Summary(ev.Rules.Kind) + (r.Ship != null ? " · " + r.Ship : "") + $" · {IndustryScoring.Show(r.Score)}",
-				FontSize = 12.5, TextWrapping = TextWrapping.Wrap
+				FontSize = 12.0, TextWrapping = TextWrapping.Wrap
 			});
 			words.Children.Add(new TextBlock { Text = $"{r.LoggedUtc.ToLocalTime():HH:mm:ss} by {r.ByName} · {state}", FontSize = 11.0, Foreground = brush, TextWrapping = TextWrapping.Wrap });
 			list.Children.Add(SettingRow.Make(words, null, buttons.ToArray()));
@@ -554,7 +554,7 @@ public sealed class IndustryPanel : UserControl
 		int row = 0;
 		void Cell(string text, int col, IBrush? brush = null, bool bold = false, HorizontalAlignment align = HorizontalAlignment.Left)
 		{
-			TextBlock t = new TextBlock { Text = text, FontSize = 12.5, Foreground = brush ?? UiTheme.Brush(0xFFE6E4DEu), FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, HorizontalAlignment = align, Margin = new Thickness(0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+			TextBlock t = new TextBlock { Text = text, FontSize = 12.0, Foreground = brush ?? UiTheme.Brush(0xFFE6E4DEu), FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, HorizontalAlignment = align, Margin = new Thickness(0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
 			Grid.SetRow(t, row);
 			Grid.SetColumn(t, col);
 			g.Children.Add(t);
@@ -718,9 +718,9 @@ public sealed class IndustryPanel : UserControl
 
 	private static Control Row(string label, Control input, string? note)
 	{
-		StackPanel words = new StackPanel { Spacing = 1.0, Margin = new Thickness(8, 4, 0, 0) };
+		StackPanel words = new StackPanel { Spacing = 2.0, Margin = new Thickness(8, 4, 0, 0) };
 		words.Children.Add(new TextBlock { Text = label, FontWeight = FontWeight.SemiBold });
-		if (note != null) words.Children.Add(new TextBlock { Text = note, FontSize = 11.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+		if (note != null) words.Children.Add(new TextBlock { Text = note, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
 		return SettingRow.Make(words, null, input);
 	}
 
@@ -781,7 +781,7 @@ public sealed class IndustryPanel : UserControl
 		{
 			if (TopLevel.GetTopLevel(this)?.Clipboard is { } clip) { await clip.SetTextAsync(shownKey); Say("Key copied: " + shownKey); }
 		};
-		h.Children.Add(SettingRow.Make(new TextBlock { Text = shownKey, FontFamily = Mono, FontSize = 16.0, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 4, 0, 0) }, null, copy));
+		h.Children.Add(SettingRow.Make(new TextBlock { Text = shownKey, FontFamily = Mono, FontSize = 15.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 4, 0, 0) }, null, copy));
 		h.Children.Add(Note("Teams register with this key in the app (Race ▸ Race ▸ Register for New Event) while registration is open."));
 		head.Child = h;
 		yield return head;
@@ -797,12 +797,12 @@ public sealed class IndustryPanel : UserControl
 			buttons.Add(Small(t.CheckedIn ? "✓ In" : "Check In", async () => await Ask(new EventRequest { Action = EventRequest.IndustryTeam, EventId = id, TeamId = teamId, Mode = "checkin", On = !t.CheckedIn })));
 			if (t.Disqualified == null)
 			{
-				TextBox why = new TextBox { Watermark = "reason", Width = 140.0, FontSize = 11.0, MinHeight = 22.0, Padding = new Thickness(6.0, 1.0) };
+				TextBox why = new TextBox { Watermark = "reason", Width = 140.0, FontSize = 11.0, MinHeight = 22.0, Padding = new Thickness(6.0, 2.0) };
 				buttons.Add(Small("DQ", async () => await Ask(new EventRequest { Action = EventRequest.IndustryTeam, EventId = id, TeamId = teamId, On = true, Note = why.Text })));
 				buttons.Add(why);
 			}
 			else buttons.Add(Small("Reinstate", async () => await Ask(new EventRequest { Action = EventRequest.IndustryTeam, EventId = id, TeamId = teamId, On = false })));
-			Button remove = new Button { Content = "Remove", FontSize = 11.0, Padding = new Thickness(6.0, 1.0) };
+			Button remove = new Button { Content = "Remove", FontSize = 11.0, Padding = new Thickness(6.0, 2.0) };
 			remove.Click += async (object? _, RoutedEventArgs _) =>
 			{
 				if (!Equals(remove.Tag, "sure")) { remove.Tag = "sure"; remove.Content = "Sure?"; return; }
@@ -821,7 +821,7 @@ public sealed class IndustryPanel : UserControl
 			var reply = await Ask(new EventRequest { Action = EventRequest.IndustryAddTeam, EventId = id, Name = newName.Text, Count = newSize.SelectedIndex + 1 });
 			if (reply.Ok) newName.Text = "";
 		});
-		teams.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(0, 6, 0, 0), Children = { add, newName, newSize, new TextBlock { Text = "for pilots without Co-Driver", Foreground = Muted, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center } } });
+		teams.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(0, 6, 0, 0), Children = { add, newName, newSize, new TextBlock { Text = "for pilots without Co-Driver", Foreground = Muted, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center } } });
 		teamsCard.Child = teams;
 		yield return Fold.Card("industry-staff-teams", teamsCard);
 
@@ -916,7 +916,7 @@ public sealed class IndustryPanel : UserControl
 
 	private static Button Small(string text, Func<Task> click)
 	{
-		Button b = new Button { Content = text, FontSize = 11.0, Padding = new Thickness(6.0, 1.0) };
+		Button b = new Button { Content = text, FontSize = 11.0, Padding = new Thickness(6.0, 2.0) };
 		b.Click += async (object? _, RoutedEventArgs _) => await click();
 		return b;
 	}
@@ -981,7 +981,7 @@ public sealed class IndustryHudWindow : Window
 		Height = 620;
 		Topmost = true;
 		Background = UiTheme.Brush(0xF2071012u);
-		CheckBox top = new CheckBox { Content = "Keep on Top", IsChecked = true, Margin = new Thickness(10, 6, 10, 0) };
+		CheckBox top = new CheckBox { Content = "Keep on Top", IsChecked = true, Margin = new Thickness(12, 6, 12, 0) };
 		top.IsCheckedChanged += (object? _, RoutedEventArgs _) => Topmost = top.IsChecked == true;
 		DockPanel dock = new DockPanel();
 		DockPanel.SetDock(top, Dock.Top);

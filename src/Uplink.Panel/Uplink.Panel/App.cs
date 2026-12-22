@@ -752,7 +752,7 @@ public class App : Application
 			((ISupportInitialize)obj).BeginInit();
 			AvaloniaObjectExtensions.Bind((AvaloniaObject)obj, Border.BackgroundProperty, new TemplateBinding(TemplatedControl.BackgroundProperty).ProvideValue());
 			((AvaloniaObject)obj).SetValue(Border.CornerRadiusProperty, new CornerRadius(4.0, 4.0, 4.0, 4.0), BindingPriority.Template);
-			((AvaloniaObject)obj).SetValue(Layoutable.MarginProperty, new Thickness(1.0, 1.0, 1.0, 1.0), BindingPriority.Template);
+			((AvaloniaObject)obj).SetValue(Layoutable.MarginProperty, new Thickness(2.0, 2.0, 2.0, 2.0), BindingPriority.Template);
 			((ISupportInitialize)obj).EndInit();
 			return obj;
 		}
@@ -1499,7 +1499,7 @@ public class App : Application
 		style18.Add(setter35);
 		Setter setter36 = new Setter();
 		setter36.Property = Border.BorderThicknessProperty;
-		setter36.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter36.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style18.Add(setter36);
 		Setter setter37 = new Setter();
 		setter37.Property = Border.CornerRadiusProperty;
@@ -1523,7 +1523,7 @@ public class App : Application
 		style19.Add(setter40);
 		Setter setter41 = new Setter();
 		setter41.Property = TemplatedControl.BorderThicknessProperty;
-		setter41.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter41.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style19.Add(setter41);
 		Setter setter42 = new Setter();
 		setter42.Property = TemplatedControl.ForegroundProperty;
@@ -1595,7 +1595,7 @@ public class App : Application
 		style23.Add(setter53);
 		Setter setter54 = new Setter();
 		setter54.Property = TemplatedControl.BorderThicknessProperty;
-		setter54.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter54.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style23.Add(setter54);
 		Setter setter55 = new Setter();
 		setter55.Property = TemplatedControl.ForegroundProperty;
@@ -1607,7 +1607,7 @@ public class App : Application
 		style23.Add(setter56);
 		Setter setter57 = new Setter();
 		setter57.Property = TemplatedControl.PaddingProperty;
-		setter57.Value = new Thickness(10.0, 5.0, 10.0, 5.0);
+		setter57.Value = new Thickness(12.0, 6.0, 12.0, 6.0);
 		style23.Add(setter57);
 		Setter setter58 = new Setter();
 		setter58.Property = TemplatedControl.FontSizeProperty;
@@ -1641,7 +1641,7 @@ public class App : Application
 		style25.Add(setter62);
 		Setter setter63 = new Setter();
 		setter63.Property = TemplatedControl.BorderThicknessProperty;
-		setter63.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter63.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style25.Add(setter63);
 		Setter setter64 = new Setter();
 		setter64.Property = TemplatedControl.ForegroundProperty;
@@ -1720,7 +1720,7 @@ public class App : Application
 		style29.Add(setter76);
 		Setter setter77 = new Setter();
 		setter77.Property = TemplatedControl.BorderThicknessProperty;
-		setter77.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter77.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style29.Add(setter77);
 		Setter setter78 = new Setter();
 		setter78.Property = TemplatedControl.CornerRadiusProperty;
@@ -1763,7 +1763,7 @@ public class App : Application
 		style30.Add(setter85);
 		Setter setter86 = new Setter();
 		setter86.Property = TemplatedControl.PaddingProperty;
-		setter86.Value = new Thickness(12.0, 10.0, 12.0, 10.0);
+		setter86.Value = new Thickness(12.0, 12.0, 12.0, 12.0);
 		style30.Add(setter86);
 		Setter setter87 = new Setter();
 		setter87.Property = TemplatedControl.TemplateProperty;
@@ -1830,11 +1830,11 @@ public class App : Application
 		style35.Add(setter94);
 		Setter setter95 = new Setter();
 		setter95.Property = Border.BorderThicknessProperty;
-		setter95.Value = new Thickness(0.0, 1.0, 0.0, 0.0);
+		setter95.Value = new Thickness(0.0, 2.0, 0.0, 0.0);
 		style35.Add(setter95);
 		Setter setter96 = new Setter();
 		setter96.Property = Decorator.PaddingProperty;
-		setter96.Value = new Thickness(0.0, 10.0, 0.0, 0.0);
+		setter96.Value = new Thickness(0.0, 12.0, 0.0, 0.0);
 		style35.Add(setter96);
 		Setter setter97 = new Setter();
 		setter97.Property = Layoutable.MarginProperty;
@@ -2037,7 +2037,7 @@ public class App : Application
 		style46.Add(setter131);
 		Setter setter132 = new Setter();
 		setter132.Property = Border.BorderThicknessProperty;
-		setter132.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter132.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style46.Add(setter132);
 		Setter setter133 = new Setter();
 		setter133.Property = Border.CornerRadiusProperty;
@@ -2045,7 +2045,7 @@ public class App : Application
 		style46.Add(setter133);
 		Setter setter134 = new Setter();
 		setter134.Property = Decorator.PaddingProperty;
-		setter134.Value = new Thickness(10.0, 4.0, 10.0, 4.0);
+		setter134.Value = new Thickness(12.0, 4.0, 12.0, 4.0);
 		style46.Add(setter134);
 		styles46.Add(style46);
 		Styles styles47 = app2.Styles;
@@ -2061,7 +2061,7 @@ public class App : Application
 		style47.Add(setter136);
 		Setter setter137 = new Setter();
 		setter137.Property = Border.BorderThicknessProperty;
-		setter137.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter137.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style47.Add(setter137);
 		Setter setter138 = new Setter();
 		setter138.Property = Border.CornerRadiusProperty;
@@ -2069,7 +2069,7 @@ public class App : Application
 		style47.Add(setter138);
 		Setter setter139 = new Setter();
 		setter139.Property = Decorator.PaddingProperty;
-		setter139.Value = new Thickness(8.0, 3.0, 8.0, 3.0);
+		setter139.Value = new Thickness(8.0, 4.0, 8.0, 4.0);
 		style47.Add(setter139);
 		Setter setter140 = new Setter();
 		setter140.Property = Layoutable.MinHeightProperty;
@@ -2217,7 +2217,7 @@ public class App : Application
 		style54.Add(setter167);
 		Setter setter168 = new Setter();
 		setter168.Property = TemplatedControl.BorderThicknessProperty;
-		setter168.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter168.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style54.Add(setter168);
 		Setter setter169 = new Setter();
 		setter169.Property = TemplatedControl.ForegroundProperty;
@@ -2294,7 +2294,7 @@ public class App : Application
 		style58.Add(setter180);
 		Setter setter181 = new Setter();
 		setter181.Property = TemplatedControl.BorderThicknessProperty;
-		setter181.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter181.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style58.Add(setter181);
 		Setter setter182 = new Setter();
 		setter182.Property = TemplatedControl.ForegroundProperty;
@@ -2368,7 +2368,7 @@ public class App : Application
 			.OfType(typeof(StackPanel));
 		Setter setter192 = new Setter();
 		setter192.Property = Layoutable.MarginProperty;
-		setter192.Value = new Thickness(0.0, 9.0, 0.0, 9.0);
+		setter192.Value = new Thickness(0.0, 8.0, 0.0, 8.0);
 		style63.Add(setter192);
 		styles63.Add(style63);
 		Styles styles64 = app2.Styles;
@@ -2404,7 +2404,7 @@ public class App : Application
 		style64.Add(setter199);
 		Setter setter200 = new Setter();
 		setter200.Property = Layoutable.MarginProperty;
-		setter200.Value = new Thickness(0.0, 11.0, 0.0, 0.0);
+		setter200.Value = new Thickness(0.0, 12.0, 0.0, 0.0);
 		style64.Add(setter200);
 		styles64.Add(style64);
 		Styles styles65 = app2.Styles;
@@ -2464,7 +2464,7 @@ public class App : Application
 		style69.Add(setter209);
 		Setter setter210 = new Setter();
 		setter210.Property = Border.BorderThicknessProperty;
-		setter210.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter210.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style69.Add(setter210);
 		Setter setter211 = new Setter();
 		setter211.Property = Border.CornerRadiusProperty;
@@ -2492,7 +2492,7 @@ public class App : Application
 		style70.Add(setter215);
 		Setter setter216 = new Setter();
 		setter216.Property = TemplatedControl.PaddingProperty;
-		setter216.Value = new Thickness(9.0, 3.0, 9.0, 3.0);
+		setter216.Value = new Thickness(8.0, 4.0, 8.0, 4.0);
 		style70.Add(setter216);
 		Setter setter217 = new Setter();
 		setter217.Property = TemplatedControl.FontSizeProperty;
@@ -2542,7 +2542,7 @@ public class App : Application
 		style73.Add(setter224);
 		Setter setter225 = new Setter();
 		setter225.Property = Border.BorderThicknessProperty;
-		setter225.Value = new Thickness(5.0, 1.0, 1.0, 1.0);
+		setter225.Value = new Thickness(6.0, 2.0, 2.0, 2.0);
 		style73.Add(setter225);
 		Setter setter226 = new Setter();
 		setter226.Property = Border.CornerRadiusProperty;
@@ -2550,7 +2550,7 @@ public class App : Application
 		style73.Add(setter226);
 		Setter setter227 = new Setter();
 		setter227.Property = Decorator.PaddingProperty;
-		setter227.Value = new Thickness(11.0, 8.0, 12.0, 8.0);
+		setter227.Value = new Thickness(12.0, 8.0, 12.0, 8.0);
 		style73.Add(setter227);
 		Setter setter228 = new Setter();
 		setter228.Property = Layoutable.MinHeightProperty;
@@ -2639,11 +2639,11 @@ public class App : Application
 		style81.Add(setter238);
 		Setter setter239 = new Setter();
 		setter239.Property = Border.BorderThicknessProperty;
-		setter239.Value = new Thickness(0.0, 0.0, 0.0, 1.0);
+		setter239.Value = new Thickness(0.0, 0.0, 0.0, 2.0);
 		style81.Add(setter239);
 		Setter setter240 = new Setter();
 		setter240.Property = Decorator.PaddingProperty;
-		setter240.Value = new Thickness(4.0, 5.0, 4.0, 5.0);
+		setter240.Value = new Thickness(4.0, 6.0, 4.0, 6.0);
 		style81.Add(setter240);
 		styles81.Add(style81);
 		Styles styles82 = app2.Styles;
@@ -2671,7 +2671,7 @@ public class App : Application
 		style84.Add(setter243);
 		Setter setter244 = new Setter();
 		setter244.Property = Border.BorderThicknessProperty;
-		setter244.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter244.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style84.Add(setter244);
 		Setter setter245 = new Setter();
 		setter245.Property = Border.CornerRadiusProperty;
@@ -2679,7 +2679,7 @@ public class App : Application
 		style84.Add(setter245);
 		Setter setter246 = new Setter();
 		setter246.Property = Decorator.PaddingProperty;
-		setter246.Value = new Thickness(6.0, 1.0, 6.0, 1.0);
+		setter246.Value = new Thickness(6.0, 2.0, 6.0, 2.0);
 		style84.Add(setter246);
 		styles84.Add(style84);
 		Styles styles85 = app2.Styles;
@@ -2743,7 +2743,7 @@ public class App : Application
 		style90.Add(setter255);
 		Setter setter256 = new Setter();
 		setter256.Property = Border.BorderThicknessProperty;
-		setter256.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter256.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style90.Add(setter256);
 		Setter setter257 = new Setter();
 		setter257.Property = Border.CornerRadiusProperty;
@@ -2767,7 +2767,7 @@ public class App : Application
 		style91.Add(setter260);
 		Setter setter261 = new Setter();
 		setter261.Property = Border.BorderThicknessProperty;
-		setter261.Value = new Thickness(1.0, 1.0, 1.0, 1.0);
+		setter261.Value = new Thickness(2.0, 2.0, 2.0, 2.0);
 		style91.Add(setter261);
 		Setter setter262 = new Setter();
 		setter262.Property = Border.CornerRadiusProperty;
@@ -2775,7 +2775,7 @@ public class App : Application
 		style91.Add(setter262);
 		Setter setter263 = new Setter();
 		setter263.Property = Decorator.PaddingProperty;
-		setter263.Value = new Thickness(16.0, 14.0, 16.0, 14.0);
+		setter263.Value = new Thickness(16.0, 16.0, 16.0, 16.0);
 		style91.Add(setter263);
 		styles91.Add(style91);
 		Styles styles92 = app2.Styles;

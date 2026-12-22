@@ -120,7 +120,7 @@ public class SettingsView : UserControl
 		StackPanel row = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
-			Spacing = 10.0,
+			Spacing = 12.0,
 			Children = { ThemeToggle.Make(compact: false, note) }
 		};
 		Button restart = new Button { Content = "Restart Co-Driver Now", IsVisible = false };
@@ -386,8 +386,8 @@ public class SettingsView : UserControl
 		StackPanel stackPanel3 = (stackPanel4 = stackPanel2);
 		context.PushParent(stackPanel4);
 		StackPanel stackPanel5 = stackPanel4;
-		stackPanel5.Margin = new Thickness(14.0, 14.0, 14.0, 14.0);
-		stackPanel5.Spacing = 10.0;
+		stackPanel5.Margin = new Thickness(16.0, 16.0, 16.0, 16.0);
+		stackPanel5.Spacing = 12.0;
 		Controls children = stackPanel5.Children;
 		children.Add(AppearanceCard());
 		children.Add(RoutesCard());
@@ -742,7 +742,7 @@ public class SettingsView : UserControl
 		textBlock27.Classes.Add("label");
 		textBlock27.Text = "map";
 		textBlock27.VerticalAlignment = VerticalAlignment.Center;
-		textBlock27.Margin = new Thickness(0.0, 0.0, 10.0, 0.0);
+		textBlock27.Margin = new Thickness(0.0, 0.0, 12.0, 0.0);
 		((ISupportInitialize)textBlock27).EndInit();
 		Controls children24 = grid13.Children;
 		ComboBox comboBox11;
@@ -905,7 +905,7 @@ public class SettingsView : UserControl
 		textBlock35.Classes.Add("label");
 		textBlock35.Text = "finish";
 		textBlock35.VerticalAlignment = VerticalAlignment.Center;
-		textBlock35.Margin = new Thickness(0.0, 0.0, 10.0, 0.0);
+		textBlock35.Margin = new Thickness(0.0, 0.0, 12.0, 0.0);
 		((ISupportInitialize)textBlock35).EndInit();
 		Controls children34 = grid21.Children;
 		ComboBox comboBox19;
@@ -1023,7 +1023,7 @@ public class SettingsView : UserControl
 		context.PushParent(slider4);
 		Slider slider5 = slider4;
 		Grid.SetColumn(slider5, 1);
-		slider5.Margin = new Thickness(10.0, 0.0, 10.0, 0.0);
+		slider5.Margin = new Thickness(12.0, 0.0, 12.0, 0.0);
 		slider5.Minimum = 0.8;
 		slider5.Maximum = 1.6;
 		slider5.SmallChange = 0.05;
@@ -1153,7 +1153,7 @@ public class SettingsView : UserControl
 		context.PushParent(slider4);
 		Slider slider9 = slider4;
 		Grid.SetColumn(slider9, 1);
-		slider9.Margin = new Thickness(10.0, 0.0, 10.0, 0.0);
+		slider9.Margin = new Thickness(12.0, 0.0, 12.0, 0.0);
 		slider9.Minimum = 0.2;
 		slider9.Maximum = 1.0;
 		StyledProperty<double> valueProperty2 = RangeBase.ValueProperty;
@@ -1330,7 +1330,7 @@ public class SettingsView : UserControl
 		context.PushParent(slider4);
 		Slider slider13 = slider4;
 		Grid.SetColumn(slider13, 1);
-		slider13.Margin = new Thickness(10.0, 0.0, 10.0, 0.0);
+		slider13.Margin = new Thickness(12.0, 0.0, 12.0, 0.0);
 		slider13.Minimum = 0.2;
 		slider13.Maximum = 1.0;
 		StyledProperty<double> valueProperty3 = RangeBase.ValueProperty;

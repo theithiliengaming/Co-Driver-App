@@ -64,7 +64,7 @@ public sealed class RaceControlPage : UserControl
 		_control.StartUpdates();
 		_control.RacerSideRequested += () => AppNavigator.Go("race");
 		PageTabs tabs = _tabs = new PageTabs();
-		Button pop = new Button { Content = "Pop out ⧉", FontSize = 12.0, Padding = new Thickness(10.0, 3.0) };
+		Button pop = Ui.Little(new Button { Content = "Pop Out ⧉" });
 		ToolTip.SetTip(pop, "Opens Race Control in its own big window - handy on a second monitor.");
 		pop.Click += (object? _, RoutedEventArgs _) => RaceControlWindow.Open(_window, _desk);
 		// Minimal top: no page title, just a thin tab strip with Pop out at its right end; the board starts right under it.
@@ -84,7 +84,7 @@ public sealed class RaceControlPage : UserControl
 	/// <summary>A tab's panel under a line naming the event it is for.</summary>
 	private Control Titled(Control panel)
 	{
-		TextBlock which = new TextBlock { FontSize = 14.0, FontWeight = FontWeight.SemiBold, Margin = new Thickness(14.0, 6.0, 14.0, 6.0) };
+		TextBlock which = new TextBlock { FontSize = 13.0, FontWeight = FontWeight.SemiBold, Margin = new Thickness(16.0, 6.0, 16.0, 6.0) };
 		void Name(DeskEvent? e) => which.Text = e == null ? "Pick an event under Events first." : "For: " + e.Name;
 		Name(_control?.SelectedEvent);
 		if (_control != null) _control.SelectedChanged += e => Dispatcher.UIThread.Post(() => Name(e));
@@ -99,11 +99,11 @@ public sealed class RaceControlPage : UserControl
 	/// <summary>Stream tools for the event picked under Events: the OBS overlays and the drivers' VDO.Ninja links.</summary>
 	private Control OverlaysTab()
 	{
-		TextBlock which = new TextBlock { FontSize = 14.0, FontWeight = FontWeight.SemiBold };
+		TextBlock which = new TextBlock { FontSize = 13.0, FontWeight = FontWeight.SemiBold };
 		void Name(DeskEvent? e) => which.Text = e == null ? "Pick an event under Events first." : "For: " + e.Name;
 		Name(_control?.SelectedEvent);
 		if (_control != null) _control.SelectedChanged += e => Dispatcher.UIThread.Post(() => Name(e));
-		StackPanel top = new StackPanel { Spacing = 6.0, Margin = new Thickness(14.0, 6.0, 14.0, 6.0) };
+		StackPanel top = new StackPanel { Spacing = 6.0, Margin = new Thickness(16.0, 6.0, 16.0, 6.0) };
 		top.Children.Add(which);
 		if (_desk.ServerAddress is { } web)
 		{
@@ -126,7 +126,7 @@ public sealed class RaceControlPage : UserControl
 			Spacing = 6.0,
 			Children =
 			{
-				new TextBlock { Text = "Restricted Area", FontSize = 18.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.5 },
+				new TextBlock { Text = "Restricted Area", FontSize = 17.0, FontWeight = FontWeight.Black, Foreground = Orange, LetterSpacing = 1.5 },
 				new TextBlock { Text = "Race Control is for event staff: the owner, moderators, staff and marshals. Sign in below with the name you were given and your coordinator key (CO-XXXX-XXXX-XXXX). Moderators and the owner add their passphrase. Keys are handed out by the owner (any role) and by moderators (staff).", TextWrapping = TextWrapping.Wrap, Foreground = Muted }
 			}
 		};

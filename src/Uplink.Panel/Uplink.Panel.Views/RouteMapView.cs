@@ -92,10 +92,10 @@ public sealed class RouteMapView : UserControl
 			.Group("Layers", layersTop, pointsTop);
 
 		Grid mapArea = new Grid();
-		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = _map });
+		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = _map });
 		_editor.HorizontalAlignment = HorizontalAlignment.Right;
 		_editor.VerticalAlignment = VerticalAlignment.Top;
-		_editor.Margin = new Thickness(10);
+		_editor.Margin = new Thickness(12);
 		mapArea.Children.Add(_editor);
 
 		DockPanel left = new DockPanel();
@@ -119,12 +119,12 @@ public sealed class RouteMapView : UserControl
 		pointsCard.Child = new StackPanel { Spacing = 6.0, Children = { _pointsTitle, _points } };
 		ScrollViewer side = new ScrollViewer
 		{
-			Content = new StackPanel { Spacing = 10.0, Children = { layersCard, pointsCard } },
+			Content = new StackPanel { Spacing = 12.0, Children = { layersCard, pointsCard } },
 			HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
 		};
 
 		// The ribbon runs across the whole panel, above the view and the cards.
-		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,320"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(14, 0, 14, 14) };
+		Grid root = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,320"), RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(16, 0, 16, 16) };
 		Grid.SetColumnSpan(bar, 3);
 		root.Children.Add(bar);
 		Grid.SetRow(left, 1);
@@ -219,7 +219,7 @@ public sealed class RouteMapView : UserControl
 		ask.Content = new StackPanel
 		{
 			Margin = new Thickness(16),
-			Spacing = 14,
+			Spacing = 16,
 			Children =
 			{
 				new TextBlock { Text = $"You're leaving '{route.Name}' without saving your changes. Are you sure?", TextWrapping = TextWrapping.Wrap },
@@ -333,7 +333,7 @@ public sealed class RouteMapView : UserControl
 			RouteMapLayer l = rm.Layers[i];
 			RouteLayer? route = _vm.Store.Find(l.RouteId);
 			bool selected = i == rm.Selected;
-			Button pick = new Button { Content = new TextBlock { Text = route?.Name ?? "(route not in My Routes)", FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis }, Background = Brushes.Transparent, Padding = new Thickness(2, 1), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+			Button pick = new Button { Content = new TextBlock { Text = route?.Name ?? "(route not in My Routes)", FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis }, Background = Brushes.Transparent, Padding = new Thickness(2, 2), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
 			ToolTip.SetTip(pick, "Select: show its points in the list");
 			pick.Click += async (object? _, RoutedEventArgs _) =>
 			{
@@ -349,7 +349,7 @@ public sealed class RouteMapView : UserControl
 				if (want != RouteMapSettings.Current.NavRoute) Change(s => s with { NavRoute = want });
 				if (want != null && !RouteMapSettings.Current.FromRouteMap) Say("NAV ticked. To navigate by it, set Panels / HUD ▸ Route overlay ▸ Navigate from to the Route Map.");
 			};
-			ToggleButton editIt = new ToggleButton { Content = "✎", IsChecked = _editing == l.RouteId, IsEnabled = route != null, Padding = new Thickness(6, 1), FontSize = 11 };
+			ToggleButton editIt = new ToggleButton { Content = "✎", IsChecked = _editing == l.RouteId, IsEnabled = route != null, Padding = new Thickness(6, 2), FontSize = 11 };
 			ToolTip.SetTip(editIt, _editing == l.RouteId ? "Stop editing (asks if there are unsaved changes)" : "Edit route: only this route can change while it's on");
 			editIt.Click += async (object? _, RoutedEventArgs _) => await SetEditing(editIt.IsChecked == true ? l.RouteId : null);
 			Button remove = Small("✕", "Take this layer off the map (the route stays in My Routes)", true, () =>
@@ -383,14 +383,14 @@ public sealed class RouteMapView : UserControl
 			CheckBox shown = new CheckBox { IsChecked = l.Shown, Content = "👁" };
 			ToolTip.SetTip(shown, "Show this layer");
 			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Shown = shown.IsChecked == true } : x).ToList() });
-			ToggleButton look = new ToggleButton { Content = l.Ghosted ? "Ghosted" : "Colored", IsChecked = !l.Ghosted, Padding = new Thickness(6, 1), FontSize = 11 };
+			ToggleButton look = new ToggleButton { Content = l.Ghosted ? "Ghosted" : "Colored", IsChecked = !l.Ghosted, Padding = new Thickness(6, 2), FontSize = 11 };
 			ToolTip.SetTip(look, "Colored: in the points' own colors. Ghosted: grey and dashed, to sit back.");
 			look.Click += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Ghosted = !x.Ghosted } : x).ToList() });
 			Slider opacity = new Slider { Minimum = 10, Maximum = 100, Value = l.Opacity * 100, Width = 180 };
 			TextBlock opacityText = new TextBlock { Text = $"{l.Opacity * 100:0}%", VerticalAlignment = VerticalAlignment.Center };
 			opacity.ValueChanged += (object? _, RangeBaseValueChangedEventArgs e) => opacityText.Text = $"{e.NewValue:0}%";
 			opacity.PointerCaptureLost += (object? _, PointerCaptureLostEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Opacity = Math.Round(opacity.Value) / 100.0 } : x).ToList() });
-			Button gear = new Button { Content = "⚙", Padding = new Thickness(6, 1), FontSize = 11 };
+			Button gear = new Button { Content = "⚙", Padding = new Thickness(6, 2), FontSize = 11 };
 			ToolTip.SetTip(gear, "Opacity");
 			gear.Flyout = new Flyout { Content = new StackPanel { Spacing = 6, Children = { new TextBlock { Text = "Opacity", FontWeight = FontWeight.SemiBold }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { opacity, opacityText } } } } };
 			StackPanel second = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(4, 0, 0, 0), Children = { nav, shown, look, gear } };
@@ -423,7 +423,7 @@ public sealed class RouteMapView : UserControl
 
 	private static Button Small(string text, string tip, bool enabled, Action click)
 	{
-		Button b = new Button { Content = text, Padding = new Thickness(6, 1), IsEnabled = enabled, FontSize = 11 };
+		Button b = new Button { Content = text, Padding = new Thickness(6, 2), IsEnabled = enabled, FontSize = 11 };
 		ToolTip.SetTip(b, tip);
 		b.Click += (object? _, RoutedEventArgs _) => click();
 		return b;
@@ -493,7 +493,7 @@ public sealed class RouteMapView : UserControl
 			Button cancel = new Button { Content = "Cancel" };
 			cancel.Click += (object? _, RoutedEventArgs _) => { PendingPoint = null; Say("No point added."); Redraw(); };
 			nb.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { confirm, cancel } });
-			_editor.Content = new Border { Background = UiTheme.Brush(0xF20A1618u), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), BorderThickness = new Thickness(1), BorderBrush = UiTheme.Brush(0xAAFF8A3Du), Child = nb };
+			_editor.Content = new Border { Background = UiTheme.Brush(0xF20A1618u), CornerRadius = new CornerRadius(6), Padding = new Thickness(12), BorderThickness = new Thickness(1), BorderBrush = UiTheme.Brush(0xAAFF8A3Du), Child = nb };
 			return;
 		}
 		RouteLayer? route = SelectedRoute;
@@ -580,7 +580,7 @@ public sealed class RouteMapView : UserControl
 			box.Children.Add(relog);
 			box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { shown, delete } });
 		}
-		_editor.Content = new Border { Background = UiTheme.Brush(0xF20A1618u), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), BorderThickness = new Thickness(1), BorderBrush = UiTheme.Brush(0x5503B4C9u), Child = box };
+		_editor.Content = new Border { Background = UiTheme.Brush(0xF20A1618u), CornerRadius = new CornerRadius(6), Padding = new Thickness(12), BorderThickness = new Thickness(1), BorderBrush = UiTheme.Brush(0x5503B4C9u), Child = box };
 	}
 
 	/// <summary>The map itself: drawn directly for speed, azimuthal projection about the view's middle, north up.</summary>
