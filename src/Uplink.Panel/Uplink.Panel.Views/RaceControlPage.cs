@@ -78,6 +78,8 @@ public sealed class RaceControlPage : UserControl
 		// v1.5: Industry events are a kind of event under Events (+ New Event, or Industry Events); this tab is the library of past events.
 		tabs.Add("past", "Past Events", () => new PastEventsPanel(_desk));
 		tabs.Add("server", "Server & You", () => _control!.ServerPanel);
+		// v1.5.2: who is staff - upgrade a racer's account, staff keys, moderators (the owner manages it; others see who's who).
+		tabs.Add("staff", "Staff", () => new StaffManagerView(_desk));
 		return new Border { Padding = new Thickness(12.0, 8.0, 12.0, 6.0), Child = tabs };
 	}
 

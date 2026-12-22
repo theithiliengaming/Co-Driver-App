@@ -282,6 +282,26 @@ public sealed partial class CoreHub
 				_deskSent.Remove(who.Uuid);
 				return Done(r.Lead ? $"{who.DisplayName} is now a moderator" + (who.HasPassphrase ? "." : " - they will be asked to set a passphrase.") : $"{who.DisplayName} is now staff.");
 			}
+			case EventRequest.Promote:
+			{
+				if (!racer.Owner) return Fail("only the owner upgrades accounts to staff");
+				string? wanted = r.Uuid?.Trim() is { Length: > 0 } id ? id : r.Name?.Trim();
+				if (string.IsNullOrEmpty(wanted)) return Fail("give their RSI handle, name or account ID");
+				var matches = _racers.Find(wanted) is { } byId ? new List<Racers.Racer> { byId }
+					: _racers.FindByHandle(wanted) is { } byHandle ? new List<Racers.Racer> { byHandle }
+					: _racers.All.Where(x => string.Equals(x.DisplayName, wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+				if (matches.Count == 0) return Fail($"no account called \"{wanted}\" - they need to sign in to the app once first (or give their account ID)");
+				if (matches.Count > 1) return Fail($"{matches.Count} accounts are called \"{wanted}\" - give their RSI handle or account ID instead");
+				var who = matches[0];
+				if (who.Owner) return Fail("that's the owner");
+				if (who.Coordinator && who.LeadCoordinator == r.Lead) return Done($"{who.DisplayName} is already {(r.Lead ? "a moderator" : "staff")}.");
+				_racers.SetCoordinator(who.Uuid, true, r.Lead);
+				// A key of their own (it counts as theirs at once), so revoking keys later takes the role away as usual.
+				if (_coordinatorKeys.Of(who.Uuid).Count == 0) _coordinatorKeys.Make(r.Lead, uuid, false, who.DisplayName, who.Uuid);
+				_deskSent.Remove(who.Uuid);
+				_log.LogInformation("{Owner} upgraded {Racer} to {Role}", Name(uuid), who.DisplayName, r.Lead ? "moderator" : "staff");
+				return Done($"{who.DisplayName} is now {(r.Lead ? "a moderator" : "staff")}. Race Control opens for them now if they're online, otherwise on their next launch." + (r.Lead && !who.HasPassphrase ? " They'll be asked to set a passphrase." : ""));
+			}
 			case EventRequest.MakeCoordinatorKey:
 			{
 				if (!lead) return Fail("only moderators and the owner hand out coordinator keys");

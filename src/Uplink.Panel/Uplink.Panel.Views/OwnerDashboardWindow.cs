@@ -24,24 +24,6 @@ namespace Uplink.Panel.Views;
 public sealed class OwnerDashboardWindow : Window
 {
 	private static OwnerDashboardWindow? _open;
-	private static readonly IBrush Dim = UiTheme.Brush(0xAAE6E4DEu);
-	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
-	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
-	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
-	private static readonly IBrush Accent = UiTheme.Brush(0xFFFF8A3Du);
-	private static readonly IBrush Rule = UiTheme.Brush(0x28FFFFFFu);
-	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
-
-	private readonly IEventDeskSource _source;
-	private readonly StackPanel _people = new StackPanel { Spacing = 0.0 };
-	private readonly StackPanel _keys = new StackPanel { Spacing = 2.0 };
-	private readonly StackPanel _marshals = new StackPanel { Spacing = 2.0 };
-	private readonly StackPanel _pending = new StackPanel { Spacing = 2.0 };
-	private readonly StackPanel _results = new StackPanel { Spacing = 4.0 };
-	private readonly TextBlock _head = new TextBlock { FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap };
-	private readonly Button _apply = new Button { Content = "Update server" };
-	private readonly List<(string Text, EventRequest Request)> _queue = new();
-	private string _shape = "";
 
 	public static void Open(Window owner, IEventDeskSource source)
 	{
@@ -61,22 +43,54 @@ public sealed class OwnerDashboardWindow : Window
 
 	public OwnerDashboardWindow(IEventDeskSource source)
 	{
-		_source = source;
-		Title = "Co-Driver · Owner dashboard";
+		Title = "Interstellar Uplink · Staff";
 		Width = 1100.0;
 		Height = 820.0;
 		MinWidth = 900.0;
+		Content = new StaffManagerView(source);
+	}
+}
+
+/// <summary>
+/// Race Control ▸ Staff (v1.5.2), also the owner's dashboard window: everyone with a role, their keys, and upgrading an
+/// existing racer's account to staff so Race Control opens for them. Race Control shows only to staff.
+/// </summary>
+public sealed class StaffManagerView : UserControl
+{
+	private static readonly IBrush Dim = UiTheme.Brush(0xAAE6E4DEu);
+	private static readonly IBrush Good = UiTheme.Brush(0xFF5FE0A0u);
+	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
+	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
+	private static readonly IBrush Accent = UiTheme.Brush(0xFFFF8A3Du);
+	private static readonly IBrush Rule = UiTheme.Brush(0x28FFFFFFu);
+	private static readonly FontFamily Mono = new FontFamily("Consolas, Cascadia Mono, monospace");
+
+	private readonly IEventDeskSource _source;
+	private readonly StackPanel _people = new StackPanel { Spacing = 0.0 };
+	private readonly StackPanel _keys = new StackPanel { Spacing = 2.0 };
+	private readonly StackPanel _marshals = new StackPanel { Spacing = 2.0 };
+	private readonly StackPanel _pending = new StackPanel { Spacing = 2.0 };
+	private readonly StackPanel _results = new StackPanel { Spacing = 4.0 };
+	private readonly TextBlock _head = new TextBlock { FontSize = 12.0, Foreground = Dim, TextWrapping = TextWrapping.Wrap };
+	private readonly Button _apply = new Button { Content = "Update server" };
+	private readonly List<(string Text, EventRequest Request)> _queue = new();
+	private string _shape = "";
+
+	public StaffManagerView(IEventDeskSource source)
+	{
+		_source = source;
 		_apply.Classes.Add("accent");
 		_apply.Click += async (object? _, RoutedEventArgs _) => await ApplyAsync();
 		Button discard = new Button { Content = "Discard changes" };
 		discard.Click += (object? _, RoutedEventArgs _) => { _queue.Clear(); DrawPending(); };
 
 		StackPanel body = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0) };
-		body.Children.Add(new TextBlock { Text = "Owner Dashboard", FontSize = 20.0, FontWeight = FontWeight.Black, Foreground = Accent });
+		body.Children.Add(new TextBlock { Text = "Staff", FontSize = 17.0, FontWeight = FontWeight.Bold, Foreground = Accent });
 		body.Children.Add(_head);
 		body.Children.Add(Head("PEOPLE"));
 		body.Children.Add(Columns("NAME", "ROLE", "KEY", "PASSPHRASE", "LAST ON", ""));
 		body.Children.Add(_people);
+		body.Children.Add(Upgrade());
 		body.Children.Add(AddPerson());
 		body.Children.Add(Head("KEYS NOT USED YET"));
 		body.Children.Add(_keys);
@@ -87,8 +101,8 @@ public sealed class OwnerDashboardWindow : Window
 		body.Children.Add(Row(_apply, discard));
 		body.Children.Add(_results);
 		Content = new ScrollViewer { Content = body };
-		_source.Changed += Refresh;
-		Closed += (object? _, EventArgs _) => _source.Changed -= Refresh;
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _source.Changed += Refresh; _shape = ""; Refresh(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _source.Changed -= Refresh;
 		Refresh();
 		DrawPending();
 	}
@@ -98,7 +112,7 @@ public sealed class OwnerDashboardWindow : Window
 		EventDeskState? desk = _source.Desk;
 		if (desk is not { IsOwner: true })
 		{
-			_head.Text = "Only the server's owner can use this dashboard.";
+			_head.Text = "Only the server's owner manages staff. Ask them to upgrade an account or send a key.";
 			_people.Children.Clear();
 			return;
 		}
@@ -167,6 +181,32 @@ public sealed class OwnerDashboardWindow : Window
 			Place(g, actions, 5);
 			_people.Children.Add(g);
 		}
+	}
+
+	/// <summary>Upgrade someone who already uses the app: no key to send - Race Control opens for them by itself.</summary>
+	private Control Upgrade()
+	{
+		TextBox who = new TextBox { Width = 220.0, Watermark = "RSI handle, name or account ID" };
+		ComboBox role = new ComboBox { MinWidth = 130.0 };
+		role.Items.Add(new ComboBoxItem { Content = "Staff" });
+		role.Items.Add(new ComboBoxItem { Content = "Moderator" });
+		role.SelectedIndex = 0;
+		Button up = new Button { Content = "Upgrade" };
+		up.Click += (object? _, RoutedEventArgs _) =>
+		{
+			string? target = who.Text?.Trim();
+			if (string.IsNullOrEmpty(target)) return;
+			bool mod = role.SelectedIndex == 1;
+			bool looksLikeId = Guid.TryParse(target, out _) || (target.Length >= 20 && !target.Contains(' '));
+			Queue($"Upgrade {target} to {(mod ? "moderator" : "staff")}", looksLikeId
+				? new EventRequest { Action = EventRequest.Promote, Uuid = target, Lead = mod }
+				: new EventRequest { Action = EventRequest.Promote, Name = target, Lead = mod });
+			who.Text = "";
+		};
+		StackPanel p = new StackPanel { Spacing = 4.0, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
+		p.Children.Add(Row(new TextBlock { Text = "Upgrade a user", FontWeight = FontWeight.SemiBold, Width = 110.0, VerticalAlignment = VerticalAlignment.Center }, who, role, up));
+		p.Children.Add(Note("For someone who already signed in to the app as a racer: their account becomes staff (or moderator) and gets its own key. Race Control appears for them straight away if they're online, otherwise on their next launch. Take it away with Remove."));
+		return p;
 	}
 
 	private Control AddPerson()
@@ -275,7 +315,7 @@ public sealed class OwnerDashboardWindow : Window
 				Button copy = Small("Copy");
 				copy.Click += async (object? _, RoutedEventArgs _) =>
 				{
-					if (Clipboard != null) await Clipboard.SetTextAsync(key);
+					if (TopLevel.GetTopLevel(this)?.Clipboard is { } clip) await clip.SetTextAsync(key);
 				};
 				line.Children.Add(Row(new TextBlock { Text = "      " + key, FontFamily = Mono, FontSize = 15.5, FontWeight = FontWeight.Bold, Foreground = Accent }, copy, Note("shown once - send it privately")));
 			}

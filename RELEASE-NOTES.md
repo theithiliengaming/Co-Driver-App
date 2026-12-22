@@ -7,6 +7,13 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.5.2
+
+### Race Control is for staff only
+- **One download for everyone.** Racers no longer see Race Control in the menu; it shows only for event staff (the owner, moderators, staff and marshals).
+- **Upgrade a user:** Race Control ▸ **Staff** (the owner's staff page, also the old owner dashboard) has **Upgrade a User**: type someone's RSI handle, name or account ID and pick Staff or Moderator. Their account becomes staff with a key of its own - nothing to send them - and Race Control appears for them straight away if they're online, otherwise on their next launch. **Remove** takes it back.
+- **Staff keys still work:** someone given a key signs in from **Account ▸ Event Staff ▸ Sign In With a Staff Key**.
+
 ## v1.5.1
 
 Fixes and polish after v1.5: Routes ▸ My Routes, one key box on Race, and a pass over the whole app's look.
