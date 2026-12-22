@@ -103,6 +103,7 @@ public sealed class AppShell : UserControl
 		_window = window;
 		_shell = shell;
 		_desk = desk;
+		_desk.Changed += () => Dispatcher.UIThread.Post(StaffMenu);
 		PanelSettingsUi.Builder = PanelSettingsFor;
 		PanelSettingsUi.LockedBy = () => _shell.Core.ConfigLockedBy;
 		PanelSettingsUi.OpenMain = id =>
@@ -362,7 +363,18 @@ public sealed class AppShell : UserControl
 		foreach (string id in MenuOrder)
 			if (MenuItems.TryGetValue(id, out string? label))
 				AddItem(_rail, id, label);
+		StaffMenu();
 		Highlight();
+	}
+
+	/// <summary>
+	/// Race Control is only for staff (v1.5.2): its menu item shows for an account that is event staff (owner, moderator, staff
+	/// or marshal) and stays hidden for racers. Upgrading someone to staff shows it for them at once (or on their next launch).
+	/// Someone with a staff key still reaches the sign-in from Account ▸ Event Staff.
+	/// </summary>
+	private void StaffMenu()
+	{
+		if (_items.TryGetValue("racecontrol", out Border? item)) item.IsVisible = _desk?.Desk is { IsCoordinator: true };
 	}
 
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label)
@@ -1165,13 +1177,15 @@ public sealed class AppShell : UserControl
 		Border card = RouteBarLook.Panel();
 		TextBlock who = new TextBlock { TextWrapping = TextWrapping.Wrap };
 		Button go = new Button { Content = "Open Race Control" };
+		// Racers don't see Race Control in the menu (v1.5.2): this is the way in to sign in with a staff key.
 		go.Click += (object? _, RoutedEventArgs _) => Show("racecontrol");
 		void Fill()
 		{
 			EventDeskState? me = _desk.Desk;
 			who.Text = me is { IsCoordinator: true }
 				? $"Signed in as {me.Name} · {(me.IsOwner ? "owner" : me.IsLead ? "moderator" : "event staff")}. Key on this PC: {(SavedCoordinatorKey.Get() is { } k ? "CO-••••-••••-" + k[^4..] : "none")}."
-				: "Not event staff on this PC. Moderators and event staff sign in under Race Control with their name and coordinator key.";
+				: "Not event staff on this PC, so Race Control isn't in your menu. Given a staff key? Press Open Race Control and sign in with your name and the key. If the owner upgraded your account, Race Control appears by itself.";
+			go.Content = me is { IsCoordinator: true } ? "Open Race Control" : "Sign In With a Staff Key";
 		}
 		card.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => Fill();
 		_desk.Changed += () => Dispatcher.UIThread.Post(Fill);

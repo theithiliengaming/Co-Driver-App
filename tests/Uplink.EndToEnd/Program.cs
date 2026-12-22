@@ -1140,6 +1140,19 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await Eventually(() => qMate.EventDesk?.Mine.All(m => m.EventId != regMade.EventId) == true ? "y" : null, "the registration leaves My Events");
 	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = regMade.EventId })).Ok, "Registration: the event is deleted");
 
+	// Staff only (v1.5.2): the owner upgrades a racer's account to staff - no key to hand over - and takes it back.
+	Check(qMate.EventDesk is not { IsCoordinator: true }, "Upgrade: a racer isn't staff to begin with");
+	var upNobody = await lead.EventAsync(new EventRequest { Action = EventRequest.Promote, Name = "Nobody Here " + suffix });
+	Check(!upNobody.Ok, $"Upgrade: an unknown name is refused ({upNobody.Error})");
+	var upByRacer = await qCap.EventAsync(new EventRequest { Action = EventRequest.Promote, Uuid = qMate.Uuid });
+	Check(!upByRacer.Ok, "Upgrade: only the owner upgrades accounts");
+	var upMate = await lead.EventAsync(new EventRequest { Action = EventRequest.Promote, Uuid = qMate.Uuid });
+	Check(upMate.Ok, $"Upgrade: the owner upgrades a racer to staff ({upMate.Detail ?? upMate.Error})");
+	await Eventually(() => qMate.EventDesk is { IsCoordinator: true, IsLead: false } ? "y" : null, "the upgraded racer is staff");
+	await Eventually(() => lead.EventDesk?.Keys.Any(k => k.HolderUuid == qMate.Uuid && !k.Revoked) == true ? "y" : null, "the upgraded racer has a key of their own");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.RemoveCoordinator, Uuid = qMate.Uuid })).Ok, "Upgrade: the owner takes it back");
+	await Eventually(() => qMate.EventDesk is not { IsCoordinator: true } ? "y" : null, "back to a racer");
+
 	// Industry events: a Salvage Sprint made from the preset; a duo registers with its key, logs runs with screenshots; staff review.
 	var inPreset = IndustryPresets.All.First(p => p.Id == "ss-sprint");
 	var inDraft = new IndustryEvent { Code = "SS_E2E", Name = "Salvage Sprint " + suffix, Theme = inPreset.Theme, Brief = inPreset.Brief, Hours = 3, StartsUtc = DateTime.UtcNow.AddHours(1), Rules = inPreset.Rules(), PanelRules = new() { ["plugin:codriver"] = EventPanels.AppOnly, ["bogus"] = "none" } };

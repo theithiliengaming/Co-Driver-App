@@ -302,6 +302,12 @@ public sealed class EventRequest
 	public const string SetPassphrase = "passphrase";
 	/// <summary>Owner: make someone a moderator (Lead = true) or staff (Lead = false).</summary>
 	public const string SetRole = "role";
+	/// <summary>
+	/// Owner (v1.5.2): upgrade an existing racer's account to staff (Lead = false) or moderator (Lead = true), found by
+	/// <see cref="Uuid"/> (their account ID) or <see cref="Name"/> (their RSI handle or display name). They get a key of
+	/// their own at once and Race Control opens for them straight away (or on their next launch); no key to hand over.
+	/// </summary>
+	public const string Promote = "promote";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 	/// <summary>Pause the event: <see cref="Mode"/> "hold" (no more starts) or "freeze" (also stops the clocks: red flag).</summary>
