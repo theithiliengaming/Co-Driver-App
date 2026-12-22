@@ -10,7 +10,7 @@ using Uplink.Protocol;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Race Control: where drivers' panels may be during an event (v1.4.5) - per plugin and per panel: Allowed Anywhere, In the
+/// Race Control: where drivers' panels may be during an event (v1.4.3) - per plugin and per panel: Allowed Anywhere, In the
 /// App Only (not drawn over the game), or Not Allowed. Controls first (left), then the name. The rules go with the event key
 /// to every driver or team linked to it and apply from the ready check (or staging) until it is over.
 /// </summary>

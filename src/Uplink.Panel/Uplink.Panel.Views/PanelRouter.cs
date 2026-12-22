@@ -12,7 +12,7 @@ using Uplink.Protocol;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Puts each panel where it belongs (v1.4.5): on the game (its own overlay window, as before), in the app (the In-App Panels
+/// Puts each panel where it belongs (v1.4.3): on the game (its own overlay window, as before), in the app (the In-App Panels
 /// sheet), or in a window of its own. The panel's window keeps running and being fed by Co-Driver either way; for the app
 /// or a window its content is lifted out of the overlay window (which then stays empty and see-through) and shown there, so
 /// it stays live and works the same.

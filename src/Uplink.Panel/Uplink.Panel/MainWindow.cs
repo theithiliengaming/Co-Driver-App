@@ -687,7 +687,7 @@ public class MainWindow : Window
 	}
 
 	/// <summary>
-	/// v1.4.5: every panel goes where the racer put it - on the game, in the app's In-App Panels sheet, or in a window of its
+	/// v1.4.3: every panel goes where the racer put it - on the game, in the app's In-App Panels sheet, or in a window of its
 	/// own - within what the events in force allow (Views.PanelRouter).
 	/// </summary>
 	private void RoutePanels(ShellViewModel shell)

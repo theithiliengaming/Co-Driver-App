@@ -689,7 +689,7 @@ public sealed class IndustryPanel : UserControl
 			+ (e.Rules.Ships.Count > 0 ? " · Ships: " + string.Join(", ", e.Rules.Ships) : "")
 			+ (e.Rules.Require.Count > 0 ? " · Only: " + (e.Rules.RequireText ?? "see rules") : "")
 			+ string.Concat(e.Rules.Bonuses.Select(b => $" · {b.Label} +{b.Add * 100:0}%"))));
-		// Where teams' panels may be while the event stages and runs (v1.4.5); goes with the event key to every team.
+		// Where teams' panels may be while the event stages and runs (v1.4.3); goes with the event key to every team.
 		PanelRulesEditor panelRules = new PanelRulesEditor(e.PanelRules, null, EventModes.Full, true);
 		panelRules.Changed += () => e.PanelRules = panelRules.Rules is { Count: > 0 } r ? r : null;
 		s.Children.Add(Fold.Section("industry-panel-rules", "Panels Teams May Use", false, false,

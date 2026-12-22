@@ -7,9 +7,9 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
-## v1.4.5
+## v1.4.3
 
-The new Interstellar Uplink look (the v2.0 design, brought forward).
+Everything since v1.4.2: Industry events, overlay groups, the new Interstellar Uplink look, and panels on the game, in the app or in a window with event rules. One example of each kind, all removable.
 
 ### Look
 - **Interstellar Uplink:**
@@ -62,12 +62,7 @@ The new Interstellar Uplink look (the v2.0 design, brought forward).
 - Co-Driver and Co-Pilot are plugins. Each card has its logo, a switch, ⚙ (its settings) and ⓘ (what it is).
 - Switching a plugin off takes its panels off the game and out of Panels / HUD; your routes, courses and decks stay
   saved. With only Co-Pilot on, Uplink leads with flight.
-- The Co-Driver / Co-Pilot switch in the title bar is gone (use Plugins). The ☀ Light toggle is in Settings ▸
-  Appearance.
-
-## v1.4.4
-
-Overlay groups: panels joined on the game share one width or height, and you can build your own groups.
+- The Co-Driver / Co-Pilot switch in the title bar is gone (use Plugins).
 
 ### Panels / HUD ▸ Configure Screen Overlay
 - **Joined panels line up:** drop a panel against another and they become a group. **Side by side** they share one
@@ -88,10 +83,6 @@ Overlay groups: panels joined on the game share one width or height, and you can
   **Remove** a panel, **Add a panel…**.
 - **A panel is in one group at most:** adding it to a group takes it out of any other. Del takes it out of its group too.
 - Panels joined in earlier versions become groups with the same arrangement the first time you open the editor.
-
-## v1.4.3
-
-Industry events in Co-Driver, and one example of each kind that you can remove.
 
 ### Industry events (new)
 - **Race ▸ Industry** is the panel for the Industry Series and the Industrial Sprint Series: the event's clock, what
@@ -137,12 +128,12 @@ Industry events in Co-Driver, and one example of each kind that you can remove.
   **Show Hidden Tracks** brings them back.
 
 ### Light and dark
-- **Light Mode is a toggle:** in the title bar (☀ Light) and in Settings ▸ General ▸ Appearance. Flipping it saves the
-  choice and restarts Co-Driver to apply it, so don't use it during a race. The Game HUD and overlay stay dark.
+- **Light Mode is a toggle** in Settings ▸ General ▸ Appearance. Flipping it saves the choice and restarts the app to
+  apply it, so don't use it during a race. The Game HUD and overlay stay dark.
 - **Light mode uses the light Interstellar logo:** in the title bar, the window icon, About and the invite card.
 
 ### For server admins
-- Upgrade the server kit for Industry events. Optional: to post every logged run with its screenshot to your event-log
+- Upgrade the server kit for Industry events and event panel rules. Optional: to post every logged run with its screenshot to your event-log
   channel (e.g. #📒-event-logs), add `Core__DiscordIndustryWebhookUrl=` to `/etc/uplink-core.env`, then restart the
   server. Screenshots are kept in the server's data folder under `industry/`.
 - Public standings for live and finished Industry events: `GET /api/industry` (team names and scores, no accounts).

@@ -190,7 +190,7 @@ public static class EventPanels
 		("telemetry", "Telemetry panels (game readouts)")
 	};
 
-	// ── Where a panel may be (v1.4.5): an event can allow a panel anywhere, only inside the app (not drawn over the game),
+	// ── Where a panel may be (v1.4.3): an event can allow a panel anywhere, only inside the app (not drawn over the game),
 	// or not at all - per panel, or for all of a plugin's panels ("plugin:codriver"). The strictest rule in force wins.
 	public const string Any = "any";
 	public const string AppOnly = "app";
