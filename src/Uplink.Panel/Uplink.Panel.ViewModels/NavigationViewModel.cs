@@ -335,6 +335,10 @@ public sealed class NavigationViewModel : ObservableObject
 	{
 		if (!_on())
 		{
+			// No navigation track chosen: nothing to navigate to, but where you are is still known, so flight
+			// courses, terrain recording, the ground map and marks work on any moon or planet without a map.
+			PositionSample? bare = Latest();
+			_hereSample = (object)bare != null ? LocalFix.Apply(bare, Frames(), Alignment.Best, out _) : null;
 			Clear();
 			return;
 		}
