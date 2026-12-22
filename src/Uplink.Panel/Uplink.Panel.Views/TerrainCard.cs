@@ -103,6 +103,22 @@ public sealed class TerrainCard : Border
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _mapTick.Stop();
 	}
 
+	// ───────────────────────── the command ribbon (v1.5)
+
+	private readonly CheckBox _drivenOnly = new CheckBox { Content = "Leave out flown ground (to share the files)", IsChecked = false };
+
+	/// <summary>Raised when a capture starts (true) or stops (false), so the ribbon's Record button can follow.</summary>
+	internal event Action<bool>? RecordingChanged;
+
+	internal bool IsRecording => _recorder != null;
+	internal void RecordOrStop() { if (_recorder == null) Start(); else Stop(save: true); }
+	internal void DiscardCapture() { if (_recorder != null) Stop(save: false); }
+	internal void MarkMyLocation() => MarkHere();
+	internal System.Threading.Tasks.Task ImportCaptureAsync() => ImportAsync();
+	internal System.Threading.Tasks.Task ExportGroundAsync() => ExportMapAsync();
+	internal System.Threading.Tasks.Task ImportGroundAsync() => ImportMapAsync();
+	internal System.Threading.Tasks.Task ExportFileAsync(string kind) => SaveExportAsync(kind, _drivenOnly.IsChecked == true);
+
 	// ───────────────────────── recording
 
 	// Ground points only: peaks and valleys are marked by hand, and edges are gone (v1.4.2).
@@ -157,6 +173,7 @@ public sealed class TerrainCard : Border
 		_recorder = new TerrainRecorder(source, body, Options());
 		Recording = null;
 		_record.Content = "■ Stop and save";
+		RecordingChanged?.Invoke(true);
 		_fly.IsEnabled = _drive.IsEnabled = false;
 		_tick.Start();
 		Say("Recording on " + body + "…");
@@ -188,6 +205,7 @@ public sealed class TerrainCard : Border
 		_tick.Stop();
 		Recording = null;
 		_record.Content = "● Record";
+		RecordingChanged?.Invoke(false);
 		_fly.IsEnabled = _drive.IsEnabled = true;
 		_redraw();
 		if (rec == null) return;
@@ -309,6 +327,14 @@ public sealed class TerrainCard : Border
 		CheckBox show = new CheckBox { Content = "Show in the 3D view", IsChecked = g.ShowIn3D };
 		show.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = show.IsChecked == true }); _redraw(); };
 		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { ShowMap(); _redraw(); };
+		// The ribbon has the same switches (v1.5): both follow the setting.
+		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
+		{
+			GroundMapSettings now = GroundMapSettings.Current;
+			if (map.IsChecked != now.MapWhileDriving) map.IsChecked = now.MapWhileDriving;
+			if (foot.IsChecked != now.OnFootToo) foot.IsChecked = now.OnFootToo;
+			if (show.IsChecked != now.ShowIn3D) show.IsChecked = now.ShowIn3D;
+		});
 		Button export = new Button { Content = "Export driven ground…", FontSize = 11, Padding = new Thickness(6, 1) };
 		ToolTip.SetTip(export, "Save this map's driven cells as a file to share. Cells from flying (game telemetry) are left out - they stay on this PC.");
 		export.Click += async (object? _, RoutedEventArgs _) => await ExportMapAsync();
@@ -348,7 +374,7 @@ public sealed class TerrainCard : Border
 	/// <summary>A way out to Rhino, Blender, CAD and your own pipelines: files on this PC, in the body's fixed frame.</summary>
 	private Control RhinoSection()
 	{
-		CheckBox drivenOnly = new CheckBox { Content = "Leave out flown ground (to share the files)", IsChecked = false };
+		CheckBox drivenOnly = _drivenOnly;
 		ToolTip.SetTip(drivenOnly, "Flown ground comes from game telemetry, which stays on your PC - tick this before you give the files to anyone");
 		Button obj = new Button { Content = "Mesh (.obj)…", FontSize = 11, Padding = new Thickness(6, 1) };
 		ToolTip.SetTip(obj, "The ground mesh, as the 3D view builds it - opens in Rhino, Blender and most 3D tools");
