@@ -71,6 +71,12 @@ public sealed class RacerRegistry
 
 	public event Action<Racer>? Changed;
 
+	/// <summary>
+	/// Raises <see cref="Changed"/> - always after this list's own lock is let go. The hub takes its lock and then this one, so
+	/// calling the hub from inside this lock could leave each waiting for the other, and the whole server stuck.
+	/// </summary>
+	private void Tell(Racer? racer) { if (racer != null) Changed?.Invoke(racer); }
+
 	public IReadOnlyList<Racer> All { get { lock (_gate) return _byUuid.Values.ToList(); } }
 
 	public Racer? Find(string? uuid)
@@ -104,7 +110,8 @@ public sealed class RacerRegistry
 	{
 		var problem = ProblemWithHandle(rsiHandle);
 		if (problem != null) return (null, problem);
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			if (FindByHandle(rsiHandle) is { } existing) return (null, $"{existing.RsiHandle} is already registered");
 			if (memberId != null && FindByMember(memberId) != null) return (null, "this website member already has a racer");
@@ -119,9 +126,10 @@ public sealed class RacerRegistry
 			var key = NewKey(racer);
 			_byUuid[racer.Uuid] = racer;
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return (new Registration(racer, key, PairingFor(racer, key)), null);
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	/// <summary>
@@ -129,7 +137,8 @@ public sealed class RacerRegistry
 	/// </summary>
 	public Registration RegisterGuest(string displayName)
 	{
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			string handle;
 			do handle = "guest-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant();
@@ -145,9 +154,10 @@ public sealed class RacerRegistry
 			var key = NewKey(racer);
 			_byUuid[racer.Uuid] = racer;
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return new Registration(racer, key, PairingFor(racer, key));
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	/// <summary>Removes a guest account (they left their party). Racers with a real account are never removed here.</summary>
@@ -157,7 +167,8 @@ public sealed class RacerRegistry
 	/// </summary>
 	public Registration RegisterNamed(string displayName)
 	{
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			var stem = new string(displayName.Trim().Select(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_').ToArray()).Trim('_');
 			if (stem.Length < 3) stem = "coordinator";
@@ -175,15 +186,17 @@ public sealed class RacerRegistry
 			var key = NewKey(racer);
 			_byUuid[racer.Uuid] = racer;
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return new Registration(racer, key, PairingFor(racer, key));
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	/// <summary>Makes someone the server's owner (a lead coordinator above the rest); whoever held it before stays a lead.</summary>
 	public bool SetOwner(string uuid)
 	{
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
 			foreach (var other in _byUuid.Values.Where(r => r.Owner && r.Uuid != uuid)) other.Owner = false;
@@ -192,15 +205,17 @@ public sealed class RacerRegistry
 			racer.LeadCoordinator = true;
 			racer.Guest = false;
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return true;
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	/// <summary>Makes someone a coordinator (or a lead coordinator), or takes it away. A guest becomes a full account.</summary>
 	public bool SetCoordinator(string uuid, bool coordinator, bool lead)
 	{
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
 			racer.Coordinator = coordinator;
@@ -208,9 +223,10 @@ public sealed class RacerRegistry
 			if (!coordinator) racer.Owner = false;
 			if (coordinator) racer.Guest = false;
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return true;
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	public bool RemoveGuest(string uuid)
@@ -238,14 +254,16 @@ public sealed class RacerRegistry
 
 	public bool SetEnabled(string uuid, bool enabled)
 	{
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			if (!_byUuid.TryGetValue(uuid, out var racer)) return false;
 			racer.Enabled = enabled;
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return true;
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	public bool SetDiscord(string uuid, string discordHandle)
@@ -261,14 +279,16 @@ public sealed class RacerRegistry
 
 	public bool Rename(string uuid, string displayName)
 	{
-		lock (_gate)
+		Racer? changed = null;
+		try { lock (_gate)
 		{
 			if (!_byUuid.TryGetValue(uuid, out var racer) || string.IsNullOrWhiteSpace(displayName)) return false;
 			racer.DisplayName = displayName.Trim();
 			SaveLocked();
-			Changed?.Invoke(racer);
+			changed = racer;
 			return true;
-		}
+		} }
+		finally { Tell(changed); }
 	}
 
 	public bool Verify(string? uuid, string? key)

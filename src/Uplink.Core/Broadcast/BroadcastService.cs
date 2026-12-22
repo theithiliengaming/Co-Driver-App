@@ -19,8 +19,24 @@ public sealed class BroadcastService(CoreHub hub, CoreOptions options, ILogger<B
 		public readonly List<BroadcastHappening> Ticker = [];
 		public BroadcastSnapshot? Previous;
 		public int DelaySeconds;
-		public readonly List<(Channel<string> Channel, bool RealTime)> Watchers = [];
+		public readonly List<Watcher> Watchers = [];
+		/// <summary>The delayed snapshot last made, and the moment it shows: made once, then sent to every delayed viewer.</summary>
+		public (DateTime Utc, int Delay, string Json)? Delayed;
 	}
+
+	/// <summary>One open overlay or embed. <paramref name="every"/>: how many seconds between its updates (1 = every second).</summary>
+	private sealed class Watcher(Channel<string> channel, bool realTime, int every)
+	{
+		public readonly Channel<string> Channel = channel;
+		public readonly bool RealTime = realTime;
+		private int _wait;
+
+		/// <summary>Once a second: true when this viewer's next update is due.</summary>
+		public bool Due() { if (--_wait > 0) return false; _wait = every; return true; }
+	}
+
+	/// <summary>The slowest an embed can ask to be updated.</summary>
+	public const int MaxEverySeconds = 60;
 
 	private readonly object _gate = new();
 	private readonly Dictionary<string, Feed> _feeds = new(StringComparer.Ordinal);
@@ -51,13 +67,13 @@ public sealed class BroadcastService(CoreHub hub, CoreOptions options, ILogger<B
 		return JsonSerializer.Serialize(snapshot, Json);
 	}
 
-	public async Task StreamAsync(string eventId, bool realTime, HttpResponse response, CancellationToken token)
+	public async Task StreamAsync(string eventId, bool realTime, HttpResponse response, CancellationToken token, int every = 1)
 	{
 		var channel = Channel.CreateBounded<string>(new BoundedChannelOptions(4) { FullMode = BoundedChannelFullMode.DropOldest });
 		lock (_gate)
 		{
 			if (!_feeds.TryGetValue(eventId, out var feed)) _feeds[eventId] = feed = new Feed();
-			feed.Watchers.Add((channel, realTime));
+			feed.Watchers.Add(new Watcher(channel, realTime, Math.Clamp(every, 1, MaxEverySeconds)));
 		}
 		try
 		{
@@ -113,8 +129,8 @@ public sealed class BroadcastService(CoreHub hub, CoreOptions options, ILogger<B
 				feed.History.Add((snapshot.NowUtc, JsonSerializer.Serialize(snapshot, Json)));
 				var keep = snapshot.NowUtc.AddSeconds(-(feed.DelaySeconds + 5));
 				feed.History.RemoveAll(h => h.Utc < keep);
-				foreach (var (channel, realTime) in feed.Watchers)
-					if (Pick(feed, realTime) is { } json) channel.Writer.TryWrite(json);
+				foreach (var w in feed.Watchers)
+					if (w.Due() && Pick(feed, w.RealTime) is { } json) w.Channel.Writer.TryWrite(json);
 			}
 		}
 		lock (_gate)
@@ -131,10 +147,13 @@ public sealed class BroadcastService(CoreHub hub, CoreOptions options, ILogger<B
 		var target = feed.History[^1].Utc.AddSeconds(-feed.DelaySeconds);
 		var pick = feed.History.LastOrDefault(h => h.Utc <= target);
 		if (pick.Json == null) return null; // not enough history yet: show nothing rather than real time
+		if (feed.Delayed is { } made && made.Utc == pick.Utc && made.Delay == feed.DelaySeconds) return made.Json;
 		// Mark how far behind it is.
 		var snapshot = JsonSerializer.Deserialize<BroadcastSnapshot>(pick.Json, Json)!;
 		snapshot.DelaySeconds = feed.DelaySeconds;
-		return JsonSerializer.Serialize(snapshot, Json);
+		string json = JsonSerializer.Serialize(snapshot, Json);
+		feed.Delayed = (pick.Utc, feed.DelaySeconds, json);
+		return json;
 	}
 
 	private static IEnumerable<BroadcastHappening> Happenings(BroadcastSnapshot? before, BroadcastSnapshot now)

@@ -10,7 +10,10 @@
     <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
   </PropertyGroup>
   <PropertyGroup />
-  <ItemGroup />
+  <!-- The same overlay pages the server has, so Co-Driver can serve them on this PC (OverlayRelay). -->
+  <ItemGroup>
+    <EmbeddedResource Include="../Uplink.Core/wwwroot/overlay/*.html" LogicalName="overlay/%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Uplink.Protocol/Uplink.Protocol.csproj" />
     <ProjectReference Include="../Uplink.Time/Uplink.Time.csproj" />

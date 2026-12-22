@@ -147,7 +147,8 @@ public static class WebsiteApi
 				: Results.NotFound(new { error = "no such event, or nothing live" });
 		});
 
-		api.MapGet("/broadcast/{eventId}/stream", async (string eventId, string? key, BroadcastService feed, HttpContext http) =>
+		// ?every=15 sends an update only every 15 seconds: for embeds on a public page, where many people may have it open.
+		api.MapGet("/broadcast/{eventId}/stream", async (string eventId, string? key, int? every, BroadcastService feed, HttpContext http) =>
 		{
 			var id = eventId == "current" ? feed.Current() : eventId;
 			if (id == null || feed.Snapshot(id, true) == null)
@@ -155,7 +156,7 @@ public static class WebsiteApi
 				http.Response.StatusCode = 404;
 				return;
 			}
-			await feed.StreamAsync(id, feed.IsRealTime(key, id), http.Response, http.RequestAborted);
+			await feed.StreamAsync(id, feed.IsRealTime(key, id), http.Response, http.RequestAborted, every ?? 1);
 		});
 
 		// The stream kit: each driver's VDO.Ninja view link, for the cam overlay. Needs the event's stream key (or the overlay key).

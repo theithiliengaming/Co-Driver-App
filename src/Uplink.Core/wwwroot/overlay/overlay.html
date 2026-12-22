@@ -14,6 +14,7 @@
   demo   1 = made-up data, to lay out OBS scenes before race day
   driver driver view: the RSI handle to follow (default: the driver who started last)
   scale  size multiplier, e.g. 1.25
+  every  seconds between updates (default 1). Use 15 for an embed on a public page: clocks still run every second
 -->
 <style>
 /* The same look as Co-Driver's in-game route bar: dark panels at 80%, 6 px corners, a 3 px coloured edge
@@ -111,12 +112,14 @@ body { font-size: calc(18px * var(--scale)); padding: calc(16px * var(--scale));
 	const view = (q.get('view') || 'tower').toLowerCase();
 	const eventId = q.get('event') || 'current';
 	const key = q.get('key');
+	const every = Math.min(60, Math.max(1, Number(q.get('every')) || 1));
 	const rows = Number(q.get('rows')) || 10;
 	const follow = q.get('driver');
 	const base = q.get('core') || '';
 	if (q.get('scale')) document.documentElement.style.setProperty('--scale', q.get('scale'));
 	const root = document.getElementById('root');
 	const url = (path) => `${base}/api/broadcast/${encodeURIComponent(eventId)}${path}${key ? `?key=${encodeURIComponent(key)}` : ''}`;
+	const streamUrl = () => { const u = url('/stream'); return every > 1 ? u + (u.includes('?') ? '&' : '?') + 'every=' + every : u; };
 
 	let snap = null, receivedAt = 0;
 	const seenTicker = new Set();
@@ -277,14 +280,14 @@ body { font-size: calc(18px * var(--scale)); padding: calc(16px * var(--scale));
 
 	function connect() {
 		if (!window.EventSource) return poll();
-		const es = new EventSource(url('/stream'));
+		const es = new EventSource(streamUrl());
 		let opened = false;
 		es.addEventListener('snapshot', (e) => { opened = true; take(e.data); });
 		es.onerror = () => { es.close(); setTimeout(opened ? connect : poll, 3000); };
 	}
 	async function poll() {
 		try { const r = await fetch(url('')); if (r.ok) take(await r.text()); } catch { /* keep trying */ }
-		setTimeout(poll, 1000);
+		setTimeout(poll, every * 1000);
 	}
 	// ?demo=1 : a made-up staggered stage, for laying out OBS scenes before race day.
 	function demo() {

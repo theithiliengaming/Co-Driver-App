@@ -85,6 +85,23 @@ and leave the background transparent (the default).
 * `&demo=1` shows made-up data (12 drivers on a staggered stage) for laying out scenes before race day.
 * `&scale=1.25` makes an overlay bigger.
 
+### Overlays on this PC (Race Control)
+
+Race Control ▸ Overlays (or Hosting Tips) ▸ **Make Overlays On This PC**. Co-Driver then serves the same overlays itself at
+`http://localhost:47810/overlay/overlay.html?view=…`, for OBS on the same PC.
+
+* However many overlays are open, the server sends **one** real-time feed per event, and only while an overlay is open.
+* The event's broadcast delay is kept on this PC: a link without the stream key runs that far behind.
+* It answers only this PC. OBS on another PC uses the server's links.
+* Keep Co-Driver open while you stream. If the server link drops, overlays keep their last picture and carry on when it returns.
+* The setting is kept in `overlays-on-this-pc.json`; change `Port` there if another program uses 47810.
+
+### Embeds on a public page
+
+Add `&every=15` (seconds between updates, 1–60) to any overlay used on a public page. Clocks still run every second. Race
+Control ▸ Overlays has the codes ready to paste. For finished events, use the Google Sheet page (`website/embeds/sheet-standings.html`),
+which doesn't use the event server at all.
+
 ### Stream-sniper protection (broadcast delay)
 
 Each event has a **broadcast delay** (Event Control page, seconds). The public feed — anyone who opens

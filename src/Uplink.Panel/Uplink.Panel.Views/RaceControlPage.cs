@@ -74,6 +74,7 @@ public sealed class RaceControlPage : UserControl
 		tabs.Add("log", "Log", () => Titled(_control!.LogPanel));
 		tabs.Add("checks", "Checks & Files", () => Titled(_control!.ChecksPanel));
 		tabs.Add("overlays", "Overlays", OverlaysTab);
+		tabs.Add("tips", "Hosting Tips", () => new HostingTipsView(() => tabs.Select("overlays")));
 		tabs.Add("feed", "Feed Check", () => new FeedCheckView(_desk, () => _control!.SelectedEvent));
 		// v1.5: Industry events are a kind of event under Events (+ New Event, or Industry Events); this tab is the library of past events.
 		tabs.Add("past", "Past Events", () => new PastEventsPanel(_desk));

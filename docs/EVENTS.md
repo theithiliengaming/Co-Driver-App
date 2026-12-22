@@ -70,6 +70,8 @@ In the pop-out window they sit in the right-hand column:
   * **Stream kit** - OBS links for all nine overlays fixed to this event (optionally real time with the event's
     stream key), the **driver cam scene** (`/overlay/cam.html`: the current driver's VDO.Ninja game feed, full screen,
     with the lower third), and each driver's VDO.Ninja links. Drivers also see their own *Send my game feed* link.
+    **Make Overlays On This PC** serves the overlays from Co-Driver itself, so the server sends one feed however many
+    scenes are open; website embed codes update every 15 seconds. **Hosting Tips** (its own tab) explains when to use what.
   * **Checks & files** - *Check every driver*: each trail against the course (checkpoints timed and closest
     approach, gaps over 10 s, moves faster than 1000 km/h, distance off the course line) → clean / check;
     *Download event files…* (one zip: event, full log, trails as CSV, the checks, results); *Remove files from

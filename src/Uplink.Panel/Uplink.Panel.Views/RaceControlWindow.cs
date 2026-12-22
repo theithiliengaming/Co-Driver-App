@@ -104,6 +104,7 @@ public sealed class RaceControlView : UserControl
 	private string _kitFor = "";
 	private string _logShape = "";
 	private bool _realTime;
+	private readonly TextBlock _hereStatus = Note("");
 	private bool _mapBusy;
 
 	private readonly bool _kitInRight;
@@ -341,9 +342,11 @@ public sealed class RaceControlView : UserControl
 		_login.Foreground = me?.IsOwner == true ? Accent : UiTheme.Text;
 		DeskEvent? e = Current;
 		DrawLog(e);
-		if (e != null && _kitFor != e.Id + e.Entrants.Count + e.BroadcastDelaySeconds + _realTime)
+		_hereStatus.Text = OverlaysOnThisPc.Status();
+		string kitFor = e == null ? "" : e.Id + e.Entrants.Count + e.BroadcastDelaySeconds + _realTime + OverlaysOnThisPc.On + OverlaysOnThisPc.Address;
+		if (e != null && _kitFor != kitFor)
 		{
-			_kitFor = e.Id + e.Entrants.Count + e.BroadcastDelaySeconds + _realTime;
+			_kitFor = kitFor;
 			DrawKit(e);
 		}
 		if (e == null)
@@ -443,6 +446,12 @@ public sealed class RaceControlView : UserControl
 			return;
 		}
 		_kit.Children.Add(Head("OVERLAYS FOR OBS"));
+		CheckBox here = new CheckBox { Content = "Make Overlays On This PC", IsChecked = OverlaysOnThisPc.On };
+		here.IsCheckedChanged += (object? _, RoutedEventArgs _) => { OverlaysOnThisPc.Set(here.IsChecked == true); Refresh(); };
+		_kit.Children.Add(here);
+		_kit.Children.Add(Note("For OBS on this PC: Co-Driver takes one feed from the server and runs every overlay itself, so more scenes don't mean more server load. Copy the links again after switching. Keep Co-Driver open while you stream."));
+		_kit.Children.Add(_hereStatus);
+		string from = OverlaysOnThisPc.Address ?? web;
 		CheckBox realTime = new CheckBox { Content = "Real time (adds this event's stream key)", IsChecked = _realTime };
 		realTime.IsCheckedChanged += (object? _, RoutedEventArgs _) => { _realTime = realTime.IsChecked == true; Refresh(); };
 		_kit.Children.Add(realTime);
@@ -457,9 +466,17 @@ public sealed class RaceControlView : UserControl
 			("results", "Results", "480×700"), ("season", "Season standings", "480×700"), ("clock", "Event clock", "300×120")
 		};
 		foreach ((string view, string name, string size) in views)
-			_kit.Children.Add(LinkRow($"{name} · {size}", $"{web}/overlay/overlay.html?view={view}&event={Uri.EscapeDataString(e.Id)}{keyPart}"));
-		_kit.Children.Add(LinkRow("Driver cam scene · 1920×1080 (camera + lower third)", $"{web}/overlay/cam.html?event={Uri.EscapeDataString(e.Id)}&key={Uri.EscapeDataString(e.StreamKey)}"));
+			_kit.Children.Add(LinkRow($"{name} · {size}", $"{from}/overlay/overlay.html?view={view}&event={Uri.EscapeDataString(e.Id)}{keyPart}"));
+		_kit.Children.Add(LinkRow("Driver cam scene · 1920×1080 (camera + lower third)", $"{from}/overlay/cam.html?event={Uri.EscapeDataString(e.Id)}&key={Uri.EscapeDataString(e.StreamKey)}"));
 		_kit.Children.Add(Note("Add each as a Browser source in OBS (width × height as shown). The driver cam scene follows whoever started last, showing their VDO.Ninja feed with the lower third; add &driver=Name to fix it on one driver. It always uses the stream key, so treat that link as private."));
+
+		_kit.Children.Add(Head("EMBEDS FOR YOUR WEBSITE"));
+		_kit.Children.Add(Note("Paste into an Embed HTML box (Wix). They update every 15 seconds to stay light on the server, keep the stream delay and never carry the stream key. Clocks still run every second."));
+		foreach ((string view, string name, string size) in views.Where(v => v.View is "tower" or "results" or "season" or "map" or "clock"))
+		{
+			string[] wh = size.Split('×');
+			_kit.Children.Add(LinkRow($"{name} · {size}", $"<iframe src=\"{web}/overlay/overlay.html?view={view}&amp;event={Uri.EscapeDataString(e.Id)}&amp;every=15\" title=\"{name}\" width=\"{wh[0]}\" height=\"{wh[1]}\" style=\"border:0\"></iframe>"));
+		}
 
 		_kit.Children.Add(Head("VDO.NINJA · DRIVERS' GAME FEEDS"));
 		_kit.Children.Add(Note("Each driver gets their own \"Send my game feed\" link in Co-Driver ▸ Events. They open it, pick the Star Citizen window, and leave it open. You can also send them their link from here."));

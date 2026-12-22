@@ -59,7 +59,7 @@ public static class UserData
 		"race-control.key", "rally-cards.json", "game-telemetry.json", "telemetry-panels.json", "storage-folders.json",
 		"flight-bests.json", "flight-hud.json", "ground-map.json", "heading-tape.json", "trip-meter.json", "my-maps-moved.json",
 		"examples-installed.txt", "overlay-layout.json", "overlay-extras.json", "group-panels.json", "app-flavour.txt",
-		"routes-overlay.json", "route-map.json", "feed-check.json"
+		"routes-overlay.json", "route-map.json", "feed-check.json", "overlays-on-this-pc.json"
 	};
 
 	/// <summary>The racer's folders that may sit beside the program.</summary>

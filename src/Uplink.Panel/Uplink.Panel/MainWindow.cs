@@ -428,7 +428,9 @@ public class MainWindow : Window
 			WindowMemory.FitToScreen(this);
 			if (_appShell == null)
 			{
-				_appShell = new AppShell(this, shell, AppShell.PreviewDesk ?? new ShellEventDeskSource(shell));
+				IEventDeskSource desk = AppShell.PreviewDesk ?? new ShellEventDeskSource(shell);
+				_appShell = new AppShell(this, shell, desk);
+				OverlaysOnThisPc.Attach(desk);
 				Content = _appShell;
 			}
 		}

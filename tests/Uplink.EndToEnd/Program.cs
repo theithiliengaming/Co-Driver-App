@@ -689,6 +689,50 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(cams.IsSuccessStatusCode && camsBody.GetProperty("drivers").GetArrayLength() == 2 && camsBody.GetProperty("drivers")[0].GetProperty("view").GetString()!.StartsWith("https://vdo.ninja/?view="),
 		"the cam overlay gets each driver's camera link with the stream key");
 	Check((await http.GetAsync($"api/broadcast/{deskEvent.Id}/cams?key=wrong")).StatusCode == System.Net.HttpStatusCode.NotFound, "without the stream key, no camera links");
+	// Overlays on this PC: many overlays, one link to the server, and the same pages and data as the server's own.
+	using (var relay = new OverlayRelay())
+	{
+		var evKey = deskLogged.StreamKey!;
+		relay.SetEvents(http.BaseAddress!.ToString(), [new RelayEvent(deskEvent.Id, evKey, 0)], deskEvent.Id);
+		Check(relay.Start(0, out var relayProblem), $"overlays on this PC start ({relay.Address}{relayProblem})");
+		using var obs = new HttpClient { BaseAddress = new Uri(relay.Address + "/"), Timeout = TimeSpan.FromSeconds(20) };
+		Check((await obs.GetStringAsync($"overlay/overlay.html?view=tower&event=current")).Contains("EventSource"), "this PC serves the overlay page");
+		Check(relay.Counts.ServerLinks == 0, "no link to the server until an overlay asks for an event");
+		var opened = new List<StreamReader>();
+		for (var i = 0; i < 6; i++) opened.Add(new StreamReader(await obs.GetStreamAsync($"api/broadcast/{(i % 2 == 0 ? "current" : deskEvent.Id)}/stream?key={evKey}")));
+		async Task<JsonElement> NextAsync(StreamReader r) { while (await r.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10)) is { } line) if (line.StartsWith("data: ")) return JsonDocument.Parse(line[6..]).RootElement; throw new IOException("the overlay stream ended"); }
+		var seen = new List<string>();
+		foreach (var r in opened) seen.Add((await NextAsync(r)).GetProperty("eventId").GetString()!);
+		Check(seen.Count == 6 && seen.All(x => x == deskEvent.Id) && relay.Counts == (6, 1), $"6 overlays on this PC, 1 link to the server ({relay.Counts})");
+		var here = await obs.GetFromJsonAsync<JsonElement>($"api/broadcast/{deskEvent.Id}?key={evKey}");
+		var there = await http.GetFromJsonAsync<JsonElement>($"api/broadcast/{deskEvent.Id}?key={evKey}");
+		Check(here.GetProperty("drivers").GetRawText() == there.GetProperty("drivers").GetRawText(), "this PC shows the same drivers and times as the server");
+		Check((await obs.GetAsync($"api/broadcast/{deskEvent.Id}/cams?key={evKey}")).IsSuccessStatusCode && !(await obs.GetAsync($"api/broadcast/{deskEvent.Id}/cams?key=wrong")).IsSuccessStatusCode, "camera links on this PC need the stream key too");
+		Check(!(await obs.GetAsync("api/broadcast/someone-elses-event")).IsSuccessStatusCode, "only the events you run");
+		using (var evil = new HttpRequestMessage(HttpMethod.Get, "overlay/overlay.html")) { evil.Headers.Host = "evil.example"; Check((await obs.SendAsync(evil)).StatusCode == System.Net.HttpStatusCode.Forbidden, "a web page can't reach the overlays through another name"); }
+		foreach (var r in opened) r.Dispose();
+		await Eventually(() => relay.Counts.Overlays == 0 ? "y" : null, "closed overlays are let go");
+		// The stream delay is kept on this PC: nothing until there is that much history, then the past, marked as such.
+		relay.SetEvents(http.BaseAddress!.ToString(), [new RelayEvent(deskEvent.Id, evKey, 3)], deskEvent.Id);
+		using var late = new StreamReader(await obs.GetStreamAsync("api/broadcast/current/stream"));
+		var lateShot = await NextAsync(late);
+		var behind = (DateTime.UtcNow - lateShot.GetProperty("nowUtc").GetDateTime()).TotalSeconds;
+		Check(lateShot.GetProperty("delaySeconds").GetInt32() == 3 && behind >= 2.5, $"without the key, overlays on this PC keep the stream delay ({behind:0.0} s behind)");
+	}
+	// Adding racers while overlays, the desk and the feed are busy must never leave the server stuck (it could, before v1.5.2).
+	{
+		var busy = Task.WhenAll(Enumerable.Range(0, 60).Select(i => Task.Run(async () => { await Register($"Busy{i}_{suffix}"); }))
+			.Concat(Enumerable.Range(0, 60).Select(_ => Task.Run(async () => { await http.GetAsync("api/broadcast/current"); await lead.EventAsync(new EventRequest { Action = EventRequest.Ping }); }))));
+		Check(await Task.WhenAny(busy, Task.Delay(TimeSpan.FromSeconds(30))) == busy, "60 racers added while the server is busy: it keeps answering");
+	}
+	// A public embed can ask for fewer updates.
+	{
+		using var slowStream = new StreamReader(await http.GetStreamAsync($"api/broadcast/{deskEvent.Id}/stream?every=3"));
+		var arrivals = new List<DateTime>();
+		while (arrivals.Count < 4 && await slowStream.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10)) is { } line) if (line.StartsWith("data: ")) arrivals.Add(DateTime.UtcNow);
+		var gaps = (arrivals[3] - arrivals[1]).TotalSeconds;
+		Check(gaps is > 5 and < 7.5, $"an embed with every=3 gets an update every 3 seconds ({gaps / 2:0.0} s)");
+	}
 	var deskVerify = await lead.EventAsync(new EventRequest { Action = EventRequest.Verify, EventId = deskEvent.Id });
 	Check(deskVerify.Ok && deskVerify.Checks is { Count: 2 } vc && vc.All(c => c.Checkpoints.All(cp => cp.Logged && cp.ClosestM < 50) && c.Samples > 10),
 		$"each driver's trail is checked against the course ({string.Join("; ", deskVerify.Checks?.Select(c => $"{c.Name} {c.Verdict} {c.Samples} samples {string.Join(" ", c.Notes)}") ?? [])})");

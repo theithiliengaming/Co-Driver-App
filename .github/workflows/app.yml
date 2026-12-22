@@ -459,6 +459,7 @@ jobs:
             @('ACT', @('--page','activity')),
             @('RCEV', @('--page','racecontrol','events','--page-demo')),
             @('RCOV', @('--page','racecontrol','overlays','--page-demo')),
+            @('RCTIPS', @('--page','racecontrol','tips','--page-demo')),
             @('RCMAP', @('--page','racecontrol','log','--page-demo')),
             @('RCNO', @('--page','racecontrol','--page-demo-restricted')),
             @('ACCT', @('--page','account')),
