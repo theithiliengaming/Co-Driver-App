@@ -104,7 +104,8 @@ public sealed partial class RoutesView
 		Grid.SetRow(preview, 1);
 		Grid.SetColumn(preview, 4);
 		grid.Children.Add(preview);
-		return grid;
+		// A window too narrow for all three columns scrolls sideways instead of cutting the editor off.
+		return new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
 	}
 
 	private static TextBlock CardTitle(string text) => new TextBlock { Text = text, FontSize = 14.0, FontWeight = FontWeight.Bold };
