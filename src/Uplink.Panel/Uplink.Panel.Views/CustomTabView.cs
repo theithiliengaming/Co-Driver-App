@@ -261,6 +261,7 @@ public sealed class CreateTabView : UserControl
 		Border card = RouteBarLook.Panel();
 		card.MaxWidth = 640.0;
 		card.HorizontalAlignment = HorizontalAlignment.Left;
+		card.VerticalAlignment = VerticalAlignment.Top;
 		card.Child = new StackPanel
 		{
 			Spacing = Ui.S8,
