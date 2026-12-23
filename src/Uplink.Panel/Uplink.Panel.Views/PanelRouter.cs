@@ -86,6 +86,7 @@ public static class PanelRouter
 			Detach(h);
 			h.Place = place;
 			if (place == PanelPlaces.App) Sheet.Put(id, name, h.Content);
+			else if (PanelPlaces.IsTab(place)) CustomTabSlots.Put(PanelPlaces.TabOf(place), id, name, h.Content);
 			else
 			{
 				h.Pop = new PopOutWindow(id, name, h.Content);
@@ -93,6 +94,7 @@ public static class PanelRouter
 			}
 		}
 		if (place == PanelPlaces.App) Sheet.Status(id, live, note);
+		else if (PanelPlaces.IsTab(place)) CustomTabSlots.Status(PanelPlaces.TabOf(place), id, live, note);
 		else h.Pop?.Status(live, note);
 	}
 
@@ -124,6 +126,7 @@ public static class PanelRouter
 	private static void Detach(Hosted h)
 	{
 		if (h.Place == PanelPlaces.App) Sheet.Take(h.Content);
+		if (PanelPlaces.IsTab(h.Place)) CustomTabSlots.Take(h.Content);
 		if (h.Pop != null) { h.Pop.Let(); if (!h.Pop.IsClosed) h.Pop.Close(); h.Pop = null; }
 		if (h.Content.Parent is Viewbox vb) vb.Child = null;
 		else if (h.Content.Parent is ContentControl cc) cc.Content = null;

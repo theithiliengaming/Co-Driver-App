@@ -45,26 +45,14 @@ public sealed class HomePage : UserControl
 		_mode = Tile("Mode");
 
 
-		// v1.5.3: two columns on the desktop. The status tiles sit two by two in the first column.
-		Grid tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
-		Border[] cards = { _game.Card, _reader.Card, _server.Card, _mode.Card };
-		for (int i = 0; i < cards.Length; i++)
-		{
-			int col = i % 2, row = i / 2;
-			cards[i].Margin = new Thickness(col == 0 ? 0.0 : Ui.S6, row == 0 ? 0.0 : Ui.S6, col == 0 ? Ui.S6 : 0.0, row == 0 ? Ui.S6 : 0.0);
-			Grid.SetColumn(cards[i], col);
-			Grid.SetRow(cards[i], row);
-			tiles.Children.Add(cards[i]);
-		}
-
-		// First column: Race, the status tiles, the switches and My Events. Second column: News. On a narrow window News
+		// First column: Race, On the Game, My Events and Quick Check. Second column: News. On a narrow window News
 		// moves under the first column.
 		StackPanel main = new StackPanel { Spacing = Ui.S16, MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top };
 		main.Children.Add(UpdatePanel.StartLine(desk.ServerAddress));
 		main.Children.Add(GoRace());
-		main.Children.Add(tiles);
 		main.Children.Add(Switches());
 		main.Children.Add(EventsCard());
+		main.Children.Add(QuickCheck());
 		NewsPanel news = new NewsPanel { VerticalAlignment = VerticalAlignment.Top };
 		Grid body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
 		body.Children.Add(main);
@@ -111,35 +99,58 @@ public sealed class HomePage : UserControl
 		return card;
 	}
 
+	/// <summary>One line of Quick Check (v1.5.3): a status light like the title bar's, the name, the state and a short detail.</summary>
 	private static (TextBlock, TextBlock, Border) Tile(string label)
 	{
-		TextBlock value = new TextBlock { FontSize = 15.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
-		TextBlock detail = new TextBlock { FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxHeight = 48.0 };
-		Border card = RouteBarLook.Panel(null, 12.0);
-		card.Child = new StackPanel { Spacing = 4.0, Children = { new TextBlock { Text = label, Classes = { "section" } }, value, detail } };
-		return (value, detail, card);
+		TextBlock value = new TextBlock { FontSize = Ui.TextBody, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+		TextBlock detail = new TextBlock { FontSize = Ui.TextSmall, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+		Border dot = new Border { Width = 8.0, Height = 8.0, CornerRadius = new CornerRadius(4.0), Margin = new Thickness(0.0, 5.0, 0.0, 0.0), VerticalAlignment = VerticalAlignment.Top };
+		dot[!Border.BackgroundProperty] = value[!TextBlock.ForegroundProperty];
+		TextBlock name = new TextBlock { Text = label, FontSize = Ui.TextNote, FontWeight = FontWeight.Bold, Foreground = UiTheme.Brush(0xFFCFE9F5u), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0.0, 1.0, 0.0, 0.0) };
+		Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("16,110,*") };
+		row.Children.Add(dot);
+		Grid.SetColumn(name, 1);
+		row.Children.Add(name);
+		StackPanel words = new StackPanel { Spacing = Ui.S2, Children = { value, detail } };
+		Grid.SetColumn(words, 2);
+		row.Children.Add(words);
+		return (value, detail, new Border { Child = row, Padding = new Thickness(0.0, Ui.S6) });
+	}
+
+	/// <summary>Quick Check (v1.5.3): the game, the screen reader, the server and the mode in one card.</summary>
+	private Control QuickCheck()
+	{
+		Border card = RouteBarLook.Panel();
+		StackPanel rows = new StackPanel();
+		Border[] lines = { _game.Card, _reader.Card, _server.Card, _mode.Card };
+		for (int i = 0; i < lines.Length; i++)
+		{
+			if (i > 0) rows.Children.Add(new Border { Height = 1.0, Background = UiTheme.Brush(0xFF123F47u) });
+			rows.Children.Add(lines[i]);
+		}
+		card.Child = new StackPanel { Spacing = Ui.S6, Children = { new TextBlock { Text = "Quick Check", Classes = { "section" } }, rows } };
+		return card;
 	}
 
 	private Control Switches()
 	{
 		Border card = RouteBarLook.Panel();
 		WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal };
-		row.Children.Add(Switch("Screen reader", "Reads your position from the game's debug text (r_DisplayInfo 3).", "Control.EngineOn"));
+		// v1.5.3: titles only (the tooltip keeps the description), in one short row.
+		row.Children.Add(Switch("Screen Reader", "Reads your position from the game's debug text (r_DisplayInfo 3).", "Control.EngineOn"));
 		row.Children.Add(Switch("Game HUD", "Time, next place and messages over the game.", "Settings.HudVisible"));
-		row.Children.Add(Switch("Game overlay", "Markers on your route, places and party.", "Settings.NavOverlayVisible"));
+		row.Children.Add(Switch("Game Overlay", "Markers on your route, places and party.", "Settings.NavOverlayVisible"));
 		if (_shell.CaptureToolsVisible) row.Children.Add(Switch("Capture", "Saves the debug text for checking the reader.", "CaptureOn"));
-		card.Child = new StackPanel { Spacing = 12.0, Children = { new TextBlock { Text = "On the Game", Classes = { "section" } }, row } };
+		card.Child = new StackPanel { Spacing = Ui.S8, Children = { new TextBlock { Text = "On the Game", Classes = { "section" } }, row } };
 		return card;
 	}
 
 	private static Control Switch(string name, string note, string path)
 	{
-		CheckBox toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Top, MinWidth = 0.0 };
+		CheckBox toggle = new CheckBox { Content = name, MinWidth = 0.0, Margin = new Thickness(0.0, 0.0, Ui.S24, Ui.S4) };
 		toggle[!ToggleButton.IsCheckedProperty] = new Binding(path) { Mode = BindingMode.TwoWay };
-		Grid row = SettingRow.Make(SettingRow.Words(name, note), null, toggle);
-		row.Width = 270.0;
-		row.Margin = new Thickness(0.0, 0.0, 16.0, 6.0);
-		return row;
+		ToolTip.SetTip(toggle, note);
+		return toggle;
 	}
 
 	/// <summary>Home ▸ My Events (v1.5): every event you're registered or entered in, newest registration first.</summary>

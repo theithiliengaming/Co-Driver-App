@@ -9,6 +9,15 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.5.3
 
+### Home
+- **Two columns:** Race, **On the Game** (just the switches' names now - hover for what each does), **My Events** and **Quick Check** on the left; **News** on the right. On a narrow window News moves below.
+- **Quick Check** puts the game, the screen reader, the server and the mode in one card, each with a status light like the title bar's.
+
+### Telemetry ▸ Create a Tab
+- **Your own tabs:** **+ Create a Tab** on the Telemetry page makes a blank tab of your own (up to 8). **+ Add Panel** puts telemetry panels and HUD panels on it - live, working as they do on the game - in the order you choose (◀ ▶), e.g. for a second screen. Rename or delete it from the tab.
+- **Telemetry panels** are their own copies, so one can be on several tabs. **HUD panels** are in one place at a time: adding one to a tab moves it there (Panels / HUD shows it as "On Telemetry ▸ your tab"), and taking it off puts it back on the game.
+- **Event rules still apply** to every copy: a panel the event doesn't allow shows as blocked, with the event's name.
+
 ### News from Interstellar eSports
 - **Home ▸ News:** posts from Interstellar eSports - events, app updates, important notices - at the top of Home, newest first (pinned ones stay on top), with a dot on the ones you haven't read and **Mark All Read**. Each post can carry a few details (dates, prizes) and one link. The app checks for news at launch and every 10 minutes, signed in or not.
 - **A count on Home** in the menu shows how many posts are new. **Important** posts open by themselves once.

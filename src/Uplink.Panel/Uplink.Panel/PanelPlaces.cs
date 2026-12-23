@@ -19,8 +19,13 @@ public static class PanelPlaces
 	public const string Window = "window";
 	public static readonly string[] All = { Game, App, Window };
 
-	public static string Label(string place) => place switch { App => "In the App", Window => "In a Window", _ => "On the Game" };
-	public static string Short(string place) => place switch { App => "App", Window => "Window", _ => "Game" };
+	public static string Label(string place) => IsTab(place) ? "On Telemetry ▸ " + (CustomTabs.Find(TabOf(place))?.Name ?? "a tab") : place switch { App => "In the App", Window => "In a Window", _ => "On the Game" };
+	public static string Short(string place) => IsTab(place) ? "Tab" : place switch { App => "App", Window => "Window", _ => "Game" };
+
+	/// <summary>A place on one of the racer's own Telemetry tabs (v1.5.3): "tab:" + the tab's id.</summary>
+	public static bool IsTab(string? place) => place != null && place.StartsWith(CustomTabs.PlacePrefix, StringComparison.Ordinal);
+	public static string TabOf(string place) => place[CustomTabs.PlacePrefix.Length..];
+	private static bool Known(string? place) => place != null && (All.Contains(place) || IsTab(place) && CustomTabs.Find(TabOf(place)) != null);
 
 	/// <summary>Panels that can only be drawn over the game (the markers on the game, the route overlay).</summary>
 	public static bool GameOnly(string id) => id is "overlay";
@@ -48,15 +53,17 @@ public static class PanelPlaces
 	}
 
 	/// <summary>Where the racer put the panel.</summary>
-	public static string Get(string id) => !GameOnly(id) && Places.TryGetValue(Key(id), out string? p) && All.Contains(p) ? p : Game;
+	public static string Get(string id) => !GameOnly(id) && Places.TryGetValue(Key(id), out string? p) && Known(p) ? p : Game;
 
 	public static void Set(string id, string place)
 	{
-		if (GameOnly(id) || !All.Contains(place) || Get(id) == place) return;
+		if (GameOnly(id) || !Known(place) || Get(id) == place) return;
 		if (place == Game) Places.Remove(Key(id)); else Places[Key(id)] = place;
 		try { File.WriteAllText(FilePath, JsonSerializer.Serialize(Places)); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 		Changed?.Invoke();
+		// Moved off a tab from somewhere else (the sheet, a window): the tab lets go of it.
+		CustomTabs.PlaceChanged();
 	}
 
 	/// <summary>

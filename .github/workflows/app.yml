@@ -436,6 +436,8 @@ jobs:
             @('RCPAST', @('--page','racecontrol','past','--page-demo')),
             @('RCKINDS', @('--page','racecontrol','events','--page-demo','--kinds-preview')),
             @('REGFORM', @('--page','race','event','--page-demo','--register-preview')),
+            @('CTAB', @('--page','telemetry','custom-demo','--page-demo','--customtab-preview')),
+            @('NEWTAB', @('--page','telemetry','newtab','--page-demo')),
             @('RCLMAP', @('--page','racecontrol','map','--page-demo')),
             @('INDHUD', @('--page','home','--page-demo','--industry-hud-preview')),
             @('EXAMPLES', @('--page','settings','routes')),

@@ -108,6 +108,7 @@ public sealed class AppShell : UserControl
 		NewsFeed.Personal = () => _desk.Desk?.News;
 		_desk.Changed += () => Dispatcher.UIThread.Post(NewsFeed.DeskChanged);
 		NewsFeed.Changed += () => Dispatcher.UIThread.Post(NewsChanged);
+		CustomTabs.ListChanged += () => Dispatcher.UIThread.Post(CustomTabsChanged);
 		PanelSettingsUi.Builder = PanelSettingsFor;
 		PanelSettingsUi.LockedBy = () => _shell.Core.ConfigLockedBy;
 		PanelSettingsUi.OpenMain = id =>
@@ -1189,8 +1190,30 @@ public sealed class AppShell : UserControl
 		strip.Add("dashboard", "Dashboard", () => new TelemetryDashboard(_shell.Telemetry));
 		strip.Add("raw", "Raw Data", () => new TelemetryPanel(_shell.Telemetry, connection: false, events: true, fields: true));
 		strip.Add("connection", "Connection", () => new TelemetryPanel(_shell.Telemetry));
+		// v1.5.3: the racer's own tabs (telemetry and HUD panels, arranged as they like), then Create a Tab.
+		foreach (CustomTab tab in CustomTabs.All)
+		{
+			string tabId = tab.Id;
+			strip.Add("custom-" + tabId, tab.Name, () => new CustomTabView(_shell, tabId));
+		}
+		strip.Add("newtab", "+ Create a Tab", () => new CreateTabView(id => _newTab = "custom-" + id));
 		_tabs["telemetry"] = strip;
 		return Page("Telemetry", "Your game's own telemetry (Star Citizen 5.0+), live and on this PC only. Show each panel here - on a second screen if you like - or on the game as a HUD panel.", strip, scroll: false);
+	}
+
+	/// <summary>A tab made, renamed or deleted: the Telemetry page rebuilds its strip (opening the new tab, if one was made).</summary>
+	private string? _newTab;
+
+	private void CustomTabsChanged()
+	{
+		if (!_pages.Remove("telemetry")) return;
+		_tabs.Remove("telemetry");
+		if (_page == "telemetry")
+		{
+			string? open = _newTab;
+			_newTab = null;
+			Show("telemetry", open ?? "dashboard");
+		}
 	}
 
 	private Control ActivityPage()
