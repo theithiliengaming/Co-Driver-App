@@ -387,6 +387,8 @@ public sealed class AppShell : UserControl
 		if (id == "home")
 		{
 			// Unread news (v1.5.3): a small count on Home.
+			// The menu can be rebuilt (a look change): take the badge out of the old item first.
+			if (_newsBadge.Parent is Avalonia.Controls.Panel old) old.Children.Remove(_newsBadge);
 			glyph = new Grid { Children = { glyph, _newsBadge } };
 		}
 		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailText, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
