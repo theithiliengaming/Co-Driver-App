@@ -45,23 +45,43 @@ public sealed class HomePage : UserControl
 		_mode = Tile("Mode");
 
 
-		Grid tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*") };
+		// v1.5.3: two columns on the desktop. The status tiles sit two by two in the first column.
+		Grid tiles = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
 		Border[] cards = { _game.Card, _reader.Card, _server.Card, _mode.Card };
 		for (int i = 0; i < cards.Length; i++)
 		{
-			cards[i].Margin = new Thickness(i == 0 ? 0.0 : 6.0, 0.0, i == cards.Length - 1 ? 0.0 : 6.0, 0.0);
-			Grid.SetColumn(cards[i], i);
+			int col = i % 2, row = i / 2;
+			cards[i].Margin = new Thickness(col == 0 ? 0.0 : Ui.S6, row == 0 ? 0.0 : Ui.S6, col == 0 ? Ui.S6 : 0.0, row == 0 ? Ui.S6 : 0.0);
+			Grid.SetColumn(cards[i], col);
+			Grid.SetRow(cards[i], row);
 			tiles.Children.Add(cards[i]);
 		}
 
-		StackPanel body = new StackPanel { Spacing = 16.0, MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
-		body.Children.Add(UpdatePanel.StartLine(desk.ServerAddress));
-		// v1.5.3: Interstellar eSports news for every racer (hidden while there's none).
-		body.Children.Add(new NewsPanel());
-		body.Children.Add(GoRace());
-		body.Children.Add(tiles);
-		body.Children.Add(Switches());
-		body.Children.Add(EventsCard());
+		// First column: Race, the status tiles, the switches and My Events. Second column: News. On a narrow window News
+		// moves under the first column.
+		StackPanel main = new StackPanel { Spacing = Ui.S16, MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Top };
+		main.Children.Add(UpdatePanel.StartLine(desk.ServerAddress));
+		main.Children.Add(GoRace());
+		main.Children.Add(tiles);
+		main.Children.Add(Switches());
+		main.Children.Add(EventsCard());
+		NewsPanel news = new NewsPanel { VerticalAlignment = VerticalAlignment.Top };
+		Grid body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
+		body.Children.Add(main);
+		body.Children.Add(news);
+		void Lay(double width)
+		{
+			bool wide = width >= 1000.0;
+			news.Width = wide ? Math.Clamp(width * 0.38, 380.0, 520.0) : double.NaN;
+			news.MaxWidth = wide ? 520.0 : 760.0;
+			news.Margin = wide ? new Thickness(0.0) : new Thickness(0.0, Ui.S16, 0.0, 0.0);
+			Grid.SetColumn(news, wide ? 2 : 0);
+			Grid.SetRow(news, wide ? 0 : 1);
+			body.ColumnDefinitions[1].Width = new GridLength(wide ? 16.0 : 0.0);
+			main.Width = wide ? Math.Min(760.0, Math.Max(420.0, width - news.Width - 16.0)) : Math.Min(760.0, width);
+		}
+		SizeChanged += (object? _, SizeChangedEventArgs e) => Lay(e.NewSize.Width - 40.0);
+		Lay(1200.0);
 		Content = AppShell.Page("Home", "Start " + AppLook.Current.Name + ", see what it's doing, and jump to what you need.", body);
 
 		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
