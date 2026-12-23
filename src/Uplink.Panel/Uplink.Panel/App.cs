@@ -951,6 +951,7 @@ public class App : Application
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
 			// v1.5 previews: Race Control's kind-of-event picker, and Race ▸ Race's registration form for a made-up event.
 			if (array.Contains("--kinds-preview")) Uplink.Panel.Views.EventDeskView.PreviewKindPicker = true;
+			if (array.Contains("--customtab-preview")) CustomTabs.Preview();
 			if (array.Contains("--register-preview")) Uplink.Panel.Views.EventDeskView.PendingRegistrationKey = "EV-Q9RT-4HXC";
 			// Closing the main window ends Co-Driver: no HUD, panel, gear or settings window may keep it running (v1.4).
 			classicDesktopStyleApplicationLifetime.ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -959,6 +960,13 @@ public class App : Application
 				DataContext = shell
 			};
 			if (pageAt >= 0) classicDesktopStyleApplicationLifetime.MainWindow.WindowState = WindowState.Maximized;
+			// Home ▸ News (v1.5.3): Interstellar eSports posts from the server, at launch and every 10 minutes. Previews show samples.
+			if (array.Contains("--page-demo")) NewsFeed.Set(Uplink.Panel.Views.RoutesPreview.DemoNews());
+			else
+			{
+				NewsFeed.Server = () => shell.Core.ServerWebAddress;
+				NewsFeed.Start();
+			}
 			whenFound = (HudFound found) =>
 			{
 				Dispatcher.UIThread.Post(() =>

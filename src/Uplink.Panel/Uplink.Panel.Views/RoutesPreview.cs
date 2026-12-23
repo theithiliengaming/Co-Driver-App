@@ -837,6 +837,15 @@ public static class RoutesPreview
 		});
 	}
 
+	/// <summary>Previews: two news posts for Home ▸ News.</summary>
+	public static List<NewsPost> DemoNews() => new()
+	{
+		new NewsPost { Id = "n1", Kind = NewsKinds.Event, Title = "Enduro Rally 2957: Round 1 entries are open", Body = "Six rounds across Stanton in Tumbril Cyclones. Register in the app with the event key from Discord.\n\nRound 1 runs on Daymar.",
+			Fields = new List<NewsField> { new NewsField { Name = "Entries close", Value = "Fri 6 Feb, 18:00 UTC" }, new NewsField { Name = "Race day", Value = "Sat 7 Feb, 18:00 UTC" } },
+			Url = "https://discord.gg/example", UrlLabel = "Rulebook on Discord", Pinned = true, PostedUtc = DateTime.UtcNow.AddHours(-2) },
+		new NewsPost { Id = "n2", Kind = NewsKinds.Update, Title = "Uplink v1.5.2 is out", Body = "Race Control is for staff only now, and racers get one key box on Race for every event.", PostedUtc = DateTime.UtcNow.AddDays(-1) }
+	};
+
 	private sealed class PreviewPartySource : IPartySource
 	{
 		private readonly Dictionary<string, double> _km;

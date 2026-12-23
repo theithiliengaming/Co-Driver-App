@@ -1113,6 +1113,9 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var regEarly = await qMate.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "Mate Reg", Class = "Ursa" });
 	Check(!regEarly.Ok && regEarly.Error!.Contains("opens"), $"Registration: no registering before it opens ({regEarly.Error})");
 	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.Save, EventId = regMade.EventId, Name = "Reg Run " + suffix, RegistrationOpensUtc = DateTime.MinValue })).Ok, "Registration: race control opens it now");
+	var autoNews = await Eventually(() => lead.EventDesk?.NewsAdmin?.Posts.FirstOrDefault(n => n.Auto && n.Title.Contains("Reg Run " + suffix)), "the automatic News post when registration opened");
+	Check(autoNews.Kind == NewsKinds.Event && autoNews.Fields.Any(f => f.Name == "Event key"), "News: registration opening posted by itself, with the key");
+	await lead.EventAsync(new EventRequest { Action = EventRequest.NewsRemove, NewsId = autoNews.Id });
 	var regLook = await qMate.EventAsync(new EventRequest { Action = EventRequest.RegLookup, Key = regView.Key });
 	Check(regLook.Ok && regLook.Registration is { State: RegistrationStates.Open, Kind: EventKinds.Ultra, TeamRules: null } && regLook.Registration.Classes.Count == 2, "Registration: the key says what registering asks (solo, its classes, open)");
 	var regNoClass = await qMate.EventAsync(new EventRequest { Action = EventRequest.Register, Key = regView.Key, Name = "Mate Reg" });
@@ -1139,6 +1142,39 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(regGone.Ok, $"Registration: the racer deletes their registration before the start ({regGone.Detail ?? regGone.Error})");
 	await Eventually(() => qMate.EventDesk?.Mine.All(m => m.EventId != regMade.EventId) == true ? "y" : null, "the registration leaves My Events");
 	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = regMade.EventId })).Ok, "Registration: the event is deleted");
+
+	// News (v1.5.3): the owner publishes a post; everyone reads it from /api/news; the owner replaces and takes it down.
+	var newsByRacer = await qCap.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Title = "Not allowed" } });
+	Check(!newsByRacer.Ok, "News: only the owner publishes");
+	var newsBad = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Title = "Bad link", Url = "http://example.com" } });
+	Check(!newsBad.Ok, $"News: a plain http link is refused ({newsBad.Error})");
+	var newsMade = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Kind = "event", Title = "Round 1 open " + suffix, Body = "Register in the app.", Fields = [new NewsField { Name = "Race day", Value = "Sat" }], Url = "https://example.com/rules", UrlLabel = "Rules" } });
+	Check(newsMade.Ok && newsMade.Key != null, $"News: the owner publishes a post ({newsMade.Detail ?? newsMade.Error})");
+	var newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().Any(n => n.GetProperty("id").GetString() == newsMade.Key && n.GetProperty("kind").GetString() == "event" && n.GetProperty("fields").GetArrayLength() == 1), "News: /api/news shows it to everyone");
+	var newsEdit = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Id = newsMade.Key!, Title = "Round 1 open (updated) " + suffix } });
+	Check(newsEdit.Ok && newsEdit.Key == newsMade.Key, "News: the same id replaces the post");
+	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().Count(n => n.GetProperty("id").GetString() == newsMade.Key) == 1 && newsList.EnumerateArray().Any(n => n.GetProperty("title").GetString()!.Contains("updated")), "News: one post, with the new text");
+	// Who it's for: a staff post isn't public but reaches staff on their desk; a scheduled post waits for its time.
+	var newsStaff = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Title = "Staff briefing " + suffix, Audience = NewsAudiences.Staff } });
+	Check(newsStaff.Ok, $"News: a staff-only post ({newsStaff.Detail ?? newsStaff.Error})");
+	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().All(n => n.GetProperty("id").GetString() != newsStaff.Key), "News: a staff post isn't on the public list");
+	await Eventually(() => lead.EventDesk?.News.Any(n => n.Id == newsStaff.Key) == true ? "y" : null, "the staff post on a staff member's desk");
+	var newsLater = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Title = "Later " + suffix, PublishAtUtc = DateTime.UtcNow.AddHours(2) } });
+	Check(newsLater.Ok && newsLater.Detail!.Contains("goes out"), $"News: a scheduled post ({newsLater.Detail ?? newsLater.Error})");
+	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().All(n => n.GetProperty("id").GetString() != newsLater.Key), "News: a scheduled post waits for its time");
+	await Eventually(() => lead.EventDesk?.NewsAdmin?.Posts.Any(n => n.Id == newsLater.Key) == true ? "y" : null, "the owner sees the scheduled post");
+	var newsSettings = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsSetup, NewsSettings = new NewsSettings { AutoRegistration = false, PopUpImportant = false } });
+	Check(newsSettings.Ok, "News: the owner changes the settings");
+	await Eventually(() => lead.EventDesk?.NewsAdmin?.Settings is { AutoRegistration: false, PopUpImportant: false } ? "y" : null, "the settings on the owner's desk");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.NewsSetup, NewsSettings = new NewsSettings() })).Ok, "News: settings back to the defaults");
+	foreach (var k in new[] { newsStaff.Key, newsLater.Key }) await lead.EventAsync(new EventRequest { Action = EventRequest.NewsRemove, NewsId = k });
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.NewsRemove, NewsId = newsMade.Key })).Ok, "News: the owner takes it down");
+	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().All(n => n.GetProperty("id").GetString() != newsMade.Key), "News: gone from /api/news");
 
 	// Staff only (v1.5.2): the owner upgrades a racer's account to staff - no key to hand over - and takes it back.
 	Check(qMate.EventDesk is not { IsCoordinator: true }, "Upgrade: a racer isn't staff to begin with");

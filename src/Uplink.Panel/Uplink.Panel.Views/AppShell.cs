@@ -104,6 +104,11 @@ public sealed class AppShell : UserControl
 		_shell = shell;
 		_desk = desk;
 		_desk.Changed += () => Dispatcher.UIThread.Post(StaffMenu);
+		// News (v1.5.3): staff and event posts come with the desk; the Home badge and Important pop-ups follow the feed.
+		NewsFeed.Personal = () => _desk.Desk?.News;
+		_desk.Changed += () => Dispatcher.UIThread.Post(NewsFeed.DeskChanged);
+		NewsFeed.Changed += () => Dispatcher.UIThread.Post(NewsChanged);
+		CustomTabs.ListChanged += () => Dispatcher.UIThread.Post(CustomTabsChanged);
 		PanelSettingsUi.Builder = PanelSettingsFor;
 		PanelSettingsUi.LockedBy = () => _shell.Core.ConfigLockedBy;
 		PanelSettingsUi.OpenMain = id =>
@@ -380,6 +385,13 @@ public sealed class AppShell : UserControl
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label)
 	{
 		Control glyph = RailIcons.Make(id, RailIcon, 23.0);
+		if (id == "home")
+		{
+			// Unread news (v1.5.3): a small count on Home.
+			// The menu can be rebuilt (a look change): take the badge out of the old item first.
+			if (_newsBadge.Parent is Avalonia.Controls.Panel old) old.Children.Remove(_newsBadge);
+			glyph = new Grid { Children = { glyph, _newsBadge } };
+		}
 		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailText, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 		Border item = new Border
 		{
@@ -399,6 +411,46 @@ public sealed class AppShell : UserControl
 		item.PointerPressed += (object? _, PointerPressedEventArgs e) => { if (e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) Show(id); };
 		_items[id] = item;
 		into.Children.Add(item);
+	}
+
+	private readonly Border _newsBadge = new Border
+	{
+		IsVisible = false,
+		MinWidth = 16.0,
+		Height = 16.0,
+		CornerRadius = new CornerRadius(4.0),
+		Padding = new Thickness(4.0, 0.0),
+		Background = UiTheme.Brush(0xFFFD904Cu),
+		HorizontalAlignment = HorizontalAlignment.Right,
+		VerticalAlignment = VerticalAlignment.Top,
+		Margin = new Thickness(0.0, -4.0, 8.0, 0.0),
+		Child = new TextBlock { FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Brush(0xFF050C0Du), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+	};
+	private bool _popUpOpen;
+
+	/// <summary>The unread count on Home, and Important posts opened once by themselves.</summary>
+	private void NewsChanged()
+	{
+		int unread = NewsFeed.Unread;
+		_newsBadge.IsVisible = unread > 0;
+		if (_newsBadge.Child is TextBlock count) count.Text = unread > 9 ? "9+" : unread.ToString();
+		ToolTip.SetTip(_newsBadge, unread > 0 ? $"{unread} new in News" : null);
+		if (_popUpOpen || PreviewDesk != null || TopLevel.GetTopLevel(this) is not Window owner || !owner.IsVisible) return;
+		List<Uplink.Protocol.NewsPost> pop = NewsFeed.ToPopUp();
+		if (pop.Count == 0) return;
+		_popUpOpen = true;
+		Uplink.Protocol.NewsPost post = pop[0];
+		Window sheet = new Window { Title = "Interstellar eSports", Width = 560.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Button ok = Ui.Little(new Button { Content = "Got It", HorizontalAlignment = HorizontalAlignment.Right });
+		ok.Classes.Add("accent");
+		ok.Click += (object? _, RoutedEventArgs _) => sheet.Close();
+		sheet.Content = new StackPanel { Margin = new Thickness(Ui.SheetInset), Spacing = Ui.S12, Children = { NewsCards.Card(post, unread: true), ok } };
+		sheet.Closed += (object? _, EventArgs _) =>
+		{
+			_popUpOpen = false;
+			NewsFeed.MarkRead(new[] { post });
+		};
+		_ = sheet.ShowDialog(owner);
 	}
 
 	/// <summary>Opens a page, and one of its tabs when given.</summary>
@@ -1138,8 +1190,30 @@ public sealed class AppShell : UserControl
 		strip.Add("dashboard", "Dashboard", () => new TelemetryDashboard(_shell.Telemetry));
 		strip.Add("raw", "Raw Data", () => new TelemetryPanel(_shell.Telemetry, connection: false, events: true, fields: true));
 		strip.Add("connection", "Connection", () => new TelemetryPanel(_shell.Telemetry));
+		// v1.5.3: the racer's own tabs (telemetry and HUD panels, arranged as they like), then Create a Tab.
+		foreach (CustomTab tab in CustomTabs.All)
+		{
+			string tabId = tab.Id;
+			strip.Add("custom-" + tabId, tab.Name, () => new CustomTabView(_shell, tabId));
+		}
+		strip.Add("newtab", "+ Create a Tab", () => new CreateTabView(id => _newTab = "custom-" + id));
 		_tabs["telemetry"] = strip;
 		return Page("Telemetry", "Your game's own telemetry (Star Citizen 5.0+), live and on this PC only. Show each panel here - on a second screen if you like - or on the game as a HUD panel.", strip, scroll: false);
+	}
+
+	/// <summary>A tab made, renamed or deleted: the Telemetry page rebuilds its strip (opening the new tab, if one was made).</summary>
+	private string? _newTab;
+
+	private void CustomTabsChanged()
+	{
+		if (!_pages.Remove("telemetry")) return;
+		_tabs.Remove("telemetry");
+		if (_page == "telemetry")
+		{
+			string? open = _newTab;
+			_newTab = null;
+			Show("telemetry", open ?? "dashboard");
+		}
 	}
 
 	private Control ActivityPage()

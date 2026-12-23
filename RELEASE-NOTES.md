@@ -7,6 +7,25 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.5.3
+
+### Home
+- **Two columns:** Race, **On the Game** (just the switches' names now - hover for what each does), **My Events** and **Quick Check** on the left; **News** on the right. On a narrow window News moves below.
+- **Quick Check** puts the game, the screen reader, the server and the mode in one card, each with a status light like the title bar's.
+
+### Telemetry ▸ Create a Tab
+- **Your own tabs:** **+ Create a Tab** on the Telemetry page makes a blank tab of your own (up to 8) - nothing is on it until you add it. **+ Add Panel** puts any telemetry panel and any HUD panel on it, the speedometer and every plugin's panels included (grouped by plugin) - live, working as they do on the game - in the order you choose (◀ ▶), e.g. for a second screen. Rename or delete it from the tab.
+- **Telemetry panels** are their own copies, so one can be on several tabs. **HUD panels** are in one place at a time: adding one to a tab moves it there (Panels / HUD shows it as "On Telemetry ▸ your tab"), and taking it off puts it back on the game.
+- **Event rules still apply** to every copy: a panel the event doesn't allow shows as blocked, with the event's name.
+
+### News from Interstellar eSports
+- **Home ▸ News:** posts from Interstellar eSports - events, app updates, important notices - at the top of Home, newest first (pinned ones stay on top), with a dot on the ones you haven't read and **Mark All Read**. Each post can carry a few details (dates, prizes) and one link. The app checks for news at launch and every 10 minutes, signed in or not.
+- **A count on Home** in the menu shows how many posts are new. **Important** posts open by themselves once.
+- **Posts for some people only:** a post can be for everyone, for event staff, or for the racers registered in one event (they see it with their other news).
+- **Race Control ▸ News (owner):** write a post as a small JSON file, or open one or a saved draft; pick who it's for, **Send Later** at a set time, and whether it also goes to **Discord**; see it exactly as racers will, then **Publish**. **Edit** changes a post (in Discord too); **Take Down** removes it (from Discord too). **Save Draft** keeps posts on your PC until they're ready.
+- **Automatic, with switches:** when an event's registration opens, an Event post goes out by itself with its dates, classes and (if you allow it) the event key, ending when registration closes. Switches in Race Control ▸ News turn off the Discord copy, the automatic posts, the key in them, and Important pop-ups; each event can also opt out of its post (Registration ▸ Announce in News).
+- **Discord:** the server copies posts for everyone to a news channel once it has that channel's webhook (`Core__DiscordNewsWebhookUrl`).
+
 ## v1.5.2
 
 ### Race Control is for staff only

@@ -45,6 +45,9 @@ public sealed partial class CoreHub
 	private readonly MapLibrary _maps;
 	private readonly ResultStore _results;
 	private readonly EventStore _events;
+	private readonly Uplink.Core.News.NewsStore _news;
+	/// <summary>Interstellar eSports news for every racer (GET /api/news).</summary>
+	public IReadOnlyList<NewsPost> News => _news.Current(Now);
 	private readonly ILogger<CoreHub> _log;
 	private readonly TimeProvider _time;
 	private readonly Dictionary<string, Race> _races = new(StringComparer.Ordinal);
@@ -68,9 +71,10 @@ public sealed partial class CoreHub
 	private readonly CoordinatorKeyStore _coordinatorKeys;
 	private readonly EventFiles _files;
 
-	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, Uplink.Core.Support.SupportStore support, Uplink.Core.Industry.IndustryStore industry, ILogger<CoreHub> log, TimeProvider? time = null)
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, Uplink.Core.Support.SupportStore support, Uplink.Core.Industry.IndustryStore industry, Uplink.Core.News.NewsStore news, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
 		_support = support;
+		_news = news;
 		_industry = industry;
 		_teams = teams;
 		_files = files;

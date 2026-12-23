@@ -188,6 +188,7 @@ public sealed partial class CoreHub
 		if (TeamRequest(uuid, r, outbound) is { } teamReply) return teamReply;
 		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
 		if (RegistrationRequest(racer, r, outbound) is { } registrationReply) return registrationReply;
+		if (NewsRequest(racer, r) is { } newsReply) return newsReply;
 
 		switch (r.Action)
 		{
@@ -678,6 +679,7 @@ public sealed partial class CoreHub
 		if (r.RegistrationOpensUtc is { } opens) ev.RegistrationOpensUtc = opens == DateTime.MinValue ? null : DateTime.SpecifyKind(opens, DateTimeKind.Utc);
 		if (r.EntryOpensUtc is { } entryFrom) ev.EntryOpensUtc = entryFrom == DateTime.MinValue ? null : DateTime.SpecifyKind(entryFrom, DateTimeKind.Utc);
 		if (r.Classes is { } classes) ev.Classes = CleanClasses(classes);
+		if (r.AnnounceNews is { } announce) ev.AnnounceNews = announce;
 		if (ev.RegistrationOpensUtc is { } o2 && ev.RegistrationClosesUtc is { } c2 && c2 <= o2) return "registration must close after it opens";
 		if (r.GapSeconds is { } gap) ev.StartGapSeconds = Math.Clamp(gap, 5, 3600);
 		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
@@ -1212,6 +1214,7 @@ public sealed partial class CoreHub
 		_lastDesk = now;
 		LightTick();
 		IndustryTick(outbound);
+		NewsTick(now);
 		DeskFrames(outbound, force: false);
 	}
 
@@ -1263,6 +1266,7 @@ public sealed partial class CoreHub
 		};
 		if (racer.LeadCoordinator || racer.Owner) state.Support = _support.Open.ToList();
 		state.Mine = MyEventsOf(uuid);
+		NewsFor(racer, state);
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;
@@ -1361,6 +1365,7 @@ public sealed partial class CoreHub
 			RegistrationOpen = RegistrationOf(ev) == Uplink.Protocol.RegistrationStates.Open,
 			EntryOpensUtc = ev.EntryOpensUtc,
 			Classes = ev.Classes,
+			AnnounceNews = ev.AnnounceNews,
 			GapSeconds = ev.StartGapSeconds,
 			CountdownSeconds = ev.CountdownSeconds,
 			SeeEachOther = ev.RacersSeeEachOther,
