@@ -7,6 +7,12 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.5.3
+
+### News from Interstellar eSports
+- **Home ▸ News:** posts from Interstellar eSports for every racer - events, app updates, important notices - at the top of Home, newest first (pinned ones stay on top), with a dot on the ones you haven't read and **Mark All Read**. Each post can carry a few details (dates, prizes) and one link. The app checks for news at launch and every 10 minutes, signed in or not.
+- **Race Control ▸ News (owner):** write a post as a small JSON file (title, text, kind, color, details, link, pinned, when it ends), or open one, see it exactly as racers will, then **Publish to All Racers**. **Edit** loads a post back to change it; **Take Down** removes it.
+
 ## v1.5.2
 
 ### Race Control is for staff only

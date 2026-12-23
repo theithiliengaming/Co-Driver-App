@@ -56,6 +56,8 @@ public sealed class HomePage : UserControl
 
 		StackPanel body = new StackPanel { Spacing = 16.0, MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
 		body.Children.Add(UpdatePanel.StartLine(desk.ServerAddress));
+		// v1.5.3: Interstellar eSports news for every racer (hidden while there's none).
+		body.Children.Add(new NewsPanel());
 		body.Children.Add(GoRace());
 		body.Children.Add(tiles);
 		body.Children.Add(Switches());

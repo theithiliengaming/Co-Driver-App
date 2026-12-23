@@ -959,6 +959,13 @@ public class App : Application
 				DataContext = shell
 			};
 			if (pageAt >= 0) classicDesktopStyleApplicationLifetime.MainWindow.WindowState = WindowState.Maximized;
+			// Home ▸ News (v1.5.3): Interstellar eSports posts from the server, at launch and every 10 minutes. Previews show samples.
+			if (array.Contains("--page-demo")) NewsFeed.Set(Uplink.Panel.Views.RoutesPreview.DemoNews());
+			else
+			{
+				NewsFeed.Server = () => shell.Core.ServerWebAddress;
+				NewsFeed.Start();
+			}
 			whenFound = (HudFound found) =>
 			{
 				Dispatcher.UIThread.Post(() =>

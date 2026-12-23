@@ -188,6 +188,8 @@ public static class WebsiteApi
 		api.MapGet("/industry-shot/{token}", (string token, CoreHub hub) =>
 			hub.IndustryShotOut(token) is { } shot ? Results.File(shot.Bytes, shot.Type) : Results.NotFound(new { error = "that link has expired - open the screenshot again in Co-Driver" }));
 		api.MapGet("/industry", (CoreHub hub) => Results.Ok(hub.IndustryPublic()));
+		// Interstellar eSports news (v1.5.3): every racer's Home ▸ News reads this, signed in or not.
+		api.MapGet("/news", (CoreHub hub) => Results.Ok(hub.News));
 
 		api.MapGet("/live", (CoreHub hub) => Results.Ok(hub.Lobbies
 			.Where(x => hub.PublicLive(x.Lobby.Id, out _))

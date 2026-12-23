@@ -1140,6 +1140,23 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await Eventually(() => qMate.EventDesk?.Mine.All(m => m.EventId != regMade.EventId) == true ? "y" : null, "the registration leaves My Events");
 	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.Delete, EventId = regMade.EventId })).Ok, "Registration: the event is deleted");
 
+	// News (v1.5.3): the owner publishes a post; everyone reads it from /api/news; the owner replaces and takes it down.
+	var newsByRacer = await qCap.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Title = "Not allowed" } });
+	Check(!newsByRacer.Ok, "News: only the owner publishes");
+	var newsBad = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Title = "Bad link", Url = "http://example.com" } });
+	Check(!newsBad.Ok, $"News: a plain http link is refused ({newsBad.Error})");
+	var newsMade = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Kind = "event", Title = "Round 1 open " + suffix, Body = "Register in the app.", Fields = [new NewsField { Name = "Race day", Value = "Sat" }], Url = "https://example.com/rules", UrlLabel = "Rules" } });
+	Check(newsMade.Ok && newsMade.Key != null, $"News: the owner publishes a post ({newsMade.Detail ?? newsMade.Error})");
+	var newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().Any(n => n.GetProperty("id").GetString() == newsMade.Key && n.GetProperty("kind").GetString() == "event" && n.GetProperty("fields").GetArrayLength() == 1), "News: /api/news shows it to everyone");
+	var newsEdit = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsPost, News = new NewsPost { Id = newsMade.Key!, Title = "Round 1 open (updated) " + suffix } });
+	Check(newsEdit.Ok && newsEdit.Key == newsMade.Key, "News: the same id replaces the post");
+	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().Count(n => n.GetProperty("id").GetString() == newsMade.Key) == 1 && newsList.EnumerateArray().Any(n => n.GetProperty("title").GetString()!.Contains("updated")), "News: one post, with the new text");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.NewsRemove, NewsId = newsMade.Key })).Ok, "News: the owner takes it down");
+	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
+	Check(newsList.EnumerateArray().All(n => n.GetProperty("id").GetString() != newsMade.Key), "News: gone from /api/news");
+
 	// Staff only (v1.5.2): the owner upgrades a racer's account to staff - no key to hand over - and takes it back.
 	Check(qMate.EventDesk is not { IsCoordinator: true }, "Upgrade: a racer isn't staff to begin with");
 	var upNobody = await lead.EventAsync(new EventRequest { Action = EventRequest.Promote, Name = "Nobody Here " + suffix });

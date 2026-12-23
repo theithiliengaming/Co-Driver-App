@@ -308,6 +308,10 @@ public sealed class EventRequest
 	/// their own at once and Race Control opens for them straight away (or on their next launch); no key to hand over.
 	/// </summary>
 	public const string Promote = "promote";
+	/// <summary>Owner (v1.5.3): publish <see cref="News"/> to every racer's Home ▸ News (same id again replaces it).</summary>
+	public const string NewsPost = "newspost";
+	/// <summary>Owner: take a news post (<see cref="NewsId"/>) down.</summary>
+	public const string NewsRemove = "newsremove";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 	/// <summary>Pause the event: <see cref="Mode"/> "hold" (no more starts) or "freeze" (also stops the clocks: red flag).</summary>
@@ -495,6 +499,10 @@ public sealed class EventRequest
 	public string? RunId { get; set; }
 	/// <summary>Industry join: the members of the captain's team who fly (account ids, the captain included).</summary>
 	public List<string>? Members { get; set; }
+	/// <summary>NewsPost: the post to publish.</summary>
+	public Uplink.Protocol.NewsPost? News { get; set; }
+	/// <summary>NewsRemove: the post to take down.</summary>
+	public string? NewsId { get; set; }
 
 	/// <summary>Save: the kind of event (<see cref="EventKinds"/>).</summary>
 	public string? Kind { get; set; }

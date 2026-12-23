@@ -80,6 +80,8 @@ public sealed class RaceControlPage : UserControl
 		tabs.Add("server", "Server & You", () => _control!.ServerPanel);
 		// v1.5.2: who is staff - upgrade a racer's account, staff keys, moderators (the owner manages it; others see who's who).
 		tabs.Add("staff", "Staff", () => new StaffManagerView(_desk));
+		// v1.5.3: the owner's news blast to every racer's Home ▸ News.
+		tabs.Add("news", "News", () => new ScrollViewer { Content = new Border { Padding = new Thickness(Ui.S12), Child = new NewsComposer(_desk) } });
 		return new Border { Padding = new Thickness(12.0, 8.0, 12.0, 6.0), Child = tabs };
 	}
 

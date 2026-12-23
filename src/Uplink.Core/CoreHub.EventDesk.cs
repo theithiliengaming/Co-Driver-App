@@ -282,6 +282,21 @@ public sealed partial class CoreHub
 				_deskSent.Remove(who.Uuid);
 				return Done(r.Lead ? $"{who.DisplayName} is now a moderator" + (who.HasPassphrase ? "." : " - they will be asked to set a passphrase.") : $"{who.DisplayName} is now staff.");
 			}
+			case EventRequest.NewsPost:
+			{
+				if (!racer.Owner) return Fail("only the owner publishes news");
+				var (post, problem) = Uplink.Protocol.NewsPost.Clean(r.News);
+				if (post == null) return Fail(problem!);
+				bool replacing = post.Id.Length > 0 && _news.Current(DateTime.MinValue).Any(p => p.Id == post.Id);
+				var made = _news.Publish(post, Now);
+				_log.LogInformation("{Owner} {Did} news {Id}: {Title}", Name(uuid), replacing ? "updated" : "published", made.Id, made.Title);
+				return new EventReply { Ok = true, Key = made.Id, Detail = replacing ? $"Updated \"{made.Title}\" - racers see the new text within a few minutes." : $"Published \"{made.Title}\" - it shows in every racer's Home ▸ News within a few minutes (id {made.Id})." };
+			}
+			case EventRequest.NewsRemove:
+			{
+				if (!racer.Owner) return Fail("only the owner takes news down");
+				return _news.Remove(r.NewsId) ? Done("Taken down - it leaves racers' Home ▸ News within a few minutes.") : Fail("no such post");
+			}
 			case EventRequest.Promote:
 			{
 				if (!racer.Owner) return Fail("only the owner upgrades accounts to staff");
