@@ -14,7 +14,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Quick Check** puts the game, the screen reader, the server and the mode in one card, each with a status light like the title bar's.
 
 ### Telemetry ▸ Create a Tab
-- **Your own tabs:** **+ Create a Tab** on the Telemetry page makes a blank tab of your own (up to 8). **+ Add Panel** puts telemetry panels and HUD panels on it - live, working as they do on the game - in the order you choose (◀ ▶), e.g. for a second screen. Rename or delete it from the tab.
+- **Your own tabs:** **+ Create a Tab** on the Telemetry page makes a blank tab of your own (up to 8) - nothing is on it until you add it. **+ Add Panel** puts any telemetry panel and any HUD panel on it, the speedometer and every plugin's panels included (grouped by plugin) - live, working as they do on the game - in the order you choose (◀ ▶), e.g. for a second screen. Rename or delete it from the tab.
 - **Telemetry panels** are their own copies, so one can be on several tabs. **HUD panels** are in one place at a time: adding one to a tab moves it there (Panels / HUD shows it as "On Telemetry ▸ your tab"), and taking it off puts it back on the game.
 - **Event rules still apply** to every copy: a panel the event doesn't allow shows as blocked, with the event's name.
 

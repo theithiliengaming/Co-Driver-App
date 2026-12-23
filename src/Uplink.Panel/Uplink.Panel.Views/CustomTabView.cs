@@ -89,7 +89,10 @@ public sealed class CustomTabView : UserControl
 		_name.LostFocus += (object? _, RoutedEventArgs _) => { if (_name.Text != CustomTabs.Find(_tabId)?.Name) CustomTabs.Rename(_tabId, _name.Text ?? ""); };
 		Button add = Ui.Little(new Button { Content = "+ Add Panel ▾" });
 		add.Classes.Add("accent");
-		add.Flyout = new Flyout { Content = new ScrollViewer { MaxHeight = 520.0, Content = Picker() }, Placement = PlacementMode.BottomEdgeAlignedLeft };
+		Flyout pick = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+		// Built when it opens, so it lists every panel the app has now (plugins' panels too) and where each one is.
+		pick.Opening += (object? _, EventArgs _) => pick.Content = new ScrollViewer { MaxHeight = 560.0, Content = Picker(pick) };
+		add.Flyout = pick;
 		Button delete = Ui.Little(new Button { Content = "Delete Tab" });
 		bool sure = false;
 		delete.Click += (object? _, RoutedEventArgs _) =>
@@ -112,7 +115,16 @@ public sealed class CustomTabView : UserControl
 	}
 
 	/// <summary>The + Add Panel list: telemetry panels, then HUD panels (with where each HUD panel is now).</summary>
-	private Control Picker()
+	/// <summary>Every HUD panel a tab can hold: the app's own, and every plugin's panel the app routes (not telemetry copies).</summary>
+	public static List<(string Id, string Name)> HudCatalog() =>
+		CustomTabs.HudPanels.Concat(PanelRouter.Known.Where(k => !k.Key.StartsWith("tele-", StringComparison.Ordinal)).Select(k => (k.Key, k.Value)))
+			.GroupBy(p => p.Item1).Select(g => g.First()).ToList();
+
+	public static string NameOf(CustomTabItem item) => item.Kind == CustomTabs.Hud
+		? HudCatalog().FirstOrDefault(p => p.Id == item.Id).Name ?? item.Id
+		: TelemetryPanelsSettings.All.FirstOrDefault(p => p.Id == item.Id)?.Name ?? item.Id;
+
+	private Control Picker(Flyout flyout)
 	{
 		StackPanel list = new StackPanel { Spacing = Ui.S2, MinWidth = 300.0 };
 		void Head(string text, string note)
@@ -124,7 +136,7 @@ public sealed class CustomTabView : UserControl
 		{
 			Button b = Ui.Little(new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent });
 			ToolTip.SetTip(b, tip);
-			b.Click += (object? _, RoutedEventArgs _) => add();
+			b.Click += (object? _, RoutedEventArgs _) => { add(); flyout.Hide(); };
 			return b;
 		}
 		Head("Telemetry", "Each is its own live copy: the same panel can be on several tabs.");
@@ -133,11 +145,20 @@ public sealed class CustomTabView : UserControl
 			string id = info.Id;
 			list.Children.Add(Item(info.Name, info.What, () => CustomTabs.Add(_tabId, CustomTabs.Telemetry, id)));
 		}
-		Head("HUD Panels", "A HUD panel is in one place at a time: adding it here moves it from the game (or the app, a window, another tab). Removing it puts it back on the game.");
-		foreach (var (id, name) in CustomTabs.HudPanels)
+		// HUD panels by plugin (Interstellar Uplink, Co-Driver, Co-Pilot, and any other plugin's panels).
+		foreach (var group in HudCatalog().GroupBy(p => Plugins.OfPanel(p.Id)))
 		{
-			string pid = id;
-			list.Children.Add(Item(name, "Now: " + PanelPlaces.Label(PanelPlaces.Get(pid)), () => CustomTabs.Add(_tabId, CustomTabs.Hud, pid)));
+			bool on = Plugins.On(group.Key) || group.Key == Plugins.Uplink;
+			Head("HUD Panels · " + Plugins.Title(group.Key), on
+				? "In one place at a time: adding one here moves it from the game (or the app, a window, another tab). Removing it puts it back on the game."
+				: "This plugin is off (Plugins) - switch it on to use its panels.");
+			foreach (var (id, name) in group)
+			{
+				string pid = id;
+				Button b = Item(name, "Now: " + PanelPlaces.Label(PanelPlaces.Get(pid)), () => CustomTabs.Add(_tabId, CustomTabs.Hud, pid));
+				b.IsEnabled = on;
+				list.Children.Add(b);
+			}
 		}
 		return list;
 	}
@@ -159,7 +180,7 @@ public sealed class CustomTabView : UserControl
 		{
 			CustomTabItem item = tab.Items[i];
 			int index = i;
-			string name = item.Kind == CustomTabs.Hud ? CustomTabs.HudPanels.FirstOrDefault(p => p.Id == item.Id).Name ?? item.Id : TelemetryPanelsSettings.All.FirstOrDefault(p => p.Id == item.Id)?.Name ?? item.Id;
+			string name = NameOf(item);
 			Button left = Ui.Little(new Button { Content = "◀", Padding = new Thickness(6.0, 0.0) });
 			ToolTip.SetTip(left, "Move earlier");
 			left.Click += (object? _, RoutedEventArgs _) => CustomTabs.Move(_tabId, index, -1);

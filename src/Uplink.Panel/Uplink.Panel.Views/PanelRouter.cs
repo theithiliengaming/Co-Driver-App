@@ -32,6 +32,9 @@ public static class PanelRouter
 	private static readonly Dictionary<string, Hosted> _hosted = new(StringComparer.Ordinal);
 	private static readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
 
+	/// <summary>Every panel the app routes (id → name), plugins' panels included: what a custom Telemetry tab can hold.</summary>
+	public static IReadOnlyDictionary<string, string> Known => _names;
+
 	/// <summary>The In-App Panels sheet (the shell puts it beside the pages).</summary>
 	public static readonly InAppSheet Sheet = new InAppSheet();
 
