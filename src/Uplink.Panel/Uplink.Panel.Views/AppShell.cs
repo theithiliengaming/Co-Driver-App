@@ -104,6 +104,10 @@ public sealed class AppShell : UserControl
 		_shell = shell;
 		_desk = desk;
 		_desk.Changed += () => Dispatcher.UIThread.Post(StaffMenu);
+		// News (v1.5.3): staff and event posts come with the desk; the Home badge and Important pop-ups follow the feed.
+		NewsFeed.Personal = () => _desk.Desk?.News;
+		_desk.Changed += () => Dispatcher.UIThread.Post(NewsFeed.DeskChanged);
+		NewsFeed.Changed += () => Dispatcher.UIThread.Post(NewsChanged);
 		PanelSettingsUi.Builder = PanelSettingsFor;
 		PanelSettingsUi.LockedBy = () => _shell.Core.ConfigLockedBy;
 		PanelSettingsUi.OpenMain = id =>
@@ -380,6 +384,11 @@ public sealed class AppShell : UserControl
 	private void AddItem(Avalonia.Controls.Panel into, string id, string label)
 	{
 		Control glyph = RailIcons.Make(id, RailIcon, 23.0);
+		if (id == "home")
+		{
+			// Unread news (v1.5.3): a small count on Home.
+			glyph = new Grid { Children = { glyph, _newsBadge } };
+		}
 		TextBlock text = new TextBlock { Text = label, FontSize = 9.5, LineHeight = 10.5, Foreground = RailText, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
 		Border item = new Border
 		{
@@ -399,6 +408,46 @@ public sealed class AppShell : UserControl
 		item.PointerPressed += (object? _, PointerPressedEventArgs e) => { if (e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) Show(id); };
 		_items[id] = item;
 		into.Children.Add(item);
+	}
+
+	private readonly Border _newsBadge = new Border
+	{
+		IsVisible = false,
+		MinWidth = 16.0,
+		Height = 16.0,
+		CornerRadius = new CornerRadius(4.0),
+		Padding = new Thickness(4.0, 0.0),
+		Background = UiTheme.Brush(0xFFFD904Cu),
+		HorizontalAlignment = HorizontalAlignment.Right,
+		VerticalAlignment = VerticalAlignment.Top,
+		Margin = new Thickness(0.0, -4.0, 8.0, 0.0),
+		Child = new TextBlock { FontSize = 10.0, FontWeight = FontWeight.Bold, Foreground = UiTheme.Brush(0xFF050C0Du), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+	};
+	private bool _popUpOpen;
+
+	/// <summary>The unread count on Home, and Important posts opened once by themselves.</summary>
+	private void NewsChanged()
+	{
+		int unread = NewsFeed.Unread;
+		_newsBadge.IsVisible = unread > 0;
+		if (_newsBadge.Child is TextBlock count) count.Text = unread > 9 ? "9+" : unread.ToString();
+		ToolTip.SetTip(_newsBadge, unread > 0 ? $"{unread} new in News" : null);
+		if (_popUpOpen || PreviewDesk != null || TopLevel.GetTopLevel(this) is not Window owner || !owner.IsVisible) return;
+		List<Uplink.Protocol.NewsPost> pop = NewsFeed.ToPopUp();
+		if (pop.Count == 0) return;
+		_popUpOpen = true;
+		Uplink.Protocol.NewsPost post = pop[0];
+		Window sheet = new Window { Title = "Interstellar eSports", Width = 560.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Button ok = Ui.Little(new Button { Content = "Got It", HorizontalAlignment = HorizontalAlignment.Right });
+		ok.Classes.Add("accent");
+		ok.Click += (object? _, RoutedEventArgs _) => sheet.Close();
+		sheet.Content = new StackPanel { Margin = new Thickness(Ui.SheetInset), Spacing = Ui.S12, Children = { NewsCards.Card(post, unread: true), ok } };
+		sheet.Closed += (object? _, EventArgs _) =>
+		{
+			_popUpOpen = false;
+			NewsFeed.MarkRead(new[] { post });
+		};
+		_ = sheet.ShowDialog(owner);
 	}
 
 	/// <summary>Opens a page, and one of its tabs when given.</summary>

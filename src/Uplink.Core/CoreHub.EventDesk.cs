@@ -188,6 +188,7 @@ public sealed partial class CoreHub
 		if (TeamRequest(uuid, r, outbound) is { } teamReply) return teamReply;
 		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
 		if (RegistrationRequest(racer, r, outbound) is { } registrationReply) return registrationReply;
+		if (NewsRequest(racer, r) is { } newsReply) return newsReply;
 
 		switch (r.Action)
 		{
@@ -281,21 +282,6 @@ public sealed partial class CoreHub
 				_racers.SetCoordinator(who.Uuid, true, r.Lead);
 				_deskSent.Remove(who.Uuid);
 				return Done(r.Lead ? $"{who.DisplayName} is now a moderator" + (who.HasPassphrase ? "." : " - they will be asked to set a passphrase.") : $"{who.DisplayName} is now staff.");
-			}
-			case EventRequest.NewsPost:
-			{
-				if (!racer.Owner) return Fail("only the owner publishes news");
-				var (post, problem) = Uplink.Protocol.NewsPost.Clean(r.News);
-				if (post == null) return Fail(problem!);
-				bool replacing = post.Id.Length > 0 && _news.Current(DateTime.MinValue).Any(p => p.Id == post.Id);
-				var made = _news.Publish(post, Now);
-				_log.LogInformation("{Owner} {Did} news {Id}: {Title}", Name(uuid), replacing ? "updated" : "published", made.Id, made.Title);
-				return new EventReply { Ok = true, Key = made.Id, Detail = replacing ? $"Updated \"{made.Title}\" - racers see the new text within a few minutes." : $"Published \"{made.Title}\" - it shows in every racer's Home ▸ News within a few minutes (id {made.Id})." };
-			}
-			case EventRequest.NewsRemove:
-			{
-				if (!racer.Owner) return Fail("only the owner takes news down");
-				return _news.Remove(r.NewsId) ? Done("Taken down - it leaves racers' Home ▸ News within a few minutes.") : Fail("no such post");
 			}
 			case EventRequest.Promote:
 			{
@@ -693,6 +679,7 @@ public sealed partial class CoreHub
 		if (r.RegistrationOpensUtc is { } opens) ev.RegistrationOpensUtc = opens == DateTime.MinValue ? null : DateTime.SpecifyKind(opens, DateTimeKind.Utc);
 		if (r.EntryOpensUtc is { } entryFrom) ev.EntryOpensUtc = entryFrom == DateTime.MinValue ? null : DateTime.SpecifyKind(entryFrom, DateTimeKind.Utc);
 		if (r.Classes is { } classes) ev.Classes = CleanClasses(classes);
+		if (r.AnnounceNews is { } announce) ev.AnnounceNews = announce;
 		if (ev.RegistrationOpensUtc is { } o2 && ev.RegistrationClosesUtc is { } c2 && c2 <= o2) return "registration must close after it opens";
 		if (r.GapSeconds is { } gap) ev.StartGapSeconds = Math.Clamp(gap, 5, 3600);
 		if (r.CountdownSeconds is { } countdown) ev.CountdownSeconds = Math.Clamp(countdown, 5, 600);
@@ -1227,6 +1214,7 @@ public sealed partial class CoreHub
 		_lastDesk = now;
 		LightTick();
 		IndustryTick(outbound);
+		NewsTick(now);
 		DeskFrames(outbound, force: false);
 	}
 
@@ -1278,6 +1266,7 @@ public sealed partial class CoreHub
 		};
 		if (racer.LeadCoordinator || racer.Owner) state.Support = _support.Open.ToList();
 		state.Mine = MyEventsOf(uuid);
+		NewsFor(racer, state);
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;
@@ -1376,6 +1365,7 @@ public sealed partial class CoreHub
 			RegistrationOpen = RegistrationOf(ev) == Uplink.Protocol.RegistrationStates.Open,
 			EntryOpensUtc = ev.EntryOpensUtc,
 			Classes = ev.Classes,
+			AnnounceNews = ev.AnnounceNews,
 			GapSeconds = ev.StartGapSeconds,
 			CountdownSeconds = ev.CountdownSeconds,
 			SeeEachOther = ev.RacersSeeEachOther,

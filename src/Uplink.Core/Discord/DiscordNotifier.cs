@@ -24,6 +24,8 @@ public sealed class DiscordNotifier : BackgroundService
 	private readonly HashSet<string> _posted = new(StringComparer.Ordinal);
 
 	public bool Enabled => !string.IsNullOrWhiteSpace(_options.DiscordWebhookUrl);
+	private bool NewsOn => !string.IsNullOrWhiteSpace(_options.DiscordNewsWebhookUrl);
+	private readonly CoreHub _hub;
 
 	/// <summary>The two things the notifier needs from the map library, kept small for testing.</summary>
 	public sealed record MapsFacade(Func<Guid?, string?> TrackName);
@@ -38,6 +40,15 @@ public sealed class DiscordNotifier : BackgroundService
 			hub.SupportRequested += t => _queue.Writer.TryWrite(new SupportPost(t));
 		if (!string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl))
 			hub.IndustryRunReady += (ev, team, run, shot) => _queue.Writer.TryWrite(IndustryLog(ev, team, run, shot));
+		// News (v1.5.3): posts for everyone are copied to the news channel, and edited or deleted there with them.
+		_hub = hub;
+		if (NewsOn)
+		{
+			hub.NewsDiscordReady = true;
+			hub.NewsWentOut += p => _queue.Writer.TryWrite(new NewsOut(p, null, false));
+			hub.NewsEdited += (p, message) => _queue.Writer.TryWrite(new NewsOut(p, message, false));
+			hub.NewsRemoved += message => _queue.Writer.TryWrite(new NewsOut(null, message, true));
+		}
 		if (!Enabled) return;
 		hub.RaceFinished += r => { if (r.EventId != null && r.Public) _queue.Writer.TryWrite(r); };
 		hub.EventStarted += e => _queue.Writer.TryWrite(Started(e));
@@ -45,7 +56,7 @@ public sealed class DiscordNotifier : BackgroundService
 
 	protected override async Task ExecuteAsync(CancellationToken token)
 	{
-		if (!Enabled && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl) && string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl)) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
+		if (!Enabled && !NewsOn && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl) && string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl)) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
 		await foreach (var item in _queue.Reader.ReadAllAsync(token))
 		{
 			try
@@ -57,6 +68,7 @@ public sealed class DiscordNotifier : BackgroundService
 				}
 				else if (item is SupportPost support) await Post(SupportMessage(support.Ticket), token, _options.DiscordSupportWebhookUrl);
 				else if (item is IndustryPost industry) await PostIndustry(industry, token);
+				else if (item is NewsOut news) await PostNews(news, token);
 				else await Post(item, token);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
@@ -68,6 +80,45 @@ public sealed class DiscordNotifier : BackgroundService
 	}
 
 	private sealed record SupportPost(SupportTicket Ticket);
+
+	/// <summary>A news post to copy (Message null), edit (Message set) or delete (Delete).</summary>
+	private sealed record NewsOut(NewsPost? Post, string? Message, bool Delete);
+
+	private async Task PostNews(NewsOut item, CancellationToken token)
+	{
+		string hook = _options.DiscordNewsWebhookUrl.TrimEnd('/');
+		if (item.Delete)
+		{
+			using var gone = await _http.DeleteAsync($"{hook}/messages/{item.Message}", token);
+			if (!gone.IsSuccessStatusCode && (int)gone.StatusCode != 404) _log.LogWarning("Discord answered {Status} deleting news", (int)gone.StatusCode);
+			return;
+		}
+		var p = item.Post!;
+		int color = Convert.ToInt32((p.Color ?? NewsKinds.Color(p.Kind)).TrimStart('#'), 16);
+		string Safe(string s) => s.Replace("@", "@\u200b");
+		var embed = new
+		{
+			author = new { name = $"{p.Author} · {NewsKinds.Label(p.Kind)}" },
+			title = Safe(p.Title),
+			description = Safe(p.Body.Length > 3900 ? p.Body[..3900] : p.Body),
+			url = p.Url,
+			color,
+			fields = p.Fields.Select(f => new { name = Safe(f.Name), value = Safe(f.Value), inline = true }).ToArray(),
+			footer = Footer,
+			timestamp = (p.PublishAtUtc ?? p.PostedUtc).ToString("o")
+		};
+		var payload = new { embeds = new[] { embed }, allowed_mentions = new { parse = Array.Empty<string>() } };
+		if (item.Message != null)
+		{
+			using var edited = await _http.PatchAsync($"{hook}/messages/{item.Message}", JsonContent.Create(payload), token);
+			if (!edited.IsSuccessStatusCode) _log.LogWarning("Discord answered {Status} editing news", (int)edited.StatusCode);
+			return;
+		}
+		using var response = await _http.PostAsJsonAsync(hook + "?wait=true", payload, token);
+		if (!response.IsSuccessStatusCode) { _log.LogWarning("Discord answered {Status} posting news: {Body}", (int)response.StatusCode, await response.Content.ReadAsStringAsync(token)); return; }
+		using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+		if (doc.RootElement.TryGetProperty("id", out var id) && id.GetString() is { } message) _hub.NewsDiscordPosted(p.Id, message);
+	}
 
 	/// <summary>A logged Industry run, copied when it was ready, and its screenshot file (or null).</summary>
 	private sealed record IndustryPost(string Title, string Description, string? Shot);

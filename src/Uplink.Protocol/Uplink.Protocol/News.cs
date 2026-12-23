@@ -31,6 +31,18 @@ public sealed class NewsPost
 	public DateTime PostedUtc { get; set; }
 	/// <summary>When it stops showing (null: until removed).</summary>
 	public DateTime? ExpiresUtc { get; set; }
+	/// <summary>Who sees it (<see cref="NewsAudiences"/>).</summary>
+	public string Audience { get; set; } = NewsAudiences.Everyone;
+	/// <summary>Audience "event": the event whose registered racers (and its staff) see it.</summary>
+	public string? EventId { get; set; }
+	/// <summary>Scheduled: when it goes out (null: as soon as it's published).</summary>
+	public DateTime? PublishAtUtc { get; set; }
+	/// <summary>Copy it to the news Discord channel when it goes out (null: as News ▸ Settings says).</summary>
+	public bool? Discord { get; set; }
+	/// <summary>Set by the server: an Important post that opens by itself once in each racer's app (News ▸ Settings).</summary>
+	public bool PopUp { get; set; }
+	/// <summary>Set by the server: made automatically (registration opening).</summary>
+	public bool Auto { get; set; }
 
 	public const int MaxTitle = 90;
 	public const int MaxBody = 2000;
@@ -50,6 +62,8 @@ public sealed class NewsPost
 		string? url = raw.Url?.Trim();
 		if (!string.IsNullOrEmpty(url) && (!Uri.TryCreate(url, UriKind.Absolute, out Uri? u) || u.Scheme != Uri.UriSchemeHttps)) return (null, "the link must be a full https:// address");
 		if ((raw.Fields?.Count ?? 0) > MaxFields) return (null, $"at most {MaxFields} fields");
+		if (NewsAudiences.Normalise(raw.Audience) == NewsAudiences.Event && string.IsNullOrWhiteSpace(raw.EventId)) return (null, "pick the event whose racers should see it");
+		if (raw.ExpiresUtc is { } ends && raw.PublishAtUtc is { } starts && ends <= starts) return (null, "it would end before it goes out");
 		List<NewsField> fields = (raw.Fields ?? new()).Select(f => new NewsField { Name = (f.Name ?? "").Trim(), Value = (f.Value ?? "").Trim() })
 			.Where(f => f.Name.Length > 0 && f.Value.Length > 0).Select(f => new NewsField { Name = Cut(f.Name, 40), Value = Cut(f.Value, 200) }).ToList();
 		return (new NewsPost
@@ -65,11 +79,56 @@ public sealed class NewsPost
 			UrlLabel = string.IsNullOrEmpty(url) ? null : Cut(string.IsNullOrWhiteSpace(raw.UrlLabel) ? "Open" : raw.UrlLabel.Trim(), 30),
 			Pinned = raw.Pinned,
 			PostedUtc = raw.PostedUtc,
-			ExpiresUtc = raw.ExpiresUtc is { } e ? DateTime.SpecifyKind(e, DateTimeKind.Utc) : null
+			ExpiresUtc = raw.ExpiresUtc is { } e ? DateTime.SpecifyKind(e, DateTimeKind.Utc) : null,
+			Audience = NewsAudiences.Normalise(raw.Audience),
+			EventId = NewsAudiences.Normalise(raw.Audience) == NewsAudiences.Event ? raw.EventId?.Trim() : null,
+			PublishAtUtc = raw.PublishAtUtc is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null,
+			Discord = raw.Discord,
+			PopUp = raw.PopUp,
+			Auto = raw.Auto
 		}, null);
 	}
 
 	private static string Cut(string s, int max) => s.Length <= max ? s : s[..max];
+}
+
+/// <summary>Who a post is for.</summary>
+public static class NewsAudiences
+{
+	/// <summary>Every racer (also on /api/news and Discord).</summary>
+	public const string Everyone = "everyone";
+	/// <summary>Event staff only (owner, moderators, staff, marshals).</summary>
+	public const string Staff = "staff";
+	/// <summary>Racers registered or entered in one event (<see cref="NewsPost.EventId"/>), and its staff.</summary>
+	public const string Event = "event";
+
+	public static readonly string[] All = { Everyone, Staff, Event };
+
+	public static string Normalise(string? a) => All.FirstOrDefault(k => string.Equals(k, a?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Everyone;
+
+	public static string Label(string? a) => Normalise(a) switch { Staff => "Staff only", Event => "One event's racers", _ => "Everyone" };
+}
+
+/// <summary>News ▸ Settings (owner): what happens by itself.</summary>
+public sealed class NewsSettings
+{
+	/// <summary>Posts for everyone are copied to the news Discord channel (when the server has its webhook).</summary>
+	public bool PostToDiscord { get; set; } = true;
+	/// <summary>An Event post goes out by itself when an event's registration opens (each event can opt out).</summary>
+	public bool AutoRegistration { get; set; } = true;
+	/// <summary>Those automatic posts show the event key, so anyone can register from the post.</summary>
+	public bool AutoIncludesKey { get; set; } = true;
+	/// <summary>Important posts open by themselves once in each racer's app.</summary>
+	public bool PopUpImportant { get; set; } = true;
+}
+
+/// <summary>What the owner sees in Race Control ▸ News: the settings, and every post including scheduled and ended ones.</summary>
+public sealed class NewsAdmin
+{
+	public NewsSettings Settings { get; set; } = new();
+	public List<NewsPost> Posts { get; set; } = new();
+	/// <summary>Whether the server has a news Discord webhook (Core__DiscordNewsWebhookUrl).</summary>
+	public bool DiscordReady { get; set; }
 }
 
 public sealed class NewsField

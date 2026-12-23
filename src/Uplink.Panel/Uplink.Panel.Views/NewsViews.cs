@@ -126,18 +126,34 @@ public sealed class NewsPanel : UserControl
 }
 
 /// <summary>
-/// Race Control ▸ Staff ▸ News (owner, v1.5.3): open or paste a post's JSON, see it exactly as racers will, then Publish.
-/// The same id again replaces a post; Take Down removes one.
+/// Race Control ▸ News (owner, v1.5.3): the post's JSON (pasted, opened, or a saved draft), who it's for, when it goes out and
+/// whether it goes to Discord, a preview exactly as racers see it, then Publish. Settings switch the automatic parts on and
+/// off. Posted Now lists every post (scheduled and ended too) with Edit and Take Down.
 /// </summary>
 public sealed class NewsComposer : UserControl
 {
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+	private static readonly IBrush Muted = UiTheme.Brush(0xFFB4AFA1u);
 	private readonly IEventDeskSource _desk;
 	private readonly TextBox _json = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 220.0, MaxHeight = 420.0, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), FontSize = Ui.TextNote };
 	private readonly ContentControl _preview = new ContentControl();
 	private readonly TextBlock _said = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = Ui.TextNote };
 	private readonly StackPanel _live = new StackPanel { Spacing = Ui.S4 };
+	private readonly StackPanel _drafts = new StackPanel { Spacing = Ui.S4 };
+	private readonly ComboBox _audience = new ComboBox { Width = Ui.DropdownNarrow };
+	private readonly ComboBox _event = new ComboBox { Width = Ui.DropdownMid, PlaceholderText = "Pick the event" };
+	private readonly CheckBox _later = new CheckBox { Content = "Send Later" };
+	private readonly CalendarDatePicker _date = new CalendarDatePicker { Width = 150.0 };
+	private readonly TimePicker _time = new TimePicker { ClockIdentifier = "24HourClock" };
+	private readonly CheckBox _discord = new CheckBox { Content = "Also Post to Discord" };
+	private readonly CheckBox _sDiscord = new CheckBox { Content = "Posts for everyone go to the Discord news channel" };
+	private readonly CheckBox _sAuto = new CheckBox { Content = "Post by itself when an event's registration opens" };
+	private readonly CheckBox _sKey = new CheckBox { Content = "Those posts show the event key" };
+	private readonly CheckBox _sPop = new CheckBox { Content = "Important posts open by themselves once in each racer's app" };
+	private readonly TextBlock _discordNote = new TextBlock { FontSize = Ui.TextSmall, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
 	private NewsPost? _parsed;
+	private bool _quiet;
+	private string _adminShape = "-";
 
 	public const string Sample = """
 {
@@ -155,53 +171,123 @@ public sealed class NewsComposer : UserControl
 }
 """;
 
+	private static string DraftFolder => Path.Combine(Uplink.Contracts.UserData.Folder, "news-drafts");
+
 	public NewsComposer(IEventDeskSource desk)
 	{
 		_desk = desk;
 		_json.Text = Sample;
-		_json.TextChanged += (object? _, TextChangedEventArgs _) => Parse();
+		foreach (string a in NewsAudiences.All) _audience.Items.Add(new ComboBoxItem { Content = NewsAudiences.Label(a), Tag = a });
+		_audience.SelectedIndex = 0;
+		_event.IsVisible = false;
+		DateTime soon = DateTime.Now.AddHours(1);
+		_date.SelectedDate = soon.Date;
+		_time.SelectedTime = new TimeSpan(soon.Hour, 0, 0);
+		_discord.IsChecked = true;
+		_json.TextChanged += (object? _, TextChangedEventArgs _) => { if (!_quiet) Parse(fromJson: true); };
+		_audience.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { _event.IsVisible = Audience == NewsAudiences.Event; _discord.IsEnabled = Audience == NewsAudiences.Everyone; Parse(); };
+		_event.SelectionChanged += (object? _, SelectionChangedEventArgs _) => Parse();
+		_later.IsCheckedChanged += (object? _, RoutedEventArgs _) => { _date.IsEnabled = _time.IsEnabled = _later.IsChecked == true; Parse(); };
+		_date.SelectedDateChanged += (object? _, SelectionChangedEventArgs _) => Parse();
+		_time.SelectedTimeChanged += (object? _, TimePickerSelectedValueChangedEventArgs _) => Parse();
+		_discord.IsCheckedChanged += (object? _, RoutedEventArgs _) => Parse();
+		_date.IsEnabled = _time.IsEnabled = false;
+		foreach (CheckBox c in new[] { _sDiscord, _sAuto, _sKey, _sPop })
+			c.IsCheckedChanged += async (object? _, RoutedEventArgs _) => await SaveSettingsAsync();
+
 		Button open = Ui.Little(new Button { Content = "Open a .json File" });
 		open.Click += async (object? _, RoutedEventArgs _) => await OpenAsync();
-		Button publish = Ui.Little(new Button { Content = "Publish to All Racers" });
+		Button draft = Ui.Little(new Button { Content = "Save Draft" });
+		draft.Click += (object? _, RoutedEventArgs _) => SaveDraft();
+		Button publish = Ui.Little(new Button { Content = "Publish" });
 		publish.Classes.Add("accent");
 		publish.Click += async (object? _, RoutedEventArgs _) => await PublishAsync();
 		Button refresh = Ui.Little(new Button { Content = "Refresh" });
-		refresh.Click += async (object? _, RoutedEventArgs _) => { await NewsFeed.RefreshAsync(); DrawLive(); };
+		refresh.Click += async (object? _, RoutedEventArgs _) => { await NewsFeed.RefreshAsync(); _adminShape = "-"; DrawLive(); };
+
 		StackPanel box = new StackPanel { Spacing = Ui.S8 };
-		box.Children.Add(new TextBlock { Text = "News for Every Racer", FontSize = Ui.TextGroup, FontWeight = FontWeight.Bold });
-		box.Children.Add(new TextBlock { Text = "Write the post as JSON (or open the file we drafted), check the preview - it's exactly what racers see in Home ▸ News - then Publish. Racers' apps pick it up within 10 minutes, signed in or not. To change a post, publish it again with its \"id\". Only the owner can publish.", TextWrapping = TextWrapping.Wrap, FontSize = Ui.TextNote });
+		box.Children.Add(new TextBlock { Text = "News", FontSize = Ui.TextGroup, FontWeight = FontWeight.Bold });
+		box.Children.Add(new TextBlock { Text = "Write the post as JSON (or open the file we drafted, or a saved draft), pick who it's for and when it goes out, check the preview - exactly what racers see in Home ▸ News - then Publish. Racers' apps pick it up within 10 minutes, signed in or not. Only the owner can publish.", TextWrapping = TextWrapping.Wrap, FontSize = Ui.TextNote });
+
 		Grid split = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*") };
-		split.Children.Add(new StackPanel { Spacing = Ui.S6, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { open, publish } }, _json, _said } });
+		StackPanel left = new StackPanel { Spacing = Ui.S6 };
+		left.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { open, draft } });
+		left.Children.Add(_json);
+		left.Children.Add(new WrapPanel { Children = { Labeled("For", _audience), _event } });
+		left.Children.Add(new WrapPanel { Children = { _later, _date, _time } });
+		left.Children.Add(new WrapPanel { Children = { _discord, publish } });
+		left.Children.Add(_said);
+		split.Children.Add(left);
 		StackPanel right = new StackPanel { Spacing = Ui.S6, Children = { new TextBlock { Text = "Preview", Classes = { "section" } }, _preview } };
 		Grid.SetColumn(right, 2);
 		split.Children.Add(right);
 		box.Children.Add(split);
-		box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Margin = new Thickness(0.0, Ui.S12, 0.0, 0.0), Children = { new TextBlock { Text = "Posted Now", Classes = { "section" }, VerticalAlignment = VerticalAlignment.Center }, refresh } });
+
+		box.Children.Add(Section("Automatic", new StackPanel { Spacing = Ui.S4, Children = { _sDiscord, _discordNote, _sAuto, new Border { Margin = new Thickness(Ui.S24, 0.0, 0.0, 0.0), Child = _sKey }, _sPop,
+			new TextBlock { Text = "Each event can also opt out of its automatic post (event settings ▸ Registration).", FontSize = Ui.TextSmall, Foreground = Muted } } }));
+		box.Children.Add(Section("Drafts on This PC", _drafts));
+		box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Margin = new Thickness(0.0, Ui.S12, 0.0, 0.0), Children = { new TextBlock { Text = "Posts", Classes = { "section" }, VerticalAlignment = VerticalAlignment.Center }, refresh } });
 		box.Children.Add(_live);
 		Content = box;
 		void Changed() => Dispatcher.UIThread.Post(DrawLive);
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { NewsFeed.Changed += Changed; DrawLive(); };
-		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => NewsFeed.Changed -= Changed;
-		Parse();
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _desk.Changed += Changed; NewsFeed.Changed += Changed; _adminShape = "-"; DrawLive(); DrawDrafts(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _desk.Changed -= Changed; NewsFeed.Changed -= Changed; };
+		Parse(fromJson: true);
 	}
 
-	private void Parse()
+	private static Control Labeled(string label, Control c) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S6, Margin = new Thickness(0.0, 0.0, Ui.S8, Ui.S4), Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = Ui.TextNote }, c } };
+
+	private static Control Section(string title, Control body) => new StackPanel { Spacing = Ui.S6, Margin = new Thickness(0.0, Ui.S12, 0.0, 0.0), Children = { new TextBlock { Text = title, Classes = { "section" } }, body } };
+
+	private string Audience => (_audience.SelectedItem as ComboBoxItem)?.Tag as string ?? NewsAudiences.Everyone;
+
+	/// <summary>Reads the JSON, then the controls (who, when, Discord), into the post to publish, and draws the preview.</summary>
+	private void Parse(bool fromJson = false)
 	{
-		try
-		{
-			NewsPost? raw = JsonSerializer.Deserialize<NewsPost>(_json.Text ?? "", Json);
-			var (post, problem) = NewsPost.Clean(raw);
-			_parsed = post;
-			_said.Text = problem == null ? "Looks good." : "Can't publish yet: " + problem + ".";
-			_said.Foreground = UiTheme.Brush(problem == null ? 0xFF5FE0A0u : 0xFFFFE55Fu);
-			if (post != null) _preview.Content = NewsCards.Card(post, unread: true);
-		}
+		NewsPost? raw;
+		try { raw = JsonSerializer.Deserialize<NewsPost>(_json.Text ?? "", Json); }
 		catch (JsonException ex)
 		{
 			_parsed = null;
-			_said.Text = "Not valid JSON yet: " + ex.Message;
-			_said.Foreground = UiTheme.Brush(0xFFFFE55Fu);
+			Say("Not valid JSON yet: " + ex.Message, 0xFFFFE55Fu);
+			return;
 		}
+		if (raw == null) return;
+		if (fromJson)
+		{
+			// A loaded post (Edit, a draft, a file) sets the controls; after that they win.
+			_quiet = true;
+			_audience.SelectedIndex = Math.Max(0, Array.IndexOf(NewsAudiences.All, NewsAudiences.Normalise(raw.Audience)));
+			FillEvents(raw.EventId);
+			_later.IsChecked = raw.PublishAtUtc is { } at && at > DateTime.UtcNow;
+			if (raw.PublishAtUtc is { } when) { DateTime local = when.ToLocalTime(); _date.SelectedDate = local.Date; _time.SelectedTime = local.TimeOfDay; }
+			if (raw.Discord is { } d) _discord.IsChecked = d;
+			_quiet = false;
+		}
+		raw.Audience = Audience;
+		raw.EventId = Audience == NewsAudiences.Event ? (_event.SelectedItem as ComboBoxItem)?.Tag as string : null;
+		raw.PublishAtUtc = _later.IsChecked == true && _date.SelectedDate is { } day ? (day.Date + (_time.SelectedTime ?? TimeSpan.Zero)).ToUniversalTime() : null;
+		raw.Discord = Audience == NewsAudiences.Everyone ? _discord.IsChecked == true : false;
+		var (post, problem) = NewsPost.Clean(raw);
+		_parsed = post;
+		if (problem == null && post!.PublishAtUtc is { } goes && goes <= DateTime.UtcNow) problem = "Send Later is in the past";
+		Say(problem == null ? "Looks good." + (post!.PublishAtUtc is { } t ? $" It goes out {t.ToLocalTime():ddd d MMM, HH:mm}." : "") : "Can't publish yet: " + problem + ".", problem == null ? 0xFF5FE0A0u : 0xFFFFE55Fu);
+		if (problem != null) _parsed = null;
+		if (post != null) _preview.Content = NewsCards.Card(post, unread: true);
+	}
+
+	private void FillEvents(string? pick)
+	{
+		_event.Items.Clear();
+		foreach (DeskEvent e in _desk.Desk?.Events ?? new List<DeskEvent>())
+			_event.Items.Add(new ComboBoxItem { Content = $"{e.Name} ({e.Key})", Tag = e.Id });
+		_event.SelectedIndex = _event.Items.Cast<ComboBoxItem>().ToList().FindIndex(i => (string?)i.Tag == pick);
+	}
+
+	private void Say(string? text, uint color)
+	{
+		_said.Text = text;
+		_said.Foreground = UiTheme.Brush(color);
 	}
 
 	private async Task OpenAsync()
@@ -215,36 +301,107 @@ public sealed class NewsComposer : UserControl
 		_json.Text = text.Length > 20000 ? text[..20000] : text;
 	}
 
+	private void SaveDraft()
+	{
+		try
+		{
+			Directory.CreateDirectory(DraftFolder);
+			string title = _parsed?.Title ?? "draft";
+			string safe = new string(title.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : ' ').ToArray()).Trim();
+			if (safe.Length > 50) safe = safe[..50];
+			File.WriteAllText(Path.Combine(DraftFolder, $"{DateTime.Now:yyyy-MM-dd HHmm} {safe}.json"), _json.Text ?? "");
+			Say("Draft saved on this PC.", 0xFF5FE0A0u);
+			DrawDrafts();
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say("Couldn't save the draft: " + ex.Message, 0xFFFF5F6Du); }
+	}
+
+	private void DrawDrafts()
+	{
+		_drafts.Children.Clear();
+		string[] files = Directory.Exists(DraftFolder) ? Directory.GetFiles(DraftFolder, "*.json").OrderByDescending(f => f).ToArray() : Array.Empty<string>();
+		if (files.Length == 0) { _drafts.Children.Add(new TextBlock { Text = "No drafts. Save Draft keeps the box above as a file here.", FontSize = Ui.TextSmall, Foreground = Muted }); return; }
+		foreach (string f in files.Take(20))
+		{
+			string path = f;
+			Button load = Ui.Little(new Button { Content = "Load" });
+			load.Click += (object? _, RoutedEventArgs _) => { try { _json.Text = File.ReadAllText(path); } catch (IOException) { } };
+			Button del = Ui.Little(new Button { Content = "Delete" });
+			del.Click += (object? _, RoutedEventArgs _) => { try { File.Delete(path); } catch (IOException) { } DrawDrafts(); };
+			_drafts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { load, del, new TextBlock { Text = Path.GetFileNameWithoutExtension(path), VerticalAlignment = VerticalAlignment.Center, FontSize = Ui.TextNote } } });
+		}
+	}
+
+	private async Task SaveSettingsAsync()
+	{
+		if (_quiet) return;
+		NewsSettings s = new NewsSettings { PostToDiscord = _sDiscord.IsChecked == true, AutoRegistration = _sAuto.IsChecked == true, AutoIncludesKey = _sKey.IsChecked == true, PopUpImportant = _sPop.IsChecked == true };
+		_sKey.IsEnabled = s.AutoRegistration;
+		EventReply reply = await _desk.AskAsync(new EventRequest { Action = EventRequest.NewsSetup, NewsSettings = s });
+		Say(reply.Ok ? reply.Detail : reply.Error, reply.Ok ? 0xFF5FE0A0u : 0xFFFF5F6Du);
+	}
+
 	private async Task PublishAsync()
 	{
-		if (_parsed == null) { Parse(); return; }
+		Parse();
+		if (_parsed == null) return;
 		EventReply reply = await _desk.AskAsync(new EventRequest { Action = EventRequest.NewsPost, News = _parsed });
-		_said.Text = reply.Ok ? reply.Detail : "Not published: " + reply.Error;
-		_said.Foreground = UiTheme.Brush(reply.Ok ? 0xFF5FE0A0u : 0xFFFF5F6Du);
-		if (reply.Ok) { await NewsFeed.RefreshAsync(); DrawLive(); }
+		Say(reply.Ok ? reply.Detail : "Not published: " + reply.Error, reply.Ok ? 0xFF5FE0A0u : 0xFFFF5F6Du);
+		if (reply.Ok) await NewsFeed.RefreshAsync();
+	}
+
+	private static string Status(NewsPost p)
+	{
+		DateTime now = DateTime.UtcNow;
+		if (p.PublishAtUtc is { } at && at > now) return $"goes out {at.ToLocalTime():ddd d MMM HH:mm}";
+		if (p.ExpiresUtc is { } e && e <= now) return "ended";
+		return "showing" + (p.ExpiresUtc is { } until ? $" until {until.ToLocalTime():d MMM HH:mm}" : "");
 	}
 
 	private void DrawLive()
 	{
+		NewsAdmin? admin = _desk.Desk?.NewsAdmin;
+		string shape = admin == null ? "none" : string.Join(";", admin.Posts.Select(p => p.Id + p.Title + Status(p))) + admin.Settings.PostToDiscord + admin.Settings.AutoRegistration + admin.Settings.AutoIncludesKey + admin.Settings.PopUpImportant + admin.DiscordReady;
+		if (shape == _adminShape) return;
+		_adminShape = shape;
+		if (admin != null)
+		{
+			_quiet = true;
+			_sDiscord.IsChecked = admin.Settings.PostToDiscord;
+			_sAuto.IsChecked = admin.Settings.AutoRegistration;
+			_sKey.IsChecked = admin.Settings.AutoIncludesKey;
+			_sKey.IsEnabled = admin.Settings.AutoRegistration;
+			_sPop.IsChecked = admin.Settings.PopUpImportant;
+			_quiet = false;
+			_discordNote.Text = admin.DiscordReady ? "The server's news channel webhook is set." : "The server has no news channel yet: add Core__DiscordNewsWebhookUrl to its settings to copy posts to Discord.";
+			_discord.IsVisible = admin.DiscordReady;
+		}
 		_live.Children.Clear();
-		if (NewsFeed.Posts.Count == 0) { _live.Children.Add(new TextBlock { Text = "No posts showing.", FontSize = Ui.TextNote }); return; }
-		foreach (NewsPost p in NewsFeed.Posts)
+		IReadOnlyList<NewsPost> posts = admin?.Posts ?? (IReadOnlyList<NewsPost>)NewsFeed.Posts;
+		if (posts.Count == 0) { _live.Children.Add(new TextBlock { Text = "No posts yet.", FontSize = Ui.TextNote }); return; }
+		foreach (NewsPost p in posts)
 		{
 			string id = p.Id;
-			Button edit = Ui.Little(new Button { Content = "Edit" });
-			ToolTip.SetTip(edit, "Load it into the box above (with its id, so Publish replaces it)");
 			NewsPost copy = p;
-			edit.Click += (object? _, RoutedEventArgs _) => _json.Text = JsonSerializer.Serialize(copy, Json);
+			Button edit = Ui.Little(new Button { Content = "Edit" });
+			ToolTip.SetTip(edit, "Load it into the box above (with its id, so Publish replaces it - in Discord too)");
+			edit.Click += (object? _, RoutedEventArgs _) =>
+			{
+				NewsPost again = JsonSerializer.Deserialize<NewsPost>(JsonSerializer.Serialize(copy, Json), Json)!;
+				again.PopUp = false;
+				_json.Text = JsonSerializer.Serialize(again, Json);
+			};
 			Button down = Ui.Little(new Button { Content = "Take Down" });
 			bool sure = false;
 			down.Click += async (object? _, RoutedEventArgs _) =>
 			{
 				if (!sure) { sure = true; down.Content = "Really take down?"; return; }
 				EventReply reply = await _desk.AskAsync(new EventRequest { Action = EventRequest.NewsRemove, NewsId = id });
-				_said.Text = reply.Ok ? reply.Detail : reply.Error;
+				Say(reply.Ok ? reply.Detail : reply.Error, reply.Ok ? 0xFF5FE0A0u : 0xFFFF5F6Du);
 				await NewsFeed.RefreshAsync();
 			};
-			_live.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { edit, down, new TextBlock { Text = $"{p.Title} · {NewsKinds.Label(p.Kind)} · {p.PostedUtc.ToLocalTime():d MMM HH:mm}" + (p.Pinned ? " · pinned" : "") + (p.ExpiresUtc is { } e ? $" · until {e.ToLocalTime():d MMM HH:mm}" : ""), VerticalAlignment = VerticalAlignment.Center, FontSize = Ui.TextNote } } });
+			string what = $"{p.Title} · {NewsKinds.Label(p.Kind)} · {NewsAudiences.Label(p.Audience)} · {Status(p)}" + (p.Pinned ? " · pinned" : "") + (p.Auto ? " · automatic" : "");
+			_live.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { edit, down, new TextBlock { Text = what, VerticalAlignment = VerticalAlignment.Center, FontSize = Ui.TextNote } } });
 		}
 	}
 }

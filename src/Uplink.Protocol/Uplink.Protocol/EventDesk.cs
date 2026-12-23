@@ -312,6 +312,8 @@ public sealed class EventRequest
 	public const string NewsPost = "newspost";
 	/// <summary>Owner: take a news post (<see cref="NewsId"/>) down.</summary>
 	public const string NewsRemove = "newsremove";
+	/// <summary>Owner: News ▸ Settings (<see cref="NewsSettings"/>).</summary>
+	public const string NewsSetup = "newssettings";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 	/// <summary>Pause the event: <see cref="Mode"/> "hold" (no more starts) or "freeze" (also stops the clocks: red flag).</summary>
@@ -503,6 +505,10 @@ public sealed class EventRequest
 	public Uplink.Protocol.NewsPost? News { get; set; }
 	/// <summary>NewsRemove: the post to take down.</summary>
 	public string? NewsId { get; set; }
+	/// <summary>NewsSetup: the new settings.</summary>
+	public Uplink.Protocol.NewsSettings? NewsSettings { get; set; }
+	/// <summary>Save: post in News by itself when this event's registration opens (if News ▸ Settings allows).</summary>
+	public bool? AnnounceNews { get; set; }
 
 	/// <summary>Save: the kind of event (<see cref="EventKinds"/>).</summary>
 	public string? Kind { get; set; }
@@ -700,6 +706,8 @@ public sealed class DeskEvent
 	public bool RegistrationOpen { get; set; }
 	public DateTime? EntryOpensUtc { get; set; }
 	public List<string> Classes { get; set; } = new();
+	/// <summary>Posts in News by itself when registration opens.</summary>
+	public bool AnnounceNews { get; set; } = true;
 	public TeamRules? TeamRules { get; set; }
 	/// <summary>The course's stations in order (checkpoints, then the finish), for marshals marking drivers through (and the voice-call grid for disconnected drivers).</summary>
 	public List<string> Stations { get; set; } = new();
@@ -1101,6 +1109,10 @@ public sealed class EventDeskState
 	public List<LinkedEvent> Linked { get; set; } = new();
 	/// <summary>Home ▸ My Events: every event this racer is registered or entered in (or was), newest registration first.</summary>
 	public List<MyEvent> Mine { get; set; } = new();
+	/// <summary>News for this racer beyond what everyone sees (staff posts, their events' posts).</summary>
+	public List<NewsPost> News { get; set; } = new();
+	/// <summary>The owner's Race Control ▸ News: settings and every post.</summary>
+	public NewsAdmin? NewsAdmin { get; set; }
 	/// <summary>My teams (Account ▸ Teams).</summary>
 	public List<RacingTeamInfo> Teams { get; set; } = new();
 	/// <summary>Moderators and the owner: open support requests (newest first).</summary>

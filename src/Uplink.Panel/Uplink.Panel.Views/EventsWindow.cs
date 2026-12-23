@@ -634,6 +634,9 @@ public sealed partial class EventDeskView : UserControl
 		TextBox soloClasses = new TextBox { Text = string.Join(", ", e?.Classes ?? new List<string>()), Watermark = "Classes racers pick from, comma separated (empty: no class)", Width = 420.0, IsEnabled = !listOnly, IsVisible = e?.TeamRules == null };
 		teamOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => soloClasses.IsVisible = teamOn.IsChecked != true;
 		regBox.Children.Add(soloClasses);
+		// v1.5.3: an automatic post in every racer's Home ▸ News when registration opens (News settings can switch these off).
+		CheckBox announce = new CheckBox { Content = "Announce in News When Registration Opens", IsChecked = e?.AnnounceNews ?? true, IsEnabled = !listOnly };
+		regBox.Children.Add(announce);
 		regBox.Children.Add(Note("Once registration closes the key registers no one: it only enters registered racers, and you confirm, verify and log results as before. Racers see their registration under Home ▸ My Events."));
 		box.Children.Add(regBox);
 		regBox.IsVisible = regOn.IsChecked == true;
@@ -904,6 +907,7 @@ public sealed partial class EventDeskView : UserControl
 				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
 				Kind = listOnly ? null : (kindBox.SelectedItem as ComboBoxItem)?.Tag as string,
 				SelfRegister = listOnly ? null : regOn.IsChecked == true,
+				AnnounceNews = listOnly ? null : announce.IsChecked == true,
 				RegistrationOpensUtc = listOnly ? null : Picked(opens.On, opens.Date, opens.Time),
 				RegistrationClosesUtc = listOnly ? null : Picked(closes.On, closes.Date, closes.Time),
 				EntryOpensUtc = listOnly ? null : Picked(enters.On, enters.Date, enters.Time),

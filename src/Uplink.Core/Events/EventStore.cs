@@ -170,6 +170,10 @@ public sealed class RaceEvent
 	public DateTime? EntryOpensUtc { get; set; }
 	/// <summary>Solo events: the classes a racer picks from when registering.</summary>
 	public List<string> Classes { get; set; } = [];
+	/// <summary>Post in News by itself when registration opens (v1.5.3, if News ▸ Settings allows).</summary>
+	public bool AnnounceNews { get; set; } = true;
+	/// <summary>Registration has opened once already (so it's announced at most once).</summary>
+	public bool RegistrationAnnounced { get; set; }
 	/// <summary>Heats: drivers start a heat at a time (each entry's <see cref="EventEntry.Heat"/>), a gap apart.</summary>
 	public bool HeatStart { get; set; }
 	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>
