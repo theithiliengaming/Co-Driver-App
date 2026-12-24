@@ -1398,10 +1398,15 @@ public sealed class SettingsViewModel : ObservableObject
 		}
 	}
 
+	/// <summary>The "No Track" choice (an empty id, which no track has).</summary>
+	public static readonly NavigationMapChoice NoTrack = new NavigationMapChoice(Guid.Empty, "No Track", "");
+
 	public void UseMaps(IReadOnlyList<MapDefinition> maps)
 	{
 		_maps = maps;
 		List<NavigationMapChoice> list = new List<NavigationMapChoice>();
+		// v1.5.4: "No Track" - practice and navigate anywhere (e.g. a flight course on Bloom), with no track's places.
+		list.Add(NoTrack);
 		list.AddRange(maps.Select((MapDefinition m) => new NavigationMapChoice(m.Id, m.Name, m.Location)));
 		NavigationMaps = new _003C_003Ez__ReadOnlyList<NavigationMapChoice>(list);
 		OnPropertyChanged("RaceFinishes");

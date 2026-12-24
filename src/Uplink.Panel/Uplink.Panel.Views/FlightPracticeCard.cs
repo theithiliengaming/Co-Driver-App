@@ -102,7 +102,7 @@ public sealed class FlightPracticeCard : UserControl
 		_courses.Items.Clear();
 		foreach (var (path, course) in FlightCourseStore.All())
 		{
-			string where = course.IsLocal ? NavMapNotes.BodyName(course.Container) : "in space";
+			string where = course.IsLocal ? _shell.BodyNameOf(course.Container) : "in space";
 			ComboBoxItem item = new ComboBoxItem { Content = $"{course.Name}  ·  {where}", Tag = (path, course) };
 			_courses.Items.Add(item);
 			if (path == keep) _courses.SelectedItem = item;

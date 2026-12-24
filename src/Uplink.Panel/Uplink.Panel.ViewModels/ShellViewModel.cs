@@ -279,6 +279,45 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		if (path != null && FlightHudSettings.Current.LastCourse != path) FlightHudSettings.Set(FlightHudSettings.Current with { LastCourse = path });
 	}
 
+	/// <summary>A moon or planet's name ("Bloom" for pyro3), from the container list; the container itself when unknown.</summary>
+	public string BodyNameOf(string? container) =>
+		string.IsNullOrWhiteSpace(container) ? "" : _entries.GetValueOrDefault(container) is { Name: { Length: > 0 } name } ? name : NavMapNotes.BodyName(container);
+
+	/// <summary>Flight Course ▸ Save to My Routes (v1.5.4): the course as a new route, in flying order. Returns what happened.</summary>
+	public string SaveCourseAsRoute(Uplink.Navigation.Flight.FlightCourse course)
+	{
+		if (Uplink.Navigation.Flight.FlightCourseConvert.CantConvert(course) is { } why) return "It can't be a route yet: " + why + ".";
+		string body = BodyNameOf(course.Container);
+		RouteLayer made = Uplink.Navigation.Flight.FlightCourseConvert.ToRoute(course, body);
+		MapDefinition? onTrack = _library.Maps.FirstOrDefault(m => m.Frame.Container == course.Container);
+		RouteLayer layer = Routes.Create(made.Name, onTrack?.Id, onTrack?.Name ?? body, course.Container, save: false);
+		layer.Points.AddRange(made.Points);
+		if (!Routes.Save(layer, out string? problem)) return "Couldn't save the route: " + problem;
+		return $"Saved to My Routes as '{layer.Name}' ({layer.Points.Count} points on {body}, in flying order). It's in Routes ▸ My Routes and in Race ▸ Practice ▸ Route.";
+	}
+
+	/// <summary>
+	/// Flight Course ▸ Save as a Track (v1.5.4): the course as a track of your own on its moon or planet - each gate once, as
+	/// real gates - kept with your imported tracks and chosen as your track. The frame comes from the container list, so it
+	/// works where Race Control has no track yet (e.g. Bloom). Saving the same course again replaces its track.
+	/// </summary>
+	public (MapDefinition? Track, string Message) SaveCourseAsTrack(Uplink.Navigation.Flight.FlightCourse course)
+	{
+		if (Uplink.Navigation.Flight.FlightCourseConvert.CantConvert(course) is { } why) return (null, "It can't be a track yet: " + why + ".");
+		if (_entries.GetValueOrDefault(course.Container) is not { } entry) return (null, $"Uplink doesn't know the moon or planet '{course.Container}' (Settings ▸ the container list), so it can't place a track there.");
+		MapDefinition track = Uplink.Navigation.Flight.FlightCourseConvert.ToTrack(course, "Persistent Universe", entry.Id.GetValueOrDefault());
+		if (!MapEditing.TryPack(track, new Dictionary<string, byte[]>(), null, out byte[] package, out string? problem)) return (null, "It couldn't be made into a track: " + problem);
+		bool replacing = _library.All.Any(m => m.Source == MapSource.Local && m.Map.Id == track.Id);
+		if (!_library.TryKeep(package, out MapDefinition? kept, out string? keepProblem) || kept == null) return (null, "Couldn't keep the track: " + keepProblem);
+		OnMapsChanged();
+		Settings.NavigationMap = kept.Id.ToString();
+		return (kept, $"'{kept.Name}' is {(replacing ? "updated as" : "now")} your own track on {BodyNameOf(course.Container)} ({kept.Points.Length} gates) and chosen in Race ▸ Practice ▸ Track. It's under Tracks ▸ Track Files You Imported, where you can share it into a lobby. To make it official, Export it and send it to Race Control.");
+	}
+
+	/// <summary>A track's file (.pfmap) bytes, for sending to Race Control; null when it isn't one of yours.</summary>
+	public byte[]? TrackFile(Guid id) =>
+		_library.All.FirstOrDefault(m => m.Map.Id == id) is { } m && MapEditing.TryPack(m.Map, new Dictionary<string, byte[]>(), null, out byte[] bytes, out _) ? bytes : null;
+
 	/// <summary>Restart key / button: the same course again, from the start gate.</summary>
 	public void RestartFlight()
 	{

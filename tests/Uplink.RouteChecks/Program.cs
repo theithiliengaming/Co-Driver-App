@@ -1047,6 +1047,21 @@ Console.WriteLine("== flight courses (figure-8 with laps, spheres, height limits
 	Check(fCourse.Problem() == null, $"a figure-8 course with laps is valid ({fCourse.Problem()})");
 	Check(fCourse.Sequence().Count == 2 + 4 * 3 + 1, $"laps are written out: S, M, 3 x (A M B M), S ({fCourse.Sequence().Count})");
 
+	// v1.5.4: a flight course as a route (flying order) and as a track (each gate once, as real gates).
+	{
+		var asRoute = Uplink.Navigation.Flight.FlightCourseConvert.ToRoute(fCourse, "Daymar");
+		Check(asRoute.Points.Count == 7 && asRoute.Points[0].Icon == "start" && asRoute.Points[6].Icon == "finish" && asRoute.Points[1].Icon == "checkpoint" && asRoute.Container == "OOC_Stanton_2b_Daymar" && asRoute.Points[1].Name == "M" && asRoute.Points[3].Name == "M",
+			$"a flight course becomes a route in flying order, start and finish marked ({asRoute.Points.Count} points)");
+		var asTrack = Uplink.Navigation.Flight.FlightCourseConvert.ToTrack(fCourse, "Persistent Universe", 2);
+		Check(asTrack.Points.Length == 4 && asTrack.Points.All(tp => tp.Type == "gate" && tp.Gate is { WidthM: 160, HeightM: 160 }) && asTrack.Frame.Container == "OOC_Stanton_2b_Daymar" && asTrack.Frame.ContainerId == 2 && asTrack.Kind == MapKind.Body,
+			$"a flight course becomes a track with each gate once, as 160 m gates ({asTrack.Points.Length} points)");
+		Check(asTrack.Id == Uplink.Navigation.Flight.FlightCourseConvert.TrackId(" figure 8 "), "saving the same course again gives the same track id (it replaces its track)");
+		Check(MapEditing.TryPack(asTrack, new Dictionary<string, byte[]>(), null, out byte[] trackPack, out string? packProblem) && MapPackage.TryUnpack(trackPack, out MapPackageContent trackBack, out _) && trackBack.Map.Points.Count(tp => tp.Gate != null) == 4,
+			$"the course's track packs as a track file and reads back with its 4 gates ({packProblem})");
+		var spaceCourse = new Uplink.Navigation.Flight.FlightCourse { Name = "Ring", Frame = "global", Gates = { G("S", 0, 0), G("F", 1, 0) }, Steps = { "S", "F" } };
+		Check(Uplink.Navigation.Flight.FlightCourseConvert.CantConvert(spaceCourse) != null && Uplink.Navigation.Flight.FlightCourseConvert.CantConvert(fCourse) == null, "a course in space can't become a route or track; one on a moon can");
+	}
+
 	// Fly it: 150 m/s, a reading every 0.5 s, 50 m up; a 2 s climb to 130 m in lap 1 (under the grace), 5 s at 160 m in lap 2.
 	var path = new List<(double E, double N)>();
 	void FLine(double e0, double n0, double e1, double n1) { int k = (int)Math.Ceiling(Math.Sqrt((e1 - e0) * (e1 - e0) + (n1 - n0) * (n1 - n0)) / 0.075); for (int i = 0; i < k; i++) path.Add((e0 + (e1 - e0) * i / k, n0 + (n1 - n0) * i / k)); }
