@@ -57,7 +57,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### New Route from Points
 - **Build a route from points you already have:** Routes ▸ My Routes ▸ **New from Points…**. It's also on the right-click menus ("New Route from These Points…") and beside New Route in the editor.
   - Pick a route, tick its points and press **Add Ticked**, then pick another route and add more.
-  - Reorder the list, name the route and press **Create Route**.
+  - Reorder the list by dragging a point by its **≡** handle, as in the route editor (✕ takes one out), then name the route and press **Create Route**.
   - Every point must be on the same moon or planet: once the first is added, routes elsewhere can't be picked.
   - Each point keeps its name, note, icon, color, group and lock, and an attached hazard stays attached when its point comes too. The routes you pick from aren't changed.
 - **Copy Points from Another Route** and **Merge** now keep attachments pointing at the copied points, and Copy Points only offers routes on the same moon or planet.
