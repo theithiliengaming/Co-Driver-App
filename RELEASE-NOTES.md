@@ -30,6 +30,17 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Center On** (in the 3D View ribbon): Everything Shown, Me (where you are now), or any mark, terrain capture or gate. The view turns to it and comes close, keeping its angle.
 - **Names** switch: hides or shows the names beside marks, captures and gates.
 
+
+### 3D Terrain: codes, features and a better mesh
+- **Codes:** every mark has a short code (P-0007 for a point, K- for a peak, V- for a valley), so marks with the same name can be told apart. The **Codes** switch shows or hides them. Marks made before get their codes once, oldest first.
+- **Features** (Maps ▸ 3D (Terrain) ▸ Features): group marks into a **ridge, valley, draw, spur, cliff, saddle, peak, outpost or other**.
+  - Each feature has its own code (R-01, V-01 and so on) and color, and its marks keep their order.
+  - Make a feature, then mark along it: with **Collecting** on, every new mark joins it.
+  - You can also add marks you made before (+ beside them), reorder them, or take them out.
+- **The mesh follows your features:** ridges, valleys, draws, spurs and cliffs are lines the 3D mesh follows. The ground along them runs straight between their marks, so like points connect instead of making separate bumps.
+- **New mesh sliders** (3D View ▸ Mesh): **Follow Feature Lines**, **Sharp ↔ Smooth**, **Fill Toward Edges** and **Smoothing**. Measured ground and feature lines never move; the sliders only shape what's filled in between.
+- **Hotkey for Mark My Location:** **Ctrl+Shift+F7** by default, and it works while you're in the game. Change it in the Mark My Location card. It uses the kind and name chosen there, and adds to the collecting feature.
+
 ### Routes as spreadsheets
 - **Import a spreadsheet:** Routes ▸ My Routes ▸ **Import** now also takes CSV files (comma, tab or semicolon), such as a **Starmap.space** location sheet. Each moon or planet in the file becomes a new route, named after the file; press Save to keep it.
 - **Add from CSV** (beside Add Places in the route editor) adds a spreadsheet's points for that route's moon or planet to its end.

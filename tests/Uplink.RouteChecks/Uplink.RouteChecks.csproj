@@ -25,6 +25,8 @@
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PanelPlaces.cs" Link="PanelPlaces.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/CustomTabs.cs" Link="CustomTabs.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/TerrainStore.cs" Link="TerrainStore.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/TerrainMarks.cs" Link="TerrainMarks.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/TerrainFeatures.cs" Link="TerrainFeatures.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/RallyCards/RallyAutoDeck.cs" Link="RallyAutoDeck.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/FeedCheck/FeedDetector.cs" Link="FeedDetector.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/DriverList.cs" Link="DriverList.cs" />

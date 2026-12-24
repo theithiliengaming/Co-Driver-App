@@ -1628,6 +1628,29 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RegisterAction("trip-reset-both", TripMeterSettings.Current.ResetBothKey, () => { TripMeter.ResetA(); TripMeter.ResetB(); Hud.Acted = "Trip A and B reset"; });
 	}
 
+	private string _terrainKeyApplied = "";
+	private bool _terrainHooked;
+
+	/// <summary>
+	/// v1.5.4: Maps ▸ 3D (Terrain) ▸ Mark My Location from the game (default Ctrl+Shift+F7). The 3D Terrain page, when it's
+	/// open, marks with its chosen kind and name; otherwise a plain point is marked.
+	/// </summary>
+	public static Func<string>? TerrainMarkHandler { get; set; }
+
+	private void ApplyTerrainHotkey()
+	{
+		_terrainKeyApplied = GroundMapSettings.Current.MarkKey;
+		RegisterAction("terrain-mark", GroundMapSettings.Current.MarkKey, () => Hud.Acted = TerrainMarkHandler?.Invoke() ?? MarkTerrainPoint("", TerrainMarkKinds.Point));
+	}
+
+	/// <summary>Marks where you are on the ground (Mark My Location), returning what happened.</summary>
+	public string MarkTerrainPoint(string name, string kind)
+	{
+		if (Nav.HereContainer is not string body || Nav.HereLocal is not { } here) return "Uplink doesn't know where you are yet - stand on the moon or planet with r_DisplayInfo showing, then mark.";
+		bool inVehicle = Telemetry.Fresh(DateTime.UtcNow)?.Vehicle != null;
+		return Ground.Mark(here, body, inVehicle, name, kind);
+	}
+
 	private string _flightKeyApplied = "";
 	private bool _flightHooked;
 
@@ -2998,6 +3021,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_tripHooked = true;
 			TripMeterSettings.Changed += () => { if (TripKeysNow() != _tripKeysApplied) Dispatcher.UIThread.Post(ApplyTripHotkeys); };
+		}
+		ApplyTerrainHotkey();
+		if (!_terrainHooked)
+		{
+			_terrainHooked = true;
+			GroundMapSettings.Changed += () => { if (GroundMapSettings.Current.MarkKey != _terrainKeyApplied) Dispatcher.UIThread.Post(ApplyTerrainHotkey); };
 		}
 		ApplyFlightHotkey();
 		if (!_flightHooked)

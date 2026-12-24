@@ -54,6 +54,8 @@ public sealed class FlightCourseView : UserControl
 		_groundOnly = groundOnly;
 		_view = new Viewport(this);
 		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual());
+		_terrain.ViewBody = () => ViewBody();
+		TerrainFeatures.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
 		TerrainStore.Changed += () => Dispatcher.UIThread.Post(() => { _terrainFiles = null; _view.InvalidateVisual(); });
 		shell.Ground.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
 		_pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
@@ -103,7 +105,7 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Cmd("↳", "Save to My Routes", "A new route with the course's gates in flying order (start and finish marked), on its moon or planet", () => { if (_course is { } c) { Save(); Say(_shell.SaveCourseAsRoute(c)); } else Say("Make or open a course first.", bad: true); }),
 				CommandRibbon.Cmd("⚑", "Save as a Track", "Your own track on the course's moon or planet - each gate once, as real gates - for Race ▸ Practice and Navigate, to share into a lobby or send to Race Control", SaveAsTrack),
 				CommandRibbon.Cmd("⤒", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
-			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle());
+			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle(), CodesToggle());
 		DockPanel left = new DockPanel();
 		DockPanel.SetDock(_status, Dock.Bottom);
 		_status.Margin = new Thickness(0, 6, 0, 0);
@@ -164,6 +166,7 @@ public sealed class FlightCourseView : UserControl
 		ToggleButton grid = CommandRibbon.Toggle("▦", "Grid", "The background grid under the ground", g.ShowGrid,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
 		ToggleButton names = NamesToggle();
+		ToggleButton codes = CodesToggle();
 		// The same switches are in the cards on the right: both follow the setting.
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
@@ -184,6 +187,7 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
 				grid,
 				names,
+				codes,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
 				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
@@ -199,10 +203,19 @@ public sealed class FlightCourseView : UserControl
 	/// <summary>v1.5.4: names beside marks, captures and gates, on or off (both 3D views follow the one setting).</summary>
 	private ToggleButton NamesToggle()
 	{
-		ToggleButton names = CommandRibbon.Toggle("🏷", "Names", "Names beside marks, captures and gates", GroundMapSettings.Current.ShowNames,
+		ToggleButton names = CommandRibbon.Toggle("Aa", "Names", "Names beside marks, captures and gates", GroundMapSettings.Current.ShowNames,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowNames = on }); _view.InvalidateVisual(); });
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (names.IsChecked != GroundMapSettings.Current.ShowNames) names.IsChecked = GroundMapSettings.Current.ShowNames; _view.InvalidateVisual(); });
 		return names;
+	}
+
+	/// <summary>v1.5.4: codes beside marks and features (P-0007, R-01), on or off.</summary>
+	private ToggleButton CodesToggle()
+	{
+		ToggleButton codes = CommandRibbon.Toggle("#", "Codes", "Codes beside marks and features (P-0007, R-01), to tell apart ones with the same name", GroundMapSettings.Current.ShowCodes,
+			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowCodes = on }); _view.InvalidateVisual(); });
+		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (codes.IsChecked != GroundMapSettings.Current.ShowCodes) codes.IsChecked = GroundMapSettings.Current.ShowCodes; });
+		return codes;
 	}
 
 	/// <summary>
@@ -224,7 +237,11 @@ public sealed class FlightCourseView : UserControl
 				string? body = ViewBody();
 				if (body != null)
 					foreach (TerrainMark m in TerrainMarks.On(body))
-						pick.Items.Add(new ComboBoxItem { Content = "◎ " + (m.Name.Length > 0 ? m.Name : TerrainMarkKinds.Label(m.Kind)), Tag = new Vec3(m.X, m.Y, m.Z) });
+						pick.Items.Add(new ComboBoxItem { Content = "◎ " + m.Label(true, true), Tag = new Vec3(m.X, m.Y, m.Z) });
+				if (body != null)
+					foreach (TerrainFeature t in TerrainFeatures.On(body))
+						if (TerrainFeatures.MarksOf(t) is { Count: > 0 } fm)
+							pick.Items.Add(new ComboBoxItem { Content = "〰 " + t.Label(true, true) + " · " + TerrainFeatureKinds.Label(t.Kind), Tag = new Vec3(fm.Average(k => k.X), fm.Average(k => k.Y), fm.Average(k => k.Z)) });
 				foreach (TerrainLayer l in TerrainShown())
 					if (l.Samples.Count > 0)
 					{
@@ -408,6 +425,23 @@ public sealed class FlightCourseView : UserControl
 		build.Classes.Add("accent");
 		ToolTip.SetTip(build, "Build the mesh and topo lines again from every recorded point now");
 		build.Click += (object? _, RoutedEventArgs _) => { _rebuilds++; Changed(); };
+		// A slider row: name, value text, and the slider; every change rebuilds the mesh (after a short pause).
+		DispatcherTimer settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+		settle.Tick += (object? _, EventArgs _) => { settle.Stop(); Changed(); };
+		Control Slide(string name, string tip, double min, double max, double step, double now, Func<double, string> text, Func<GroundMapSettings, double, GroundMapSettings> set)
+		{
+			Slider slider = new Slider { Minimum = min, Maximum = max, Value = now, SmallChange = step, LargeChange = step, TickFrequency = step, IsSnapToTickEnabled = true, Width = 200 };
+			TextBlock value = new TextBlock { Text = text(now), Width = 70, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+			ToolTip.SetTip(slider, tip);
+			slider.PropertyChanged += (object? _, AvaloniaPropertyChangedEventArgs e) =>
+			{
+				if (e.Property != RangeBase.ValueProperty) return;
+				value.Text = text(slider.Value);
+				GroundMapSettings.Set(set(GroundMapSettings.Current, slider.Value));
+				settle.Stop(); settle.Start();
+			};
+			return new StackPanel { Spacing = 0, Children = { new TextBlock { Text = name, FontSize = 12 }, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { slider, value } } } };
+		}
 		static Control Line(Control box, string label)
 		{
 			box.HorizontalAlignment = HorizontalAlignment.Left;
@@ -419,7 +453,13 @@ public sealed class FlightCourseView : UserControl
 			new TextBlock { Text = "3D VIEW", Classes = { "section" } },
 			Note("Your recorded points - the ground map, terrain captures and marks - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
 			Fold.Section("view.draw", "Draw", true, true, Line(style, "View"), Line(colour, "Mesh Color"), Line(tall, "Height"), grid),
-			Fold.Section("view.mesh", "Mesh", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"), build, _meshStatus),
+			Fold.Section("view.mesh", "Mesh", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"),
+				Note("Shaping the fill (v1.5.4). Your points and feature lines never move; these only change the ground filled in between. Group marks into ridges, valleys and draws (Features, on the right) to connect like points."),
+				Slide("Follow Feature Lines", "How closely the mesh follows ridges, valleys, draws, spurs and cliffs: Loose ↔ Tight", 0, 1, 0.05, m.MeshFollow, v => $"{v * 100:0}%", (x, v) => x with { MeshFollow = v }),
+				Slide("Sharp ↔ Smooth", "How far each point's height reaches: Smooth spreads it wide and gentle, Sharp keeps it close (crisper ridges and peaks)", 1, 4, 0.25, m.MeshPower, v => v <= 1.5 ? "Smooth" : v >= 3.25 ? "Sharp" : $"{v:0.##}", (x, v) => x with { MeshPower = v }),
+				Slide("Fill Toward Edges", "How much measured ground a gap needs around it: Careful fills only gaps surrounded on all sides; Bold fills out toward the edges too", 2, 4, 1, 6 - m.MeshSides, v => (6 - (int)Math.Round(v)) switch { 4 => "Careful", 3 => "Normal", _ => "Bold" }, (x, v) => x with { MeshSides = 6 - (int)Math.Round(v) }),
+				Slide("Smoothing", "Extra passes that soften bumps in the filled ground", 0, 5, 1, m.MeshSmooth, v => v < 0.5 ? "Off" : $"{v:0} ×", (x, v) => x with { MeshSmooth = (int)Math.Round(v) }),
+				build, _meshStatus),
 			Fold.Section("view.marks", "Mark Colors", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
 		} };
 		return Fold.Card("view.card", card);
@@ -429,6 +469,14 @@ public sealed class FlightCourseView : UserControl
 	/// The ground as the viewer shows it: the ground map (plus a capture in progress) as a mesh and topo lines, built
 	/// in the view's frame and kept until the ground or the frame changes. The points themselves are never drawn.
 	/// </summary>
+	/// <summary>v1.5.4: the line features (ridges, valleys, draws, spurs, cliffs) on a body that guide the mesh, as runs of points.</summary>
+	internal static List<IReadOnlyList<Vec3>> FeatureLines(string body) => TerrainFeatures.On(body)
+		.Where(t => t.GuidesMesh && TerrainFeatureKinds.GuidesMesh(t.Kind))
+		.Select(t => (IReadOnlyList<Vec3>)TerrainFeatures.MarksOf(t).Select(k => new Vec3(k.X, k.Y, k.Z)).ToList())
+		.Where(l => l.Count >= 2).ToList();
+
+	private static string FeatureKey(string body) => string.Join(";", FeatureLines(body).Select(l => string.Join(",", l.Select(v => $"{v.X:0.####}/{v.Y:0.####}/{v.Z:0.####}"))));
+
 	internal GroundSurface? Surface((Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 	{
 		GroundMapSettings m = GroundMapSettings.Current;
@@ -438,13 +486,13 @@ public sealed class FlightCourseView : UserControl
 		// The mesh is built from the recorded points: the ground map, the capture in progress, and (when chosen) the saved
 		// captures shown in 3D. Filling between points turns a few driven or flown lines into one surface.
 		IReadOnlyList<TerrainLayer> shown = m.MeshFromCaptures ? TerrainShown().Where(l => l != rec).ToList() : Array.Empty<TerrainLayer>();
-		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{_rebuilds}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
+		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{m.MeshFollow}|{m.MeshPower}|{m.MeshSides}|{m.MeshSmooth}|{FeatureKey(body)}|{_rebuilds}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
 		if (_surface is { } cached && cached.Key == key) return cached.Surface;
 		IEnumerable<Vec3> pts = m.ShowIn3D ? grid.Cells.Values.Select(c => c.Mean) : Enumerable.Empty<Vec3>();
 		if (rec != null && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) pts = pts.Concat(rec.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
 		foreach (TerrainLayer l in shown) pts = pts.Concat(l.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
 		GroundSurface? surface = GroundSurface.Build(pts, f.Origin, f.East, f.North, f.Up, 15000, m.MeshStepM > 0 ? Math.Min(m.MeshStepM, grid.CellM) : grid.CellM,
-			stepM: m.MeshStepM, fillM: m.FillM, contourM: m.ContourM);
+			stepM: m.MeshStepM, fillM: m.FillM, contourM: m.ContourM, lines: FeatureLines(body), shaping: m.Shaping);
 		_surface = (key, surface);
 		string note = surface == null ? "No mesh yet: record some ground (drive with Map the ground as I drive on, or capture terrain) on this body."
 			: $"Mesh: {surface.Columns} × {surface.Rows} nodes every {surface.StepM:0.#} m from {surface.Points:N0} points · {surface.Highest - surface.Lowest:0} m from lowest to highest · topo every {surface.Interval:0.#} m";
@@ -1043,6 +1091,7 @@ public sealed class FlightCourseView : UserControl
 			GroundSurface? surface = _owner.Surface(f);
 			DrawSurface(ctx, surface);
 			DrawTerrain(ctx, f, terrain);
+			DrawFeatures(ctx, f);
 			DrawMarks(ctx, f);
 
 			if (c != null)
@@ -1228,6 +1277,34 @@ public sealed class FlightCourseView : UserControl
 		}
 
 		/// <summary>Marks made with Mark My Location on the body in view: a dot, a peak (▲) or a valley (▼), in their colours.</summary>
+		/// <summary>
+		/// v1.5.4: features - ridges, valleys, draws, spurs and cliffs as solid lines through their marks in order; an outpost as
+		/// a dashed outline around its marks; peaks, saddles and others as dashed lines. Each labelled at its first mark.
+		/// </summary>
+		private void DrawFeatures(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
+		{
+			if (_owner.ViewBody() is not string body) return;
+			GroundMapSettings m = GroundMapSettings.Current;
+			foreach (TerrainFeature feature in TerrainFeatures.On(body))
+			{
+				var pts = TerrainFeatures.MarksOf(feature).Select(k => Screen(Ex(Local(f, new Vec3(k.X, k.Y, k.Z))))).ToList();
+				if (pts.Count == 0) continue;
+				Color col = Color.TryParse(TerrainFeatureKinds.Colour(feature.Kind), out Color parsed) ? parsed : Colors.White;
+				bool line = TerrainFeatureKinds.GuidesMesh(feature.Kind);
+				bool active = TerrainFeatures.ActiveId == feature.Id;
+				IPen pen = new Pen(new SolidColorBrush(col), active ? 4 : line ? 3 : 2, line ? null : new DashStyle(new double[] { 4, 3 }, 0));
+				int n = pts.Count;
+				bool closed = feature.Kind == TerrainFeatureKinds.Outpost && n >= 3;
+				for (int i = 0; i + 1 < n || (closed && i < n); i++)
+				{
+					var a = pts[i]; var b = pts[(i + 1) % n];
+					if (a is { } pa && b is { } pb) ctx.DrawLine(pen, pa.P, pb.P);
+				}
+				string label = feature.Label(m.ShowNames, m.ShowCodes);
+				if (label.Length > 0 && pts.FirstOrDefault(p => p != null) is { } first) Text(ctx, label, first.P.X + 9, first.P.Y + 6, 11.5, new SolidColorBrush(col));
+			}
+		}
+
 		private void DrawMarks(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 		{
 			if (_owner.ViewBody() is not string body) return;
@@ -1252,8 +1329,8 @@ public sealed class FlightCourseView : UserControl
 					}
 					ctx.DrawGeometry(fill, new Pen(Brushes.Black, 1), tri);
 				}
-				string label = mark.Name.Length > 0 ? mark.Name : TerrainMarkKinds.Label(mark.Kind);
-				if (GroundMapSettings.Current.ShowNames) Text(ctx, label, s.P.X + 9, s.P.Y - 8, 11, fill);
+				string label = mark.Label(m.ShowNames, m.ShowCodes);
+				if (label.Length > 0) Text(ctx, label, s.P.X + 9, s.P.Y - 8, 11, fill);
 			}
 		}
 

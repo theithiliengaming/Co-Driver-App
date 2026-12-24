@@ -1590,6 +1590,63 @@ Console.WriteLine("== the racer's own Co-Driver folder (v1.4.1)");
 	try { Directory.Delete(udRoot, true); } catch (IOException) { }
 }
 
+Console.WriteLine("== 3D mesh: feature lines and shaping (v1.5.4)");
+{
+	// A flat frame (east, north, up in km). Valley floors at 0 m along north = -300 m and +300 m; a ridge 100 m high
+	// marked only at its two ends (east -500 m and +500 m, north 0). The middle of the ridge is 500 m from either mark.
+	var flO = new Uplink.Contracts.Vec3(0, 0, 0);
+	var flE = new Uplink.Contracts.Vec3(1, 0, 0); var flN = new Uplink.Contracts.Vec3(0, 1, 0); var flU = new Uplink.Contracts.Vec3(0, 0, 1);
+	Uplink.Contracts.Vec3 FlM(double e, double n, double z) => new Uplink.Contracts.Vec3(e / 1000, n / 1000, z / 1000);
+	var flValley = new List<Uplink.Contracts.Vec3>();
+	for (double e = -500; e <= 500; e += 20) { flValley.Add(FlM(e, -300, 0)); flValley.Add(FlM(e, 300, 0)); }
+	var flRidgeEnds = new[] { FlM(-500, 0, 100), FlM(500, 0, 100) };
+	var flPts = flValley.Concat(flRidgeEnds).ToList();
+	double FlMid(Uplink.Navigation.Terrain.GroundSurface flSf)
+	{
+		int c = (int)Math.Round((0 - flSf.East0) / flSf.StepM), r = (int)Math.Round((0 - flSf.North0) / flSf.StepM);
+		return flSf.Height[c, r];
+	}
+	var flPlain = Uplink.Navigation.Terrain.GroundSurface.Build(flPts, flO, flE, flN, flU, 5000, 20, stepM: 20, fillM: 600)!;
+	var flWithRidge = Uplink.Navigation.Terrain.GroundSurface.Build(flPts, flO, flE, flN, flU, 5000, 20, stepM: 20, fillM: 600, lines: new[] { flRidgeEnds })!;
+	double flPlainMid = FlMid(flPlain), flRidgeMid = FlMid(flWithRidge);
+	Check(double.IsNaN(flPlainMid) || flPlainMid < 50, $"without a ridge line, the ridge's middle sags toward the valleys ({flPlainMid:0} m)");
+	Check(Math.Abs(flRidgeMid - 100) < 1, $"with the ridge as a feature line, its middle stays on the ridge ({flRidgeMid:0.0} m)");
+	// Halfway down the slope (north 150 m) is between the ridge (100 m) and the flValley (0 m).
+	int flSc = (int)Math.Round((0 - flWithRidge.East0) / flWithRidge.StepM), flSr = (int)Math.Round((150 - flWithRidge.North0) / flWithRidge.StepM);
+	Check(flWithRidge.Height[flSc, flSr] is > 20 and < 80, $"the slope between the ridge line and the valley is filled in between ({flWithRidge.Height[flSc, flSr]:0} m)");
+	// Measured ground and the line never move with the sliders.
+	var flSmooth = Uplink.Navigation.Terrain.GroundSurface.Build(flPts, flO, flE, flN, flU, 5000, 20, stepM: 20, fillM: 600, lines: new[] { flRidgeEnds },
+		shaping: new Uplink.Navigation.Terrain.MeshShaping { Power = 1, SmoothPasses = 5, SidesNeeded = 2 })!;
+	int flVc = (int)Math.Round((0 - flSmooth.East0) / flSmooth.StepM), flVr = (int)Math.Round((-300 - flSmooth.North0) / flSmooth.StepM);
+	Check(Math.Abs(FlMid(flSmooth) - 100) < 1 && Math.Abs(flSmooth.Height[flVc, flVr]) < 0.5, "smoothing and a soft fill leave the ridge line and the measured valley where they are");
+	var flLoose = Uplink.Navigation.Terrain.GroundSurface.Build(flPts, flO, flE, flN, flU, 5000, 20, stepM: 20, fillM: 600, lines: new[] { flRidgeEnds }, shaping: new Uplink.Navigation.Terrain.MeshShaping { Follow = 0 })!;
+	Check(Math.Abs(FlMid(flLoose) - 100) < 1, "the ridge line still sets its own nodes when the mesh barely follows it");
+	Check(new Uplink.Navigation.Terrain.MeshShaping { Follow = 9, Power = 0, SidesNeeded = 7, SmoothPasses = -1 }.Clamped() is { Follow: 1, Power: 1, SidesNeeded: 4, SmoothPasses: 0 }, "slider values are kept in their ranges");
+}
+
+Console.WriteLine("== terrain marks: codes and features (v1.5.4)");
+{
+	string tBody = "test-body-" + Guid.NewGuid().ToString("N")[..6];
+	var tm1 = Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = tBody, Name = "Rock", Kind = Uplink.Panel.TerrainMarkKinds.Point, X = 1, Y = 0, Z = 0 });
+	var tm2 = Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = tBody, Name = "Rock", Kind = Uplink.Panel.TerrainMarkKinds.Point, X = 1.001, Y = 0, Z = 0 });
+	var tm3 = Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = tBody, Name = "", Kind = Uplink.Panel.TerrainMarkKinds.Peak, X = 1.002, Y = 0, Z = 0 });
+	Check(tm1.Code.StartsWith("P-") && tm2.Code.StartsWith("P-") && tm1.Code != tm2.Code && tm3.Code.StartsWith("K-"), $"marks with the same name get different codes ({tm1.Code}, {tm2.Code}, peak {tm3.Code})");
+	Check(tm1.Label(true, true) == "Rock  " + tm1.Code && tm1.Label(false, true) == tm1.Code && tm1.Label(true, false) == "Rock" && tm1.Label(false, false) == "" && tm3.Label(true, false) == "Peak",
+		"a mark's label follows the Names and Codes switches");
+	var tf = Uplink.Panel.TerrainFeatures.Create(tBody, Uplink.Panel.TerrainFeatureKinds.Ridge, " North ridge ");
+	var tf2 = Uplink.Panel.TerrainFeatures.Create(tBody, Uplink.Panel.TerrainFeatureKinds.Ridge, "");
+	Check(tf.Code.StartsWith("R-") && tf2.Code.StartsWith("R-") && tf.Code != tf2.Code && tf.Name == "North ridge", $"features get their own codes ({tf.Code}, {tf2.Code})");
+	Uplink.Panel.TerrainFeatures.Append(tf.Id, tm1.Id); Uplink.Panel.TerrainFeatures.Append(tf.Id, tm3.Id); Uplink.Panel.TerrainFeatures.Append(tf.Id, tm1.Id);
+	Check(Uplink.Panel.TerrainFeatures.MarksOf(Uplink.Panel.TerrainFeatures.Find(tf.Id)!).Select(k => k.Id).SequenceEqual(new[] { tm1.Id, tm3.Id }), "marks join a feature in order, each once");
+	Uplink.Panel.TerrainMarks.Remove(tm3.Id);
+	Check(Uplink.Panel.TerrainFeatures.Find(tf.Id)!.Marks.SequenceEqual(new[] { tm1.Id }), "a deleted mark leaves its features");
+	Check(Uplink.Panel.TerrainFeatureKinds.GuidesMesh("ridge") && Uplink.Panel.TerrainFeatureKinds.GuidesMesh("draw") && !Uplink.Panel.TerrainFeatureKinds.GuidesMesh("outpost") && !Uplink.Panel.TerrainFeatureKinds.GuidesMesh("peak"),
+		"ridges, valleys, draws, spurs and cliffs guide the mesh; outposts and peaks don't");
+	Uplink.Panel.TerrainFeatures.Remove(tf.Id); Uplink.Panel.TerrainFeatures.Remove(tf2.Id);
+	Uplink.Panel.TerrainMarks.Remove(tm1.Id); Uplink.Panel.TerrainMarks.Remove(tm2.Id);
+	Check(!Uplink.Panel.TerrainMarks.On(tBody).Any() && !Uplink.Panel.TerrainFeatures.On(tBody).Any(), "test marks and features cleaned up");
+}
+
 Console.WriteLine("== tracks and routes, both ways");
 {
 	var tPlaces = new[] { new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 126.0, -149.0, 221.0 }), new Uplink.Contracts.MapEditing.Place("Rocks", new[] { 127.5, -150.0, 222.0 }), new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 128.0, -151.0, 223.0 }) };
