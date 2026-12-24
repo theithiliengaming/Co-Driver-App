@@ -63,8 +63,12 @@ public sealed class GameTelemetryHub : IDisposable
 	private readonly object _gate = new();
 	private readonly LinkedList<TelemetryEvent> _log = new();
 
+	/// <summary>The app's one hub, for panels that read it themselves (the Dash).</summary>
+	public static GameTelemetryHub? Current { get; private set; }
+
 	public GameTelemetryHub()
 	{
+		Current = this;
 		_client.StatusChanged += () => StatusChanged?.Invoke();
 		_client.GameEvent += e =>
 		{

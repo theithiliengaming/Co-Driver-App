@@ -782,6 +782,7 @@ public sealed class AppShell : UserControl
 			"tripmeter" => Card(TripMeterHud()),
 			"speedo" => Card(SpeedoHud()),
 			"flighthud" => Card(FlightHudLive()),
+			Plugins.DashPanel => Card(new global::Uplink.Dashes.Views.DashSettingsView(DashHost.Session)),
 			_ when id.StartsWith("tele-", StringComparison.Ordinal) => new TelemetryPanel(_shell.Telemetry, openTab: () => Show("telemetry", "dashboard")),
 			"heading" => Card(RouteSettingsPanels.Live(a => HeadingTapeSettings.Changed += a, a => HeadingTapeSettings.Changed -= a,
 				() => (HeadingTapeSettings.Current.Shown, HeadingTapeSettings.Current.Width, HeadingTapeSettings.Current.Scale, HeadingTapeSettings.Current.SpanDeg), HeadingTapeHud)),

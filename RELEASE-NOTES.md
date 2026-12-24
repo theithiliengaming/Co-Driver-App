@@ -9,6 +9,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v1.5.4
 
+### Dashes plugin
+- **New, optional plugin: Dashes** - dashboards styled after real cars and trucks (Nineties Diesel Pickup, Seventies Pickup, Eighties Sport Coupe), driven by the game's telemetry: working gauges, warning lamps, an odometer, a backlight and an engine you can hear. In a quantum jump the OVERDRIVE lamp flashes, check engine flashes, and oil, volts and temperature pin high. A Flight Controls layout adds an artificial horizon (using the camera's real pitch and bank while position reading is on) and a G ball. The sample drive says SAMPLE DRIVE on the dash and hands back to the game after 20 seconds. Just for fun - no event needs it.
+- It's **off until you switch it on** under Plugins. Its panel works on the game, in the app, in its own window or on a custom tab, and counts as a telemetry panel, so an event that switches telemetry panels off switches it off too.
+- Hotkeys that work while the game is in front (change them in the dash's settings): Ctrl+Alt+F5 show or hide, F6 next dash, F7 reset the trip, F8 select, F9 lights, F10 dimmer, F11 engine sound.
+- **Your plugins stay as they are:** Co-Driver and Co-Pilot keep their switches, and your plugins.json is read the same way. If you used the separate "Uplink with Dashes" build, this release replaces it - your settings and dash choices carry over.
+
 ### Flight courses: practice them, keep them as routes and tracks
 - **Routes ▸ Flight Course ▸ Use It** has five new commands:
   - **Check My Location:** whether you're on the course's moon or planet, and how far you are from the start and the nearest gate.

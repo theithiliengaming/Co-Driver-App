@@ -212,7 +212,7 @@ public sealed class CustomTabView : UserControl
 				_hud.Add((item.Id, rule));
 			}
 			Border card = RouteBarLook.Panel(UiTheme.Brush(item.Kind == CustomTabs.Hud ? 0xFFFD904Cu : 0xFF3DC9D6u));
-			card.Width = item.Kind == CustomTabs.Hud ? 380.0 : TelemetryModuleView.PanelWidth + 26.0;
+			card.Width = item.Kind == CustomTabs.Hud ? 380.0 : (item.Id == Plugins.DashPanel ? DashHost.Width : TelemetryModuleView.PanelWidth) + 26.0;
 			card.Margin = new Thickness(0.0, 0.0, Ui.S12, Ui.S12);
 			card.VerticalAlignment = VerticalAlignment.Top;
 			card.Child = inside;
