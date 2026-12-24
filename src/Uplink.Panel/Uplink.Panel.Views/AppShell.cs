@@ -1281,13 +1281,14 @@ public sealed class AppShell : UserControl
 	{
 		SettingsView view = new SettingsView { DataContext = _shell.Settings };
 		// "Server" first: a hand-built panel; the rest are SettingsView's cards.
-		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game Check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups).Append(("Routes", Array.Empty<string>())).Append(("My Files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
+		(string Name, string[] Sections)[] groups = new[] { ("Telemetry", Array.Empty<string>()), ("Server", Array.Empty<string>()), ("Game Check", Array.Empty<string>()) }.Concat(SettingsView.SettingsGroups.SelectMany(g => g.Name == "Hotkeys" ? new[] { g, ("More Hotkeys", Array.Empty<string>()) } : new[] { g })).Append(("Routes", Array.Empty<string>())).Append(("My Files", Array.Empty<string>())).Append(("Support", Array.Empty<string>())).Append(("About", Array.Empty<string>())).ToArray();
 		Control server = ServerPanel();
 		Control support = new SupportPanel(_desk);
 		Control about = new AboutPanel();
 		Control gameCheck = GameCheckPanel();
 		Control telemetry = new TelemetryPanel(_shell.Telemetry, openTab: () => Show("telemetry", "dashboard"));
 		Control routes = RoutesSettingsPanel();
+		Control moreKeys = RouteSettingsPanels.AllFeatureKeys(_shell.Routes);
 		Control myFiles = MyFilesPanel();
 		ContentControl host = new ContentControl();
 		StackPanel list = new StackPanel { Spacing = 2.0, Margin = new Thickness(0.0, 0.0, 12.0, 0.0) };
@@ -1298,6 +1299,7 @@ public sealed class AppShell : UserControl
 			else if (groups[i].Name == "Server") host.Content = server;
 			else if (groups[i].Name == "Game Check") host.Content = gameCheck;
 			else if (groups[i].Name == "Routes") host.Content = routes;
+			else if (groups[i].Name == "More Hotkeys") host.Content = moreKeys;
 			else if (groups[i].Name == "My Files") host.Content = myFiles;
 			else if (groups[i].Name == "Support") host.Content = support;
 			else if (groups[i].Name == "About") host.Content = about;

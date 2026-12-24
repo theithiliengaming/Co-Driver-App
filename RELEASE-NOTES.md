@@ -31,6 +31,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Names** switch: hides or shows the names beside marks, captures and gates.
 - **Only the course:** the Flight Course view has **Ground** and **Marks** switches. Ground hides the 3D mesh, your ground map and terrain captures; Marks hides your marks and features. With both off, only the course is drawn. Maps ▸ 3D (Terrain) isn't affected.
 
+### Settings ▸ More Hotkeys
+- **All the feature keys in one place**, right under Settings ▸ Hotkeys: route Next Point, Previous Point and Hide or Show the Route Overlay; Nav Map Zoom In and Out; Rally Cards Next, Previous and First; Trip Meter resets; Restart Course; and Mark My Location. Each is still beside its feature too. Route keys used to be only under Settings ▸ Routes.
+
 
 ### 3D Terrain: codes, features and a better mesh
 - **Codes:** every mark has a short code (P-0007 for a point, K- for a peak, V- for a valley), so marks with the same name can be told apart. The **Codes** switch shows or hides them. Marks made before get their codes once, oldest first.
