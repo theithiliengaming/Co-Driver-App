@@ -16,7 +16,10 @@ public sealed record TelemetryPanelInfo(string Id, string Name, string What, str
 /// </summary>
 public sealed record TelemetryPanelsSettings
 {
-	public static readonly IReadOnlyList<TelemetryPanelInfo> All = new TelemetryPanelInfo[]
+	/// <summary>The panels to offer now: the Dash only while its plugin is on.</summary>
+	public static IReadOnlyList<TelemetryPanelInfo> All => Plugins.On(Plugins.Dashes) ? WithDash : Own;
+
+	private static readonly IReadOnlyList<TelemetryPanelInfo> Own = new TelemetryPanelInfo[]
 	{
 		new("tele-flight", "Flight", "Speed, heading, altitude, height above ground, climb, G, landed, gear and VTOL", "vehicle.state.flight", "At a vehicle's controls"),
 		new("tele-vehicle", "Vehicle", "Name, maker, type, health, master mode, lights and doors", "vehicle.state", "At a vehicle's controls"),
@@ -32,8 +35,10 @@ public sealed record TelemetryPanelsSettings
 		new("tele-game", "Game & Performance", "Game state and mode; with Game Telemetry Debug Info on: FPS, frame times, VRAM, ping, server FPS, shard", "game", "While the game runs"),
 		new("tele-events", "Events", "Spawned, died, downed, took or left a seat, respawned", "", "")
 	};
+	private static readonly IReadOnlyList<TelemetryPanelInfo> WithDash = Own.Append(
+		new TelemetryPanelInfo(Plugins.DashPanel, "Dash", "A car or truck dashboard showing your vehicle: speed, revs, fuel, hull, shields and warning lamps", "", "")).ToList();
 
-	public static TelemetryPanelInfo? Find(string id) => All.FirstOrDefault(p => p.Id == id);
+	public static TelemetryPanelInfo? Find(string id) => WithDash.FirstOrDefault(p => p.Id == id);
 
 	/// <summary>Panels hidden from the Telemetry tab's dashboard (shown by default).</summary>
 	public List<string> HiddenInApp { get; init; } = new();
@@ -43,6 +48,7 @@ public sealed record TelemetryPanelsSettings
 	public GroupPanelPlace Place(string id)
 	{
 		if (OnGame.TryGetValue(id, out GroupPanelPlace? p)) return p;
+		if (id == Plugins.DashPanel) return new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.BottomCentre, PadX = 0, PadY = 20 };
 		int i = Math.Max(0, All.ToList().FindIndex(x => x.Id == id));
 		// Default places: down the right-hand side, then a second column.
 		return new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.TopRight, PadX = 30 + i / 4 * 330, PadY = 120 + i % 4 * 200 };
@@ -77,7 +83,7 @@ public sealed record TelemetryPanelsSettings
 	{
 		var clean = settings.OnGame.ToDictionary(kv => kv.Key, kv => kv.Value with
 		{
-			Scale = Math.Clamp(kv.Value.Scale, 0.6, 2.5),
+			Scale = Math.Clamp(kv.Value.Scale, kv.Key == Plugins.DashPanel ? 0.4 : 0.6, kv.Key == Plugins.DashPanel ? 5.0 : 2.5),
 			PadX = Math.Clamp(kv.Value.PadX, 0, 5000),
 			PadY = Math.Clamp(kv.Value.PadY, 0, 5000)
 		});

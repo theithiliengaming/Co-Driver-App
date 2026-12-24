@@ -279,6 +279,8 @@ public class MainWindow : Window
 		bool update = now >= _teleNext;
 		if (update) _teleNext = now + 200;
 		Views.TelemetryData? data = null;
+		// The Dashes plugin was switched off: its window goes with it.
+		if (!Plugins.On(Plugins.Dashes) && _teleWindows.Remove(Plugins.DashPanel, out Views.TelemetryOverlayWindow? gone)) gone.Close();
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			GroupPanelPlace place = settings.Place(info.Id);
