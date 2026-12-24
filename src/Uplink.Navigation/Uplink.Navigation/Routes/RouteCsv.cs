@@ -38,7 +38,26 @@ public static class RouteCsv
 	private static readonly string[] YHeads = { "y", "ycoord", "ykm", "y(km)", "ycoordkm", "localy", "ym", "y(m)", "ycoordm" };
 	private static readonly string[] ZHeads = { "z", "zcoord", "zkm", "z(km)", "zcoordkm", "localz", "zm", "z(m)", "zcoordm" };
 	private static readonly string[] BodyHeads = { "planet", "body", "container", "moon", "objectcontainer", "planetmoon", "location body" };
-	private static readonly string[] IconHeads = { "icon", "marker", "symbol" };
+	private static readonly string[] IconHeads = { "icon", "marker", "symbol", "kind", "pointkind", "markertype" };
+
+	/// <summary>Short marker codes some rally sheets use in a Kind column (st / cp / fi).</summary>
+	private static readonly Dictionary<string, string> IconCodes = new(StringComparer.OrdinalIgnoreCase)
+	{
+		["st"] = "start", ["s"] = "start", ["sl"] = "start", ["startline"] = "start",
+		["cp"] = "checkpoint", ["chk"] = "checkpoint", ["check"] = "checkpoint",
+		["fi"] = "finish", ["fin"] = "finish", ["f"] = "finish", ["finishline"] = "finish",
+		["wp"] = "waypoint", ["hz"] = "hazard", ["haz"] = "hazard", ["c"] = "caution-1"
+	};
+
+	/// <summary>An icon id from an Icon or Kind cell: its id, its name or a short code; null when blank or unknown.</summary>
+	public static string? IconFor(string cell)
+	{
+		string c = cell.Trim();
+		if (c.Length == 0) return null;
+		RouteIcon? hit = RouteIcons.All.FirstOrDefault(ic => string.Equals(ic.Id, c, StringComparison.OrdinalIgnoreCase) || string.Equals(ic.Name, c, StringComparison.OrdinalIgnoreCase));
+		if (hit != null) return hit.Id;
+		return IconCodes.TryGetValue(Norm(c), out string? id) && RouteIcons.All.Any(ic => ic.Id == id) ? id : null;
+	}
 	private static readonly string[] ColourHeads = { "color", "colour" };
 	private static readonly string[] NoteHeads = { "note", "notes", "comment", "comments", "description" };
 	private static readonly string[] TypeHeads = { "type", "poisubtype", "poi_subtype", "classification", "category" };
@@ -148,7 +167,7 @@ public static class RouteCsv
 				Y = py * scale,
 				Z = pz * scale,
 				Body = Cell(r, body),
-				Icon = RouteIcons.All.FirstOrDefault(ic => string.Equals(ic.Id, Cell(r, icon), StringComparison.OrdinalIgnoreCase) || string.Equals(ic.Name, Cell(r, icon), StringComparison.OrdinalIgnoreCase))?.Id,
+				Icon = IconFor(Cell(r, icon)),
 				Colour = RouteColours.Normalise(Cell(r, colour)),
 				Note = nt.Length > 200 ? nt[..200] : nt,
 				Shown = sh is not ("false" or "no" or "0" or "hidden")

@@ -1741,6 +1741,26 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	var csvBack = RouteCsv.Read(written, out string? backProblem, out _);
 	Check(backProblem == null && csvBack!.Count == 2 && csvBack[0].Name == "Start, north gate" && csvBack[0].X == 1.235 && csvBack[0].Icon == "checkpoint" && csvBack[0].Colour == "#FF7700" && csvBack[0].Note == "say \"go\"" && csvBack[1].Shown == false && csvBack[1].Body == "Daymar",
 		"a route written as a spreadsheet reads back: names with commas, quotes, icons, colours, hidden points");
+
+	// A rally sheet with a Kind column of short codes (st / cp / fi) and a System column.
+	string rally = "name,kind,system,body,x,y,z\r\n" +
+		"Starting Line,st,Stanton,Daymar,126.12153275976353,-149.40961301813,221.31391099949371\r\n" +
+		"Shortest 1,,Stanton,Daymar,127.9825,-148.892,220.4925\r\n" +
+		"\"CP #2 (The Betty, Reclaimer)\",cp,Stanton,Daymar,228.66974404605637,-187.1640168176299,0.1701957725984323\r\n" +
+		"Finish Line (Kudre ore),fi,Stanton,Daymar,146.8632783857248,-177.38848239901876,-185.16142625819805\r\n";
+	var rallyRows = RouteCsv.Read(rally, out string? rallyProblem, out _);
+	Check(rallyProblem == null && rallyRows!.Count == 4 && rallyRows[0].Icon == "start" && rallyRows[1].Icon == null && rallyRows[2].Icon == "checkpoint" && rallyRows[2].Name == "CP #2 (The Betty, Reclaimer)" && rallyRows[3].Icon == "finish" && rallyRows[3].Body == "Daymar" && Math.Abs(rallyRows[0].X - 126.1215) < 0.001,
+		"a rally sheet's Kind codes (st / cp / fi) become Start, Checkpoint and Finish markers");
+	if (Environment.GetEnvironmentVariable("UPLINK_CSV_FILE") is { Length: > 0 } csvFile)
+	{
+		var fileRows = RouteCsv.Read(File.ReadAllText(csvFile), out string? fileProblem, out var fileNotes);
+		Console.WriteLine($"file: {fileRows?.Count ?? 0} rows, problem={fileProblem ?? "none"}, notes={string.Join("; ", fileNotes)}, bodies={string.Join("/", (fileRows ?? new()).Select(r => r.Body).Distinct())}, icons={string.Join(" ", (fileRows ?? new()).Where(r => r.Icon != null).Select(r => r.Icon + ":" + r.Name))}");
+		if (fileRows != null)
+		{
+			double far = fileRows.Max(r => Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z)), near = fileRows.Min(r => Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z));
+			Console.WriteLine($"file: distance from the moon's centre {near:0.0}-{far:0.0} km");
+		}
+	}
 }
 
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
