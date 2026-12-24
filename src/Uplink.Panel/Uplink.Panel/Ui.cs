@@ -86,7 +86,7 @@ public static class Ui
 	}
 
 	/// <summary>The page column width (v1.5.4): what one column of panels gets on a wide window.</summary>
-	public const double ColumnWidth = 620.0;
+	public const double ColumnWidth = 660.0;
 
 	/// <summary>
 	/// Panels in one or two left-aligned columns (v1.5.4). Under <paramref name="top"/>, which spans both, come the left and right

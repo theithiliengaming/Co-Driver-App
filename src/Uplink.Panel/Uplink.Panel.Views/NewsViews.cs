@@ -150,13 +150,13 @@ public sealed class NewsComposer : UserControl
 	private readonly CheckBox _sAuto = new CheckBox { Content = "Post by itself when an event's registration opens" };
 	private readonly CheckBox _sKey = new CheckBox { Content = "Those posts show the event key" };
 	private readonly CheckBox _sPop = new CheckBox { Content = "Important posts open by themselves once in each racer's app" };
-	private readonly TextBlock _discordNote = new TextBlock { FontSize = Ui.TextSmall, Foreground = Muted, TextWrapping = TextWrapping.Wrap };
+	private readonly TextBlock _discordNote = new TextBlock { FontSize = Ui.TextSmall, Foreground = Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 	// v1.5.4: link the news channel from here. The link is sent once to the server and kept only there - the box empties
 	// after Link, nothing is saved on this PC, and the server never sends it back.
 	private readonly TextBox _hook = new TextBox { PasswordChar = '•', Watermark = "Paste the channel's webhook link (Discord: channel settings ▸ Integrations ▸ Webhooks ▸ Copy Webhook URL)", Width = 460.0, MaxLength = 300 };
 	private readonly Button _link = Ui.Little(new Button { Content = "Link" });
 	private readonly Button _unlink = Ui.Little(new Button { Content = "Unlink" });
-	private readonly TextBlock _hookState = new TextBlock { FontSize = Ui.TextNote, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+	private readonly TextBlock _hookState = new TextBlock { Text = "Connect to the server to see whether a channel is linked.", FontSize = Ui.TextNote, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
 	private NewsPost? _parsed;
 	private bool _quiet;
 	private string _adminShape = "-";
@@ -219,9 +219,10 @@ public sealed class NewsComposer : UserControl
 		StackPanel left = new StackPanel { Spacing = Ui.S6 };
 		left.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { open, draft } });
 		left.Children.Add(_json);
-		left.Children.Add(new WrapPanel { Children = { Labeled("For", _audience), _event } });
-		left.Children.Add(new WrapPanel { Children = { _later, _date, _time } });
-		left.Children.Add(new WrapPanel { Children = { _discord, publish } });
+		// v1.5.4: the rows under the box keep a gap between their parts.
+		left.Children.Add(new WrapPanel { ItemSpacing = Ui.S8, LineSpacing = Ui.S4, Children = { Labeled("For", _audience), _event } });
+		left.Children.Add(new WrapPanel { ItemSpacing = Ui.S12, LineSpacing = Ui.S4, Children = { _later, _date, _time } });
+		left.Children.Add(new WrapPanel { ItemSpacing = Ui.S16, LineSpacing = Ui.S4, Children = { _discord, publish } });
 		left.Children.Add(_said);
 		split.Children.Add(left);
 		StackPanel right = new StackPanel { Spacing = Ui.S6, Children = { new TextBlock { Text = "Preview", Classes = { "section" } }, _preview } };
@@ -249,7 +250,7 @@ public sealed class NewsComposer : UserControl
 		{
 			_hookState,
 			new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Children = { _hook, _link, _unlink } },
-			new TextBlock { Text = "The link goes to the server once and stays there: it isn't saved on this PC or shown again. Treat it like a password - anyone with it can post in that channel. Linking here replaces the server's own Core__DiscordNewsWebhookUrl; Unlink goes back to it.", FontSize = Ui.TextSmall, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 640.0 }
+			new TextBlock { Text = "The link goes to the server once and stays there: it isn't saved on this PC or shown again. Treat it like a password - anyone with it can post in that channel. Linking here replaces the server's own Core__DiscordNewsWebhookUrl; Unlink goes back to it.", FontSize = Ui.TextSmall, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 640.0, HorizontalAlignment = HorizontalAlignment.Left }
 		} }));
 		box.Children.Add(Section("Drafts on This PC", _drafts));
 		box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Ui.S8, Margin = new Thickness(0.0, Ui.S12, 0.0, 0.0), Children = { new TextBlock { Text = "Posts", Classes = { "section" }, VerticalAlignment = VerticalAlignment.Center }, refresh } });
@@ -262,7 +263,7 @@ public sealed class NewsComposer : UserControl
 	}
 
 	/// <summary>A note under a switch, lined up with the switch's text.</summary>
-	private static Control Note(TextBlock t) { t.Margin = new Thickness(28.0, 0.0, 0.0, Ui.S4); t.MaxWidth = 640.0; return t; }
+	private static Control Note(TextBlock t) { t.Margin = new Thickness(28.0, 0.0, 0.0, Ui.S4); t.MaxWidth = 640.0; t.HorizontalAlignment = HorizontalAlignment.Left; return t; }
 
 	private async Task LinkAsync(string url)
 	{
@@ -416,6 +417,7 @@ public sealed class NewsComposer : UserControl
 			_quiet = false;
 			_discordNote.Text = admin.DiscordReady ? "Copies go to the linked channel (Discord Channel below)." : "No channel is linked yet - link one under Discord Channel below.";
 			_discord.IsVisible = admin.DiscordReady;
+			_discordNote.IsVisible = true;
 			_hookState.Text = admin.DiscordFrom switch
 			{
 				"app" => "● Linked here (webhook " + admin.DiscordHook + ")",
