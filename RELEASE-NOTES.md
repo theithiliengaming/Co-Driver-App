@@ -32,7 +32,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Only the course:** the Flight Course view has **Ground** and **Marks** switches. Ground hides the 3D mesh, your ground map and terrain captures; Marks hides your marks and features. With both off, only the course is drawn. Maps ▸ 3D (Terrain) isn't affected.
 
 ### Settings ▸ More Hotkeys
-- **All the feature keys in one place**, right under Settings ▸ Hotkeys: route Next Point, Previous Point and Hide or Show the Route Overlay; Nav Map Zoom In and Out; Rally Cards Next, Previous and First; Trip Meter resets; Restart Course; and Mark My Location. Each is still beside its feature too. Route keys used to be only under Settings ▸ Routes.
+- **All the feature keys in one place**, right under Settings ▸ Hotkeys: route Next Point, Previous Point and Hide or Show the Route Overlay; Nav Map Zoom In and Out; Rally Cards Next, Previous and First; Trip Meter resets; Restart Course; and Mark My Location. Each is still beside its feature too. Settings ▸ Routes has them again too: since the new Settings page, the route Next and Previous Point keys couldn't be set anywhere.
 
 
 ### 3D Terrain: codes, features and a better mesh

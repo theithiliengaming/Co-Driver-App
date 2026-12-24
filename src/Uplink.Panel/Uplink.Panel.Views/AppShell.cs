@@ -1454,7 +1454,15 @@ public sealed class AppShell : UserControl
 	{
 		var store = _shell.Routes;
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0, 0.0, 16.0, 16.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
-		p.Children.Add(new TextBlock { Text = "New Points", Classes = { "section" } });
+		// v1.5.4: the route keys were only in an old Settings card that the new Settings page no longer showed.
+		TextBlock keyStatus = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
+		p.Children.Add(new TextBlock { Text = "Route Keys", Classes = { "section" } });
+		p.Children.Add(new TextBlock { Text = "Step the next point of the route on the game (it also moves on by itself as you pass each point). Press Set…, then the key, mouse button or joystick / HOSAS button. These are also under Settings ▸ More Hotkeys.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(RouteSettingsPanels.KeyRow("Next point", () => store.NextKey, (string key) => (store.SetKeys(key, store.PreviousKey, out string problem), problem), keyStatus));
+		p.Children.Add(RouteSettingsPanels.KeyRow("Previous point", () => store.PreviousKey, (string key) => (store.SetKeys(store.NextKey, key, out string problem), problem), keyStatus));
+		p.Children.Add(RouteSettingsPanels.KeyRow("Hide or show the route overlay", () => store.TurnKey, (string key) => (store.SetTurnKey(key, out string problem), problem), keyStatus));
+		p.Children.Add(keyStatus);
+		p.Children.Add(new TextBlock { Text = "New Points", Classes = { "section" }, Margin = new Thickness(0, 12, 0, 0) });
 		CheckBox copy = new CheckBox { Content = "New points copy the icon and color of the last point I marked", IsChecked = store.CopyLastStyle };
 		copy.IsCheckedChanged += (object? _, RoutedEventArgs _) => store.SetCopyLastStyle(copy.IsChecked == true);
 		p.Children.Add(copy);
