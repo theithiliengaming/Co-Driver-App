@@ -67,20 +67,31 @@ public sealed class GroundSurface
 	/// <param name="stepM">A fixed node spacing (metres) instead of the automatic one; 0 = automatic.</param>
 	/// <param name="fillM">Fill empty nodes between measured ground up to this far (metres); 0 = never.</param>
 	/// <param name="contourM">A fixed topo interval (metres) instead of the automatic one; 0 = automatic.</param>
+	/// <param name="lines">
+	/// v1.5.4: feature lines (ridges, valleys, draws, spurs, cliffs) - each a run of points (body-local km) in order. The
+	/// ground along each line is taken as the straight-line height between its points, so like points connect along it.
+	/// </param>
+	/// <param name="shaping">v1.5.4: how the gaps are filled (the sliders); null = as before.</param>
 	public static GroundSurface? Build(IEnumerable<Vec3> pointsKm, Vec3 origin, Vec3 east, Vec3 north, Vec3 up, double reachM, double finestM = 10, int maxNodes = 6400,
-		double stepM = 0, double fillM = 0, double contourM = 0)
+		double stepM = 0, double fillM = 0, double contourM = 0, IEnumerable<IReadOnlyList<Vec3>>? lines = null, MeshShaping? shaping = null)
 	{
+		MeshShaping shape = (shaping ?? MeshShaping.Default).Clamped();
+		(double E, double N, double Z) Local(Vec3 p) { Vec3 d = Vec.Scale(Vec.Sub(p, origin), 1000); return (Vec.Dot(d, east), Vec.Dot(d, north), Vec.Dot(d, up)); }
 		var pts = new List<(double E, double N, double Z)>();
 		foreach (Vec3 p in pointsKm)
 		{
-			Vec3 d = Vec.Scale(Vec.Sub(p, origin), 1000);
-			double e = Vec.Dot(d, east), n = Vec.Dot(d, north);
+			var (e, n, z) = Local(p);
 			if (Math.Abs(e) > reachM || Math.Abs(n) > reachM) continue;
-			pts.Add((e, n, Vec.Dot(d, up)));
+			pts.Add((e, n, z));
 		}
-		if (pts.Count < 4) return null;
-		double minE = pts.Min(p => p.E), maxE = pts.Max(p => p.E), minN = pts.Min(p => p.N), maxN = pts.Max(p => p.N);
-		double lo = pts.Min(p => p.Z), hi = pts.Max(p => p.Z);
+		var featureLines = (lines ?? Enumerable.Empty<IReadOnlyList<Vec3>>())
+			.Select(l => l.Select(Local).Where(q => Math.Abs(q.E) <= reachM && Math.Abs(q.N) <= reachM).ToList())
+			.Where(l => l.Count >= 2).ToList();
+		if (pts.Count + featureLines.Sum(l => l.Count) < 4) return null;
+		var bounds = pts.Concat(featureLines.SelectMany(l => l)).ToList();
+		double minE = bounds.Min(p => p.E), maxE = bounds.Max(p => p.E), minN = bounds.Min(p => p.N), maxN = bounds.Max(p => p.N);
+		double lo = bounds.Min(p => p.Z), hi = bounds.Max(p => p.Z);
+		int pointCount = pts.Count;
 
 		// Detail: as fine as the data, but no more nodes than the budget covers; flat ground needs less.
 		double area = Math.Max(1, (maxE - minE) * (maxN - minN));
@@ -90,7 +101,7 @@ public sealed class GroundSurface
 		if (spanZ < 1.5) step *= 2;
 		step = Math.Max(finestM, Nice(step));
 		// Never finer than the points are spread (about one point per node) - unless filling between them.
-		if (fillM <= 0) step = Math.Max(step, Math.Sqrt(area / pts.Count) * 0.9);
+		if (fillM <= 0 && pts.Count > 0) step = Math.Max(step, Math.Sqrt(area / pts.Count) * 0.9);
 		if (stepM > 0) step = stepM;
 		int cols = (int)Math.Floor((maxE - minE) / step) + 2, rows = (int)Math.Floor((maxN - minN) / step) + 2;
 		while ((long)cols * rows > maxNodes * 2L) { step *= 1.25; cols = (int)Math.Floor((maxE - minE) / step) + 2; rows = (int)Math.Floor((maxN - minN) / step) + 2; }
@@ -121,6 +132,39 @@ public sealed class GroundSurface
 			}
 		h = filled;
 
+		// Feature lines: walk each segment in half-node steps and give the nodes it crosses the line's height (straight
+		// between its points). Where measured ground is there too, the two are blended by how closely the mesh follows.
+		bool[,] onLine = new bool[cols, rows];
+		if (featureLines.Count > 0)
+		{
+			double[,] lineSum = new double[cols, rows];
+			int[,] lineCount = new int[cols, rows];
+			foreach (var line in featureLines)
+				for (int i = 0; i + 1 < line.Count; i++)
+				{
+					var (ea, na, za) = line[i];
+					var (eb, nb, zb) = line[i + 1];
+					double len = Math.Sqrt((eb - ea) * (eb - ea) + (nb - na) * (nb - na));
+					int n = Math.Max(1, (int)Math.Ceiling(len / (step * 0.5)));
+					for (int k = 0; k <= n; k++)
+					{
+						double t = (double)k / n;
+						int c = (int)Math.Round((ea + (eb - ea) * t - e0) / step), r = (int)Math.Round((na + (nb - na) * t - n0) / step);
+						if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+						lineSum[c, r] += za + (zb - za) * t;
+						lineCount[c, r]++;
+					}
+				}
+			for (int c = 0; c < cols; c++)
+				for (int r = 0; r < rows; r++)
+				{
+					if (lineCount[c, r] == 0) continue;
+					double lz = lineSum[c, r] / lineCount[c, r];
+					h[c, r] = count[c, r] > 0 ? h[c, r] * (1 - shape.Follow) + lz * shape.Follow : lz;
+					onLine[c, r] = true;
+				}
+		}
+
 		// Between points: an empty node gets the distance-weighted height of measured nodes within fillM, but only with
 		// measured ground on at least three sides - so gaps between lines close up, and nothing grows past the edge.
 		bool[,] estimated = new bool[cols, rows];
@@ -142,13 +186,29 @@ public sealed class GroundSurface
 							if (cc < 0 || rr < 0 || cc >= cols || rr >= rows || double.IsNaN(known[cc, rr])) continue;
 							double dist = Math.Sqrt(dc * dc + dr * dr) * step;
 							if (dist > fillM || dist == 0) continue;
-							double wt = 1 / (dist * dist);
+							// Sharper (a higher power) keeps each point's own height close to it; smoother spreads it. Feature
+							// lines count up to twice a measured point, so the ground near them follows them.
+							double wt = Math.Pow(dist, -shape.Power) * (onLine[cc, rr] ? 1 + shape.Follow : 1);
 							wsum += wt; zsum += wt * known[cc, rr];
 							if (dc < 0) w = true; if (dc > 0) eS = true; if (dr < 0) s = true; if (dr > 0) n = true;
 						}
 					sides = (w ? 1 : 0) + (eS ? 1 : 0) + (s ? 1 : 0) + (n ? 1 : 0);
-					if (sides >= 3 && wsum > 0) { h[c, r] = zsum / wsum; estimated[c, r] = true; }
+					if (sides >= shape.SidesNeeded && wsum > 0) { h[c, r] = zsum / wsum; estimated[c, r] = true; }
 				}
+			// Smoothing: filled nodes only (measured ground and feature lines stay exactly where they are).
+			for (int pass = 0; pass < shape.SmoothPasses; pass++)
+			{
+				double[,] before = (double[,])h.Clone();
+				for (int c = 1; c + 1 < cols; c++)
+					for (int r = 1; r + 1 < rows; r++)
+					{
+						if (!estimated[c, r]) continue;
+						double total = 0; int used = 0;
+						foreach (double v in new[] { before[c - 1, r], before[c + 1, r], before[c, r - 1], before[c, r + 1] })
+							if (!double.IsNaN(v)) { total += v; used++; }
+						if (used > 0) h[c, r] = 0.5 * before[c, r] + 0.5 * total / used;
+					}
+			}
 		}
 
 		double interval = contourM > 0 ? contourM : ContourInterval(spanZ);
@@ -163,7 +223,7 @@ public sealed class GroundSurface
 				March(h, cols, rows, step, e0, n0, level, major, contours);
 			}
 		}
-		return new GroundSurface(step, cols, rows, e0, n0, h, interval, lo, hi, contours, estimated, pts.Count);
+		return new GroundSurface(step, cols, rows, e0, n0, h, interval, lo, hi, contours, estimated, pointCount);
 	}
 
 	/// <summary>About ten topo lines across the height range, at a round interval (1, 2, 5, 10, 20… m).</summary>

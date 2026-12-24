@@ -36,6 +36,17 @@ public sealed record GroundMapSettings
 	public bool ShowGrid { get; init; } = true;
 	/// <summary>v1.5.4: names beside marks, captures and gates in the 3D views.</summary>
 	public bool ShowNames { get; init; } = true;
+	/// <summary>v1.5.4: codes beside marks and features (P-0007, R-01), to tell apart ones with the same name.</summary>
+	public bool ShowCodes { get; init; } = true;
+	/// <summary>v1.5.4: the key for Mark My Location while you're in the game ("" = none).</summary>
+	public string MarkKey { get; init; } = "Ctrl+Shift+F7";
+	/// <summary>v1.5.4: the mesh sliders (see <see cref="Uplink.Navigation.Terrain.MeshShaping"/>).</summary>
+	public double MeshFollow { get; init; } = 0.7;
+	public double MeshPower { get; init; } = 2;
+	public int MeshSides { get; init; } = 3;
+	public int MeshSmooth { get; init; }
+
+	public Uplink.Navigation.Terrain.MeshShaping Shaping => new() { Follow = MeshFollow, Power = MeshPower, SidesNeeded = MeshSides, SmoothPasses = MeshSmooth };
 	/// <summary>Colours of the marks' icons (#RRGGBB).</summary>
 	public string PointColour { get; init; } = "#7FE3FF";
 	public string PeakColour { get; init; } = "#FFD666";
@@ -165,12 +176,19 @@ public sealed class GroundMap
 		AddedThisSession++;
 		if (GroundMapSettings.Current.LiveFile) WriteLive(body, grid, ground);
 		Save(body);
-		TerrainMarks.Add(new TerrainMark { Body = body, Name = name, Kind = kind, X = ground.X, Y = ground.Y, Z = ground.Z });
+		TerrainMark kept = TerrainMarks.Add(new TerrainMark { Body = body, Name = name, Kind = kind, X = ground.X, Y = ground.Y, Z = ground.Z });
+		// v1.5.4: while a feature is collecting, each new mark on its moon or planet joins it.
+		string joined = "";
+		if (TerrainFeatures.Collecting && TerrainFeatures.ActiveId is { } fid && TerrainFeatures.Find(fid) is { } feature && string.Equals(feature.Body, body, StringComparison.OrdinalIgnoreCase))
+		{
+			TerrainFeatures.Append(fid, kept.Id);
+			joined = $" Added to {feature.Label(true, true)} (point {feature.Marks.Count + 1}).";
+		}
 		Changed?.Invoke();
-		string label = name.Length > 0 ? "'" + name + "'" : TerrainMarkKinds.Label(kind).ToLowerInvariant();
-		return moved is double m && Math.Abs(m) >= 0.1
+		string label = (name.Length > 0 ? "'" + name + "'" : TerrainMarkKinds.Label(kind).ToLowerInvariant()) + " (" + kept.Code + ")";
+		return (moved is double m && Math.Abs(m) >= 0.1
 			? $"Marked {label} - the ground here moved {(m > 0 ? "up" : "down")} {Math.Abs(m):0.0} m to where you are, and it's settled."
-			: $"Marked {label} - the ground here is set to where you are, and it's settled.";
+			: $"Marked {label} - the ground here is set to where you are, and it's settled.") + joined;
 	}
 
 	/// <summary>Appends a point to the body's live .xyz file (in the body's export frame), starting the file with its header.</summary>

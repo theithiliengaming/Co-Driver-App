@@ -1014,9 +1014,13 @@ public static class RoutesPreview
 			var top = At(-0.15, 0.2, Ground(-0.15, 0.2));
 			var low = At(0.3, -0.25, Ground(0.3, -0.25));
 			var me = At(-0.45, -0.4, Ground(-0.45, -0.4));
-			Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Hill top", Kind = Uplink.Panel.TerrainMarkKinds.Peak, X = top.X, Y = top.Y, Z = top.Z });
+			var hill = Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Hill top", Kind = Uplink.Panel.TerrainMarkKinds.Peak, X = top.X, Y = top.Y, Z = top.Z });
 			Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Hollow", Kind = Uplink.Panel.TerrainMarkKinds.Valley, X = low.X, Y = low.Y, Z = low.Z });
-			Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Stood here", Kind = Uplink.Panel.TerrainMarkKinds.Point, X = me.X, Y = me.Y, Z = me.Z });
+			var stood = Uplink.Panel.TerrainMarks.Add(new Uplink.Panel.TerrainMark { Body = course.Container, Name = "Stood here", Kind = Uplink.Panel.TerrainMarkKinds.Point, X = me.X, Y = me.Y, Z = me.Z });
+			// v1.5.4: a ridge feature through two of them, to show features in the preview.
+			var ridge = Uplink.Panel.TerrainFeatures.Create(course.Container, Uplink.Panel.TerrainFeatureKinds.Ridge, "West ridge");
+			Uplink.Panel.TerrainFeatures.Append(ridge.Id, stood.Id);
+			Uplink.Panel.TerrainFeatures.Append(ridge.Id, hill.Id);
 		}
 		var view = new FlightCourseView(shell, groundOnly);
 		Window window = new Window { Title = groundOnly ? "Co-Driver · Maps ▸ 3D (Terrain) preview" : "Co-Driver · Flight course preview", Width = 1280, Height = 800, Content = view };

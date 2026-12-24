@@ -53,6 +53,9 @@ public sealed class TerrainCard : Border
 	/// <summary>The capture in progress, for the 3D view (refreshed about once a second).</summary>
 	public TerrainLayer? Recording { get; private set; }
 
+	/// <summary>The moon or planet the 3D view shows (v1.5.4: for Features).</summary>
+	public Func<string?> ViewBody { get; set; } = () => null;
+
 	public TerrainCard(ShellViewModel shell, Action redraw)
 	{
 		_shell = shell;
@@ -68,10 +71,22 @@ public sealed class TerrainCard : Border
 		_mapTick.Tick += (object? _, EventArgs _) => ShowMap();
 		TerrainStore.Changed += () => Dispatcher.UIThread.Post(FillSaved);
 		TerrainMarks.Changed += () => Dispatcher.UIThread.Post(FillMarks);
+		TerrainFeatures.Changed += () => Dispatcher.UIThread.Post(FillMarks);
 		Button mark = new Button { Content = "◎ Mark My Location" };
 		mark.Classes.Add("accent");
 		ToolTip.SetTip(mark, "Stand (or park) on the ground and press this: the ground map takes this spot as exact and settles it, and a mark is shown in 3D. Mark the top of a peak or the bottom of a valley this way too.");
 		mark.Click += (object? _, RoutedEventArgs _) => MarkHere();
+		// v1.5.4: a key for it while you're in the game.
+		TextBlock keyStatus = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(144, 140, 128)) };
+		(bool, string?) SetKey(string key)
+		{
+			string normal = "";
+			if (key.Length > 0 && !Uplink.Navigation.RouteHotkeys.TryNormalise(key, out normal, out string? problem)) return (false, problem);
+			GroundMapSettings.Set(GroundMapSettings.Current with { MarkKey = normal });
+			return (true, null);
+		}
+		Control keyRow = RouteSettingsPanels.KeyRow("Hotkey", () => GroundMapSettings.Current.MarkKey, SetKey, keyStatus);
+		TerrainFeaturesPanel features = new TerrainFeaturesPanel(() => ViewBody() ?? _shell.Nav.HereContainer, redraw);
 
 		CornerRadius = new CornerRadius(RouteBarLook.Radius);
 		Background = RouteBarLook.Panel().Background;
@@ -84,7 +99,12 @@ public sealed class TerrainCard : Border
 				Fold.Section("terrain.mark", "Mark My Location", true, false,
 					Note("Stand on the ground (or park on it) and mark where you are: that spot of the ground map is taken as exact and the mesh is rebuilt around it. Mark a peak's top or a valley's floor the same way."),
 					new WrapPanel { Children = { Gap(mark), Gap(_markKind), Gap(_markName) } },
+					keyRow,
+					keyStatus,
 					_marks),
+				Fold.Section("terrain.features", "Features", true, false,
+					Note("Group marks into a ridge, valley, draw, spur, cliff, saddle, peak, outpost or other. Ridges, valleys, draws, spurs and cliffs guide the 3D mesh: the ground along them runs straight between their marks, so like points connect. Make a feature, then mark along it - with Collecting on, every new mark (or the hotkey) joins it in order."),
+					features),
 				Fold.Section("terrain.capture", "Terrain Capture", true, false,
 					Note("Map the ground until Surveyor is ready: press Record, fly or drive over the area, then Stop. Its points build the mesh in the 3D view, and it saves as a terrain file of its own."),
 					_fly,
@@ -99,8 +119,8 @@ public sealed class TerrainCard : Border
 			}
 		};
 		// Recording carries on while you look at another tab.
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillSaved(); FillMarks(); FillBodies(); ShowMap(); _mapTick.Start(); };
-		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _mapTick.Stop();
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillSaved(); FillMarks(); FillBodies(); ShowMap(); _mapTick.Start(); ShellViewModel.TerrainMarkHandler = MarkHereFromKey; };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _mapTick.Stop(); if (ShellViewModel.TerrainMarkHandler == MarkHereFromKey) ShellViewModel.TerrainMarkHandler = null; };
 	}
 
 	// ───────────────────────── the command ribbon (v1.5)
@@ -133,20 +153,22 @@ public sealed class TerrainCard : Border
 
 	// ───────────────────────── marks
 
-	private void MarkHere()
+	private void MarkHere() => MarkHereFromKey();
+
+	/// <summary>Marks with the kind and name chosen here (the button or the hotkey), and says what happened.</summary>
+	private string MarkHereFromKey()
 	{
-		if (_shell.Nav.HereContainer is not string body || _shell.Nav.HereLocal is not { } here)
-		{
-			Say("Co-Driver doesn't know where you are yet - stand on the moon or planet with r_DisplayInfo showing, then mark.", bad: true);
-			return;
-		}
-		var telemetry = _shell.Telemetry.Fresh(DateTime.UtcNow);
-		bool inVehicle = telemetry?.Vehicle != null;
+		bool known = _shell.Nav.HereContainer != null && _shell.Nav.HereLocal != null;
 		string kind = TerrainMarkKinds.All[Math.Max(0, _markKind.SelectedIndex)];
-		Say(_shell.Ground.Mark(here, body, inVehicle, (_markName.Text ?? "").Trim(), kind));
-		_markName.Text = "";
-		ShowMap();
-		_redraw();
+		string said = _shell.MarkTerrainPoint((_markName.Text ?? "").Trim(), kind);
+		Say(said, bad: !known);
+		if (known)
+		{
+			_markName.Text = "";
+			ShowMap();
+			_redraw();
+		}
+		return said;
 	}
 
 	private void FillMarks()
@@ -157,8 +179,18 @@ public sealed class TerrainCard : Border
 			string id = m.Id;
 			Button remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 2) };
 			remove.Click += (object? _, RoutedEventArgs _) => { TerrainMarks.Remove(id); _redraw(); };
-			string label = (m.Name.Length > 0 ? m.Name + " · " : "") + TerrainMarkKinds.Label(m.Kind) + " on " + m.Body + " · " + m.MarkedUtc.ToLocalTime().ToString("d MMM HH:mm");
-			_marks.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { remove, new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center } } });
+			string label = m.Code + "  " + (m.Name.Length > 0 ? m.Name + " · " : "") + TerrainMarkKinds.Label(m.Kind) + " on " + _shell.BodyNameOf(m.Body) + " · " + m.MarkedUtc.ToLocalTime().ToString("d MMM HH:mm");
+			StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { remove } };
+			// v1.5.4: add it to the feature being edited.
+			if (TerrainFeatures.ActiveId is { } fid && TerrainFeatures.Find(fid) is { } active && string.Equals(active.Body, m.Body, StringComparison.OrdinalIgnoreCase) && !active.Marks.Contains(id))
+			{
+				Button join = new Button { Content = "+ " + (active.Code.Length > 0 ? active.Code : "Feature"), FontSize = 11, Padding = new Thickness(6, 2) };
+				ToolTip.SetTip(join, "Add this mark to the end of " + active.Label(true, true));
+				join.Click += (object? _, RoutedEventArgs _) => { TerrainFeatures.Append(fid, id); _redraw(); };
+				row.Children.Add(join);
+			}
+			row.Children.Add(new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+			_marks.Children.Add(row);
 		}
 	}
 
