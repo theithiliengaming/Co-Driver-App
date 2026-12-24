@@ -135,11 +135,11 @@ public sealed class DashSession : IDisposable
 					if (sitting) _left = Engine.Now.Parked(); else _rover.Stop();
 				}
 			}
-			else if (f.Readings != null) { _lastFrame = now; Engine.Read(f.Readings, since); _left = Engine.Now.Parked(); }
+			else if (f.Readings != null) { _lastFrame = now; Engine.Read(f.Readings with { Backing = ReadPedals().Back > .15 }, since); _left = Engine.Now.Parked(); }
 			if (sitting && !f.Hold)
 			{
 				Engine.Message = null;
-				Status += f.Speed != null ? " Speed comes from Uplink's position reading." : Settings.Pedals ? " Speed is estimated from the drive keys." : " Speed from the drive keys is switched off.";
+				Status += f.Speed != null ? " Speed comes from Uplink's position reading." : Settings.Pedals ? " Speed is estimated from the drive controls." : " The drive controls are switched off, so there's no speed.";
 			}
 			if (parked)
 			{
@@ -161,15 +161,18 @@ public sealed class DashSession : IDisposable
 
 	private DashReadings? _left;
 	private readonly RoverDrive _rover = new();
-	private readonly PedalReader _pedals = new();
+	/// <summary>The drive controls; the settings page uses it to pick them.</summary>
+	public PedalReader Pedals { get; } = new();
+	private Pedals ReadPedals() => Settings.Pedals ? Pedals.Read((Settings.ForwardKey, Settings.BackKey), (Settings.ForwardStick, Settings.BackStick)) : default;
 
 	/// <summary>A rover: the game says you're driving and nothing else. The speed comes from Uplink's position reading when it has one, else from the pedals.</summary>
 	private DashReadings Rover(DashFeed f, double dt)
 	{
 		bool real = f.Speed != null, est = !real && Settings.Pedals;
-		if (est) _rover.Step(_pedals.Read(Settings.ForwardKey, Settings.BackKey), Settings.RoverTop, dt); else _rover.Stop();
+		Pedals feet = ReadPedals();
+		if (est) _rover.Step(feet, Settings.RoverTop, dt); else _rover.Stop();
 		string ship = SeatName.Vehicle(f.SeatName);
-		return new DashReadings { Seated = true, Ground = true, Bare = true, Estimated = est, Power = true, Engines = true, Ship = ship.Length > 0 ? ship : "rover", Speed = f.Speed ?? _rover.Speed, G = 1, Hull = 1, Hydrogen = 1, Boost = 1 };
+		return new DashReadings { Seated = true, Ground = true, Bare = true, Estimated = est, Backing = feet.Back > .15 || _rover.Reversing, Power = true, Engines = true, Ship = ship.Length > 0 ? ship : "rover", Speed = f.Speed ?? _rover.Speed, G = 1, Hull = 1, Hydrogen = 1, Boost = 1 };
 	}
 
 	/// <summary>What's arriving from the game, line by line; null when the host can't say.</summary>
@@ -206,7 +209,7 @@ public sealed class DashSession : IDisposable
 			else _soundProblem = "The engine sound could not be made: " + (done.Exception?.InnerException?.Message ?? "unknown") + ".";
 		}
 		if (_sound == null) return;
-		_sound.Set(Engine.Sim.Rpm, Engine.Sim.Load, Settings.Sound && !Hidden ? Settings.Volume : 0, Settings.Turbo, Settings.Outside);
+		_sound.Set(Engine.Sim.Rpm, Engine.Sim.Load, Settings.Sound && !Hidden ? Settings.Volume : 0, Settings.Turbo, Settings.Outside, Engine.Sim.Cranking, Engine.Sim.Rough);
 		// Windows can refuse for a moment (a headset waking up, another app holding the output): keep trying.
 		if (Settings.Sound && !_out.Playing && (_out.Problem == null || Stopwatch.GetElapsedTime(_soundTried).TotalSeconds > 3)) { _soundTried = Stopwatch.GetTimestamp(); _out.Start(_sound); }
 		else if (!Settings.Sound && _sound.Silent) _out.Stop();
@@ -229,6 +232,7 @@ public sealed class DashSession : IDisposable
 	public string SoundStatus => _soundProblem ?? _out.Problem ?? (!Settings.Sound ? "Sound is off." : Settings.Volume < .02 ? "The volume is at zero." : _out.Level > .01 ? "Playing. If you hear nothing, check the app's volume in the Windows mixer and which speakers are chosen." : "Ready, but the engine isn't running. " + Status);
 
 	public void ToggleSound() { Settings.Sound = !Settings.Sound; if (!Settings.Sound) _out.Stop(); Apply(); }
+	public void ColdStartTest() { _out.Stop(); Engine.ColdStartTest(); Apply(); }
 	public void SoundTest() { _out.Stop(); Engine.SoundTest(); Apply(); }
 	public void Jump(int part) { Demo = true; _demo.Jump(part); Apply(); }
 
