@@ -127,8 +127,21 @@ public sealed class NewsAdmin
 {
 	public NewsSettings Settings { get; set; } = new();
 	public List<NewsPost> Posts { get; set; } = new();
-	/// <summary>Whether the server has a news Discord webhook (Core__DiscordNewsWebhookUrl).</summary>
+	/// <summary>Whether the server has a news Discord webhook (linked in the app, or Core__DiscordNewsWebhookUrl).</summary>
 	public bool DiscordReady { get; set; }
+	/// <summary>Where it comes from: "app" (linked in Race Control ▸ News), "server" (Core__DiscordNewsWebhookUrl), or "".</summary>
+	public string DiscordFrom { get; set; } = "";
+	/// <summary>The webhook's number (not its secret part), to tell which one is linked.</summary>
+	public string DiscordHook { get; set; } = "";
+}
+
+/// <summary>Discord webhook links (v1.5.4): what a channel's webhook link looks like.</summary>
+public static class DiscordWebhooks
+{
+	private static readonly System.Text.RegularExpressions.Regex Shape = new(@"^https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/(\d{5,25})/[A-Za-z0-9_\-]{20,100}/?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+	/// <summary>The webhook's number when <paramref name="url"/> is a Discord webhook link, otherwise null.</summary>
+	public static string? IdOf(string? url) => url == null ? null : Shape.Match(url.Trim()) is { Success: true } m ? m.Groups[1].Value : null;
 }
 
 public sealed class NewsField

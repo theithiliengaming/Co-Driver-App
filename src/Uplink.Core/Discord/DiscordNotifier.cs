@@ -24,7 +24,6 @@ public sealed class DiscordNotifier : BackgroundService
 	private readonly HashSet<string> _posted = new(StringComparer.Ordinal);
 
 	public bool Enabled => !string.IsNullOrWhiteSpace(_options.DiscordWebhookUrl);
-	private bool NewsOn => !string.IsNullOrWhiteSpace(_options.DiscordNewsWebhookUrl);
 	private readonly CoreHub _hub;
 
 	/// <summary>The two things the notifier needs from the map library, kept small for testing.</summary>
@@ -41,14 +40,14 @@ public sealed class DiscordNotifier : BackgroundService
 		if (!string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl))
 			hub.IndustryRunReady += (ev, team, run, shot) => _queue.Writer.TryWrite(IndustryLog(ev, team, run, shot));
 		// News (v1.5.3): posts for everyone are copied to the news channel, and edited or deleted there with them.
+		// v1.5.4: the channel can also be linked from the app (Race Control ▸ News), so these always listen; the hub only
+		// raises them when a webhook is set.
 		_hub = hub;
-		if (NewsOn)
-		{
-			hub.NewsDiscordReady = true;
-			hub.NewsWentOut += p => _queue.Writer.TryWrite(new NewsOut(p, null, false));
-			hub.NewsEdited += (p, message) => _queue.Writer.TryWrite(new NewsOut(p, message, false));
-			hub.NewsRemoved += message => _queue.Writer.TryWrite(new NewsOut(null, message, true));
-		}
+		hub.NewsEnvWebhook = (_options.DiscordNewsWebhookUrl ?? "").Trim();
+		hub.NewsWentOut += p => _queue.Writer.TryWrite(new NewsOut(p, null, false));
+		hub.NewsEdited += (p, message) => _queue.Writer.TryWrite(new NewsOut(p, message, false));
+		hub.NewsRemoved += message => _queue.Writer.TryWrite(new NewsOut(null, message, true));
+		hub.NewsDiscordLinked += who => _queue.Writer.TryWrite(new NewsHello(who));
 		if (!Enabled) return;
 		hub.RaceFinished += r => { if (r.EventId != null && r.Public) _queue.Writer.TryWrite(r); };
 		hub.EventStarted += e => _queue.Writer.TryWrite(Started(e));
@@ -56,7 +55,8 @@ public sealed class DiscordNotifier : BackgroundService
 
 	protected override async Task ExecuteAsync(CancellationToken token)
 	{
-		if (!Enabled && !NewsOn && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl) && string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl)) { _log.LogInformation("Discord posts are off (Core:DiscordWebhookUrl is empty)"); return; }
+		// The news channel can be linked from the app at any time, so the queue always runs.
+		if (!Enabled && string.IsNullOrWhiteSpace(_options.DiscordSupportWebhookUrl) && string.IsNullOrWhiteSpace(_options.DiscordIndustryWebhookUrl)) _log.LogInformation("Discord race posts are off (Core:DiscordWebhookUrl is empty)");
 		await foreach (var item in _queue.Reader.ReadAllAsync(token))
 		{
 			try
@@ -69,6 +69,7 @@ public sealed class DiscordNotifier : BackgroundService
 				else if (item is SupportPost support) await Post(SupportMessage(support.Ticket), token, _options.DiscordSupportWebhookUrl);
 				else if (item is IndustryPost industry) await PostIndustry(industry, token);
 				else if (item is NewsOut news) await PostNews(news, token);
+				else if (item is NewsHello hello) await PostHello(hello, token);
 				else await Post(item, token);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
@@ -84,9 +85,26 @@ public sealed class DiscordNotifier : BackgroundService
 	/// <summary>A news post to copy (Message null), edit (Message set) or delete (Delete).</summary>
 	private sealed record NewsOut(NewsPost? Post, string? Message, bool Delete);
 
+	/// <summary>The owner linked the news channel in the app.</summary>
+	private sealed record NewsHello(string Who);
+
+	private async Task PostHello(NewsHello item, CancellationToken token)
+	{
+		string hook = _hub.NewsWebhook.TrimEnd('/');
+		if (hook.Length == 0) return;
+		var payload = new
+		{
+			embeds = new[] { new { title = "Interstellar Uplink news is linked", description = "News posts for every racer will be copied to this channel.", color = Cyan, footer = Footer } },
+			allowed_mentions = new { parse = Array.Empty<string>() }
+		};
+		using var response = await _http.PostAsJsonAsync(hook, payload, token);
+		if (!response.IsSuccessStatusCode) _log.LogWarning("Discord answered {Status} to the news channel hello - check the webhook link", (int)response.StatusCode);
+	}
+
 	private async Task PostNews(NewsOut item, CancellationToken token)
 	{
-		string hook = _options.DiscordNewsWebhookUrl.TrimEnd('/');
+		string hook = _hub.NewsWebhook.TrimEnd('/');
+		if (hook.Length == 0) return;
 		if (item.Delete)
 		{
 			using var gone = await _http.DeleteAsync($"{hook}/messages/{item.Message}", token);

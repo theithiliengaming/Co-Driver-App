@@ -741,8 +741,11 @@ public sealed partial class RoutesView
 		Control insert = InsertChoice(layer);
 		if (insert is ComboBox ic) { ic.MinWidth = 0.0; ic.Width = 210.0; ic.FontSize = 11.0; }
 		Button addPlaces = SmallTool("Add Places", (object? _, RoutedEventArgs _) => OpenFromPlaces(layer));
+		// v1.5.4: points from a spreadsheet (e.g. Starmap.space), for this route's moon or planet, added at the end.
+		Button addSheet = SmallTool("Add from CSV", (object? _, RoutedEventArgs _) => _ = AddFromSheetAsync(layer));
+		ToolTip.SetTip(addSheet, "Add points from a spreadsheet (CSV, e.g. a Starmap.space location sheet): the rows on this route's moon or planet go at the end");
 		ToolTip.SetTip(addPlaces, "Add saved places, a places file or another route's points to this route");
-		_editorHead.Children.Add(SplitRow(sort, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { insert, addPlaces } }));
+		_editorHead.Children.Add(SplitRow(sort, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Children = { insert, addPlaces, addSheet } }));
 
 		_saveState = new TextBlock { FontSize = 11.0, VerticalAlignment = VerticalAlignment.Center };
 		SetSaveState(layer);

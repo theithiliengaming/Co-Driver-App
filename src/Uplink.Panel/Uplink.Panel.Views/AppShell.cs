@@ -1219,7 +1219,14 @@ public sealed class AppShell : UserControl
 	private Control ActivityPage()
 	{
 		PageTabs strip = new PageTabs();
-		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell });
+		// v1.5.4: Recorded Runs as wide as the Tracks panels (980 plus its 16 px sides), left-aligned - not full width.
+		strip.Add("runs", "Runs", () =>
+		{
+			// A star column capped at 1012 beside a near-zero one: full width up to the cap, then left-aligned (never centred).
+			Grid g = new Grid { ColumnDefinitions = { new ColumnDefinition(1.0, GridUnitType.Star) { MaxWidth = 1012.0 }, new ColumnDefinition(0.0001, GridUnitType.Star) } };
+			g.Children.Add(new RunsView { DataContext = _shell });
+			return g;
+		});
 		strip.Add("savedruns", "Saved Runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
 		strip.Add("replays", "Replays", () => new LobbyView { DataContext = _shell.Lobby }, () => _shell.ViewVisible);
 		_tabs["activity"] = strip;

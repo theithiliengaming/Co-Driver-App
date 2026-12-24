@@ -1719,5 +1719,49 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		&& Uplink.Panel.PanelPlaces.Effective("overlay", EventPanels.AppOnly) == null, "In the App Only moves a game panel into the app; Not Allowed switches it off; game-only panels can't move");
 }
 
+// Routes as spreadsheets (v1.5.4): a Starmap.space sheet in, a route out and back in.
+{
+	string starmap = "item_id,System,Planet,PoiName,Type,XCoord,YCoord,ZCoord,Latitude,Longitude,Height,Comment\r\n"
+		+ "1,Stanton,Daymar,\"Shubin Mining Facility SCD-1\",Outpost,-188.123,201.5,95.25,18.2,133.4,312,\"pads, terminals\"\r\n"
+		+ "2,Stanton,Daymar,Wreck Site,Wreck,12.5,-280.75,5.0,,,,\r\n"
+		+ "3,Stanton,Yela,Benny Henge,Landmark,100,200,-50,,,,\r\n"
+		+ "4,Stanton,Daymar,Broken row,Cave,abc,1,2,,,,\r\n";
+	var sm = RouteCsv.Read(starmap, out string? smProblem, out var smNotes);
+	Check(sm != null && smProblem == null && sm.Count == 3 && smNotes.Count == 1, "a Starmap location sheet reads: 3 points, the broken row skipped and said");
+	Check(sm![0].Name == "Shubin Mining Facility SCD-1" && sm[0].X == -188.123 && sm[0].Z == 95.25 && sm[0].Body == "Daymar" && sm[0].Note.StartsWith("Outpost") && sm[0].Note.Contains("pads, terminals"),
+		"Starmap's PoiName, XCoord/YCoord/ZCoord (km), Planet, Type and Comment are taken");
+	Check(sm.Select(p => p.Body).Distinct().Count() == 2, "points keep their moon or planet, so they can go to a route each");
+	var semi = RouteCsv.Read("Name;X (m);Y (m);Z (m)\n\"A\";1500,5;-2000;250", out _, out _);
+	Check(semi != null && semi[0].X == 1.5005 && semi[0].Y == -2.0 && semi[0].Z == 0.25, "semicolon files with decimal commas, and metre columns, are read in km");
+	Check(RouteCsv.Read("Name,Latitude,Longitude\nA,1,2", out string? llProblem, out _) == null && llProblem!.Contains("XCoord"), "latitude and longitude alone are refused with a clear reason");
+	var csvLayer = new RouteLayer { Name = "Sheet", Container = "OOC_Stanton_2b_Daymar" };
+	csvLayer.Points.Add(new RoutePoint { Id = "a", Name = "Start, north gate", X = 1.2346, Y = -2, Z = 3, Icon = "checkpoint", Colour = "#FF7700", Note = "say \"go\"" });
+	csvLayer.Points.Add(new RoutePoint { Id = "b", Name = "Rocks", X = 4, Y = 5, Z = 6, Icon = "rocks", AttachedTo = "a", Shown = false });
+	string written = RouteCsv.Write(csvLayer, "Daymar");
+	var csvBack = RouteCsv.Read(written, out string? backProblem, out _);
+	Check(backProblem == null && csvBack!.Count == 2 && csvBack[0].Name == "Start, north gate" && csvBack[0].X == 1.235 && csvBack[0].Icon == "checkpoint" && csvBack[0].Colour == "#FF7700" && csvBack[0].Note == "say \"go\"" && csvBack[1].Shown == false && csvBack[1].Body == "Daymar",
+		"a route written as a spreadsheet reads back: names with commas, quotes, icons, colours, hidden points");
+
+	// A rally sheet with a Kind column of short codes (st / cp / fi) and a System column.
+	string rally = "name,kind,system,body,x,y,z\r\n" +
+		"Starting Line,st,Stanton,Daymar,126.12153275976353,-149.40961301813,221.31391099949371\r\n" +
+		"Shortest 1,,Stanton,Daymar,127.9825,-148.892,220.4925\r\n" +
+		"\"CP #2 (The Betty, Reclaimer)\",cp,Stanton,Daymar,228.66974404605637,-187.1640168176299,0.1701957725984323\r\n" +
+		"Finish Line (Kudre ore),fi,Stanton,Daymar,146.8632783857248,-177.38848239901876,-185.16142625819805\r\n";
+	var rallyRows = RouteCsv.Read(rally, out string? rallyProblem, out _);
+	Check(rallyProblem == null && rallyRows!.Count == 4 && rallyRows[0].Icon == "start" && rallyRows[1].Icon == null && rallyRows[2].Icon == "checkpoint" && rallyRows[2].Name == "CP #2 (The Betty, Reclaimer)" && rallyRows[3].Icon == "finish" && rallyRows[3].Body == "Daymar" && Math.Abs(rallyRows[0].X - 126.1215) < 0.001,
+		"a rally sheet's Kind codes (st / cp / fi) become Start, Checkpoint and Finish markers");
+	if (Environment.GetEnvironmentVariable("UPLINK_CSV_FILE") is { Length: > 0 } csvFile)
+	{
+		var fileRows = RouteCsv.Read(File.ReadAllText(csvFile), out string? fileProblem, out var fileNotes);
+		Console.WriteLine($"file: {fileRows?.Count ?? 0} rows, problem={fileProblem ?? "none"}, notes={string.Join("; ", fileNotes)}, bodies={string.Join("/", (fileRows ?? new()).Select(r => r.Body).Distinct())}, icons={string.Join(" ", (fileRows ?? new()).Where(r => r.Icon != null).Select(r => r.Icon + ":" + r.Name))}");
+		if (fileRows != null)
+		{
+			double far = fileRows.Max(r => Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z)), near = fileRows.Min(r => Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z));
+			Console.WriteLine($"file: distance from the moon's centre {near:0.0}-{far:0.0} km");
+		}
+	}
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

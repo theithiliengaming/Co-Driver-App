@@ -19,6 +19,73 @@ public sealed class RoutesViewModel
 
 	private readonly Action<string> _report;
 
+	/// <summary>The game's container for a moon or planet as a file names it ("Daymar", "Stanton2b", "OOC_Stanton_2b_Daymar"); null if unknown. Set by the shell.</summary>
+	public Func<string, string?> ContainerFor { get; set; } = _ => null;
+
+	/// <summary>
+	/// Routes from a spreadsheet (v1.5.4): a new route per moon or planet in the file (named after the file), or - with
+	/// <paramref name="into"/> - the rows for that route's moon or planet added to its end. Rows with no moon or planet column
+	/// go to the route being added to, or to where you are in the game now.
+	/// </summary>
+	public (List<RouteLayer> Made, string Message) ImportCsv(string text, string fileName, RouteLayer? into)
+	{
+		List<CsvPoint>? rows = RouteCsv.Read(text, out string? problem, out List<string> notes);
+		if (rows == null) return (new(), fileName + " was not imported: " + problem);
+		string here = _latest()?.ContainerClassification ?? "";
+		string ContainerOf(CsvPoint p) => p.Body.Length == 0 ? (into?.Container ?? here) : ContainerFor(p.Body) ?? "?" + p.Body;
+		var groups = rows.GroupBy(ContainerOf).ToList();
+		var unknown = groups.Where(g => g.Key.StartsWith('?')).Select(g => g.Key[1..]).ToList();
+		var made = new List<RouteLayer>();
+		int added = 0, over = 0;
+		void Fill(RouteLayer layer, IEnumerable<CsvPoint> points)
+		{
+			foreach (CsvPoint p in points)
+			{
+				if (layer.Points.Count >= RouteLayer.MaxPoints) { over++; continue; }
+				layer.Points.Add(new RoutePoint
+				{
+					Id = layer.NewPointId(),
+					Name = p.Name.Length > 60 ? p.Name[..60] : p.Name,
+					Note = p.Note,
+					Icon = p.Icon ?? RouteIcons.Default,
+					Colour = p.Colour ?? RouteColours.Default,
+					Shown = p.Shown,
+					X = p.X,
+					Y = p.Y,
+					Z = p.Z,
+					MarkedUtc = DateTime.UtcNow
+				});
+				added++;
+			}
+		}
+		string baseName = System.IO.Path.GetFileNameWithoutExtension(fileName);
+		if (into != null)
+		{
+			string want = into.Container;
+			var mine = groups.Where(g => want.Length == 0 || string.Equals(g.Key, want, StringComparison.Ordinal)).SelectMany(g => g).ToList();
+			int others = rows.Count - mine.Count;
+			Fill(into, mine);
+			Save(into);
+			string msg = $"{added} point{(added == 1 ? "" : "s")} added to '{into.Name}' from {fileName}";
+			if (others > 0) msg += $"; {others} on other moons or planets left out (import the file from the Route List to make routes for them)";
+			if (over > 0) msg += $"; {over} more than a route can hold ({RouteLayer.MaxPoints}) left out";
+			return (made, msg + (notes.Count > 0 ? "; " + string.Join("; ", notes) : ""));
+		}
+		foreach (var g in groups.Where(g => !g.Key.StartsWith('?')))
+		{
+			string body = NavMapNotes.BodyName(g.Key);
+			string name = groups.Count(x => !x.Key.StartsWith('?')) > 1 && body.Length > 0 ? $"{baseName} · {body}" : baseName;
+			RouteLayer layer = Store.Create(name, null, body, g.Key, save: false);
+			Fill(layer, g);
+			made.Add(layer);
+		}
+		string text2 = made.Count == 0 ? $"{fileName} was not imported" : $"{fileName}: {added} point{(added == 1 ? "" : "s")} in {made.Count} new route{(made.Count == 1 ? "" : "s")} ({string.Join(", ", made.Select(m => m.Name))}) - press Save to keep {(made.Count == 1 ? "it" : "them")}";
+		if (unknown.Count > 0) text2 += $"; rows on {string.Join(", ", unknown.Distinct())} skipped - Uplink doesn't know that moon or planet";
+		if (over > 0) text2 += $"; {over} more than a route can hold ({RouteLayer.MaxPoints}) left out - filter the sheet first";
+		if (notes.Count > 0) text2 += "; " + string.Join("; ", notes);
+		return (made, text2);
+	}
+
 	public RoutesViewModel(RouteStore store, Func<MapDefinition?> track, Func<PositionSample?> latest, Action<string> report)
 	{
 		Store = store;

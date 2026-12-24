@@ -489,16 +489,26 @@ public sealed partial class RoutesView : UserControl
 			{
 				Title = "Import a route",
 				AllowMultiple = false,
-				FileTypeFilter = new FilePickerFileType[1]
+				FileTypeFilter = new FilePickerFileType[]
 				{
-					new FilePickerFileType("Co-Driver route")
-					{
-						Patterns = new string[2] { "*.route.json", "*.json" }
-					}
+					new FilePickerFileType("Routes and spreadsheets") { Patterns = new[] { "*.route.json", "*.json", "*.csv", "*.tsv", "*.txt" } },
+					new FilePickerFileType("Uplink route") { Patterns = new[] { "*.route.json", "*.json" } },
+					new FilePickerFileType("Spreadsheet (CSV, e.g. from Starmap.space)") { Patterns = new[] { "*.csv", "*.tsv", "*.txt" } }
 				}
 			});
 			if (files.Count == 0)
 			{
+				return;
+			}
+			// v1.5.4: a spreadsheet makes a new route per moon or planet in it.
+			if (IsSheet(files[0].Name))
+			{
+				string? sheet = await ReadSheetAsync(files[0]);
+				if (sheet == null) return;
+				var (made, message) = _vm.ImportCsv(sheet, files[0].Name, null);
+				if (made.Count > 0) _selected = made[0].Id;
+				Say(message);
+				Redraw();
 				return;
 			}
 			// Linked where it is: saves go back to that file, and My Routes remembers it.
@@ -577,26 +587,69 @@ public sealed partial class RoutesView : UserControl
 		}
 	}
 
+	private static bool IsSheet(string name) => name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".tsv", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>A spreadsheet's text (at most 5 MB), or null with a message said.</summary>
+	private async Task<string?> ReadSheetAsync(IStorageFile file)
+	{
+		await using Stream stream = await file.OpenReadAsync();
+		if (stream.CanSeek && stream.Length > 5_000_000) { Say(file.Name + " is too big (5 MB at most) - filter the sheet to the places you want first"); return null; }
+		using StreamReader reader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
+		return await reader.ReadToEndAsync();
+	}
+
+	/// <summary>Adds a spreadsheet's points for this route's moon or planet to the end of the route (Add from CSV).</summary>
+	private async Task AddFromSheetAsync(RouteLayer layer)
+	{
+		try
+		{
+			IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+			{
+				Title = "Add points from a spreadsheet",
+				AllowMultiple = false,
+				FileTypeFilter = new[] { new FilePickerFileType("Spreadsheet (CSV, e.g. from Starmap.space)") { Patterns = new[] { "*.csv", "*.tsv", "*.txt" } } }
+			});
+			if (files.Count == 0 || await ReadSheetAsync(files[0]) is not { } sheet) return;
+			var (_, message) = _vm.ImportCsv(sheet, files[0].Name, layer);
+			Say(message);
+			Redraw();
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say("could not read it: " + ex.Message); }
+	}
+
 	private async Task ExportAsync(RouteLayer layer)
 	{
 		try
 		{
+			// Export as (v1.5.4): an Uplink route file, or a spreadsheet (Starmap-style columns) for Excel or Google Sheets.
 			IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
 			{
 				Title = "Export a route",
 				SuggestedFileName = RouteFile.FileNameFor(layer),
-				DefaultExtension = ".json"
+				DefaultExtension = ".json",
+				FileTypeChoices = new[]
+				{
+					new FilePickerFileType("Uplink route (.route.json)") { Patterns = new[] { "*.route.json" } },
+					new FilePickerFileType("Spreadsheet (.csv)") { Patterns = new[] { "*.csv" } }
+				}
 			});
 			if (file == null)
 			{
 				return;
 			}
+			bool sheet = file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
 			await using (Stream stream = await file.OpenWriteAsync())
 			{
 				stream.SetLength(0L);
-				await stream.WriteAsync(RouteFile.Write(layer));
+				if (sheet)
+				{
+					byte[] text = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetPreamble()
+						.Concat(System.Text.Encoding.UTF8.GetBytes(RouteCsv.Write(layer, NavMapNotes.BodyName(layer.Container)))).ToArray();
+					await stream.WriteAsync(text);
+				}
+				else await stream.WriteAsync(RouteFile.Write(layer));
 			}
-			Say("'" + layer.Name + "' exported as " + file.Name);
+			Say("'" + layer.Name + "' exported as " + file.Name + (sheet ? " (a spreadsheet: one row per point, positions in km)" : ""));
 		}
 		catch (Exception ex)
 		{
