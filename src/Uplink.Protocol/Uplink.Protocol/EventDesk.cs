@@ -314,6 +314,8 @@ public sealed class EventRequest
 	public const string NewsRemove = "newsremove";
 	/// <summary>Owner: News ▸ Settings (<see cref="NewsSettings"/>).</summary>
 	public const string NewsSetup = "newssettings";
+	/// <summary>Owner (v1.5.4): link the news Discord channel (<see cref="NewsWebhook"/>), or unlink it when that is empty.</summary>
+	public const string NewsDiscord = "newsdiscord";
 	public const string MakeCoordinatorKey = "coordkey";
 	public const string RemoveCoordinator = "uncoord";
 	/// <summary>Pause the event: <see cref="Mode"/> "hold" (no more starts) or "freeze" (also stops the clocks: red flag).</summary>
@@ -507,6 +509,8 @@ public sealed class EventRequest
 	public string? NewsId { get; set; }
 	/// <summary>NewsSetup: the new settings.</summary>
 	public Uplink.Protocol.NewsSettings? NewsSettings { get; set; }
+	/// <summary>NewsDiscord: the channel's webhook link. Sent once, kept only on the server, never sent back to any app.</summary>
+	public string? NewsWebhook { get; set; }
 	/// <summary>Save: post in News by itself when this event's registration opens (if News ▸ Settings allows).</summary>
 	public bool? AnnounceNews { get; set; }
 

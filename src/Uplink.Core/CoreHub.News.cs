@@ -17,8 +17,17 @@ public sealed partial class CoreHub
 	/// <summary>A post was taken down: its Discord message id.</summary>
 	public event Action<string>? NewsRemoved;
 
-	/// <summary>Set by the Discord notifier: whether the server has the news webhook (Core__DiscordNewsWebhookUrl).</summary>
-	public bool NewsDiscordReady { get; set; }
+	/// <summary>Set by the Discord notifier: the server's own news webhook (Core__DiscordNewsWebhookUrl), "" when none.</summary>
+	public string NewsEnvWebhook { get; set; } = "";
+
+	/// <summary>The news channel webhook in use: the one linked in the app, else the server's own.</summary>
+	public string NewsWebhook => _news.DiscordWebhook is { Length: > 0 } linked ? linked : NewsEnvWebhook ?? "";
+
+	/// <summary>Whether news can be copied to Discord.</summary>
+	public bool NewsDiscordReady => NewsWebhook.Length > 0;
+
+	/// <summary>The owner linked the news channel: say hello there, so they can see it worked.</summary>
+	public event Action<string>? NewsDiscordLinked;
 
 	/// <summary>The Discord notifier made the copy of a post: remember its message, to edit or delete it later.</summary>
 	public void NewsDiscordPosted(string postId, string messageId) => _news.SetDiscordMessage(postId, messageId);
@@ -57,6 +66,24 @@ public sealed partial class CoreHub
 				if (!removed) return Fail("no such post");
 				if (message != null) NewsRemoved?.Invoke(message);
 				return new EventReply { Ok = true, Detail = "Taken down - it leaves racers' Home ▸ News within a few minutes" + (message != null ? ", and the Discord copy is deleted." : ".") };
+			}
+			case EventRequest.NewsDiscord:
+			{
+				if (!racer.Owner) return Fail("only the owner links the news channel");
+				string url = (r.NewsWebhook ?? "").Trim();
+				if (url.Length == 0)
+				{
+					_news.SetDiscordWebhook("");
+					_deskSent.Remove(racer.Uuid);
+					_log.LogInformation("{Owner} unlinked the news Discord channel", racer.DisplayName);
+					return new EventReply { Ok = true, Detail = NewsEnvWebhook.Length > 0 ? "Unlinked - news goes to the server's own news channel (Core__DiscordNewsWebhookUrl)." : "Unlinked - news isn't copied to Discord now." };
+				}
+				if (DiscordWebhooks.IdOf(url) is not { } id) return Fail("that isn't a Discord webhook link - in Discord: the channel's settings ▸ Integrations ▸ Webhooks ▸ Copy Webhook URL");
+				_news.SetDiscordWebhook(url);
+				_deskSent.Remove(racer.Uuid);
+				_log.LogInformation("{Owner} linked the news Discord channel (webhook {Id})", racer.DisplayName, id);
+				NewsDiscordLinked?.Invoke(racer.DisplayName);
+				return new EventReply { Ok = true, Detail = "Linked - a short hello is posting in that channel now. Posts for everyone are copied there from now on." };
 			}
 			case EventRequest.NewsSetup:
 			{
@@ -114,6 +141,11 @@ public sealed partial class CoreHub
 		foreach (var ev in _events.List(includeUnpublished: true))
 			if (IsDeskEvent(ev) && (MineIn(ev, racer.Uuid) != null || DeskRole(ev, racer) != null)) events.Add(ev.Id);
 		state.News = _news.For(racer.Coordinator || racer.Owner, events, Now);
-		if (racer.Owner) state.NewsAdmin = new NewsAdmin { Settings = _news.Settings, Posts = _news.All(), DiscordReady = NewsDiscordReady };
+		if (racer.Owner) state.NewsAdmin = new NewsAdmin
+		{
+			Settings = _news.Settings, Posts = _news.All(), DiscordReady = NewsDiscordReady,
+			DiscordFrom = _news.DiscordWebhook.Length > 0 ? "app" : NewsEnvWebhook.Length > 0 ? "server" : "",
+			DiscordHook = DiscordWebhooks.IdOf(NewsWebhook) ?? ""
+		};
 	}
 }

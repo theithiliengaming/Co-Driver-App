@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -81,5 +83,49 @@ public static class Ui
 		control.VerticalContentAlignment = VerticalAlignment.Center;
 		control.CornerRadius = new CornerRadius(Radius);
 		return control;
+	}
+
+	/// <summary>The page column width (v1.5.4): what one column of panels gets on a wide window.</summary>
+	public const double ColumnWidth = 620.0;
+
+	/// <summary>
+	/// Panels in one or two left-aligned columns (v1.5.4). Under <paramref name="top"/>, which spans both, come the left and right
+	/// stacks side by side on a wide window (two columns of at most <see cref="ColumnWidth"/>), or one under the other, left-aligned,
+	/// when it is narrow. Nothing is centred on a full-screen window.
+	/// </summary>
+	public static Control Columns(IEnumerable<Control> top, IEnumerable<Control> left, IEnumerable<Control> right, double wideAt = 1100.0)
+	{
+		StackPanel head = new StackPanel { Spacing = S12 };
+		foreach (Control c in top) head.Children.Add(c);
+		StackPanel one = new StackPanel { Spacing = S12, VerticalAlignment = VerticalAlignment.Top };
+		foreach (Control c in left) one.Children.Add(c);
+		StackPanel two = new StackPanel { Spacing = S12, VerticalAlignment = VerticalAlignment.Top };
+		foreach (Control c in right) two.Children.Add(c);
+		Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"), HorizontalAlignment = HorizontalAlignment.Left };
+		Grid.SetColumnSpan(head, 3);
+		grid.Children.Add(head);
+		grid.Children.Add(one);
+		grid.Children.Add(two);
+		Border host = new Border { HorizontalAlignment = HorizontalAlignment.Stretch, Child = grid };
+		bool hasHead = head.Children.Count > 0, hasTwo = two.Children.Count > 0;
+		head.IsVisible = hasHead;
+		void Lay(double width)
+		{
+			if (width <= 0.0) return;
+			bool wide = hasTwo && width >= wideAt;
+			double col = wide ? Math.Min(ColumnWidth, (width - S16) / 2.0) : Math.Min(760.0, width);
+			one.Width = col;
+			two.Width = col;
+			head.Width = wide ? col * 2.0 + S16 : col;
+			grid.ColumnDefinitions[1].Width = new GridLength(wide ? S16 : 0.0);
+			Grid.SetRow(one, 1);
+			Grid.SetColumn(two, wide ? 2 : 0);
+			Grid.SetRow(two, wide ? 1 : 2);
+			one.Margin = new Thickness(0.0, hasHead ? S12 : 0.0, 0.0, 0.0);
+			two.Margin = new Thickness(0.0, wide ? (hasHead ? S12 : 0.0) : S12, 0.0, 0.0);
+		}
+		host.SizeChanged += (object? _, SizeChangedEventArgs e) => Lay(e.NewSize.Width);
+		Lay(1280.0);
+		return host;
 	}
 }

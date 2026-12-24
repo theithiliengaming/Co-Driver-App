@@ -25,13 +25,10 @@ public static class TeamsPartyPage
 
 	public static Control Build(ShellViewModel shell, IEventDeskSource desk)
 	{
-		StackPanel body = new StackPanel { Spacing = 12.0 };
-		body.Children.Add(RacerId(shell, desk));
+		// v1.5.4: two columns - [Party] [Team] - under the racer ID; the status panels go under the party.
 		Border party = RouteBarLook.Panel();
 		party.Child = new PartyPanel(new ShellPartySource(shell));
-		body.Children.Add(party);
-		body.Children.Add(new TeamsCard(desk));
-		body.Children.Add(StatusPanels(shell));
+		Control body = Ui.Columns(new[] { RacerId(shell, desk) }, new Control[] { party, StatusPanels(shell) }, new Control[] { new TeamsCard(desk) }, wideAt: 1000.0);
 		return AppShell.Page("Teams & Party", "Your racer ID, your party and your teams. Set them up here; they work from the Race page in any mode.", body);
 	}
 

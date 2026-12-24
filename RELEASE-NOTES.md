@@ -15,6 +15,16 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Columns** are found by their heading, in any order: the name (Name or PoiName), the position (X / Y / Z or XCoord / YCoord / ZCoord, in km - a "(m)" heading means metres), the moon or planet (Planet, Body or Container - "Daymar", "Stanton2b" or "OOC_Stanton_2b_Daymar"), and optionally Icon or Kind (an icon name, or the short codes st / cp / fi for Start, Checkpoint and Finish), Color, Note or Comment, Type (kept in the note) and Shown. Rows without a position are skipped and counted. Latitude and longitude alone aren't enough - keep Starmap's XCoord, YCoord and ZCoord columns.
 - **Export as:** **Export** and **Export Points** ask which kind of file: an Uplink route (.route.json) or a **spreadsheet (.csv)** - one row per point in route order, with Starmap-style headings, so it opens in Excel or Google Sheets and imports back the same.
 
+### Layout on a full-screen window
+- **Race ▸ Navigate, Practice and Lobby** lay their panels out in **two left-aligned columns** on a wide window (one column, still left-aligned, when it's narrow) instead of one centred strip.
+- **Teams & Party** has two columns too: **Party** (with the status panels under it) and **Team**, under your Racer ID.
+- **Activity ▸ Runs** (Recorded Runs) is as wide as the Tracks panels instead of the full window.
+
+### News ▸ Discord Channel
+- **Link the news channel from the app:** Race Control ▸ News ▸ **Discord Channel** - paste the channel's webhook link (Discord: channel settings ▸ Integrations ▸ Webhooks ▸ Copy Webhook URL) and press Link. A short hello posts in the channel so you can see it worked.
+- The link goes to the server once and is kept only there: it isn't saved on your PC and is never shown again - the app shows only the webhook's number. It replaces the server's own Core__DiscordNewsWebhookUrl; **Unlink** goes back to it.
+- The **Automatic** switches line up on one edge, with their notes under the switch text.
+
 ## v1.5.3
 
 ### Home

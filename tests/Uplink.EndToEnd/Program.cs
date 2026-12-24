@@ -1175,6 +1175,16 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.NewsRemove, NewsId = newsMade.Key })).Ok, "News: the owner takes it down");
 	newsList = await http.GetFromJsonAsync<JsonElement>("api/news");
 	Check(newsList.EnumerateArray().All(n => n.GetProperty("id").GetString() != newsMade.Key), "News: gone from /api/news");
+	// News channel link (v1.5.4): the owner links the Discord channel from the app; it's kept on the server and never sent back.
+	const string fakeHook = "https://discord.com/api/webhooks/123456789012345678/e2e-not-a-real-token-abcdefghijklmnop";
+	Check(!(await qMate.EventAsync(new EventRequest { Action = EventRequest.NewsDiscord, NewsWebhook = fakeHook })).Ok, "News channel: only the owner links it");
+	Check(!(await lead.EventAsync(new EventRequest { Action = EventRequest.NewsDiscord, NewsWebhook = "https://example.com/hook" })).Ok, "News channel: a link that isn't a Discord webhook is refused");
+	var hookLinked = await lead.EventAsync(new EventRequest { Action = EventRequest.NewsDiscord, NewsWebhook = fakeHook });
+	Check(hookLinked.Ok, $"News channel: the owner links it ({hookLinked.Detail ?? hookLinked.Error})");
+	await Eventually(() => lead.EventDesk?.NewsAdmin is { DiscordReady: true, DiscordFrom: "app", DiscordHook: "123456789012345678" } ? "y" : null, "the linked channel on the owner's desk (its number only)");
+	Check(!System.Text.Json.JsonSerializer.Serialize(lead.EventDesk).Contains("e2e-not-a-real-token"), "News channel: the link's secret part is never sent back");
+	Check((await lead.EventAsync(new EventRequest { Action = EventRequest.NewsDiscord, NewsWebhook = "" })).Ok, "News channel: the owner unlinks it");
+	await Eventually(() => lead.EventDesk?.NewsAdmin is { DiscordFrom: not "app" } ? "y" : null, "unlinked on the owner's desk");
 
 	// Staff only (v1.5.2): the owner upgrades a racer's account to staff - no key to hand over - and takes it back.
 	Check(qMate.EventDesk is not { IsCoordinator: true }, "Upgrade: a racer isn't staff to begin with");

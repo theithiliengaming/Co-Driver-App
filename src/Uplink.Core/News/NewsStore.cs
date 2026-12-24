@@ -11,6 +11,8 @@ public sealed class NewsFile
 	public List<string> WentOut { get; set; } = [];
 	/// <summary>The Discord message for each post copied there (post id → message id), to edit or delete it.</summary>
 	public Dictionary<string, string> DiscordMessages { get; set; } = [];
+	/// <summary>v1.5.4: the news channel's webhook, linked by the owner in Race Control ▸ News (wins over Core__DiscordNewsWebhookUrl).</summary>
+	public string DiscordWebhook { get; set; } = "";
 }
 
 /// <summary>
@@ -35,6 +37,12 @@ public sealed class NewsStore
 	public NewsSettings Settings { get { lock (_gate) return _data.Settings; } }
 
 	public void SetSettings(NewsSettings settings) { lock (_gate) { _data.Settings = settings; Save(); } }
+
+	/// <summary>The news channel webhook linked in the app ("" when none).</summary>
+	public string DiscordWebhook { get { lock (_gate) return _data.DiscordWebhook ?? ""; } }
+
+	/// <summary>Links (or with "" unlinks) the news channel. Copies made through another webhook can't be edited by this one, so they're forgotten.</summary>
+	public void SetDiscordWebhook(string url) { lock (_gate) { if (url != (_data.DiscordWebhook ?? "")) _data.DiscordMessages.Clear(); _data.DiscordWebhook = url; Save(); } }
 
 	private static bool Live(NewsPost p, DateTime now) => (p.PublishAtUtc is not { } at || at <= now) && (p.ExpiresUtc is not { } e || e > now);
 

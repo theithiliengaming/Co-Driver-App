@@ -1219,7 +1219,8 @@ public sealed class AppShell : UserControl
 	private Control ActivityPage()
 	{
 		PageTabs strip = new PageTabs();
-		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell });
+		// v1.5.4: Recorded Runs as wide as the Tracks panels (980 plus its 16 px sides), left-aligned - not full width.
+		strip.Add("runs", "Runs", () => new RunsView { DataContext = _shell, MaxWidth = 1012.0, HorizontalAlignment = HorizontalAlignment.Left });
 		strip.Add("savedruns", "Saved Runs", () => new SavedRunsView(_shell, () => Show("race", "practice")));
 		strip.Add("replays", "Replays", () => new LobbyView { DataContext = _shell.Lobby }, () => _shell.ViewVisible);
 		_tabs["activity"] = strip;

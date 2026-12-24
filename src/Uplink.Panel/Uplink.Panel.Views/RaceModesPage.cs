@@ -28,17 +28,24 @@ public static class RaceModesPage
 	public static PageTabs Build(ShellViewModel shell, IEventDeskSource desk)
 	{
 		PageTabs strip = new PageTabs();
-		strip.Add("navigate", "Navigate", () => Scroll(Header(shell, PanelMode.Nav), MapAndRoute(shell, finish: false), OnTheGame(shell), Readout(shell)));
+		// v1.5.4: one or two left-aligned columns, so a full-screen window doesn't centre a single strip.
+		strip.Add("navigate", "Navigate", () => Scroll(Header(shell, PanelMode.Nav), new[] { MapAndRoute(shell, finish: false) }, new[] { OnTheGame(shell), Readout(shell) }));
 		// Co-Pilot: flight course practice first; Co-Driver: the ground route first, flight courses at the bottom.
 		// The card order is the look's (AppLook.PracticeCards): Co-Pilot puts flight practice first.
-		strip.Add("practice", "Practice", () => Scroll(new Control[] { Header(shell, PanelMode.Race) }.Concat(AppLook.InOrder(AppLook.Current.PracticeCards, new (string, Control)[]
+		strip.Add("practice", "Practice", () =>
 		{
-			("flight", new FlightPracticeCard(shell)),
-			("route", MapAndRoute(shell, finish: true)),
-			("ghost", new GhostCard(shell)),
-			("control", new ControlView { DataContext = shell.Control })
-		})).ToArray()));
-		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new PartyRaceCard(shell), MapAndRoute(shell, finish: false), new ControlView { DataContext = shell.Control }));
+			// The look's order, the first half in the left column and the rest in the right.
+			Control[] cards = AppLook.InOrder(AppLook.Current.PracticeCards, new (string, Control)[]
+			{
+				("flight", new FlightPracticeCard(shell)),
+				("route", MapAndRoute(shell, finish: true)),
+				("ghost", new GhostCard(shell)),
+				("control", new ControlView { DataContext = shell.Control })
+			}).ToArray();
+			int half = (cards.Length + 1) / 2;
+			return Scroll(Header(shell, PanelMode.Race), cards.Take(half).ToArray(), cards.Skip(half).ToArray());
+		});
+		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new Control[] { new PartyRaceCard(shell), new ControlView { DataContext = shell.Control } }, new[] { MapAndRoute(shell, finish: false) }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
 		// v1.5: no Industry tab - Race takes every kind of event key (an Industry key opens the Industry join card there).
 		return strip;
@@ -65,11 +72,11 @@ public static class RaceModesPage
 		return g;
 	}
 
-	private static Control Scroll(params Control[] items)
+	private static Control Scroll(Control head, Control[] left, Control[] right)
 	{
-		StackPanel s = new StackPanel { Spacing = 12.0, Margin = new Thickness(12.0, 12.0, 12.0, 16.0), MaxWidth = 1100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
-		foreach (Control c in items) s.Children.Add(c);
-		return new ScrollViewer { Content = s, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		Control cols = Ui.Columns(new[] { head }, left, right);
+		cols.Margin = new Thickness(12.0, 12.0, 12.0, 16.0);
+		return new ScrollViewer { Content = cols, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 	}
 
 	// ───────────────────────── the mode card: Race this mode, or the start button
