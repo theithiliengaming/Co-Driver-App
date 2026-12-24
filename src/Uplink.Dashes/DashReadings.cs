@@ -17,6 +17,12 @@ public sealed record DashReadings
 	public bool Ground { get; init; }
 	public bool Power { get; init; }
 	public bool Engines { get; init; }
+	/// <summary>A ground vehicle the game sends nothing about: only the speed and what follows from it mean anything.</summary>
+	public bool Bare { get; init; }
+	/// <summary>The speed is worked out from the pedals.</summary>
+	public bool Estimated { get; init; }
+	/// <summary>What the game said about power, for <see cref="Ignition"/> to judge. Null for the sample drive.</summary>
+	public PowerSignals? Signals { get; init; }
 	/// <summary>Metres per second.</summary>
 	public double Speed { get; init; }
 	public double Hydrogen { get; init; }
@@ -72,6 +78,12 @@ public sealed record DashReadings
 
 	public bool Traveling => Quantum == 4;
 
+	/// <summary>
+	/// The vehicle as you left it, standing still: the game stops sending it when you leave the controls, so this is what the
+	/// dash goes on showing. Null when it was off.
+	/// </summary>
+	public DashReadings? Parked() => !Seated || !Power ? null : this with { Speed = 0, Climb = 0, G = 1, BoostOutput = 0, BoostOn = false, Quantum = 1, Spool = 0, QuantumLeft = null, QuantumEta = null, Landed = true, Estimated = false, Signals = null, Pitch = null, Bank = null };
+
 	private static readonly string[] Lamps = { "pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl" };
 
 	private static readonly string[] Switches = { "powerplants", "engines", "weapons", "coolers", "life_support", "gravity_generators", "sensors", "shield_generators", "shield_emitters" };
@@ -105,6 +117,7 @@ public sealed record DashReadings
 		{
 			Seated = seated, Ship = className ?? "", Ground = type is 2 or 3 or 4,
 			Power = power, Engines = engines,
+			Signals = new PowerSignals(N(V + "power.powerplants") is double plant ? plant != 0 : null, N(V + "power.engines") is double main ? main != 0 : null, told ? any : null, (int)Z(V + "annunciators.pwr")),
 			Speed = Math.Abs(Z(I + "speed")), Hydrogen = F(I + "hydrogen_fuel"), QuantumFuel = F(I + "quantum_fuel"), G = Math.Abs(Z(I + "g_meter.current")),
 			BoostOutput = F(I + "boost.output"), Boost = F(I + "boost.reserves"), BoostOn = B(I + "boost.engaged"),
 			Height = N(I + "radar_altitude"), Climb = Z(I + "vertical_speed_indicator"), NearPlanet = N(I + "altitude") != null, Air = Z(I + "atmospheric_density"), Heading = Z(I + "heading"),

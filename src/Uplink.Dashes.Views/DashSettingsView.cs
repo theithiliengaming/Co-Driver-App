@@ -57,6 +57,12 @@ public sealed class DashSettingsView : UserControl
 		DashEngine e = _s.Engine;
 		_built = e.Dash.Id + _s.Library.All.Count;
 
+		Head("Telemetry");
+		Buttons(("Refresh Telemetry", _s.Refresh));
+		TextBlock check = Note("");
+		check.Opacity = .95;
+		check.LineHeight = 18;
+
 		Head("Dash");
 		Pick("Which Dash", _s.Library.All.Select(d => (d.Id, d.Name + "  ·  " + d.Kind)), () => _s.Engine.Dash.Id, v => _s.Use(v));
 		Note(e.Dash.About);
@@ -84,11 +90,23 @@ public sealed class DashSettingsView : UserControl
 		if (e.Dash.Center.W > 0) Pick("Center Plate", new[] { ("no", "Plain"), ("yes", "G ball") }, () => e.Setup.GBall ? "yes" : "no", v => e.Setup.GBall = v == "yes");
 		TextBlock flying = Note("");
 		_fill.Add(() => flying.IsVisible = e.ShowsHorizon || e.ShowsGBall);
-		flying.Text = "The game doesn't send pitch, bank or the direction of G. Pitch comes from your climb and speed, and bank from how hard you're turning, so a roll without a turn doesn't show. In Uplink, the real angles of your view are used while its position reading is on. The horizon's OFF flag drops where there's no up or down, away from planets. The ball goes where you're pushed: back when you speed up, out in a turn. The ring around it is the game's own G reading.";
+		flying.Text = "The game doesn't send pitch, bank or the direction of G. Pitch comes from your climb and speed, and bank from how hard you're turning, so a roll without a turn doesn't show. In Uplink, the real angles of your view are used while its position reading is on. The horizon's OFF flag drops where there's no up or down, away from planets. The ball goes where you're pushed: back when you speed up, out in a turn. The circle's edge is 8 G in ships and 2 G on the ground.";
 		Pick("Speed Units", new[] { ("auto", "MPH on the ground, M/S in ships"), ("ms", "Always M/S"), ("mph", "Always MPH") }, () => c.Units, v => c.Units = v);
 		Pick("Speedometer Numbers", new[] { ("fit", "Fit each vehicle's top speed"), ("step", $"Always 0 to {e.Dash.Speed.Steps * 10}, with x10 and x20") }, () => c.Scale, v => c.Scale = v);
 		Note("The game doesn't send a top speed, so the dash learns it for each vehicle as you drive.");
 		Buttons(("Forget Learned Top Speeds", () => { e.ForgetTopSpeeds(); _s.Apply(); }));
+		Pick("Engine Runs", new[] { ("auto", "When the vehicle is on"), ("seat", "Whenever you're at the controls") }, () => c.Ignition, v => c.Ignition = v);
+		Pick("When You Get Out", new[] { ("on", "Leave it running, if it was on"), ("off", "Turn the dash off") }, () => c.StayOn ? "on" : "off", v => c.StayOn = v == "on");
+		TextBlock ignition = Note("");
+		Head("Rovers");
+		Note("This version of the game sends no speed for ground vehicles. In Uplink the speed is measured from your position while position reading is on. Otherwise it's estimated from the drive keys, so hills, walls and mud don't show.");
+		Switch("Estimate Rover Speed from the Drive Keys", () => c.Pedals, v => c.Pedals = v);
+		Pick("Forward Key", PedalReader.Keys.Keys.Select(k => (k, k)), () => c.ForwardKey, v => c.ForwardKey = v);
+		Pick("Brake and Reverse Key", PedalReader.Keys.Keys.Select(k => (k, k)), () => c.BackKey, v => c.BackKey = v);
+		Pick("Rover's Top Speed", new[] { 10, 15, 20, 25, 30, 35, 40, 50, 60 }.Select(m => (m.ToString(), $"{m} m/s  ·  {m * 2.2369:0} MPH")), () => c.RoverTop.ToString("0"), v => c.RoverTop = int.Parse(v));
+		Note("Only these two keys, Shift and a gamepad's triggers and left stick are looked at, only while you're driving a rover with the game in front. Nothing is kept or sent, and the dash never presses anything.");
+
+		Head("Speedometer and Jumps");
 		Pick("In Quantum Travel", new[] { ("peg", "Needles pinned and fluttering"), ("light", "Numbers change to light speed") }, () => c.Quantum, v => c.Quantum = v);
 		Pick("Display (Select cycles this)", DashEngine.Displays.Select((n, i) => (i.ToString(), n)), () => c.Display.ToString(), v => c.Display = int.Parse(v));
 
@@ -135,7 +153,7 @@ public sealed class DashSettingsView : UserControl
 		Buttons(DashDemo.Parts.Select((p, i) => (p.Name, (Action)(() => _s.Jump(i)))).ToArray());
 		TextBlock status = Note("");
 		Note("While the game is sending a vehicle, the sample is a 20-second preview, then the dash goes back to the game. Telemetry is read and shown on this PC only and is never uploaded. RPM is always simulated: the game doesn't send it.");
-		_live = () => { level.Value = _s.SoundLevel; say.Text = _s.SoundStatus; from.Text = _s.Recorded ? "Playing your own recordings." : "Playing the built-in engine, made without any recordings."; status.Text = _s.Status; test.Content = _s.Engine.Testing ? "Stop the Test" : "Test the Sound"; };
+		_live = () => { check.Text = _s.Check(); level.Value = _s.SoundLevel; say.Text = _s.SoundStatus; from.Text = _s.Recorded ? "Playing your own recordings." : "Playing the built-in engine, made without any recordings."; status.Text = ignition.Text = _s.Status; test.Content = _s.Engine.Testing ? "Stop the Test" : "Test the Sound"; };
 	}
 
 	// ---- rows ----
