@@ -85,6 +85,7 @@ public sealed class FlightCourseView : UserControl
 		ToolTip.SetTip(import, "Bring in a course file someone shared (.flight.json)");
 		import.Click += async (object? _, RoutedEventArgs _) => await ImportAsync();
 		Button reset = new Button { Content = "Reset view" };
+		ToolTip.SetTip(reset, "Center on everything shown (captures, ground and gates) and fit it in the view");
 		reset.Click += (object? _, RoutedEventArgs _) => _view.ResetCamera();
 
 		// v1.5: the command ribbon - Flight Course's tools, or (Maps ▸ 3D (Terrain)) the ground's.
@@ -95,7 +96,14 @@ public sealed class FlightCourseView : UserControl
 			.Group("Files", CommandRibbon.Adopt(import, "⤓", "Import"), CommandRibbon.Adopt(export, "⤒", "Export"))
 			.Group("Build Here", CommandRibbon.Cmd("◯", "Gate Here", "A sphere gate at your position in the game now", () => { if (_course is { } c) AddGateHere(c); else Say("Make or open a course first.", bad: true); }),
 				CommandRibbon.Cmd("⌃", "Ceiling Here", "A ceiling at your height in the game now (1.5 km across)", () => { if (_course is { } c) CeilingHere(c); else Say("Make or open a course first.", bad: true); }))
-			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"));
+			// v1.5.4: use the course - where am I, fly it now, and keep it as a route or a track.
+			.Group("Use It",
+				CommandRibbon.Cmd("⌖", "Check My Location", "Where you are in the game now: on the course's moon or planet? How far to the start and the nearest gate?", CheckMyLocation),
+				CommandRibbon.Cmd("▶", "Test the Route", "Arm this course for practice and go to Race ▸ Practice: the clock starts at the start gate. No track needed.", TestTheRoute),
+				CommandRibbon.Cmd("↳", "Save to My Routes", "A new route with the course's gates in flying order (start and finish marked), on its moon or planet", () => { if (_course is { } c) { Save(); Say(_shell.SaveCourseAsRoute(c)); } else Say("Make or open a course first.", bad: true); }),
+				CommandRibbon.Cmd("⚑", "Save as a Track", "Your own track on the course's moon or planet - each gate once, as real gates - for Race ▸ Practice and Navigate, to share into a lobby or send to Race Control", SaveAsTrack),
+				CommandRibbon.Cmd("⤒", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
+			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle());
 		DockPanel left = new DockPanel();
 		DockPanel.SetDock(_status, Dock.Bottom);
 		_status.Margin = new Thickness(0, 6, 0, 0);
@@ -155,6 +163,7 @@ public sealed class FlightCourseView : UserControl
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
 		ToggleButton grid = CommandRibbon.Toggle("▦", "Grid", "The background grid under the ground", g.ShowGrid,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
+		ToggleButton names = NamesToggle();
 		// The same switches are in the cards on the right: both follow the setting.
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
@@ -172,7 +181,9 @@ public sealed class FlightCourseView : UserControl
 			.Group("Ground Map", drive, foot, show)
 			.Group("3D View",
 				CommandRibbon.Adopt(reset, "⟲", "Reset View"),
+				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
 				grid,
+				names,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
 				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
@@ -185,6 +196,131 @@ public sealed class FlightCourseView : UserControl
 	}
 
 	/// <summary>A ceiling at your height in the game now, 1.5 km across.</summary>
+	/// <summary>v1.5.4: names beside marks, captures and gates, on or off (both 3D views follow the one setting).</summary>
+	private ToggleButton NamesToggle()
+	{
+		ToggleButton names = CommandRibbon.Toggle("🏷", "Names", "Names beside marks, captures and gates", GroundMapSettings.Current.ShowNames,
+			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowNames = on }); _view.InvalidateVisual(); });
+		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (names.IsChecked != GroundMapSettings.Current.ShowNames) names.IsChecked = GroundMapSettings.Current.ShowNames; _view.InvalidateVisual(); });
+		return names;
+	}
+
+	/// <summary>
+	/// v1.5.4: "Center On" - everything shown, where I am, or one mark, capture or gate. Filled each time it opens, so it
+	/// lists what's shown now. The view stays where you put it until you pick again or Reset View.
+	/// </summary>
+	private ComboBox CenterOnPicker()
+	{
+		ComboBox pick = new ComboBox { PlaceholderText = "Pick a point…", HorizontalAlignment = HorizontalAlignment.Stretch };
+		bool filling = false;
+		void Fill()
+		{
+			filling = true;
+			try
+			{
+				pick.Items.Clear();
+				pick.Items.Add(new ComboBoxItem { Content = "Everything Shown", Tag = "all" });
+				if (_shell.Nav.HereLocal is Vec3 me) pick.Items.Add(new ComboBoxItem { Content = "Me (where I am now)", Tag = me });
+				string? body = ViewBody();
+				if (body != null)
+					foreach (TerrainMark m in TerrainMarks.On(body))
+						pick.Items.Add(new ComboBoxItem { Content = "◎ " + (m.Name.Length > 0 ? m.Name : TerrainMarkKinds.Label(m.Kind)), Tag = new Vec3(m.X, m.Y, m.Z) });
+				foreach (TerrainLayer l in TerrainShown())
+					if (l.Samples.Count > 0)
+					{
+						// The capture's middle, from a thinned set of its points.
+						var pts = l.Samples.Where((_, i) => i % Math.Max(1, l.Samples.Count / 500) == 0).ToList();
+						pick.Items.Add(new ComboBoxItem { Content = "⛰ " + l.Name, Tag = new Vec3(pts.Average(p => p[0]), pts.Average(p => p[1]), pts.Average(p => p[2])) });
+					}
+				if (!_groundOnly && _course is { } c)
+					foreach (FlightGate g in c.Gates)
+						pick.Items.Add(new ComboBoxItem { Content = "◯ " + g.Name, Tag = g.At });
+				pick.SelectedIndex = -1;
+			}
+			finally { filling = false; }
+		}
+		pick.DropDownOpened += (object? _, EventArgs _) => Fill();
+		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (filling || pick.SelectedItem is not ComboBoxItem item) return;
+			if (item.Tag is Vec3 at) { _view.CentreOn(at); Say("Centered on " + item.Content + ". Drag to turn, wheel to zoom; Reset View fits everything again."); }
+			else _view.ResetCamera();
+		};
+		Fill();
+		return pick;
+	}
+
+	/// <summary>Where you are against the course: the body, the start gate and the nearest gate.</summary>
+	private void CheckMyLocation()
+	{
+		if (_course is not { } c) { Say("Make or open a course first.", bad: true); return; }
+		if (_shell.Nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(_shell.Nav.HereContainer))
+		{
+			Say("No position on a moon or planet right now. In the game, turn on r_DisplayInfo 3 (or Game Telemetry) and be on or above the moon or planet.", bad: true);
+			return;
+		}
+		string hereBody = _shell.BodyNameOf(_shell.Nav.HereContainer);
+		if (!c.IsLocal) { Say($"You're on {hereBody}. This course is in space, so distances to its gates aren't measured from here.", bad: true); return; }
+		string courseBody = _shell.BodyNameOf(c.Container);
+		if (c.Gates.Count == 0) { Say($"You're on {hereBody} ({here.X:0.000}, {here.Y:0.000}, {here.Z:0.000} km). The course has no gates yet - Gate Here puts one where you are."); return; }
+		if (!string.Equals(_shell.Nav.HereContainer, c.Container, StringComparison.OrdinalIgnoreCase)) { Say($"You're on {hereBody}, but this course is on {courseBody}.", bad: true); return; }
+		static string Far(double km) => km >= 1.0 ? $"{km:0.0} km" : $"{km * 1000.0:0} m";
+		double To(FlightGate g) => Vec.Length(Vec.Sub(g.At, here));
+		FlightGate? start = c.Steps.Count > 0 ? c.Gate(c.Steps[0]) : null;
+		FlightGate nearest = c.Gates.OrderBy(To).First();
+		string startText = start == null ? "" : start == nearest ? $"the start ({start.Name}) is the nearest gate, {Far(To(start))} away" : $"{Far(To(start))} from the start ({start.Name}); nearest gate {nearest.Name}, {Far(To(nearest))}";
+		Say($"You're on {courseBody}, with this course: {startText}.");
+	}
+
+	/// <summary>Arms the course for practice and opens Race ▸ Practice.</summary>
+	private void TestTheRoute()
+	{
+		if (_course is not { } c) { Say("Make or open a course first.", bad: true); return; }
+		if (c.Problem() is { } problem) { Say("It can't be flown yet: " + problem + ".", bad: true); return; }
+		Save();
+		_shell.ArmFlight(c, _path);
+		Say($"'{c.Name}' is armed - fly through the start gate to start the clock. The run shows in Race ▸ Practice and on the Flight HUD.");
+		AppNavigator.Go("race", "practice");
+	}
+
+
+	private void SaveAsTrack()
+	{
+		if (_course is not { } c) { Say("Make or open a course first.", bad: true); return; }
+		Save();
+		var (track, message) = _shell.SaveCourseAsTrack(c);
+		Say(message, bad: track == null);
+	}
+
+	/// <summary>The course's track as a .pfmap file, for Race Control (saving it as a track first when needed).</summary>
+	private async System.Threading.Tasks.Task ExportTrackFileAsync()
+	{
+		if (_course is not { } c) { Say("Make or open a course first.", bad: true); return; }
+		Save();
+		var (track, message) = _shell.SaveCourseAsTrack(c);
+		if (track == null) { Say(message, bad: true); return; }
+		if (_shell.TrackFile(track.Id) is not { } bytes) { Say("Couldn't make the track file.", bad: true); return; }
+		if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+		try
+		{
+			IStorageFile? file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+			{
+				Title = "Save the course's track for Race Control",
+				SuggestedFileName = MapEditing.FileNameFor(track),
+				DefaultExtension = ".pfmap",
+				FileTypeChoices = new[] { new FilePickerFileType("Track file (.pfmap)") { Patterns = new[] { "*.pfmap" } } }
+			});
+			if (file == null) return;
+			await using (System.IO.Stream stream = await file.OpenWriteAsync())
+			{
+				stream.SetLength(0L);
+				await stream.WriteAsync(bytes);
+			}
+			Say($"'{track.Name}' saved as a track file ({file.Name}). Send it to Race Control (Discord or Settings ▸ Support) - they can make it an official track on the Core.");
+		}
+		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { Say("Couldn't save the track file: " + ex.Message, bad: true); }
+	}
+
 	private void CeilingHere(FlightCourse c)
 	{
 		if (Here(c) is not { } p) return;
@@ -461,7 +597,7 @@ public sealed class FlightCourseView : UserControl
 		_course = new FlightCourse { Name = UniqueName("Flight course"), Container = _shell.Nav.HereContainer ?? "" };
 		_path = null;
 		Save();
-		Say(here == null ? "New course. Add gates where you are in the game (Add a gate here), or start from a route." : "New course on " + NavMapNotes.BodyName(_course.Container) + ".");
+		Say(here == null ? "New course. Add gates where you are in the game (Add a gate here), or start from a route." : "New course on " + _shell.BodyNameOf(_course.Container) + ".");
 	}
 
 	private static string UniqueName(string stem)
@@ -573,7 +709,7 @@ public sealed class FlightCourseView : UserControl
 			if (_path != null) FlightCourseStore.Delete(_path);
 			_course = null; _path = null; FillPicker(); DrawSide();
 		};
-		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? NavMapNotes.BodyName(c.Container) : "(no moon or planet yet)") : "In space (global)";
+		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? _shell.BodyNameOf(c.Container) : "(no moon or planet yet)") : "In space (global)";
 		_side.Children.Add(Card("Course", name, Note(where), Row("Grace", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s outside a limit before it's logged")), delete));
 
 		// Gates.
@@ -682,7 +818,7 @@ public sealed class FlightCourseView : UserControl
 	private Vec3? Here(FlightCourse c)
 	{
 		if (_shell.Nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(_shell.Nav.HereContainer)) { Say("No position on a moon or planet right now (r_DisplayInfo 3 in the game).", bad: true); return null; }
-		if (c.Container.Length > 0 && c.Container != _shell.Nav.HereContainer) { Say("You're on " + NavMapNotes.BodyName(_shell.Nav.HereContainer) + "; this course is on " + NavMapNotes.BodyName(c.Container) + ".", bad: true); return null; }
+		if (c.Container.Length > 0 && c.Container != _shell.Nav.HereContainer) { Say("You're on " + _shell.BodyNameOf(_shell.Nav.HereContainer) + "; this course is on " + _shell.BodyNameOf(c.Container) + ".", bad: true); return null; }
 		if (c.Container.Length == 0) c.Container = _shell.Nav.HereContainer!;
 		return here;
 	}
@@ -757,7 +893,7 @@ public sealed class FlightCourseView : UserControl
 	{
 		if (_run == null) return new StackPanel();
 		if (_course != null && _course.IsLocal && _run.Container != _course.Container)
-			return Note("That run was on " + NavMapNotes.BodyName(_run.Container) + "; this course is on " + NavMapNotes.BodyName(_course.Container) + ".");
+			return Note("That run was on " + _shell.BodyNameOf(_run.Container) + "; this course is on " + _shell.BodyNameOf(_course.Container) + ".");
 		if (_check is not { } p) return Note("The run has no path to check.");
 		StackPanel s = new StackPanel { Spacing = 2 };
 		s.Children.Add(new TextBlock { Text = p.Finished ? "Complete: every gate in order." : $"Not complete: {p.Passes.Count} of {p.Sequence.Count} passes; next was {(_course?.Gate(p.Sequence[p.Next].GateId)?.Name ?? "?")}.", Foreground = p.Finished ? Good : Bad, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
@@ -781,6 +917,7 @@ public sealed class FlightCourseView : UserControl
 		private readonly FlightCourseView _owner;
 		private double _yaw = -30, _pitch = 30, _dist = 4000;
 		private Vec3 _target = new Vec3(0, 0, 0);
+		private Vec3? _pinned;
 		private Point? _press;
 		private Point _last;
 		private bool _right;
@@ -813,6 +950,10 @@ public sealed class FlightCourseView : UserControl
 			else if (_owner.GroundAnchor() is Vec3 anchor)
 				o = anchor;
 			else return null;
+			// v1.5.4: keep the middle where it was (new captures, ground cells or gates used to move it and the view
+			// jumped), unless the view moved to another place; Reset View and Center On set it again.
+			if (_pinned is Vec3 kept && Vec.Length(Vec.Sub(kept, o)) < 100.0) o = kept;
+			else _pinned = o;
 			Vec3 up = Vec.Normalise(o);
 			Vec3 east = Vec.Normalise(new Vec3(-up.Y, up.X, 0));
 			if (Vec.Length(east) < 1e-9) east = new Vec3(1, 0, 0);
@@ -829,12 +970,25 @@ public sealed class FlightCourseView : UserControl
 		public void ResetCamera()
 		{
 			_yaw = -30; _pitch = 30; _target = new Vec3(0, 0, 0);
+			_pinned = null;
 			if (Frame() is { } f)
 			{
 				var gatePts = (_owner.Course?.Gates ?? new List<FlightGate>()).Select(g => Local(f, g.At));
 				var terrainPts = _owner.TerrainShown().SelectMany(l => Thin(l.Samples, 1000)).Select(t => Local(f, new Vec3(t[0], t[1], t[2])));
 				double span = gatePts.Concat(terrainPts).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
 				_dist = Math.Clamp(span * 3, 400, 200000);
+			}
+			InvalidateVisual();
+		}
+
+		/// <summary>Turns the view to look at a point (km on the body), close enough to see it, keeping the angle.</summary>
+		public void CentreOn(Vec3 km)
+		{
+			_pinned = km;
+			if (Frame() is { } f)
+			{
+				_target = Local(f, km);
+				_dist = Math.Clamp(Math.Min(_dist, 1500), 150, 200000);
 			}
 			InvalidateVisual();
 		}
@@ -973,7 +1127,7 @@ public sealed class FlightCourseView : UserControl
 					Seg(ctx, new Pen(new SolidColorBrush(col), 1.5), p, Vec.Add(p, Vec.Scale(through, Math.Max(g.WidthM, 60) * 0.6)));
 				}
 				int[] at = c.Steps.Select((s, i) => (s, i)).Where(x => x.s == g.Id).Select(x => x.i + 1).ToArray();
-				Text(ctx, g.Name + (at.Length > 0 ? "  #" + string.Join(",", at) : ""), sp.P.X + 8, sp.P.Y - 8, 11, Brushes.White);
+				if (GroundMapSettings.Current.ShowNames) Text(ctx, g.Name + (at.Length > 0 ? "  #" + string.Join(",", at) : ""), sp.P.X + 8, sp.P.Y - 8, 11, Brushes.White);
 			}
 
 			}
@@ -1099,7 +1253,7 @@ public sealed class FlightCourseView : UserControl
 					ctx.DrawGeometry(fill, new Pen(Brushes.Black, 1), tri);
 				}
 				string label = mark.Name.Length > 0 ? mark.Name : TerrainMarkKinds.Label(mark.Kind);
-				Text(ctx, label, s.P.X + 9, s.P.Y - 8, 11, fill);
+				if (GroundMapSettings.Current.ShowNames) Text(ctx, label, s.P.X + 9, s.P.Y - 8, 11, fill);
 			}
 		}
 
@@ -1113,7 +1267,7 @@ public sealed class FlightCourseView : UserControl
 			{
 				if (l.Samples.Count == 0) continue;
 				double[] first = l.Samples[0];
-				if (Screen(Ex(Local(f, new Vec3(first[0], first[1], first[2])))) is { } start) Text(ctx, l.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
+				if (GroundMapSettings.Current.ShowNames && Screen(Ex(Local(f, new Vec3(first[0], first[1], first[2])))) is { } start) Text(ctx, l.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
 			}
 		}
 

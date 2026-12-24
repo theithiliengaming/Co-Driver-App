@@ -34,6 +34,8 @@ public sealed record GroundMapSettings
 	public string MeshColour { get; init; } = "green";
 	/// <summary>The background grid under the ground.</summary>
 	public bool ShowGrid { get; init; } = true;
+	/// <summary>v1.5.4: names beside marks, captures and gates in the 3D views.</summary>
+	public bool ShowNames { get; init; } = true;
 	/// <summary>Colours of the marks' icons (#RRGGBB).</summary>
 	public string PointColour { get; init; } = "#7FE3FF";
 	public string PeakColour { get; init; } = "#FFD666";

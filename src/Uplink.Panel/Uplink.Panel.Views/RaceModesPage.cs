@@ -149,7 +149,7 @@ public static class RaceModesPage
 		map[!ItemsControl.ItemsSourceProperty] = new Binding("NavigationMaps");
 		map[!SelectingItemsControl.SelectedItemProperty] = new Binding("SelectedNavigationMap") { Mode = BindingMode.TwoWay };
 		map.ItemTemplate = new FuncDataTemplate<NavigationMapChoice>((c, _) => new TextBlock { Text = c == null ? "" : c.Name + (c.Location.Length > 0 ? "  ·  " + c.Location : "") });
-		s.Children.Add(Line("Track", map, "Navigation steers to its places. A server race brings its own track, which wins."));
+		s.Children.Add(Line("Track", map, "Navigation steers to its places. No Track practices anywhere - a flight course needs none, it times your run by its own gates. A server race brings its own track, which wins."));
 
 		if (finish)
 		{
