@@ -1761,6 +1761,24 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>The tracks this Co-Driver has (for making an event's course from a route).</summary>
 	public IReadOnlyList<MapDefinition> TracksForEvents => _library.MapsFor(Core.RaceGroup);
 
+	/// <summary>
+	/// The game's container for a moon or planet as a spreadsheet names it (v1.5.4): its container name ("OOC_Stanton_2b_Daymar"),
+	/// its plain name ("Daymar") or its internal name ("Stanton2b"), any case. Null when the catalogue doesn't know it.
+	/// </summary>
+	public string? ContainerNamed(string text)
+	{
+		string t = text.Trim();
+		if (t.Length == 0) return null;
+		if (_entries.ContainsKey(t)) return t;
+		foreach (var (classification, e) in _entries)
+		{
+			if (string.Equals(classification, t, StringComparison.OrdinalIgnoreCase) || string.Equals(e.Name, t, StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(e.InternalName, t, StringComparison.OrdinalIgnoreCase) || string.Equals(NavMapNotes.BodyName(classification), t, StringComparison.OrdinalIgnoreCase))
+				return classification;
+		}
+		return null;
+	}
+
 	public RoutesViewModel CreateRoutesViewModel()
 	{
 		return new RoutesViewModel(Routes, () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap).Map, () => (!_session.TryGetLatest(out PositionSample sample)) ? null : Nav.WithLocal(sample, out bool _), (string what) =>
@@ -1769,6 +1787,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		})
 		{
 			PartySpots = () => _partyMembers.Spots(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf),
+			ContainerFor = ContainerNamed,
 			Recorder = Recorder,
 			ResetProgress = Nav.ResetRouteProgress,
 			SavedPlaces = () => Points.All,

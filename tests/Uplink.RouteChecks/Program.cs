@@ -1719,5 +1719,29 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		&& Uplink.Panel.PanelPlaces.Effective("overlay", EventPanels.AppOnly) == null, "In the App Only moves a game panel into the app; Not Allowed switches it off; game-only panels can't move");
 }
 
+// Routes as spreadsheets (v1.5.4): a Starmap.space sheet in, a route out and back in.
+{
+	string starmap = "item_id,System,Planet,PoiName,Type,XCoord,YCoord,ZCoord,Latitude,Longitude,Height,Comment\r\n"
+		+ "1,Stanton,Daymar,\"Shubin Mining Facility SCD-1\",Outpost,-188.123,201.5,95.25,18.2,133.4,312,\"pads, terminals\"\r\n"
+		+ "2,Stanton,Daymar,Wreck Site,Wreck,12.5,-280.75,5.0,,,,\r\n"
+		+ "3,Stanton,Yela,Benny Henge,Landmark,100,200,-50,,,,\r\n"
+		+ "4,Stanton,Daymar,Broken row,Cave,abc,1,2,,,,\r\n";
+	var sm = RouteCsv.Read(starmap, out string? smProblem, out var smNotes);
+	Check(sm != null && smProblem == null && sm.Count == 3 && smNotes.Count == 1, "a Starmap location sheet reads: 3 points, the broken row skipped and said");
+	Check(sm![0].Name == "Shubin Mining Facility SCD-1" && sm[0].X == -188.123 && sm[0].Z == 95.25 && sm[0].Body == "Daymar" && sm[0].Note.StartsWith("Outpost") && sm[0].Note.Contains("pads, terminals"),
+		"Starmap's PoiName, XCoord/YCoord/ZCoord (km), Planet, Type and Comment are taken");
+	Check(sm.Select(p => p.Body).Distinct().Count() == 2, "points keep their moon or planet, so they can go to a route each");
+	var semi = RouteCsv.Read("Name;X (m);Y (m);Z (m)\n\"A\";1500,5;-2000;250", out _, out _);
+	Check(semi != null && semi[0].X == 1.5005 && semi[0].Y == -2.0 && semi[0].Z == 0.25, "semicolon files with decimal commas, and metre columns, are read in km");
+	Check(RouteCsv.Read("Name,Latitude,Longitude\nA,1,2", out string? llProblem, out _) == null && llProblem!.Contains("XCoord"), "latitude and longitude alone are refused with a clear reason");
+	var csvLayer = new RouteLayer { Name = "Sheet", Container = "OOC_Stanton_2b_Daymar" };
+	csvLayer.Points.Add(new RoutePoint { Id = "a", Name = "Start, north gate", X = 1.2346, Y = -2, Z = 3, Icon = "checkpoint", Colour = "#FF7700", Note = "say \"go\"" });
+	csvLayer.Points.Add(new RoutePoint { Id = "b", Name = "Rocks", X = 4, Y = 5, Z = 6, Icon = "rocks", AttachedTo = "a", Shown = false });
+	string written = RouteCsv.Write(csvLayer, "Daymar");
+	var csvBack = RouteCsv.Read(written, out string? backProblem, out _);
+	Check(backProblem == null && csvBack!.Count == 2 && csvBack[0].Name == "Start, north gate" && csvBack[0].X == 1.235 && csvBack[0].Icon == "checkpoint" && csvBack[0].Colour == "#FF7700" && csvBack[0].Note == "say \"go\"" && csvBack[1].Shown == false && csvBack[1].Body == "Daymar",
+		"a route written as a spreadsheet reads back: names with commas, quotes, icons, colours, hidden points");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;
