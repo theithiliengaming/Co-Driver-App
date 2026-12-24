@@ -18,6 +18,8 @@ public sealed record PluginInfo
 	public required string About { get; init; }
 	/// <summary>Not switched on by default and not listed until it's ready (Industry has its logo already).</summary>
 	public bool Ready { get; init; } = true;
+	/// <summary>Off until the racer switches it on (extras that no event needs).</summary>
+	public bool OptIn { get; init; }
 }
 
 /// <summary>
@@ -29,6 +31,7 @@ public static class Plugins
 	public const string CoDriver = "codriver";
 	public const string CoPilot = "copilot";
 	public const string Industry = "industry";
+	public const string Dashes = "dashes";
 	/// <summary>Panels that belong to Uplink itself (telemetry, the Game HUD, party and team status).</summary>
 	public const string Uplink = "uplink";
 
@@ -48,6 +51,11 @@ public static class Plugins
 		{
 			Id = Industry, Name = "Industry", Lead = "", Logo = "industry-logo", Ready = false,
 			About = "Industry events: salvage, cargo and mining sprints and series, with run logging and standings."
+		},
+		new PluginInfo
+		{
+			Id = Dashes, Name = "Dashes", Lead = "", Logo = "dashes-logo", OptIn = true,
+			About = "Dashboards styled after real cars and trucks, driven by the game's telemetry: working gauges, warning lamps, an odometer, a backlight and an engine you can hear. Just for fun - no event needs it."
 		}
 	};
 
@@ -57,7 +65,7 @@ public static class Plugins
 	public static PluginInfo? Find(string id) => All.FirstOrDefault(p => p.Id == id);
 
 	private static string FilePath => Path.Combine(global::Uplink.Contracts.UserData.Folder, "plugins.json");
-	private static HashSet<string>? _off;
+	private static HashSet<string>? _off, _on;
 
 	public static event Action? Changed;
 
@@ -71,6 +79,7 @@ public static class Plugins
 				_off = File.Exists(FilePath) && JsonSerializer.Deserialize<PluginsFile>(File.ReadAllText(FilePath)) is { } f
 					? new HashSet<string>(f.Off ?? new List<string>(), StringComparer.Ordinal)
 					: new HashSet<string>(StringComparer.Ordinal);
+				_on = File.Exists(FilePath) && JsonSerializer.Deserialize<PluginsFile>(File.ReadAllText(FilePath)) is { On: { } on } ? new HashSet<string>(on, StringComparer.Ordinal) : null;
 			}
 			catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _off = new HashSet<string>(StringComparer.Ordinal); }
 			return _off;
@@ -80,15 +89,20 @@ public static class Plugins
 	private sealed class PluginsFile
 	{
 		public List<string>? Off { get; set; }
+		/// <summary>Opt-in plugins that were switched on.</summary>
+		public List<string>? On { get; set; }
 	}
 
 	/// <summary>On unless switched off (Uplink's own panels are always on; plugins not ready yet are off).</summary>
-	public static bool On(string id) => id == Uplink || (Find(id) is { Ready: true } && !Off.Contains(id));
+	public static bool On(string id) => id == Uplink || (Find(id) is { Ready: true } p && (p.OptIn ? OptedIn.Contains(id) : !Off.Contains(id)));
+
+	private static HashSet<string> OptedIn { get { _ = Off; return _on ??= new HashSet<string>(StringComparer.Ordinal); } }
 
 	public static void Set(string id, bool on)
 	{
-		if (id == Uplink || (on ? !Off.Remove(id) : !Off.Add(id))) return;
-		try { File.WriteAllText(FilePath, JsonSerializer.Serialize(new PluginsFile { Off = Off.OrderBy(x => x).ToList() })); }
+		if (id == Uplink) return;
+		if (Find(id) is { OptIn: true } ? (on ? !OptedIn.Add(id) : !OptedIn.Remove(id)) : (on ? !Off.Remove(id) : !Off.Add(id))) return;
+		try { File.WriteAllText(FilePath, JsonSerializer.Serialize(new PluginsFile { Off = Off.OrderBy(x => x).ToList(), On = OptedIn.Count == 0 ? null : OptedIn.OrderBy(x => x).ToList() })); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 		Changed?.Invoke();
 	}
@@ -96,11 +110,15 @@ public static class Plugins
 	/// <summary>The look the app leads with: Co-Pilot when it's the only one of the two on, else Co-Driver.</summary>
 	public static string Flavour => !On(CoDriver) && On(CoPilot) ? AppFlavour.Pilot : AppFlavour.Driver;
 
+	/// <summary>The Dashes plugin's panel: a telemetry panel, so an event's telemetry rule covers it.</summary>
+	public const string DashPanel = "tele-dash";
+
 	/// <summary>Which plugin a panel on the game belongs to.</summary>
 	public static string OfPanel(string panelId) => panelId switch
 	{
 		"routebar" or "position" or "notes" or "turn" or "navmap" or "rallycards" or "tripmeter" or "speedo" => CoDriver,
 		"flighthud" or "heading" => CoPilot,
+		DashPanel => Dashes,
 		_ => Uplink
 	};
 

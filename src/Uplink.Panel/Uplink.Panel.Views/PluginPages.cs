@@ -37,7 +37,7 @@ public static class PanelCards
 			all.Children.Clear();
 			cards.Clear();
 			var panels = AppLook.Current.PanelOrder(OverlayPanels.All(shell, PanelList.ScreenOf(all)), p => p.Id).ToList();
-			var groups = new[] { Plugins.CoDriver, Plugins.CoPilot, Plugins.Uplink }
+			var groups = new[] { Plugins.CoDriver, Plugins.CoPilot, Plugins.Dashes, Plugins.Uplink }
 				.Where(Plugins.On)
 				.Select(g => (Plugin: g, Panels: panels.Where(p => Plugins.PluginsOfPanel(p.Id).Contains(g)).ToList()))
 				.Where(g => g.Panels.Count > 0).ToList();
@@ -53,7 +53,7 @@ public static class PanelCards
 				all.Children.Add(group);
 				first = false;
 			}
-			int hidden = new[] { Plugins.CoDriver, Plugins.CoPilot }.Count(p => !Plugins.On(p));
+			int hidden = new[] { Plugins.CoDriver, Plugins.CoPilot, Plugins.Dashes }.Count(p => !Plugins.On(p));
 			if (hidden > 0) all.Children.Add(new TextBlock { Text = "Panels of plugins that are switched off aren't listed: Plugins switches them back on.", FontSize = 12, Foreground = Muted, Margin = new Thickness(0, 4, 0, 0) });
 		}
 

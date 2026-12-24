@@ -25,6 +25,7 @@
     <EmbeddedResource Include="interstellar-logo.png" LogicalName="interstellar-logo.png" />
     <EmbeddedResource Include="Brand/*.png" LogicalName="brand/%(Filename)%(Extension)" />
     <AvaloniaResource Include="Assets/**" />
+    <Compile Include="../Uplink.Dashes.App/DashTelemetry.cs" Link="Uplink.Panel/DashTelemetry.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Uplink.Capture/Uplink.Capture.csproj" />
@@ -39,6 +40,7 @@
     <ProjectReference Include="../Uplink.Link/Uplink.Link.csproj" />
     <ProjectReference Include="../Uplink.Time/Uplink.Time.csproj" />
     <ProjectReference Include="../Uplink.Telemetry/Uplink.Telemetry.csproj" />
+    <ProjectReference Include="../Uplink.Dashes.Views/Uplink.Dashes.Views.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
     <PackageReference Include="Avalonia" Version="11.3.18" />
