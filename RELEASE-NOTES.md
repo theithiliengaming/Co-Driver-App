@@ -29,6 +29,10 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **The view no longer jumps:** in Maps ▸ 3D (Terrain) and the Flight Course view, the center stays where it was when new captures, ground or gates come in. Reset View sets it again.
 - **Center On** (in the 3D View ribbon): Everything Shown, Me (where you are now), or any mark, terrain capture or gate. The view turns to it and comes close, keeping its angle.
 - **Names** switch: hides or shows the names beside marks, captures and gates.
+- **Only the course:** the Flight Course view has **Ground** and **Marks** switches. Ground hides the 3D mesh, your ground map and terrain captures; Marks hides your marks and features. With both off, only the course is drawn. Maps ▸ 3D (Terrain) isn't affected.
+
+### Settings ▸ More Hotkeys
+- **All the feature keys in one place**, right under Settings ▸ Hotkeys: route Next Point, Previous Point and Hide or Show the Route Overlay; Nav Map Zoom In and Out; Rally Cards Next, Previous and First; Trip Meter resets; Restart Course; and Mark My Location. Each is still beside its feature too. Settings ▸ Routes has them again too: since the new Settings page, the route Next and Previous Point keys couldn't be set anywhere.
 
 
 ### 3D Terrain: codes, features and a better mesh

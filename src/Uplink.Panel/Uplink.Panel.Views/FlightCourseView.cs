@@ -105,7 +105,12 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Cmd("↳", "Save to My Routes", "A new route with the course's gates in flying order (start and finish marked), on its moon or planet", () => { if (_course is { } c) { Save(); Say(_shell.SaveCourseAsRoute(c)); } else Say("Make or open a course first.", bad: true); }),
 				CommandRibbon.Cmd("⚑", "Save as a Track", "Your own track on the course's moon or planet - each gate once, as real gates - for Race ▸ Practice and Navigate, to share into a lobby or send to Race Control", SaveAsTrack),
 				CommandRibbon.Cmd("⤒", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
-			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle(), CodesToggle());
+			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle(), CodesToggle(),
+				// v1.5.4: turn the ground and the marks off to see only the course.
+				CommandRibbon.Toggle("⛰", "Ground", "The ground under the course: the 3D mesh, your ground map and terrain captures. Off shows only the course.", GroundMapSettings.Current.CourseGround,
+					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseGround = on }); _surface = null; _view.InvalidateVisual(); }),
+				CommandRibbon.Toggle("◎", "Marks", "Your terrain marks and features (ridges, valleys...). Off shows only the course.", GroundMapSettings.Current.CourseMarks,
+					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseMarks = on }); _view.InvalidateVisual(); }));
 		DockPanel left = new DockPanel();
 		DockPanel.SetDock(_status, Dock.Bottom);
 		_status.Margin = new Thickness(0, 6, 0, 0);
@@ -362,7 +367,7 @@ public sealed class FlightCourseView : UserControl
 	/// <summary>The ground map's cells on the view's body within <paramref name="withinKm"/> of a point (at most 20,000).</summary>
 	internal IReadOnlyList<GroundCell> GroundShown(Vec3 nearKm, double withinKm)
 	{
-		if (!GroundMapSettings.Current.ShowIn3D || ViewBody() is not string body) return Array.Empty<GroundCell>();
+		if (!GroundMapSettings.Current.ShowIn3D || !ShowsGround || ViewBody() is not string body) return Array.Empty<GroundCell>();
 		var cells = _shell.Ground.Grid(body).Cells.Values.Where(c => Vec.Length(Vec.Sub(c.Mean, nearKm)) <= withinKm).ToList();
 		int step = Math.Max(1, cells.Count / 20000);
 		return step == 1 ? cells : cells.Where((_, i) => i % step == 0).ToList();
@@ -480,7 +485,7 @@ public sealed class FlightCourseView : UserControl
 	internal GroundSurface? Surface((Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 	{
 		GroundMapSettings m = GroundMapSettings.Current;
-		if (ViewBody() is not string body) return null;
+		if (!ShowsGround || ViewBody() is not string body) return null;
 		GroundGrid grid = _shell.Ground.Grid(body);
 		TerrainLayer? rec = _terrain.Recording;
 		// The mesh is built from the recorded points: the ground map, the capture in progress, and (when chosen) the saved
@@ -510,10 +515,14 @@ public sealed class FlightCourseView : UserControl
 		return g.Cells.Values.First().Mean;
 	}
 
+	/// <summary>v1.5.4: the Flight Course view can hide the ground (mesh, ground map, captures) and the marks, to show only the course.</summary>
+	internal bool ShowsGround => _groundOnly || GroundMapSettings.Current.CourseGround;
+	internal bool ShowsMarks => _groundOnly || GroundMapSettings.Current.CourseMarks;
+
 	/// <summary>Terrain shown in the 3D view: saved layers on the view's body (not hidden), and the capture in progress.</summary>
 	internal IReadOnlyList<TerrainLayer> TerrainShown()
 	{
-		if (ViewBody() is not string body) return Array.Empty<TerrainLayer>();
+		if (!ShowsGround || ViewBody() is not string body) return Array.Empty<TerrainLayer>();
 		_terrainFiles ??= TerrainStore.All();
 		var list = _terrainFiles.Select(t => t.Layer).Where(l => !TerrainStore.Hidden.Contains(l.Id) && string.Equals(l.Container, body, StringComparison.OrdinalIgnoreCase)).ToList();
 		if (_terrain.Recording is { } rec && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) list.Add(rec);
@@ -1283,7 +1292,7 @@ public sealed class FlightCourseView : UserControl
 		/// </summary>
 		private void DrawFeatures(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 		{
-			if (_owner.ViewBody() is not string body) return;
+			if (!_owner.ShowsMarks || _owner.ViewBody() is not string body) return;
 			GroundMapSettings m = GroundMapSettings.Current;
 			foreach (TerrainFeature feature in TerrainFeatures.On(body))
 			{
@@ -1307,7 +1316,7 @@ public sealed class FlightCourseView : UserControl
 
 		private void DrawMarks(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 		{
-			if (_owner.ViewBody() is not string body) return;
+			if (!_owner.ShowsMarks || _owner.ViewBody() is not string body) return;
 			GroundMapSettings m = GroundMapSettings.Current;
 			foreach (TerrainMark mark in TerrainMarks.On(body))
 			{

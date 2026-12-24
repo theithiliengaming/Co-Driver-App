@@ -40,6 +40,9 @@ public sealed record GroundMapSettings
 	public bool ShowCodes { get; init; } = true;
 	/// <summary>v1.5.4: the key for Mark My Location while you're in the game ("" = none).</summary>
 	public string MarkKey { get; init; } = "Ctrl+Shift+F7";
+	/// <summary>v1.5.4: what the Flight Course view draws besides the course - the ground (mesh, ground map, captures) and marks with features.</summary>
+	public bool CourseGround { get; init; } = true;
+	public bool CourseMarks { get; init; } = true;
 	/// <summary>v1.5.4: the mesh sliders (see <see cref="Uplink.Navigation.Terrain.MeshShaping"/>).</summary>
 	public double MeshFollow { get; init; } = 0.7;
 	public double MeshPower { get; init; } = 2;

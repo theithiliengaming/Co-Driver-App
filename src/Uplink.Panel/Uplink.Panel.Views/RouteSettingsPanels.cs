@@ -69,6 +69,45 @@ public static class RouteSettingsPanels
 		return box;
 	}
 
+	/// <summary>
+	/// v1.5.4: Settings ▸ More Hotkeys - every hotkey that belongs to a feature, in one place (each is also beside its feature):
+	/// route points, the route overlay, Nav Map zoom, Rally Cards, the trip meter, the flight course and Mark My Location.
+	/// </summary>
+	public static Control AllFeatureKeys(RouteStore store)
+	{
+		TextBlock status = Note("");
+		StackPanel panel = new StackPanel { Spacing = 8.0, Margin = new Thickness(0.0, 0.0, 0.0, 16.0) };
+		panel.Children.Add(Note("The keys for each feature, in one place. They work while the game is in front. Press Set…, then the key, mouse button or joystick / HOSAS button you want; Clear turns one off. The main keys (start/stop, mark, HUD, ready) are under Hotkeys."));
+		(bool, string?) Keyed(string key, Action<string> save)
+		{
+			string normal = "";
+			if (key.Length > 0 && !RouteHotkeys.TryNormalise(key, out normal, out string? problem)) return (false, problem);
+			save(normal);
+			return (true, null);
+		}
+		panel.Children.Add(Sub("ROUTES"));
+		panel.Children.Add(KeyRow("Next point", () => store.NextKey, (string key) => (store.SetKeys(key, store.PreviousKey, out string problem), problem), status));
+		panel.Children.Add(KeyRow("Previous point", () => store.PreviousKey, (string key) => (store.SetKeys(store.NextKey, key, out string problem), problem), status));
+		panel.Children.Add(KeyRow("Hide or show the route overlay", () => store.TurnKey, (string key) => (store.SetTurnKey(key, out string problem), problem), status));
+		panel.Children.Add(Sub("NAV MAP"));
+		panel.Children.Add(KeyRow("Zoom in", () => store.NavMap.ZoomInKey, (string key) => Keyed(key, k => store.SetNavMap(store.NavMap with { ZoomInKey = k })), status));
+		panel.Children.Add(KeyRow("Zoom out", () => store.NavMap.ZoomOutKey, (string key) => Keyed(key, k => store.SetNavMap(store.NavMap with { ZoomOutKey = k })), status));
+		panel.Children.Add(Sub("RALLY CARDS"));
+		panel.Children.Add(KeyRow("Next card", () => RallyCards.RallyCardsSettings.Current.NextKey, k => RallyDeckEditor.SetKey(k, (r, n) => r with { NextKey = n }), status));
+		panel.Children.Add(KeyRow("Previous card", () => RallyCards.RallyCardsSettings.Current.PreviousKey, k => RallyDeckEditor.SetKey(k, (r, n) => r with { PreviousKey = n }), status));
+		panel.Children.Add(KeyRow("First card", () => RallyCards.RallyCardsSettings.Current.FirstKey, k => RallyDeckEditor.SetKey(k, (r, n) => r with { FirstKey = n }), status));
+		panel.Children.Add(Sub("TRIP METER"));
+		panel.Children.Add(KeyRow("Reset Trip A", () => TripMeterSettings.Current.ResetAKey, (string key) => Keyed(key, k => TripMeterSettings.Set(TripMeterSettings.Current with { ResetAKey = k })), status));
+		panel.Children.Add(KeyRow("Reset Trip B", () => TripMeterSettings.Current.ResetBKey, (string key) => Keyed(key, k => TripMeterSettings.Set(TripMeterSettings.Current with { ResetBKey = k })), status));
+		panel.Children.Add(KeyRow("Reset both", () => TripMeterSettings.Current.ResetBothKey, (string key) => Keyed(key, k => TripMeterSettings.Set(TripMeterSettings.Current with { ResetBothKey = k })), status));
+		panel.Children.Add(Sub("FLIGHT COURSE"));
+		panel.Children.Add(KeyRow("Restart course", () => FlightHudSettings.Current.RestartKey, (string key) => Keyed(key, k => FlightHudSettings.Set(FlightHudSettings.Current with { RestartKey = k })), status));
+		panel.Children.Add(Sub("3D TERRAIN"));
+		panel.Children.Add(KeyRow("Mark My Location", () => GroundMapSettings.Current.MarkKey, (string key) => Keyed(key, k => GroundMapSettings.Set(GroundMapSettings.Current with { MarkKey = k })), status));
+		panel.Children.Add(status);
+		return new ScrollViewer { Content = panel, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+	}
+
 	public static Control KeysAndBar(RouteStore store)
 	{
 		TextBlock status = Note("");
