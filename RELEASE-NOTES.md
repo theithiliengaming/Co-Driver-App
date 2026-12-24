@@ -19,6 +19,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Race ▸ Practice and Navigate: No Track.** Practice anywhere without picking a track. A flight course times your run by its own gates.
 - Flight courses show their moon or planet by name (Bloom, not "pyro3").
 
+### 3D views: stay put, recenter, names
+- **The view no longer jumps:** in Maps ▸ 3D (Terrain) and the Flight Course view, the center stays where it was when new captures, ground or gates come in. Reset View sets it again.
+- **Center On** (in the 3D View ribbon): Everything Shown, Me (where you are now), or any mark, terrain capture or gate. The view turns to it and comes close, keeping its angle.
+- **Names** switch: hides or shows the names beside marks, captures and gates.
+
 ### Routes as spreadsheets
 - **Import a spreadsheet:** Routes ▸ My Routes ▸ **Import** now also takes CSV files (comma, tab or semicolon), such as a **Starmap.space** location sheet. Each moon or planet in the file becomes a new route, named after the file; press Save to keep it.
 - **Add from CSV** (beside Add Places in the route editor) adds a spreadsheet's points for that route's moon or planet to its end.
