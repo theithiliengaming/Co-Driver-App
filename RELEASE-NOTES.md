@@ -19,6 +19,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Race ▸ Navigate, Practice and Lobby** lay their panels out in **two left-aligned columns** on a wide window (one column, still left-aligned, when it's narrow) instead of one centred strip.
 - **Teams & Party** has two columns too: **Party** (with the status panels under it) and **Team**, under your Racer ID.
 - **Activity ▸ Runs** (Recorded Runs) is as wide as the Tracks panels instead of the full window.
+- **Panels line up:** on Race ▸ Practice and Lobby the blue Race Time, Live Readout, This Session and Messages panels now share the column's edges with the cards above and below them (Flight Course Practice, Party Race), instead of sitting 16 px inside.
 
 ### News ▸ Discord Channel
 - **Link the news channel from the app:** Race Control ▸ News ▸ **Discord Channel** - paste the channel's webhook link (Discord: channel settings ▸ Integrations ▸ Webhooks ▸ Copy Webhook URL) and press Link. A short hello posts in the channel so you can see it worked.

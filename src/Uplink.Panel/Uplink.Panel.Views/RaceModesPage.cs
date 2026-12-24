@@ -40,12 +40,12 @@ public static class RaceModesPage
 				("flight", new FlightPracticeCard(shell)),
 				("route", MapAndRoute(shell, finish: true)),
 				("ghost", new GhostCard(shell)),
-				("control", new ControlView { DataContext = shell.Control })
+				("control", new ControlView { DataContext = shell.Control, Flush = true })
 			}).ToArray();
 			int half = (cards.Length + 1) / 2;
 			return Scroll(Header(shell, PanelMode.Race), cards.Take(half).ToArray(), cards.Skip(half).ToArray());
 		});
-		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new Control[] { new PartyRaceCard(shell), new ControlView { DataContext = shell.Control } }, new[] { MapAndRoute(shell, finish: false) }));
+		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new Control[] { new PartyRaceCard(shell), new ControlView { DataContext = shell.Control, Flush = true } }, new[] { MapAndRoute(shell, finish: false) }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
 		// v1.5: no Industry tab - Race takes every kind of event key (an Industry key opens the Industry join card there).
 		return strip;

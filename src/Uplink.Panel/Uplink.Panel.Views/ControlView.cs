@@ -224,6 +224,15 @@ public class ControlView : UserControl
 	[CompilerGenerated]
 	private static Action<object> _0021XamlIlPopulateOverride;
 
+	/// <summary>
+	/// v1.5.4: no inset of its own, so its panels line up with the other cards in a page column (Race ▸ Practice and Lobby).
+	/// The main window's own Control page keeps its 16 px inset.
+	/// </summary>
+	public bool Flush
+	{
+		set { if (Content is PageScroller { Content: StackPanel s }) s.Margin = value ? new Thickness(0.0) : new Thickness(16.0); }
+	}
+
 	public ControlView()
 	{
 		InitializeComponent();

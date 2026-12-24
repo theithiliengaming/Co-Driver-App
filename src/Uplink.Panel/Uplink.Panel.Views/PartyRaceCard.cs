@@ -32,7 +32,7 @@ public sealed class PartyRaceCard : UserControl
 
 	private readonly ShellViewModel _shell;
 	private readonly StackPanel _body = new StackPanel { Spacing = 12.0 };
-	private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Muted };
+	private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.0, Foreground = Muted, IsVisible = false };
 	private readonly TextBlock _clock = new TextBlock { FontFamily = Mono, FontSize = 30.0, FontWeight = FontWeight.Bold };
 	private readonly DispatcherTimer _tick;
 	private string _shape = "-";
@@ -292,6 +292,7 @@ public sealed class PartyRaceCard : UserControl
 	private void Say(string text, bool bad)
 	{
 		_status.Text = text;
+		_status.IsVisible = !string.IsNullOrEmpty(text); // no empty line (and gap) under the card
 		_status.Foreground = bad ? Bad : Muted;
 	}
 
