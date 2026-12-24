@@ -1,3 +1,5 @@
+using Uplink.Dashes.App;
+using Uplink.Telemetry;
 using System.Text.Json;
 using System.Numerics;
 using Uplink.Dashes;
@@ -77,7 +79,7 @@ Check(!DashReadings.From(_ => null, null).Seated, "nothing sent means nobody's d
 	Check(Of(("type", 1), ("power.powerplants", 0), ("power.engines", 1)) is { Power: true, Engines: true }, "engines on means there's power");
 	Check(Of(("type", 2), ("power.powerplants", 0), ("power.engines", 0), ("flight.instruments.speed", 12)) is { Power: true, Engines: true }, "so does moving");
 	Check(Of(("type", 1), ("power.powerplants", 1), ("power.engines", 0)) is { Power: true, Engines: false }, "engines off with the power on stays that way");
-	var idle = new EngineSim();
+	var idle = new EngineSim { Starts = "off" };
 	for (int i = 0; i < 60; i++) idle.Step(Of(("type", 1)), DashLibrary.Load(null).Find(null).Engine, .05);
 	Check(idle.Rpm > 600, "and the engine idles, so there's something to hear");
 }
@@ -184,6 +186,192 @@ foreach (DashDefinition d in library.All)
 	Check(Watch(fly with { Quantum = 5 }, 8) is { Over: false, Check: false } && j.SmallNeedles[0].At < .6, d.Id + ": and all settles after it");
 	j.Settings.Quantum = "light"; Watch(fly with { Quantum = 4, Speed = 2e8 }, 6);
 	Check(j.SmallNeedles[0].At < .9, d.Id + ": with light speed numbers the gauges stay true");
+}
+
+// ---- is it running? ----
+{
+	const string V = "vehicle.state.";
+	// A frame as the game sends it: the vehicle type, speed, its switches (null: none sent) and the power light.
+	DashReadings Frame(string ship, int type, double speed, bool? plant, bool? engines, bool? sensors, int light) => DashReadings.From(p => p switch
+	{
+		V + "type" => type, V + "flight.instruments.speed" => speed, V + "power.powerplants" => plant is bool a ? a ? 1 : 0 : null,
+		V + "power.engines" => engines is bool b ? b ? 1 : 0 : null, V + "power.sensors" => sensors is bool c2 ? c2 ? 1 : 0 : null, V + "annunciators.pwr" => light, _ => null
+	}, ship);
+	(DashEngine E, DashSettings S) Fresh(DashSettings? s = null) { s ??= new DashSettings(); return (new DashEngine(library.Find("nineties-diesel-pickup"), s), s); }
+	void For(DashEngine e, double seconds, DashReadings r) { for (double t = 0; t < seconds; t += .05) e.Read(r, .05); }
+	double idle = library.Find("nineties-diesel-pickup").Engine.Idle;
+
+	var (a, _) = Fresh();
+	For(a, 20, Frame("ursa", 2, 0, true, false, true, 1));
+	Check(a.Now.Engines && a.Sim.Rpm > idle * .9, "the app starts while you sit in a running rover, parked: it idles, though the engines switch says off");
+	For(a, 3, Frame("ursa", 2, 0, false, false, true, 2));
+	Check(!a.Now.Power && a.Sim.Rpm < 5, "switched off, it stops, even with a system left switched on");
+	For(a, 2, Frame("ursa", 2, 0, true, false, true, 1));
+	Check(a.Now.Engines, "and on again, it starts");
+	For(a, 1, DashReadings.None);
+	Check(a.Ignition.LeftRunning == true && a.Sim.Rpm < idle, "getting out, it remembers it was left running");
+	For(a, 1, Frame("ursa", 2, 0, true, false, true, 1));
+	Check(a.Ignition.LeftRunning == null && a.Now.Engines, "getting back in, it's running again");
+	For(a, 1, Frame("ursa", 2, 0, false, false, false, 2)); For(a, 1, DashReadings.None);
+	Check(a.Ignition.LeftRunning == false, "or that it was left off");
+
+	var (b, _) = Fresh();
+	For(b, 2, Frame("mule", 2, 0, null, null, null, 0)); Check(b.Now.Engines, "a rover that reports no switches runs");
+	For(b, 2, Frame("cart", 2, 0, false, false, false, 0)); Check(b.Now.Engines, "so does one whose switches all say off with nothing to back it up");
+
+	var (c1, kept) = Fresh();
+	For(c1, 2, Frame("odd", 2, 0, false, false, false, 2)); Check(!c1.Now.Power, "everything off, power light too: off");
+	For(c1, 6, Frame("odd", 2, 12, false, false, false, 2)); Check(c1.Now.Engines, "but it drives, so it's running");
+	For(c1, 2, Frame("odd", 2, 0, false, false, false, 2)); Check(c1.Now.Engines, "and once it's known not to report, it idles when parked");
+	For(Fresh(kept).E, .1, DashReadings.None);
+	var (c3, _) = Fresh(kept); For(c3, 1, Frame("odd", 2, 0, false, false, false, 2)); Check(c3.Now.Engines, "the next time the app starts too");
+
+	var (s1, _) = Fresh();
+	For(s1, 1, Frame("ship", 1, 0, false, false, false, 2)); Check(!s1.Now.Power, "a cold ship is dark");
+	For(s1, 1, Frame("ship", 1, 0, true, false, true, 1)); Check(s1.Now.Power && !s1.Now.Engines && s1.Sim.Rpm < 5, "a ship with power but engines off doesn't idle");
+	For(s1, 1, Frame("ship", 1, 0, true, true, true, 1)); Check(s1.Now.Engines, "engines on: it runs");
+	s1.Settings.Ignition = "seat"; For(s1, 1, Frame("ship", 1, 0, false, false, false, 2)); Check(s1.Now.Engines, "or always, when set to run in the seat");
+}
+
+// ---- rovers: a speed without the game's ----
+{
+	var drive = new RoverDrive();
+	void Hold(double s, Pedals p, double top = 30) { for (double t = 0; t < s; t += .05) drive.Step(p, top, .05); }
+	Hold(3, default); Check(drive.Speed == 0, "no pedals, no speed");
+	Hold(2, new(1, 0)); double two = drive.Speed; Hold(25, new(1, 0));
+	Check(two is > 8 and < 16, "it gathers speed"); Near(drive.Speed, 24, 1, "and settles at a cruise");
+	Hold(20, new(1, 0, true)); Near(drive.Speed, 30, 1, "with boost, at its top speed");
+	Hold(2, default); double coast = drive.Speed; Check(coast is > 15 and < 29, "off the gas it coasts");
+	Hold(2.5, new(0, 1)); Check(drive.Speed < 3, "brakes bring it down"); Hold(4, new(0, 1)); Check(drive.Reversing && drive.Speed < 9, "then it backs up, slowly");
+	Hold(8, default); Check(drive.Speed == 0, "and rolls to a stop");
+
+	var e = new DashEngine(library.Find("nineties-diesel-pickup"), new DashSettings());
+	void Roll(double s, double v, bool est) { for (double t = 0; t < s; t += .05) { e.Read(new DashReadings { Seated = true, Ground = true, Bare = true, Estimated = est, Power = true, Engines = true, Ship = "ursa", Speed = v, Hull = 1, Hydrogen = 1 }, .05); for (int k = 0; k < 3; k++) e.Step(.05 / 3); } }
+	Roll(3, 0, true); double idle = e.Sim.Rpm; Roll(3, 15, true);
+	Check(e.Sim.Rpm > idle + 200 && e.Note == "EST. SPEED" && Math.Abs(e.SpeedNeedle.At * e.SpeedStep * 9 - 15 * 2.23694) < 1, "driving, the revs and the speedometer come up, marked as an estimate");
+	Check(e.SmallNeedles[0].At > .2 && e.SmallNeedles[3].At < 0, "oil is simulated, fuel rests: the game doesn't send it");
+	Roll(1, 15, false); Check(e.Note == "", "a measured speed isn't marked");
+
+	var at = new PositionSpeed();
+	double T = 0; for (; T < 4; T += .25) at.Add(1000 + T * .02 + (Math.Abs(T - 3) < .01 ? 5 : 0), 2, 3, "daymar", T);
+	Near(at.At(T) ?? -1, 20, 1.5, "20 m/s from positions, one of them misread");
+	Check(at.At(T + 5) == null, "and nothing once they stop coming");
+	for (double k = 0; k < 3; k += .25) at.Add(7, 7, 7, "yela", T + k);
+	Check(at.At(T + 3) == 0, "parked is zero");
+	Check(SeatName.Plain("TMBL_Nova_SCItem_Seat_CoDriver_12") == "Nova" && SeatName.Vehicle("") == "", "a vehicle's name from its seat");
+}
+
+// ---- slowing down, reverse, and sticks and pedals ----
+{
+	(double Up, double End, double LoadMax) Slow(DashReadings at, double from, double rate)
+	{
+		var sim = new EngineSim(); EngineSpec spec = library.Find("nineties-diesel-pickup").Engine;
+		for (double t = 0; t < 8; t += .05) sim.Step(at with { Speed = Math.Min(from, t * from / 5) }, spec, .05);
+		double up = 0, last = 0, load = 0; bool first = true;
+		for (double t = 0; t < from / rate + 2; t += .05)
+		{
+			sim.Step(at with { Speed = Math.Max(0, from - rate * t) }, spec, .05);
+			if (t < .5) { last = sim.Rpm; continue; }                                       // the first half second is letting off
+			if (!first) up = Math.Max(up, sim.Rpm - last);
+			(last, first, load) = (sim.Rpm, false, Math.Max(load, sim.Load));
+		}
+		return (up, sim.Rpm - spec.Idle, load);
+	}
+	foreach (var (what, at, from) in new[] { ("a truck", new DashReadings { Seated = true, Power = true, Engines = true, Ground = true }, 30.0), ("a ship", new DashReadings { Seated = true, Power = true, Engines = true, Mode = 2 }, 200.0) })
+		foreach (double rate in new[] { from / 30, from / 12, from / 4 })
+		{
+			var (up, end, load) = Slow(at, from, rate);
+			Check(up < 1 && Math.Abs(end) < 25 && load < .02, $"{what} slowing at {rate:0.0}: the revs only fall, to idle, and the turbo stays out of it ({up:0.0}, {end:0}, {load:0.00})");
+		}
+
+	var e = new DashEngine(library.Find("nineties-diesel-pickup"), new DashSettings());
+	var go = new DashReadings { Seated = true, Power = true, Engines = true, Ground = true, Speed = 4 };
+	e.Read(go with { Backing = true }, .05); e.Step(.05); Check(e.Selector == 1 && e.SelectorNames[1] == "R", "back held: R");
+	e.Read(go, .05); e.Step(.05); Check(e.Selector == 3, "let go: D");
+	e.Settings.ShipNames = true; e.Read(go with { Backing = true }, .05); e.Step(.05); Check(e.SelectorNames[e.SelectorPlace] == "REV", "with ship names it says REV");
+
+	foreach (string text in new[] { "W", "Space", "joy:231D:0200:1:Y:32767:0", "joy:044F:B679:0:R:65535:0", "joy:231D:0201:0:B32" }) Check(PedalBinding.Parse(text)?.ToString() == text, "a control is kept: " + text);
+	foreach (string? text in new[] { "", null, "joy", "joy:1:2:3:Q:0:65535", "joy:231D:0200:0:B33", "joy:231D:0200:0:Y:5:5", "Banana" }) Check(PedalBinding.Parse(text) == null, "not a control: " + text);
+	PedalBinding stick = PedalBinding.Parse("joy:231D:0200:0:Y:32767:0")!, pedal = PedalBinding.Parse("joy:044F:B679:0:Z:65535:0")!;
+	Check(stick.Push(32767) == 0 && stick.Push(33500) == 0 && stick.Push(65535) == 0 && stick.Push(0) == 1 && stick.Push(16000) is > .4 and < .6, "a stick pushed forward, and not when pulled back");
+	Check(pedal.Push(65535) == 0 && pedal.Push(0) == 1, "a pedal that rests at the top of its travel");
+	Check(PedalBinding.Moved(new[] { 32000, 33100, 0 }, new[] { 32100, 5000, 900 }) == (1, 32767, 0), "a stick is noticed, resting in the middle");
+	Check(PedalBinding.Moved(new[] { 32000, 33100, 65400 }, new[] { 32100, 33000, 20000 }) == (2, 65535, 0), "so is a pedal, resting at one end");
+	Check(PedalBinding.Moved(new[] { 32000, 33100 }, new[] { 40000, 26000 }) == null, "a nudge isn't a choice");
+	Check(SeatName.Drives("TMBL_Cyclone_SCItem_Seat_Driver_9") && SeatName.Drives("RSI_URSA_ROVER_SCITEM_SEAT_PILOT_7") && !SeatName.Drives("TMBL_Nova_SCItem_Seat_CoDriver_1") && !SeatName.Drives("TMBL_Cyclone_SCItem_Seat_Passenger_2"), "whose seat it is, from its name");
+}
+
+// ---- the starter ----
+{
+	EngineSpec spec = library.Find("nineties-diesel-pickup").Engine;
+	var on = new DashReadings { Seated = true, Power = true, Engines = true, Ground = true };
+	var motor = new EngineSim { Starts = "once" }; double cranked = 0, peak = 0; bool slow = true;
+	for (double t = 0; t < 6; t += .05) { motor.Step(on, spec, .05); if (motor.Cranking) { cranked += .05; slow &= motor.Rpm < spec.Idle * .35 && motor.Load == 0; } else peak = Math.Max(peak, motor.Rpm); }
+	Check(slow, "on the starter it turns slowly");
+	Near(cranked, spec.Crank, .11, "it cranks for as long as the dash says"); Check(peak > spec.Idle * 1.15, "catches with a flare"); Near(motor.Rpm, spec.Idle, 15, "and settles to idle");
+	for (double t = 0; t < 1; t += .05) motor.Step(on, spec, .05); Check(!motor.Cranking, "running, it doesn't crank again");
+	for (double t = 0; t < 3; t += .05) motor.Step(DashReadings.None, spec, .05); motor.Step(on, spec, .05); Check(motor.Cranking, "off and on again, it does");
+	var going = new EngineSim(); going.Step(on with { Speed = 15 }, spec, .05); Check(!going.Cranking, "already moving, it was running all along");
+	var quiet = new EngineSim { Starts = "off" }; quiet.Step(on, spec, .05); Check(!quiet.Cranking, "and not when switched off");
+
+	// Cold: two tries.
+	(int Tries, double Caught, double High) Begin(EngineSim m, EngineSpec sp, double secs) { int n = 0; bool was = false; double at = -1, high = 0; for (double t = 0; t < secs; t += .05) { m.Step(on, sp, .05); if (m.Cranking && !was) n++; if (was && !m.Cranking) at = t; was = m.Cranking; high = Math.Max(high, m.Rpm); } return (n, at, high); }
+	var cold = new EngineSim(); var began = Begin(cold, spec, 24);
+	Check(began.Tries == 1 && began.Caught is > 2 and < 2.5 && began.High < spec.Idle * 1.55, $"a cold diesel goes straight to the crank that fires over, after {began.Caught:0.0} s"); Near(cold.Rpm, spec.Idle, 15, "then settles");
+	for (double t = 0; t < 60; t += .05) cold.Step(DashReadings.None, spec, .05); Check(Begin(cold, spec, 10).Caught < 1.8, "a minute later it's still warm: a short crank");
+	for (double t = 0; t < 700; t += .5) cold.Step(DashReadings.None, spec, .5); Check(Begin(cold, spec, 12).Caught > 2, "after a long rest, a cold one again");
+	var frozen = Begin(new EngineSim { Starts = "freezing" }, spec, 40); Check(frozen.Tries == 2 && frozen.Caught is > 25 and < 26, $"below freezing it takes as long as the real one: {frozen.Caught:0.0} s");
+	Check(Begin(new EngineSim(), library.Find("seventies-pickup").Engine, 10).Tries == 1, "a petrol V8 catches on the first");
+	var hurry = new EngineSim(); hurry.Step(on, spec, .05); hurry.Step(on with { Speed = 5 }, spec, .05); Check(!hurry.Cranking, "driving off ends the starting");
+	var voice = new EngineSound(spec); var l = new float[4410]; var r2 = new float[4410]; double Loud() { voice.Fill(l, r2); return Math.Sqrt(l.Average(x => (double)x * x)); }
+	voice.Set(spec.Idle * .24, 0, .8, .6, false, true); double top = 0; for (int i = 0; i < 12; i++) top = Math.Max(top, Loud());
+	Check(top is > .03 and < .6 && l.All(float.IsFinite), "the starter is heard: " + top.ToString("0.000"));
+	voice.Set(0, 0, .8, .6, false); for (int i = 0; i < 40; i++) top = Loud(); Check(top < .002, "and stops");
+}
+
+// ---- getting out ----
+{
+	var e = new DashEngine(library.Find("nineties-diesel-pickup"), new DashSettings());
+	var run = new DashReadings { Seated = true, Ship = "ursa", Ground = true, Bare = true, Power = true, Engines = true, Speed = 20, Estimated = true };
+	for (double t = 0; t < 3; t += .05) e.Read(run, .05);
+	DashReadings? left = e.Now.Parked();
+	for (double t = 0; t < 6; t += .05) { e.Read(left!, .05); e.Step(.05); }
+	Check(e.Sim.Rpm > e.Dash.Engine.Idle * .9 && e.Sim.Rpm < e.Dash.Engine.Idle * 1.2 && e.Now.Speed == 0 && e.Selector == 0 && e.Note == "", "left running: it idles in Park after you get out");
+	Check((run with { Power = false }).Parked() == null && DashReadings.None.Parked() == null, "left off: it stays off");
+}
+
+// ---- what arrives from the game ----
+{
+	double clock = 100; int again = 0; ulong number = 1;
+	TelemetryStatus status = TelemetryStatus.Connected;
+	TelemetrySnapshot? frame = null;
+	IReadOnlyList<TelemetryField> fields = Array.Empty<TelemetryField>();
+	TelemetrySnapshot Shot(bool vehicle, TelemetryLocomotion where, bool pilot, ulong n) => new(DateTime.UtcNow, n, 0, TelemetryGameState.InGame, false, "", true, where, pilot, "", Array.Empty<string>(),
+		vehicle ? new TelemetryVehicle("Ursa", "ursa", "", TelemetryVehicleType.Ground, null, 0, null, null, null, null, null) : null);
+	var feed = new DashTelemetry(() => status, () => "Connected", () => frame, () => fields) { Clock = () => clock, Reconnect = () => again++ };
+	DashFeed Go(double seconds, Func<TelemetrySnapshot> next) { DashFeed f = default; for (double t = 0; t < seconds; t += .05) { clock += .05; frame = next(); DashFeed got = feed.Next(); if (got.Readings != null || got.Message != null) f = got; } return f; }
+
+	fields = new TelemetryField[] { new("vehicle.state.class_name", "ursa"), new("vehicle.state.type", "Ground", 2), new("vehicle.state.power.powerplants", "true", 1), new("vehicle.state.power.engines", "false", 0), new("vehicle.state.flight.instruments.speed", "0", 0) };
+	DashFeed f1 = Go(2, () => Shot(true, TelemetryLocomotion.Seated, true, number++));
+	Check(f1.Readings is { Seated: true, Ground: true } && System.Text.RegularExpressions.Regex.IsMatch(feed.Report(), "Updating: yes, (19|20|21) ") && feed.Report().Contains("Power plant: on. Engines: off"), "starting up in the seat: the rover is read, and the report says it's updating");
+	bool frozen = false;
+	for (double t = 0; t < 4; t += .05) { clock += .05; frame = Shot(true, TelemetryLocomotion.Seated, true, number); frozen |= feed.Next() is { Message: "FROZEN", Hold: true }; }
+	Check(frozen && again == 1, "the same frame again and again is noticed, and it connects again");
+	Check(Go(1, () => Shot(true, TelemetryLocomotion.Seated, true, ++number)).Readings != null, "new frames: straight back to work");
+	again = 0; clock += 30;
+	fields = new TelemetryField[] { new("actor.state.seat_name", "RSI_URSA_ROVER_SCITEM_SEAT_PILOT_7"), new("actor.state.crew_role", "Pilot", 1) };
+	DashFeed f3 = Go(5, () => Shot(false, TelemetryLocomotion.Seated, true, ++number));
+	Check(f3 is { Message: "NO DATA", Seat: DashSeat.Driver } && again == 1 && f3.SeatName == "RSI_URSA_ROVER_SCITEM_SEAT_PILOT_7" && f3.Status.Contains("Ursa Rover") && feed.Report().Contains("Vehicle: NONE"), "at the controls with no vehicle sent: says so and connects again");
+	again = 0; Go(300, () => Shot(false, TelemetryLocomotion.Seated, true, ++number));
+	Check(again == 0, "once only: for a rover it's normal");
+	again = 0; Check(Go(120, () => Shot(false, TelemetryLocomotion.OnFoot, false, ++number)).Message == "NO VEHICLE" && again == 0, "on foot is no fault");
+	fields = new TelemetryField[] { new("actor.state.seat_name", "TMBL_Cyclone_SCItem_Seat_Driver_9") };
+	Check(Go(1, () => Shot(false, TelemetryLocomotion.Seated, false, ++number)) is { Seat: DashSeat.Driver }, "a Cyclone's driver, by the name of the seat");
+	fields = new TelemetryField[] { new("actor.state.seat_name", "TMBL_Cyclone_SCItem_Seat_Passenger_9") };
+	Check(Go(1, () => Shot(false, TelemetryLocomotion.Seated, false, ++number)) is { Message: "NOT DRIVING", Seat: DashSeat.Seated }, "a seat that isn't the driver's");
+	feed.Refresh(); status = TelemetryStatus.Connecting; clock += .05;
+	Check(again == 1 && feed.Next() is { Message: "REFRESHING", Hold: true }, "refresh connects again without dropping the needles");
+	clock += 5; Check(feed.Next().Message == "NO SIGNAL", "and says so if nothing comes back");
 }
 
 // ---- the sample gives way to the game ----
@@ -357,4 +545,10 @@ sealed class Counter : IDashCanvas, DashRenderer.IHost
 	public void Fill(DashPath p, DashBrush b) { Look(p); foreach (DashStop s in b.Stops) if (s.At is < 0 or > 1) Bad++; }
 	public void Stroke(DashPath p, uint c, double w, bool round) { Look(p); if (!(w > 0)) Bad++; }
 	private void Look(DashPath p) { Shapes++; foreach (float v in p.P) if (!float.IsFinite(v) || Math.Abs(v) > 500) { Bad++; break; } }
+}
+
+namespace Uplink.Telemetry
+{
+	/// <summary>As in TelemetryMapper.cs, which needs the protobuf package.</summary>
+	public readonly record struct TelemetryField(string Path, string Text, double? Number = null);
 }

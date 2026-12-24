@@ -17,8 +17,21 @@ public sealed class EngineSim
 	public double Load { get; private set; }
 	/// <summary>Gear of the automatic in a ground vehicle, 1 up.</summary>
 	public int Gear { get; private set; } = 1;
+	/// <summary>The starter is turning it over; it hasn't caught yet.</summary>
+	public bool Cranking { get; private set; }
+	/// <summary>A cold engine hammering just after it fires, 0 to 1.</summary>
+	public double Rough { get; private set; }
+	/// <summary>cold (rough after a long rest), freezing (then with a first try that dies), once (always warm), always (rough every time) or off.</summary>
+	public string Starts { get; set; } = "cold";
+	/// <summary>Seconds into starting, or below zero when it isn't.</summary>
+	private double _starting = -1, _off = StartUp.CoolsAfter;
+	private StartKind _kind;
+	private StartKind Kind(bool cold) => !cold || Starts == "once" ? StartKind.Warm : Starts == "freezing" ? StartKind.Freezing : StartKind.Cold;
+	private bool _ran;
 	/// <summary>Sine of the angle being driven, + uphill, from the climb rate and speed.</summary>
 	public double Slope { get; private set; }
+	private bool _dropping;
+	private double _falling, _dropFrom, _dropSpeed, _easy;
 	private double _accel, _last, _pull, _signed, _sinceShift = 9;
 
 	private static readonly double[] Shifts = { 0, .16, .4, .72, 1.15 };
@@ -38,9 +51,44 @@ public sealed class EngineSim
 		if (r.Ground) { v = Automatic(r, e, signed, dt); load = _pull; }
 		else { Gear = 1; Slope = 0; }
 		double rpm = run ? e.Idle + (e.Limit - e.Idle) * v / 3.4 : 0;
+		// Slowing down, the revs only fall, in step with the speed: no blips from gears going down, no turbo picking up.
+		_falling += (Math.Clamp(signed, -40, 40) - _falling) * Math.Min(1, dt * 4);
+		bool driven = r.Ground ? _pull > .1 || Slope < -.08 : r.BoostOutput > .05;
+		if (!_dropping && run && !driven && !r.Traveling && _falling < (r.Ground ? -.4 : -1.5)) (_dropping, _dropFrom, _dropSpeed, _easy) = (true, Math.Min(v, Math.Max(0, (Rpm - e.Idle) / (e.Limit - e.Idle) * 3.4)), Math.Max(r.Speed, .1), 0);
+		else if (_dropping)
+		{
+			_easy = _falling > -.15 ? _easy + dt : 0;
+			if (driven || !run || r.Traveling || _falling > (r.Ground ? .4 : 1.5) || _easy > 1.2) _dropping = false;
+		}
+		if (_dropping)
+		{
+			_dropFrom = Math.Min(_dropFrom, 3.4);
+			rpm = Math.Min(Rpm, e.Idle + (e.Limit - e.Idle) * _dropFrom * Math.Min(1, r.Speed / _dropSpeed) / 3.4);
+			rpm = Math.Max(rpm, e.Idle);
+			load = 0;
+		}
 		if (r.Traveling && run) rpm = e.Limit;                                      // pinned in the red
+		// From standstill the starter turns it over, then it catches, flares and settles. Already on the move, it was running.
+		_off = run ? _off : _off + dt;
+		if (run && !_ran)
+		{
+			_starting = Starts != "off" && Rpm < e.Idle * .4 && r.Speed < 2 && !r.Traveling ? 0 : -1;
+			(_kind, _off) = (Kind(Starts == "always" || _off >= StartUp.CoolsAfter), 0);
+		}
+		if (!run || r.Speed > 2 || _starting > StartUp.Length(e, _kind)) _starting = -1;
+		_ran = run;
+		(Cranking, Rough) = (false, 0);
+		bool starting = _starting >= 0;
+		if (starting)
+		{
+			bool caught = _starting >= StartUp.Catches(e, _kind);
+			(Cranking, double turn, double work, Rough) = StartUp.At(_starting, e, _kind);
+			// Once it has caught, the pedal works.
+			(rpm, load) = caught ? (Math.Max(rpm > e.Idle * 1.6 ? rpm : 0, turn), Math.Max(load, work)) : (turn, work);
+			_starting += dt;
+		}
 		Load = run ? r.Traveling ? 1 : load : 0;
-		Rpm = Ease(Rpm, Math.Clamp(rpm, 0, e.Limit * 1.02), r.Ground && _sinceShift < .5 ? .16 : .3, dt);              // shifts are quick
+		Rpm = Ease(Rpm, Math.Clamp(rpm, 0, e.Limit * 1.02), Cranking ? .06 : starting ? .12 : r.Ground && _sinceShift < .5 ? .16 : .3, dt);              // shifts are quick
 		Oil = Ease(Oil, run ? .34 + Rpm / e.Limit * .41 : 0, .6, dt);
 		Volt = Ease(Volt, on ? (run ? .6 : .42) - load * .06 : 0, .6, dt);
 		bool hot = r.Warnings.TryGetValue("cool", out int c) && c > 2;
@@ -71,15 +119,29 @@ public sealed class EngineSim
 		return Math.Max(Gear == 1 ? _pull * .7 : 0, Revs(Gear) + _pull * .22 - .72);
 	}
 
-	/// <summary>Seconds the sound test runs: idle, rev up, hold, let off, blip, idle.</summary>
-	public const double TestSeconds = 9.5;
+	/// <summary>Seconds the sound test runs: the starter, idle, rev up, hold, let off, blip, idle.</summary>
+	public const double TestSeconds = DriveSeconds + 2.5;
+	private const double DriveSeconds = 9.5;
 	// Seconds, revs (0 idle to 1 limit), load.
-	private static readonly (double T, double Revs, double Load)[] TestRun = { (0, 0, .05), (2, 0, .05), (3.8, .78, 1), (4.8, .81, .9), (6.4, .03, .05), (6.9, .01, .05), (7.4, .52, 1), (8.3, .01, .05), (TestSeconds, 0, .05) };
+	private static readonly (double T, double Revs, double Load)[] TestRun = { (0, 0, .05), (2, 0, .05), (3.8, .78, 1), (4.8, .81, .9), (6.4, .03, .05), (6.9, .01, .05), (7.4, .52, 1), (8.3, .01, .05), (DriveSeconds, 0, .05) };
 
 	/// <summary>Puts the engine where the sound test has it at <paramref name="t"/> seconds; needs no vehicle.</summary>
+	public void RunColdStart(double t, EngineSpec e) 
+	{
+		StartKind k = Starts == "freezing" ? StartKind.Freezing : StartKind.Cold;
+		(_ran, _starting) = (true, -1);
+		(Cranking, Rpm, Load, Rough) = t < StartUp.Length(e, k) ? StartUp.At(t, e, k) : new Starting(false, e.Idle, .05, 0);
+	}
+	public double ColdSeconds(EngineSpec e) => StartUp.Length(e, Starts == "freezing" ? StartKind.Freezing : StartKind.Cold) + 2;
+
 	public void RunTest(double t, EngineSpec e)
 	{
-		if (t >= TestSeconds) { Rpm = Load = 0; return; }
+		(Cranking, Rough) = (false, 0);
+		if (t >= TestSeconds) { Rpm = Load = 0; _ran = false; return; }
+		(_ran, _starting) = (true, -1);
+		double start = StartUp.Length(e, StartKind.Warm);
+		if (t < start) { (Cranking, Rpm, Load, Rough) = StartUp.At(t, e, StartKind.Warm); return; }
+		t = Math.Max(0, t - start);
 		int i = 0;
 		while (i < TestRun.Length - 2 && t > TestRun[i + 1].T) i++;
 		var (a, b) = (TestRun[i], TestRun[i + 1]);
@@ -129,6 +191,8 @@ public sealed class DashEngine
 	public DashSetup Setup { get; private set; }
 	public DashReadings Now { get; private set; } = DashReadings.None;
 	public EngineSim Sim { get; } = new();
+	/// <summary>Whether the vehicle is running, and how that's known.</summary>
+	public Ignition Ignition { get; } = new();
 	/// <summary>Shown on the display in place of everything else (NO SIGNAL), or null.</summary>
 	public string? Message { get; set; }
 
@@ -223,9 +287,10 @@ public sealed class DashEngine
 	public void Read(DashReadings r, double dt)
 	{
 		bool had = Now.Power;
-		Now = r;
+		Now = r = Ignition.Settle(r, Settings, Math.Clamp(dt, 0, .5));
 		if (r.Power && !had) _bulbCheck = 2.2;                                      // every lamp lights when the key turns
 		dt = Math.Clamp(dt, 0, .5);
+		Sim.Starts = Settings.StartUp;
 		Sim.Step(r, Dash.Engine, dt);
 		Motion.Read(r, dt);
 		if (r.Seated && !r.Traveling && r.Speed < 3e6) { Settings.Odometer += r.Speed * dt; Settings.Trip += r.Speed * dt; }
@@ -279,7 +344,13 @@ public sealed class DashEngine
 		_clock += dt;
 		bool moved = Changed;
 		Changed = false;
-		if (_test >= 0) { _test += dt; Sim.RunTest(_test, Dash.Engine); if (_test >= EngineSim.TestSeconds) _test = -1; }
+		if (_test >= 0)
+		{
+			_test += dt;
+			Sim.Starts = Settings.StartUp;
+			if (_coldTest) { Sim.RunColdStart(_test, Dash.Engine); if (_test >= Sim.ColdSeconds(Dash.Engine)) { _test = -1; Sim.RunTest(EngineSim.TestSeconds, Dash.Engine); } }
+			else { Sim.RunTest(_test, Dash.Engine); if (_test >= EngineSim.TestSeconds) _test = -1; }
+		}
 		double to = LightOn ? 1 : 0;
 		if (Math.Abs(to - Lit) > .002) { Lit += (to - Lit) * Math.Min(1, dt / (to > 0 ? .13 : .09)); moved = true; }
 		else Lit = to;
@@ -293,8 +364,8 @@ public sealed class DashEngine
 			while (i > 0 && v < 10 * Numbers * ranges[i - 1] * .85) i--;
 		}
 		_range = ranges[i];
-		Note = Sample ? "SAMPLE DRIVE" : Now.Traveling ? "QUANTUM" : _range > 1 ? "SPEED x" + _range : "";
-		Selector = !Now.Seated || !Now.Power || Now.Landed ? 0 : Now.Traveling ? 3 : Now.Speed < .5 ? 2 : Now.Ground ? !Settings.ShipNames && Sim.Slope > .08 && Sim.Gear < 3 ? 6 - Sim.Gear : 3 : Now.Vtol == 3 ? 5 : Now.Mode == 1 ? 3 : 4;
+		Note = Sample ? "SAMPLE DRIVE" : Now.Estimated ? "EST. SPEED" : Now.Traveling ? "QUANTUM" : _range > 1 ? "SPEED x" + _range : "";
+		Selector = !Now.Seated || !Now.Power || (Now.Landed && !Now.Backing) ? 0 : Now.Backing && !Now.Traveling ? 1 : Now.Traveling ? 3 : Now.Speed < .5 ? 2 : Now.Ground ? !Settings.ShipNames && Sim.Slope > .08 && Sim.Gear < 3 ? 6 - Sim.Gear : 3 : Now.Vtol == 3 ? 5 : Now.Mode == 1 ? 3 : 4;
 
 		bool live = Now.Seated && Now.Power;
 		for (int s = 0; s < SmallNeedles.Count; s++)
@@ -302,7 +373,7 @@ public sealed class DashEngine
 			GaugeSource g = Gauge(s);
 			// In a jump oil, volts and temperature go hard over to high. Fuel and the ship's own gauges stay honest.
 			bool high = Pinned && live && (g.Id.StartsWith("oil", StringComparison.Ordinal) || g.Id.StartsWith("volt", StringComparison.Ordinal) || g.Id.StartsWith("temp", StringComparison.Ordinal));
-			moved |= SmallNeedles[s].Step(high ? 1.02 : live || g.Player ? Safe(g.Value(this)) : -.03, dt);
+			moved |= SmallNeedles[s].Step(high ? 1.02 : live || g.Player ? Safe(Now.Bare ? Alone(g) : g.Value(this)) : -.03, dt);
 			double tremble = high && !Calm && SmallNeedles[s].At > .95 ? (Shake(43 + s * 5, 71 - s * 4) - .4) * 1.8 : 0;
 			if (tremble != SmallNeedles[s].Shiver) { SmallNeedles[s].Shiver = tremble; moved = true; }
 		}
@@ -343,10 +414,13 @@ public sealed class DashEngine
 	}
 
 	/// <summary>What the shifter shows: letters, or with ship names what each place means.</summary>
-	public IReadOnlyList<string> SelectorNames => Settings.ShipNames ? new[] { "LAND", "QTM", "HOLD", Now.Ground ? "DRIVE" : "NAV", "SCM", "VTOL" } : Letters;
+	public IReadOnlyList<string> SelectorNames => Settings.ShipNames ? new[] { "LAND", Now.Backing && !Now.Traveling ? "REV" : "QTM", "HOLD", Now.Ground ? "DRIVE" : "NAV", "SCM", "VTOL" } : Letters;
 	private static readonly string[] Letters = { "P", "R", "N", "D", "2", "1" };
 	/// <summary>The lit place on the shifter.</summary>
 	public int SelectorPlace => Settings.ShipNames && Now.Traveling ? 1 : Selector;
+
+	/// <summary>With only a speed to go on, oil, volts and temperature are simulated and the ship's own gauges rest.</summary>
+	private double Alone(GaugeSource g) => g.Id.StartsWith("oil", StringComparison.Ordinal) ? Sim.Oil : g.Id.StartsWith("volt", StringComparison.Ordinal) ? Sim.Volt : g.Id.StartsWith("temp", StringComparison.Ordinal) ? Sim.Temp : g.Player ? g.Value(this) : -.03;
 
 	private double Shake(double f, double g) => Math.Abs(Math.Sin(_clock * f) * .6 + Math.Sin(_clock * g + 1) * .4);
 	private static double Safe(double v) => double.IsFinite(v) ? Math.Clamp(v, -.06, 1.06) : 0;
@@ -429,7 +503,9 @@ public sealed class DashEngine
 	/// <summary>The sound test is running.</summary>
 	public bool Testing => _test >= 0;
 	/// <summary>Starts the sound test, or stops it.</summary>
-	public void SoundTest() { if (Testing) { _test = -1; Sim.RunTest(EngineSim.TestSeconds, Dash.Engine); } else { _test = 0; Settings.Sound = true; } Changed = true; }
+	public void ColdStartTest() { SoundTest(); _coldTest = Testing; }
+	private bool _coldTest;
+	public void SoundTest() { _coldTest = false; if (Testing) { _test = -1; Sim.RunTest(EngineSim.TestSeconds, Dash.Engine); } else { _test = 0; Settings.Sound = true; } Changed = true; }
 
 	public void LampTest() { _bulbCheck = 3; Changed = true; }
 

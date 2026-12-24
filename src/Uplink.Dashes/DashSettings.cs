@@ -42,6 +42,8 @@ public sealed class DashSettings
 	public bool SoundOffered { get; set; }
 	public double Volume { get; set; } = .8;
 	public double Turbo { get; set; } = .6;
+	/// <summary>How the engine starts: cold (a diesel starts rough after a long rest), freezing (then with a first try that dies), once (always warm), always (rough every time) or off.</summary>
+	public string StartUp { get; set; } = "cold";
 	/// <summary>Heard beside the vehicle rather than in the cab.</summary>
 	public bool Outside { get; set; }
 	/// <summary>Hotkeys that work while the game is in front.</summary>
@@ -56,6 +58,21 @@ public sealed class DashSettings
 	/// <summary>Metres.</summary>
 	public double Odometer { get; set; } = 123406.7e3;
 	public double Trip { get; set; }
+	/// <summary>auto (worked out from what the game sends) or seat (running whenever you're at the controls).</summary>
+	public string Ignition { get; set; } = "auto";
+	/// <summary>A vehicle left running keeps the dash on, idling, after you get out.</summary>
+	public bool StayOn { get; set; } = true;
+	/// <summary>Work out a rover's speed from the drive keys when nothing better is known.</summary>
+	public bool Pedals { get; set; } = true;
+	public string ForwardKey { get; set; } = "W";
+	public string BackKey { get; set; } = "S";
+	/// <summary>A stick, pedal or button besides the keys (<see cref="PedalBinding"/>), or empty.</summary>
+	public string ForwardStick { get; set; } = "";
+	public string BackStick { get; set; } = "";
+	/// <summary>Top speed for that, metres per second.</summary>
+	public double RoverTop { get; set; } = 30;
+	/// <summary>What each model's power switches turned out to be worth (<see cref="Dashes.Ignition"/>).</summary>
+	public Dictionary<string, string> Switches { get; set; } = new();
 	/// <summary>Top speed seen (m/s) by vehicle model and mode.</summary>
 	public Dictionary<string, double> TopSpeeds { get; set; } = new();
 	// The standalone window.
@@ -86,6 +103,10 @@ public sealed class DashSettings
 		(Sound, Volume, Turbo, Outside, Fps, Size, Edge) = (n.Sound, n.Volume, n.Turbo, n.Outside, n.Fps, n.Size, n.Edge);
 		HotkeysOn = true;
 		Hotkeys.Clear();
+		(Pedals, ForwardKey, BackKey, ForwardStick, BackStick, RoverTop) = (n.Pedals, n.ForwardKey, n.BackKey, "", "", n.RoverTop);
+		StartUp = "cold";
+		(Ignition, StayOn) = (n.Ignition, n.StayOn);
+		Switches.Clear();
 	}
 
 	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -116,11 +137,14 @@ public sealed class DashSettings
 	{
 		double In(double v, double lo, double hi, double or) => double.IsFinite(v) ? Math.Clamp(v, lo, hi) : or;
 		Setups ??= new();
-		TopSpeeds ??= new();
+		TopSpeeds ??= new(); Switches ??= new();
 		Hotkeys ??= new();
 		foreach (DashSetup s in Setups.Values) { s.Gauges ??= Array.Empty<string>(); s.Lamps ??= new(); }
 		Dim = In(Dim, .15, 1, .9);
 		Cabin = In(Cabin, 0, 1, .5);
+		ForwardKey ??= ""; BackKey ??= ""; ForwardStick ??= ""; BackStick ??= "";
+		if (StartUp is not ("freezing" or "once" or "always" or "off")) StartUp = "cold";
+		RoverTop = In(RoverTop, 5, 120, 30);
 		Volume = In(Volume, 0, 1, .8);
 		Turbo = In(Turbo, 0, 1, .6);
 		Size = In(Size, .3, 1, 1);
