@@ -189,6 +189,7 @@ public sealed partial class RoutesView
 			{
 				MenuItem("New Route", true, NewRouteNow),
 				MenuItem("New Route from Places…", true, () => OpenFromPlaces(null)),
+				MenuItem("New Route from Points…", true, () => OpenNewFromPoints(null)),
 				MenuItem("Record a Route…", true, OpenRecorder),
 				MenuItem("Import…", true, () => _ = ImportAsync())
 			}
@@ -210,12 +211,14 @@ public sealed partial class RoutesView
 			else Say("pick a route in the list first");
 		});
 		ToolTip.SetTip(exportPoints, "Tick some of the picked route's points and save just those as a route file");
+		Button fromPoints = MakeButton("New from Points…", (object? _, RoutedEventArgs _) => OpenNewFromPoints(PickedLayer()));
+		ToolTip.SetTip(fromPoints, "A new route made of points you tick in your routes (all on one moon or planet), with everything about them");
 		Button edit = MakeButton("Edit →", (object? _, RoutedEventArgs _) => EditPicked());
 		edit.Background = ActiveOrange;
 		edit.Foreground = Ink;
 		edit.FontWeight = FontWeight.SemiBold;
 		ToolTip.SetTip(edit, "Open the picked (blue) route in the Current Route Editor");
-		foreach (Button b in new[] { import, export, exportPoints, edit })
+		foreach (Button b in new[] { import, export, exportPoints, fromPoints, edit })
 		{
 			b.FontSize = 12.0;
 			b.Padding = new Thickness(8.0, 2.0);
@@ -356,6 +359,7 @@ public sealed partial class RoutesView
 			new Separator(),
 			MenuItem("New Route", true, NewRouteNow),
 			MenuItem("New Route from Places…", true, () => OpenFromPlaces(null)),
+			MenuItem("New Route from These Points…", true, () => OpenNewFromPoints(L())),
 			MenuItem("Record a Route…", true, OpenRecorder),
 			new Separator(),
 			MenuItem("Remove from My Routes", true, () => With(l => _ = UnlinkAsync(l))),
@@ -607,7 +611,7 @@ public sealed partial class RoutesView
 			_editorHead.Children.Add(Hint("No route open. Press New Route, record one, or pick a route in the Route List and press Edit →. Then go to each spot in the game and press Mark Here (or the mark key, Ctrl+F8 unless changed)."));
 			WrapPanel start = new WrapPanel { Orientation = Orientation.Horizontal };
 			Button make = HeadButton("New Route", Teal, Ink, (object? _, RoutedEventArgs _) => NewRouteNow());
-			foreach (Control c in new Control[] { make, MakeButton("Record a Route…", (object? _, RoutedEventArgs _) => OpenRecorder()), MakeButton("New Route from Places…", (object? _, RoutedEventArgs _) => OpenFromPlaces(null)) })
+			foreach (Control c in new Control[] { make, MakeButton("Record a Route…", (object? _, RoutedEventArgs _) => OpenRecorder()), MakeButton("New Route from Places…", (object? _, RoutedEventArgs _) => OpenFromPlaces(null)), MakeButton("New Route from Points…", (object? _, RoutedEventArgs _) => OpenNewFromPoints(null)) })
 			{
 				c.Margin = new Thickness(0.0, 0.0, 8.0, 6.0);
 				start.Children.Add(c);

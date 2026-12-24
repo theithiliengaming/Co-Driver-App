@@ -53,6 +53,14 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Columns** are found by their heading, in any order: the name (Name or PoiName), the position (X / Y / Z or XCoord / YCoord / ZCoord, in km - a "(m)" heading means metres), the moon or planet (Planet, Body or Container - "Daymar", "Stanton2b" or "OOC_Stanton_2b_Daymar"), and optionally Icon or Kind (an icon name, or the short codes st / cp / fi for Start, Checkpoint and Finish), Color, Note or Comment, Type (kept in the note) and Shown. Rows without a position are skipped and counted. Latitude and longitude alone aren't enough - keep Starmap's XCoord, YCoord and ZCoord columns.
 - **Export as:** **Export** and **Export Points** ask which kind of file: an Uplink route (.route.json) or a **spreadsheet (.csv)** - one row per point in route order, with Starmap-style headings, so it opens in Excel or Google Sheets and imports back the same.
 
+
+### New Route from Points
+- **Build a route from points you already have:** Routes ▸ My Routes ▸ **New from Points…**. It's also on the right-click menus ("New Route from These Points…") and beside New Route in the editor.
+  - Pick a route, tick its points and press **Add Ticked**, then pick another route and add more.
+  - Reorder the list, name the route and press **Create Route**.
+  - Every point must be on the same moon or planet: once the first is added, routes elsewhere can't be picked.
+  - Each point keeps its name, note, icon, color, group and lock, and an attached hazard stays attached when its point comes too. The routes you pick from aren't changed.
+- **Copy Points from Another Route** and **Merge** now keep attachments pointing at the copied points, and Copy Points only offers routes on the same moon or planet.
 ### Layout on a full-screen window
 - **Race ▸ Navigate, Practice and Lobby** lay their panels out in **two left-aligned columns** on a wide window (one column, still left-aligned, when it's narrow) instead of one centred strip.
 - **Teams & Party** has two columns too: **Party** (with the status panels under it) and **Team**, under your Racer ID.

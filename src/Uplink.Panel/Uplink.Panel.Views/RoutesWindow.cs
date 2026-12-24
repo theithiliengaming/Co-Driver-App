@@ -380,7 +380,7 @@ public sealed partial class RoutesView : UserControl
 		body.Children.Add(Heading("COPY POINTS FROM ANOTHER ROUTE"));
 		body.Children.Add(Hint("Pick a route, tick the points you want, and they're added to the end of '" + into.Name + "' (names, notes, icons and colors come along). The other route isn't changed."));
 		ComboBox from = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a route" };
-		foreach (RouteLayer o in others) from.Items.Add(new ComboBoxItem { Content = $"{o.Name}  ·  {o.Points.Count} points", Tag = o });
+		foreach (RouteLayer o in others) from.Items.Add(new ComboBoxItem { Content = $"{o.Name}  ·  {o.Points.Count} points" + (SameBody(into, o) ? "" : "  (another moon or planet)"), Tag = o, IsEnabled = SameBody(into, o) });
 		ContentControl pickerHost = new ContentControl();
 		Func<List<RoutePoint>> picked = () => new List<RoutePoint>();
 		RouteLayer? source = null;
@@ -411,6 +411,112 @@ public sealed partial class RoutesView : UserControl
 		dialog.Content = body;
 		if (Host is { } host) dialog.ShowDialog(host);
 	}
+
+	/// <summary>
+	/// v1.5.4: New Route from Points… - pick a route, tick points, Add; pick another route (on the same moon or planet), tick,
+	/// Add; reorder the list, name it, Create. Everything about each point comes along; the routes picked from aren't changed.
+	/// </summary>
+	private void OpenNewFromPoints(RouteLayer? startFrom)
+	{
+		List<RouteLayer> sources = _vm.Store.All.Where(l => l.Points.Count > 0).ToList();
+		if (sources.Count == 0) { Say("no route with points to pick from yet"); return; }
+		string Body(RouteLayer l) => l.ForMapName.Length > 0 ? l.ForMapName : l.Container.Length > 0 ? NavMapNotes.BodyName(l.Container) : "no moon or planet yet";
+		Window dialog = new Window { Title = "Co-Driver · New route from points", Width = 560.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
+		body.Children.Add(Heading("NEW ROUTE FROM POINTS"));
+		body.Children.Add(Hint("Pick a route, tick the points you want and press Add. Pick another route and add more - every point must be on the same moon or planet. Names, notes, icons, colors, groups and attachments come along; the routes you pick from aren't changed."));
+		TextBox name = new TextBox { Text = "", Watermark = "name of the new route" };
+		body.Children.Add(name);
+		TextBlock on = new TextBlock { Foreground = DimBrush, FontSize = 12.0 };
+		body.Children.Add(on);
+		ComboBox from = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = "pick a route to take points from" };
+		ContentControl pickerHost = new ContentControl();
+		Func<List<RoutePoint>> ticked = () => new List<RoutePoint>();
+		RouteLayer? source = null;
+		List<RoutePicks.Pick> picks = new List<RoutePicks.Pick>();
+		StackPanel chosen = new StackPanel { Spacing = 2.0 };
+		TextBlock said = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = WarnBrush };
+		string? Container() => picks.Count > 0 ? picks[0].From.Container : null;
+		void FillRoutes()
+		{
+			string? c = Container();
+			object? keep = (from.SelectedItem as ComboBoxItem)?.Tag;
+			from.Items.Clear();
+			foreach (RouteLayer l in sources)
+			{
+				bool elsewhere = c is { Length: > 0 } && l.Container.Length > 0 && l.Container != c;
+				from.Items.Add(new ComboBoxItem { Content = $"{l.Name}  ·  {l.Points.Count} points  ·  {Body(l)}" + (elsewhere ? "  (another moon or planet)" : ""), Tag = l, IsEnabled = !elsewhere });
+			}
+			from.SelectedItem = from.Items.OfType<ComboBoxItem>().FirstOrDefault(i => ReferenceEquals(i.Tag, keep) && i.IsEnabled);
+			on.Text = picks.Count == 0 ? "Pick a route to start - its moon or planet becomes the new route's." : $"On {Body(picks[0].From)}: only routes there can be picked.";
+		}
+		void FillChosen()
+		{
+			chosen.Children.Clear();
+			if (picks.Count == 0) { chosen.Children.Add(new TextBlock { Text = "No points added yet.", Foreground = DimBrush, FontSize = 12.0 }); return; }
+			for (int i = 0; i < picks.Count; i++)
+			{
+				int at = i;
+				RoutePicks.Pick p = picks[i];
+				Button up = MakeButton("▲", (object? _, RoutedEventArgs _) => { if (at > 0) { (picks[at - 1], picks[at]) = (picks[at], picks[at - 1]); FillChosen(); } });
+				Button down = MakeButton("▼", (object? _, RoutedEventArgs _) => { if (at + 1 < picks.Count) { (picks[at + 1], picks[at]) = (picks[at], picks[at + 1]); FillChosen(); } });
+				Button drop = MakeButton("✕", (object? _, RoutedEventArgs _) => { picks.RemoveAt(at); FillChosen(); FillRoutes(); });
+				foreach (Button b in new[] { up, down, drop }) { b.FontSize = 11.0; b.Padding = new Thickness(6.0, 1.0); }
+				StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { up, down, drop } };
+				row.Children.Add(RouteIconControl.Create(RouteIcons.Find(p.Point.Icon), Brush(p.Point.Colour), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 16.0));
+				row.Children.Add(new TextBlock { Text = $"{at + 1}. {(p.Point.Name.Length > 0 ? p.Point.Name : "(no name)")}  ·  from {p.From.Name}", VerticalAlignment = VerticalAlignment.Center, FontSize = 12.0 });
+				chosen.Children.Add(row);
+			}
+		}
+		from.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if ((from.SelectedItem as ComboBoxItem)?.Tag is not RouteLayer l) return;
+			source = l;
+			var (view, get) = PointPicker(l, startTicked: false);
+			pickerHost.Content = view;
+			ticked = get;
+			if (name.Text is null or "" && picks.Count == 0) name.Text = l.Name + " (new)";
+		};
+		Button add = MakeButton("Add Ticked ↓", (object? _, RoutedEventArgs _) =>
+		{
+			if (source == null) { said.Text = "pick a route first"; return; }
+			if (Container() is { Length: > 0 } c && source.Container.Length > 0 && source.Container != c) { said.Text = "that route is on another moon or planet"; return; }
+			int before = picks.Count;
+			foreach (RoutePoint p in ticked())
+				if (!picks.Any(x => x.From.Id == source.Id && x.Point.Id == p.Id)) picks.Add(new RoutePicks.Pick(source, p));
+			said.Text = picks.Count == before ? "tick at least one point that isn't added yet" : "";
+			FillChosen();
+			FillRoutes();
+		});
+		Button create = MakeButton("Create Route", (object? _, RoutedEventArgs _) =>
+		{
+			if (picks.Count == 0) { said.Text = "add at least one point"; return; }
+			FlushPending();
+			var (made, message) = _vm.NewFromPoints(name.Text ?? "", picks);
+			if (made == null) { said.Text = message; return; }
+			dialog.Close();
+			_selected = made.Id;
+			EditPicked();
+			Say(message);
+			Redraw();
+		});
+		create.Classes.Add("accent");
+		body.Children.Add(from);
+		body.Children.Add(pickerHost);
+		body.Children.Add(add);
+		body.Children.Add(Heading("THE NEW ROUTE, IN ORDER"));
+		body.Children.Add(new ScrollViewer { MaxHeight = 220.0, Content = chosen });
+		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { create, MakeButton("Cancel", (object? _, RoutedEventArgs _) => dialog.Close()) } });
+		body.Children.Add(said);
+		FillRoutes();
+		FillChosen();
+		if (startFrom != null) from.SelectedItem = from.Items.OfType<ComboBoxItem>().FirstOrDefault(i => ReferenceEquals(i.Tag, startFrom));
+		dialog.Content = body;
+		if (Host is { } host) dialog.ShowDialog(host);
+	}
+
+	/// <summary>Copy points from…: only routes on the same moon or planet can be picked (v1.5.4).</summary>
+	private static bool SameBody(RouteLayer a, RouteLayer b) => a.Container.Length == 0 || b.Container.Length == 0 || a.Container == b.Container;
 
 	/// <summary>Export points…: tick some of the editor's points and save just those as a route file.</summary>
 	private void OpenExportPoints(RouteLayer layer)
