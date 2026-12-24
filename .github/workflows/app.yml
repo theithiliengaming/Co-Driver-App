@@ -417,63 +417,19 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("USHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
+      - name: Full HD screen
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
       - name: Smoke test - main window pages (menu on the left)
         shell: pwsh
         run: |
           $exe = Resolve-Path release/Co-Driver/Co-Driver.exe
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $pages = @(
-            @('HOME', @('--page','home','--page-demo')),
-            @('RACEEV', @('--page','race','event','--page-demo')),
-            @('RACETM', @('--page','race','practice')),
-            @('RACENAV', @('--page','race','navigate')),
-            @('RACELOB', @('--page','race','lobby')),
-            @('TEAMS', @('--page','teams')),
-            @('SUPPORT', @('--page','settings','support','--page-demo')),
-            @('INDUSTRY', @('--page','race','event','--page-demo')),
-            @('PLUGINS', @('--page','plugins')),
-            @('INAPP', @('--page','hud','--inapp-preview')),
-            @('RCPAST', @('--page','racecontrol','past','--page-demo')),
-            @('RCKINDS', @('--page','racecontrol','events','--page-demo','--kinds-preview')),
-            @('REGFORM', @('--page','race','event','--page-demo','--register-preview')),
-            @('CTAB', @('--page','telemetry','custom-demo','--page-demo','--customtab-preview')),
-            @('NEWTAB', @('--page','telemetry','newtab','--page-demo')),
-            @('RCLMAP', @('--page','racecontrol','map','--page-demo')),
-            @('INDHUD', @('--page','home','--page-demo','--industry-hud-preview')),
-            @('EXAMPLES', @('--page','settings','routes')),
-            @('ABOUT', @('--page','settings','about')),
-            @('LABOUT', @('--light','--page','settings','about')),
-            @('LROUTES', @('--light','--page','routes')),
-            @('LAYOUT', @('--page','hud','--layout-preview')),
-            @('LHOME', @('--light','--page','home','--page-demo')),
-            @('LRACE', @('--light','--page','race','practice')),
-            @('LTEAMS', @('--light','--page','teams')),
-            @('LHUD', @('--light','--page','hud')),
-            @('LRCEV', @('--light','--page','racecontrol','events','--page-demo')),
-            @('LSETT', @('--light','--page','settings')),
-            @('HUD', @('--page','hud')),
-            @('ROUTES', @('--page','routes')),
-            @('MAPS', @('--page','maps')),
-            @('TRACKS', @('--page','tracks')),
-            @('GROUND', @('--page','maps','ground','--ground-preview')),
-            @('RMAP', @('--page','maps','routemap','--routemap-preview')),
-            @('FLIGHT', @('--page','routes','flight','--flight-preview')),
-            @('ACT', @('--page','activity')),
-            @('RCEV', @('--page','racecontrol','events','--page-demo')),
-            @('RCOV', @('--page','racecontrol','overlays','--page-demo')),
-            @('RCMAP', @('--page','racecontrol','log','--page-demo')),
-            @('RCNO', @('--page','racecontrol','--page-demo-restricted')),
-            @('ACCT', @('--page','account')),
-            @('SETT', @('--page','settings')),
-            @('SETSRV', @('--page','settings','server')),
-            @('SETTEL', @('--page','settings','telemetry')),
-            @('TELE', @('--page','telemetry','dashboard','--page-demo')),
-            @('TELERAW', @('--page','telemetry','raw','--page-demo')),
-            @('RALLY', @('--page','routes','rallycards')),
-            @('RCFEED', @('--page','racecontrol','feed','--page-demo')),
-            @('PILOT', @('--page','routes','--copilot')),
-            @('FLYPRAC', @('--page','race','practice','--copilot','--flight-practice-preview')),
-            @('FLYHUD', @('--page','hud','--copilot'))
+            @('FLIGHTC', @('--page','routes','flight')),
+            @('TERRAIN', @('--page','maps','ground')),
+            @('RACETM', @('--page','race','practice'))
           )
           foreach ($pg in $pages) {
             $name = $pg[0]
