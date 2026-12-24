@@ -497,14 +497,15 @@ public static class OverlayPanels
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			string tid = info.Id;
-			list.Add(GroupPanel(shell, tid, "Telemetry · " + info.Name, info.What,
+			bool dash = tid == Plugins.DashPanel;
+			list.Add(GroupPanel(shell, tid, dash ? info.Name : "Telemetry · " + info.Name, info.What,
 				() => TelemetryPanelsSettings.Current.Place(tid), p => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithPlace(tid, p)), game,
 				() => shell.Telemetry.Status switch
 				{
 					Uplink.Telemetry.TelemetryStatus.Off => "Game telemetry is off - switch it on in the Telemetry tab ▸ Connection",
 					Uplink.Telemetry.TelemetryStatus.Connected or Uplink.Telemetry.TelemetryStatus.Sample => null,
 					_ => shell.Telemetry.StatusText
-				}));
+				}, dash ? (DashHost.Width, DashHost.Height, 0.4, 5.0) : null));
 		}
 
 		// An event in force can switch panels off.
@@ -550,22 +551,23 @@ public static class OverlayPanels
 		a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
 
 	private static OverlayPanel GroupPanel(ShellViewModel shell, string id, string name, string what, Func<GroupPanelPlace> get, Action<GroupPanelPlace> set,
-		(double X, double Y, double W, double H, bool Found) game, Func<string?> problem) => new()
+		(double X, double Y, double W, double H, bool Found) game, Func<string?> problem,
+		(double W, double H, double MinScale, double MaxScale)? own = null) => new()
 	{
 		Id = id,
 		Name = name,
 		What = what,
 		GetShown = () => get().Shown,
 		SetShown = on => set(get() with { Shown = on }),
-		BaseSize = () => (280, 200),
+		BaseSize = () => own is { } b ? (b.W, b.H) : (280, 200),
 		GetScale = () => get().Scale,
-		MinScale = 0.6,
-		MaxScale = 2.5,
-		GetRect = () => { var p = get(); return Anchored(p.Anchor, p.PadX, p.PadY, game, SizeOf(id, p.Scale, (280, 200))); },
+		MinScale = own?.MinScale ?? 0.6,
+		MaxScale = own?.MaxScale ?? 2.5,
+		GetRect = () => { var p = get(); return Anchored(p.Anchor, p.PadX, p.PadY, game, SizeOf(id, p.Scale, own is { } b ? (b.W, b.H) : (280, 200))); },
 		Place = (left, top, scale) =>
 		{
-			double sc = Math.Round(Math.Clamp(scale, 0.6, 2.5), 2);
-			var size = SizeOf(id, sc, (280 * sc, 200 * sc));
+			double sc = Math.Round(Math.Clamp(scale, own?.MinScale ?? 0.6, own?.MaxScale ?? 2.5), 2);
+			var size = SizeOf(id, sc, own is { } b ? (b.W, b.H) : (280 * sc, 200 * sc));
 			var (anchor, padX, padY) = PadsFor(left, top, size, game);
 			set(get() with { Scale = sc, Anchor = anchor, PadX = padX, PadY = padY });
 		},

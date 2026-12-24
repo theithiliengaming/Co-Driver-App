@@ -66,6 +66,13 @@ public sealed class TelemetryModuleView : Border
 	public TelemetryModuleView(TelemetryPanelInfo info, bool onGame)
 	{
 		_info = info;
+		if (info.Id == Plugins.DashPanel)
+		{
+			// The dash draws itself, rim and all, and reads the game on its own clock.
+			Width = DashHost.Width;
+			Child = new global::Uplink.Dashes.Views.DashView(DashHost.Session);
+			return;
+		}
 		Width = PanelWidth;
 		CornerRadius = new CornerRadius(6);
 		ClipToBounds = true;
@@ -94,6 +101,7 @@ public sealed class TelemetryModuleView : Border
 
 	public void Update(TelemetryData d)
 	{
+		if (_info.Id == Plugins.DashPanel) return;
 		bool has = d.Has(_info.Part);
 		_missing.IsVisible = !has;
 		_missing.Text = !d.Live ? "No telemetry - " + (d.Status == TelemetryStatus.Off ? "switch it on in the Telemetry tab ▸ Connection" : TelemetryText.Status(d.Status)) : "No data now · shows " + _info.Missing.ToLowerInvariant();
