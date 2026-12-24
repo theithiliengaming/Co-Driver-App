@@ -1647,6 +1647,34 @@ Console.WriteLine("== terrain marks: codes and features (v1.5.4)");
 	Check(!Uplink.Panel.TerrainMarks.On(tBody).Any() && !Uplink.Panel.TerrainFeatures.On(tBody).Any(), "test marks and features cleaned up");
 }
 
+Console.WriteLine("== new route from points (v1.5.4)");
+{
+	RouteLayer npPa = new RouteLayer { Name = "Loop A", Container = "OOC_Stanton_2b_Daymar", ForMapName = "Daymar" };
+	RoutePoint npA1 = new RoutePoint { Id = npPa.NewPointId(), Name = "Gate", Icon = "checkpoint", Colour = "#FF7700", Note = "tight left", Group = "g1", Locked = true, X = 1, Y = 2, Z = 3 };
+	npPa.Points.Add(npA1);
+	RoutePoint npA2 = new RoutePoint { Id = npPa.NewPointId(), Name = "Rocks", Icon = "rocks", AttachedTo = npA1.Id, X = 1.01, Y = 2, Z = 3 };
+	npPa.Points.Add(npA2);
+	RoutePoint npA3 = new RoutePoint { Id = npPa.NewPointId(), Name = "Far", X = 1.2, Y = 2, Z = 3 };
+	npPa.Points.Add(npA3);
+	RouteLayer npPb = new RouteLayer { Name = "Loop B", Container = "OOC_Stanton_2b_Daymar" };
+	RoutePoint npB1 = new RoutePoint { Id = npPb.NewPointId(), Name = "Crest", Icon = "crest", X = 2, Y = 2, Z = 3 };
+	npPb.Points.Add(npB1);
+	RouteLayer npPc = new RouteLayer { Name = "Elsewhere", Container = "OOC_Stanton_4a_Calliope" };
+	RoutePoint npC1 = new RoutePoint { Id = npPc.NewPointId(), Name = "Nope", X = 9, Y = 9, Z = 9 };
+	npPc.Points.Add(npC1);
+	var npPicks = new List<RoutePicks.Pick> { new(npPb, npB1), new(npPa, npA1), new(npPa, npA2), new(npPc, npC1), new(npPa, npA1) };
+	var npMade = RoutePicks.Build("  Mixed  ", npPicks);
+	Check(npMade.Added == 3 && npMade.OtherBody == 1 && npMade.Made.Points.Select(p => p.Name).SequenceEqual(new[] { "Crest", "Gate", "Rocks" }) && npMade.Made.Container == "OOC_Stanton_2b_Daymar" && npMade.Made.Name == "Mixed",
+		$"points from two routes on one moon, in the order picked; another moon's point and a repeat left out ({npMade.Added} added, {npMade.OtherBody} elsewhere)");
+	RoutePoint npGate = npMade.Made.Points[1], npRocks = npMade.Made.Points[2];
+	Check(npGate.Note == "tight left" && npGate.Icon == "checkpoint" && npGate.Colour == "#FF7700" && npGate.Group == "g1" && npGate.Locked && npGate.X == 1 && npMade.Made.Points.Select(p => p.Id).Distinct().Count() == 3,
+		"each point keeps its note, icon, color, group, lock and place, with a new id");
+	Check(npRocks.AttachedTo == npGate.Id, "an attached hazard stays attached to its copied point");
+	var npAlone = RoutePicks.Build("Just rocks", new List<RoutePicks.Pick> { new(npPa, npA2) });
+	Check(npAlone.Made.Points[0].AttachedTo == "", "a hazard picked without its point isn't attached to anything");
+	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
+}
+
 Console.WriteLine("== tracks and routes, both ways");
 {
 	var tPlaces = new[] { new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 126.0, -149.0, 221.0 }), new Uplink.Contracts.MapEditing.Place("Rocks", new[] { 127.5, -150.0, 222.0 }), new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 128.0, -151.0, 223.0 }) };

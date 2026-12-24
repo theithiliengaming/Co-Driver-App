@@ -249,11 +249,8 @@ public sealed class RoutesViewModel
 				copies.Add(c);
 				made.Points.Add(c);
 			}
-			foreach (RoutePoint c in copies)
-			{
-				c.TieFrom = ids.GetValueOrDefault(c.TieFrom, "");
-				c.TieTo = ids.GetValueOrDefault(c.TieTo, "");
-			}
+			// v1.5.4: attachments follow too (they used to keep the old route's point ids).
+			foreach (RoutePoint c in copies) RoutePicks.Relink(c, o => ids.GetValueOrDefault(o, ""));
 			added += copies.Count;
 		}
 		if (!Store.Edited(made, out string? problem)) return (null, problem ?? "could not save the merged route");
@@ -282,13 +279,26 @@ public sealed class RoutesViewModel
 			copies.Add(c);
 			into.Points.Add(c);
 		}
-		foreach (RoutePoint c in copies)
-		{
-			c.TieFrom = ids.GetValueOrDefault(c.TieFrom, "");
-			c.TieTo = ids.GetValueOrDefault(c.TieTo, "");
-		}
+		foreach (RoutePoint c in copies) RoutePicks.Relink(c, o => ids.GetValueOrDefault(o, ""));
 		Save(into);
 		return $"copied {copies.Count} point{(copies.Count == 1 ? "" : "s")} from '{from.Name}' to the end of '{into.Name}'" + (skipped > 0 ? $" ({skipped} over the {RouteLayer.MaxPoints}-point limit left out)" : "");
+	}
+
+	/// <summary>
+	/// v1.5.4: New Route from Points… - a new route (saved) of points picked from your routes, in the order picked, on the
+	/// first pick's moon or planet. Returns the route and what happened.
+	/// </summary>
+	public (RouteLayer? Made, string Message) NewFromPoints(string name, IReadOnlyList<RoutePicks.Pick> picks)
+	{
+		if (picks.Count == 0) return (null, "tick at least one point");
+		RoutePicks.Result built = RoutePicks.Build(name, picks);
+		RouteLayer layer = Store.Create(built.Made.Name, built.Made.ForMapId, built.Made.ForMapName, built.Made.Container, save: false);
+		layer.ObstaclesAreWaypoints = built.Made.ObstaclesAreWaypoints;
+		layer.Points.AddRange(built.Made.Points);
+		Save(layer);
+		int routes = picks.Select(p => p.From.Id).Distinct().Count();
+		string left = (built.OtherBody > 0 ? $" {built.OtherBody} on another moon or planet left out." : "") + (built.OverLimit > 0 ? $" {built.OverLimit} over the {RouteLayer.MaxPoints}-point limit left out." : "");
+		return (layer, $"'{layer.Name}' made from {built.Added} point{(built.Added == 1 ? "" : "s")} of {routes} route{(routes == 1 ? "" : "s")}.{left} Reorder and edit them in the editor.");
 	}
 
 	/// <summary>A stand-alone route (not saved here) holding just the picked points, for exporting.</summary>
