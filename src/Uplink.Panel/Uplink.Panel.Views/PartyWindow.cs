@@ -46,7 +46,7 @@ public sealed class PartyWindow : Window
 
 	public PartyWindow(IPartySource source)
 	{
-		Title = "Co-Driver · Party";
+		Title = "Uplink · Party";
 		Width = 640.0;
 		Height = 720.0;
 		MinWidth = 520.0;

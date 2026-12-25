@@ -108,7 +108,7 @@ public sealed class TurnWindow : Window
 
 	public TurnWindow()
 	{
-		Title = "Co-Driver · route bar";
+		Title = "Uplink · route bar";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		TransparencyLevelHint = new WindowTransparencyLevel[1] { WindowTransparencyLevel.Transparent };

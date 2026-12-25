@@ -116,7 +116,7 @@ public sealed class SpeedometerWindow : Window
 
 	public SpeedometerWindow()
 	{
-		Title = "Co-Driver Speedometer";
+		Title = "Uplink Speedometer";
 		SystemDecorations = SystemDecorations.None;
 		Topmost = true;
 		ShowActivated = false;

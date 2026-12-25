@@ -34,7 +34,7 @@ public static class UpdatePanel
 	{
 		Expander card = new Expander { IsExpanded = true, Header = new TextBlock { Text = "Updates", Classes = { "section" } } };
 		card.Classes.Add("card");
-		TextBlock current = new TextBlock { Text = "This Co-Driver: " + AppUpdate.Current.Label + (AppUpdate.Current.Commit.Length > 0 ? " · " + AppUpdate.Current.Commit : "") };
+		TextBlock current = new TextBlock { Text = "This Uplink: " + AppUpdate.Current.Label + (AppUpdate.Current.Commit.Length > 0 ? " · " + AppUpdate.Current.Commit : "") };
 		TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Dim };
 		Button check = new Button { Content = "Check for updates" };
 		Button update = new Button { Content = "Update now", IsVisible = false };
@@ -42,7 +42,7 @@ public static class UpdatePanel
 		// Reinstall: the server's build again over this one, every program file replaced - for an update that didn't
 		// finish, or files that went wrong. Settings, logins, routes and runs are kept as with any update.
 		Button reinstall = new Button { Content = "Reinstall this version", IsVisible = false };
-		ToolTip.SetTip(reinstall, "Download the server's Co-Driver again and replace every program file - your settings, logins, routes and runs are kept");
+		ToolTip.SetTip(reinstall, "Download the server's Uplink again and replace every program file - your settings, logins, routes and runs are kept");
 		TextBlock failed = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Bad, IsVisible = AppUpdate.LastFailure() != null, Text = "The last update didn't finish: " + AppUpdate.LastFailure() + " Check for updates, then Reinstall this version." };
 		AppVersionInfo? offer = null;
 		check.Click += async (object? _, RoutedEventArgs _) =>
@@ -59,7 +59,7 @@ public static class UpdatePanel
 				return;
 			}
 			bool newer = offer.IsNewerThan(AppUpdate.Current);
-			status.Text = newer ? $"{offer.Label} is available. Your settings, routes, runs and saved places are kept." : $"You have the latest Co-Driver (the server offers {offer.Label}).";
+			status.Text = newer ? $"{offer.Label} is available. Your settings, routes, runs and saved places are kept." : $"You have the latest Uplink (the server offers {offer.Label}).";
 			status.Foreground = newer ? Accent : Good;
 			update.IsVisible = newer;
 			reinstall.IsVisible = !newer;
@@ -79,7 +79,7 @@ public static class UpdatePanel
 		TextBlock note = new TextBlock
 		{
 			TextWrapping = TextWrapping.Wrap,
-			Text = "Co-Driver updates itself from your server: it downloads the newest version, checks it, closes, swaps the files and starts again. Your own settings, routes, runs, saved places and logins stay as they are. The server offers whatever its last install brought."
+			Text = "Uplink updates itself from your server: it downloads the newest version, checks it, closes, swaps the files and starts again. Your own settings, routes, runs, saved places and logins stay as they are. The server offers whatever its last install brought."
 		};
 		note.Classes.Add("value-dim");
 		card.Content = new StackPanel
@@ -96,7 +96,7 @@ public static class UpdatePanel
 		string? web = ServerAddress;
 		if (web == null)
 		{
-			fail("This Co-Driver has no server set up.");
+			fail("This Uplink has no server set up.");
 			return;
 		}
 		string? problem = await AppUpdate.PrepareAsync(web, offer, new Progress<string>(say));
@@ -131,7 +131,7 @@ public static class UpdatePanel
 			if (offer == null || !offer.IsNewerThan(AppUpdate.Current)) return;
 			Dispatcher.UIThread.Post(() =>
 			{
-				text.Text = $"A new Co-Driver is available: {offer.Label} (you have {AppUpdate.Current.Label}). It takes a moment and keeps your settings and routes.";
+				text.Text = $"A new Uplink is available: {offer.Label} (you have {AppUpdate.Current.Label}). It takes a moment and keeps your settings and routes.";
 				box.IsVisible = true;
 				now.Click += async (object? _, RoutedEventArgs _) =>
 				{
@@ -162,7 +162,7 @@ public static class UpdatePanel
 			if (offer == null || !offer.IsNewerThan(AppUpdate.Current)) return;
 			Dispatcher.UIThread.Post(async () =>
 			{
-				string name = AppLook.Current.Name;
+				string name = AppShell.AppName;
 				Window w = new Window { Title = name + " update", Width = 540.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 				TextBlock title = new TextBlock { Text = $"A new version of {name} is available!", FontSize = 20.0, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
 				TextBlock body = new TextBlock { Text = $"Please download the latest version - not downloading may leave {name} incompatible with the server's configuration.", TextWrapping = TextWrapping.Wrap };
@@ -205,8 +205,8 @@ public static class UpdatePanel
 			if (offer == null || !offer.IsNewerThan(AppUpdate.Current)) return;
 			Dispatcher.UIThread.Post(() =>
 			{
-				Window w = new Window { Title = "Co-Driver update", Width = 520.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-				TextBlock text = new TextBlock { Text = $"A new Co-Driver is available: {offer.Label}. You have {AppUpdate.Current.Label}. Updating keeps your settings and routes.", TextWrapping = TextWrapping.Wrap };
+				Window w = new Window { Title = "Uplink update", Width = 520.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+				TextBlock text = new TextBlock { Text = $"A new Uplink is available: {offer.Label}. You have {AppUpdate.Current.Label}. Updating keeps your settings and routes.", TextWrapping = TextWrapping.Wrap };
 				Button now = new Button { Content = "Update now" };
 				now.Classes.Add("accent");
 				Button later = new Button { Content = "Later" };

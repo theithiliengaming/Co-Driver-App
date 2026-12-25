@@ -59,7 +59,7 @@ public sealed class SupportPanel : UserControl
 			Children =
 			{
 				new TextBlock { Text = "Contact Support", Classes = { "section" } },
-				new TextBlock { Text = "Something wrong with Co-Driver, your timing, an event or your login? Tell us here. Your RSI handle is sent with it, and Interstellar's moderators are told straight away.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 },
+				new TextBlock { Text = "Something wrong with Uplink, your timing, an event or your login? Tell us here. Your RSI handle is sent with it, and Interstellar's moderators are told straight away.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = "Topic", VerticalAlignment = VerticalAlignment.Center, Width = 50.0 }, topic } },
 				message,
 				send,

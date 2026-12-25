@@ -198,7 +198,7 @@ public sealed class TerrainCard : Border
 	{
 		if (_shell.Nav.HereContainer is not string body || _shell.Nav.HereLocal == null)
 		{
-			Say("Co-Driver doesn't know where you are yet - get on the moon or planet with r_DisplayInfo showing, then Record.", bad: true);
+			Say("Uplink doesn't know where you are yet - get on the moon or planet with r_DisplayInfo showing, then Record.", bad: true);
 			return;
 		}
 		TerrainSource source = _drive.IsChecked == true ? TerrainSource.Driven : TerrainSource.Flown;

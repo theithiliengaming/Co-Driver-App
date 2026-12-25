@@ -67,7 +67,7 @@ public sealed class PartyRaceCard : UserControl
 		_body.Children.Clear();
 		if (!_shell.Core.IsConnected)
 		{
-			_body.Children.Add(Card("Party Race", Note("A party race needs Co-Driver connected to the server. You can stay in Navigate or Practice: being in a party keeps you connected."),
+			_body.Children.Add(Card("Party Race", Note("A party race needs Uplink connected to the server. You can stay in Navigate or Practice: being in a party keeps you connected."),
 				Btn("Connect", async () => { bool ok = await _shell.Core.EnsureConnectedAsync(); Say(ok ? "Connected." : "Couldn't connect - check Settings ▸ Server.", !ok); }, accent: true)));
 			_body.Children.Add(_status);
 			return;

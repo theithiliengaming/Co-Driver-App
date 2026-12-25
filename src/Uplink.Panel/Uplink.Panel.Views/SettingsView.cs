@@ -79,7 +79,7 @@ public class SettingsView : UserControl
 			string exe = Environment.ProcessPath;
 			if (string.IsNullOrEmpty(exe))
 			{
-				note.Text = "Could not find Co-Driver's program file - close it and open it again.";
+				note.Text = "Could not find Uplink's program file - close it and open it again.";
 				return;
 			}
 			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
@@ -94,7 +94,7 @@ public class SettingsView : UserControl
 		}
 		catch (Exception ex)
 		{
-			note.Text = "Could not restart (" + ex.Message + ") - close Co-Driver and open it again.";
+			note.Text = "Could not restart (" + ex.Message + ") - close Uplink and open it again.";
 		}
 	}
 
@@ -114,7 +114,7 @@ public class SettingsView : UserControl
 		TextBlock note = new TextBlock
 		{
 			TextWrapping = TextWrapping.Wrap,
-			Text = "Switch between the dark and light look. Co-Driver restarts to apply it (not during a race). The Game HUD and Game Overlay stay dark either way, so they read over the game."
+			Text = "Switch between the dark and light look. Uplink restarts to apply it (not during a race). The Game HUD and Game Overlay stay dark either way, so they read over the game."
 		};
 		note.Classes.Add("value-dim");
 		StackPanel row = new StackPanel
@@ -123,7 +123,7 @@ public class SettingsView : UserControl
 			Spacing = 12.0,
 			Children = { ThemeToggle.Make(compact: false, note) }
 		};
-		Button restart = new Button { Content = "Restart Co-Driver Now", IsVisible = false };
+		Button restart = new Button { Content = "Restart Uplink Now", IsVisible = false };
 		restart.Click += (object? _, RoutedEventArgs _) => RestartUplink(note);
 		row.Children.Add(restart);
 		// Uplink is now Co-Driver: bring settings, routes and places over from an old Uplink folder.
@@ -135,7 +135,7 @@ public class SettingsView : UserControl
 			Opacity = 0.8
 		};
 		Button bring = new Button { Content = "Bring over from Uplink…" };
-		ToolTip.SetTip(bring, "Pick your old Uplink folder: its settings (with your server login), routes, saved places, recordings and maps are copied here. Nothing here is overwritten; the old folder is left as it is. Then restart Co-Driver.");
+		ToolTip.SetTip(bring, "Pick your old Uplink folder: its settings (with your server login), routes, saved places, recordings and maps are copied here. Nothing here is overwritten; the old folder is left as it is. Then restart Uplink.");
 		bring.Click += async (object? _, RoutedEventArgs _) =>
 		{
 			TopLevel? top = TopLevel.GetTopLevel(bring);
@@ -158,7 +158,7 @@ public class SettingsView : UserControl
 			try
 			{
 				var done = UplinkCarryOver.Copy(folder, Uplink.Contracts.UserData.Folder);
-				carried.Text = (done.Count == 0) ? "Nothing new to bring over - this folder already has it all." : ("Brought over: " + string.Join(", ", done) + ". Restart Co-Driver to use them.");
+				carried.Text = (done.Count == 0) ? "Nothing new to bring over - this folder already has it all." : ("Brought over: " + string.Join(", ", done) + ". Restart Uplink to use them.");
 				restart.IsVisible = done.Count > 0;
 			}
 			catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)

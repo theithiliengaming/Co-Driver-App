@@ -7,6 +7,15 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0
+
+**Co-Driver is now Interstellar Uplink.** One app for every Interstellar event, with Co-Driver (ground) and Co-Pilot (flight) as plugins inside it.
+
+### The new name
+- The program is **Uplink.exe**, in an **Interstellar-Uplink** folder and download. Window titles, the racers' page and messages say Interstellar Uplink.
+- **Nothing to do if you have Co-Driver:** Settings ▸ Updates brings Uplink in like any other update. Your settings, logins, keys, routes, runs, decks and courses stay where they are, and your **Co-Driver shortcut still opens Uplink**: a small Co-Driver.exe stays beside Uplink.exe and starts it.
+- The server's download is **Interstellar-Uplink-win-x64.zip**. The old Co-Driver and Uplink download links still work.
+
 ## v1.5.5
 
 ### New Route from Points

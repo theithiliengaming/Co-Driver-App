@@ -29,7 +29,7 @@ public sealed class RoutesWindow : Window
 
 	public RoutesWindow(RoutesViewModel vm)
 	{
-		Title = "Co-Driver · My Routes";
+		Title = "Uplink · My Routes";
 		Width = 1480.0;
 		Height = 820.0;
 		MinWidth = 1100.0;
@@ -161,7 +161,7 @@ public sealed partial class RoutesView : UserControl
 				Redraw();
 			}).Show(Host!);
 		});
-		ToolTip.SetTip(b, "Fly the route and let Co-Driver keep a point every N metres or seconds, plus wherever you press the mark key.");
+		ToolTip.SetTip(b, "Fly the route and let Uplink keep a point every N metres or seconds, plus wherever you press the mark key.");
 		return b;
 	}
 
@@ -308,7 +308,7 @@ public sealed partial class RoutesView : UserControl
 	{
 		List<RouteLayer> others = _vm.Store.All.Where(l => l.Id != first.Id).ToList();
 		if (others.Count == 0) { Say("make or import another route first - merging needs two or more"); return; }
-		Window dialog = new Window { Title = "Co-Driver · Merge routes", Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Uplink · Merge routes", Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("MERGE ROUTES"));
 		body.Children.Add(Hint("A new route: '" + first.Name + "' first, then the routes you tick, in the order shown. Names, notes, icons and colors come along; the original routes stay as they are. Points on another moon or planet are left out."));
@@ -375,7 +375,7 @@ public sealed partial class RoutesView : UserControl
 	{
 		List<RouteLayer> others = _vm.Store.All.Where(l => l.Id != into.Id && l.Points.Count > 0).ToList();
 		if (others.Count == 0) { Say("no other route with points to copy from"); return; }
-		Window dialog = new Window { Title = "Co-Driver · Copy points from another route", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Uplink · Copy points from another route", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("COPY POINTS FROM ANOTHER ROUTE"));
 		body.Children.Add(Hint("Pick a route, tick the points you want, and they're added to the end of '" + into.Name + "' (names, notes, icons and colors come along). The other route isn't changed."));
@@ -421,7 +421,7 @@ public sealed partial class RoutesView : UserControl
 		List<RouteLayer> sources = _vm.Store.All.Where(l => l.Points.Count > 0).ToList();
 		if (sources.Count == 0) { Say("no route with points to pick from yet"); return; }
 		string Body(RouteLayer l) => l.ForMapName.Length > 0 ? l.ForMapName : l.Container.Length > 0 ? NavMapNotes.BodyName(l.Container) : "no moon or planet yet";
-		Window dialog = new Window { Title = "Co-Driver · New route from points", Width = 560.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Uplink · New route from points", Width = 560.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("NEW ROUTE FROM POINTS"));
 		body.Children.Add(Hint("Pick a route, tick the points you want and press Add. Pick another route and add more - every point must be on the same moon or planet. Names, notes, icons, colors, groups and attachments come along; the routes you pick from aren't changed."));
@@ -572,7 +572,7 @@ public sealed partial class RoutesView : UserControl
 	private void OpenExportPoints(RouteLayer layer)
 	{
 		if (layer.Points.Count == 0) { Say("this route has no points yet"); return; }
-		Window dialog = new Window { Title = "Co-Driver · Export points", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Uplink · Export points", Width = 480.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("EXPORT POINTS"));
 		body.Children.Add(Hint("Tick the points to export. They're saved as a route file of their own (in this order) that anyone can import; this route isn't changed."));
@@ -1000,7 +1000,7 @@ public sealed partial class RoutesView : UserControl
 			box.Items.Add(new ComboBoxItem { Content = "New points go after " + OrderLabel(layer, p) });
 		}
 		box.SelectedIndex = Math.Max(0, values.IndexOf(after));
-		ToolTip.SetTip(box, "Where the next point you mark goes in the list (mark key or Mark here now). After each mark it moves on to the new point, so several marks in a row stay in order. Back to the end when Co-Driver restarts.");
+		ToolTip.SetTip(box, "Where the next point you mark goes in the list (mark key or Mark here now). After each mark it moves on to the new point, so several marks in a row stay in order. Back to the end when Uplink restarts.");
 		box.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if (!_building && box.SelectedIndex >= 0 && box.SelectedIndex < values.Count)

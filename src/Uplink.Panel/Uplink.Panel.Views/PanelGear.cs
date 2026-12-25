@@ -40,7 +40,7 @@ public static class PanelSettingsUi
 		}
 		Window w = new Window
 		{
-			Title = "Co-Driver · " + name + " settings",
+			Title = "Uplink · " + name + " settings",
 			Width = 600,
 			Height = 640,
 			Topmost = true,
@@ -62,7 +62,7 @@ public sealed class PanelGearWindow : Window
 	public PanelGearWindow(string id, string name)
 	{
 		PanelId = id;
-		Title = "Co-Driver " + name + " settings";
+		Title = "Uplink " + name + " settings";
 		SystemDecorations = SystemDecorations.None;
 		Topmost = true;
 		ShowActivated = false;

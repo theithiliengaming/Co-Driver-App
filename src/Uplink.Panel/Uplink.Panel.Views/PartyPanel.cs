@@ -87,7 +87,7 @@ public sealed class PartyPanel : UserControl
 		_distances.Clear();
 		_body.Children.Clear();
 		_body.Children.Add(new TextBlock { Text = "Party", Classes = { "section" } });
-		_body.Children.Add(Note("See your friends on your overlay and Nav Map, and they see you: names, roles and colors, wherever you are on a moon or planet. Positions go through your Co-Driver server about once a second."));
+		_body.Children.Add(Note("See your friends on your overlay and Nav Map, and they see you: names, roles and colors, wherever you are on a moon or planet. Positions go through your Uplink server about once a second."));
 		_body.Children.Add(YouSection(party));
 		if (party is { InParty: true } && _source.Connected)
 		{
@@ -186,7 +186,7 @@ public sealed class PartyPanel : UserControl
 		StackPanel box = Section("Host a Party");
 		if (!_source.Connected)
 		{
-			box.Children.Add(Note("Hosting needs Co-Driver connected to your server with your own key (SETUP). To join a friend's party you need no key - use Join below."));
+			box.Children.Add(Note("Hosting needs Uplink connected to your server with your own key (SETUP). To join a friend's party you need no key - use Join below."));
 			return box;
 		}
 		if (_source.IsGuest)
@@ -205,7 +205,7 @@ public sealed class PartyPanel : UserControl
 		box.Children.Add(Row(Label("Name"), name));
 		box.Children.Add(Row(Label("Up to"), size, Note("people, you included (2-32)")));
 		box.Children.Add(host);
-		box.Children.Add(Note("You get a key like CD-7KQ4-M2XF to share. Anyone with Co-Driver and the key can join - no sign-up."));
+		box.Children.Add(Note("You get a key like CD-7KQ4-M2XF to share. Anyone with Uplink and the key can join - no sign-up."));
 		return box;
 	}
 
@@ -242,7 +242,7 @@ public sealed class PartyPanel : UserControl
 		box.Children.Add(Row(Label("Party key"), key, join));
 		box.Children.Add(Note(_source.Connected
 			? "Paste the key your host shared."
-			: "No key of your own? That's fine: Co-Driver joins as a guest with the name above, and connects to the server by itself."));
+			: "No key of your own? That's fine: Uplink joins as a guest with the name above, and connects to the server by itself."));
 		return box;
 	}
 

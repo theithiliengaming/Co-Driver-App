@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Uplink.Panel;
 
-/// <summary>A Co-Driver build: version.json beside the app, or the one the server offers (download/version.json).</summary>
+/// <summary>An Interstellar Uplink build: version.json beside the app, or the one the server offers (download/version.json).</summary>
 public sealed record AppVersionInfo
 {
 	public string Version { get; init; } = "dev";
@@ -26,7 +26,7 @@ public sealed record AppVersionInfo
 	public string Label => (Version == "dev" ? "development build" : "v" + Version) + (Build > 0 ? $" (build {Build})" : "");
 
 	/// <summary>The release line a development build belongs to (shown in the title bar instead of "development build").</summary>
-	public const string Line = "1.5";
+	public const string Line = "2.0";
 
 	/// <summary>Only the version, for the title bar (v2.0 design): "v2.0.1", or the release line for a development build.</summary>
 	public string Short => "v" + (Version == "dev" ? Line : Version);
@@ -84,7 +84,7 @@ public static class AppUpdate
 	/// <summary>What the server offers; null with a reason when it can't be asked.</summary>
 	public static async Task<(AppVersionInfo? Offer, string? Problem)> CheckAsync(string? web, CancellationToken token = default)
 	{
-		if (web == null) return (null, "this Co-Driver has no server set up");
+		if (web == null) return (null, "this Uplink has no server set up");
 		try
 		{
 			using var response = await Http.GetAsync(web.TrimEnd('/') + "/download/version.json", token);
@@ -114,9 +114,9 @@ public static class AppUpdate
 		{
 			if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
 			Directory.CreateDirectory(staging);
-			string zipPath = Path.Combine(staging, "Co-Driver.zip");
+			string zipPath = Path.Combine(staging, "Interstellar-Uplink.zip");
 			progress?.Report($"Downloading {offer.Label}…");
-			using (var response = await Http.GetAsync(web.TrimEnd('/') + (offer.Url ?? "/download/Co-Driver-win-x64.zip"), HttpCompletionOption.ResponseHeadersRead, token))
+			using (var response = await Http.GetAsync(web.TrimEnd('/') + (offer.Url ?? "/download/Interstellar-Uplink-win-x64.zip"), HttpCompletionOption.ResponseHeadersRead, token))
 			{
 				if (!response.IsSuccessStatusCode) return $"the download failed (the server answered {(int)response.StatusCode})";
 				await using var from = await response.Content.ReadAsStreamAsync(token);
@@ -142,18 +142,21 @@ public static class AppUpdate
 			progress?.Report("Unpacking…");
 			string unpacked = Path.Combine(staging, "new");
 			ZipFile.ExtractToDirectory(zipPath, unpacked);
-			string source = Directory.Exists(Path.Combine(unpacked, "Co-Driver")) ? Path.Combine(unpacked, "Co-Driver") : unpacked;
-			if (!File.Exists(Path.Combine(source, "Co-Driver.exe"))) return "the download has no Co-Driver.exe in it";
-			string exe = Environment.ProcessPath ?? Path.Combine(AppFolder, "Co-Driver.exe");
+			// v2.0: downloads hold their files at the top (so v1.x updaters can read them too); older ones in a folder.
+			string source = new[] { "Interstellar-Uplink", "Co-Driver" }.Select(d => Path.Combine(unpacked, d)).FirstOrDefault(Directory.Exists) ?? unpacked;
+			string? program = new[] { ProgramFile, LauncherFile }.FirstOrDefault(f => File.Exists(Path.Combine(source, f)));
+			if (program == null) return "the download has no " + ProgramFile + " in it";
+			// Start the program the download brings: Uplink.exe from v2.0 on (Co-Driver.exe in an older build).
+			string exe = Path.Combine(AppFolder, program);
 			string script = Path.Combine(staging, "update.cmd");
 			File.WriteAllText(script, Script(Environment.ProcessId, source, AppFolder, exe, staging), Encoding.ASCII);
 			Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{script}\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
-			progress?.Report("Restarting Co-Driver…");
+			progress?.Report("Restarting Interstellar Uplink…");
 			return null;
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException or TaskCanceledException)
 		{
-			return "the update could not be prepared: " + ex.Message + (ex is UnauthorizedAccessException ? " (is Co-Driver in a folder you can write to?)" : "");
+			return "the update could not be prepared: " + ex.Message + (ex is UnauthorizedAccessException ? " (is Uplink in a folder you can write to?)" : "");
 		}
 	}
 
@@ -164,6 +167,10 @@ public static class AppUpdate
 	/// update-failed.txt if it still couldn't, refreshes Windows' icon cache so shortcuts show the new icon, and starts
 	/// Co-Driver again.
 	/// </summary>
+	/// <summary>v2.0: the program file, and the launcher kept beside it so old shortcuts and v1.x updaters still work.</summary>
+	public const string ProgramFile = "Uplink.exe";
+	public const string LauncherFile = "Co-Driver.exe";
+
 	public static string Script(int pid, string source, string appFolder, string exe, string staging)
 	{
 		string keepFiles = string.Join(" ", KeepFiles.Select(f => "\"" + f + "\""));
@@ -179,7 +186,7 @@ public static class AppUpdate
 		string endAll = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('"
 			+ ps + "\\', [System.StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force\" >nul 2>&1\r\n";
 		return "@echo off\r\n"
-			+ "rem Co-Driver update: wait for Co-Driver to close, end any copy still running here, copy the new files in, start it again.\r\n"
+			+ "rem Interstellar Uplink update: wait for Uplink to close, end any copy still running here, copy the new files in, start it again.\r\n"
 			+ "set tries=0\r\n"
 			+ ":wait\r\n"
 			+ $"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul || goto closed\r\n"
@@ -196,7 +203,7 @@ public static class AppUpdate
 			+ "ping -n 4 127.0.0.1 >nul\r\n"
 			+ copy
 			+ "if not errorlevel 8 goto copied\r\n"
-			+ $"echo The update could not replace every file (something still had Co-Driver open). Close every Co-Driver window, end Co-Driver in Task Manager, and press Update again - or download Co-Driver again from your server's page.> \"{In("update-failed.txt")}\"\r\n"
+			+ $"echo The update could not replace every file (something still had Uplink open). Close every Uplink window, end Uplink in Task Manager, and press Update again - or download Interstellar Uplink again from your server's page.> \"{In("update-failed.txt")}\"\r\n"
 			+ "goto start\r\n"
 			+ ":copied\r\n"
 			+ $"copy /y \"{source}\\version.json\" \"{In("version.json")}\" >nul 2>&1\r\n"

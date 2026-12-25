@@ -1090,7 +1090,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	{
 		if (_link == null)
 		{
-			return Task.FromResult(new PartyReply { Ok = false, Error = "not connected to the server - Co-Driver connects when it has a key (SETUP)" });
+			return Task.FromResult(new PartyReply { Ok = false, Error = "not connected to the server - Uplink connects when it has a key (SETUP)" });
 		}
 		return _link.PartyAsync(request);
 	}
@@ -1118,7 +1118,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		string? web = ServerWebAddress;
 		if (web == null)
 		{
-			return (false, "This Co-Driver has no server set up - download it from your server's page, or set the server under SETUP.");
+			return (false, "This Uplink has no server set up - download it from your server's page, or set the server under SETUP.");
 		}
 		PartyJoinAnswer? answer;
 		try
@@ -1165,7 +1165,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	{
 		if (_link == null)
 		{
-			return Task.FromResult(new EventReply { Ok = false, Error = "not connected to the server - Co-Driver connects when it has a key (SETUP)" });
+			return Task.FromResult(new EventReply { Ok = false, Error = "not connected to the server - Uplink connects when it has a key (SETUP)" });
 		}
 		return _link.EventAsync(request);
 	}
@@ -1181,7 +1181,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		string? web = ServerWebAddress;
 		if (web == null)
 		{
-			return (false, "This Co-Driver has no server set up - download it from your server's page, or set the server under SETUP.");
+			return (false, "This Uplink has no server set up - download it from your server's page, or set the server under SETUP.");
 		}
 		EventJoinAnswer? answer;
 		try
