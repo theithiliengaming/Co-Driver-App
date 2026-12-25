@@ -1252,7 +1252,7 @@ public class MainWindow : Window
 		((ISupportInitialize)textBlock).BeginInit();
 		children3.Add(textBlock);
 		textBlock2.Classes.Add("heading");
-		textBlock2.Text = "CO-DRIVER";
+		textBlock2.Text = "INTERSTELLAR UPLINK";
 		textBlock2.Margin = new Thickness(16.0, 0.0, 12.0, 0.0);
 		textBlock2.VerticalAlignment = VerticalAlignment.Center;
 		textBlock2.FontSize = 12.0;
