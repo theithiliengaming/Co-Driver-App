@@ -1713,6 +1713,12 @@ Console.WriteLine("== plugin kit: manifests and signatures (v2.0)");
 	Check(Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: true).Contains(pkPublic) && !Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: false).Contains(pkPublic),
 		"a development key is trusted only in a development build, never in a release");
 	Environment.SetEnvironmentVariable(Uplink.Contracts.Plugins.PluginTrust.DevKeysVariable, null);
+	// The owner's signing key (25 Dec 2026): trusted in every build, a valid P-256 key, and no other key passes in its place.
+	var pkTrusted = Uplink.Contracts.Plugins.PluginTrust.Interstellar;
+	Check(pkTrusted.Count == 1 && Uplink.Contracts.Plugins.PluginSignature.KeyIdOf(Convert.FromBase64String(pkTrusted[0])) == "748cb167e733ed8d", "Interstellar's plugin signing key is in the code (key id 748cb167e733ed8d)");
+	Check(Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: false).SequenceEqual(pkTrusted), "a release trusts Interstellar's key and nothing else");
+	using (var pkEc = System.Security.Cryptography.ECDsa.Create()) { pkEc.ImportSubjectPublicKeyInfo(Convert.FromBase64String(pkTrusted[0]), out _); Check(pkEc.KeySize == 256, "Interstellar's key is a valid P-256 public key"); }
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, pkTrusted) is { Ok: false, Problem: var pkStranger } && pkStranger!.Contains("isn't signed by Interstellar eSports"), "a plugin signed with any other key is refused by a release");
 	Directory.Delete(pkDir, recursive: true);
 }
 
