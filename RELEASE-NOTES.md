@@ -16,6 +16,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Nothing to do if you have Co-Driver:** Settings ▸ Updates brings Uplink in like any other update. Your settings, logins, keys, routes, runs, decks and courses stay where they are, and your **Co-Driver shortcut still opens Uplink**: a small Co-Driver.exe stays beside Uplink.exe and starts it.
 - The server's download is **Interstellar-Uplink-win-x64.zip**. The old Co-Driver and Uplink download links still work.
 
+### Plugin files
+- **Uplink can load plugins as files.** Plugins from Interstellar eSports come as a **.uplink-plugin** file: **Plugins ▸ Add a Plugin…** checks it and adds it, and it loads the next time Uplink starts. A plugin you added has a **Remove** button on its card.
+- **Only Interstellar's plugins load.** Every plugin is signed by Interstellar eSports, and Uplink checks the signature on every file in it before loading. A plugin that is unsigned, signed by anyone else, or changed after signing is refused, and Plugins ▸ Plugin Files says why.
+- **Plugins only show things.** A plugin reads the same position and telemetry Uplink reads on your PC and adds panels and settings. It can't drive the game or a race, and an event's rules switch its panels off like any telemetry panel.
+- **Dashes now runs through the plugin kit**, the same way plugin files do. Its panel, places and settings are unchanged.
+
 ## v1.5.5
 
 ### New Route from Points

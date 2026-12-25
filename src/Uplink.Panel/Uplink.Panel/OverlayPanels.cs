@@ -497,15 +497,15 @@ public static class OverlayPanels
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			string tid = info.Id;
-			bool dash = tid == Plugins.DashPanel;
-			list.Add(GroupPanel(shell, tid, dash ? info.Name : "Telemetry · " + info.Name, info.What,
+			global::Uplink.Plugins.PluginPanel? plugin = PluginRuntime.Panel(tid);
+			list.Add(GroupPanel(shell, tid, plugin != null ? info.Name : "Telemetry · " + info.Name, info.What,
 				() => TelemetryPanelsSettings.Current.Place(tid), p => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithPlace(tid, p)), game,
 				() => shell.Telemetry.Status switch
 				{
 					Uplink.Telemetry.TelemetryStatus.Off => "Game telemetry is off - switch it on in the Telemetry tab ▸ Connection",
 					Uplink.Telemetry.TelemetryStatus.Connected or Uplink.Telemetry.TelemetryStatus.Sample => null,
 					_ => shell.Telemetry.StatusText
-				}, dash ? (DashHost.Width, DashHost.Height, 0.4, 5.0) : null));
+				}, plugin != null ? (plugin.Width, plugin.Height, plugin.MinScale, plugin.MaxScale) : null));
 		}
 
 		// An event in force can switch panels off.

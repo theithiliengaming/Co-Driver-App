@@ -1675,6 +1675,47 @@ Console.WriteLine("== new route from points (v1.5.4)");
 	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
 }
 
+Console.WriteLine("== plugin kit: manifests and signatures (v2.0)");
+{
+	string pkDir = Path.Combine(Path.GetTempPath(), "uplink-plugin-check-" + Guid.NewGuid().ToString("N")[..8]);
+	Directory.CreateDirectory(Path.Combine(pkDir, "lib"));
+	var pkManifest = new Uplink.Contracts.Plugins.PluginManifest { Id = "sample", Name = "Sample", Version = "1.0.0", Api = 1, Assembly = "Uplink.Sample.dll", Entry = "Uplink.Sample.SamplePlugin", Publisher = "Interstellar eSports" };
+	File.WriteAllText(Path.Combine(pkDir, "plugin.json"), pkManifest.ToJson());
+	File.WriteAllBytes(Path.Combine(pkDir, "Uplink.Sample.dll"), new byte[] { 1, 2, 3 });
+	File.WriteAllText(Path.Combine(pkDir, "lib", "data.txt"), "hello");
+	Check(Uplink.Contracts.Plugins.PluginManifest.Read(File.ReadAllText(Path.Combine(pkDir, "plugin.json")), out string? pkProblem) is { Id: "sample", PanelPrefix: "tele-sample-" } && pkProblem == null, "a plugin.json reads back, and its panels must start with tele-<id>-");
+	Check(Uplink.Contracts.Plugins.PluginManifest.Read((pkManifest with { Api = 99 }).ToJson(), out string? pkNewer) == null && pkNewer!.Contains("newer Uplink"), $"a plugin built for a newer kit is refused ({pkNewer})");
+	Check(Uplink.Contracts.Plugins.PluginManifest.Read((pkManifest with { Assembly = "../evil.dll" }).ToJson(), out _) == null && Uplink.Contracts.Plugins.PluginManifest.Read((pkManifest with { Id = "Bad Id" }).ToJson(), out _) == null,
+		"a plugin.json pointing outside its folder, or with a bad id, is refused");
+	var (pkPrivate, pkPublic) = Uplink.Contracts.Plugins.PluginSignature.NewKey();
+	var (_, pkOtherPublic) = Uplink.Contracts.Plugins.PluginSignature.NewKey();
+	var pkSigned = Uplink.Contracts.Plugins.PluginSignature.Sign(pkDir, pkPrivate, "Interstellar eSports");
+	Check(pkSigned.Files.Keys.SequenceEqual(new[] { "Uplink.Sample.dll", "lib/data.txt", "plugin.json" }), "plugin.sig lists every file but itself, with folders written with /");
+	var pkGood = Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic });
+	Check(pkGood.Ok && pkGood.Signer == "Interstellar eSports", "a plugin signed with a trusted key passes");
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkOtherPublic }) is { Ok: false, Problem: var pkUnknown } && pkUnknown!.Contains("isn't signed by Interstellar"), "a plugin signed with any other key is refused");
+	Check(!Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, Array.Empty<string>()).Ok, "with no trusted keys, no plugin file loads");
+	File.WriteAllBytes(Path.Combine(pkDir, "Uplink.Sample.dll"), new byte[] { 1, 2, 4 });
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkChanged } && pkChanged!.Contains("changed after it was signed: Uplink.Sample.dll"), "a DLL changed after signing is refused");
+	File.WriteAllBytes(Path.Combine(pkDir, "Uplink.Sample.dll"), new byte[] { 1, 2, 3 });
+	File.WriteAllBytes(Path.Combine(pkDir, "extra.dll"), new byte[] { 9 });
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkExtra } && pkExtra!.Contains("added after it was signed: extra.dll"), "a DLL dropped in beside a signed plugin is refused");
+	File.Delete(Path.Combine(pkDir, "extra.dll"));
+	File.Delete(Path.Combine(pkDir, "lib", "data.txt"));
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkGone } && pkGone!.Contains("missing: lib/data.txt"), "a signed file that's missing is refused");
+	File.WriteAllText(Path.Combine(pkDir, "lib", "data.txt"), "hello");
+	string pkSig = File.ReadAllText(Path.Combine(pkDir, "plugin.sig"));
+	File.WriteAllText(Path.Combine(pkDir, "plugin.sig"), pkSig.Replace("Interstellar eSports", "Someone Else"));
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkForged } && pkForged!.Contains("doesn't match"), "editing plugin.sig breaks its signature");
+	File.WriteAllText(Path.Combine(pkDir, "plugin.sig"), pkSig);
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }).Ok, "put back as signed, it passes again");
+	Environment.SetEnvironmentVariable(Uplink.Contracts.Plugins.PluginTrust.DevKeysVariable, pkPublic);
+	Check(Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: true).Contains(pkPublic) && !Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: false).Contains(pkPublic),
+		"a development key is trusted only in a development build, never in a release");
+	Environment.SetEnvironmentVariable(Uplink.Contracts.Plugins.PluginTrust.DevKeysVariable, null);
+	Directory.Delete(pkDir, recursive: true);
+}
+
 Console.WriteLine("== tracks and routes, both ways");
 {
 	var tPlaces = new[] { new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 126.0, -149.0, 221.0 }), new Uplink.Contracts.MapEditing.Place("Rocks", new[] { 127.5, -150.0, 222.0 }), new Uplink.Contracts.MapEditing.Place("Shubin", new[] { 128.0, -151.0, 223.0 }) };

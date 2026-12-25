@@ -35,7 +35,8 @@ public static class Plugins
 	/// <summary>Panels that belong to Uplink itself (telemetry, the Game HUD, party and team status).</summary>
 	public const string Uplink = "uplink";
 
-	public static readonly IReadOnlyList<PluginInfo> All = new[]
+	/// <summary>The plugins built into Uplink.</summary>
+	public static readonly IReadOnlyList<PluginInfo> BuiltIn = new[]
 	{
 		new PluginInfo
 		{
@@ -58,6 +59,13 @@ public static class Plugins
 			About = "Dashboards styled after real cars and trucks, driven by the game's telemetry: working gauges, warning lamps, an odometer, a backlight and an engine you can hear. Just for fun - no event needs it."
 		}
 	};
+
+	/// <summary>
+	/// Every plugin: the built-in ones, then plugin files Uplink found (v2.0 plugin kit), loaded or refused - a refused one is
+	/// listed (so its card says why) but isn't ready, so it can't be switched on.
+	/// </summary>
+	public static IReadOnlyList<PluginInfo> All => PluginRuntime.Entries.Count == 0 ? BuiltIn
+		: BuiltIn.Concat(PluginRuntime.Entries.Where(e => e.Folder != null).Select(e => e.Info).Where(i => BuiltIn.All(b => b.Id != i.Id))).ToList();
 
 	/// <summary>The plugins that can be switched on now.</summary>
 	public static IEnumerable<PluginInfo> Ready => All.Where(p => p.Ready);
@@ -119,7 +127,7 @@ public static class Plugins
 		"routebar" or "position" or "notes" or "turn" or "navmap" or "rallycards" or "tripmeter" or "speedo" => CoDriver,
 		"flighthud" or "heading" => CoPilot,
 		DashPanel => Dashes,
-		_ => Uplink
+		_ => PluginRuntime.PluginOfPanel(panelId) ?? Uplink
 	};
 
 	/// <summary>

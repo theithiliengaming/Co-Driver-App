@@ -925,6 +925,16 @@ public class App : Application
 			}
 			ISessionEnvironment environment = sessionEnvironment2;
 			CapturePlayRequest forcedCapturePlay = Corpus(array);
+			// The plugins (v2.0 plugin kit): built in, then signed plugin files. Before the shell, so their panels are listed from the start.
+			PluginRuntime.Load(BuiltInPlugins.All(), developmentBuild: AppUpdate.Current.Version == "dev");
+			// --plugins-report <file> [--plugins-on <id>...]: writes what the plugin kit loaded, and why anything wasn't, then exits (CI).
+			int reportAt = Array.IndexOf(array, "--plugins-report");
+			if (reportAt >= 0 && reportAt + 1 < array.Length)
+			{
+				for (int on = Array.IndexOf(array, "--plugins-on") + 1; on > 0 && on < array.Length && !array[on].StartsWith("--", StringComparison.Ordinal); on++) Plugins.Set(array[on], true);
+				File.WriteAllLines(array[reportAt + 1], PluginRuntime.Report());
+				Environment.Exit(0);
+			}
 			ShellViewModel shell = new ShellViewModel(environment, panelSettingsStore, captureTools, !array.Contains("--no-ntp"))
 			{
 				ForcedCapturePlay = forcedCapturePlay

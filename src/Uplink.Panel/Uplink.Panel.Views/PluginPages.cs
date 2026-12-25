@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Uplink.Panel.ViewModels;
 using Uplink.Protocol;
@@ -37,7 +38,7 @@ public static class PanelCards
 			all.Children.Clear();
 			cards.Clear();
 			var panels = AppLook.Current.PanelOrder(OverlayPanels.All(shell, PanelList.ScreenOf(all)), p => p.Id).ToList();
-			var groups = new[] { Plugins.CoDriver, Plugins.CoPilot, Plugins.Dashes, Plugins.Uplink }
+			var groups = Plugins.Ready.Select(x => x.Id).Append(Plugins.Uplink)
 				.Where(Plugins.On)
 				.Select(g => (Plugin: g, Panels: panels.Where(p => Plugins.PluginsOfPanel(p.Id).Contains(g)).ToList()))
 				.Where(g => g.Panels.Count > 0).ToList();
@@ -53,7 +54,7 @@ public static class PanelCards
 				all.Children.Add(group);
 				first = false;
 			}
-			int hidden = new[] { Plugins.CoDriver, Plugins.CoPilot, Plugins.Dashes }.Count(p => !Plugins.On(p));
+			int hidden = Plugins.Ready.Count(p => !Plugins.On(p.Id));
 			if (hidden > 0) all.Children.Add(new TextBlock { Text = "Panels of plugins that are switched off aren't listed: Plugins switches them back on.", FontSize = 12, Foreground = Muted, Margin = new Thickness(0, 4, 0, 0) });
 		}
 
@@ -172,19 +173,104 @@ public static class PluginsPage
 			Text = "Switching a plugin off takes its panels off the game and out of Panels / HUD. With only Co-Pilot on, Uplink opens on flight first. Everything you made with a plugin stays saved.",
 			FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left
 		});
+		page.Children.Add(PluginFiles());
 		return page;
+	}
+
+	/// <summary>
+	/// Plugin files (v2.0 plugin kit): Add a Plugin… (a .uplink-plugin file from Interstellar eSports), and the plugin files
+	/// Uplink found but didn't load, with the reason. Only plugins signed by Interstellar eSports load.
+	/// </summary>
+	private static Control PluginFiles()
+	{
+		StackPanel box = new StackPanel { Spacing = 8, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
+		box.Children.Add(new TextBlock { Text = "Plugin Files", FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(0, 6, 0, 0) });
+		box.Children.Add(new TextBlock
+		{
+			Text = "Plugins from Interstellar eSports come as a .uplink-plugin file. Uplink checks Interstellar's signature on every file in it before it loads, and refuses anything changed or unsigned. Plugins only show things: they read the same position and telemetry Uplink reads on this PC, and can't drive the game or a race.",
+			FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap
+		});
+		TextBlock said = new TextBlock { FontSize = 12, Foreground = UiTheme.Text, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+		Button add = new Button { Content = "Add a Plugin…", HorizontalAlignment = HorizontalAlignment.Left };
+		ToolTip.SetTip(add, "Add a plugin file from Interstellar eSports (.uplink-plugin)");
+		add.Click += async (_, _) =>
+		{
+			if (TopLevel.GetTopLevel(add) is not { } top) return;
+			var files = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+			{
+				Title = "Add a plugin",
+				AllowMultiple = false,
+				FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Uplink plugin") { Patterns = new[] { "*.uplink-plugin", "*.zip" } } }
+			});
+			if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+			var (ok, message) = PluginRuntime.Add(path, AppUpdate.Current.Version == "dev");
+			said.Text = message;
+			said.Foreground = ok ? UiTheme.Text : UiTheme.Brush(0xFFFF6B5Bu);
+			said.IsVisible = true;
+		};
+		box.Children.Add(add);
+		box.Children.Add(said);
+		foreach (PluginRuntime.Entry e in PluginRuntime.Entries.Where(e => e.Folder != null && e.Problem != null))
+		{
+			StackPanel lines = new StackPanel { Spacing = 2 };
+			lines.Children.Add(new TextBlock { Text = e.Info.Name + (e.Version.Length > 0 ? " " + e.Version : "") + " · Not Loaded", FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text });
+			lines.Children.Add(new TextBlock { Text = "Not loaded: " + e.Problem + ".", FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+			lines.Children.Add(new TextBlock { Text = e.Folder, FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
+			Grid g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+			g.Children.Add(lines);
+			if (e.Added) { Control rm = RemoveButton(e, said); Grid.SetColumn(rm, 1); g.Children.Add(rm); }
+			box.Children.Add(new Border
+			{
+				Padding = new Thickness(12, 8, 12, 8), CornerRadius = new CornerRadius(RouteBarLook.Radius), Background = UiTheme.Brush(RouteBarLook.PanelArgb),
+				BorderThickness = new Thickness(RouteBarLook.Edge, 0, 0, 0), BorderBrush = UiTheme.Brush(0xFFFF6B5Bu), Child = g
+			});
+		}
+		return box;
+	}
+
+	private static Control RemoveButton(PluginRuntime.Entry e, TextBlock said)
+	{
+		Button rm = new Button { Content = "Remove", VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0) };
+		ToolTip.SetTip(rm, "Remove " + e.Info.Name + " from this PC (when Uplink next starts)");
+		rm.Click += (_, _) => { said.Text = PluginRuntime.MarkRemove(e); said.Foreground = UiTheme.Text; said.IsVisible = true; rm.IsEnabled = false; };
+		return rm;
+	}
+
+	/// <summary>A plugin file's own settings (IPluginHost.AddSettings), in a small window.</summary>
+	private static void ShowOwnSettings(Control from, PluginInfo plugin, Func<Control> settings)
+	{
+		Window w = new Window
+		{
+			Title = "Uplink · " + plugin.Name + " Settings", Width = 520, Height = 480, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+			Background = UiTheme.Brush(RouteBarLook.PanelArgb),
+			Content = new ScrollViewer { Content = new Border { Padding = new Thickness(16), Child = PluginRuntime.Make(settings, plugin.Id) } }
+		};
+		if (TopLevel.GetTopLevel(from) is Window owner) w.Show(owner); else w.Show();
+	}
+
+	private static Avalonia.Media.Imaging.Bitmap? LogoOf(PluginInfo plugin)
+	{
+		if (!System.IO.Path.IsPathRooted(plugin.Logo)) return AppShell.Brand(plugin.Logo);
+		try { return System.IO.File.Exists(plugin.Logo) ? new Avalonia.Media.Imaging.Bitmap(plugin.Logo) : AppShell.Brand("interstellar-mark"); }
+		catch (Exception) { return AppShell.Brand("interstellar-mark"); }
 	}
 
 	private static Control Card(PluginInfo plugin, Action<string> openSettings)
 	{
-		Image logo = new Image { Source = AppShell.Brand(plugin.Logo), Width = 56, Height = 56 };
+		Image logo = new Image { Source = LogoOf(plugin), Width = 56, Height = 56 };
 		Border logoBox = new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = logo, VerticalAlignment = VerticalAlignment.Top };
 		TextBlock name = new TextBlock { FontFamily = UiFonts.Display, FontSize = 27, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, -4, 0, 0) };
 		if (plugin.Lead.Length > 0) name.Inlines!.Add(new Avalonia.Controls.Documents.Run(plugin.Lead) { Foreground = Orange });
 		name.Inlines!.Add(new Avalonia.Controls.Documents.Run(plugin.Name[plugin.Lead.Length..]) { Foreground = UiTheme.Text });
 		CheckBox toggle = new CheckBox { IsChecked = Plugins.On(plugin.Id), MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
 		ToolTip.SetTip(toggle, (Plugins.On(plugin.Id) ? "Switch off " : "Switch on ") + plugin.Name);
-		Control gear = IconButtons.Gear(plugin.Name + " settings", () => openSettings(plugin.Id));
+		PluginRuntime.Entry? file = PluginRuntime.Entries.FirstOrDefault(e => e.Info.Id == plugin.Id && e.Folder != null);
+		Control gear = null!;
+		gear = IconButtons.Gear(plugin.Name + " settings", () =>
+		{
+			if (file != null && PluginRuntime.SettingsOf(plugin.Id) is { } own) ShowOwnSettings(gear, plugin, own);
+			else openSettings(plugin.Id);
+		});
 		Control info = IconButtons.Info(plugin.Name, plugin.About);
 		Grid bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 8, 0, 0) };
 		bottom.Children.Add(toggle);
@@ -201,6 +287,19 @@ public static class PluginsPage
 			BorderBrush = toggle.IsChecked == true ? OnEdge : OffEdge,
 			Child = new StackPanel { Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { logoBox, name } }, bottom } }
 		};
+		if (file != null && card.Child is StackPanel inside)
+		{
+			// A plugin file: its version and signer, and Remove for one the racer added.
+			inside.Children.Add(new TextBlock { Text = file.Version + " · Signed by " + file.Signer, FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+			if (file.Added)
+			{
+				TextBlock said = new TextBlock { FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+				Control rm = RemoveButton(file, said);
+				rm.Margin = new Thickness(0, 6, 0, 0);
+				inside.Children.Add(rm);
+				inside.Children.Add(said);
+			}
+		}
 		toggle.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 		{
 			bool on = toggle.IsChecked == true;
