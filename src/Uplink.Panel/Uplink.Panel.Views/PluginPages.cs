@@ -170,7 +170,7 @@ public static class PluginsPage
 		page.Children.Add(row);
 		page.Children.Add(new TextBlock
 		{
-			Text = "Switching a plugin off takes its panels off the game and out of Panels / HUD. With only Co-Pilot on, Uplink opens on flight first. Everything you made with a plugin stays saved.",
+			Text = "Uplink keeps your routes, flight courses, tracks, maps and decks, and runs every event with its own race panels. Plugins are the tools that make things: Co-Driver makes routes, Co-Pilot makes flight courses, Surveyor makes maps of the ground. Switching one off hides its tools and its extra panels; everything you made with it stays, and Uplink still uses it. With only Co-Pilot on, Uplink opens on flight first.",
 			FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left
 		});
 		page.Children.Add(PluginFiles());

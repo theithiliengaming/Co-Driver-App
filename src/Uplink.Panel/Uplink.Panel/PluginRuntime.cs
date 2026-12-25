@@ -100,6 +100,7 @@ public static class PluginRuntime
 	{
 		if (_loaded) return;
 		_loaded = true;
+		Plugins.Migrate();
 		foreach (var (info, plugin) in builtIn) _entries.Add(new Entry { Info = info, Instance = plugin, Version = "built in" });
 		RemoveMarked();
 		IReadOnlyList<string> keys = PluginTrust.Keys(developmentBuild);

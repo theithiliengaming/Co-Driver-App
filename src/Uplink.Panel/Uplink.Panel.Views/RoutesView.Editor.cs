@@ -53,6 +53,11 @@ public sealed partial class RoutesView
 	private readonly Border _dropLine = new Border { Height = 3.0, CornerRadius = new CornerRadius(1.5), IsVisible = false };
 	private readonly List<(string Id, Control Row)> _markRows = new List<(string, Control)>();
 	private TextBlock? _countText;
+	/// <summary>
+	/// Co-Driver's making tools are on (v2.0): New Route, Record, from Places and Points, the editor, Merge and Copy Points.
+	/// With Co-Driver off, My Routes is Uplink's library: list, import, export, put on the game, send to Race Control.
+	/// </summary>
+	private readonly bool _makes = Plugins.Makes(Plugins.CoDriver);
 	private TextBlock? _saveState;
 	private RoutePreviewCanvas? _previewMap;
 
@@ -185,14 +190,14 @@ public sealed partial class RoutesView
 		};
 		ContextMenu wellMenu = new ContextMenu
 		{
-			ItemsSource = new object[]
+			ItemsSource = _makes ? new object[]
 			{
 				MenuItem("New Route", true, NewRouteNow),
 				MenuItem("New Route from Places…", true, () => OpenFromPlaces(null)),
 				MenuItem("New Route from Points…", true, () => OpenNewFromPoints(null)),
 				MenuItem("Record a Route…", true, OpenRecorder),
 				MenuItem("Import…", true, () => _ = ImportAsync())
-			}
+			} : new object[] { MenuItem("Import…", true, () => _ = ImportAsync()) }
 		};
 		well.ContextMenu = wellMenu;
 		inner.Children.Add(well);
@@ -218,7 +223,7 @@ public sealed partial class RoutesView
 		edit.Foreground = Ink;
 		edit.FontWeight = FontWeight.SemiBold;
 		ToolTip.SetTip(edit, "Open the picked (blue) route in the Current Route Editor");
-		foreach (Button b in new[] { import, export, exportPoints, fromPoints, edit })
+		foreach (Button b in _makes ? new[] { import, export, exportPoints, fromPoints, edit } : new[] { import, export, exportPoints })
 		{
 			b.FontSize = 12.0;
 			b.Padding = new Thickness(8.0, 2.0);
@@ -343,7 +348,7 @@ public sealed partial class RoutesView
 		void With(Action<RouteLayer> act) { if (L() is { } l) act(l); }
 		var items = new List<object>
 		{
-			MenuItem("Edit in the Current Route Editor", true, () => { Pick(id); EditPicked(); }),
+			MenuItem("Edit in the Current Route Editor", _makes, () => { Pick(id); EditPicked(); }),
 			MenuItem("Put on the Game (active)", true, () => PutOnOverlay(id)),
 			MenuItem("Take off the Game", true, () => { if (_vm.Store.ActiveId == id) { _overlayFollowsEditor = false; WriteFollows(false); _vm.Store.SetActive(null); Say("no route on the game"); } }),
 			MenuItem("Rename…", true, () => With(l => _ = RenameAsync(l))),
@@ -365,6 +370,15 @@ public sealed partial class RoutesView
 			MenuItem("Remove from My Routes", true, () => With(l => _ = UnlinkAsync(l))),
 			MenuItem("Delete Route File…", true, () => With(l => _ = DeleteAsync(l)))
 		};
+		if (!_makes)
+		{
+			// Co-Driver off: no making or changing routes, just the library (and a way to switch it on).
+			string[] making = { "Edit in the Current Route Editor", "Merge with Other Routes…", "Copy Points from Another Route…", "New Route", "New Route from Places…", "New Route from These Points…", "Record a Route…" };
+			items.RemoveAll(i => i is MenuItem m && making.Contains(m.Header as string));
+			for (int i = items.Count - 1; i > 0; i--) if (items[i] is Separator && items[i - 1] is Separator) items.RemoveAt(i);
+			items.Add(new Separator());
+			items.Add(MenuItem("Switch On Co-Driver (Make and Edit Routes)", true, () => Plugins.Set(Plugins.CoDriver, true)));
+		}
 		return new ContextMenu { ItemsSource = items };
 	}
 
@@ -603,6 +617,19 @@ public sealed partial class RoutesView
 		_rows.Children.Clear();
 		_markRows.Clear();
 		_dropLine.IsVisible = false;
+		if (!_makes)
+		{
+			_countText = null;
+			_saveState = null;
+			_editorHead.Children.Add(CardTitle("Route Editor"));
+			_editorHead.Children.Add(Hint(Plugins.OffNote(Plugins.CoDriver, "Making and editing routes") + " Your routes stay here: put one on the game, export it or send it to Race Control from the Route List."));
+			Button on = HeadButton("Switch On Co-Driver", Teal, Ink, (object? _, RoutedEventArgs _) => Plugins.Set(Plugins.CoDriver, true));
+			on.Margin = new Thickness(0.0, 4.0, 0.0, 6.0);
+			on.HorizontalAlignment = HorizontalAlignment.Left;
+			_editorHead.Children.Add(on);
+			_editorHead.Children.Add(_status);
+			return;
+		}
 		if (layer == null)
 		{
 			_countText = null;
