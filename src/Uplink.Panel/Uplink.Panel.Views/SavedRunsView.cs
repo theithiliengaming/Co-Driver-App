@@ -113,7 +113,7 @@ public sealed class SavedRunsView : UserControl
 		{
 			Title = "Import run files",
 			AllowMultiple = true,
-			FileTypeFilter = new[] { new FilePickerFileType("Co-Driver runs") { Patterns = new[] { "*.ghost.json", "*.json" } } }
+			FileTypeFilter = new[] { new FilePickerFileType("Uplink runs") { Patterns = new[] { "*.ghost.json", "*.json" } } }
 		});
 		int ok = 0;
 		string? problem = null;

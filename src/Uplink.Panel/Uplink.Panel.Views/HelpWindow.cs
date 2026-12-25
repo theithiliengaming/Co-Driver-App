@@ -67,7 +67,7 @@ public class HelpWindow : Window
 		};
 		((ISupportInitialize)P_1).BeginInit();
 		context.PushParent(P_1);
-		P_1.Title = "Co-Driver - help";
+		P_1.Title = "Uplink - help";
 		P_1.Width = 460.0;
 		P_1.SizeToContent = SizeToContent.Height;
 		P_1.CanResize = false;

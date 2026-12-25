@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    v2.0: Co-Driver.exe, a tiny launcher kept beside Uplink.exe so that racers' old shortcuts, and the updater in
+    v1.x installs (which restarts Co-Driver.exe after copying an update in), still open Interstellar Uplink.
+    Published ahead-of-time compiled: about a megabyte, no .NET needed.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Co-Driver</AssemblyName>
+    <RootNamespace>Uplink.Launcher</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <ApplicationIcon>../Uplink.Panel/app.ico</ApplicationIcon>
+    <Product>Interstellar Uplink</Product>
+    <Description>Starts Interstellar Uplink (Uplink.exe)</Description>
+  </PropertyGroup>
+
+</Project>

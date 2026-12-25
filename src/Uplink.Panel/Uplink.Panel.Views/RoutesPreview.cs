@@ -28,7 +28,7 @@ public static class RoutesPreview
 	{
 		Window scene = new Window
 		{
-			Title = "Co-Driver · turn preview (made-up scene)",
+			Title = "Uplink · turn preview (made-up scene)",
 			Width = 1000.0,
 			Height = 740.0,
 			Position = new PixelPoint(10, 10),
@@ -206,7 +206,7 @@ public static class RoutesPreview
 		store.SetNavMap(NavMapSettings.Default with { AutoZoom = true, ZoomInKey = "Joy2-B5", ZoomOutKey = "Joy2-B6" });
 		Window settings = new Window
 		{
-			Title = "Co-Driver · NAV MAP settings preview",
+			Title = "Uplink · NAV MAP settings preview",
 			Width = 560.0,
 			Height = 720.0,
 			Position = new PixelPoint(740, 10),
@@ -241,7 +241,7 @@ public static class RoutesPreview
 		store.SetBrightness(MarkerBrightness.Default with { BrightNext = 2, FarOn = true, MidOn = true, CheckpointsOn = true, CheckpointOpacity = 0.8 });
 		Window game = new Window
 		{
-			Title = "Co-Driver · fake game window",
+			Title = "Uplink · fake game window",
 			Width = 1000.0,
 			Height = 170.0,
 			Position = new PixelPoint(10, 10),
@@ -263,7 +263,7 @@ public static class RoutesPreview
 		Grid.SetColumn(brightness, 1);
 		Window window = new Window
 		{
-			Title = "Co-Driver · route settings preview",
+			Title = "Uplink · route settings preview",
 			Width = 1000.0,
 			Height = 560.0,
 			Position = new PixelPoint(10, 190),
@@ -392,7 +392,7 @@ public static class RoutesPreview
 	{
 		Window scene = new Window
 		{
-			Title = "Co-Driver · overlay preview (made-up scene)",
+			Title = "Uplink · overlay preview (made-up scene)",
 			Width = 1000.0,
 			Height = 640.0,
 			Position = new PixelPoint(10, 10),
@@ -939,7 +939,7 @@ public static class RoutesPreview
 		}
 		Window window = new Window
 		{
-			Title = "Co-Driver · route icons",
+			Title = "Uplink · route icons",
 			Width = 1000.0,
 			Height = 720.0,
 			WindowStartupLocation = WindowStartupLocation.CenterScreen,
@@ -1023,7 +1023,7 @@ public static class RoutesPreview
 			Uplink.Panel.TerrainFeatures.Append(ridge.Id, hill.Id);
 		}
 		var view = new FlightCourseView(shell, groundOnly);
-		Window window = new Window { Title = groundOnly ? "Co-Driver · Maps ▸ 3D (Terrain) preview" : "Co-Driver · Flight course preview", Width = 1280, Height = 800, Content = view };
+		Window window = new Window { Title = groundOnly ? "Uplink · Maps ▸ 3D (Terrain) preview" : "Uplink · Flight course preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);
 		if (owner != null) window.Show(owner); else window.Show();
 	}
@@ -1095,7 +1095,7 @@ public static class RoutesPreview
 		store.Save(b, out string _);
 		RouteMapSettings.Set(new RouteMapSettings { Layers = new() { new RouteMapLayer { RouteId = a.Id }, new RouteMapLayer { RouteId = b.Id, Opacity = 0.7 } }, Selected = 0 });
 		RouteMapView view = new RouteMapView(new RoutesViewModel(store, () => null, () => null, (string _) => { }));
-		Window window = new Window { Title = "Co-Driver · Route Map preview", Width = 1280, Height = 800, Content = view };
+		Window window = new Window { Title = "Uplink · Route Map preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => view.PreviewSelect(a.Points[3].Id), DispatcherPriority.Background);
 		if (owner != null) window.Show(owner); else window.Show();
 	}

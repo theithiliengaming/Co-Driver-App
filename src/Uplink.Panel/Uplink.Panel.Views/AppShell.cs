@@ -193,6 +193,9 @@ public sealed class AppShell : UserControl
 		}
 	}
 
+	/// <summary>v2.0: the app's name, for window titles and messages.</summary>
+	public const string AppName = "Interstellar Uplink";
+
 	/// <summary>
 	/// v2.0 frame (owner's mockup): the Interstellar mark, INTERSTELLAR UPLINK (UPLINK in orange), "Interstellar eSports" and
 	/// the version under it; on the right the Server, Game and Telemetry lights, help and the window buttons, with the
@@ -258,7 +261,7 @@ public sealed class AppShell : UserControl
 			if (e.ClickCount == 2) _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 			else _window.BeginMoveDrag(e);
 		};
-		_window.Title = "Interstellar Uplink";
+		_window.Title = AppName;
 		if (Mark() is { } icon) _window.Icon = new WindowIcon(icon);
 		return new Border { BorderBrush = UiTheme.Brush(0xFF1B525Cu), BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0), Child = bar };
 	}
@@ -636,7 +639,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = RaceModesPage.Build(_shell, _desk);
 		_tabs["race"] = strip;
 		strip.Select(RaceModesPage.TabOf(_shell.CurrentMode));
-		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one " + AppLook.Current.Name + " runs.", strip, scroll: false);
+		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one Uplink runs.", strip, scroll: false);
 	}
 
 	private Control HudPage()
@@ -1063,7 +1066,7 @@ public sealed class AppShell : UserControl
 			Children =
 			{
 				new TextBlock { Text = "Trip Meter", Classes = { "section" } },
-				new TextBlock { Text = "Like a rally car's trip computer: Trip A and Trip B count the distance you drive (from the position Co-Driver reads, on a moon or planet), and each resets to 0 when you like. It shows no route or race data, so events can allow it even when blind or transponder. On the game: drag to move, Ctrl + wheel to resize, right-click a trip to reset it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Like a rally car's trip computer: Trip A and Trip B count the distance you drive (from the position Uplink reads, on a moon or planet), and each resets to 0 when you like. It shows no route or race data, so events can allow it even when blind or transponder. On the game: drag to move, Ctrl + wheel to resize, right-click a trip to reset it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				shown,
 				Row("Trip A", a, resetA),
 				Row("Trip B", b, resetB),
@@ -1328,7 +1331,7 @@ public sealed class AppShell : UserControl
 		g.Children.Add(host);
 		Pick(Array.FindIndex(groups, x => x.Name == "Game Check"));
 		_settingsPick = tab => { int at = Array.FindIndex(groups, x => string.Equals(x.Name, tab, StringComparison.OrdinalIgnoreCase)); if (at >= 0) Pick(at); };
-		return Page("Settings", "How Co-Driver reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
+		return Page("Settings", "How Uplink reads the game, records, and behaves. What it draws on the game is under Panels / HUD.", g, scroll: false);
 	}
 
 	/// <summary>Settings ▸ My files: where routes, Rally Card decks, saved runs, flight courses and terrain are kept (beside the app unless changed).</summary>
@@ -1336,14 +1339,14 @@ public sealed class AppShell : UserControl
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0, 0.0, 16.0, 16.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
 		p.Children.Add(new TextBlock { Text = "My Files", Classes = { "section" } });
-		p.Children.Add(new TextBlock { Text = "Where Co-Driver keeps what you make. Everything starts in your Co-Driver folder, which belongs to your Windows user - not the folder the program is in - so updating, reinstalling or downloading Co-Driver again keeps your login, telemetry, settings and files. Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(new TextBlock { Text = "Where Uplink keeps what you make. Everything starts in your Uplink folder, which belongs to your Windows user - not the folder the program is in - so updating, reinstalling or downloading Uplink again keeps your login, telemetry, settings and files. Point one somewhere else - a synced or backed-up folder, say - and your files are copied there (nothing is overwritten or deleted).", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		p.Children.Add(HomeFolderCard());
 		TextBlock status = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 
 		Control Row(string title, string note, Func<string> now, string fallback, Func<StorageFolders, string?, StorageFolders> change, bool needsRestart, bool withSubfolders = false)
 		{
 			TextBlock path = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
-			void ShowPath() => path.Text = now() + (now() == fallback ? "  (in your Co-Driver folder)" : "");
+			void ShowPath() => path.Text = now() + (now() == fallback ? "  (in your Uplink folder)" : "");
 			ShowPath();
 			async void Pick()
 			{
@@ -1361,11 +1364,11 @@ public sealed class AppShell : UserControl
 				StorageFolders.Set(change(StorageFolders.Current, to));
 				ShowPath();
 				status.Foreground = Muted;
-				status.Text = $"{title}: now in {target}" + (copied > 0 ? $" ({copied} file{(copied == 1 ? "" : "s")} copied)" : "") + (needsRestart ? ". Restart Co-Driver to use it." : ".");
+				status.Text = $"{title}: now in {target}" + (copied > 0 ? $" ({copied} file{(copied == 1 ? "" : "s")} copied)" : "") + (needsRestart ? ". Restart Uplink to use it." : ".");
 			}
 			Button changeButton = new Button { Content = "Change…" };
 			changeButton.Click += (object? _, RoutedEventArgs _) => Pick();
-			Button reset = new Button { Content = "Back to my Co-Driver folder" };
+			Button reset = new Button { Content = "Back to my Uplink folder" };
 			reset.Click += (object? _, RoutedEventArgs _) => Use(null);
 			Button open = new Button { Content = "Open" };
 			open.Click += (object? _, RoutedEventArgs _) =>
@@ -1392,7 +1395,7 @@ public sealed class AppShell : UserControl
 			return card;
 		}
 
-		p.Children.Add(Row("Routes", "Your routes and their settings. Takes effect when Co-Driver next starts.", () => StorageFolders.RoutesFolder, StorageFolders.DefaultRoutes, (f, to) => f with { Routes = to }, needsRestart: true));
+		p.Children.Add(Row("Routes", "Your routes and their settings. Takes effect when Uplink next starts.", () => StorageFolders.RoutesFolder, StorageFolders.DefaultRoutes, (f, to) => f with { Routes = to }, needsRestart: true));
 		p.Children.Add(Row("Rally Card decks", "Your .rallydeck decks.", () => StorageFolders.DecksFolder, StorageFolders.DefaultDecks, (f, to) => f with { Decks = to }, needsRestart: false));
 		p.Children.Add(Row("Saved runs", "Runs saved in Practice and run files you imported.", () => StorageFolders.RunsFolder, StorageFolders.DefaultRuns, (f, to) => f with { Runs = to }, needsRestart: false));
 		p.Children.Add(Row("Flight courses", "Your 3D flight courses (Routes ▸ Flight Course).", () => StorageFolders.FlightFolder, StorageFolders.DefaultFlight, (f, to) => f with { Flight = to }, needsRestart: false));
@@ -1416,20 +1419,20 @@ public sealed class AppShell : UserControl
 			try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = Uplink.Contracts.UserData.Folder, UseShellExecute = true }); }
 			catch (Exception ex) { said.IsVisible = true; said.Text = "Couldn't open it: " + ex.Message; }
 		};
-		Button bring = new Button { Content = "Bring in from another Co-Driver folder…" };
-		ToolTip.SetTip(bring, "Pick the folder of an older Co-Driver install: its settings, login, telemetry passphrase and coordinator key replace the ones here, and its routes, runs, decks, courses and terrain are added. Its files are left as they are.");
+		Button bring = new Button { Content = "Bring in from another Uplink folder…" };
+		ToolTip.SetTip(bring, "Pick the folder of an older Uplink install: its settings, login, telemetry passphrase and coordinator key replace the ones here, and its routes, runs, decks, courses and terrain are added. Its files are left as they are.");
 		bring.Click += async (object? _, RoutedEventArgs _) =>
 		{
 			if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
-			var picked = await storage.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Your older Co-Driver folder (with Co-Driver.exe in it)", AllowMultiple = false });
+			var picked = await storage.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Your older Uplink or Co-Driver folder (with Uplink.exe or Co-Driver.exe in it)", AllowMultiple = false });
 			if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } from) return;
 			said.IsVisible = true;
-			if (!Uplink.Contracts.UserData.HasSettings(from)) { said.Text = "That folder has no Co-Driver settings (panel-settings.json) - pick the folder with Co-Driver.exe in it."; said.Foreground = Bad; return; }
+			if (!Uplink.Contracts.UserData.HasSettings(from)) { said.Text = "That folder has no Uplink or Co-Driver settings (panel-settings.json) - pick the folder with Uplink.exe or Co-Driver.exe in it."; said.Foreground = Bad; return; }
 			try
 			{
 				var done = Uplink.Contracts.UserData.Copy(from, Uplink.Contracts.UserData.Folder, replaceSettings: true);
 				said.Foreground = Muted;
-				said.Text = done.Count == 0 ? "Nothing to bring in from there." : "Brought in: " + string.Join(", ", done) + ". Close Co-Driver and start it again to use them.";
+				said.Text = done.Count == 0 ? "Nothing to bring in from there." : "Brought in: " + string.Join(", ", done) + ". Close Uplink and start it again to use them.";
 			}
 			catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { said.Text = "Couldn't copy: " + ex.Message; said.Foreground = Bad; }
 		};
@@ -1439,7 +1442,7 @@ public sealed class AppShell : UserControl
 			Spacing = 6.0,
 			Children =
 			{
-				new TextBlock { Text = "Your Co-Driver folder", FontWeight = FontWeight.SemiBold },
+				new TextBlock { Text = "Your Uplink folder", FontWeight = FontWeight.SemiBold },
 				new TextBlock { Text = "Settings, your server login and coordinator key (encrypted for your Windows user), the telemetry passphrase, and everything below unless you move it.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				new TextBlock { Text = Uplink.Contracts.UserData.Folder, Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { open, bring } },
@@ -1468,7 +1471,7 @@ public sealed class AppShell : UserControl
 		p.Children.Add(copy);
 		p.Children.Add(new TextBlock { Text = "For the mark key and Mark here now. The first point of a route is still a blue waypoint. Turn it off to make every new point a blue waypoint.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		p.Children.Add(new TextBlock { Text = "Examples", Classes = { "section" }, Margin = new Thickness(0, 12, 0, 0) });
-		p.Children.Add(new TextBlock { Text = "Co-Driver comes with one example of each kind to try the modes, all by Shubin SCD-1 on Daymar: " + ExampleContent.Names + ". Delete any of them where it lives, remove them all here, or put them back.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(new TextBlock { Text = "Uplink comes with one example of each kind to try the modes, all by Shubin SCD-1 on Daymar: " + ExampleContent.Names + ". Delete any of them where it lives, remove them all here, or put them back.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 		TextBlock exampleSaid = new TextBlock { Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap };
 		Button examples = new Button { Content = "Put the Examples Back" };
 		examples.Click += (object? _, RoutedEventArgs _) => exampleSaid.Text = ExampleContent.Install(store) + ".";
@@ -1494,7 +1497,7 @@ public sealed class AppShell : UserControl
 	{
 		StackPanel p = new StackPanel { Spacing = 12.0, Margin = new Thickness(16.0, 0.0, 16.0, 16.0), MaxWidth = 760.0, HorizontalAlignment = HorizontalAlignment.Left };
 		p.Children.Add(new TextBlock { Text = "Game Check", Classes = { "section" } });
-		p.Children.Add(new TextBlock { Text = "Co-Driver reads your position from the game's debug text. These three checks are all it needs.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
+		p.Children.Add(new TextBlock { Text = "Uplink reads your position from the game's debug text. These three checks are all it needs.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap });
 
 		Control Check(Control lead, string title, Control detail, Control? action)
 		{
@@ -1538,8 +1541,8 @@ public sealed class AppShell : UserControl
 			WindowMemory.Track(area, _shell, RememberedWindow.CaptureArea);
 			area.Show(window);
 		};
-		p.Children.Add(Check(new TextBlock { Text = "◎", Foreground = Muted }, "Debug text on, and Co-Driver knows where it is",
-			Detail(null, "Type r_DisplayInfo 3 in the game console (windowed or borderless). Co-Driver finds the text on the first start and keeps the box; look again after changing resolution."), find));
+		p.Children.Add(Check(new TextBlock { Text = "◎", Foreground = Muted }, "Debug text on, and Uplink knows where it is",
+			Detail(null, "Type r_DisplayInfo 3 in the game console (windowed or borderless). Uplink finds the text on the first start and keeps the box; look again after changing resolution."), find));
 
 		// 3. Test it.
 		Button test = new Button { Content = "Start / Stop OCR" };
@@ -1623,7 +1626,7 @@ public sealed class AppShell : UserControl
 		{
 			Header = "Details (for troubleshooting)",
 			HorizontalAlignment = HorizontalAlignment.Stretch,
-			Content = new StackPanel { Spacing = 6.0, Children = { address, new TextBlock { Text = "Co-Driver only connects to this server, and only if its certificate matches the pin. Your login and keys are never shown here. Your login and sharing settings are under Account.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap } } }
+			Content = new StackPanel { Spacing = 6.0, Children = { address, new TextBlock { Text = "Uplink only connects to this server, and only if its certificate matches the pin. Your login and keys are never shown here. Your login and sharing settings are under Account.", Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap } } }
 		};
 		p.Children.Add(details);
 		DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

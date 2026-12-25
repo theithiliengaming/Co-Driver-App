@@ -4,6 +4,7 @@
   <Project Path="Uplink.Dashes/Uplink.Dashes.csproj" />
   <Project Path="Uplink.Dashes.App/Uplink.Dashes.App.csproj" />
   <Project Path="Uplink.Dashes.Views/Uplink.Dashes.Views.csproj" />
+  <Project Path="Uplink.Launcher/Uplink.Launcher.csproj" />
   <Project Path="Uplink.Link/Uplink.Link.csproj" />
   <Project Path="Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj" />
   <Project Path="Uplink.MapEditor/Uplink.MapEditor.csproj" />

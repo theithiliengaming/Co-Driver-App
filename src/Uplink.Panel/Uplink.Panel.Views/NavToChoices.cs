@@ -58,7 +58,7 @@ public sealed class NavToBarWindow : Window
 {
 	public NavToBarWindow(ShellViewModel shell)
 	{
-		Title = "Co-Driver Nav to";
+		Title = "Uplink Nav to";
 		SystemDecorations = SystemDecorations.None;
 		Topmost = true;
 		ShowActivated = false;

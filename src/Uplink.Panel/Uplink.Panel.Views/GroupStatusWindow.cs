@@ -45,7 +45,7 @@ public sealed class GroupStatusWindow : Window
 
 	public GroupStatusWindow(string title)
 	{
-		Title = "Co-Driver · " + title;
+		Title = "Uplink · " + title;
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };

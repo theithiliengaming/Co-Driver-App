@@ -97,7 +97,7 @@ public static class RaceModesPage
 			if (why != null) { refusal.Text = why; refusal.IsVisible = true; return; }
 			refusal.IsVisible = false;
 			ModeChoice? choice = shell.Settings.Modes.FirstOrDefault(c => c.Mode == mode);
-			if (choice == null) { refusal.Text = "This mode isn't offered on this Co-Driver."; refusal.IsVisible = true; return; }
+			if (choice == null) { refusal.Text = "This mode isn't offered on this Uplink."; refusal.IsVisible = true; return; }
 			shell.Settings.SelectedMode = choice;
 		};
 
@@ -119,7 +119,7 @@ public static class RaceModesPage
 			bool current = shell.CurrentMode == mode || (mode == PanelMode.Lobby && shell.Settings.Mode == PanelMode.Lobby);
 			useIt.IsVisible = !current;
 			big.IsVisible = current;
-			state.Text = current ? $"✓ {AppLook.Current.Name} is racing this mode" : AppLook.Current.Name + " is racing " + PanelModes.Name(shell.CurrentMode) + " now - this tab only shows what " + PanelModes.Name(mode) + " offers";
+			state.Text = current ? $"✓ Uplink is racing this mode" : "Uplink is racing " + PanelModes.Name(shell.CurrentMode) + " now - this tab only shows what " + PanelModes.Name(mode) + " offers";
 			state.Foreground = current ? Good : Muted;
 			if (current)
 			{

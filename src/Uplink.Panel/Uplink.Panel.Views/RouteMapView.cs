@@ -206,7 +206,7 @@ public sealed class RouteMapView : UserControl
 	private async System.Threading.Tasks.Task<string> AskLeave(RouteLayer route)
 	{
 		string choice = "keep";
-		Window ask = new Window { Title = "Co-Driver · Unsaved changes", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window ask = new Window { Title = "Uplink · Unsaved changes", Width = 420, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
 		foreach ((string text, string value) in new[] { ("Save", "save"), ("Discard changes", "discard"), ("Keep editing", "keep") })
 		{

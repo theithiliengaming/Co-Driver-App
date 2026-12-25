@@ -55,7 +55,7 @@ public sealed class RouteFromPlacesWindow : Window
 		_into = into;
 		_made = made;
 		_tracks = vm.Tracks();
-		Title = (into == null) ? "Co-Driver · New route from places" : ("Co-Driver · Add places to " + into.Name);
+		Title = (into == null) ? "Uplink · New route from places" : ("Uplink · Add places to " + into.Name);
 		Width = 760.0;
 		Height = 640.0;
 		MinWidth = 560.0;
@@ -105,7 +105,7 @@ public sealed class RouteFromPlacesWindow : Window
 		};
 		top.Children.Add(Row(Label("Track"), _track));
 		Button fromFile = new Button { Content = "Load a places file…" };
-		ToolTip.SetTip(fromFile, "Use the places in a nav-points.json (PathFinder's or another Co-Driver's) without adding them to your saved places.");
+		ToolTip.SetTip(fromFile, "Use the places in a nav-points.json (PathFinder's or another Uplink's) without adding them to your saved places.");
 		fromFile.Click += (object? _, RoutedEventArgs _) =>
 		{
 			_ = LoadFileAsync();
@@ -171,7 +171,7 @@ public sealed class RouteFromPlacesWindow : Window
 		{
 			IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = "Places file (PathFinder or Co-Driver nav-points.json)",
+				Title = "Places file (PathFinder or Uplink nav-points.json)",
 				AllowMultiple = false,
 				FileTypeFilter = new FilePickerFileType[1]
 				{

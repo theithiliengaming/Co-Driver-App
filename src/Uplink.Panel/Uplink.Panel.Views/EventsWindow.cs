@@ -238,7 +238,7 @@ public sealed partial class EventDeskView : UserControl
 			}
 			if (_source.HasAccount)
 			{
-				Say("Co-Driver is not connected to the server yet - wait a moment, or check SETUP.", bad: true);
+				Say("Uplink is not connected to the server yet - wait a moment, or check SETUP.", bad: true);
 				return;
 			}
 			await Busy(async () =>
@@ -250,7 +250,7 @@ public sealed partial class EventDeskView : UserControl
 		StackPanel enterForm = new StackPanel { Spacing = 6.0 };
 		enterForm.Children.Add(Row(Label("Event key"), key, Note("Your name"), name, link));
 		enterForm.Children.Add(Note("Registered, or on race control's list? Enter with the event key and the name you registered with (or gave race control) to get ready for the start - the server checks they match, and race control sees you in."
-			+ (_source.HasAccount ? "" : " No Co-Driver login needed: one is made for you.")));
+			+ (_source.HasAccount ? "" : " No Uplink login needed: one is made for you.")));
 		box.Children.Add(DriverForms(desk, enterForm));
 		if (linkedCards.Children.Count > 0) box.Children.Add(linkedCards);
 		return box;
@@ -268,7 +268,7 @@ public sealed partial class EventDeskView : UserControl
 		Button send = new Button { Content = l.VideoUrl == null ? "Send link" : "Update link" };
 		send.Click += async (object? _, RoutedEventArgs _) => await Ask(new EventRequest { Action = EventRequest.VideoLink, EventId = l.EventId, Note = url.Text });
 		box.Children.Add(Row(url, send));
-		box.Children.Add(Note("Record your whole screen for the run (the game and any Co-Driver panels), so r_DisplayInfo being off can be confirmed if there's a dispute. Sending a link is encouraged; staff may ask for it, or want it by a date. They're told when you send it."));
+		box.Children.Add(Note("Record your whole screen for the run (the game and any Uplink panels), so r_DisplayInfo being off can be confirmed if there's a dispute. Sending a link is encouraged; staff may ask for it, or want it by a date. They're told when you send it."));
 		return box;
 	}
 
@@ -284,7 +284,7 @@ public sealed partial class EventDeskView : UserControl
 		inner.Children.Add(Note(clockRule));
 		if (l.TeamName != null) inner.Children.Add(TeamBlock(l));
 		if (l.Mode == EventModes.Transponder)
-			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Co-Driver shows only STANDBY/GO and your clock, sends no position and hides routes, tracks and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
+			inner.Children.Add(new TextBlock { Text = "TRANSPONDER EVENT - self-navigated. From the ready check to the end, Uplink shows only STANDBY/GO and your clock, sends no position and hides routes, tracks and maps. Turn r_DisplayInfo off: race control is told if it shows over your game. Marshals time the checkpoints and the finish.", TextWrapping = TextWrapping.Wrap, Foreground = Accent, FontSize = 12.0 });
 		string where = l.Phase switch
 		{
 			EventPhases.Setup => $"Linked. On the list: #{l.Order} of {l.Of}. Wait for the coordinator's ready check.",
@@ -357,7 +357,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(Row(Label("Coordinator key"), key));
 		box.Children.Add(Row(Label("Your name"), name));
 		box.Children.Add(Row(Label("Passphrase"), pass, unlock));
-		box.Children.Add(Note("Event staff sign in with their name and key; moderators and the owner add their passphrase. A new key becomes yours the first time you use it. After that it signs you in as you on any PC, and Co-Driver remembers your key and name on this one (never your passphrase)."));
+		box.Children.Add(Note("Event staff sign in with their name and key; moderators and the owner add their passphrase. A new key becomes yours the first time you use it. After that it signs you in as you on any PC, and Uplink remembers your key and name on this one (never your passphrase)."));
 		return box;
 	}
 
@@ -380,7 +380,7 @@ public sealed partial class EventDeskView : UserControl
 			}
 			return (true, reply.Detail ?? "Done.");
 		}
-		if (_source.HasAccount) return (false, "Co-Driver can't reach the server - press Check Server Uplink in Race Control to see why.");
+		if (_source.HasAccount) return (false, "Uplink can't reach the server - press Check Server Uplink in Race Control to see why.");
 		(bool ok, string message) = await _source.ClaimWithoutAccountAsync(key, name ?? "", passphrase);
 		if (ok) SavedCoordinatorKey.Set(key, name);
 		return (ok, message);
@@ -549,7 +549,7 @@ public sealed partial class EventDeskView : UserControl
 		finishBy.SelectedIndex = e?.FinishBy == EventClock.EndStaff ? 1 : e?.FinishBy == EventClock.EndRacer ? 2 : 0;
 		box.Children.Add(Row(Label("Run ends"), finishBy));
 		ComboBox timing = new ComboBox { Width = 320.0, IsEnabled = !listOnly };
-		timing.Items.Add(new ComboBoxItem { Content = "Co-Driver - times each driver's gates", Tag = EventModes.Full });
+		timing.Items.Add(new ComboBoxItem { Content = "Uplink - times each driver's gates", Tag = EventModes.Full });
 		timing.Items.Add(new ComboBoxItem { Content = "Transponder - marshals mark the stations", Tag = EventModes.Transponder });
 		timing.SelectedIndex = e?.Mode == EventModes.Transponder ? 1 : 0;
 		box.Children.Add(Row(Label("Timing"), timing));
@@ -641,7 +641,7 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(regBox);
 		regBox.IsVisible = regOn.IsChecked == true;
 		regOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => regBox.IsVisible = regOn.IsChecked == true;
-		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Co-Driver shows only STANDBY/GO and their clock, sends no position, hides routes, tracks and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
+		box.Children.Add(Note("Transponder: for self-navigated events. Drivers' Uplink shows only STANDBY/GO and their clock, sends no position, hides routes, tracks and maps, and tells race control if r_DisplayInfo is on screen. Put a marshal at each checkpoint and the finish."));
 		NumericUpDown gap = new NumericUpDown { Minimum = 5, Maximum = 3600, Value = e?.GapSeconds ?? 60, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		NumericUpDown countdown = new NumericUpDown { Minimum = 5, Maximum = 600, Value = e?.CountdownSeconds ?? 30, Increment = 5, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
 		box.Children.Add(Row(Label("Gap"), gap, Note("s between starts (staggered)"), countdown, Note("s countdown")));
@@ -729,8 +729,8 @@ public sealed partial class EventDeskView : UserControl
 				bool isLinked = linkedNow.TryGetValue(roster[i], out bool l) && l;
 				bool isOff = disconnected.TryGetValue(roster[i], out bool d) && d;
 				CheckBox off = new CheckBox { Content = "Disconnected", IsChecked = isOff, FontSize = 12.0 };
-				ToolTip.SetTip(off, "Races without Co-Driver: they don't link with the key; race control sets them ready when they confirm in voice and clicks each checkpoint box on the board when they call it in voice."
-					+ (isLinked ? " They are linked now: saving unlinks their Co-Driver." : ""));
+				ToolTip.SetTip(off, "Races without Uplink: they don't link with the key; race control sets them ready when they confirm in voice and clicks each checkpoint box on the board when they call it in voice."
+					+ (isLinked ? " They are linked now: saving unlinks their Uplink." : ""));
 				off.IsCheckedChanged += (object? _, RoutedEventArgs _) => { disconnected[roster[at]] = off.IsChecked == true; DrawRoster(); };
 				NumericUpDown heat = new NumericUpDown { Minimum = 1, Maximum = 50, Value = heatOf.GetValueOrDefault(roster[i], 1), Increment = 1, FormatString = "0", Width = 105.0, FontSize = 12.0, IsVisible = Heats() };
 				ToolTip.SetTip(heat, "Heat: drivers in a heat start together; heats go one at a time, a gap apart.");
@@ -806,10 +806,10 @@ public sealed partial class EventDeskView : UserControl
 			DrawRoster();
 		};
 		Button allOn = new Button { Content = "All connected" };
-		ToolTip.SetTip(allOn, "Every driver links with Co-Driver.");
+		ToolTip.SetTip(allOn, "Every driver links with Uplink.");
 		allOn.Click += (object? _, RoutedEventArgs _) => { foreach (string n in roster) disconnected[n] = false; DrawRoster(); };
 		Button allOff = new Button { Content = "All disconnected" };
-		ToolTip.SetTip(allOff, "Nobody needs Co-Driver: race control clicks every driver's checkpoint boxes from their voice calls.");
+		ToolTip.SetTip(allOff, "Nobody needs Uplink: race control clicks every driver's checkpoint boxes from their voice calls.");
 		allOff.Click += (object? _, RoutedEventArgs _) => { foreach (string n in roster) disconnected[n] = true; DrawRoster(); };
 		Button clear = new Button { Content = "Clear list…" };
 		clear.Click += async (object? _, RoutedEventArgs _) =>
@@ -832,7 +832,7 @@ public sealed partial class EventDeskView : UserControl
 		CheckBox see = new CheckBox { Content = "Drivers see each other on their overlay", IsChecked = e?.SeeEachOther ?? false, IsEnabled = !listOnly };
 		CheckBox party = new CheckBox { Content = "Party markers stay on during the event", IsChecked = e?.PartyMarkers ?? false, IsEnabled = !listOnly };
 		ToolTip.SetTip(see, "Off protects against stream sniping. You always see everyone on your board.");
-		ToolTip.SetTip(party, "Off (fair racing): friends in a Co-Driver party don't see each other while they race this event.");
+		ToolTip.SetTip(party, "Off (fair racing): friends in a Uplink party don't see each other while they race this event.");
 		box.Children.Add(see);
 		box.Children.Add(party);
 		NumericUpDown delay = new NumericUpDown { Minimum = 0, Maximum = 600, Value = e?.BroadcastDelaySeconds ?? 0, Increment = 15, FormatString = "0", Width = 120.0, IsEnabled = !listOnly };
@@ -1003,7 +1003,7 @@ public sealed partial class EventDeskView : UserControl
 			bool me = c.Uuid == desk.Uuid;
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = c.Online ? Good : Dim };
 			string role = c.Owner ? "owner" : c.Lead ? "moderator" : "staff";
-			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name + (me ? "  (you, this Co-Driver)" : ""), Width = 260.0, FontWeight = FontWeight.SemiBold }, Note(role + (c.Online ? " · online" : "")) };
+			List<Control> row = new List<Control> { dot, new TextBlock { Text = c.Name + (me ? "  (you, this Uplink)" : ""), Width = 260.0, FontWeight = FontWeight.SemiBold }, Note(role + (c.Online ? " · online" : "")) };
 			bool mayRemove = !me && !c.Owner && (!c.Lead || desk.IsOwner || !desk.HasOwner);
 			if (mayRemove)
 			{
@@ -1015,7 +1015,7 @@ public sealed partial class EventDeskView : UserControl
 		}
 		if (desk.Coordinators.Count(c => c.Name == desk.Name) > 1)
 		{
-			box.Children.Add(Note("Two entries with your name? One is an older login. Keep the one marked (you, this Co-Driver) and remove the other."));
+			box.Children.Add(Note("Two entries with your name? One is an older login. Keep the one marked (you, this Uplink) and remove the other."));
 		}
 		List<DeskKey> keys = desk.Keys.Where(k => !k.Revoked && !k.Expired && (!k.Owner || desk.IsOwner)).ToList();
 		if (keys.Count > 0)
@@ -1065,7 +1065,7 @@ public sealed partial class EventDeskView : UserControl
 
 	private async Task<bool> AreYouSure(string question)
 	{
-		Window dialog = new Window { Title = "Co-Driver", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Interstellar Uplink", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		bool answer = false;
 		Button yes = new Button { Content = "Yes" };
 		yes.Classes.Add("accent");
@@ -1176,7 +1176,7 @@ public sealed class EventsWindow : Window
 
 	public EventsWindow(IEventDeskSource source, string? select = null)
 	{
-		Title = "Co-Driver · Events";
+		Title = "Uplink · Events";
 		Width = 860.0;
 		Height = 760.0;
 		MinWidth = 700.0;
@@ -1330,7 +1330,7 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 		string? web = ServerAddress;
 		if (web == null)
 		{
-			lines.Add((false, "No server set up in this Co-Driver - download it from your server's page, or set it on SETUP."));
+			lines.Add((false, "No server set up in this Uplink - download it from your server's page, or set it on SETUP."));
 			return lines;
 		}
 		lines.Add((true, "Server: " + web));

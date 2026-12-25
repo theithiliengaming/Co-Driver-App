@@ -423,7 +423,7 @@ public sealed partial class RoutesView
 	{
 		if (Host is not { } host) return false;
 		bool ok = false;
-		Window ask = new Window { Title = "Co-Driver · My Routes", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window ask = new Window { Title = "Uplink · My Routes", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		Button go = new Button { Content = yes };
 		go.Classes.Add("accent");
 		go.Click += (object? _, RoutedEventArgs _) => { ok = true; ask.Close(); };
@@ -447,7 +447,7 @@ public sealed partial class RoutesView
 	{
 		if (Host is not { } host) return null;
 		string? result = null;
-		Window ask = new Window { Title = "Co-Driver · " + title, Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window ask = new Window { Title = "Uplink · " + title, Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		TextBox box = new TextBox { Text = start, MaxLength = RouteLayer.MaxNameLength };
 		Button ok = new Button { Content = "OK" };
 		ok.Classes.Add("accent");
@@ -507,7 +507,7 @@ public sealed partial class RoutesView
 		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { restart, more } });
 		Window w = new Window
 		{
-			Title = "Co-Driver · Route Overlay Settings",
+			Title = "Uplink · Route Overlay Settings",
 			Width = 460.0,
 			SizeToContent = SizeToContent.Height,
 			CanResize = false,
@@ -677,7 +677,7 @@ public sealed partial class RoutesView
 		});
 		ToolTip.SetTip(saveAs, "Save the route to a new file; that file is its file from now on.");
 		Button undo = SmallTool("Undo", (object? _, RoutedEventArgs _) => Undo(layer));
-		ToolTip.SetTip(undo, "Undo the last change to this route (step by step, while Co-Driver runs). Discard all changes since the last save: right-click Undo.");
+		ToolTip.SetTip(undo, "Undo the last change to this route (step by step, while Uplink runs). Discard all changes since the last save: right-click Undo.");
 		undo.ContextMenu = new ContextMenu
 		{
 			ItemsSource = new object[]
@@ -709,7 +709,7 @@ public sealed partial class RoutesView
 		Button showAll = SmallTool("Show All", (object? _, RoutedEventArgs _) => SetAllShown(layer, shown: true));
 		ToolTip.SetTip(showAll, "Show every mark (on the HUD, Nav Map and maps). Hide them all: right-click the route in the Route List.");
 		Button record = SmallTool("Record", (object? _, RoutedEventArgs _) => OpenRecorder());
-		ToolTip.SetTip(record, "Record a route: fly or drive it and Co-Driver keeps a point every N metres or seconds, plus wherever you press the mark key.");
+		ToolTip.SetTip(record, "Record a route: fly or drive it and Uplink keeps a point every N metres or seconds, plus wherever you press the mark key.");
 		WrapPanel tools = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 		foreach (Button b in new[] { save, saveAs, undo, clear, showAll, record })
 		{
@@ -1314,7 +1314,7 @@ public sealed partial class RoutesView
 	{
 		if (Host is not { } host) return;
 		string text = Location(layer, p);
-		Window w = new Window { Title = "Co-Driver · " + NameOnly(p), Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window w = new Window { Title = "Uplink · " + NameOnly(p), Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		Button copy = new Button { Content = "Copy position" };
 		copy.Click += (object? _, RoutedEventArgs _) =>
 		{

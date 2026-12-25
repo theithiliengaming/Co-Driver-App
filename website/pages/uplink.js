@@ -1,4 +1,4 @@
-// Page code for the "Co-Driver" page: everything racers and fans need on one page of the Interstellar site.
+// Page code for the "Interstellar Uplink" page: everything racers and fans need on one page of the Interstellar site.
 // Add it as a new page (nothing else on the site changes). Elements, with these IDs:
 //
 //   Live (top of the page)
@@ -6,7 +6,7 @@
 //     #mapEmbed    Embed a site: live track map
 //     #liveNote    Text: "Live now: <event>" or the next event
 //   App
-//     #downloadButton  Button: "Download Co-Driver for Windows" (the code sets its link)
+//     #downloadButton  Button: "Download Interstellar Uplink for Windows" (the code sets its link)
 //     #racersPageButton Button: "How to connect" (opens the Core's racers' page)
 //   Events and registration
 //     #eventsRepeater with #evName, #evWhen, #evType, #evTrack, #evVehicle, #evEntrants (Texts),
@@ -68,7 +68,7 @@ async function showSeason() {
 }
 
 $w.onReady(async () => {
-	$w('#downloadButton').link = `${CORE}/download/Co-Driver-win-x64.zip`;
+	$w('#downloadButton').link = `${CORE}/download/Interstellar-Uplink-win-x64.zip`;
 	$w('#racersPageButton').link = `${CORE}/`;
 	$w('#racersPageButton').target = '_blank';
 	showLive();
@@ -108,8 +108,8 @@ $w.onReady(async () => {
 		try {
 			const answer = await registerForEvent(chosen.id, rsi, discord);
 			$w('#registerStatus').text = answer.message + (answer.pairing
-				? ' Your Co-Driver pairing string is below - shown once. In Co-Driver: SETUP ▸ paste it ▸ Connect.'
-				: ' Co-Driver will show the event when you connect on race day.');
+				? ' Your Uplink pairing string is below - shown once. In Interstellar Uplink: Account ▸ paste it ▸ Connect.'
+				: ' Interstellar Uplink will show the event when you connect on race day.');
 			if (answer.pairing) { $w('#pairingText').text = answer.pairing; $w('#pairingText').show(); $w('#copyButton').show(); }
 			await showStartList(chosen);
 		} catch (e) {

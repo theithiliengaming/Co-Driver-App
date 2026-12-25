@@ -171,7 +171,7 @@ public sealed class GhostCard : UserControl
 		{
 			Title = "Load a saved run",
 			AllowMultiple = false,
-			FileTypeFilter = new[] { new FilePickerFileType("Co-Driver runs") { Patterns = new[] { "*.ghost.json", "*.json" } } }
+			FileTypeFilter = new[] { new FilePickerFileType("Uplink runs") { Patterns = new[] { "*.ghost.json", "*.json" } } }
 		});
 		if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
 		var (run, problem) = GhostStore.Import(path);
