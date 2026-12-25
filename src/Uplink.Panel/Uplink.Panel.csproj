@@ -41,6 +41,7 @@
     <ProjectReference Include="../Uplink.Time/Uplink.Time.csproj" />
     <ProjectReference Include="../Uplink.Telemetry/Uplink.Telemetry.csproj" />
     <ProjectReference Include="../Uplink.Dashes.Views/Uplink.Dashes.Views.csproj" />
+    <ProjectReference Include="../Uplink.Plugins/Uplink.Plugins.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(OfflineRefs)' != 'true'">
     <PackageReference Include="Avalonia" Version="11.3.18" />

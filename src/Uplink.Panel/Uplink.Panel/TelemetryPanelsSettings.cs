@@ -16,8 +16,11 @@ public sealed record TelemetryPanelInfo(string Id, string Name, string What, str
 /// </summary>
 public sealed record TelemetryPanelsSettings
 {
-	/// <summary>The panels to offer now: the Dash only while its plugin is on.</summary>
-	public static IReadOnlyList<TelemetryPanelInfo> All => Plugins.On(Plugins.Dashes) ? WithDash : Own;
+	/// <summary>The panels to offer now: Uplink's own, then plugins' panels (the Dash, ...) while their plugin is on.</summary>
+	public static IReadOnlyList<TelemetryPanelInfo> All => PluginRuntime.Panels.Count == 0 ? Own
+		: Own.Concat(PluginRuntime.Panels.Values.Where(p => Plugins.On(p.Plugin)).Select(p => OfPlugin(p.Panel))).ToList();
+
+	private static TelemetryPanelInfo OfPlugin(global::Uplink.Plugins.PluginPanel p) => new(p.Id, p.Name, p.What, "", p.Missing);
 
 	private static readonly IReadOnlyList<TelemetryPanelInfo> Own = new TelemetryPanelInfo[]
 	{
@@ -35,10 +38,8 @@ public sealed record TelemetryPanelsSettings
 		new("tele-game", "Game & Performance", "Game state and mode; with Game Telemetry Debug Info on: FPS, frame times, VRAM, ping, server FPS, shard", "game", "While the game runs"),
 		new("tele-events", "Events", "Spawned, died, downed, took or left a seat, respawned", "", "")
 	};
-	private static readonly IReadOnlyList<TelemetryPanelInfo> WithDash = Own.Append(
-		new TelemetryPanelInfo(Plugins.DashPanel, "Dash", "A car or truck dashboard showing your vehicle: speed, revs, fuel, hull, shields and warning lamps", "", "")).ToList();
-
-	public static TelemetryPanelInfo? Find(string id) => WithDash.FirstOrDefault(p => p.Id == id);
+	/// <summary>Any telemetry panel, its plugin on or off.</summary>
+	public static TelemetryPanelInfo? Find(string id) => Own.FirstOrDefault(p => p.Id == id) ?? (PluginRuntime.Panel(id) is { } pp ? OfPlugin(pp) : null);
 
 	/// <summary>Panels hidden from the Telemetry tab's dashboard (shown by default).</summary>
 	public List<string> HiddenInApp { get; init; } = new();
@@ -48,7 +49,13 @@ public sealed record TelemetryPanelsSettings
 	public GroupPanelPlace Place(string id)
 	{
 		if (OnGame.TryGetValue(id, out GroupPanelPlace? p)) return p;
-		if (id == Plugins.DashPanel) return new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.BottomCentre, PadX = 0, PadY = 20 };
+		// A plugin's panel goes where the plugin asks the first time (the Dash: bottom centre).
+		if (PluginRuntime.Panel(id) is { } pp)
+		{
+			ScreenAnchor anchor = Enum.TryParse(pp.Anchor.Replace("Center", "Centre"), true, out ScreenAnchor a) ? a : ScreenAnchor.TopRight;
+			bool centred = anchor is ScreenAnchor.TopCentre or ScreenAnchor.BottomCentre;
+			return new GroupPanelPlace { Shown = false, Anchor = anchor, PadX = centred ? 0 : 30, PadY = anchor is ScreenAnchor.MiddleLeft or ScreenAnchor.MiddleRight ? 0 : 20 };
+		}
 		int i = Math.Max(0, All.ToList().FindIndex(x => x.Id == id));
 		// Default places: down the right-hand side, then a second column.
 		return new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.TopRight, PadX = 30 + i / 4 * 330, PadY = 120 + i % 4 * 200 };
@@ -83,7 +90,7 @@ public sealed record TelemetryPanelsSettings
 	{
 		var clean = settings.OnGame.ToDictionary(kv => kv.Key, kv => kv.Value with
 		{
-			Scale = Math.Clamp(kv.Value.Scale, kv.Key == Plugins.DashPanel ? 0.4 : 0.6, kv.Key == Plugins.DashPanel ? 5.0 : 2.5),
+			Scale = Math.Clamp(kv.Value.Scale, PluginRuntime.Panel(kv.Key)?.MinScale ?? 0.6, PluginRuntime.Panel(kv.Key)?.MaxScale ?? 2.5),
 			PadX = Math.Clamp(kv.Value.PadX, 0, 5000),
 			PadY = Math.Clamp(kv.Value.PadY, 0, 5000)
 		});

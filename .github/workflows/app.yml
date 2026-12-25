@@ -595,6 +595,54 @@ jobs:
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("WSHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
 
+      - name: Smoke test - plugin kit (a signed sample plugin loads; changed or unsigned ones don't)
+        shell: pwsh
+        run: |
+          # Last of the smoke tests: it switches plugins on in this PC's Uplink folder.
+          # A throwaway key made here and now: the real signing key never comes near a pull request build.
+          dotnet build samples/Uplink.SamplePlugin/Uplink.SamplePlugin.csproj -c Release -clp:ErrorsOnly
+          dotnet build tools/Uplink.PluginSign/Uplink.PluginSign.csproj -c Release -clp:ErrorsOnly
+          $sign = "tools/Uplink.PluginSign/bin/Release/net10.0/uplink-plugin-sign.dll"
+          $key = Join-Path $env:RUNNER_TEMP "throwaway-key"
+          dotnet $sign keygen $key
+          $pub = (Get-Content "$key/plugin-signing-key.pub.txt").Trim()
+          # A copy of the release, with plugins in its plugins folder (the release itself stays as it is).
+          $app = Join-Path $env:RUNNER_TEMP "plugin-test"
+          Copy-Item -Recurse release/Interstellar-Uplink $app
+          $out = "samples/Uplink.SamplePlugin/bin/Release/net10.0"
+          foreach ($name in @('sample', 'changed', 'unsigned')) {
+            $dir = "$app/plugins/$name"
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            Copy-Item "$out/Uplink.SamplePlugin.dll", "$out/plugin.json" $dir
+          }
+          foreach ($name in @('changed', 'unsigned')) { (Get-Content "$app/plugins/$name/plugin.json") -replace '"sample"', ('"' + "sample$name" + '"') | Set-Content "$app/plugins/$name/plugin.json" }
+          $env:UPLINK_PLUGIN_KEY_FILE = "$key/plugin-signing-key.pem"
+          dotnet $sign sign "$app/plugins/sample"
+          dotnet $sign sign "$app/plugins/changed"
+          Add-Content "$app/plugins/changed/plugin.json" " "
+          dotnet $sign verify "$app/plugins/sample" $pub
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet $sign pack "$app/plugins/sample" "$env:RUNNER_TEMP/sample.uplink-plugin"
+          Remove-Item Env:UPLINK_PLUGIN_KEY_FILE
+          # Uplink trusts the throwaway key only because this is a development build and the variable says so.
+          $env:UPLINK_DEV_PLUGIN_KEYS = $pub
+          $report = Join-Path $env:RUNNER_TEMP "plugins-report.txt"
+          $p = Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report, '--plugins-on', 'sample', 'dashes') -PassThru -Wait
+          Get-Content $report
+          $lines = Get-Content $report
+          $fail = @()
+          if (-not ($lines | Where-Object { $_ -like 'plugin|sample|1.0.0|started|Interstellar eSports|*' })) { $fail += "the signed sample didn't start" }
+          if (-not ($lines | Where-Object { $_ -eq 'panel|tele-sample-where|sample' })) { $fail += "the sample's panel wasn't added" }
+          if (-not ($lines | Where-Object { $_ -like 'plugin|samplechanged|*|refused|*changed after it was signed*' })) { $fail += "a changed plugin wasn't refused" }
+          if (-not ($lines | Where-Object { $_ -like 'plugin|sampleunsigned|*|refused|*' })) { $fail += "an unsigned plugin wasn't refused" }
+          if (-not ($lines | Where-Object { $_ -eq 'panel|tele-dash|dashes' })) { $fail += "Dashes (built in) didn't add its panel through the kit" }
+          # Without the variable, the throwaway key is just a stranger's key.
+          Remove-Item Env:UPLINK_DEV_PLUGIN_KEYS
+          Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report) -Wait
+          if (-not (Get-Content $report | Where-Object { $_ -like "plugin|sample|*|refused|*isn't signed by Interstellar eSports*" })) { $fail += "the throwaway key was trusted without UPLINK_DEV_PLUGIN_KEYS" }
+          if ($fail.Count -gt 0) { $fail | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host "Plugin kit: signed plugin loaded and started, changed and unsigned ones refused, Dashes runs through the kit."
+
       - uses: actions/upload-artifact@v4
         with:
           name: Interstellar-Uplink-win-x64

@@ -731,6 +731,7 @@ public sealed class NavigationViewModel : ObservableObject
 		}
 		Vec3 at = here.Local.Value;
 		DashHost.Moved(at.X, at.Y, at.Z, here.ContainerClassification, here.TimestampUtc);
+		PluginRuntime.Moved(here);
 		CameraHeadingDeg = DirectCameraHeading(here, at);
 		// The camera's heading, from the nearest point on this body whose camera angle is known.
 		double? camera = null;
