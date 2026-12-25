@@ -435,6 +435,11 @@ public sealed partial class RoutesView : UserControl
 		RouteLayer? source = null;
 		List<RoutePicks.Pick> picks = new List<RoutePicks.Pick>();
 		StackPanel chosen = new StackPanel { Spacing = 2.0 };
+		// Drag to reorder, as in the route editor: press the ≡ handle, drag, and the orange line shows where it lands.
+		Border dropLine = new Border { Height = 3.0, CornerRadius = new CornerRadius(1.5), Background = UiTheme.Brush(0xFFFF7700u), IsVisible = false };
+		Canvas dropLayer = new Canvas { IsHitTestVisible = false, Children = { dropLine } };
+		Grid chosenHost = new Grid { Children = { chosen, dropLayer } };
+		int dragFrom = -1, dropAt = -1;
 		TextBlock said = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = WarnBrush };
 		string? Container() => picks.Count > 0 ? picks[0].From.Container : null;
 		void FillRoutes()
@@ -458,11 +463,55 @@ public sealed partial class RoutesView : UserControl
 			{
 				int at = i;
 				RoutePicks.Pick p = picks[i];
-				Button up = MakeButton("▲", (object? _, RoutedEventArgs _) => { if (at > 0) { (picks[at - 1], picks[at]) = (picks[at], picks[at - 1]); FillChosen(); } });
-				Button down = MakeButton("▼", (object? _, RoutedEventArgs _) => { if (at + 1 < picks.Count) { (picks[at + 1], picks[at]) = (picks[at], picks[at + 1]); FillChosen(); } });
+				Border handle = new Border
+				{
+					Width = 22.0, Height = 24.0, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeNorthSouth), VerticalAlignment = VerticalAlignment.Center,
+					Child = new TextBlock { Text = "≡", FontSize = 17.0, Foreground = DimBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+				};
+				ToolTip.SetTip(handle, "Drag to move this point");
+				handle.PointerPressed += (object? _, PointerPressedEventArgs e) =>
+				{
+					if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+					e.Handled = true;
+					dragFrom = at;
+					dropAt = -1;
+					e.Pointer.Capture(handle);
+				};
+				handle.PointerMoved += (object? _, PointerEventArgs e) =>
+				{
+					if (dragFrom != at) return;
+					// Before the first row whose middle is below the pointer, or at the end.
+					double y = e.GetPosition(chosen).Y;
+					dropAt = chosen.Children.Count;
+					double lineY = chosen.Children.Count > 0 ? chosen.Children[^1].Bounds.Bottom : 0.0;
+					for (int k = 0; k < chosen.Children.Count; k++)
+					{
+						Rect r = chosen.Children[k].Bounds;
+						if (r.Top + r.Height / 2.0 > y) { dropAt = k; lineY = r.Top - 2.0; break; }
+					}
+					dropLine.Width = Math.Max(0.0, chosen.Bounds.Width);
+					Canvas.SetTop(dropLine, Math.Max(0.0, lineY));
+					dropLine.IsVisible = true;
+				};
+				handle.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
+				{
+					if (dragFrom != at) return;
+					e.Pointer.Capture(null);
+					dropLine.IsVisible = false;
+					int fromAt = dragFrom, to = dropAt;
+					dragFrom = -1;
+					if (to < 0 || to == fromAt || to == fromAt + 1) return;
+					RoutePicks.Pick moving = picks[fromAt];
+					picks.RemoveAt(fromAt);
+					picks.Insert(to > fromAt ? to - 1 : to, moving);
+					FillChosen();
+				};
+				handle.PointerCaptureLost += (object? _, PointerCaptureLostEventArgs _) => { if (dragFrom == at) { dragFrom = -1; dropLine.IsVisible = false; } };
 				Button drop = MakeButton("✕", (object? _, RoutedEventArgs _) => { picks.RemoveAt(at); FillChosen(); FillRoutes(); });
-				foreach (Button b in new[] { up, down, drop }) { b.FontSize = 11.0; b.Padding = new Thickness(6.0, 1.0); }
-				StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { up, down, drop } };
+				drop.FontSize = 11.0;
+				drop.Padding = new Thickness(6.0, 1.0);
+				ToolTip.SetTip(drop, "Take this point out of the new route");
+				StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4.0, Children = { handle, drop } };
 				row.Children.Add(RouteIconControl.Create(RouteIcons.Find(p.Point.Icon), Brush(p.Point.Colour), new SolidColorBrush(Color.FromRgb(17, 17, 17)), 16.0));
 				row.Children.Add(new TextBlock { Text = $"{at + 1}. {(p.Point.Name.Length > 0 ? p.Point.Name : "(no name)")}  ·  from {p.From.Name}", VerticalAlignment = VerticalAlignment.Center, FontSize = 12.0 });
 				chosen.Children.Add(row);
@@ -505,7 +554,8 @@ public sealed partial class RoutesView : UserControl
 		body.Children.Add(pickerHost);
 		body.Children.Add(add);
 		body.Children.Add(Heading("THE NEW ROUTE, IN ORDER"));
-		body.Children.Add(new ScrollViewer { MaxHeight = 220.0, Content = chosen });
+		body.Children.Add(Hint("Drag a point by its ≡ handle to change the order."));
+		body.Children.Add(new ScrollViewer { MaxHeight = 220.0, Content = chosenHost });
 		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { create, MakeButton("Cancel", (object? _, RoutedEventArgs _) => dialog.Close()) } });
 		body.Children.Add(said);
 		FillRoutes();
