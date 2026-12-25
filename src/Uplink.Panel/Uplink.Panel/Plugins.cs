@@ -6,7 +6,11 @@ using System.Text.Json;
 
 namespace Uplink.Panel;
 
-/// <summary>A plugin of Interstellar Uplink (v2.0): Co-Driver (ground), Co-Pilot (flight), later Industry and Surveyor.</summary>
+/// <summary>
+/// A plugin of Interstellar Uplink (v2.0). Uplink holds the libraries (routes, flight courses, tracks, maps, decks) and runs
+/// every event with its own race panels; plugins are the tools that make what goes in the libraries (owner, 25 Dec 2026):
+/// Co-Driver (ground routes), Co-Pilot (flight courses), Surveyor (maps and terrain), plus Dashes and later Industry.
+/// </summary>
 public sealed record PluginInfo
 {
 	public required string Id { get; init; }
@@ -32,6 +36,7 @@ public static class Plugins
 	public const string CoPilot = "copilot";
 	public const string Industry = "industry";
 	public const string Dashes = "dashes";
+	public const string Surveyor = "surveyor";
 	/// <summary>Panels that belong to Uplink itself (telemetry, the Game HUD, party and team status).</summary>
 	public const string Uplink = "uplink";
 
@@ -41,17 +46,22 @@ public static class Plugins
 		new PluginInfo
 		{
 			Id = CoDriver, Name = "Co-Driver", Lead = "Co", Logo = "co-driver-logo",
-			About = "Ground racing: rallies, sprints and endurance runs in rovers, buggies and bikes, where the terrain is the track. Routes with notes and turn calls, the route bar, Nav Map, Rally Cards, trip meter and speedometer."
+			About = "Makes ground routes: the route editor, Record a Route, New from Places and from Points, CSV import, Merge and Copy Points, the route mark key, and tracks from routes. Adds the Notes and Turn Arrow panels. Your routes stay in My Routes with it off, and Uplink still puts them on the game."
 		},
 		new PluginInfo
 		{
 			Id = CoPilot, Name = "Co-Pilot", Lead = "Co", Logo = "co-pilot-logo",
-			About = "Ship racing: gate courses flown low and fast, with ceilings and floors, where the line through each gate is the track. Flight courses, the Flight HUD and the heading tape."
+			About = "Makes flight courses: the Flight Course editor with sphere and plane gates, ceilings and floors, and Save to My Routes or as a Track. Adds the Flight HUD panel. Your courses, and routes and tracks made from them, stay with it off."
 		},
 		new PluginInfo
 		{
 			Id = Industry, Name = "Industry", Lead = "", Logo = "industry-logo", Ready = false,
 			About = "Industry events: salvage, cargo and mining sprints and series, with run logging and standings."
+		},
+		new PluginInfo
+		{
+			Id = Surveyor, Name = "Surveyor", Lead = "", Logo = "surveyor-logo", OptIn = true,
+			About = "Makes maps of the ground: terrain capture, Map as I Drive, Mark My Location (and its hotkey) with codes and features, the 3D mesh settings, and ground and CAD exports. Uplink still shows your terrain and ground maps in 3D with it off. Later: map sections and the shared map library."
 		},
 		new PluginInfo
 		{
@@ -99,6 +109,8 @@ public static class Plugins
 		public List<string>? Off { get; set; }
 		/// <summary>Opt-in plugins that were switched on.</summary>
 		public List<string>? On { get; set; }
+		/// <summary>Plugins this PC has been offered already (v2.0: Surveyor is switched on once for racers who already map terrain).</summary>
+		public List<string>? Seen { get; set; }
 	}
 
 	/// <summary>On unless switched off (Uplink's own panels are always on; plugins not ready yet are off).</summary>
@@ -106,13 +118,42 @@ public static class Plugins
 
 	private static HashSet<string> OptedIn { get { _ = Off; return _on ??= new HashSet<string>(StringComparer.Ordinal); } }
 
+	/// <summary>
+	/// v2.0: the terrain tools moved into Surveyor, which starts off. A racer who already maps terrain (captures, marks, a
+	/// ground map, or Map as I Drive on) finds it switched on after the update, once; switching it off later sticks.
+	/// </summary>
+	public static void Migrate()
+	{
+		try
+		{
+			PluginsFile? f = File.Exists(FilePath) ? JsonSerializer.Deserialize<PluginsFile>(File.ReadAllText(FilePath)) : null;
+			if (f?.Seen?.Contains(Surveyor) == true) return;
+			string terrain = StorageFolders.TerrainFolder;
+			bool maps = GroundMapSettings.Current.MapWhileDriving
+				|| (Directory.Exists(terrain) && Directory.EnumerateFiles(terrain, "*.json", SearchOption.AllDirectories).Any());
+			if (maps) OptedIn.Add(Surveyor);
+			List<string> seen = (f?.Seen ?? new List<string>()).Append(Surveyor).Distinct().OrderBy(x => x).ToList();
+			File.WriteAllText(FilePath, JsonSerializer.Serialize(new PluginsFile { Off = Off.OrderBy(x => x).ToList(), On = OptedIn.Count == 0 ? null : OptedIn.OrderBy(x => x).ToList(), Seen = seen }));
+			_seen = seen;
+		}
+		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+	}
+
+	private static List<string>? _seen;
+
 	public static void Set(string id, bool on)
 	{
 		if (id == Uplink) return;
 		if (Find(id) is { OptIn: true } ? (on ? !OptedIn.Add(id) : !OptedIn.Remove(id)) : (on ? !Off.Remove(id) : !Off.Add(id))) return;
-		try { File.WriteAllText(FilePath, JsonSerializer.Serialize(new PluginsFile { Off = Off.OrderBy(x => x).ToList(), On = OptedIn.Count == 0 ? null : OptedIn.OrderBy(x => x).ToList() })); }
+		try { File.WriteAllText(FilePath, JsonSerializer.Serialize(new PluginsFile { Off = Off.OrderBy(x => x).ToList(), On = OptedIn.Count == 0 ? null : OptedIn.OrderBy(x => x).ToList(), Seen = _seen ?? ReadSeen() })); }
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 		Changed?.Invoke();
+	}
+
+	private static List<string>? ReadSeen()
+	{
+		try { return File.Exists(FilePath) ? JsonSerializer.Deserialize<PluginsFile>(File.ReadAllText(FilePath))?.Seen : null; }
+		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
 	}
 
 	/// <summary>The look the app leads with: Co-Pilot when it's the only one of the two on, else Co-Driver.</summary>
@@ -121,24 +162,29 @@ public static class Plugins
 	/// <summary>The Dashes plugin's panel: a telemetry panel, so an event's telemetry rule covers it.</summary>
 	public const string DashPanel = "tele-dash";
 
-	/// <summary>Which plugin a panel on the game belongs to.</summary>
+	/// <summary>
+	/// Which plugin a panel on the game belongs to. The race panels (route bar and position, Nav Map, Rally Cards, trip meter,
+	/// speedometer, heading tape) are Uplink's own, so every event works with no plugin on (owner, 21 and 25 Dec 2026).
+	/// </summary>
 	public static string OfPanel(string panelId) => panelId switch
 	{
-		"routebar" or "position" or "notes" or "turn" or "navmap" or "rallycards" or "tripmeter" or "speedo" => CoDriver,
-		"flighthud" or "heading" => CoPilot,
+		"notes" or "turn" => CoDriver,
+		"flighthud" => CoPilot,
 		DashPanel => Dashes,
 		_ => PluginRuntime.PluginOfPanel(panelId) ?? Uplink
 	};
 
+	/// <summary>Every plugin that offers a panel (one each since v2.0: the shared ones are Uplink's own now).</summary>
+	public static IReadOnlyList<string> PluginsOfPanel(string panelId) => new[] { OfPanel(panelId) };
+
 	/// <summary>
-	/// Every plugin that offers a panel. The Nav Map and the heading tape are one panel each (one window, one set of
-	/// settings), offered by both Co-Driver and Co-Pilot: listed under both, and on while either plugin is.
+	/// Whether a plugin's making tools are on. Uplink asks this before showing them; the things they made stay in the
+	/// libraries either way.
 	/// </summary>
-	public static IReadOnlyList<string> PluginsOfPanel(string panelId) => panelId switch
-	{
-		"navmap" or "heading" => new[] { CoDriver, CoPilot },
-		_ => new[] { OfPanel(panelId) }
-	};
+	public static bool Makes(string pluginId) => On(pluginId);
+
+	/// <summary>What to say where a plugin's tool would be when that plugin is off.</summary>
+	public static string OffNote(string pluginId, string what) => $"{what} {(what.EndsWith('s') ? "are" : "is")} part of the {Find(pluginId)?.Name ?? pluginId} plugin, switched off now. Switch it on under Plugins.";
 
 	/// <summary>Whether a panel's plugin (either one, for a shared panel) is on.</summary>
 	public static bool PanelOn(string panelId) => PluginsOfPanel(panelId).Any(On);

@@ -176,6 +176,8 @@ public sealed class RouteMapView : UserControl
 	private async System.Threading.Tasks.Task SetEditing(Guid? route)
 	{
 		if (_editing == route) return;
+		// Changing routes is Co-Driver's (v2.0): with it off, the Route Map shows routes but doesn't edit them.
+		if (route != null && !Plugins.Makes(Plugins.CoDriver)) { Say(Plugins.OffNote(Plugins.CoDriver, "Editing routes")); DrawLayers(); return; }
 		if (_editing is Guid was && _vm.Store.Find(was) is { } wasRoute && _vm.Store.HasUnsaved(was))
 		{
 			string choice = await AskLeave(wasRoute);
@@ -349,7 +351,7 @@ public sealed class RouteMapView : UserControl
 				if (want != RouteMapSettings.Current.NavRoute) Change(s => s with { NavRoute = want });
 				if (want != null && !RouteMapSettings.Current.FromRouteMap) Say("NAV ticked. To navigate by it, set Panels / HUD ▸ Route overlay ▸ Navigate from to the Route Map.");
 			};
-			ToggleButton editIt = new ToggleButton { Content = "✎", IsChecked = _editing == l.RouteId, IsEnabled = route != null, Padding = new Thickness(6, 2), FontSize = 11 };
+			ToggleButton editIt = new ToggleButton { Content = "✎", IsChecked = _editing == l.RouteId, IsEnabled = route != null, IsVisible = Plugins.Makes(Plugins.CoDriver), Padding = new Thickness(6, 2), FontSize = 11 };
 			ToolTip.SetTip(editIt, _editing == l.RouteId ? "Stop editing (asks if there are unsaved changes)" : "Edit route: only this route can change while it's on");
 			editIt.Click += async (object? _, RoutedEventArgs _) => await SetEditing(editIt.IsChecked == true ? l.RouteId : null);
 			Button remove = Small("✕", "Take this layer off the map (the route stays in My Routes)", true, () =>

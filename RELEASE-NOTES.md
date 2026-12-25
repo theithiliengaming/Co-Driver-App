@@ -16,6 +16,15 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Nothing to do if you have Co-Driver:** Settings ▸ Updates brings Uplink in like any other update. Your settings, logins, keys, routes, runs, decks and courses stay where they are, and your **Co-Driver shortcut still opens Uplink**: a small Co-Driver.exe stays beside Uplink.exe and starts it.
 - The server's download is **Interstellar-Uplink-win-x64.zip**. The old Co-Driver and Uplink download links still work.
 
+### Uplink keeps it, plugins make it
+- **Uplink holds your libraries:** routes, flight courses, tracks, maps and Rally Card decks. It also runs every event with its own race panels: the route bar, Nav Map, Rally Cards, trip meter, speedometer and heading tape, so no event needs a plugin.
+- **Plugins are the tools that make things:**
+  - **Co-Driver** makes routes: the route editor, Record a Route, New from Places and from Points, Merge, Copy Points, editing on the Route Map, and the route mark key. Its extra panels are Notes and the Turn Arrow.
+  - **Co-Pilot** makes flight courses: the Flight Course editor, Save to My Routes and Save as a Track. Its extra panel is the Flight HUD.
+  - **Surveyor (new)** makes maps of the ground. Terrain capture, Map as I Drive, Mark My Location (and its hotkey), Features, the mesh settings, and the ground and CAD exports move into it.
+- **Switching a plugin off hides its tools, never your work.** With Co-Driver off, My Routes still lists, imports, exports and puts routes on the game. With Surveyor off, Maps ▸ 3D (Terrain) still shows your terrain and ground maps, and imports shared ones.
+- **Surveyor is off until you switch it on, unless you already map terrain:** if you have terrain captures, marks or a ground map, or Map as I Drive is on, the update switches Surveyor on for you, once.
+
 ### Plugin files
 - **Uplink can load plugins as files.** Plugins from Interstellar eSports come as a **.uplink-plugin** file: **Plugins ▸ Add a Plugin…** checks it and adds it, and it loads the next time Uplink starts. A plugin you added has a **Remove** button on its card.
 - **Only Interstellar's plugins load.** Every plugin is signed by Interstellar eSports, and Uplink checks the signature on every file in it before loading. A plugin that is unsigned, signed by anyone else, or changed after signing is refused, and Plugins ▸ Plugin Files says why.

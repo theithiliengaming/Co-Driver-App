@@ -56,7 +56,11 @@ public sealed class TerrainCard : Border
 	/// <summary>The moon or planet the 3D view shows (v1.5.4: for Features).</summary>
 	public Func<string?> ViewBody { get; set; } = () => null;
 
-	public TerrainCard(ShellViewModel shell, Action redraw)
+	/// <param name="tools">
+	/// Surveyor's making tools (v2.0): capture, Mark My Location, features, Map as I Drive and exports. Without them (Surveyor
+	/// off) the card shows the saved terrain and the ground maps to look at, import and tidy.
+	/// </param>
+	public TerrainCard(ShellViewModel shell, Action redraw, bool tools = true)
 	{
 		_shell = shell;
 		_redraw = redraw;
@@ -91,7 +95,16 @@ public sealed class TerrainCard : Border
 		CornerRadius = new CornerRadius(RouteBarLook.Radius);
 		Background = RouteBarLook.Panel().Background;
 		Padding = new Thickness(16, 12);
-		Child = new StackPanel
+		Child = !tools ? new StackPanel
+		{
+			Spacing = 8,
+			Children =
+			{
+				Note(Plugins.OffNote(Plugins.Surveyor, "Terrain capture, Mark My Location, Features, Map as I Drive and the exports")),
+				Fold.Section("terrain.saved", "Saved Terrain", true, true, _saved),
+				Fold.Card("terrain.ground", GroundMapSection(tools: false))
+			}
+		} : new StackPanel
 		{
 			Spacing = 8,
 			Children =
@@ -119,7 +132,7 @@ public sealed class TerrainCard : Border
 			}
 		};
 		// Recording carries on while you look at another tab.
-		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillSaved(); FillMarks(); FillBodies(); ShowMap(); _mapTick.Start(); ShellViewModel.TerrainMarkHandler = MarkHereFromKey; };
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { FillSaved(); FillMarks(); FillBodies(); ShowMap(); _mapTick.Start(); if (tools) ShellViewModel.TerrainMarkHandler = MarkHereFromKey; };
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _mapTick.Stop(); if (ShellViewModel.TerrainMarkHandler == MarkHereFromKey) ShellViewModel.TerrainMarkHandler = null; };
 	}
 
@@ -348,7 +361,7 @@ public sealed class TerrainCard : Border
 
 	// ───────────────────────── ground map
 
-	private Control GroundMapSection()
+	private Control GroundMapSection(bool tools = true)
 	{
 		GroundMapSettings g = GroundMapSettings.Current;
 		CheckBox map = new CheckBox { Content = "Map the ground as I drive", IsChecked = g.MapWhileDriving, FontWeight = FontWeight.SemiBold };
@@ -367,9 +380,13 @@ public sealed class TerrainCard : Border
 			if (foot.IsChecked != now.OnFootToo) foot.IsChecked = now.OnFootToo;
 			if (show.IsChecked != now.ShowIn3D) show.IsChecked = now.ShowIn3D;
 		});
+		Control driveNote = Note("With game telemetry on, only ground vehicles count (and on foot, if ticked). Without it, every position counts while this is on - so switch it off before you fly.");
+		// Map as I Drive and exporting are Surveyor's (v2.0): without it, the maps you have can still be shown, imported and cleared.
+		map.IsVisible = foot.IsVisible = driveNote.IsVisible = tools;
 		Button export = new Button { Content = "Export driven ground…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(export, "Save this map's driven cells as a file to share. Cells from flying (game telemetry) are left out - they stay on this PC.");
 		export.Click += async (object? _, RoutedEventArgs _) => await ExportMapAsync();
+		export.IsVisible = tools;
 		Button import = new Button { Content = "Import a ground map…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(import, "Add someone's shared ground map into yours (cells already mapped get the extra points)");
 		import.Click += async (object? _, RoutedEventArgs _) => await ImportMapAsync();
@@ -394,7 +411,7 @@ public sealed class TerrainCard : Border
 				Note("A running map of the ground for each moon and planet, built from where you've driven, plus every terrain capture. Kept on this PC; the driven part can be shared."),
 				map,
 				new WrapPanel { Children = { Gap(foot), Gap(show) } },
-				Note("With game telemetry on, only ground vehicles count (and on foot, if ticked). Without it, every position counts while this is on - so switch it off before you fly."),
+				driveNote,
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Map of", VerticalAlignment = VerticalAlignment.Center }, _body } },
 				_mapState,
 				new WrapPanel { Children = { Gap(export), Gap(import), Gap(clear) } },

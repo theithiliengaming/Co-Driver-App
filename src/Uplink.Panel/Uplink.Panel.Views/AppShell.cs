@@ -274,7 +274,14 @@ public sealed class AppShell : UserControl
 		foreach (OverlayPanel p in OverlayPanels.All(_shell, PanelList.ScreenOf(_host)))
 			if (!Plugins.PanelOn(p.Id) && p.GetShown()) p.SetShown(false);
 		if (AppFlavour.Current != Plugins.Flavour) { AppFlavour.Set(Plugins.Flavour); FlavourChanged(); }
-		if (_pages.Remove("hud")) { _tabs.Remove("hud"); if (_page == "hud") Show("hud"); }
+		// v2.0: the making tools on Routes and Maps follow their plugins (Co-Driver, Co-Pilot, Surveyor), so those pages are made again.
+		foreach (string page in new[] { "hud", "routes", "maps" })
+		{
+			if (!_pages.Remove(page)) continue;
+			_tabs.Remove(page);
+			if (page == "routes") RoutesView = null;
+			if (_page == page) Show(page);
+		}
 	}
 
 	/// <summary>Plugins ▸ ⚙: where each plugin's settings are.</summary>
@@ -284,6 +291,8 @@ public sealed class AppShell : UserControl
 		{
 			case Plugins.CoPilot: Show("routes", "flight"); break;
 			case Plugins.Industry: Show("race", "event"); break;
+			case Plugins.Surveyor: Show("maps", "ground"); break;
+			case Plugins.CoDriver: Show("routes", "myroutes"); break;
 			default: Show("hud"); break;
 		}
 	}
@@ -1175,7 +1184,8 @@ public sealed class AppShell : UserControl
 	{
 		PageTabs strip = new PageTabs();
 		strip.Add("myroutes", "My Routes", () => RoutesView ??= new RoutesView(_shell.CreateRoutesViewModel()));
-		strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
+		// The Flight Course editor is Co-Pilot's (v2.0); courses, and routes and tracks made from them, stay with it off.
+		if (Plugins.Makes(Plugins.CoPilot)) strip.Add("flight", "Flight Course", () => new FlightCourseView(_shell));
 		strip.Add("rallycards", "Rally Cards", () => new RallyDeckEditor(RallyLockReason, routes: () => _shell.Routes.All, showRaceWindow: on => RallyCards.RallyCardsSettings.Set(RallyCards.RallyCardsSettings.Current with { WindowShown = on })));
 		_tabs["routes"] = strip;
 		return Page("Routes", "Yours to make and share: routes on top of a track (waypoints, cautions, notes, turn calls), 3D flight courses, and Rally Cards - hand-made pace-note cards. Send a route to Race Control and it can become a track.", strip, scroll: false);

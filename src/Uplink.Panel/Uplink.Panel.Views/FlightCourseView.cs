@@ -46,14 +46,18 @@ public sealed class FlightCourseView : UserControl
 
 	/// <summary>True on Maps ▸ 3D (Terrain): the ground on its own, with the terrain tools and no course.</summary>
 	private readonly bool _groundOnly;
+	/// <summary>Surveyor's tools are on (always, in Routes ▸ Flight Course).</summary>
+	private readonly bool _survey;
 
 	/// <param name="groundOnly">Maps ▸ 3D (Terrain) (the ground and terrain tools) rather than Routes ▸ Flight Course.</param>
 	public FlightCourseView(ShellViewModel shell, bool groundOnly = false)
 	{
 		_shell = shell;
 		_groundOnly = groundOnly;
+		// v2.0: Maps ▸ 3D (Terrain) shows the ground to everyone; capturing and shaping it is Surveyor's.
+		_survey = !groundOnly || Plugins.Makes(Plugins.Surveyor);
 		_view = new Viewport(this);
-		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual());
+		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual(), tools: _survey);
 		_terrain.ViewBody = () => ViewBody();
 		TerrainFeatures.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
 		TerrainStore.Changed += () => Dispatcher.UIThread.Post(() => { _terrainFiles = null; _view.InvalidateVisual(); });
@@ -91,7 +95,7 @@ public sealed class FlightCourseView : UserControl
 		reset.Click += (object? _, RoutedEventArgs _) => _view.ResetCamera();
 
 		// v1.5: the command ribbon - Flight Course's tools, or (Maps ▸ 3D (Terrain)) the ground's.
-		Control top = _groundOnly ? TerrainRibbon(reset) : new CommandRibbon()
+		Control top = _groundOnly ? (_survey ? TerrainRibbon(reset) : ViewRibbon(reset)) : new CommandRibbon()
 			.Group("Course", CommandRibbon.Field("Open", _pick, 190),
 				CommandRibbon.Adopt(fromRoute, "⤳", "New from a Route"), CommandRibbon.Adopt(blank, "＋", "New"),
 				CommandRibbon.Adopt(save, "💾", "Save"), CommandRibbon.Adopt(copy, "⧉", "Save a Copy"))
@@ -128,7 +132,7 @@ public sealed class FlightCourseView : UserControl
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 12, Children = { groundCard, MeshCard(), _terrain } }
+			? new StackPanel { Spacing = 12, Children = { groundCard, MeshCard(shaping: _survey), _terrain } }
 			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -202,6 +206,34 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
 				CommandRibbon.Cmd("〰", "Topo .dxf", "The contour lines at their heights, for Rhino and CAD", () => _ = _terrain.ExportFileAsync("dxf")));
+	}
+
+	/// <summary>
+	/// Maps ▸ 3D (Terrain) with Surveyor off (v2.0): the ground you have, to look at and bring in - no capturing, shaping
+	/// or exporting.
+	/// </summary>
+	private Control ViewRibbon(Button reset)
+	{
+		void Redraw() { _surface = null; _view.InvalidateVisual(); }
+		ToggleButton show = CommandRibbon.Toggle("👁", "Show in 3D", "Draw the ground map in the 3D view", GroundMapSettings.Current.ShowIn3D,
+			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
+		ToggleButton grid = CommandRibbon.Toggle("▦", "Grid", "The background grid under the ground", GroundMapSettings.Current.ShowGrid,
+			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
+		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
+		{
+			if (show.IsChecked != GroundMapSettings.Current.ShowIn3D) show.IsChecked = GroundMapSettings.Current.ShowIn3D;
+			if (grid.IsChecked != GroundMapSettings.Current.ShowGrid) grid.IsChecked = GroundMapSettings.Current.ShowGrid;
+		});
+		return new CommandRibbon()
+			.Group("3D View",
+				CommandRibbon.Adopt(reset, "⟲", "Reset View"),
+				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
+				show, grid, NamesToggle(), CodesToggle())
+			.Group("Files",
+				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
+				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
+			.Group("Surveyor",
+				CommandRibbon.Cmd("⏻", "Switch On", "Capture terrain, mark and shape the ground, and export it: the Surveyor plugin", () => Plugins.Set(Plugins.Surveyor, true)));
 	}
 
 	/// <summary>A ceiling at your height in the game now, 1.5 km across.</summary>
@@ -388,7 +420,7 @@ public sealed class FlightCourseView : UserControl
 	/// Maps ▸ 3D (Terrain) ▸ 3D VIEW: how the recorded points become the mesh and topo lines, and how they're drawn.
 	/// Every box comes first, at the left, then what it is (v1.4.2).
 	/// </summary>
-	private Control MeshCard()
+	private Control MeshCard(bool shaping = true)
 	{
 		void Changed() { _surface = null; _view.InvalidateVisual(); }
 		ComboBox Pick<T>(string tip, (string Label, T Value)[] options, T now, Func<GroundMapSettings, T, GroundMapSettings> set)
@@ -458,13 +490,14 @@ public sealed class FlightCourseView : UserControl
 			new TextBlock { Text = "3D VIEW", Classes = { "section" } },
 			Note("Your recorded points - the ground map, terrain captures and marks - are turned into a 3D mesh with topo lines. The points themselves are never drawn; they stay in your files to rebuild it."),
 			Fold.Section("view.draw", "Draw", true, true, Line(style, "View"), Line(colour, "Mesh Color"), Line(tall, "Height"), grid),
-			Fold.Section("view.mesh", "Mesh", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"),
+			shaping ? Fold.Section("view.mesh", "Mesh", true, true, captures, Line(detail, "Mesh Detail"), Line(fill, "Fill Between Points"), Line(topo, "Topo Lines Every"),
 				Note("Shaping the fill (v1.5.4). Your points and feature lines never move; these only change the ground filled in between. Group marks into ridges, valleys and draws (Features, on the right) to connect like points."),
 				Slide("Follow Feature Lines", "How closely the mesh follows ridges, valleys, draws, spurs and cliffs: Loose ↔ Tight", 0, 1, 0.05, m.MeshFollow, v => $"{v * 100:0}%", (x, v) => x with { MeshFollow = v }),
 				Slide("Sharp ↔ Smooth", "How far each point's height reaches: Smooth spreads it wide and gentle, Sharp keeps it close (crisper ridges and peaks)", 1, 4, 0.25, m.MeshPower, v => v <= 1.5 ? "Smooth" : v >= 3.25 ? "Sharp" : $"{v:0.##}", (x, v) => x with { MeshPower = v }),
 				Slide("Fill Toward Edges", "How much measured ground a gap needs around it: Careful fills only gaps surrounded on all sides; Bold fills out toward the edges too", 2, 4, 1, 6 - m.MeshSides, v => (6 - (int)Math.Round(v)) switch { 4 => "Careful", 3 => "Normal", _ => "Bold" }, (x, v) => x with { MeshSides = 6 - (int)Math.Round(v) }),
 				Slide("Smoothing", "Extra passes that soften bumps in the filled ground", 0, 5, 1, m.MeshSmooth, v => v < 0.5 ? "Off" : $"{v:0} ×", (x, v) => x with { MeshSmooth = (int)Math.Round(v) }),
-				build, _meshStatus),
+				build, _meshStatus)
+				: Note(Plugins.OffNote(Plugins.Surveyor, "Mesh detail and shaping")),
 			Fold.Section("view.marks", "Mark Colors", false, true, Line(point, "Points ●"), Line(peak, "Peaks ▲"), Line(valley, "Valleys ▼"))
 		} };
 		return Fold.Card("view.card", card);
