@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Navigation.Terrain;
+
+namespace Uplink.Panel;
+
+/// <summary>One 3D file in the terrain library, and how it sits on its moon or planet.</summary>
+public sealed record TerrainLibraryItem
+{
+	public string Id { get; init; } = "";
+	public string Name { get; init; } = "";
+	/// <summary>The copy in the library's folder.</summary>
+	public string File { get; init; } = "";
+	public DateTime AddedUtc { get; init; }
+	public string Body { get; init; } = "";
+	/// <summary>Where the file's 0,0,0 is on the body (local km); its X, Y and Z are east, north and up there.</summary>
+	public double OriginX { get; init; }
+	public double OriginY { get; init; }
+	public double OriginZ { get; init; }
+	/// <summary>Metres per unit of the file.</summary>
+	public double UnitM { get; init; } = 1;
+	/// <summary>The file has Y up and not Z (Rhino's usual .obj export turns it that way).</summary>
+	public bool YUp { get; init; }
+	public bool Shown { get; init; } = true;
+	/// <summary>What's in it, for the list.</summary>
+	public string Holds { get; init; } = "";
+	public string Notes { get; init; } = "";
+
+	public Vec3 Origin => new(OriginX, OriginY, OriginZ);
+	public GroundFrame Frame => GroundFrame.At(Origin);
+
+	/// <summary>A point of the file, on the body (local km).</summary>
+	public Vec3 OnBody(Vec3 p, GroundFrame f)
+	{
+		Vec3 v = YUp ? new Vec3(p.X, -p.Z, p.Y) : p;
+		double k = UnitM / 1000.0;
+		return new Vec3(
+			f.OriginKm.X + (f.East.X * v.X + f.North.X * v.Y + f.Up.X * v.Z) * k,
+			f.OriginKm.Y + (f.East.Y * v.X + f.North.Y * v.Y + f.Up.Y * v.Z) * k,
+			f.OriginKm.Z + (f.East.Z * v.X + f.North.Z * v.Y + f.Up.Z * v.Z) * k);
+	}
+}
+
+/// <summary>
+/// The library of 3D files (Maps ▸ 3D (Terrain) ▸ Library): copies in terrain/library, with library.json saying where each
+/// sits. Everything stays on this PC. Files are read once and kept, already thinned for drawing.
+/// </summary>
+public static class TerrainLibrary
+{
+	private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+	private static List<TerrainLibraryItem>? _items;
+	private static string _from = "";
+	private static readonly Dictionary<string, ShapeModel?> Models = new();
+	public static event Action? Changed;
+
+	public static string Folder => Path.Combine(StorageFolders.TerrainFolder, "library");
+	private static string IndexPath => Path.Combine(Folder, "library.json");
+
+	public static IReadOnlyList<TerrainLibraryItem> All
+	{
+		get
+		{
+			if (_items == null || _from != Folder) { _from = Folder; Models.Clear(); _items = LoadIndex(); }
+			return _items;
+		}
+	}
+
+	private static List<TerrainLibraryItem> LoadIndex()
+	{
+		try
+		{
+			if (File.Exists(IndexPath) && JsonSerializer.Deserialize<List<TerrainLibraryItem>>(File.ReadAllText(IndexPath), Json) is { } list)
+				// Only plain file names: a library file can't point elsewhere on the PC.
+				return list.Where(i => i != null && !string.IsNullOrEmpty(i.Id) && !string.IsNullOrEmpty(i.File) && Path.GetFileName(i.File) == i.File && double.IsFinite(i.UnitM) && i.UnitM > 0).ToList();
+		}
+		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+		return new List<TerrainLibraryItem>();
+	}
+
+	private static string? SaveIndex()
+	{
+		try
+		{
+			Directory.CreateDirectory(Folder);
+			File.WriteAllText(IndexPath, JsonSerializer.Serialize(_items, Json));
+			return null;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
+	}
+
+	public static string PathOf(TerrainLibraryItem item) => Path.Combine(Folder, item.File);
+
+	/// <summary>
+	/// Copies a file into the library. A file Co-Driver made goes back where it came from; any other goes at
+	/// <paramref name="origin"/> on <paramref name="body"/>. <paramref name="read"/>: its contents, when already read (a big
+	/// file is read off the window's thread; the library itself is only touched on it). Returns the item, or null with why.
+	/// </summary>
+	public static (TerrainLibraryItem? Item, string? Problem) Add(string fileName, byte[] data, string? body, Vec3? origin, ShapeModel? read = null)
+	{
+		_ = All;
+		string? problem = null;
+		ShapeModel? model = read ?? ShapeReader.Read(fileName, data, out problem);
+		if (model == null) return (null, problem);
+		string? on = model.Body ?? body;
+		Vec3? at = model.Frame?.OriginKm ?? (string.Equals(on, body, StringComparison.OrdinalIgnoreCase) ? origin : null);
+		if (string.IsNullOrEmpty(on) || at is not { } o || Vec.Length(o) <= 0)
+			return (null, "it doesn't say where it goes - pick a moon or planet first (or stand on one in the game)");
+		string stem = Path.GetFileNameWithoutExtension(fileName), ext = Path.GetExtension(fileName).ToLowerInvariant();
+		string safe = new string(stem.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '_').ToArray()).Trim();
+		if (safe.Length == 0) safe = "terrain";
+		try
+		{
+			Directory.CreateDirectory(Folder);
+			string file = safe + ext;
+			for (int i = 2; File.Exists(Path.Combine(Folder, file)); i++) file = $"{safe} ({i}){ext}";
+			File.WriteAllBytes(Path.Combine(Folder, file), data);
+			var item = new TerrainLibraryItem
+			{
+				Id = Guid.NewGuid().ToString("N"), Name = Path.GetFileNameWithoutExtension(file), File = file, AddedUtc = DateTime.UtcNow, Body = on,
+				OriginX = o.X, OriginY = o.Y, OriginZ = o.Z, UnitM = model.UnitM ?? 1, Holds = model.Describe(), Notes = string.Join(" ", model.Notes)
+			};
+			_items!.Insert(0, item);
+			Models[item.Id] = Light(model);
+			string? unsaved = SaveIndex();
+			Changed?.Invoke();
+			return (item, unsaved);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { return (null, ex.Message); }
+	}
+
+	private static ShapeModel Light(ShapeModel m) => m.Lighter(maxFaces: 6000, maxPoints: 6000, maxLines: 12000);
+
+	/// <summary>What to draw for an item (thinned); null when its file is gone or can't be read any more.</summary>
+	public static ShapeModel? Model(TerrainLibraryItem item)
+	{
+		if (Models.TryGetValue(item.Id, out ShapeModel? m)) return m;
+		try
+		{
+			var info = new FileInfo(PathOf(item));
+			m = info.Exists && info.Length <= ShapeReader.MaxBytes && ShapeReader.Read(item.File, File.ReadAllBytes(info.FullName), out _) is { } read ? Light(read) : null;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { m = null; }
+		return Models[item.Id] = m;
+	}
+
+	public static string? Update(TerrainLibraryItem item)
+	{
+		_ = All;
+		int at = _items!.FindIndex(i => i.Id == item.Id);
+		if (at < 0) return null;
+		_items[at] = item;
+		string? problem = SaveIndex();
+		Changed?.Invoke();
+		return problem;
+	}
+
+	/// <summary>Takes an item out of the library and deletes the library's copy (not the file it came from).</summary>
+	public static string? Remove(TerrainLibraryItem item)
+	{
+		_ = All;
+		string? problem = null;
+		try { if (File.Exists(PathOf(item))) File.Delete(PathOf(item)); }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problem = ex.Message; }
+		_items!.RemoveAll(i => i.Id == item.Id);
+		Models.Remove(item.Id);
+		problem ??= SaveIndex();
+		Changed?.Invoke();
+		return problem;
+	}
+}
