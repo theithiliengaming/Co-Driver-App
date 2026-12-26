@@ -35,7 +35,7 @@ public static class ContainerAlignment
 				{
 					return false;
 				}
-				if (!frame.Rotates)
+				if (!frame.FacingKnown)
 				{
 					return false;
 				}

@@ -2004,7 +2004,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	private void RecordAlignments()
 	{
 		LiveAlignment alignment = Nav.Alignment;
-		string fileName = Path.GetFileName(string.IsNullOrWhiteSpace(_settings.ObjectContainersCsvPath) ? ContainerCatalog.DefaultPath : _settings.ObjectContainersCsvPath);
+		string fileName = string.Join(" + ", new[] { ContainerCatalog.DefaultPath }.Concat(ContainerCatalog.SplitPaths(_settings.ObjectContainersCsvPath)).Select(Path.GetFileName));
 		foreach (KeyValuePair<string, AlignmentReport> item in alignment.All())
 		{
 			item.Deconstruct(out var key, out var value);
@@ -2923,44 +2923,15 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private void LoadCatalog()
 	{
-		string text = _settings.ObjectContainersCsvPath;
-		if (string.IsNullOrWhiteSpace(text))
-		{
-			text = ContainerCatalog.DefaultPath;
-		}
-		if (!File.Exists(text))
-		{
-			Containers = ContainerIndex.Empty;
-			Lobby.UseBodies(Array.Empty<MapBody>());
-			Settings.CatalogStatus = "not found: " + text;
-			return;
-		}
-		try
-		{
-			ContainerCatalog containerCatalog = ContainerCatalog.LoadObjectContainers(text, out CatalogImportReport report);
-			Lobby.UseBodies(MapBodies.From(containerCatalog.Entries));
-			Containers = new ContainerIndex(containerCatalog.Entries);
-			_entries = (from e in containerCatalog.Entries.Where((ContainerEntry e) =>
-				{
-					string classification = e.Classification;
-					return classification != null && classification.Length > 0;
-				})
-				group e by e.Classification).ToDictionary((IGrouping<string, ContainerEntry> g) => g.Key, (IGrouping<string, ContainerEntry> g) => g.First(), StringComparer.Ordinal);
-			_frames = (from e in containerCatalog.Entries.Where((ContainerEntry e) =>
-				{
-					string classification = e.Classification;
-					return classification != null && classification.Length > 0 && e.RotationSpeedHours > 0.0;
-				})
-				group e by e.Classification).ToDictionary((IGrouping<string, ContainerEntry> g) => g.Key, (IGrouping<string, ContainerEntry> g) => ContainerFrame.From(g.First()), StringComparer.Ordinal);
-			Nav.UseFrames(_frames);
-			Settings.CatalogStatus = $"{report}  ·  {Containers.Count} with a classification";
-		}
-		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
-		{
-			Containers = ContainerIndex.Empty;
-			Lobby.UseBodies(Array.Empty<MapBody>());
-			Settings.CatalogStatus = "could not read the file: " + ex.Message;
-		}
+		// The list that ships with the app always counts; the player's own files (any number) are laid over it.
+		ContainerCatalog containerCatalog = ContainerCatalog.LoadAll(ContainerCatalog.DefaultPath, ContainerCatalog.SplitPaths(_settings.ObjectContainersCsvPath), out List<string> notes);
+		Lobby.UseBodies(MapBodies.From(containerCatalog.Entries));
+		Containers = new ContainerIndex(containerCatalog.Entries);
+		_entries = containerCatalog.Entries.Where((ContainerEntry e) => !string.IsNullOrEmpty(e.Classification))
+			.GroupBy((ContainerEntry e) => e.Classification, StringComparer.Ordinal).ToDictionary((IGrouping<string, ContainerEntry> g) => g.Key, (IGrouping<string, ContainerEntry> g) => g.First(), StringComparer.Ordinal);
+		_frames = _entries.Values.Select(ContainerFrame.From).Where((ContainerFrame f) => f.FacingKnown).ToDictionary((ContainerFrame f) => f.Classification, StringComparer.Ordinal);
+		Nav.UseFrames(_frames);
+		Settings.CatalogStatus = string.Join("  ·  ", notes) + $"  ·  {Containers.Count} places the game's names are matched to";
 	}
 
 	private void ApplyHotkeys()

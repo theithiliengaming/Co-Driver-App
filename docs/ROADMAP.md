@@ -46,8 +46,8 @@ Co-Driver app icon (`.ico`), and website/GitHub images — see `docs/BRAND-ASSET
 3. Co-Driver racer's guide.
 
 ### 5. Nyx for 5.0
-1. When 5.0 is live: measure Nyx I's radius, rotation speed and rotation offset; replace the placeholder
-   rows in `assets/sc_containers.csv`.
+1. Done for Nyx I (26 Dec 2026). Still to measure: Nyx II and III (position, rotation), and the 5.0 rotation
+   offsets of Vuur, Fuego and Pyro V, which are estimates in `assets/sc_containers.csv`.
 2. Fly and mark the first Nyx I tracks; add them to the Core.
 3. Fix the data issues listed below.
 

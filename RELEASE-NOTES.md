@@ -7,6 +7,20 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.5.6
+
+### Planets and moons for Alpha 5.0
+- **Nyx I works:** routes can be marked there and marks show on the game. Before, Mark Here said "no local position" because the app didn't know the planet's name, and its size, position and turn were placeholders. Checked against a real reading taken on Nyx I.
+- **Pyro and Yela:** updated to the turn measured in 5.0 (Pyro's had moved by about 85°, Yela's by about 3°), so marks there should line up again. Vuur, Fuego and Pyro V haven't been measured in 5.0; theirs are worked out from the rest of Pyro and may be off by up to about half a degree.
+- **Fuego** doesn't turn, and marks there were never drawn. Now they are.
+- **Nyx II and Nyx III** haven't been measured yet, so marks can be saved there but aren't drawn on the game.
+- The game's names are matched whatever their capitals.
+
+### Your own place lists: as many as you like
+- **Settings ▸ Data & Storage ▸ Game Data Database** now takes any number of files. Choose one and an empty row opens for the next, or pick several at once in Browse. ✕ takes one off the list.
+- Your files are now **added on top of** the list that ships with the app, instead of replacing it. A file can hold just the places you want to add or correct. If two files have the same place, the lower one wins.
+- If you loaded a list by hand to get Nyx I working, you can take it off now.
+
 ## v1.5.5
 
 ### New Route from Points
