@@ -54,6 +54,10 @@ public sealed record RouteMapSettings
 	public double UnderlayOpacity { get; init; } = 0.55;
 	/// <summary>Route Map: each point's name beside its icon (on by default).</summary>
 	public bool ShowNames { get; init; } = true;
+	/// <summary>Route Map: the line from point to point (on by default). The Nav Map and the game have their own.</summary>
+	public bool ShowLines { get; init; } = true;
+	/// <summary>Route Map: the whole moon or planet as a globe you turn, instead of the flat map.</summary>
+	public bool Globe { get; init; }
 	/// <summary>Where the route on the game comes from: <see cref="NavSources"/>.</summary>
 	public string NavSource { get; init; } = NavSources.MyRoutes;
 	/// <summary>The layer ticked NAV (its route): the route you navigate by when <see cref="NavSource"/> is the Route Map.</summary>

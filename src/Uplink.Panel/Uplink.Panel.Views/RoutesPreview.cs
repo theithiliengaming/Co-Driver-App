@@ -1076,7 +1076,10 @@ public static class RoutesPreview
 	}
 
 	/// <summary>CI: the Route Map with two demo routes as layers, editing on and a point selected.</summary>
-	public static void ShowRouteMap(Window? owner)
+	public static void ShowRouteMap(Window? owner) => ShowRouteMap(owner, false);
+
+	/// <param name="globe">The globe with the lines on and one point on the far side.</param>
+	public static void ShowRouteMap(Window? owner, bool globe)
 	{
 		string folder = Path.Combine(Path.GetTempPath(), "uplink-routemap-preview");
 		if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
@@ -1091,9 +1094,19 @@ public static class RoutesPreview
 			a.Points.Add(new RoutePoint { Id = a.NewPointId(), Name = "A" + (i + 1) + " " + icons[i], Icon = icons[i], Colour = i == 1 ? "#FF8A3D" : "#7FE3FF", X = 200.0 + t, Y = -105.0 - t * 0.6, Z = 190.0 - t * 0.9, MarkedUtc = DateTime.UtcNow, HeightGuessed = i == 3 });
 			b.Points.Add(new RoutePoint { Id = b.NewPointId(), Name = "B" + (i + 1), Icon = icons[i], X = 200.3 + t, Y = -105.2 - t * 0.5, Z = 189.8 - t * 0.95, MarkedUtc = DateTime.UtcNow });
 		}
+		if (globe)
+		{
+			// Spread over the moon: line A round it (the last points on the far side), line B near the pole.
+			for (int i = 0; i < icons.Length; i++)
+			{
+				Vec3 pa = GlobeProjection.Place(-10 + i * 7, -60 + i * 32, 295), pb = GlobeProjection.Place(55 + (i % 2) * 8, -40 + i * 15, 295);
+				(a.Points[i].X, a.Points[i].Y, a.Points[i].Z) = (pa.X, pa.Y, pa.Z);
+				(b.Points[i].X, b.Points[i].Y, b.Points[i].Z) = (pb.X, pb.Y, pb.Z);
+			}
+		}
 		store.Save(a, out string _);
 		store.Save(b, out string _);
-		RouteMapSettings.Set(new RouteMapSettings { Layers = new() { new RouteMapLayer { RouteId = a.Id }, new RouteMapLayer { RouteId = b.Id, Opacity = 0.7 } }, Selected = 0 });
+		RouteMapSettings.Set(new RouteMapSettings { Globe = globe, Layers = new() { new RouteMapLayer { RouteId = a.Id }, new RouteMapLayer { RouteId = b.Id, Opacity = 0.7 } }, Selected = 0 });
 		RouteMapView view = new RouteMapView(new RoutesViewModel(store, () => null, () => null, (string _) => { }));
 		Window window = new Window { Title = "Co-Driver · Route Map preview", Width = 1280, Height = 800, Content = view };
 		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => view.PreviewSelect(a.Points[3].Id), DispatcherPriority.Background);

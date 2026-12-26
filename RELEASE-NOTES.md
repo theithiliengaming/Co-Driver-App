@@ -16,6 +16,10 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Nyx II and Nyx III** haven't been measured yet, so marks can be saved there but aren't drawn on the game.
 - The game's names are matched whatever their capitals.
 
+### Route Map: globe and lines
+- **Globe** (Maps ▸ Route Map, in the View group): the whole moon or planet as a globe, to see how points relate to each other. Drag to turn it, wheel to zoom, Fit to turn your points to the front. Lines follow the ground, and points on the far side are faint. Editing works on the near side as on the flat map.
+- **Lines:** hides or shows the line from point to point, on both the flat map and the globe. It only changes this map, not the game or the Nav Map.
+
 ### Your own place lists: as many as you like
 - **Settings ▸ Data & Storage ▸ Game Data Database** now takes any number of files. Choose one and an empty row opens for the next, or pick several at once in Browse. ✕ takes one off the list.
 - Your files are now **added on top of** the list that ships with the app, instead of replacing it. A file can hold just the places you want to add or correct. If two files have the same place, the lower one wins.
