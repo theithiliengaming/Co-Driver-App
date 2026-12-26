@@ -657,7 +657,7 @@ jobs:
           # Uplink trusts the throwaway key only because this is a development build and the variable says so.
           $env:UPLINK_DEV_PLUGIN_KEYS = $pub
           $report = Join-Path $env:RUNNER_TEMP "plugins-report.txt"
-          $p = Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report, '--plugins-on', 'sample', 'dashes') -PassThru -Wait
+          $p = Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report, '--plugins-on', 'sample', 'dashes', 'co-driver', 'co-pilot') -PassThru -Wait
           Get-Content $report
           $lines = Get-Content $report
           $fail = @()
@@ -668,7 +668,7 @@ jobs:
           if (-not ($lines | Where-Object { $_ -eq 'panel|tele-dash|dashes' })) { $fail += "Dashes (built in) didn't add its panel through the kit" }
           # Without the variable, the throwaway key is just a stranger's key.
           Remove-Item Env:UPLINK_DEV_PLUGIN_KEYS
-          Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report) -Wait
+          Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report, '--plugins-on', 'co-driver', 'co-pilot') -Wait
           if (-not (Get-Content $report | Where-Object { $_ -like "plugin|sample|*|refused|*isn't signed by Interstellar eSports*" })) { $fail += "the throwaway key was trusted without UPLINK_DEV_PLUGIN_KEYS" }
           # v2.0 step 3b: the plugin files shipped with Uplink load with only Interstellar's key, and bring their tools.
           $real = Get-Content $report
