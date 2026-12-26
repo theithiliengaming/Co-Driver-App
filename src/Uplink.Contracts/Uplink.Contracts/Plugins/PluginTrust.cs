@@ -13,10 +13,13 @@ public static class PluginTrust
 {
 	/// <summary>
 	/// Interstellar eSports' plugin signing keys (base64 SubjectPublicKeyInfo, as `Uplink.PluginSign keygen` prints them).
-	/// Empty until the owner makes the key; until then no plugin file loads (the plugins built into Uplink still work).
 	/// Add a new key here before retiring an old one, so plugins signed with either keep loading.
 	/// </summary>
-	public static readonly IReadOnlyList<string> Interstellar = Array.Empty<string>();
+	public static readonly IReadOnlyList<string> Interstellar = new[]
+	{
+		// Interstellar eSports plugin signing key 1 (P-256, key id 748cb167e733ed8d), made by the owner on 25 Dec 2026.
+		"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEgX/o0pcigtgRiWiRPvChPVC+q0t7uUZ9DqCrZ1dHaRQXgyD2DDPAF8Ye0b1ngv7Llt6mJCGuzpLdq8HC/cKGzA=="
+	};
 
 	/// <summary>
 	/// A development build only (never a release): extra keys from the UPLINK_DEV_PLUGIN_KEYS environment variable
