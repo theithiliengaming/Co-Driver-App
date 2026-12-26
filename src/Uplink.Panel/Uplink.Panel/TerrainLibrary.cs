@@ -148,6 +148,13 @@ public static class TerrainLibrary
 		return Models[item.Id] = m;
 	}
 
+	/// <summary>All of an item (not thinned), in metres from its place, ready to save as another kind of file.</summary>
+	public static ShapeModel? Whole(TerrainLibraryItem item, out string? problem)
+	{
+		try { return ShapeReader.Read(item.File, File.ReadAllBytes(PathOf(item)), out problem)?.Placed(item.UnitM, item.YUp, item.Body, item.Frame); }
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problem = ex.Message; return null; }
+	}
+
 	public static string? Update(TerrainLibraryItem item)
 	{
 		_ = All;

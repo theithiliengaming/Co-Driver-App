@@ -9,12 +9,12 @@ using Uplink.Contracts;
 namespace Uplink.Navigation.Terrain;
 
 /// <summary>
-/// Reads 3D files into a <see cref="ShapeModel"/>: Rhino .3dm, .obj, .stl, .dxf, and point lists (.xyz, .pts, .csv, .txt).
+/// Reads 3D files into a <see cref="ShapeModel"/>: Rhino, meshes, CAD lines and faces, and points (see <see cref="Extensions"/>).
 /// Everything Co-Driver exports can be read back.
 /// </summary>
 public static class ShapeReader
 {
-	public static readonly string[] Extensions = { ".3dm", ".obj", ".stl", ".dxf", ".xyz", ".pts", ".csv", ".txt" };
+	public static readonly string[] Extensions = { ".3dm", ".obj", ".stl", ".ply", ".glb", ".gltf", ".3mf", ".off", ".dxf", ".xyz", ".pts", ".asc", ".csv", ".txt", ".las" };
 
 	/// <summary>Bigger files are refused rather than freezing the app.</summary>
 	public const long MaxBytes = 300L * 1024 * 1024;
@@ -33,14 +33,20 @@ public static class ShapeReader
 				".obj" => Obj(Encoding.UTF8.GetString(data)),
 				".stl" => Stl(data),
 				".dxf" => Dxf(Encoding.UTF8.GetString(data)),
-				".xyz" or ".pts" or ".csv" or ".txt" => Points(Encoding.UTF8.GetString(data)),
+				".ply" => ShapeReaderMore.Ply(data),
+				".glb" or ".gltf" => ShapeReaderMore.Gltf(data),
+				".3mf" => ShapeReaderMore.ThreeMf(data),
+				".off" => ShapeReaderMore.Off(Encoding.UTF8.GetString(data)),
+				".las" => ShapeReaderMore.Las(data),
+				".xyz" or ".pts" or ".asc" or ".csv" or ".txt" => Points(Encoding.UTF8.GetString(data)),
+				".step" or ".stp" or ".iges" or ".igs" or ".dwg" or ".fbx" or ".skp" or ".max" or ".blend" => throw new InvalidDataException("that kind can't be read here - open it in Rhino (or the program it came from) and save it as .3dm, .obj or .dxf"),
 				_ => throw new InvalidDataException("that kind of file can't be read here")
 			};
 			m.Clean();
 			if (!m.IsEmpty) return m;
 			problem = m.Notes.Count > 0 ? string.Join(" ", m.Notes) : "there is nothing in it that can be shown";
 		}
-		catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or FormatException or IndexOutOfRangeException or ArgumentException or OverflowException)
+		catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or FormatException or IndexOutOfRangeException or ArgumentException or OverflowException or System.Xml.XmlException or InvalidOperationException or KeyNotFoundException or System.Text.Json.JsonException)
 		{
 			problem = ex is InvalidDataException ? ex.Message : "the file is damaged or not the kind its name says";
 		}
@@ -115,16 +121,28 @@ public static class ShapeReader
 		return m;
 	}
 
+	/// <summary>The columns a heading names (x, y, z or east, north, up / height), wherever they are; null when it isn't one.</summary>
+	private static int[]? Named(string[] heading)
+	{
+		int Find(params string[] names) => Array.FindIndex(heading, h => names.Contains(h.Trim().TrimEnd(')').Split('(')[0].Trim().ToLowerInvariant()));
+		int x = Find("x", "east", "easting", "e"), y = Find("y", "north", "northing", "n"), z = Find("z", "up", "height", "elevation", "u");
+		return x >= 0 && y >= 0 && z >= 0 ? new[] { x, y, z } : null;
+	}
+
 	private static ShapeModel Points(string text)
 	{
 		var m = new ShapeModel();
+		int[] at = { 0, 1, 2 };
 		m.ReadHeader(text);
 		using var reader = new StringReader(text);
 		while (reader.ReadLine() is { } line)
 		{
 			if (line.Length == 0 || line[0] == '#') continue;
-			string[] p = line.Split(new[] { ' ', '\t', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
-			if (p.Length >= 3 && Num(p[0], out double x) && Num(p[1], out double y) && Num(p[2], out double z)) m.Points.Add(new Vec3(x, y, z));
+			// A spreadsheet's columns keep their place even when one is empty.
+			bool sheet = line.Contains(',') || line.Contains(';') || line.Contains('\t');
+			string[] p = sheet ? line.Split(line.Contains(';') ? ';' : line.Contains('\t') ? '\t' : ',').Select(s => s.Trim().Trim('"')).ToArray() : line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+			if (m.Points.Count == 0 && Named(p) is { } named) { at = named; continue; }
+			if (p.Length > at.Max() && Num(p[at[0]], out double x) && Num(p[at[1]], out double y) && Num(p[at[2]], out double z)) m.Points.Add(new Vec3(x, y, z));
 		}
 		return m;
 	}

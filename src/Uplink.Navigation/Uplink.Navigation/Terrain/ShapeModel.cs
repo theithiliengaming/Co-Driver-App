@@ -51,6 +51,18 @@ public sealed class ShapeModel
 	}
 
 	/// <summary>Everything with a coordinate that isn't a number (or is absurdly far) taken out, so drawing can't trip on it.</summary>
+	/// <summary>This file as it sits on its body: metres east, north and up from its place, with the place noted.</summary>
+	public ShapeModel Placed(double unitM, bool yUp, string body, GroundFrame frame)
+	{
+		Vec3 To(Vec3 p) => Vec.Scale(yUp ? new Vec3(p.X, -p.Z, p.Y) : p, unitM);
+		var made = new ShapeModel { UnitM = 1, Body = body, Frame = frame };
+		made.Vertices.AddRange(Vertices.Select(To));
+		made.Faces.AddRange(Faces);
+		made.Points.AddRange(Points.Select(To));
+		made.Lines.AddRange(Lines.Select(l => (To(l.A), To(l.B))));
+		return made;
+	}
+
 	internal ShapeModel Clean()
 	{
 		static bool Ok(Vec3 v) => double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z) && Math.Abs(v.X) < 1e12 && Math.Abs(v.Y) < 1e12 && Math.Abs(v.Z) < 1e12;
@@ -111,7 +123,7 @@ public sealed class ShapeModel
 
 	private static readonly Regex OriginLine = new(@"Origin \(body-local km\):\s*(\S+)\s+(\S+)\s+(\S+)");
 	private static readonly Regex AxesLine = new(@"East:\s*(\S+)\s+(\S+)\s+(\S+)\s+North:\s*(\S+)\s+(\S+)\s+(\S+)\s+Up:\s*(\S+)\s+(\S+)\s+(\S+)");
-	private static readonly Regex BodyLine = new(@"^[#\s]*Body:\s*(\S.*?)\s*$", RegexOptions.Multiline);
+	private static readonly Regex BodyLine = new(@"^(?:[#\s]|comment)*Body:\s*(\S.*?)\s*$", RegexOptions.Multiline);
 
 	/// <summary>Reads the header <see cref="TerrainExport.Header"/> wrote, if the file starts with one.</summary>
 	internal void ReadHeader(string text)

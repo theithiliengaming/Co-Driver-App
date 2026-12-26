@@ -474,6 +474,16 @@ public sealed class TerrainCard : Border
 		catch (Exception ex) { Say("Could not export: " + ex.Message, bad: true); }
 	}
 
+	/// <summary>The body's ground as any kind of 3D file (v1.5.6).</summary>
+	internal async System.Threading.Tasks.Task ExportAnyAsync()
+	{
+		if (_body.SelectedItem as string is not string body || TopLevel.GetTopLevel(this) is not { } top) return;
+		ShapeModel? ground = _shell.Ground.Model(body, _drivenOnly.IsChecked == true);
+		if (ground == null) { Say("Nothing to export - no ground mapped on " + body + (_drivenOnly.IsChecked == true ? " from driving" : "") + " yet.", bad: true); return; }
+		var (said, bad) = await TerrainLibraryCard.SaveAsAsync(top, body + "-ground", () => (ground, null));
+		if (said.Length > 0) Say(said, bad);
+	}
+
 	private void FillBodies()
 	{
 		string? keep = _body.SelectedItem as string ?? _shell.Nav.HereContainer;

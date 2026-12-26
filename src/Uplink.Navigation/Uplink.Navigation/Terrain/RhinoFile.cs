@@ -74,6 +74,7 @@ internal static class RhinoFile
 		{
 			var (type, body, _) = file.Chunk();
 			if (body == null) continue;
+			if (type == 1) { double? unit = m.UnitM; m.ReadHeader(Encoding.UTF8.GetString(body.Data, body.At, body.End - body.At)); m.UnitM = unit; }
 			if (type == Settings) Units(body, m);
 			if (type != ObjectTable) continue;
 			while (body.More)

@@ -18,7 +18,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ### Maps ▸ 3D (Terrain): a library of 3D files
 - **Library** (on the right) keeps your 3D files together: show or hide each, **View** to turn to it, rename or remove it. They stay on your PC, in the terrain folder.
-- **Import 3D Files** reads Rhino (**.3dm**, Rhino 4 and later), **.obj**, **.stl**, **.dxf** and points (**.xyz**, .pts, .csv, .txt), several at once. From Rhino files: meshes, points, lines and curves; surfaces and solids show if Rhino saved their mesh (view them shaded before saving, and don't use Save Small).
+- **Import 3D Files** reads, several at once: Rhino (**.3dm**, Rhino 4 and later), meshes (**.obj**, **.stl**, **.ply**, **.glb**/.gltf, **.3mf**, .off), CAD (**.dxf**) and points (**.xyz**, **.csv**, **.las**, .pts, .asc, .txt). For STEP, IGES, DWG, FBX and SketchUp files, open them in Rhino and save as one of these.
+- **Export…** on any library file, and **Any Format** in the ribbon for your ground map, save as Rhino (.3dm, Rhino 7 and later), OBJ, DXF, STL, PLY, GLB, XYZ or CSV. So the library also turns one kind of file into another.
+- From Rhino files: meshes, points, lines and curves; surfaces and solids show if Rhino saved their mesh (view them shaded before saving, and don't use Save Small).
 - **What you export is kept too:** the mesh, points and topo lines each get a copy in the Library, hidden at first, and go back exactly where they came from.
 - A file that doesn't say where it goes is put at the ground map's export point, so an export you changed in Rhino lines up again. **Place Here** puts it where you stand, and each file has its own unit and a **Y Up** switch (for terrain that stands on its side).
 

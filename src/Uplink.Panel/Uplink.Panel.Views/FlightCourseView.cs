@@ -213,11 +213,12 @@ public sealed class FlightCourseView : UserControl
 				codes,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
-				CommandRibbon.Cmd("⤓", "Import 3D Files", "Add Rhino (.3dm), .obj, .stl, .dxf or point files to the library and show them here", () => _ = _library!.ImportAsync()),
+				CommandRibbon.Cmd("⤓", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library!.ImportAsync()),
 				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
 				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()),
 				CommandRibbon.Cmd("⤒", "Export Ground", "Save this map's driven cells as a file to share (flown cells stay on this PC)", () => _ = _terrain.ExportGroundAsync()))
 			.Group("Export for CAD",
+				CommandRibbon.Cmd("⤒", "Any Format", "The ground - mesh, topo lines and points - as Rhino (.3dm), OBJ, DXF, STL, PLY, GLB, XYZ or CSV", () => _ = _terrain.ExportAnyAsync()),
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
 				CommandRibbon.Cmd("〰", "Topo .dxf", "The contour lines at their heights, for Rhino and CAD", () => _ = _terrain.ExportFileAsync("dxf")));

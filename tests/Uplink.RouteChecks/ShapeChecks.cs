@@ -42,6 +42,39 @@ internal static class ShapeChecks
 		Check(Shape("a.csv", "x,y,z\n1,2,3\n4;5;6\n", out _) is { Points.Count: 2 }, "points: with a heading, commas or semicolons");
 		Check(Shape("a.obj", "hello", out string? nothing) == null && nothing != null && Shape("a.3dm", "hello", out string? notRhino) == null && notRhino == "that isn't a Rhino file", "a file with nothing to show says so");
 
+		// Every kind that can be written reads back the same, with its place when the kind can hold it.
+		var whole = ShapeReader.Read("rhino8.3dm", File.ReadAllBytes(Path.Combine(files, "rhino8.3dm")), out _)!.Placed(0.3048, false, "nyx1", GroundFrame.At(new Vec3(996.7593, 61.9027, -72.788)));
+		foreach (var kind in ShapeWriter.Kinds)
+		{
+			byte[]? made = ShapeWriter.Write(kind.Ext, whole, out string? why, out string? left);
+			var again = made == null ? null : ShapeReader.Read("x" + kind.Ext, made, out why);
+			Check(again != null && (!kind.Faces || again.Faces.Count == whole.Faces.Count) && (!kind.Lines || again.Lines.Count == whole.Lines.Count) && (kind.Faces ? !kind.Points || kind.Ext == ".ply" || again.Points.Count == 8 : again.Points.Count > 8), $"{kind.Ext}: written and read back whole ({why})");
+			Check((kind.Ext == ".stl" ? again?.Body == null : again?.Body == "nyx1" && again.Frame is { } fr && Vec.Distance(fr.OriginKm, whole.Frame!.Value.OriginKm) < 1e-6) && (again!.UnitM ?? 1) == 1 && (left != null) == (kind.Faces && !(kind.Lines && kind.Points)), $"{kind.Ext}: keeps its place, in metres, and says what it left out");
+			Vec3 far = again!.Points.Concat(again.Vertices).OrderByDescending(p => p.X).First(), want = (kind.Faces && !kind.Points ? whole.Vertices : whole.Points.Concat(whole.Vertices)).OrderByDescending(p => p.X).First();
+			Check(Math.Abs(far.X - want.X) < 0.001 && Math.Abs(far.Z - want.Z) < 0.01, $"{kind.Ext}: the right way up");
+			var rnd = new Random(9);
+			bool calm = true;
+			for (int i = 0; i < 150; i++)
+			{
+				byte[] bad = (byte[])made!.Clone();
+				for (int k = 0; k < 5; k++) bad[rnd.Next(bad.Length)] = (byte)rnd.Next(256);
+				if (i % 3 == 0) bad = bad[..rnd.Next(1, bad.Length)];
+				try { ShapeReader.Read("x" + kind.Ext, bad, out _); } catch (Exception ex) { calm = false; Console.WriteLine("  damaged file: " + ex.GetType().Name + " " + ex.StackTrace?.Split('\n')[0]); break; }
+			}
+			Check(calm, $"{kind.Ext}: damaged copies never crash it");
+		}
+		Check(ShapeWriter.Write(".stl", Shape("p.xyz", "1 2 3", out _)!, out string? noMesh, out _) == null && noMesh != null, "points alone can't be a 3D print mesh, and it says so");
+		Check(Shape("s.csv", "name,z,\"x\",note,y\na,3,1,,2\nb,,1,,2\n", out _) is { Points.Count: 1 } named && named.Points[0] == new Vec3(1, 2, 3), "csv: columns are found by name, in any order, and rows with a gap are skipped");
+		Check(Shape("a.off", "OFF\n# c\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n", out _) is { Faces.Count: 2 }, "off: a mesh");
+		Check(Shape("a.step", "ISO-10303-21;", out string? step) == null && step!.Contains("Rhino"), "STEP and the like: says to save it from Rhino");
+		using (var zipped = new MemoryStream())
+		{
+			using (var zip = new System.IO.Compression.ZipArchive(zipped, System.IO.Compression.ZipArchiveMode.Create, true))
+			using (var w = new StreamWriter(zip.CreateEntry("3D/3dmodel.model").Open()))
+				w.Write("<model unit=\"millimeter\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\"><resources><object id=\"1\"><mesh><vertices><vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"1\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"1\" z=\"0\"/></vertices><triangles><triangle v1=\"0\" v2=\"1\" v3=\"2\"/></triangles></mesh></object><object id=\"2\"><components><component objectid=\"1\"/><component objectid=\"1\" transform=\"1 0 0 0 1 0 0 0 1 10 0 0\"/></components></object></resources><build><item objectid=\"2\" transform=\"1 0 0 0 1 0 0 0 1 0 0 5\"/></build></model>");
+			Check(ShapeReader.Read("a.3mf", zipped.ToArray(), out _) is { Faces.Count: 2, UnitM: 0.001 } mf && mf.Vertices[4] == new Vec3(11, 0, 5), "3mf: parts placed where the file puts them, in millimetres");
+		}
+
 		// What Co-Driver exports comes back to the same place on the body.
 		string home = Directory.CreateTempSubdirectory("library").FullName;
 		var before = StorageFolders.Current;

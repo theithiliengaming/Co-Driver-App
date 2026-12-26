@@ -46,7 +46,7 @@ public sealed class TerrainLibraryCard : Border
 		Padding = new Thickness(16, 12);
 		Button import = new Button { Content = "Import 3D Files…" };
 		import.Classes.Add("accent");
-		ToolTip.SetTip(import, "Rhino (.3dm), .obj, .stl, .dxf, or points (.xyz, .pts, .csv, .txt). Pick several at once.");
+		ToolTip.SetTip(import, "Rhino (.3dm), meshes (.obj, .stl, .ply, .glb, .3mf, .off), CAD (.dxf) or points (.xyz, .csv, .las and others). Pick several at once.");
 		import.Click += async (object? _, RoutedEventArgs _) => await ImportAsync();
 		Button folder = new Button { Content = "Open Folder" };
 		folder.Click += (object? _, RoutedEventArgs _) =>
@@ -111,6 +111,37 @@ public sealed class TerrainLibraryCard : Border
 		if (added.Count > 0) View(added[0]);
 	}
 
+	/// <summary>Saves a model as any kind the player picks. Returns what to say.</summary>
+	internal static async Task<(string Said, bool Bad)> SaveAsAsync(TopLevel top, string name, Func<(ShapeModel? Model, string? Problem)> read)
+	{
+		IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+		{
+			Title = "Export as",
+			SuggestedFileName = name + ".3dm",
+			DefaultExtension = ".3dm",
+			FileTypeChoices = ShapeWriter.Kinds.Select(k => new FilePickerFileType($"{k.Name} ({k.Ext})") { Patterns = new[] { "*" + k.Ext } }).ToArray()
+		});
+		if (file == null) return ("", false);
+		string ext = Path.GetExtension(file.Name);
+		if (ShapeWriter.Kinds.All(k => !string.Equals(k.Ext, ext, StringComparison.OrdinalIgnoreCase))) return ("End the name with one of: " + string.Join(", ", ShapeWriter.Kinds.Select(k => k.Ext)) + ".", true);
+		try
+		{
+			var (data, problem, note) = await Task.Run(() =>
+			{
+				var (model, unread) = read();
+				if (model == null) return ((byte[]?)null, unread, (string?)null);
+				byte[]? made = ShapeWriter.Write(ext, model, out string? why, out string? left);
+				return (made, why, left);
+			});
+			if (data == null) return ("Couldn't export: " + problem, true);
+			await using Stream stream = await file.OpenWriteAsync();
+			stream.SetLength(0L);
+			await stream.WriteAsync(data);
+			return ($"Saved {file.Name}." + (note != null ? " " + note : ""), false);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or OutOfMemoryException) { return ("Couldn't export: " + ex.Message, true); }
+	}
+
 	/// <summary>Where a file that doesn't say goes: the body's export point when its ground is mapped, else where you are.</summary>
 	private Vec3? OriginOn(string? body)
 	{
@@ -170,6 +201,13 @@ public sealed class TerrainLibraryCard : Border
 			Set(moved);
 			View(moved);
 		});
+		Button export = Small("Export…", "Save it as another kind of file: Rhino, OBJ, DXF, STL, PLY, GLB, or points (XYZ, CSV)", async () =>
+		{
+			if (TopLevel.GetTopLevel(this) is not { } top) return;
+			var (said, bad) = await SaveAsAsync(top, item.Name, () => (TerrainLibrary.Whole(item, out string? why), why));
+			if (said.Length > 0) Say(said, bad);
+		});
+		export.IsEnabled = !gone;
 		bool sure = _sure == item.Id;
 		Button remove = Small(sure ? "Really remove?" : "Remove", "Deletes the library's copy. The file you imported isn't touched.", () =>
 		{
@@ -182,7 +220,7 @@ public sealed class TerrainLibraryCard : Border
 		{
 			head,
 			Note(gone ? "The file is missing from the library's folder." : $"{Path.GetExtension(item.File).TrimStart('.').ToUpperInvariant()} · {_shell.BodyNameOf(item.Body)} · {item.Holds}"),
-			new WrapPanel { Children = { Gap(view), Gap(here), Gap(remove) } },
+			new WrapPanel { Children = { Gap(view), Gap(here), Gap(export), Gap(remove) } },
 			new WrapPanel { Children = { Gap(unit), Gap(yUp) } }
 		} };
 		if (item.Notes.Length > 0) body.Children.Add(Note(item.Notes));
