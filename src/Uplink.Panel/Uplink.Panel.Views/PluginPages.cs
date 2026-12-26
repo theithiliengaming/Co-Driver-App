@@ -287,10 +287,13 @@ public static class PluginsPage
 			BorderBrush = toggle.IsChecked == true ? OnEdge : OffEdge,
 			Child = new StackPanel { Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { logoBox, name } }, bottom } }
 		};
+		if (card.Child is StackPanel tools && PluginRuntime.Missing(plugin.Id) is { } missing)
+			// Co-Driver, Co-Pilot or Surveyor switched on, but its plugin file isn't here or didn't load: say why.
+			tools.Children.Add(new TextBlock { Text = "⚠ " + missing + ".", FontSize = 11, Foreground = UiTheme.Brush(0xFFFF6B5Bu), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
 		if (file != null && card.Child is StackPanel inside)
 		{
 			// A plugin file: its version and signer, and Remove for one the racer added.
-			inside.Children.Add(new TextBlock { Text = file.Version + " · Signed by " + file.Signer, FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+			inside.Children.Add(new TextBlock { Text = file.Version + (file.Signer != null ? " · Signed by " + file.Signer : ""), FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
 			if (file.Added)
 			{
 				TextBlock said = new TextBlock { FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };

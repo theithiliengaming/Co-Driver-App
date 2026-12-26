@@ -38,6 +38,8 @@ public static class PluginRuntime
 		internal IUplinkPlugin? Instance { get; init; }
 		internal bool Started { get; set; }
 		internal Func<Control>? Settings { get; set; }
+		/// <summary>Uplink's making tool sets this plugin brings (kit 2).</summary>
+		internal HashSet<string> Offers { get; } = new(StringComparer.Ordinal);
 	}
 
 	private static readonly List<Entry> _entries = new();
@@ -66,11 +68,42 @@ public static class PluginRuntime
 
 	public static PluginPanel? Panel(string id) => _panels.TryGetValue(id, out var p) ? p.Panel : null;
 	public static string? PluginOfPanel(string id) => _panels.TryGetValue(id, out var p) ? p.Plugin : null;
+	/// <summary>Uplink's making tool sets (kit 2) and the one plugin each comes from.</summary>
+	public static readonly IReadOnlyDictionary<string, string> ToolSets = new Dictionary<string, string>(StringComparer.Ordinal)
+	{
+		["routes"] = Plugins.CoDriver,
+		["flight-courses"] = Plugins.CoPilot,
+		["terrain"] = Plugins.Surveyor
+	};
+
+	/// <summary>
+	/// Whether a plugin's making tools are here: its plugin file is loaded and running and offers them. A development build
+	/// with no plugin file for it at all (run from the code) keeps the tools, so working on Uplink doesn't need signed files.
+	/// </summary>
+	public static bool Brings(string pluginId)
+	{
+		string? set = ToolSets.FirstOrDefault(kv => kv.Value == pluginId).Key;
+		if (set == null) return true;
+		Entry? file = _entries.FirstOrDefault(e => e.Info.Id == pluginId && e.Folder != null);
+		if (file == null) return !_loaded || AppUpdate.Current.Version == "dev";
+		return file.Started && file.Offers.Contains(set);
+	}
+
+	/// <summary>Why a plugin's tools aren't here, for its card: not installed, refused, or not running; null when they are.</summary>
+	public static string? Missing(string pluginId)
+	{
+		if (!ToolSets.Values.Contains(pluginId) || !Plugins.On(pluginId) || Brings(pluginId)) return null;
+		Entry? file = _entries.FirstOrDefault(e => e.Info.Id == pluginId && e.Folder != null);
+		return file == null ? "Its plugin file isn't installed (it comes with Uplink - reinstall or update Uplink)"
+			: file.Problem != null ? "Its plugin file wasn't loaded: " + file.Problem
+			: "Its plugin file didn't start (see Settings ▸ Support ▸ log)";
+	}
+
 	/// <summary>What the kit loaded, one line each: plugin|id|version|state|signer|problem, then panel|id|plugin (--plugins-report).</summary>
 	public static IEnumerable<string> Report()
 	{
 		foreach (Entry e in _entries)
-			yield return $"plugin|{e.Info.Id}|{e.Version}|{(e.Problem != null ? "refused" : e.Started ? "started" : "loaded")}|{e.Signer}|{e.Problem}";
+			yield return $"plugin|{e.Info.Id}|{e.Version}|{(e.Problem != null ? "refused" : e.Started ? "started" : "loaded")}|{e.Signer}|{e.Problem}|{string.Join(",", e.Offers.OrderBy(o => o))}";
 		foreach (var (id, p) in _panels) yield return $"panel|{id}|{p.Plugin}";
 	}
 
@@ -162,6 +195,7 @@ public static class PluginRuntime
 				try { e.Instance!.Stop(); }
 				catch (Exception ex) { LogTo($"{e.Info.Id}: didn't stop cleanly - {ex.Message}"); }
 				e.Started = false;
+				e.Offers.Clear();
 			}
 		}
 		Changed?.Invoke();
@@ -305,6 +339,14 @@ public static class PluginRuntime
 		}
 
 		public void AddSettings(Func<Control> settings) { _entry.Settings = settings; Changed?.Invoke(); }
+
+		public void Offer(string toolSet)
+		{
+			// Each tool set has one plugin: a plugin file can't bring another's tools.
+			if (!ToolSets.TryGetValue(toolSet, out string? owner) || owner != _entry.Info.Id) { LogTo($"{_entry.Info.Id}: can't offer '{toolSet}'"); return; }
+			_entry.Offers.Add(toolSet);
+			Changed?.Invoke();
+		}
 		public void Say(string message) => SayTo(_entry.Info.Name + ": " + message);
 		public void Log(string message) => LogTo(_entry.Info.Id + ": " + message);
 	}

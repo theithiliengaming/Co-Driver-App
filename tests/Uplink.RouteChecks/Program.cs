@@ -1551,6 +1551,9 @@ Console.WriteLine("== updating Co-Driver from the server");
 	Check(offered.IsNewerThan(new Uplink.Panel.AppVersionInfo()), "a development build (no version.json) is offered any release");
 	Check(offered.Label == "v0.5.2 (build 214)" && new Uplink.Panel.AppVersionInfo().Label == "development build", "versions read nicely");
 	var script = Uplink.Panel.AppUpdate.Script(4242, @"D:\Star Citizen\Co-Driver\.update\new\Co-Driver", @"D:\Star Citizen\Co-Driver", @"D:\Star Citizen\Co-Driver\Co-Driver.exe", @"D:\Star Citizen\Co-Driver\.update");
+	Check(script.Contains(@"if exist ""D:\Star Citizen\Co-Driver\.update\new\Co-Driver\plugins"" if exist ""D:\Star Citizen\Co-Driver\plugins"" rmdir /S /Q ""D:\Star Citizen\Co-Driver\plugins""")
+		&& script.IndexOf("rmdir /S /Q", StringComparison.Ordinal) < script.IndexOf("robocopy", StringComparison.Ordinal),
+		"v2.0: an update replaces the shipped plugins folder whole (only when the download has one), before copying");
 	Check(script.Contains("PID eq 4242") && script.Contains(@"robocopy ""D:\Star Citizen\Co-Driver\.update\new\Co-Driver"" ""D:\Star Citizen\Co-Driver"" /E"), "the script waits for Co-Driver to close, then copies the new files in (paths with spaces quoted)");
 	Check(new[] { "panel-settings.json", "nav-points.json", "party-local.json", "start-mode.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"/XD ""D:\Star Citizen\Co-Driver\routes"" ""D:\Star Citizen\Co-Driver\runs"""),
 		"the racer's own settings, places, routes and runs are never overwritten");
