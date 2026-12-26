@@ -81,6 +81,11 @@ public sealed class PluginPanel
 	public double MaxScale { get; init; } = 2.5;
 	/// <summary>Where it goes on the game the first time it's shown: TopLeft, TopCentre, TopRight, MiddleLeft, MiddleRight, BottomLeft, BottomCentre or BottomRight.</summary>
 	public string Anchor { get; init; } = "TopRight";
+	/// <summary>
+	/// What it's for, so it shows at the right time when panels switch by vehicle: Any (always), Ground (in ground
+	/// vehicles), Flight (in ships) or Vehicle (in any vehicle, not on foot). The racer can change it.
+	/// </summary>
+	public string Use { get; init; } = "Any";
 	/// <summary>Makes the panel's view. Called for each place it's shown, on the UI thread.</summary>
 	public required Func<Control> View { get; init; }
 	/// <summary>Its small picture on its card in Panels / HUD (the view itself when not given).</summary>
