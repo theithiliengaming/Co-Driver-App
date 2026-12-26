@@ -130,6 +130,9 @@ public sealed class TerrainCard : Border
 	/// <summary>Raised when a capture starts (true) or stops (false), so the ribbon's Record button can follow.</summary>
 	internal event Action<bool>? RecordingChanged;
 
+	/// <summary>Another body picked under Ground Map, by hand.</summary>
+	internal event Action? BodyPicked;
+
 	internal bool IsRecording => _recorder != null;
 	internal void RecordOrStop() { if (_recorder == null) Start(); else Stop(save: true); }
 	internal void DiscardCapture() { if (_recorder != null) Stop(save: false); }
@@ -358,7 +361,8 @@ public sealed class TerrainCard : Border
 		foot.IsCheckedChanged += (object? _, RoutedEventArgs _) => GroundMapSettings.Set(GroundMapSettings.Current with { OnFootToo = foot.IsChecked == true });
 		CheckBox show = new CheckBox { Content = "Show in the 3D view", IsChecked = g.ShowIn3D };
 		show.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = show.IsChecked == true }); _redraw(); };
-		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { ShowMap(); _redraw(); };
+		// Only a pick by hand moves the 3D view off a library file (the list refills itself, too).
+		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (_body.IsDropDownOpen) BodyPicked?.Invoke(); ShowMap(); _redraw(); };
 		// The ribbon has the same switches (v1.5): both follow the setting.
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
@@ -460,10 +464,24 @@ public sealed class TerrainCard : Border
 			if (file == null) return;
 			await using System.IO.Stream stream = await file.OpenWriteAsync();
 			stream.SetLength(0L);
-			await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(text));
-			Say($"Saved {file.Name}.");
+			byte[] data = System.Text.Encoding.UTF8.GetBytes(text);
+			await stream.WriteAsync(data);
+			// A copy in the library, so what you make can be looked at again. Hidden at first: the ground it came from is already shown.
+			var (kept, _) = Uplink.Navigation.Terrain.ShapeReader.CanRead(file.Name) ? TerrainLibrary.Add(file.Name, data, body, null) : (null, null);
+			if (kept != null) TerrainLibrary.Update(kept with { Shown = false });
+			Say($"Saved {file.Name}." + (kept != null ? " A copy is in the Library." : ""));
 		}
 		catch (Exception ex) { Say("Could not export: " + ex.Message, bad: true); }
+	}
+
+	/// <summary>The body's ground as any kind of 3D file (v1.5.6).</summary>
+	internal async System.Threading.Tasks.Task ExportAnyAsync()
+	{
+		if (_body.SelectedItem as string is not string body || TopLevel.GetTopLevel(this) is not { } top) return;
+		ShapeModel? ground = _shell.Ground.Model(body, _drivenOnly.IsChecked == true);
+		if (ground == null) { Say("Nothing to export - no ground mapped on " + body + (_drivenOnly.IsChecked == true ? " from driving" : "") + " yet.", bad: true); return; }
+		var (said, bad) = await TerrainLibraryCard.SaveAsAsync(top, body + "-ground", () => (ground, null));
+		if (said.Length > 0) Say(said, bad);
 	}
 
 	private void FillBodies()

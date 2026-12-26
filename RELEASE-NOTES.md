@@ -16,6 +16,14 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Nyx II and Nyx III** haven't been measured yet, so marks can be saved there but aren't drawn on the game.
 - The game's names are matched whatever their capitals.
 
+### Maps ▸ 3D (Terrain): a library of 3D files
+- **Library** (on the right) keeps your 3D files together: show or hide each, **View** to turn to it, rename or remove it. They stay on your PC, in the terrain folder.
+- **Import 3D Files** reads, several at once: Rhino (**.3dm**, Rhino 4 and later), meshes (**.obj**, **.stl**, **.ply**, **.glb**/.gltf, **.3mf**, .off), CAD (**.dxf**) and points (**.xyz**, **.csv**, **.las**, .pts, .asc, .txt). For STEP, IGES, DWG, FBX and SketchUp files, open them in Rhino and save as one of these.
+- **Export…** on any library file, and **Any Format** in the ribbon for your ground map, save as Rhino (.3dm, Rhino 7 and later), OBJ, DXF, STL, PLY, GLB, XYZ or CSV. So the library also turns one kind of file into another.
+- From Rhino files: meshes, points, lines and curves; surfaces and solids show if Rhino saved their mesh (view them shaded before saving, and don't use Save Small).
+- **What you export is kept too:** the mesh, points and topo lines each get a copy in the Library, hidden at first, and go back exactly where they came from.
+- A file that doesn't say where it goes is put at the ground map's export point, so an export you changed in Rhino lines up again. **Place Here** puts it where you stand, and each file has its own unit and a **Y Up** switch (for terrain that stands on its side).
+
 ### Route Map: globe and lines
 - **Globe** (Maps ▸ Route Map, in the View group): the whole moon or planet as a globe, to see how points relate to each other. Drag to turn it, wheel to zoom, Fit to turn your points to the front. Lines follow the ground, and points on the far side are faint. Editing works on the near side as on the flat map.
 - **Lines:** hides or shows the line from point to point, on both the flat map and the globe. It only changes this map, not the game or the Nav Map.

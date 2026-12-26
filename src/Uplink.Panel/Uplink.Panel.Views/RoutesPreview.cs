@@ -1075,6 +1075,31 @@ public static class RoutesPreview
 		hud.Show();
 	}
 
+	/// <summary>CI: a mesh, contour lines and points in the terrain library.</summary>
+	public static void SeedLibrary()
+	{
+		foreach (TerrainLibraryItem i in TerrainLibrary.All.ToList()) TerrainLibrary.Remove(i);
+		var c = System.Globalization.CultureInfo.InvariantCulture;
+		static double Hill(double x, double y) => 160 * Math.Exp(-(x * x + y * y) / 90000) + 25 * Math.Sin(x / 90) * Math.Cos(y / 70);
+		var obj = new System.Text.StringBuilder();
+		var dxf = new System.Text.StringBuilder("0\nSECTION\n2\nENTITIES\n");
+		var xyz = new System.Text.StringBuilder();
+		for (int r = 0; r <= 40; r++)
+			for (int k = 0; k <= 40; k++)
+			{
+				double x = k * 25 - 500, y = r * 25 - 500;
+				obj.Append(string.Format(c, "v {0} {1} {2:0.##}\n", x, y, Hill(x, y)));
+				xyz.Append(string.Format(c, "{0} {1} {2:0.##}\n", x + 1100, y, Hill(x, y)));
+				if (k > 0 && r % 4 == 0) dxf.Append(string.Format(c, "0\nLINE\n8\n0\n10\n{0}\n20\n{1}\n30\n{2:0.##}\n11\n{3}\n21\n{1}\n31\n{4:0.##}\n", x - 1125, y, Hill(x - 25, y), x - 1100, Hill(x, y)));
+			}
+		for (int r = 0; r < 40; r++)
+			for (int k = 1; k <= 40; k++) obj.Append($"f {r * 41 + k} {r * 41 + k + 1} {r * 41 + k + 42} {r * 41 + k + 41}\n");
+		Vec3 at = GlobeProjection.Place(40, -30, 295);
+		TerrainLibrary.Add("Scan points.xyz", System.Text.Encoding.UTF8.GetBytes(xyz.ToString()), "OOC_Stanton_2b_Daymar", at);
+		TerrainLibrary.Add("Topo lines.dxf", System.Text.Encoding.UTF8.GetBytes(dxf + "0\nENDSEC\n0\nEOF\n"), "OOC_Stanton_2b_Daymar", at);
+		TerrainLibrary.Add("North hill.obj", System.Text.Encoding.UTF8.GetBytes(obj.ToString()), "OOC_Stanton_2b_Daymar", at);
+	}
+
 	/// <summary>CI: the Route Map with two demo routes as layers, editing on and a point selected.</summary>
 	public static void ShowRouteMap(Window? owner) => ShowRouteMap(owner, false);
 

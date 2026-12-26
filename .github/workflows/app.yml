@@ -456,6 +456,7 @@ jobs:
             @('MAPS', @('--page','maps')),
             @('TRACKS', @('--page','tracks')),
             @('GROUND', @('--page','maps','ground','--ground-preview')),
+            @('LIBRARY', @('--page','maps','ground','--library-preview')),
             @('RMAP', @('--page','maps','routemap','--routemap-preview')),
             @('RGLOBE', @('--page','maps','routemap','--routemap-preview','--globe')),
             @('FLIGHT', @('--page','routes','flight','--flight-preview')),

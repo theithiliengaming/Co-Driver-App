@@ -40,6 +40,9 @@ public sealed class FlightCourseView : UserControl
 	private bool _filling;
 	private GhostRun? _run;
 	private readonly TerrainCard _terrain;
+	private readonly TerrainLibraryCard? _library;
+	/// <summary>The body of the library file last viewed: the 3D view stays on it until a capture starts or another is viewed.</summary>
+	private string? _libraryBody;
 	private IReadOnlyList<(string Path, TerrainLayer Layer)>? _terrainFiles;
 	private FlightProgress? _check;
 	internal string? Selected;
@@ -55,6 +58,21 @@ public sealed class FlightCourseView : UserControl
 		_view = new Viewport(this);
 		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual());
 		_terrain.ViewBody = () => ViewBody();
+		if (groundOnly)
+		{
+			_library = new TerrainLibraryCard(shell, () => ViewBody() ?? _terrain.ChosenBody);
+			_library.View = item =>
+			{
+				_libraryBody = item.Body;
+				_surface = null;
+				if (TerrainLibrary.Model(item) is { } m && MiddleOf(item, m) is { } mid) _view.CentreOnSize(mid.At, mid.SizeM);
+				else Say("That file can't be read any more.", bad: true);
+			};
+			_terrain.BodyPicked += () => { _libraryBody = null; _surface = null; };
+		}
+		Action libraryChanged = () => Dispatcher.UIThread.Post(() => _view.InvalidateVisual());
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed += libraryChanged;
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed -= libraryChanged;
 		TerrainFeatures.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
 		TerrainStore.Changed += () => Dispatcher.UIThread.Post(() => { _terrainFiles = null; _view.InvalidateVisual(); });
 		shell.Ground.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
@@ -128,7 +146,7 @@ public sealed class FlightCourseView : UserControl
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 12, Children = { groundCard, MeshCard(), _terrain } }
+			? new StackPanel { Spacing = 12, Children = { groundCard, _library!, MeshCard(), _terrain } }
 			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -195,10 +213,12 @@ public sealed class FlightCourseView : UserControl
 				codes,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
+				CommandRibbon.Cmd("⤓", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library!.ImportAsync()),
 				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
 				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()),
 				CommandRibbon.Cmd("⤒", "Export Ground", "Save this map's driven cells as a file to share (flown cells stay on this PC)", () => _ = _terrain.ExportGroundAsync()))
 			.Group("Export for CAD",
+				CommandRibbon.Cmd("⤒", "Any Format", "The ground - mesh, topo lines and points - as Rhino (.3dm), OBJ, DXF, STL, PLY, GLB, XYZ or CSV", () => _ = _terrain.ExportAnyAsync()),
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
 				CommandRibbon.Cmd("〰", "Topo .dxf", "The contour lines at their heights, for Rhino and CAD", () => _ = _terrain.ExportFileAsync("dxf")));
@@ -254,6 +274,8 @@ public sealed class FlightCourseView : UserControl
 						var pts = l.Samples.Where((_, i) => i % Math.Max(1, l.Samples.Count / 500) == 0).ToList();
 						pick.Items.Add(new ComboBoxItem { Content = "⛰ " + l.Name, Tag = new Vec3(pts.Average(p => p[0]), pts.Average(p => p[1]), pts.Average(p => p[2])) });
 					}
+				foreach (var (item, m) in LibraryShown())
+					if (MiddleOf(item, m) is { } mid) pick.Items.Add(new ComboBoxItem { Content = "▣ " + item.Name, Tag = mid.At });
 				if (!_groundOnly && _course is { } c)
 					foreach (FlightGate g in c.Gates)
 						pick.Items.Add(new ComboBoxItem { Content = "◯ " + g.Name, Tag = g.At });
@@ -359,9 +381,30 @@ public sealed class FlightCourseView : UserControl
 		if (_course is { } c && c.Gates.Count > 0) return c.IsLocal ? c.Container : null;
 		_terrainFiles ??= TerrainStore.All();
 		return _terrain.Recording?.Container
+			?? _libraryBody
 			?? _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id))?.Container
 			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
-			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null);
+			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null)
+			?? (_groundOnly ? TerrainLibrary.All.FirstOrDefault(i => i.Shown)?.Body : null);
+	}
+
+	/// <summary>The library's files shown in the 3D view: those on its body.</summary>
+	internal IReadOnlyList<(TerrainLibraryItem Item, ShapeModel Model)> LibraryShown()
+	{
+		if (!ShowsGround || ViewBody() is not string body) return Array.Empty<(TerrainLibraryItem, ShapeModel)>();
+		var list = new List<(TerrainLibraryItem, ShapeModel)>();
+		foreach (TerrainLibraryItem i in TerrainLibrary.All)
+			if (i.Shown && string.Equals(i.Body, body, StringComparison.OrdinalIgnoreCase) && TerrainLibrary.Model(i) is { } m) list.Add((i, m));
+		return list;
+	}
+
+	/// <summary>A library file's middle on its body, and how big it is.</summary>
+	internal static (Vec3 At, double SizeM)? MiddleOf(TerrainLibraryItem item, ShapeModel m)
+	{
+		var pts = m.Vertices.Concat(m.Points).Concat(m.Lines.Select(l => l.A)).ToList();
+		if (pts.Count == 0) return null;
+		Vec3 lo = new(pts.Min(p => p.X), pts.Min(p => p.Y), pts.Min(p => p.Z)), hi = new(pts.Max(p => p.X), pts.Max(p => p.Y), pts.Max(p => p.Z));
+		return (item.OnBody(Vec.Scale(Vec.Add(lo, hi), 0.5), item.Frame), Vec.Distance(lo, hi) * item.UnitM);
 	}
 
 	/// <summary>The ground map's cells on the view's body within <paramref name="withinKm"/> of a point (at most 20,000).</summary>
@@ -1006,6 +1049,8 @@ public sealed class FlightCourseView : UserControl
 				o = new Vec3(ts.Average(t => t[0]), ts.Average(t => t[1]), ts.Average(t => t[2]));
 			else if (_owner.GroundAnchor() is Vec3 anchor)
 				o = anchor;
+			else if (_owner.LibraryShown().Select(l => MiddleOf(l.Item, l.Model)).FirstOrDefault(x => x != null) is { } file)
+				o = file.At;
 			else return null;
 			// v1.5.4: keep the middle where it was (new captures, ground cells or gates used to move it and the view
 			// jumped), unless the view moved to another place; Reset View and Center On set it again.
@@ -1050,6 +1095,74 @@ public sealed class FlightCourseView : UserControl
 			InvalidateVisual();
 		}
 
+		/// <summary>Turns the view to something this big, far enough back to see all of it.</summary>
+		public void CentreOnSize(Vec3 km, double sizeM)
+		{
+			_dist = Math.Clamp(sizeM * 1.3, 20, 200000);
+			_pinned = km;
+			if (Frame() is { } f) _target = Local(f, km);
+			InvalidateVisual();
+		}
+
+		private readonly Dictionary<string, (TerrainLibraryItem Item, Vec3 Origin, Vec3[] V, Vec3[] P, (Vec3, Vec3)[] L)> _placed = new();
+
+		/// <summary>The library's files: meshes lit in one colour (or as lines), points as dots, lines as lines.</summary>
+		private void DrawLibrary(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
+		{
+			var shown = _owner.LibraryShown();
+			foreach (string gone in _placed.Keys.Where(k => shown.All(s => s.Item.Id != k)).ToList()) _placed.Remove(gone);
+			if (shown.Count == 0) return;
+			IBrush[] shades = MeshBrushes.TryGetValue(_owner.MeshColour, out IBrush[]? found) ? found : MeshBrushes["green"];
+			Vec3 light = Vec.Normalise(new Vec3(-0.5, 0.6, 0.8));
+			string style = _owner.ViewStyle;
+			IPen[] edges = shades.Select(b => (IPen)new Pen(b, 0.6)).ToArray();
+			var faces = new List<(Point A, Point B, Point C, double Depth, int L)>();
+			foreach (var (item, m) in shown)
+			{
+				if (!_placed.TryGetValue(item.Id, out var at) || at.Item != item || at.Origin != f.Origin)
+				{
+					GroundFrame on = item.Frame;
+					Vec3 To(Vec3 p) => Local(f, item.OnBody(p, on));
+					_placed[item.Id] = at = (item, f.Origin, m.Vertices.Select(To).ToArray(), m.Points.Select(To).ToArray(), m.Lines.Select(l => (To(l.A), To(l.B))).ToArray());
+				}
+				var seen = new (Point P, double Depth)?[at.V.Length];
+				for (int i = 0; i < seen.Length; i++) seen[i] = Screen(Ex(at.V[i]));
+				foreach (var (a, b, c) in m.Faces)
+				{
+					if (seen[a] is not { } pa || seen[b] is not { } pb || seen[c] is not { } pc) continue;
+					Vec3 u = Vec.Sub(Ex(at.V[b]), Ex(at.V[a])), v = Vec.Sub(Ex(at.V[c]), Ex(at.V[a]));
+					Vec3 n = Vec.Normalise(new Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X));
+					if (n.Z < 0) n = Vec.Scale(n, -1);
+					faces.Add((pa.P, pb.P, pc.P, (pa.Depth + pb.Depth + pc.Depth) / 3, (int)Math.Round(Math.Clamp(Vec.Dot(n, light), 0, 1) * 7)));
+				}
+			}
+			foreach (var t in faces.OrderByDescending(x => x.Depth))
+			{
+				var geo = new StreamGeometry();
+				using (var g = geo.Open())
+				{
+					g.BeginFigure(t.A, true);
+					g.LineTo(t.B);
+					g.LineTo(t.C);
+					g.EndFigure(true);
+				}
+				// Shaded faces get an edge of their own colour, so no gaps show between them.
+				if (style == "shaded") ctx.DrawGeometry(shades[t.L], edges[t.L], geo);
+				else ctx.DrawGeometry(style == "hidden" ? Sky : null, HiddenEdge, geo);
+			}
+			foreach (var (item, _) in shown)
+			{
+				var at = _placed[item.Id];
+				foreach (var (a, b) in at.L) Seg(ctx, LightMinor, Ex(a), Ex(b));
+				foreach (Vec3 p in at.P)
+					if (Screen(Ex(p)) is { } s) ctx.FillRectangle(LibraryDot, new Rect(s.P.X - 1.25, s.P.Y - 1.25, 2.5, 2.5));
+				if (GroundMapSettings.Current.ShowNames && at.V.Concat(at.P).Concat(at.L.Select(l => l.Item1)).Select(Ex).Select(Screen).FirstOrDefault(x => x != null) is { } start)
+					Text(ctx, item.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
+			}
+		}
+
+		private static readonly IBrush LibraryDot = new SolidColorBrush(Color.FromRgb(127, 227, 255));
+
 		/// <summary>World metres → screen, or null when behind the camera. Also the depth (for sizes).</summary>
 		private (Point P, double Depth)? Screen(Vec3 w)
 		{
@@ -1075,7 +1188,7 @@ public sealed class FlightCourseView : UserControl
 			if (c != null && c.Gates.Count == 0) c = null;
 			if (Frame() is not { } f)
 			{
-				Text(ctx, "No gates or terrain yet. Pick or make a course on the right, or record some terrain.", 16, h / 2 - 8, 13, Brushes.White);
+				Text(ctx, _owner._groundOnly ? "No terrain yet. Record some, or import a 3D file (Library, on the right)." : "No gates or terrain yet. Pick or make a course on the right, or record some terrain.", 16, h / 2 - 8, 13, Brushes.White);
 				return;
 			}
 			var gates = c?.Gates.ToDictionary(g => g.Id, g => Local(f, g.At)) ?? new Dictionary<string, Vec3>();
@@ -1098,6 +1211,8 @@ public sealed class FlightCourseView : UserControl
 			if (Screen(new Vec3(0, span, floorZ)) is { } nPt) Text(ctx, "N", nPt.P.X, nPt.P.Y - 16, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
 
 			GroundSurface? surface = _owner.Surface(f);
+			if (surface == null) _exBase = 0;
+			DrawLibrary(ctx, f);
 			DrawSurface(ctx, surface);
 			DrawTerrain(ctx, f, terrain);
 			DrawFeatures(ctx, f);

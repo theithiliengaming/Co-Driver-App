@@ -244,6 +244,20 @@ public sealed class GroundMap
 		return kind == "dxf" ? TerrainExport.Dxf(s, body, f) : TerrainExport.Obj(s, body, f);
 	}
 
+	/// <summary>The body's ground as one 3D model (its mesh, topo lines and points), to save as any kind of file. Null: nothing mapped.</summary>
+	public ShapeModel? Model(string body, bool drivenOnly)
+	{
+		ShapeModel? made = null;
+		foreach (string kind in new[] { "obj", "dxf", "xyz" })
+		{
+			if (Export(body, kind, drivenOnly) is not { } text || ShapeReader.Read("ground." + kind, System.Text.Encoding.UTF8.GetBytes(text), out _) is not { } part) continue;
+			if (made == null) { made = part; continue; }
+			made.Lines.AddRange(part.Lines);
+			made.Points.AddRange(part.Points);
+		}
+		return made;
+	}
+
 	/// <summary>A terrain capture adds its points to its body's map.</summary>
 	public void AddCapture(TerrainLayer layer)
 	{

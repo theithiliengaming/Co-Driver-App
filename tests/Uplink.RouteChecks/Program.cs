@@ -1928,5 +1928,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	Check(double.IsFinite(GlobeProjection.Project(pole, spot).Right) && GlobeProjection.Arc(spot, spot).Count == 2, "globe: the pole, and two marks in one place, are fine");
 }
 
+ShapeChecks.Run(Check);
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;
