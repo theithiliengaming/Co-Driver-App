@@ -88,6 +88,13 @@ public static class PanelList
 						detail.Text = "off";
 						ToolTip.SetTip(mark, "Off");
 					}
+					else if (problem == null && VehiclePanels.Asleep(p.Id) is { } asleep)
+					{
+						mark.Text = "◐";
+						mark.Foreground = Asleep;
+						detail.Text = asleep;
+						ToolTip.SetTip(mark, "On, but put away for now: " + asleep);
+					}
 					else if (problem == null)
 					{
 						mark.Text = "✓";
@@ -112,6 +119,50 @@ public static class PanelList
 		list.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { Make(); Fill(); tick.Start(); };
 		list.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();
 		return list;
+	}
+
+	private static readonly IBrush Asleep = UiTheme.Brush(0xFF3DC9D6u);
+
+	/// <summary>A panel card's "Shows In" choice (v2.0): when it shows on the game while panels switch by vehicle.</summary>
+	private static Control UseRow(string id)
+	{
+		ComboBox pick = new ComboBox { FontSize = 11.5, MinWidth = 150, Padding = new Thickness(6, 1),
+			ItemsSource = PanelFit.Uses.Select(PanelFit.Words).ToList(), SelectedIndex = PanelFit.Uses.ToList().IndexOf(VehiclePanels.UseOf(id)) };
+		ToolTip.SetTip(pick, "When it shows on the game while panels switch by vehicle (Panels / HUD ▸ Switch by Vehicle)");
+		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (pick.SelectedIndex >= 0) VehiclePanels.SetUse(id, PanelFit.Uses[pick.SelectedIndex]); };
+		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
+		{
+			new TextBlock { Text = "Shows In", FontSize = 11.5, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center },
+			pick
+		} };
+		void Sync() => row.IsVisible = VehiclePanels.Switching;
+		Sync();
+		row.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => VehiclePanels.Changed += Sync;
+		row.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => VehiclePanels.Changed -= Sync;
+		return row;
+	}
+
+	/// <summary>
+	/// Panels / HUD ▸ Switch by Vehicle (v2.0 step 4): the switch, and what Uplink judges you're in now.
+	/// </summary>
+	public static Control VehicleSwitch()
+	{
+		CheckBox on = new CheckBox { Content = "Switch Panels by Vehicle", IsChecked = VehiclePanels.Switching, FontWeight = FontWeight.SemiBold };
+		ToolTip.SetTip(on, "Ground panels in ground vehicles, flight panels in ships, vehicle panels away on foot");
+		on.IsCheckedChanged += (object? _, RoutedEventArgs _) => VehiclePanels.Switching = on.IsChecked == true;
+		TextBlock now = new TextBlock { FontSize = 12, Foreground = UiTheme.Text, TextWrapping = TextWrapping.Wrap };
+		TextBlock how = new TextBlock
+		{
+			Text = "Each panel's Shows In says when it's on the game: Always, Ground Vehicles, Ships or Any Vehicle. Uplink knows what you're in from game telemetry. Without it, or before you've sat in anything, it follows the plugin in front (Co-Driver: ground, Co-Pilot: flight). Getting out on foot keeps your last vehicle's panels, and only puts away the vehicle ones. Event rules still decide what's allowed. Panels in the app and on custom tabs always show.",
+			FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap
+		};
+		void Sync() => now.Text = VehiclePanels.Switching ? "Now: " + VehiclePanels.NowWords() : "Off: every panel you switch on shows all the time.";
+		Sync();
+		DispatcherTimer tick = new DispatcherTimer(TimeSpan.FromSeconds(1.0), DispatcherPriority.Background, (object? _, EventArgs _) => Sync());
+		StackPanel box = new StackPanel { Spacing = 6, Children = { new TextBlock { Text = "Switch by Vehicle", Classes = { "section" } }, on, now, how } };
+		box.AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Start();
+		box.DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => tick.Stop();
+		return box;
 	}
 
 	/// <summary>
@@ -167,6 +218,7 @@ public static class PanelList
 							new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { toggle, refresh, mark, new TextBlock { Text = p.Name, FontWeight = FontWeight.SemiBold, FontSize = 13.0, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 } } },
 							preview,
 							new TextBlock { Text = p.What, FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap },
+							UseRow(id),
 							detail
 						}
 					}
@@ -186,9 +238,10 @@ public static class PanelList
 					bool on = p.GetShown();
 					if (toggle.IsChecked != on) toggle.IsChecked = on;
 					string? problem = p.Problem();
-					(mark.Text, mark.Foreground, detail.Text) = !on ? ("–", Off, "off") : problem == null ? ("✓", Good, "on the game") : ("⚠", Warn, problem);
-					ToolTip.SetTip(mark, !on ? "Off" : problem == null ? "Working: it has everything it needs" : "Missing: " + problem);
-					card.BorderBrush = !on ? Brushes.Transparent : problem == null ? Good : Warn;
+					string? asleep = on && problem == null ? VehiclePanels.Asleep(p.Id) : null;
+					(mark.Text, mark.Foreground, detail.Text) = !on ? ("–", Off, "off") : asleep != null ? ("◐", Asleep, asleep) : problem == null ? ("✓", Good, "on the game") : ("⚠", Warn, problem);
+					ToolTip.SetTip(mark, !on ? "Off" : asleep != null ? "On, but put away for now: " + asleep : problem == null ? "Working: it has everything it needs" : "Missing: " + problem);
+					card.BorderBrush = !on ? Brushes.Transparent : asleep != null ? Asleep : problem == null ? Good : Warn;
 				}
 			}
 			finally { filling = false; }

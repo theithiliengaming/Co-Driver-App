@@ -205,6 +205,8 @@ public class MainWindow : Window
 		InitializeComponent();
 		_timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100L), DispatcherPriority.Background, (object? _, EventArgs _) =>
 		{
+			// v2.0: ground and flight panels follow the vehicle you're in (VehiclePanels).
+			VehiclePanels.Tick();
 			Tick();
 		});
 		_timer.Start();
@@ -285,7 +287,7 @@ public class MainWindow : Window
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			GroupPanelPlace place = settings.Place(info.Id);
-			bool want = place.Shown && IsVisible && game.Found && shell.Core.PanelBlockedBy(info.Id) == null;
+			bool want = place.Shown && IsVisible && game.Found && shell.Core.PanelBlockedBy(info.Id) == null && VehiclePanels.Fits(info.Id);
 			_teleWindows.TryGetValue(info.Id, out Views.TelemetryOverlayWindow? w);
 			if (!want)
 			{
@@ -457,7 +459,7 @@ public class MainWindow : Window
 	private void SyncSpeedometer(ShellViewModel shell)
 	{
 		DateTime now = DateTime.UtcNow;
-		bool want = SpeedometerSettings.Current.Shown && IsVisible && shell.Core.PanelBlockedBy("speedo") == null;
+		bool want = SpeedometerSettings.Current.Shown && IsVisible && shell.Core.PanelBlockedBy("speedo") == null && VehiclePanels.Fits("speedo");
 		if (!want) { if (_speedo is { IsVisible: true }) _speedo.Hide(); return; }
 		double? game = GameTelemetrySettings.Current.InstrumentsFromGame ? shell.Telemetry.Fresh(now)?.Vehicle?.SpeedMs : null;
 		_speed.Feed(game, shell.Nav.HereLocal, now);
@@ -473,7 +475,7 @@ public class MainWindow : Window
 	/// <summary>The flight HUD (Panels / HUD ▸ Flight HUD): flight practice clock, next gate, splits, altitude, TOO HIGH / TOO LOW.</summary>
 	private void SyncFlightHud(ShellViewModel shell)
 	{
-		bool want = FlightHudSettings.Current.Shown && IsVisible && shell.GameRect.Found && shell.Core.PanelBlockedBy("flighthud") == null;
+		bool want = FlightHudSettings.Current.Shown && IsVisible && shell.GameRect.Found && shell.Core.PanelBlockedBy("flighthud") == null && VehiclePanels.Fits("flighthud");
 		if (want)
 		{
 			if (_flightHud == null)
@@ -542,7 +544,7 @@ public class MainWindow : Window
 			(int X, int Y)? cursor = Uplink.Panel.Interop.Win32Cursor.Position();
 			foreach (OverlayPanel p in OverlayPanels.All(shell, screen))
 			{
-				if (!p.Placeable || !p.GetShown() || shell.Core.PanelBlockedBy(p.Id) != null) continue;
+				if (!p.Placeable || !p.GetShown() || shell.Core.PanelBlockedBy(p.Id) != null || !VehiclePanels.Fits(p.Id)) continue;
 				OverlayRect r = p.GetRect();
 				if (r.W < 30 || r.H < 20) continue;
 				// Where the panel really is on the screen (its own window when open), in screen pixels.
@@ -618,7 +620,7 @@ public class MainWindow : Window
 	/// <summary>The heading tape (Panels / HUD ▸ Heading tape): your compass heading on a moon or planet.</summary>
 	private void SyncHeadingTape(ShellViewModel shell)
 	{
-		bool want = HeadingTapeSettings.Current.Shown && IsVisible && shell.GameRect.Found && shell.Core.PanelBlockedBy("heading") == null;
+		bool want = HeadingTapeSettings.Current.Shown && IsVisible && shell.GameRect.Found && shell.Core.PanelBlockedBy("heading") == null && VehiclePanels.Fits("heading");
 		if (want)
 		{
 			if (_headingTape == null)
@@ -636,7 +638,7 @@ public class MainWindow : Window
 	/// <summary>The trip meter (Panels / HUD ▸ Trip meter): shown when switched on, in every mode and in blind and transponder events.</summary>
 	private void SyncTripMeter(ShellViewModel shell)
 	{
-		bool want = TripMeterSettings.Current.Shown && IsVisible && shell.Core.PanelBlockedBy("tripmeter") == null;
+		bool want = TripMeterSettings.Current.Shown && IsVisible && shell.Core.PanelBlockedBy("tripmeter") == null && VehiclePanels.Fits("tripmeter");
 		if (want)
 		{
 			if (_tripMeter == null)
@@ -656,7 +658,7 @@ public class MainWindow : Window
 	private void SyncRallyCards(ShellViewModel shell)
 	{
 		bool want = RallyCards.RallyCardsSettings.Current.WindowShown && IsVisible
-			&& shell.Core.PanelBlockedBy("rallycards") == null;
+			&& shell.Core.PanelBlockedBy("rallycards") == null && VehiclePanels.Fits("rallycards");
 		if (want)
 		{
 			if (_rallyCards == null)
@@ -917,7 +919,7 @@ public class MainWindow : Window
 		{
 			return;
 		}
-		if (shell.Core.PanelBlockedBy("routebar") != null)
+		if (shell.Core.PanelBlockedBy("routebar") != null || !VehiclePanels.Fits("routebar"))
 		{
 			// The event switches this panel off (transponder events: only the race panel, Rally Cards, trip meter and heading tape by default).
 			_turn?.Hide();
@@ -927,8 +929,8 @@ public class MainWindow : Window
 		GameWindowState game = shell.GameRect;
 		// Three panels, each on or off by itself (Settings ▸ ROUTES), in one bar; the show/hide key hides the whole bar.
 		RouteStore routes = shell.Routes;
-		bool notes = routes.BarShown && routes.NotesShown && next != null && shell.Core.PanelBlockedBy("notes") == null;
-		bool turnCard = routes.BarShown && routes.TurnShown && next != null && shell.Core.PanelBlockedBy("turn") == null;
+		bool notes = routes.BarShown && routes.NotesShown && next != null && shell.Core.PanelBlockedBy("notes") == null && VehiclePanels.Fits("notes");
+		bool turnCard = routes.BarShown && routes.TurnShown && next != null && shell.Core.PanelBlockedBy("turn") == null && VehiclePanels.Fits("turn");
 		bool route = notes || turnCard;
 		// Position: the event's word when there is one; otherwise against a saved run, in a party race, or P1 on your own.
 		RacerPlace place = (routes.BarShown && routes.PlaceShown) ? (shell.Core.LivePlace ?? shell.LocalPlace()) : null;

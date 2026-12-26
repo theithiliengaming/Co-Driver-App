@@ -1675,6 +1675,38 @@ Console.WriteLine("== new route from points (v1.5.4)");
 	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
 }
 
+Console.WriteLine("== panels switch by vehicle (v2.0 step 4)");
+{
+	DateTime vt0 = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+	Uplink.Telemetry.TelemetrySnapshot VSnap(DateTime at, Uplink.Telemetry.TelemetryLocomotion loco, Uplink.Telemetry.TelemetryVehicleType? type) =>
+		new(at, 1, 0, Uplink.Telemetry.TelemetryGameState.InGame, false, "", true, loco, loco == Uplink.Telemetry.TelemetryLocomotion.Seated, "", Array.Empty<string>(),
+			type is { } t ? new Uplink.Telemetry.TelemetryVehicle("Ursa", "RSI_Ursa", "RSI", t, 0, 0, 0, 0, 0, false, 1) : null);
+	var vf = new Uplink.Panel.PanelFit();
+	Check(vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Driver) && !vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Driver), "no telemetry, Co-Driver in front: ground panels show, flight panels don't");
+	Check(vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Pilot) && !vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Pilot), "no telemetry, Co-Pilot in front: flight panels show, ground panels don't");
+	Check(vf.Fits(Uplink.Panel.PanelUse.Any, Uplink.Panel.AppFlavour.Pilot) && vf.Fits(Uplink.Panel.PanelUse.Vehicle, Uplink.Panel.AppFlavour.Pilot), "Always and Any Vehicle panels show when nothing is known");
+	var ship = VSnap(vt0, Uplink.Telemetry.TelemetryLocomotion.Seated, Uplink.Telemetry.TelemetryVehicleType.Spaceship);
+	Check(!vf.Observe(ship, vt0) && !vf.Observe(ship with { ReceivedUtc = vt0.AddSeconds(1) }, vt0.AddSeconds(1)), "sitting in a ship doesn't switch at once (it must hold for a moment)");
+	Check(vf.Observe(ship with { ReceivedUtc = vt0.AddSeconds(1.6) }, vt0.AddSeconds(1.6)) && vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Driver) && !vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Driver),
+		"after holding, a ship brings flight panels even with Co-Driver in front");
+	var foot = VSnap(vt0.AddSeconds(10), Uplink.Telemetry.TelemetryLocomotion.OnFoot, null);
+	vf.Observe(foot, vt0.AddSeconds(10)); vf.Observe(foot with { ReceivedUtc = vt0.AddSeconds(12) }, vt0.AddSeconds(12));
+	Check(vf.OnFoot && vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Driver) && !vf.Fits(Uplink.Panel.PanelUse.Vehicle, Uplink.Panel.AppFlavour.Driver), "on foot: the last ship's flight panels stay, the vehicle-only panels go");
+	var rover = VSnap(vt0.AddSeconds(20), Uplink.Telemetry.TelemetryLocomotion.Seated, Uplink.Telemetry.TelemetryVehicleType.Ground);
+	vf.Observe(rover, vt0.AddSeconds(20)); vf.Observe(rover with { ReceivedUtc = vt0.AddSeconds(22) }, vt0.AddSeconds(22));
+	Check(vf.Seated == Uplink.Panel.PanelFit.Kind.Ground && !vf.OnFoot && vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Pilot), "a rover brings ground panels back, even with Co-Pilot in front");
+	var hover = VSnap(vt0.AddSeconds(30), Uplink.Telemetry.TelemetryLocomotion.Seated, Uplink.Telemetry.TelemetryVehicleType.Gravlev);
+	Check(Uplink.Panel.PanelFit.Read(hover, vt0.AddSeconds(30)).Seated == Uplink.Panel.PanelFit.Kind.Ground, "a hover bike (gravlev) counts as ground");
+	Check(Uplink.Panel.PanelFit.Read(ship, vt0.AddSeconds(30)) == (null, null), "telemetry older than a few seconds says nothing");
+	vf.Observe(ship with { ReceivedUtc = vt0.AddSeconds(40) }, vt0.AddSeconds(40));
+	vf.Observe(rover with { ReceivedUtc = vt0.AddSeconds(41) }, vt0.AddSeconds(41));
+	Check(!vf.Observe(rover with { ReceivedUtc = vt0.AddSeconds(42) }, vt0.AddSeconds(42)) && vf.Seated == Uplink.Panel.PanelFit.Kind.Ground, "a brief flick to another vehicle doesn't switch the panels");
+	Check(Uplink.Panel.PanelFit.DefaultUse("routebar") == Uplink.Panel.PanelUse.Any && Uplink.Panel.PanelFit.DefaultUse("racepanel") == Uplink.Panel.PanelUse.Any && Uplink.Panel.PanelFit.DefaultUse("navmap") == Uplink.Panel.PanelUse.Any,
+		"the race panel, route bar and Nav Map show always");
+	Check(Uplink.Panel.PanelFit.DefaultUse("rallycards") == Uplink.Panel.PanelUse.Ground && Uplink.Panel.PanelFit.DefaultUse("flighthud") == Uplink.Panel.PanelUse.Flight && Uplink.Panel.PanelFit.DefaultUse("tele-fuel") == Uplink.Panel.PanelUse.Vehicle,
+		"Rally Cards are ground, the Flight HUD is flight, Fuel is any vehicle");
+}
+
 Console.WriteLine("== plugin kit: manifests and signatures (v2.0)");
 {
 	string pkDir = Path.Combine(Path.GetTempPath(), "uplink-plugin-check-" + Guid.NewGuid().ToString("N")[..8]);
