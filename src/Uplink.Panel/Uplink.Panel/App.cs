@@ -1128,7 +1128,7 @@ public class App : Application
 			}
 			if (array.Contains("--routemap-preview"))
 			{
-				Dispatcher.UIThread.Post(() => RoutesPreview.ShowRouteMap(classicDesktopStyleApplicationLifetime.MainWindow), DispatcherPriority.Background);
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowRouteMap(classicDesktopStyleApplicationLifetime.MainWindow, array.Contains("--globe")), DispatcherPriority.Background);
 			}
 			if (array.Contains("--routes-preview"))
 			{

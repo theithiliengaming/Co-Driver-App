@@ -1909,5 +1909,24 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	Directory.Delete(dir, true);
 }
 
+// The Route Map as a globe.
+{
+	Vec3 centre = GlobeProjection.Place(20, 40, 295);
+	var mid = GlobeProjection.Project(centre, centre);
+	Check(Math.Abs(mid.Right) < 1e-9 && Math.Abs(mid.Up) < 1e-9 && mid.Front, "globe: the centre is in the middle, facing you");
+	var north = GlobeProjection.Project(centre, GlobeProjection.Place(25, 40, 295));
+	var east = GlobeProjection.Project(centre, GlobeProjection.Place(20, 45, 295));
+	Check(north.Up > 20 && Math.Abs(north.Right) < 1e-9 && east.Right > 20, "globe: north is up and east is right");
+	Check(!GlobeProjection.Project(centre, Vec.Scale(centre, -1)).Front, "globe: the opposite side is behind");
+	Vec3 spot = GlobeProjection.Place(-15, 70, 295);
+	var seen = GlobeProjection.Project(centre, spot);
+	Check(seen.Front && Vec.Distance(GlobeProjection.Unproject(centre, seen.Right, seen.Up, 295)!.Value, spot) < 1e-6, "globe: a click gives back the spot drawn there");
+	Check(GlobeProjection.Unproject(centre, 300, 0, 295) == null, "globe: a click beside it is off the ground");
+	var arc = GlobeProjection.Arc(GlobeProjection.Place(0, 0, 295), GlobeProjection.Place(0, 90, 297));
+	Check(arc.Count == 46 && arc.All(p => Vec.Length(p) > 294.99 && Vec.Length(p) < 297.01) && Math.Abs(arc[23].Z) < 1e-9, "globe: a line follows the ground, not through it");
+	Vec3 pole = new Vec3(0, 0, 295);
+	Check(double.IsFinite(GlobeProjection.Project(pole, spot).Right) && GlobeProjection.Arc(spot, spot).Count == 2, "globe: the pole, and two marks in one place, are fine");
+}
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;
