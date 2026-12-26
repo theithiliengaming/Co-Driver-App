@@ -1,0 +1,10 @@
+{
+  "id": "co-pilot",
+  "name": "Co-Pilot",
+  "version": "2.0.0",
+  "api": 2,
+  "assembly": "Uplink.CoPilot.dll",
+  "entry": "Uplink.CoPilot.CoPilotPlugin",
+  "about": "Makes flight courses: the Flight Course editor, with sphere and plane gates, ceilings and floors, Save to My Routes and Save as a Track.",
+  "publisher": "Interstellar eSports"
+}

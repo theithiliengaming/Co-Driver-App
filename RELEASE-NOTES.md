@@ -25,6 +25,11 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Switching a plugin off hides its tools, never your work.** With Co-Driver off, My Routes still lists, imports, exports and puts routes on the game. With Surveyor off, Maps ▸ 3D (Terrain) still shows your terrain and ground maps, and imports shared ones.
 - **Surveyor is off until you switch it on, unless you already map terrain:** if you have terrain captures, marks or a ground map, or Map as I Drive is on, the update switches Surveyor on for you, once.
 
+### Co-Driver, Co-Pilot and Surveyor as plugin files
+- **They ship as separate plugin files** in Uplink's `plugins` folder, each signed by Interstellar eSports and checked before it loads. Their tools show while their plugin file is loaded and switched on.
+- If a plugin file is missing or refused, its card under Plugins says why, and the things you made with it stay in Uplink's libraries.
+- An update replaces the plugins that come with Uplink whole. Plugins you added yourself are kept.
+
 ### Panels switch by vehicle
 - **Ground panels in ground vehicles, flight panels in ships.** With game telemetry on, Uplink sees what you're sitting in. Notes, the Turn Arrow, Rally Cards, the trip meter and the Dash show in rovers, buggies, bikes and hover bikes. The Flight HUD, Flight, Flight Assists, Warning Lights and Quantum Drive show in ships.
 - **On foot:** your last vehicle's panels stay, so getting out for a repair doesn't change your HUD. The vehicle-only panels (Vehicle, Shields & Power, Fuel & Boost, Weapons, Speedometer) are put away until you're back in a seat.

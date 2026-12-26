@@ -14,7 +14,7 @@ namespace Uplink.Contracts.Plugins;
 public sealed record PluginManifest
 {
 	/// <summary>The version of the plugin kit this Uplink offers. A plugin built for a newer kit isn't loaded.</summary>
-	public const int CurrentApi = 1;
+	public const int CurrentApi = 2;
 
 	public const string FileName = "plugin.json";
 

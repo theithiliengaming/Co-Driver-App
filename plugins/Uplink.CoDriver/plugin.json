@@ -1,0 +1,10 @@
+{
+  "id": "co-driver",
+  "name": "Co-Driver",
+  "version": "2.0.0",
+  "api": 2,
+  "assembly": "Uplink.CoDriver.dll",
+  "entry": "Uplink.CoDriver.CoDriverPlugin",
+  "about": "Makes ground routes: the route editor, Record a Route, New from Places and from Points, Merge, Copy Points and Route Map editing.",
+  "publisher": "Interstellar eSports"
+}

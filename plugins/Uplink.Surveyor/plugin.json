@@ -1,0 +1,10 @@
+{
+  "id": "surveyor",
+  "name": "Surveyor",
+  "version": "2.0.0",
+  "api": 2,
+  "assembly": "Uplink.Surveyor.dll",
+  "entry": "Uplink.Surveyor.SurveyorPlugin",
+  "about": "Makes maps of the ground: terrain capture, Map as I Drive, Mark My Location with codes and features, mesh shaping, and ground and CAD exports.",
+  "publisher": "Interstellar eSports"
+}

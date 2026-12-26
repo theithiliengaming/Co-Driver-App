@@ -57,6 +57,36 @@ jobs:
           Copy-Item -Recurse assets release/Interstellar-Uplink/Assets
           Copy-Item -Recurse maps release/Interstellar-Uplink/maps
 
+      - name: Plugin files - build Co-Driver, Co-Pilot and Surveyor, signed with Interstellar's key (v2.0 step 3b)
+        shell: pwsh
+        env:
+          # Only this step sees the key. It never goes into a log, a file in the release or an artifact.
+          UPLINK_PLUGIN_KEY: ${{ secrets.UPLINK_PLUGIN_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UPLINK_PLUGIN_KEY)) {
+            Write-Host "::error::The GitHub secret UPLINK_PLUGIN_KEY is missing: plugin files can't be signed. Add the private key's text under Settings > Secrets and variables > Actions."
+            exit 1
+          }
+          dotnet build tools/Uplink.PluginSign/Uplink.PluginSign.csproj -c Release -clp:ErrorsOnly
+          $sign = "tools/Uplink.PluginSign/bin/Release/net10.0/uplink-plugin-sign.dll"
+          foreach ($p in @(@{ Id = 'co-driver'; Proj = 'CoDriver' }, @{ Id = 'co-pilot'; Proj = 'CoPilot' }, @{ Id = 'surveyor'; Proj = 'Surveyor' })) {
+            dotnet build "plugins/Uplink.$($p.Proj)/Uplink.$($p.Proj).csproj" -c Release -clp:ErrorsOnly
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            $out = "plugins/Uplink.$($p.Proj)/bin/Release/net10.0"
+            $dir = "release/Interstellar-Uplink/plugins/$($p.Id)"
+            New-Item -ItemType Directory -Force $dir | Out-Null
+            # Only the plugin's own DLL and its manifest: the kit and Avalonia are Uplink's.
+            Copy-Item "$out/Uplink.$($p.Proj).dll", "$out/plugin.json" $dir
+            dotnet $sign sign $dir
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          # Check them against the public key in the code, the way a release of Uplink will.
+          $pub = (Select-String -Path src/Uplink.Contracts/Uplink.Contracts/Plugins/PluginTrust.cs -Pattern '"(MFkw[^"]+)"').Matches[0].Groups[1].Value
+          foreach ($id in @('co-driver', 'co-pilot', 'surveyor')) {
+            dotnet $sign verify "release/Interstellar-Uplink/plugins/$id" $pub
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::plugins/$id isn't signed by the key in PluginTrust.Interstellar - is UPLINK_PLUGIN_KEY the private half of that key?"; exit 1 }
+          }
+
       - name: Stamp the version (Settings ▸ UPDATES compares it with the server's)
         shell: pwsh
         run: |
@@ -640,6 +670,12 @@ jobs:
           Remove-Item Env:UPLINK_DEV_PLUGIN_KEYS
           Start-Process -FilePath "$app/Uplink.exe" -WorkingDirectory $app -ArgumentList @('--plugins-report', $report) -Wait
           if (-not (Get-Content $report | Where-Object { $_ -like "plugin|sample|*|refused|*isn't signed by Interstellar eSports*" })) { $fail += "the throwaway key was trusted without UPLINK_DEV_PLUGIN_KEYS" }
+          # v2.0 step 3b: the plugin files shipped with Uplink load with only Interstellar's key, and bring their tools.
+          $real = Get-Content $report
+          foreach ($want in @('plugin|co-driver|2.0.0|started|Interstellar eSports||routes', 'plugin|co-pilot|2.0.0|started|Interstellar eSports||flight-courses')) {
+            if (-not ($real | Where-Object { $_ -eq $want })) { $fail += "expected '$want'" }
+          }
+          if (-not ($real | Where-Object { $_ -like 'plugin|surveyor|2.0.0|*|Interstellar eSports|*' -and $_ -notlike '*refused*' })) { $fail += "Surveyor's plugin file didn't load" }
           if ($fail.Count -gt 0) { $fail | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host "Plugin kit: signed plugin loaded and started, changed and unsigned ones refused, Dashes runs through the kit."
 
