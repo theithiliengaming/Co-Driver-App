@@ -737,6 +737,7 @@ public sealed class RouteMapView : UserControl
 			if (Globe)
 			{
 				// The whole globe, turned so the points face you.
+				_globeFills = true;
 				_k = GlobeK(_centre.Value);
 				if (redraw) InvalidateVisual();
 				return;
@@ -751,6 +752,9 @@ public sealed class RouteMapView : UserControl
 			_k = Math.Clamp(size * 0.45 / span, 0.5, 20000);
 			if (redraw) InvalidateVisual();
 		}
+
+		/// <summary>The globe fills the view (and keeps filling it as the window is sized) until you zoom.</summary>
+		private bool _globeFills = true;
 
 		private double GlobeK(Vec3 centre) => Math.Max(200, Math.Min(Bounds.Width, Bounds.Height)) * 0.45 / Math.Max(1, Vec.Length(centre));
 
@@ -776,6 +780,7 @@ public sealed class RouteMapView : UserControl
 				Text(ctx, "No points yet. Add a layer (a route with points), or mark a first point in the game.", 16, h / 2 - 8, 13, Label);
 				return;
 			}
+			if (Globe && _globeFills) _k = GlobeK(_centre.Value);
 			if (Globe) DrawGlobe(ctx);
 			// Grid: a "nice" step of about 120 px.
 			double stepKm = Nice(120 / _k);
@@ -1035,6 +1040,7 @@ public sealed class RouteMapView : UserControl
 			{
 				// The globe grows and shrinks about its middle; drag turns it.
 				_k = newK;
+				_globeFills = false;
 				e.Handled = true;
 				InvalidateVisual();
 				return;
