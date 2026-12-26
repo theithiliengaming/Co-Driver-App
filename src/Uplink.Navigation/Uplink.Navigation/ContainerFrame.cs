@@ -23,6 +23,12 @@ public sealed class ContainerFrame
 
 	public bool Rotates => PeriodHours > 0.0;
 
+	/// <summary>
+	/// True when which way the body faces is known: it turns, or it stands still at a known angle (Fuego). False for a
+	/// body whose turn hasn't been measured yet (Nyx II and III), which can't be used to place anything on the game.
+	/// </summary>
+	public bool FacingKnown => Rotates || PhaseAtEpochDegrees != 0.0;
+
 	public ContainerFrame(string classification, string name, Vec3 centreKm, double radiusKm, double orbitalMarkerRadiusKm, double periodHours, double phaseAtEpochDegrees)
 	{
 		Classification = classification;
@@ -48,7 +54,7 @@ public sealed class ContainerFrame
 	{
 		if (!Rotates)
 		{
-			return 0.0;
+			return Vec.Normalise360(360.0 - PhaseAtEpochDegrees);
 		}
 		double num = PeriodHours * 3600.0 / 86400.0;
 		double num2 = (utc - Epoch).TotalDays / num;
