@@ -189,7 +189,7 @@ public sealed partial class FlightCourseView : UserControl
 			on => GroundMapSettings.Set(GroundMapSettings.Current with { OnFootToo = on }));
 		ToggleButton show = CommandRibbon.Toggle("👁", "Show in 3D", "Draw the ground map in the 3D view", g.ShowIn3D,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
-		ToggleButton grid = CommandRibbon.Toggle("⌗", "Grid", "The background grid under the ground", g.ShowGrid,
+		ToggleButton grid = CommandRibbon.Toggle("▥", "Grid", "The background grid under the ground", g.ShowGrid,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
 		ToggleButton codes = CodesToggle();
 		// The same switches are in the cards on the right: both follow the setting.
@@ -229,7 +229,7 @@ public sealed partial class FlightCourseView : UserControl
 		void Redraw() { _surface = null; _view.InvalidateVisual(); }
 		ToggleButton show = CommandRibbon.Toggle("👁", "Show in 3D", "Draw the ground map in the 3D view", GroundMapSettings.Current.ShowIn3D,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
-		ToggleButton grid = CommandRibbon.Toggle("⌗", "Grid", "The background grid under the ground", GroundMapSettings.Current.ShowGrid,
+		ToggleButton grid = CommandRibbon.Toggle("▥", "Grid", "The background grid under the ground", GroundMapSettings.Current.ShowGrid,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
