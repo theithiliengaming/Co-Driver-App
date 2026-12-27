@@ -181,10 +181,12 @@ public static class Plugins
 	/// Whether a plugin's making tools are on. Uplink asks this before showing them; the things they made stay in the
 	/// libraries either way.
 	/// </summary>
-	public static bool Makes(string pluginId) => On(pluginId);
+	public static bool Makes(string pluginId) => On(pluginId) && PluginRuntime.Brings(pluginId);
 
 	/// <summary>What to say where a plugin's tool would be when that plugin is off.</summary>
-	public static string OffNote(string pluginId, string what) => $"{what} {(what.EndsWith('s') ? "are" : "is")} part of the {Find(pluginId)?.Name ?? pluginId} plugin, switched off now. Switch it on under Plugins.";
+	public static string OffNote(string pluginId, string what) => On(pluginId) && PluginRuntime.Missing(pluginId) is { } why
+		? $"{what} {(what.EndsWith('s') ? "come" : "comes")} with the {Find(pluginId)?.Name ?? pluginId} plugin, which isn't working: {why}."
+		: $"{what} {(what.EndsWith('s') ? "are" : "is")} part of the {Find(pluginId)?.Name ?? pluginId} plugin, switched off now. Switch it on under Plugins.";
 
 	/// <summary>Whether a panel's plugin (either one, for a shared panel) is on.</summary>
 	public static bool PanelOn(string panelId) => PluginsOfPanel(panelId).Any(On);

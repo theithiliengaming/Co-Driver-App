@@ -35,6 +35,14 @@ public interface IPluginHost
 	void AddPanel(PluginPanel panel);
 	/// <summary>The plugin's own settings, shown on its card under Plugins (⚙).</summary>
 	void AddSettings(Func<Control> settings);
+	/// <summary>
+	/// Kit 2 (v2.0, Interstellar's own plugins): this plugin brings one of Uplink's making tool sets - "routes" (Co-Driver:
+	/// the route editor, Record a Route, New from Places and Points, Merge, Copy Points), "flight-courses" (Co-Pilot: the
+	/// Flight Course editor) or "terrain" (Surveyor: capture, marks, features, mesh shaping, exports). Uplink shows those
+	/// tools while the plugin is on. Each set can only come from its own plugin.
+	/// </summary>
+	void Offer(string toolSet);
+
 	/// <summary>A short message in Uplink's status line.</summary>
 	void Say(string message);
 	/// <summary>A line in Uplink's log (Settings ▸ Support sends it when the racer asks for help).</summary>

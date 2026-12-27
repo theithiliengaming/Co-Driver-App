@@ -197,6 +197,9 @@ public static class AppUpdate
 			+ ":closed\r\n"
 			+ endAll
 			+ "ping -n 3 127.0.0.1 >nul\r\n"
+			// v2.0: the plugins shipped with Uplink are replaced whole, so a file a plugin no longer has can't stay behind and
+			// spoil its signature. Only when the download brings its own; plugins the racer added live in their Uplink folder.
+			+ $"if exist \"{source}\\plugins\" if exist \"{In("plugins")}\" rmdir /S /Q \"{In("plugins")}\"\r\n"
 			+ copy
 			+ "if not errorlevel 8 goto copied\r\n"
 			+ endAll
