@@ -1076,8 +1076,17 @@ public static class RoutesPreview
 	}
 
 	/// <summary>CI: a mesh, contour lines and points in the terrain library.</summary>
-	public static void SeedLibrary()
+	public static void SeedLibrary(Uplink.Panel.ViewModels.ShellViewModel? shell = null)
 	{
+		// In a window of its own, turned to the hill.
+		if (shell != null)
+			Dispatcher.UIThread.Post(() =>
+			{
+				FlightCourseView view = new FlightCourseView(shell, groundOnly: true);
+				Window window = new Window { Title = "Co-Driver · Library preview", Width = 1010, Height = 700, Position = new PixelPoint(0, 0), Content = view };
+				window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(view.PreviewLibrary, DispatcherPriority.Background);
+				window.Show();
+			}, DispatcherPriority.Background);
 		foreach (TerrainLibraryItem i in TerrainLibrary.All.ToList()) TerrainLibrary.Remove(i);
 		var c = System.Globalization.CultureInfo.InvariantCulture;
 		static double Hill(double x, double y) => 160 * Math.Exp(-(x * x + y * y) / 90000) + 25 * Math.Sin(x / 90) * Math.Cos(y / 70);

@@ -38,7 +38,7 @@ internal static class ShapeChecks
 		byte[] bin = new byte[134]; bin[80] = 1; BitConverter.GetBytes(2f).CopyTo(bin, 108); BitConverter.GetBytes(3f).CopyTo(bin, 124);
 		Check(stl is { Faces.Count: 1 } && ShapeReader.Read("b.stl", bin, out _) is { Faces.Count: 1, Vertices.Count: 3 }, "stl: text and binary");
 		var dxf = Shape("a.dxf", "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\n3DFACE\n10\n0\n20\n0\n30\n0\n11\n1\n21\n0\n31\n0\n12\n1\n22\n1\n32\n0\n13\n0\n23\n1\n33\n0\n0\nLWPOLYLINE\n70\n1\n38\n5\n10\n0\n20\n0\n10\n1\n20\n0\n10\n1\n20\n1\n0\nPOLYLINE\n70\n64\n0\nVERTEX\n70\n192\n10\n0\n20\n0\n30\n0\n0\nVERTEX\n70\n192\n10\n1\n20\n0\n30\n0\n0\nVERTEX\n70\n192\n10\n0\n20\n1\n30\n0\n0\nVERTEX\n70\n128\n71\n1\n72\n2\n73\n3\n0\nSEQEND\n0\nTEXT\n1\nhi\n0\nENDSEC\n0\nEOF\n", out _);
-		Check(dxf is { Faces.Count: 3, Lines.Count: 3, UnitM: 0.001 } && dxf.Lines[0].A.Z == 5 && dxf.Notes[0].Contains("1 TEXT"), "dxf: faces, flat polylines at their height, meshes, millimetres, and what was left out");
+		Check(dxf is { Faces.Count: 3, Lines.Count: 3, UnitM: 0.001 } && dxf.Lines[0].A.Z == 5 && dxf.Notes[0] == "Not shown: 1 TEXT.", "dxf: faces, flat polylines at their height, meshes, millimetres, and what was left out");
 		Check(Shape("a.csv", "x,y,z\n1,2,3\n4;5;6\n", out _) is { Points.Count: 2 }, "points: with a heading, commas or semicolons");
 		Check(Shape("a.obj", "hello", out string? nothing) == null && nothing != null && Shape("a.3dm", "hello", out string? notRhino) == null && notRhino == "that isn't a Rhino file", "a file with nothing to show says so");
 

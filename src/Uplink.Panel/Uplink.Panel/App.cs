@@ -1126,7 +1126,7 @@ public class App : Application
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlightPractice(classicDesktopStyleApplicationLifetime.MainWindow, practiceShell), DispatcherPriority.Background);
 			}
-			if (array.Contains("--library-preview")) Dispatcher.UIThread.Post(RoutesPreview.SeedLibrary, DispatcherPriority.Background);
+			if (array.Contains("--library-preview")) Dispatcher.UIThread.Post(() => RoutesPreview.SeedLibrary(classicDesktopStyleApplicationLifetime.MainWindow?.DataContext as Uplink.Panel.ViewModels.ShellViewModel), DispatcherPriority.Background);
 			if (array.Contains("--routemap-preview"))
 			{
 				Dispatcher.UIThread.Post(() => RoutesPreview.ShowRouteMap(classicDesktopStyleApplicationLifetime.MainWindow, array.Contains("--globe")), DispatcherPriority.Background);
