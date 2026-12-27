@@ -168,11 +168,21 @@ public static class Plugins
 	/// </summary>
 	public static string OfPanel(string panelId) => panelId switch
 	{
-		"notes" or "turn" => CoDriver,
+		// v2.0.1 (owner, 27 Dec): the Nav Map, Rally Cards and the speedometer are Co-Driver's, with the notes and Turn Arrow.
+		"notes" or "turn" or "navmap" or "rallycards" or "speedo" => CoDriver,
 		"flighthud" => CoPilot,
 		DashPanel => Dashes,
 		_ => PluginRuntime.PluginOfPanel(panelId) ?? Uplink
 	};
+
+	/// <summary>
+	/// The order plugin groups are listed in (Panels / HUD, custom tabs, event rules): Uplink's own first, then Co-Driver,
+	/// Co-Pilot, Surveyor and Dashes (owner, 27 Dec 2026), then any other plugin.
+	/// </summary>
+	public static readonly string[] GroupOrder = { Uplink, CoDriver, CoPilot, Surveyor, Dashes };
+
+	/// <summary>Where a plugin's group goes in <see cref="GroupOrder"/> (others after, in their own order).</summary>
+	public static int GroupRank(string pluginId) => Array.IndexOf(GroupOrder, pluginId) is var i and >= 0 ? i : GroupOrder.Length;
 
 	/// <summary>Every plugin that offers a panel (one each since v2.0: the shared ones are Uplink's own now).</summary>
 	public static IReadOnlyList<string> PluginsOfPanel(string panelId) => new[] { OfPanel(panelId) };

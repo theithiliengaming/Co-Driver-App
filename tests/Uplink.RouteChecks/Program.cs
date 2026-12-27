@@ -1914,16 +1914,18 @@ Console.WriteLine("== event panel rules (where panels may be)");
 {
 	// v2.0: the race panels are Uplink's own, so a plugin-wide rule covers only that plugin's extras.
 	var rules = new Dictionary<string, string> { ["plugin:codriver"] = EventPanels.AppOnly, ["navmap"] = EventPanels.None };
-	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
+	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly
 		&& EventPanels.RuleFor(rules, null, EventModes.Full, "notes") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "routebar") == EventPanels.Any,
-		"v2.0: a Co-Driver rule covers its extras (notes, Turn Arrow), not Uplink's race panels; a panel's own rule wins");
+		"v2.0.1: a Co-Driver rule covers its panels (notes, Turn Arrow, speedometer...), not Uplink's route bar; a panel's own rule wins");
 	Check(EventPanels.RuleFor(null, new List<string> { "hud" }, EventModes.Full, "hud") == EventPanels.None && EventPanels.RuleFor(null, null, EventModes.Transponder, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(null, null, EventModes.Transponder, "tripmeter") == EventPanels.Any, "older hidden lists and transponder defaults still switch panels off");
 	Check(EventPanels.RuleFor(new() { ["telemetry"] = EventPanels.AppOnly }, null, EventModes.Full, "tele-speed") == EventPanels.AppOnly, "one rule covers every telemetry panel");
-	Check(EventPanels.PluginOf("navmap") == "uplink" && EventPanels.PluginOf("heading") == "uplink" && EventPanels.PluginOf("speedo") == "uplink" && EventPanels.PluginOf("rallycards") == "uplink"
+	Check(EventPanels.PluginOf("navmap") == "codriver" && EventPanels.PluginOf("heading") == "uplink" && EventPanels.PluginOf("speedo") == "codriver" && EventPanels.PluginOf("rallycards") == "codriver"
+		&& EventPanels.PluginOf("routebar") == "uplink" && EventPanels.PluginOf("tripmeter") == "uplink"
 		&& EventPanels.PluginOf("flighthud") == "copilot" && EventPanels.PluginOf("tele-dash") == "dashes" && EventPanels.PluginOf("tele-sample-where") == "sample" && EventPanels.PluginOf("tele-speed") == "uplink",
-		"v2.0: the race panels are Uplink's; the Flight HUD is Co-Pilot's, the Dash is Dashes', a plugin file's panels are its own");
+		"v2.0.1: the Nav Map, Rally Cards and speedometer are Co-Driver's; the route bar, trip meter and heading tape stay Uplink's; the Flight HUD is Co-Pilot's, the Dash is Dashes'");
+	Check(EventPanels.Plugins.Select(p => p.Id).SequenceEqual(new[] { "uplink", "codriver", "copilot", "surveyor", "dashes" }), "v2.0.1: plugins are listed Uplink, Co-Driver, Co-Pilot, Surveyor, Dashes");
 	Check(EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None }, null, EventModes.Full, "tele-dash") == EventPanels.None
 		&& EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None, ["telemetry"] = EventPanels.Any }, null, EventModes.Full, "tele-dash") == EventPanels.Any
 		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None }, null, EventModes.Full, "heading") == EventPanels.Any,

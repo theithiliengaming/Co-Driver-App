@@ -211,7 +211,8 @@ public static class EventPanels
 	/// </summary>
 	public static string PluginOf(string panelId) => panelId switch
 	{
-		"notes" or "turn" => "codriver",
+		// v2.0.1 (owner, 27 Dec): the Nav Map, Rally Cards and the speedometer are Co-Driver's too.
+		"notes" or "turn" or "navmap" or "rallycards" or "speedo" => "codriver",
 		"flighthud" => "copilot",
 		"tele-dash" => "dashes",
 		_ when panelId.StartsWith("tele-", StringComparison.Ordinal) && panelId.IndexOf('-', 5) is > 5 and var dash => panelId[5..dash],
@@ -224,7 +225,7 @@ public static class EventPanels
 	/// </summary>
 	public static IReadOnlyList<string> PluginsOf(string panelId) => new[] { PluginOf(panelId) };
 
-	public static readonly (string Id, string Name)[] Plugins = { ("codriver", "Co-Driver"), ("copilot", "Co-Pilot"), ("dashes", "Dashes"), ("surveyor", "Surveyor"), ("uplink", "Interstellar Uplink") };
+	public static readonly (string Id, string Name)[] Plugins = { ("uplink", "Interstellar Uplink"), ("codriver", "Co-Driver"), ("copilot", "Co-Pilot"), ("surveyor", "Surveyor"), ("dashes", "Dashes") };
 
 	/// <summary>
 	/// What an event allows for a panel: its rule for the panel, else for the panel's plugin, else allowed anywhere. The older

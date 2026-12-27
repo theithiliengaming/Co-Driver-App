@@ -7,6 +7,12 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.1
+
+- **The Nav Map, Rally Cards and the speedometer are Co-Driver's.** They show under Co-Driver in Panels / HUD, come off the game when Co-Driver is switched off, and follow an event's Co-Driver rule. The route bar, trip meter and heading tape stay Uplink's own.
+- **Plugin groups in order:** Panels / HUD, custom tabs and the event editor's panel rules now list Uplink first, then Co-Driver, Co-Pilot, Surveyor and Dashes.
+- **The Telemetry page shows the game's own readouts only.** The Dash is under Panels / HUD with Dashes, where you switch it on and place it.
+
 ## v2.0
 
 **Co-Driver is now Interstellar Uplink.** One app for every Interstellar event, with Co-Driver (ground) and Co-Pilot (flight) as plugins inside it.
