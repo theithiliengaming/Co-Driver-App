@@ -1233,7 +1233,7 @@ public interface IEventDeskSource
 }
 
 /// <summary>The real panel behind the Events window.</summary>
-public sealed class ShellEventDeskSource : IEventDeskSource
+public sealed class ShellEventDeskSource : IEventDeskSource, ITrackLibrarySource
 {
 	private readonly ShellViewModel _shell;
 
@@ -1241,7 +1241,16 @@ public sealed class ShellEventDeskSource : IEventDeskSource
 	{
 		_shell = shell;
 		_shell.Core.EventDeskUpdated += () => Changed?.Invoke();
+		_shell.TrackLibraryChanged += () => TracksChanged?.Invoke();
 	}
+
+	// v2.1: Race Control's Track Library.
+	public IReadOnlyList<RaceControlTrack> OfficialTracks => _shell.OfficialTracks;
+	public bool IsStaff => _shell.IsStaff;
+	public event Action? TracksChanged;
+	public Task<string?> SendRouteAsync(RouteLayer route) => _shell.SendRouteToRaceControlAsync(route);
+	public Task<string?> RemoveAsync(Guid trackId) => _shell.RemoveRaceControlTrackAsync(trackId);
+	public Task<string> RefreshAsync() => _shell.RefreshRaceControlTracksAsync();
 
 	public EventDeskState? Desk => _shell.Core.IsConnected ? _shell.Core.EventDesk : null;
 	public bool Connected => _shell.Core.IsConnected;

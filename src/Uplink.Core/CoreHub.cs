@@ -298,17 +298,34 @@ public sealed partial class CoreHub
 	private void MapUpload(string uuid, MapUpload upload)
 	{
 		var (answer, changed) = _maps.Receive(upload, uuid, Name(uuid),
-			lobby => { lock (_gate) return _lobbies.Find(lobby) is { EventId: null } l && l.Has(uuid); },
+			lobby =>
+			{
+				lock (_gate)
+				{
+					if (lobby == Uplink.Protocol.MapUpload.RaceControlLibrary) return _racers.Find(uuid) is { Coordinator: true };
+					return _lobbies.Find(lobby) is { EventId: null } l && l.Has(uuid);
+				}
+			},
 			(lobby, mapId) =>
 			{
 				lock (_gate)
 				{
+					if (lobby == Uplink.Protocol.MapUpload.RaceControlLibrary)
+						return _racers.Find(uuid) is { Coordinator: true } staff && (staff.LeadCoordinator || staff.Owner || _maps.Find(mapId)?.SharedBy == uuid);
 					var l = _lobbies.Find(lobby);
 					if (l == null) return false;
 					return l.LeadUuid == uuid || _maps.Find(mapId, lobby)?.SharedBy == uuid;
 				}
 			});
 		var outbound = new List<Outbound> { Message(Topics.MapUploadResponse(uuid), answer, ProtocolJsonContext.Default.MapUploadAnswer) };
+		if (changed && upload.Lobby == Uplink.Protocol.MapUpload.RaceControlLibrary)
+		{
+			// v2.1: a track sent to (or taken out of) Race Control's Track Library is an official track: read the folder again,
+			// which sends every racer online the new list (CoreMapsChanged). Done outside both locks.
+			Send(outbound);
+			_maps.ReloadCore();
+			return;
+		}
 		if (changed)
 		{
 			lock (_gate)

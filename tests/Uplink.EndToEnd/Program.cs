@@ -529,6 +529,33 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	Check(deskClaim.Ok, $"the key makes the racer a coordinator ({deskClaim.Detail ?? deskClaim.Error})");
 	await Eventually(() => lead.EventDesk is { IsCoordinator: true, IsLead: true } ? "y" : null, "the coordinator's desk");
 
+	// v2.1: Race Control's Track Library - only staff send a route; it becomes an official track every racer is listed.
+	{
+		var gatePlaces = new List<Uplink.Contracts.MapEditing.Place>
+		{
+			new("RC Start", new[] { gate.CentreKm.X, gate.CentreKm.Y, gate.CentreKm.Z }),
+			new("RC Finish", new[] { gate.CentreKm.X + 0.5, gate.CentreKm.Y, gate.CentreKm.Z })
+		};
+		var rcTrack = Uplink.Contracts.MapEditing.FromPlaces("RC Library Test", "Stanton", Uplink.Contracts.MapKind.Body, "Daymar", 0, gatePlaces) with { Id = Guid.NewGuid() };
+		Check(Uplink.Contracts.MapEditing.TryPack(rcTrack, new Dictionary<string, byte[]>(), null, out byte[] rcPackage, out string? rcProblem), $"a route is packed as a track ({rcProblem})");
+		var rcGuest = await guest.ShareMapAsync(rcPackage, MapUpload.RaceControlLibrary);
+		Check(!rcGuest.Done && rcGuest.Error?.Contains("staff key") == true, $"a racer without a staff key can't send a route to Race Control ({rcGuest.Error})");
+		var rcGuestRefresh = await guest.EventAsync(new EventRequest { Action = EventRequest.TracksReload });
+		Check(!rcGuestRefresh.Ok, "nor refresh Race Control's tracks");
+		var rcSent = await lead.ShareMapAsync(rcPackage, MapUpload.RaceControlLibrary);
+		Check(rcSent.Done && rcSent.MapId == rcTrack.Id, $"staff send a route to Race Control's Track Library ({rcSent.Error})");
+		var rcListed = await Eventually(() => guest.Membership?.Maps.FirstOrDefault(m => m.Id == rcTrack.Id), "every racer is listed the new official track");
+		Check(rcListed.SharedBy == lead.Uuid && rcListed.Name == "RC Library Test", "with who sent it");
+		var rcRefresh = await lead.EventAsync(new EventRequest { Action = EventRequest.TracksReload });
+		Check(rcRefresh.Ok, $"staff refresh the library from the server ({rcRefresh.Detail ?? rcRefresh.Error})");
+		await Eventually(() => lead.Membership?.Maps.Any(m => m.Id == rcTrack.Id) == true ? "y" : null, "the track is still listed after the server reads its folder again");
+		var rcNotTheirs = await guest.UnshareMapAsync(rcTrack.Id, MapUpload.RaceControlLibrary);
+		Check(!rcNotTheirs.Done, "a racer can't take a track out");
+		var rcGone = await lead.UnshareMapAsync(rcTrack.Id, MapUpload.RaceControlLibrary);
+		Check(rcGone.Done, $"staff take it out again ({rcGone.Error})");
+		await Eventually(() => guest.Membership?.Maps.All(m => m.Id != rcTrack.Id) == true ? "y" : null, "and it leaves every racer's list");
+	}
+
 	// Settings ▸ Support: a racer asks for help; moderators see it (and are pinged), and mark it handled.
 	var supShort = await guest.EventAsync(new EventRequest { Action = EventRequest.Support, Status = "Timing or results", Note = "help" });
 	Check(!supShort.Ok, $"a support request needs a few words ({supShort.Error})");

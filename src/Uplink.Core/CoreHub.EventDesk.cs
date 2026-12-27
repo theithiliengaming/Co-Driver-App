@@ -197,6 +197,13 @@ public sealed partial class CoreHub
 				return LinkDriver(uuid, r.Key, r.Name, outbound, r.AppVersion) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
 			case EventRequest.Ping:
 				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
+			case EventRequest.TracksReload:
+			{
+				if (!racer.Coordinator) return Fail("only event staff (with a staff key) can refresh Race Control's tracks");
+				// ReloadCore tells everyone online (CoreMapsChanged) once it has read the folder; it takes its own lock.
+				ThreadPool.QueueUserWorkItem(_ => _maps.ReloadCore());
+				return Done($"the server is reading its tracks again ({_maps.CoreMaps.Count} now)");
+			}
 			case EventRequest.Watch:
 			{
 				var watchProblem = WatchReport(uuid, r.EventId, r.On == true, r.Watching != false);

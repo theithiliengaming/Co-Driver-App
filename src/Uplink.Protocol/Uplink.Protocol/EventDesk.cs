@@ -301,6 +301,9 @@ public sealed class EventRequest
 	public const string Prune = "prune";
 	/// <summary>Anyone: the server's clock, to measure the round trip.</summary>
 	public const string Ping = "ping";
+
+	/// <summary>v2.1, staff: the server reads its tracks folder again (tracks added on the droplet) and sends everyone the list.</summary>
+	public const string TracksReload = "tracks-reload";
 	// lead coordinators
 	/// <summary>Remove the log and trails of every finished event from the server (results stay).</summary>
 	public const string PruneAll = "pruneall";

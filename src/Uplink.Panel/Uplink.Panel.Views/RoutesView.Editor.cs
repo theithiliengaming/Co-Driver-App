@@ -357,7 +357,9 @@ public sealed partial class RoutesView
 			new Separator(),
 			MenuItem("Export…", true, () => With(l => { FlushPending(); _ = ExportAsync(l); })),
 			MenuItem("Export Points…", true, () => With(OpenExportPoints)),
-			MenuItem("Send to Race Control as a Track…", true, () => With(l => { FlushPending(); _ = ExportTrackAsync(l); })),
+			// v2.1: only event staff (with a staff key) send routes to Race Control; the track shows up in Race Control ▸ Tracks.
+			MenuItem(_vm.IsStaff() ? "Send to Race Control as a Track" : "Send to Race Control as a Track (Staff Key Needed)", _vm.IsStaff(), () => With(l => { FlushPending(); _ = SendTrackAsync(l); })),
+			MenuItem("Save as a Track File…", true, () => With(l => { FlushPending(); _ = ExportTrackAsync(l); })),
 			new Separator(),
 			MenuItem("Merge with Other Routes…", true, () => With(OpenMerge)),
 			MenuItem("Copy Points from Another Route…", true, () => With(OpenCopyPoints)),
