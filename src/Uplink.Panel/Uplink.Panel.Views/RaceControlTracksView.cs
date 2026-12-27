@@ -81,6 +81,8 @@ public sealed class RaceControlTracksView : UserControl
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tracks.TracksChanged -= changed; _desk.Changed -= changed; };
 	}
 
+	private static void MapSummaryOf(RaceControlTrack t, out Uplink.Protocol.MapSummary summary) => summary = t.Summary;
+
 	private static Control Right(Control c) { DockPanel.SetDock(c, Dock.Right); return c; }
 
 	private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
@@ -89,7 +91,7 @@ public sealed class RaceControlTracksView : UserControl
 	{
 		var all = _tracks.OfficialTracks;
 		bool staff = _tracks.IsStaff;
-		string shape = staff + "|" + string.Join(";", all.Select(t => $"{t.Summary.Id}/{t.Summary.Revision}/{t.OnThisPc}")) + "|" + string.Join(";", _desk.Routes.Select(r => r.Id + r.Name));
+		string shape = staff + "|" + string.Join(";", all.Select(t => $"{t.Summary.Id}/{t.Summary.Revision}/{t.OnThisPc}")) + "|" + string.Join(";", _desk.Routes.Select(r => r.Id + r.Name)) + "|" + string.Join(";", (_desk.Desk?.Community ?? new()).Select(c => c.Settings.TrackId + "/" + c.Settings.Published));
 		if (!force && shape == _shape) return;
 		_shape = shape;
 
@@ -123,6 +125,12 @@ public sealed class RaceControlTracksView : UserControl
 			right.Children.Add(here);
 			if (staff)
 			{
+				// v2.1: put the track on the Community Leaderboard, with its instructions and pre-start steps.
+				var community = Ui.Little(new Button { Content = (_desk.Desk?.Community.FirstOrDefault(x => x.Settings.TrackId == t.Summary.Id) is { } c ? (c.Settings.Published ? "★ Community…" : "Community (Hidden)…") : "Community…") });
+				ToolTip.SetTip(community, "Publish this track on the Interstellar Community Leaderboard for anyone to race solo, with its instructions, pre-start steps and finish.");
+				MapSummaryOf(t, out var summary);
+				community.Click += (object? _, RoutedEventArgs _) => CommunityTrackEditor.Open(TopLevel.GetTopLevel(this) as Window, _desk, _tracks, summary);
+				right.Children.Add(community);
 				var remove = Ui.Little(new Button { Content = "Remove" });
 				ToolTip.SetTip(remove, t.SentByMe ? "Takes the track out of the library for everyone." : "Only whoever sent it, or a moderator, can take it out.");
 				Guid id = t.Summary.Id;

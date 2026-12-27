@@ -91,6 +91,10 @@ public static class WebsiteApi
 		}));
 
 		api.MapGet("/tracks", (MapLibrary maps) => Results.Ok(maps.CoreMaps.Select(TrackJson)));
+		// v2.1: the Interstellar Community Leaderboard - published community tracks, their top times and the latest records.
+		api.MapGet("/community/tracks", (CoreHub hub) => Results.Ok(hub.CommunityPublic()));
+		api.MapGet("/community/tracks/{id:guid}", (Guid id, CoreHub hub) => hub.CommunityPublicTrack(id) is { } track ? Results.Ok(track) : Results.NotFound());
+		api.MapGet("/community/records", (CoreHub hub) => Results.Ok(hub.CommunityRecords()));
 
 		api.MapGet("/tracks/{id:guid}", (Guid id, MapLibrary maps) =>
 			maps.Find(id) is { Lobby: null } m ? Results.Ok(TrackJson(m)) : Results.NotFound());

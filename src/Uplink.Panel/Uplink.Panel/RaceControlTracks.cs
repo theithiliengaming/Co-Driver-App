@@ -38,6 +38,9 @@ public interface ITrackLibrarySource
 
 	/// <summary>The server reads its tracks again and this PC downloads what changed. A line to show.</summary>
 	Task<string> RefreshAsync();
+
+	/// <summary>v2.1: where you are now (body-local km), for setting a step's spot or a zone; null when unknown.</summary>
+	Vec3? HereKm();
 }
 
 /// <summary>A route as a track package (.pfmap bytes), on the body and frame of a track already on that moon or planet.</summary>

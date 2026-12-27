@@ -43,6 +43,7 @@ public sealed partial class CoreHub
 	private readonly RacerRegistry _racers;
 	private readonly LobbyStore _lobbies;
 	private readonly MapLibrary _maps;
+	private readonly Uplink.Core.Community.CommunityStore _community;
 	private readonly ResultStore _results;
 	private readonly EventStore _events;
 	private readonly Uplink.Core.News.NewsStore _news;
@@ -71,9 +72,10 @@ public sealed partial class CoreHub
 	private readonly CoordinatorKeyStore _coordinatorKeys;
 	private readonly EventFiles _files;
 
-	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, Uplink.Core.Support.SupportStore support, Uplink.Core.Industry.IndustryStore industry, Uplink.Core.News.NewsStore news, ILogger<CoreHub> log, TimeProvider? time = null)
+	public CoreHub(RacerRegistry racers, LobbyStore lobbies, MapLibrary maps, ResultStore results, EventStore events, CoordinatorKeyStore coordinatorKeys, EventFiles files, TeamStore teams, Uplink.Core.Support.SupportStore support, Uplink.Core.Industry.IndustryStore industry, Uplink.Core.News.NewsStore news, Uplink.Core.Community.CommunityStore community, ILogger<CoreHub> log, TimeProvider? time = null)
 	{
 		_support = support;
+		_community = community;
 		_news = news;
 		_industry = industry;
 		_teams = teams;
@@ -209,6 +211,8 @@ public sealed partial class CoreHub
 		{
 			if (_online.TryGetValue(uuid, out var p)) _online[uuid] = p with { LastHeardUtc = Now, Container = update.Container ?? p.Container };
 			_positionHeard[uuid] = Now;
+			// v2.1: community runs are timed from every position, in a lobby or not.
+			CommunityPosition(uuid, update);
 			foreach (var lobby in _lobbies.Of(uuid).ToList())
 			{
 				if (!MayPublish(lobby, uuid)) continue;
@@ -1013,6 +1017,7 @@ public sealed partial class CoreHub
 		lock (_gate)
 		{
 			var now = Now;
+			CommunityTick(now);
 			foreach (var race in _races.Values.ToList())
 			{
 				if (!race.Tick(now)) continue;

@@ -1858,6 +1858,41 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		return RouteTrackPackage.Problem(await Core.UnshareMapAsync(trackId, MapUpload.RaceControlLibrary));
 	}
 
+	// ================================================================ v2.1: Community Tracks
+
+	/// <summary>Where you are now on a moon or planet (body-local km), from r_DisplayInfo in the last 10 s; null otherwise.</summary>
+	public Vec3? LatestLocalKm()
+	{
+		if (!_session.TryGetLatest(out PositionSample sample) || DateTime.UtcNow - sample.TimestampUtc > TimeSpan.FromSeconds(10)) return null;
+		return Nav.WithLocal(sample, out bool _).Local;
+	}
+
+	/// <summary>
+	/// The pre-start steps this PC vouches for: ticked boxes, and on foot or in a vehicle as game telemetry says on this PC.
+	/// Only the step numbers go to the server - never the telemetry (CIG Developer Terms §5). Spots and zones the server
+	/// checks itself from your positions.
+	/// </summary>
+	public List<int> CommunityAppSteps(CommunityTrackSettings settings, ISet<int> ticked)
+	{
+		var (_, onFoot) = PanelFit.Read(GameTelemetryHub.Current?.Latest, DateTime.UtcNow);
+		var done = new List<int>();
+		for (int i = 0; i < settings.Steps.Count; i++)
+		{
+			bool yes = settings.Steps[i].Kind switch
+			{
+				CommunityStepKinds.Tick => ticked.Contains(i),
+				CommunityStepKinds.OnFootAt => onFoot == true,
+				CommunityStepKinds.InVehicle => onFoot == false,
+				_ => false
+			};
+			if (yes) done.Add(i);
+		}
+		return done;
+	}
+
+	/// <summary>True when game telemetry is coming in (the on-foot and in-vehicle steps need it).</summary>
+	public bool TelemetrySays => PanelFit.Read(GameTelemetryHub.Current?.Latest, DateTime.UtcNow).OnFoot != null;
+
 	/// <summary>The server reads its tracks folder again and tells everyone; this PC also downloads anything it's missing.</summary>
 	public async Task<string> RefreshRaceControlTracksAsync()
 	{
