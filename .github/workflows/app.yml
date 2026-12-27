@@ -791,7 +791,9 @@ jobs:
           tar -C release -czf out/Interstellar-Uplink-linux-x64.tar.gz Interstellar-Uplink
           bash deploy/linux/make-appimage.sh release/Interstellar-Uplink out/Interstellar-Uplink-linux-x64.AppImage
           # The AppImage runs (its own runtime, no FUSE needed for this check).
-          out/Interstellar-Uplink-linux-x64.AppImage --appimage-extract-and-run --plugins-report $RUNNER_TEMP/ai.txt --plugins-on codriver && grep -q 'plugin|codriver|2.0.0|started' $RUNNER_TEMP/ai.txt && echo "the AppImage starts and loads its plugins"
+          xvfb-run -a out/Interstellar-Uplink-linux-x64.AppImage --appimage-extract-and-run --plugins-report $RUNNER_TEMP/ai.txt --plugins-on codriver
+          grep -q 'plugin|codriver|2.0.0|started|Interstellar eSports||routes' $RUNNER_TEMP/ai.txt || { echo "::error::the AppImage didn't start or didn't load its plugins"; exit 1; }
+          echo "the AppImage starts and loads its signed plugins"
           ls -la out
 
       - uses: actions/upload-artifact@v4
