@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Uplink.Contracts;
 using Uplink.Navigation;
 using Uplink.Navigation.Editing;
+using Uplink.Panel.ViewModels;
 
 namespace Uplink.Panel.Views;
 
