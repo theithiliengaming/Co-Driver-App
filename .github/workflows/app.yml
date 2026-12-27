@@ -642,6 +642,10 @@ jobs:
           # A copy of the release, with plugins in its plugins folder (the release itself stays as it is).
           $app = Join-Path $env:RUNNER_TEMP "plugin-test"
           Copy-Item -Recurse release/Interstellar-Uplink $app
+          # A release build trusts only Interstellar's key, so the throwaway-key checks run on this copy marked as a
+          # development build (where UPLINK_DEV_PLUGIN_KEYS counts). The real plugin files are checked with only
+          # Interstellar's key either way. The release itself keeps its version.
+          '{"version":"dev","build":0,"commit":"smoke"}' | Set-Content -Encoding utf8 "$app/version.json"
           $out = "samples/Uplink.SamplePlugin/bin/Release/net10.0"
           foreach ($name in @('sample', 'changed', 'unsigned')) {
             $dir = "$app/plugins/$name"
