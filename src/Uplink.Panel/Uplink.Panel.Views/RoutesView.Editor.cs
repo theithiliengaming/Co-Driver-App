@@ -548,6 +548,12 @@ public sealed partial class RoutesView
 		rowsHost.Children.Add(_dropLayer);
 		ScrollViewer scroll = new ScrollViewer { Content = rowsHost, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
 		DockPanel dock = new DockPanel();
+		// v2.0.2: the shared map toolbar (as on the Route Map), and a place for its tools' small forms.
+		_toolbar = new MapToolbar(Uplink.Navigation.Editing.MapViews.MyRoutes, this);
+		_toolbar.ListenTo(this);
+		StackPanel tools = new StackPanel { Children = { _toolbar, _formHost } };
+		DockPanel.SetDock(tools, Dock.Top);
+		dock.Children.Add(tools);
 		DockPanel.SetDock(_editorHead, Dock.Top);
 		dock.Children.Add(_editorHead);
 		dock.Children.Add(scroll);
@@ -902,6 +908,7 @@ public sealed partial class RoutesView
 		};
 		ToolTip.SetTip(numCell, Location(layer, p) + (p.Group.Length > 0 ? "\nIn a group - it moves with the other marks of its group." : "") + (p.Locked ? "\nLocked - right-click to unlock." : ""));
 		Place(row, numCell, 0);
+		Selectable(row, numCell, p.Id);
 		Place(row, IconButton(layer, p, dim), 1);
 		Place(row, ColourButton(layer, p, dim), 2);
 		Place(row, NameBox(layer, p, "Type a name…", dim), 3);
@@ -941,6 +948,7 @@ public sealed partial class RoutesView
 		minus.HorizontalAlignment = HorizontalAlignment.Right;
 		ToolTip.SetTip(minus, (p.Locked ? "Locked. " : "") + "Remove this attached point. " + Location(layer, p));
 		Place(row, minus, 0);
+		Selectable(row, row, p.Id);
 		Place(row, IconButton(layer, p, dim), 1);
 		Place(row, ColourButton(layer, p, dim), 2);
 		Place(row, NameBox(layer, p, "Type a name… (hazard or obstacle)", dim), 3);
@@ -1381,6 +1389,7 @@ public sealed partial class RoutesView
 		{
 			if (!_undo.TryGetValue(layer.Id, out List<byte[]>? stack)) _undo[layer.Id] = stack = new List<byte[]>();
 			stack.Add(_lastBytes);
+			_redo.Remove(layer.Id);
 			if (stack.Count > 60) stack.RemoveAt(0);
 		}
 		_lastBytes = now;
@@ -1394,6 +1403,11 @@ public sealed partial class RoutesView
 		byte[] was = stack[^1];
 		stack.RemoveAt(stack.Count - 1);
 		if (!RouteFile.TryRead(was, out RouteLayer? back, out string? problem) || back == null) { Say(problem ?? "could not undo"); return; }
+		// v2.0.2: what Undo takes back goes on Redo (one history for typing and the toolbar).
+		if (!_redo.TryGetValue(layer.Id, out List<byte[]>? redo)) _redo[layer.Id] = redo = new List<byte[]>();
+		redo.Add(RouteFile.Write(layer));
+		layer.Areas.Clear();
+		layer.Areas.AddRange(back.Areas);
 		layer.Name = back.Name;
 		layer.ObstaclesAreWaypoints = back.ObstaclesAreWaypoints;
 		layer.Points.Clear();
