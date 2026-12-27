@@ -62,7 +62,10 @@ public sealed class MapToolbar : CommandRibbon
 	{
 		foreach (var (id, b) in _buttons)
 		{
-			b.IsEnabled = _host.Can(id);
+			// Not available now: faded, but still there to hover for its name and what it does (a click does nothing).
+			bool can = _host.Can(id);
+			b.Opacity = can ? 1.0 : 0.3;
+			b.Cursor = can ? Cursor.Default : new Cursor(StandardCursorType.No);
 			b.Background = _host.IsOn(id) ? OnBack : Brushes.Transparent;
 		}
 	}

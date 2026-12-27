@@ -69,7 +69,7 @@ public static class MapCommands
 		// Select
 		new("select", "⬚", "Select", "Click points to select them; drag a box to select many; Shift adds", Select, "S", MapViews.All),
 		new("selectall", "▦", "Select All", "Select every point on the route", Select, "Ctrl+A", MapViews.All),
-		new("deselect", "⬜", "De-Select", "Clear the selection", Select, "Ctrl+D", MapViews.All),
+		new("deselect", "⊘", "De-Select", "Clear the selection", Select, "Ctrl+D", MapViews.All),
 		new("group", "⊡", "Group", "Make the selected points one group that moves together", Select, "Ctrl+G", MapViews.RouteEditing),
 		new("ungroup", "⊟", "Ungroup", "Take the selected points out of their groups", Select, "Ctrl+Shift+G", MapViews.RouteEditing),
 		// Draw
