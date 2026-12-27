@@ -47,6 +47,8 @@ public static class RaceModesPage
 		});
 		strip.Add("lobby", "Lobby", () => Scroll(Header(shell, PanelMode.Lobby), new Control[] { new PartyRaceCard(shell), new ControlView { DataContext = shell.Control, Flush = true } }, new[] { MapAndRoute(shell, finish: false) }));
 		strip.Add("event", "Race", () => RaceTab(shell, desk));
+		// v2.1: the Interstellar Community Leaderboard - tracks to race solo whenever you like, timed by the server.
+		strip.Add("community", "Community Tracks", () => new CommunityTracksView(shell, desk));
 		// v1.5: no Industry tab - Race takes every kind of event key (an Industry key opens the Industry join card there).
 		return strip;
 	}

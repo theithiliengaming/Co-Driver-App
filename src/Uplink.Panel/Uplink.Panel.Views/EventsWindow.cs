@@ -1251,6 +1251,7 @@ public sealed class ShellEventDeskSource : IEventDeskSource, ITrackLibrarySource
 	public Task<string?> SendRouteAsync(RouteLayer route) => _shell.SendRouteToRaceControlAsync(route);
 	public Task<string?> RemoveAsync(Guid trackId) => _shell.RemoveRaceControlTrackAsync(trackId);
 	public Task<string> RefreshAsync() => _shell.RefreshRaceControlTracksAsync();
+	public Vec3? HereKm() => _shell.LatestLocalKm();
 
 	public EventDeskState? Desk => _shell.Core.IsConnected ? _shell.Core.EventDesk : null;
 	public bool Connected => _shell.Core.IsConnected;
