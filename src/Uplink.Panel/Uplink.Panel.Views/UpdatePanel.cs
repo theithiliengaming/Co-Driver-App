@@ -146,8 +146,8 @@ public static class UpdatePanel
 	/// <summary>The release notes for a version (its GitHub release), or the latest release.</summary>
 	public static string ReleaseNotesUrl(AppVersionInfo offer) =>
 		offer.Version is { Length: > 0 } v && v != "dev"
-			? "https://github.com/theithiliengaming/Co-Driver-App/releases/tag/v" + v.TrimStart('v')
-			: "https://github.com/theithiliengaming/Co-Driver-App/releases/latest";
+			? "https://github.com/theithiliengaming/Interstellar-Uplink/releases/tag/v" + v.TrimStart('v')
+			: "https://github.com/theithiliengaming/Interstellar-Uplink/releases/latest";
 
 	/// <summary>
 	/// At start-up, before anything else: when the server offers a newer build, a window says so - download it, or

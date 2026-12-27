@@ -248,7 +248,7 @@ public sealed class AppShell : UserControl
 		close.PointerEntered += (object? _, PointerEventArgs _) => { close.Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFFE81123u)); close.Foreground = Brushes.White; };
 		close.PointerExited += (object? _, PointerEventArgs _) => { close.Background = Brushes.Transparent; close.ClearValue(Button.ForegroundProperty); };
 		buttons.Children.Add(close);
-		Control repo = IconButtons.Link("github.com/theithiliengaming/Co-Driver-App", "https://github.com/theithiliengaming/Co-Driver-App", 9.5);
+		Control repo = IconButtons.Link("github.com/theithiliengaming/Interstellar-Uplink", "https://github.com/theithiliengaming/Interstellar-Uplink", 9.5);
 		repo.HorizontalAlignment = HorizontalAlignment.Right;
 		repo.Margin = new Thickness(0, 0, 8, 0);
 		StackPanel right = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0), Children = { new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { lights, buttons } }, repo } };
