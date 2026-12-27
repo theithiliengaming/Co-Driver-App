@@ -172,6 +172,7 @@ public static class ShapeReader
 			var e = pairs.GetRange(i + 1, end - i - 1);
 			i = end - 1;
 			if (kind == "SECTION") { section = e.FirstOrDefault(x => x.Code == 2).Value ?? ""; if (section == "HEADER") Units(e, m); continue; }
+			if (kind == "ENDSEC") section = "";
 			if (section != "ENTITIES") continue;
 			double D(int code, double other = 0) { foreach (var x in e) if (x.Code == code && Num(x.Value, out double v)) return v; return other; }
 			bool Has(int code) => e.Any(x => x.Code == code);

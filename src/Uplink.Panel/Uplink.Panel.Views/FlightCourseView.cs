@@ -572,6 +572,9 @@ public sealed class FlightCourseView : UserControl
 		return list;
 	}
 
+	/// <summary>CI preview: turn to the newest library file.</summary>
+	public void PreviewLibrary() { if (TerrainLibrary.All.Count > 0) _library?.View(TerrainLibrary.All[0]); }
+
 	/// <summary>CI preview: open a course and check a run against it.</summary>
 	public void PreviewOpen(string path, GhostRun run, string selectGate)
 	{
