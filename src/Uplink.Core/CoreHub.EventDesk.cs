@@ -1386,7 +1386,9 @@ public sealed partial class CoreHub
 			}).ToList();
 		state.Teams = TeamsOf(uuid);
 		state.Industry = IndustryFor(racer);
-		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0 && state.Industry.Count == 0) return null;
+		// v2.1: every racer sees the community tracks (and their own run and alerts), event or not.
+		bool community = state.Community.Count > 0 || state.MyCommunityRun != null || state.CommunityAlerts.Count > 0;
+		if (!racer.Coordinator && !community && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0 && state.Industry.Count == 0) return null;
 		return state;
 	}
 
