@@ -304,6 +304,20 @@ public sealed class EventRequest
 
 	/// <summary>v2.1, staff: the server reads its tracks folder again (tracks added on the droplet) and sends everyone the list.</summary>
 	public const string TracksReload = "tracks-reload";
+
+	// v2.1: Community Tracks (claude/uplink-community-tracks.md).
+	/// <summary>Staff: save a community track's settings (<see cref="Community"/>).</summary>
+	public const string CommunitySave = "community-save";
+	/// <summary>A racer picks a community track to race (<see cref="TrackId"/>): the pre-start steps begin.</summary>
+	public const string CommunityPick = "community-pick";
+	/// <summary>The app's word on its own steps (<see cref="StepsDone"/>: on foot, in a vehicle, ticked boxes).</summary>
+	public const string CommunitySteps = "community-steps";
+	/// <summary>Every step is met: the countdown begins, and the clock starts on go.</summary>
+	public const string CommunityStart = "community-start";
+	/// <summary>Stop the run (or leave the steps): nothing is kept.</summary>
+	public const string CommunityStop = "community-stop";
+	/// <summary>Follow a track (<see cref="TrackId"/>, or none for every track) for alerts on a new record; <see cref="On"/> false stops.</summary>
+	public const string CommunityFollow = "community-follow";
 	// lead coordinators
 	/// <summary>Remove the log and trails of every finished event from the server (results stay).</summary>
 	public const string PruneAll = "pruneall";
@@ -539,6 +553,15 @@ public sealed class EventRequest
 	public DateTime? EntryOpensUtc { get; set; }
 	/// <summary>Save: the classes a solo racer picks from when registering (team events use <see cref="TeamRules.Classes"/>).</summary>
 	public List<string>? Classes { get; set; }
+
+	/// <summary>v2.1: a community track's settings (community-save).</summary>
+	public CommunityTrackSettings? Community { get; set; }
+
+	/// <summary>v2.1: the community track (community-pick, community-follow).</summary>
+	public Guid? TrackId { get; set; }
+
+	/// <summary>v2.1: the pre-start steps the app says are done (indexes): on foot, in a vehicle, ticked boxes.</summary>
+	public List<int>? StepsDone { get; set; }
 
 	public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(this, PartyJson.Options);
 	public static EventRequest? FromBytes(ReadOnlySpan<byte> bytes) => PartyJson.Read<EventRequest>(bytes);
@@ -1142,6 +1165,18 @@ public sealed class EventDeskState
 	public List<SupportTicket> Support { get; set; } = new();
 	/// <summary>This person's own support requests, recent first.</summary>
 	public List<SupportTicket> MySupport { get; set; } = new();
+
+	/// <summary>v2.1: the community tracks (published ones; staff also see those being set up).</summary>
+	public List<CommunityTrackInfo> Community { get; set; } = new();
+
+	/// <summary>v2.1: this racer's community run, while they're on one.</summary>
+	public CommunityRunState? MyCommunityRun { get; set; }
+
+	/// <summary>v2.1: recent new records on tracks this racer follows (newest first).</summary>
+	public List<CommunityAlert> CommunityAlerts { get; set; } = new();
+
+	/// <summary>v2.1: alerts for every community track's new records.</summary>
+	public bool CommunityAlertsAll { get; set; }
 	/// <summary>Industry events this person runs or whose team is in one.</summary>
 	public List<IndustryView> Industry { get; set; } = new();
 	public DateTime ServerUtc { get; set; }

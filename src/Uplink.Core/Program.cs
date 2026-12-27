@@ -33,6 +33,7 @@ builder.Services.AddSingleton<Uplink.Core.Racers.TeamStore>();
 builder.Services.AddSingleton<Uplink.Core.Support.SupportStore>();
 builder.Services.AddSingleton<Uplink.Core.Industry.IndustryStore>();
 builder.Services.AddSingleton<Uplink.Core.News.NewsStore>();
+builder.Services.AddSingleton<Uplink.Core.Community.CommunityStore>();
 builder.Services.AddSingleton<EventFiles>();
 builder.Services.AddSingleton<CoreHub>();
 builder.Services.AddSingleton<LiveFeed>();

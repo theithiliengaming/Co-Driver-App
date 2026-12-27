@@ -190,6 +190,7 @@ public sealed partial class CoreHub
 		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
 		if (RegistrationRequest(racer, r, outbound) is { } registrationReply) return registrationReply;
 		if (NewsRequest(racer, r) is { } newsReply) return newsReply;
+		if (CommunityRequest(racer, r, outbound) is { } communityReply) return communityReply;
 
 		switch (r.Action)
 		{
@@ -1310,6 +1311,7 @@ public sealed partial class CoreHub
 		if (racer.LeadCoordinator || racer.Owner) state.Support = _support.Open.ToList();
 		state.Mine = MyEventsOf(uuid);
 		NewsFor(racer, state);
+		CommunityFor(racer, state);
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;

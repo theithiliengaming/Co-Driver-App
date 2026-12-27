@@ -123,6 +123,15 @@ public sealed class Race(string groupId, string lobbyId)
 	/// </summary>
 	public int? ClockStartGate { get; set; }
 
+	/// <summary>
+	/// v2.1: checkpoints are reached within this distance (km) of their centre instead of crossed - for tracks made from
+	/// routes, whose points have no gates. Null: gates are crossed.
+	/// </summary>
+	public double? ReachKm { get; set; }
+
+	/// <summary>v2.1: times this race on these checkpoints instead of the map's gates (after <see cref="Prepare"/>).</summary>
+	public void UseGates(IReadOnlyList<GateGeometry> gates) => Gates = gates;
+
 	/// <summary>How a run ends: <see cref="Uplink.Protocol.EventClock.EndGate"/> (passing the finish gate), staff (race control's Finish button) or racer (the driver's own Finish button).</summary>
 	public string FinishBy { get; set; } = Uplink.Protocol.EventClock.EndGate;
 
@@ -320,7 +329,10 @@ public sealed class Race(string groupId, string lobbyId)
 		// Ended by a button, not the finish gate: the finish gate doesn't end the run.
 		if (index >= Gates.Count - 1 && FinishBy != Uplink.Protocol.EventClock.EndGate) return false;
 		if (index >= Gates.Count) return false;
-		var crossed = Gates[index].Crossed(previous.Km, previous.Utc, here, at);
+		// v2.1 (community tracks made from routes): a checkpoint is reached within ReachKm of its centre, not crossed.
+		var crossed = ReachKm is { } reach
+			? (Km(here, Gates[index].CentreKm) <= reach ? (GateCrossing?)new GateCrossing(at, 0, 0) : null)
+			: Gates[index].Crossed(previous.Km, previous.Utc, here, at);
 		if (crossed is not { } crossing || crossing.Utc < start) return false;
 
 		_splits[update.Uuid].Add(crossing.Utc);

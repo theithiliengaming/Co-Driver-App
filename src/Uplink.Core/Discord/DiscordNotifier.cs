@@ -48,6 +48,11 @@ public sealed class DiscordNotifier : BackgroundService
 		hub.NewsEdited += (p, message) => _queue.Writer.TryWrite(new NewsOut(p, message, false));
 		hub.NewsRemoved += message => _queue.Writer.TryWrite(new NewsOut(null, message, true));
 		hub.NewsDiscordLinked += who => _queue.Writer.TryWrite(new NewsHello(who));
+		// v2.1: a new community track record, in the community channel (or the race channel), when the track posts to Discord.
+		hub.CommunityRecordSet += (track, record) =>
+		{
+			if (track.DiscordPosts && CommunityWebhook.Length > 0) _queue.Writer.TryWrite(new CommunityPost(track, record));
+		};
 		if (!Enabled) return;
 		hub.RaceFinished += r => { if (r.EventId != null && r.Public) _queue.Writer.TryWrite(r); };
 		hub.EventStarted += e => _queue.Writer.TryWrite(Started(e));
@@ -70,6 +75,7 @@ public sealed class DiscordNotifier : BackgroundService
 				else if (item is IndustryPost industry) await PostIndustry(industry, token);
 				else if (item is NewsOut news) await PostNews(news, token);
 				else if (item is NewsHello hello) await PostHello(hello, token);
+				else if (item is CommunityPost community) await Post(CommunityMessage(community), token, CommunityWebhook);
 				else await Post(item, token);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
@@ -191,6 +197,38 @@ public sealed class DiscordNotifier : BackgroundService
 			}
 		}
 	};
+
+	private sealed record CommunityPost(Uplink.Protocol.CommunityTrackSettings Track, Uplink.Protocol.CommunityAlert Record);
+
+	private string CommunityWebhook => (string.IsNullOrWhiteSpace(_options.DiscordCommunityWebhookUrl) ? _options.DiscordWebhookUrl : _options.DiscordCommunityWebhookUrl).Trim();
+
+	private object CommunityMessage(CommunityPost p)
+	{
+		string time = Uplink.Protocol.CommunityRules.Clock(p.Record.TimeMs);
+		var fields = new List<object>
+		{
+			new { name = "Time", value = time, inline = true },
+			new { name = "Driver", value = p.Record.Name.Replace("@", "@\u200b"), inline = true },
+			new { name = "Race", value = Uplink.Protocol.CommunityRaceTypes.Words(p.Track.RaceType), inline = true }
+		};
+		if (p.Record.PreviousMs is { } before) fields.Add(new { name = "Beat", value = $"{Uplink.Protocol.CommunityRules.Clock(before)} (by {Uplink.Protocol.CommunityRules.Clock(before - p.Record.TimeMs)})", inline = true });
+		if (p.Track.Prize.Length > 0) fields.Add(new { name = "Prize", value = p.Track.Prize, inline = false });
+		return new
+		{
+			allowed_mentions = new { parse = Array.Empty<string>() },
+			embeds = new[]
+			{
+				new
+				{
+					title = $"🏁 New track record · {p.Record.TrackName}",
+					description = $"**{p.Record.Name.Replace("@", "@\u200b")}** set a new record of **{time}** on the Interstellar Community Leaderboard. Timed by the server - race it yourself in Uplink ▸ Community Tracks.",
+					color = Cyan,
+					fields,
+					footer = Footer
+				}
+			}
+		};
+	}
 
 	private async Task Post(object message, CancellationToken token, string? url = null)
 	{
