@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -83,6 +84,32 @@ public static class RouteFile
 				w.WriteEndObject();
 			}
 			w.WriteEndArray();
+			if (layer.Areas.Count > 0)
+			{
+				// v2.1: marked areas. Older versions ignore them.
+				w.WriteStartArray("areas");
+				foreach (var a in layer.Areas)
+				{
+					w.WriteStartObject();
+					w.WriteString("id", a.Id);
+					w.WriteString("name", a.Name);
+					w.WriteString("kind", a.Kind);
+					w.WriteString("colour", a.Colour);
+					if (a.Note.Length > 0) w.WriteString("note", a.Note);
+					w.WriteStartArray("outlineKm");
+					foreach (var c in a.Outline)
+					{
+						w.WriteStartArray();
+						w.WriteNumberValue(c.X);
+						w.WriteNumberValue(c.Y);
+						w.WriteNumberValue(c.Z);
+						w.WriteEndArray();
+					}
+					w.WriteEndArray();
+					w.WriteEndObject();
+				}
+				w.WriteEndArray();
+			}
 			w.WriteEndObject();
 		}
 		return buffer.ToArray();
@@ -172,6 +199,34 @@ public static class RouteFile
 					if (DateTime.TryParse(Str(e, "markedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var marked))
 						point.MarkedUtc = marked;
 					result.Points.Add(point);
+				}
+			}
+			if (root.TryGetProperty("areas", out var areas) && areas.ValueKind == JsonValueKind.Array)
+			{
+				foreach (var e in areas.EnumerateArray())
+				{
+					if (result.Areas.Count >= RouteLayer.MaxAreas) break;
+					if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("outlineKm", out var outline) || outline.ValueKind != JsonValueKind.Array) continue;
+					var corners = new List<Uplink.Contracts.Vec3>();
+					foreach (var c in outline.EnumerateArray())
+					{
+						if (c.ValueKind != JsonValueKind.Array || c.GetArrayLength() != 3) continue;
+						var xyzArea = c.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number && x.TryGetDouble(out var d) && double.IsFinite(d) ? d : double.NaN).ToArray();
+						if (xyzArea.Any(double.IsNaN)) continue;
+						corners.Add(new Uplink.Contracts.Vec3(xyzArea[0], xyzArea[1], xyzArea[2]));
+						if (corners.Count >= 360) break;
+					}
+					if (corners.Count < 2) continue;
+					var aid = Tie(Str(e, "id"));
+					result.Areas.Add(new RouteArea
+					{
+						Id = aid.Length > 0 && result.Areas.All(x => x.Id != aid) ? aid : result.NewAreaId(),
+						Name = RouteLayer.Trimmed(Str(e, "name") ?? ""),
+						Kind = (Str(e, "kind") ?? "outline").Trim(),
+						Colour = RouteColours.Normalise(Str(e, "colour")) ?? "#FF5F6D",
+						Note = (Str(e, "note") ?? "").Trim(),
+						Outline = corners
+					});
 				}
 			}
 			if (result.Points.Count > 0 && result.Container.Length == 0)

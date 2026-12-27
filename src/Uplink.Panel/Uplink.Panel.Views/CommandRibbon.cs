@@ -14,7 +14,7 @@ namespace Uplink.Panel.Views;
 /// tools, in labelled groups. Each command is an icon over a short name; switches light up teal while on. The strip scrolls
 /// sideways on narrow windows. Used by Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map.
 /// </summary>
-public sealed class CommandRibbon : Border
+public class CommandRibbon : Border
 {
 	private static readonly IBrush Muted = UiTheme.Brush(0xFFB4AFA1u);
 	private static readonly IBrush Rule = UiTheme.Brush(0xFF1B525Cu);

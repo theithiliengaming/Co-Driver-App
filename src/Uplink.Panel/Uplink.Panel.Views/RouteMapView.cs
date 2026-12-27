@@ -23,7 +23,7 @@ namespace Uplink.Panel.Views;
 /// it, + Point then click (and Confirm) to add one, 📍 to mark where you are. Not editing, clicking a route highlights
 /// it. Points placed here get a guessed height until re-logged in the game. Changes wait for 💾 Save.
 /// </summary>
-public sealed class RouteMapView : UserControl
+public sealed partial class RouteMapView : UserControl
 {
 	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
 	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
@@ -92,20 +92,11 @@ public sealed class RouteMapView : UserControl
 			RouteMapSettings.Set(RouteMapSettings.Current with { Globe = globe.IsChecked == true });
 			_map.Fit();
 		};
-		// v1.5: the Route Map's command ribbon.
-		CommandRibbon.Adopt(fit, "⤢", "Fit");
-		CommandRibbon.Adopt(me, "◎", "Me");
-		CommandRibbon.Adopt(names, "Aa", "Names");
-		CommandRibbon.Adopt(lines, "╱", "Lines");
-		CommandRibbon.Adopt(globe, "◍", "Globe");
-		CommandRibbon.Adopt(_addTool, "＋", "Add Point");
-		CommandRibbon.Adopt(_markMe, "📍", "Mark My Location");
-		Button layersTop = CommandRibbon.Cmd("☰", "Layers", "Jump to the layers list: show up to 5 routes, pick the one you navigate by, ✎ edit one", () => _layers.BringIntoView());
-		Button pointsTop = CommandRibbon.Cmd("⋮", "Points", "Jump to the points of the route being edited", () => _points.BringIntoView());
-		CommandRibbon bar = new CommandRibbon()
-			.Group("View", fit, me, names, lines, globe)
-			.Group("Edit Route", _addTool, _markMe)
-			.Group("Layers", layersTop, pointsTop);
+		// v2.1: the one map toolbar shared with 3D (Terrain), Flight Course and My Routes (small icons; hover for the name,
+		// description and shortcut). Shortcuts work while the Route Map has the keyboard.
+		_toolbar = new MapToolbar(Uplink.Navigation.Editing.MapViews.RouteMap, this);
+		MapToolbar bar = _toolbar;
+		_toolbar.ListenTo(this);
 
 		Grid mapArea = new Grid();
 		mapArea.Children.Add(new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = _map });
@@ -167,7 +158,7 @@ public sealed class RouteMapView : UserControl
 			RouteMapSettings.Changed -= changed;
 		};
 		DispatcherTimer live = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-		live.Tick += (object? _, EventArgs _) => { if (IsVisible) _map.InvalidateVisual(); };
+		live.Tick += (object? _, EventArgs _) => { FollowTick(); if (IsVisible) _map.InvalidateVisual(); };
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => live.Start();
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => live.Stop();
 	}
@@ -490,6 +481,8 @@ public sealed class RouteMapView : UserControl
 	/// <summary>The quick edit for the selected point: name, icon, colour, note, shown; re-log, delete.</summary>
 	private void DrawEditor()
 	{
+		// A tool's form (Move, Circle, Merge...) stays until OK, Cancel or Esc.
+		if (_editor.Content is ToolForm) return;
 		if (PendingPoint is Vec3 pending && EditingRoute is { } into)
 		{
 			StackPanel nb = new StackPanel { Spacing = 6.0, Width = 260 };
@@ -640,6 +633,12 @@ public sealed class RouteMapView : UserControl
 		{
 			(double e, double n) = NavMapProjection.Project(_centre!.Value, p);
 			if (Globe) (e, n, _) = GlobeProjection.Project(_centre!.Value, p);
+			if (Turn != 0)
+			{
+				// Compass Lock: the heading points up.
+				double t = Turn * Math.PI / 180, c = Math.Cos(t), si = Math.Sin(t);
+				(e, n) = (e * c - n * si, e * si + n * c);
+			}
 			return (Bounds.Width / 2 + e * _k, Bounds.Height / 2 - n * _k);
 		}
 
@@ -704,6 +703,7 @@ public sealed class RouteMapView : UserControl
 		private Vec3 At(Point screen, double radius)
 		{
 			double e = (screen.X - Bounds.Width / 2) / _k, n = -(screen.Y - Bounds.Height / 2) / _k;
+			(e, n) = Unturn(e, n);
 			if (!Globe) return NavMapProjection.Unproject(_centre!.Value, e, n, radius);
 			// Off the globe: the nearest spot on its edge.
 			double d = Math.Sqrt(e * e + n * n), most = radius * 0.9999;
@@ -760,10 +760,34 @@ public sealed class RouteMapView : UserControl
 
 		private double GlobeK(Vec3 centre) => Math.Max(200, Math.Min(Bounds.Width, Bounds.Height)) * 0.45 / Math.Max(1, Vec.Length(centre));
 
-		public void CentreOnMe()
+		public void CentreOnMe(bool quiet = false)
 		{
 			if (_owner.Vm.Latest() is { Local: { } here } s && (Container == null || s.ContainerClassification == Container)) { _centre = here; InvalidateVisual(); }
-			else _owner.Say("No position on this route's moon or planet right now.", bad: true);
+			else if (!quiet) _owner.Say("No position on this route's moon or planet right now.", bad: true);
+		}
+
+		/// <summary>v2.1 Compass Lock: the map turned so this bearing points up (0 = north up).</summary>
+		public double Turn { get; set; }
+
+		/// <summary>v2.1 Select: the box being dragged, on screen.</summary>
+		internal (Point A, Point B)? Box { get; set; }
+		private Point? _boxStart;
+		private byte[]? _dragBefore;
+
+		/// <summary>Zoom by a step (the toolbar's Zoom, + and -), about the middle.</summary>
+		public void ZoomBy(double factor)
+		{
+			_k = Math.Clamp(_k * factor, LeastK, 20000);
+			_globeFills = false;
+			InvalidateVisual();
+		}
+
+		/// <summary>Screen offsets (east, north on the map) turned back from Compass Lock's turn.</summary>
+		private (double E, double N) Unturn(double e, double n)
+		{
+			if (Turn == 0) return (e, n);
+			double t = Turn * Math.PI / 180, c = Math.Cos(t), s = Math.Sin(t);
+			return (e * c + n * s, -e * s + n * c);
 		}
 
 		public void CentreOn(RoutePoint p)
@@ -832,6 +856,8 @@ public sealed class RouteMapView : UserControl
 							ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(150, 3, 180, 201)), 3), new Point(x, y), size / 2 + 3, size / 2 + 3);
 						if (focus && p.Id == _owner.SelectedPoint)
 							ctx.DrawEllipse(null, new Pen(Orange, 2.5), new Point(x, y), size / 2 + 6, size / 2 + 6);
+						else if (focus && _owner.IsPicked(p.Id))
+							ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(50, 255, 138, 61)), new Pen(Orange, 2), new Point(x, y), size / 2 + 5, size / 2 + 5);
 						Color colour = sel ? ToColor(p.Colour) : Grey;
 						using (ctx.PushTransform(Matrix.CreateScale(size / 16, size / 16) * Matrix.CreateTranslation(x - size / 2, y - size / 2)))
 						using (ctx.PushOpacity(sel && p.HeightGuessed ? 0.55 : 1.0))
@@ -849,6 +875,36 @@ public sealed class RouteMapView : UserControl
 					}
 				}
 			}
+			// v2.1: marked areas (no-go zones, staging areas) on the shown layers.
+			foreach (var (layer, route, _) in layers)
+				foreach (var area in route.Areas)
+				{
+					if (area.Outline.Count < 2) continue;
+					(byte ar, byte ag, byte ab) = RouteColours.Rgb(area.Colour);
+					var geo = new StreamGeometry();
+					using (var g = geo.Open())
+					{
+						var (x0, y0) = Px(area.Outline[0]);
+						g.BeginFigure(new Point(x0, y0), true);
+						foreach (var c in area.Outline.Skip(1)) { var (cx, cy) = Px(c); g.LineTo(new Point(cx, cy)); }
+						g.EndFigure(area.Kind != "arc");
+					}
+					using (ctx.PushOpacity(layer.Opacity))
+						ctx.DrawGeometry(new SolidColorBrush(Color.FromArgb(45, ar, ag, ab)), new Pen(new SolidColorBrush(Color.FromRgb(ar, ag, ab)), 2, new DashStyle(new double[] { 4, 3 }, 0)), geo);
+					if (area.Name.Length > 0) { var (lx, ly) = Px(area.Outline[0]); Text(ctx, area.Name, lx + 4, ly - 16, 10.5, Label); }
+				}
+			// v2.1: a tool's clicks (Measure's path, Line's first end), and the Select box.
+			if (_owner.ToolPoints.Count > 0)
+			{
+				IPen toolPen = new Pen(new SolidColorBrush(Color.FromRgb(255, 212, 95)), 2, new DashStyle(new double[] { 3, 2 }, 0));
+				for (int i = 0; i < _owner.ToolPoints.Count; i++)
+				{
+					var (tx, ty) = Px(_owner.ToolPoints[i]);
+					ctx.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 212, 95)), null, new Point(tx, ty), 4, 4);
+					if (i > 0) { var (px0, py0) = Px(_owner.ToolPoints[i - 1]); ctx.DrawLine(toolPen, new Point(px0, py0), new Point(tx, ty)); }
+				}
+			}
+			if (Box is { } box) ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 61, 201, 214)), new Pen(new SolidColorBrush(Color.FromRgb(61, 201, 214)), 1, new DashStyle(new double[] { 3, 2 }, 0)), new Rect(box.A, box.B));
 			// A point dropped with + Point, waiting for Confirm.
 			if (_owner.PendingPoint is Vec3 pend)
 			{
@@ -864,7 +920,15 @@ public sealed class RouteMapView : UserControl
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), new Point(x, y), 7, 7);
 			}
 			// North arrow and the scale.
-			if (!Globe) Text(ctx, "N ↑", w - 40, 10, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+			if (!Globe && Turn == 0) Text(ctx, "N ↑", w - 40, 10, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+			else if (!Globe)
+			{
+				// Compass Lock: where north is now.
+				double t = -Turn * Math.PI / 180;
+				Point mid = new Point(w - 30, 30), tip = new Point(mid.X + 14 * Math.Sin(t), mid.Y - 14 * Math.Cos(t));
+				ctx.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(255, 107, 107)), 3), mid, tip);
+				Text(ctx, "N", tip.X - 4, tip.Y - 16, 12, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+			}
 			ctx.FillRectangle(Label, new Rect(16, h - 22, stepKm * _k, 3));
 			Text(ctx, RouteFormat.ShortDistance(stepKm), 16, h - 40, 11, Label);
 			if (_owner.Editing) Text(ctx, "EDITING · " + (selected?.Name ?? "") + (_owner.AddArmed ? " · click to place a point" : ""), 16, 10, 12, Orange);
@@ -943,7 +1007,11 @@ public sealed class RouteMapView : UserControl
 			_press = p;
 			_last = p;
 			_moved = false;
-			_dragPoint = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && _owner.Editing ? Hit(p) : null;
+			bool left = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
+			_dragPoint = left && _owner.Editing && _owner.Tool != "pan" ? Hit(p) : null;
+			// v2.1 Select: a drag from an empty spot draws a box (instead of panning).
+			_boxStart = left && _owner.Editing && _owner.Tool == "select" && _dragPoint == null ? p : null;
+			_dragBefore = _dragPoint != null && _owner.SelectedRoute is { } dragRoute ? RouteFile.Write(dragRoute) : null;
 			e.Pointer.Capture(this);
 		}
 
@@ -954,6 +1022,12 @@ public sealed class RouteMapView : UserControl
 			Point p = e.GetPosition(this);
 			if (!_moved && Math.Abs(p.X - press.X) + Math.Abs(p.Y - press.Y) < 4) return;
 			_moved = true;
+			if (_boxStart is { } bs)
+			{
+				Box = (new Point(Math.Min(bs.X, p.X), Math.Min(bs.Y, p.Y)), new Point(Math.Max(bs.X, p.X), Math.Max(bs.Y, p.Y)));
+				InvalidateVisual();
+				return;
+			}
 			if (_dragPoint != null && _owner.SelectedRoute is { } route && route.Points.FirstOrDefault(x => x.Id == _dragPoint) is { Locked: false } pt)
 			{
 				// Move the point on the map (locked marks stay put), keeping its height (now a guess, as the ground there may differ).
@@ -964,7 +1038,8 @@ public sealed class RouteMapView : UserControl
 			else
 			{
 				double r = Vec.Length(_centre.Value);
-				_centre = NavMapProjection.Unproject(_centre.Value, -(p.X - _last.X) / _k, (p.Y - _last.Y) / _k, r);
+				var (de, dn) = Unturn(-(p.X - _last.X) / _k, (p.Y - _last.Y) / _k);
+				_centre = NavMapProjection.Unproject(_centre.Value, de, dn, r);
 			}
 			_last = p;
 			InvalidateVisual();
@@ -978,9 +1053,24 @@ public sealed class RouteMapView : UserControl
 			_press = null;
 			e.Pointer.Capture(null);
 			if (!wasPress || _centre == null) return;
+			bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+			if (_boxStart != null)
+			{
+				_boxStart = null;
+				if (Box is { } done && _owner.SelectedRoute is { } boxed)
+				{
+					var rect = new Rect(done.A, done.B);
+					_owner.PickMany(boxed.Points.Where(x => x.Shown && InFront(V(x)) && rect.Contains(new Point(Px(V(x)).X, Px(V(x)).Y))).Select(x => x.Id), shift);
+				}
+				Box = null;
+				InvalidateVisual();
+				if (_moved) return;
+			}
 			if (_dragPoint != null && _moved && _owner.SelectedRoute is { } dragged)
 			{
 				_owner.SelectedPoint = _dragPoint;
+				if (_dragBefore != null) _owner.Ed?.Remember(_dragBefore);
+				_dragBefore = null;
 				_owner.Vm.Save(dragged);
 				_owner.Say("Moved. Its height is now a guess until you re-log it in the game.");
 				_dragPoint = null;
@@ -1003,6 +1093,14 @@ public sealed class RouteMapView : UserControl
 				return;
 			}
 			if (_moved || e.InitialPressMouseButton != MouseButton.Left) return;
+			// v2.1: a tool waiting for a click on the map (Measure works without editing).
+			if (_owner.Tool is "measure" or "line" or "arc" or "circle" or "square" or "rectangle" or "pasteat" && OnGround(p) && (_owner.Tool == "measure" || _owner.Editing))
+			{
+				Vec3 flatTool = At(p, Vec.Length(_centre.Value));
+				double toolRadius = NavMapProjection.GuessRadius(flatTool, AllPoints().Select(V)) ?? Vec.Length(_centre.Value);
+				_owner.ToolClick(At(p, toolRadius));
+				return;
+			}
 			if (!_owner.Editing)
 			{
 				// Viewing: clicking a route highlights it end to end (and selects its layer); a point shows its details.
@@ -1016,8 +1114,8 @@ public sealed class RouteMapView : UserControl
 			}
 			if (Hit(p) is { } hit)
 			{
-				_owner.SelectedPoint = hit;
-				_owner.Redraw();
+				// v2.1: click selects, Shift-click adds (or takes it out of) the selection.
+				_owner.Pick(hit, shift);
 				return;
 			}
 			// Editing: a click only adds a point with + Point armed, and then it waits to be confirmed.
@@ -1028,7 +1126,7 @@ public sealed class RouteMapView : UserControl
 				_owner.Propose(At(p, radius));
 				return;
 			}
-			if (_owner.SelectedPoint != null) { _owner.SelectedPoint = null; _owner.Redraw(); }
+			if (_owner.SelectedPoint != null || _owner.Ed?.HasSelection == true) { _owner.SelectedPoint = null; _owner.Ed?.Deselect(); _owner.Redraw(); }
 		}
 
 		protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -1050,7 +1148,8 @@ public sealed class RouteMapView : UserControl
 			// Keep the spot under the mouse where it is.
 			double ex = (p.X - Bounds.Width / 2) / _k, ny = -(p.Y - Bounds.Height / 2) / _k;
 			double ex2 = (p.X - Bounds.Width / 2) / newK, ny2 = -(p.Y - Bounds.Height / 2) / newK;
-			_centre = NavMapProjection.Unproject(_centre.Value, ex - ex2, ny - ny2, Vec.Length(_centre.Value));
+			var (we, wn) = Unturn(ex - ex2, ny - ny2);
+			_centre = NavMapProjection.Unproject(_centre.Value, we, wn, Vec.Length(_centre.Value));
 			_k = newK;
 			e.Handled = true;
 			InvalidateVisual();

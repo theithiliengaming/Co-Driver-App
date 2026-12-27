@@ -66,6 +66,24 @@ public sealed class RoutePoint
 }
 
 /// <summary>
+/// v2.1: a marked area on a route (a no-go zone, a staging area): a closed outline on the route's moon or planet, drawn with
+/// the Arc, Circle, Square and Rectangle tools when they make an area rather than points. It isn't driven through.
+/// </summary>
+public sealed class RouteArea
+{
+	public required string Id { get; set; }
+	public string Name { get; set; } = "";
+	/// <summary>How it was drawn: arc, circle, square, rectangle or outline.</summary>
+	public string Kind { get; set; } = "outline";
+	public string Colour { get; set; } = "#FF5F6D";
+	public string Note { get; set; } = "";
+	/// <summary>The outline's corners (body-local km), in order; the last joins back to the first.</summary>
+	public List<Vec3> Outline { get; set; } = new();
+
+	public RouteArea Clone() => new() { Id = Id, Name = Name, Kind = Kind, Colour = Colour, Note = Note, Outline = Outline.ToList() };
+}
+
+/// <summary>
 /// A racer's own layer of points on top of a track: their line, hazards, notes. It names the track it
 /// was made for, but is kept in its own file, so the track itself never changes. Points are kept in
 /// the racer's order.
@@ -102,6 +120,18 @@ public sealed class RouteLayer
 
 	public List<RoutePoint> Points { get; } = new();
 
+	/// <summary>v2.1: marked areas (no-go zones, staging areas), drawn with the shape tools.</summary>
+	public List<RouteArea> Areas { get; } = new();
+
+	public const int MaxAreas = 50;
+
+	public string NewAreaId()
+	{
+		int n = Areas.Count + 1;
+		while (Areas.Any(a => a.Id == "a" + n.ToString(CultureInfo.InvariantCulture))) n++;
+		return "a" + n.ToString(CultureInfo.InvariantCulture);
+	}
+
 	public RouteLayer Clone()
 	{
 		var fresh = new RouteLayer
@@ -110,6 +140,7 @@ public sealed class RouteLayer
 			Shown = Shown, UpdatedUtc = UpdatedUtc, ObstaclesAreWaypoints = ObstaclesAreWaypoints,
 		};
 		fresh.Points.AddRange(Points.Select(p => p.Clone()));
+		fresh.Areas.AddRange(Areas.Select(a => a.Clone()));
 		return fresh;
 	}
 
