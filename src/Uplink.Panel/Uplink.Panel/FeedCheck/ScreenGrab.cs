@@ -8,7 +8,13 @@ public static class ScreenGrab
 {
 	public static byte[]? Grab(int x, int y, int width, int height)
 	{
-		if (!OperatingSystem.IsWindows() || width < 2 || height < 2 || width > 4000 || height > 4000) return null;
+		if (width < 2 || height < 2 || width > 4000 || height > 4000) return null;
+		if (!OperatingSystem.IsWindows())
+		{
+			// Uplink for Linux (v2.0): the same rectangle of the screen, from X11.
+			byte[] x11 = new byte[width * height * 4];
+			return Uplink.Capture.X11.Grab(0, x, y, width, height, x11) ? x11 : null;
+		}
 		nint screen = GetDC(0);
 		if (screen == 0) return null;
 		nint memory = CreateCompatibleDC(screen);

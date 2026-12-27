@@ -99,8 +99,31 @@ if [ -n "$APPSRC" ] && [ -n "$FP" ]; then
     BUILD="$(sed -n 's/.*"build": *\([0-9]*\).*/\1/p' "$APPSRC/version.json" | head -1)"
     COMMIT="$(sed -n 's/.*"commit": *"\([^"]*\)".*/\1/p' "$APPSRC/version.json" | head -1)"
   fi
-  printf '{"version":"%s","build":%s,"commit":"%s","url":"/download/Interstellar-Uplink-win-x64.zip","sha256":"%s","size":%s}\n' \
-    "${VER:-dev}" "${BUILD:-0}" "${COMMIT:-}" "$SHA" "$SIZE" > /opt/uplink-core/wwwroot/download/version.json
+  # v2.0: Uplink for Linux, from the same kit, set up for this same server (Windows and Linux racers race together).
+  LINUXJSON=""
+  if [ -d "$KIT/app-linux/Interstellar-Uplink" ]; then
+    echo "== Linux app downloads (tar.gz and AppImage), set up for this server"
+    TMPLX="$(mktemp -d)"
+    cp -r "$KIT/app-linux/Interstellar-Uplink" "$TMPLX/Interstellar-Uplink"
+    cp "$TMPAPP/app/Uplink.Cores.json" "$TMPLX/Interstellar-Uplink/Uplink.Cores.json" 2>/dev/null || cp "$TMPAPP/Co-Driver/Uplink.Cores.json" "$TMPLX/Interstellar-Uplink/Uplink.Cores.json"
+    chmod +x "$TMPLX/Interstellar-Uplink/Uplink"
+    rm -f "$DL/Interstellar-Uplink-linux-x64.tar.gz" "$DL/Interstellar-Uplink-linux-x64.AppImage"
+    tar -C "$TMPLX" -czf "$DL/Interstellar-Uplink-linux-x64.tar.gz" Interstellar-Uplink
+    LSHA="$(sha256sum "$DL/Interstellar-Uplink-linux-x64.tar.gz" | cut -d' ' -f1)"; LSIZE="$(stat -c %s "$DL/Interstellar-Uplink-linux-x64.tar.gz")"
+    LINUXJSON=",\"linuxUrl\":\"/download/Interstellar-Uplink-linux-x64.tar.gz\",\"linuxSha256\":\"$LSHA\",\"linuxSize\":$LSIZE"
+    if [ -x "$KIT/deploy/linux/appimagetool" ] || chmod +x "$KIT/deploy/linux/appimagetool" 2>/dev/null; then
+      if bash "$KIT/deploy/linux/make-appimage.sh" "$TMPLX/Interstellar-Uplink" "$DL/Interstellar-Uplink-linux-x64.AppImage"; then
+        ASHA="$(sha256sum "$DL/Interstellar-Uplink-linux-x64.AppImage" | cut -d' ' -f1)"; ASIZE="$(stat -c %s "$DL/Interstellar-Uplink-linux-x64.AppImage")"
+        LINUXJSON="$LINUXJSON,\"appImageUrl\":\"/download/Interstellar-Uplink-linux-x64.AppImage\",\"appImageSha256\":\"$ASHA\",\"appImageSize\":$ASIZE"
+      else
+        echo "   (the AppImage couldn't be built; the tar.gz is offered)"
+      fi
+    fi
+    rm -rf "$TMPLX"
+    echo "   Linux downloads ready"
+  fi
+  printf '{"version":"%s","build":%s,"commit":"%s","url":"/download/Interstellar-Uplink-win-x64.zip","sha256":"%s","size":%s%s}\n' \
+    "${VER:-dev}" "${BUILD:-0}" "${COMMIT:-}" "$SHA" "$SIZE" "$LINUXJSON" > /opt/uplink-core/wwwroot/download/version.json
   echo "   Interstellar Uplink ${VER:-dev} (build ${BUILD:-0}) offered to racers' Settings ▸ Updates"
   # Old links to the Co-Driver and Uplink downloads keep working.
   ln -f "$ZIP" "$DL/Co-Driver-win-x64.zip"

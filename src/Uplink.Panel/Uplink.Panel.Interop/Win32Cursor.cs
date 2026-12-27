@@ -20,7 +20,7 @@ public static class Win32Cursor
 	/// <summary>The cursor's screen position, or null when it can't be read (not on Windows).</summary>
 	public static (int X, int Y)? Position()
 	{
-		if (!OperatingSystem.IsWindows()) return null;
+		if (!OperatingSystem.IsWindows()) return Uplink.Capture.X11.Pointer();
 		try { return GetCursorPos(out POINT p) ? (p.X, p.Y) : null; }
 		catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
 	}

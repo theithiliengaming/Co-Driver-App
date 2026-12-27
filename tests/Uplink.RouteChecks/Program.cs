@@ -1678,6 +1678,37 @@ Console.WriteLine("== new route from points (v1.5.4)");
 	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
 }
 
+Console.WriteLine("== Uplink for Linux: the update scripts (v2.0)");
+if (OperatingSystem.IsLinux())
+{
+	string lx = Path.Combine(Path.GetTempPath(), "uplink-linux-update-" + Guid.NewGuid().ToString("N")[..8]);
+	string lxApp = Path.Combine(lx, "app with 'quote"), lxNew = Path.Combine(lx, "staging", "new"), lxStage = Path.Combine(lx, "staging");
+	Directory.CreateDirectory(Path.Combine(lxApp, "plugins", "old"));
+	File.WriteAllText(Path.Combine(lxApp, "plugins", "old", "stale.dll"), "old");
+	File.WriteAllText(Path.Combine(lxApp, "keep.txt"), "kept");
+	Directory.CreateDirectory(Path.Combine(lxNew, "plugins", "codriver"));
+	File.WriteAllText(Path.Combine(lxNew, "plugins", "codriver", "plugin.json"), "{}");
+	// The "program" just records that it was started.
+	File.WriteAllText(Path.Combine(lxNew, "Uplink"), "#!/bin/sh\necho started > \"$(dirname \"$0\")/started.txt\"\n");
+	string lxScript = Uplink.Panel.AppUpdate.LinuxFolderScript(999999, lxNew, lxApp, lxStage);
+	var lxRun = System.Diagnostics.Process.Start("/bin/sh", new[] { "-c", lxScript })!;
+	lxRun.WaitForExit(20000);
+	for (int i = 0; i < 50 && !File.Exists(Path.Combine(lxApp, "started.txt")); i++) Thread.Sleep(100);
+	Check(File.Exists(Path.Combine(lxApp, "plugins", "codriver", "plugin.json")) && !File.Exists(Path.Combine(lxApp, "plugins", "old", "stale.dll")), "Linux folder update: the shipped plugins are replaced whole");
+	Check(File.ReadAllText(Path.Combine(lxApp, "keep.txt")) == "kept", "Linux folder update: other files in the folder stay");
+	Check(File.Exists(Path.Combine(lxApp, "started.txt")) && !Directory.Exists(lxStage), "Linux folder update: Uplink is started again (even from a folder with a quote in its name) and the download is tidied away");
+	string lxImage = Path.Combine(lx, "Interstellar Uplink.AppImage"), lxNewImage = Path.Combine(lx, "img.update", "Uplink.AppImage");
+	Directory.CreateDirectory(Path.GetDirectoryName(lxNewImage)!);
+	File.WriteAllText(lxImage, "#!/bin/sh\necho old\n");
+	File.WriteAllText(lxNewImage, "#!/bin/sh\necho started > \"$(dirname \"$0\")/image-started.txt\"\n");
+	File.SetUnixFileMode(lxNewImage, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+	var lxRun2 = System.Diagnostics.Process.Start("/bin/sh", new[] { "-c", Uplink.Panel.AppUpdate.LinuxImageScript(999999, lxNewImage, lxImage, Path.GetDirectoryName(lxNewImage)!) })!;
+	lxRun2.WaitForExit(20000);
+	for (int i = 0; i < 50 && !File.Exists(Path.Combine(lx, "image-started.txt")); i++) Thread.Sleep(100);
+	Check(File.ReadAllText(lxImage).Contains("image-started") && File.Exists(Path.Combine(lx, "image-started.txt")), "Linux AppImage update: the new AppImage takes the old one's place and is started");
+	Directory.Delete(lx, recursive: true);
+}
+
 Console.WriteLine("== panels switch by vehicle (v2.0 step 4)");
 {
 	DateTime vt0 = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);

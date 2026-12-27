@@ -163,10 +163,47 @@ public sealed class StartSignal : IDisposable
 		}
 	}
 
+	private static readonly string?[] LinuxFiles = new string?[2];
+
+	/// <summary>
+	/// Uplink for Linux (v2.0): the same tone, written once as a WAV file and played with the desktop's player (paplay for
+	/// PulseAudio and PipeWire, else aplay for ALSA). Starting a player takes a few milliseconds, well inside the start lights.
+	/// </summary>
+	private static void PlayOnLinux(StartTone tone)
+	{
+		int i = tone == StartTone.High ? 1 : 0;
+		try
+		{
+			string file = LinuxFiles[i] ??= WriteTone(tone);
+			foreach (string player in new[] { "paplay", "pw-play", "aplay" })
+			{
+				try
+				{
+					var info = new System.Diagnostics.ProcessStartInfo(player) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
+					if (player == "aplay") info.ArgumentList.Add("-q");
+					info.ArgumentList.Add(file);
+					System.Diagnostics.Process.Start(info)?.Dispose();
+					return;
+				}
+				catch (System.ComponentModel.Win32Exception) { }
+			}
+		}
+		catch (System.IO.IOException) { }
+	}
+
+	private static string WriteTone(StartTone tone)
+	{
+		string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"uplink-start-{tone.ToString().ToLowerInvariant()}.wav");
+		System.IO.File.WriteAllBytes(file, tone == StartTone.High ? HighWave : LowWave);
+		return file;
+	}
+
 	private static void Play(StartTone tone)
 	{
-		if (1 == 0)
+		if (!OperatingSystem.IsWindows())
 		{
+			PlayOnLinux(tone);
+			return;
 		}
 		PlaySoundW(((tone == StartTone.High) ? HighPinned : LowPinned).AddrOfPinnedObject(), 0, 7u);
 	}

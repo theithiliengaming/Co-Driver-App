@@ -22,6 +22,14 @@ public sealed record AppVersionInfo
 	public string? Url { get; init; }
 	public string? Sha256 { get; init; }
 	public long Size { get; init; }
+	/// <summary>Uplink for Linux (v2.0): the tar.gz folder download.</summary>
+	public string? LinuxUrl { get; init; }
+	public string? LinuxSha256 { get; init; }
+	public long LinuxSize { get; init; }
+	/// <summary>Uplink for Linux (v2.0): the AppImage download (one file).</summary>
+	public string? AppImageUrl { get; init; }
+	public string? AppImageSha256 { get; init; }
+	public long AppImageSize { get; init; }
 
 	public string Label => (Version == "dev" ? "development build" : "v" + Version) + (Build > 0 ? $" (build {Build})" : "");
 
@@ -108,7 +116,7 @@ public static class AppUpdate
 	/// </summary>
 	public static async Task<string?> PrepareAsync(string web, AppVersionInfo offer, IProgress<string>? progress = null, CancellationToken token = default)
 	{
-		if (!OperatingSystem.IsWindows()) return "updating is for the Windows app";
+		if (!OperatingSystem.IsWindows()) return await PrepareLinuxAsync(web, offer, progress, token);
 		string staging = Path.Combine(AppFolder, ".update");
 		try
 		{
@@ -159,6 +167,91 @@ public static class AppUpdate
 			return "the update could not be prepared: " + ex.Message + (ex is UnauthorizedAccessException ? " (is Uplink in a folder you can write to?)" : "");
 		}
 	}
+
+	/// <summary>The Linux program file (v2.0).</summary>
+	public const string LinuxProgramFile = "Uplink";
+
+	/// <summary>The AppImage file this Uplink runs from, or null when it runs from a folder (the tar.gz).</summary>
+	public static string? AppImage => Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } a && File.Exists(a) ? a : null;
+
+	/// <summary>
+	/// Uplink for Linux (v2.0): an AppImage downloads its new AppImage beside itself; a folder downloads the tar.gz and
+	/// unpacks it. Either way a small shell script waits for Uplink to close, swaps the new one in, and starts it again.
+	/// </summary>
+	private static async Task<string?> PrepareLinuxAsync(string web, AppVersionInfo offer, IProgress<string>? progress, CancellationToken token)
+	{
+		string? image = AppImage;
+		string? url = image != null ? offer.AppImageUrl : offer.LinuxUrl;
+		if (url == null) return "the server doesn't offer the Linux version yet (it needs the v2.0 installer)";
+		string staging = image != null ? image + ".update" : Path.Combine(AppFolder, ".update");
+		try
+		{
+			if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+			Directory.CreateDirectory(staging);
+			string file = Path.Combine(staging, image != null ? "Uplink.AppImage" : "Interstellar-Uplink.tar.gz");
+			progress?.Report($"Downloading {offer.Label}…");
+			using (var response = await Http.GetAsync(web.TrimEnd('/') + url, HttpCompletionOption.ResponseHeadersRead, token))
+			{
+				if (!response.IsSuccessStatusCode) return $"the download failed (the server answered {(int)response.StatusCode})";
+				await using var from = await response.Content.ReadAsStreamAsync(token);
+				await using var to = File.Create(file);
+				await from.CopyToAsync(to, token);
+			}
+			string? sha = image != null ? offer.AppImageSha256 : offer.LinuxSha256;
+			if (!string.IsNullOrEmpty(sha))
+			{
+				progress?.Report("Checking the download…");
+				await using var check = File.OpenRead(file);
+				if (!string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(check, token)), sha, StringComparison.OrdinalIgnoreCase)) return "the download is damaged (its checksum doesn't match) - try again";
+			}
+			string script = Path.Combine(staging, "update.sh");
+			if (image != null)
+			{
+				File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+				File.WriteAllText(script, LinuxImageScript(Environment.ProcessId, file, image, staging));
+			}
+			else
+			{
+				progress?.Report("Unpacking…");
+				string unpacked = Path.Combine(staging, "new");
+				Directory.CreateDirectory(unpacked);
+				await using (var raw = File.OpenRead(file))
+				await using (var gz = new GZipStream(raw, CompressionMode.Decompress))
+					await System.Formats.Tar.TarFile.ExtractToDirectoryAsync(gz, unpacked, overwriteFiles: true, token);
+				string source = Directory.Exists(Path.Combine(unpacked, "Interstellar-Uplink")) ? Path.Combine(unpacked, "Interstellar-Uplink") : unpacked;
+				if (!File.Exists(Path.Combine(source, LinuxProgramFile))) return "the download has no " + LinuxProgramFile + " in it";
+				File.WriteAllText(script, LinuxFolderScript(Environment.ProcessId, source, AppFolder, staging));
+			}
+			File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+			Process.Start(new ProcessStartInfo("/bin/sh", $"\"{script}\"") { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
+			progress?.Report("Restarting Interstellar Uplink…");
+			return null;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException or TaskCanceledException)
+		{
+			return "the update could not be prepared: " + ex.Message + (ex is UnauthorizedAccessException ? " (is Uplink in a folder you can write to?)" : "");
+		}
+	}
+
+	private static string Quote(string s) => "'" + s.Replace("'", "'\\''") + "'";
+
+	/// <summary>Linux, folder install: wait for Uplink to close, replace the shipped plugins whole, copy the new files in, start it.</summary>
+	public static string LinuxFolderScript(int pid, string source, string appFolder, string staging) =>
+		"#!/bin/sh\n"
+		+ $"i=0; while kill -0 {pid} 2>/dev/null && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done\n"
+		+ $"if [ -d {Quote(Path.Combine(source, "plugins"))} ]; then rm -rf {Quote(Path.Combine(appFolder, "plugins"))}; fi\n"
+		+ $"cp -a {Quote(source)}/. {Quote(appFolder)}/ || echo \"the new files couldn't be copied in\" > {Quote(Path.Combine(appFolder, "update-failed.txt"))}\n"
+		+ $"chmod +x {Quote(Path.Combine(appFolder, LinuxProgramFile))}\n"
+		+ $"cd {Quote(appFolder)} && nohup {Quote(Path.Combine(appFolder, LinuxProgramFile))} >/dev/null 2>&1 &\n"
+		+ $"rm -rf {Quote(staging)}\n";
+
+	/// <summary>Linux, AppImage: wait for Uplink to close, put the new AppImage in the old one's place, start it.</summary>
+	public static string LinuxImageScript(int pid, string newImage, string image, string staging) =>
+		"#!/bin/sh\n"
+		+ $"i=0; while kill -0 {pid} 2>/dev/null && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done\n"
+		+ $"mv -f {Quote(newImage)} {Quote(image)} || echo \"the new AppImage couldn't replace the old one\" > {Quote(image + ".update-failed.txt")}\n"
+		+ $"nohup {Quote(image)} >/dev/null 2>&1 &\n"
+		+ $"rm -rf {Quote(staging)}\n";
 
 	/// <summary>
 	/// The hand-over script: waits for Co-Driver to close (20 s at most), then ends any Co-Driver still running from this

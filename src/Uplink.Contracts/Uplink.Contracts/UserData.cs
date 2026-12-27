@@ -42,6 +42,13 @@ public static class UserData
 				string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 				if (local.Length > 0) folder = Path.Combine(local, "Interstellar", "Co-Driver");
 			}
+			else if (!OperatingSystem.IsWindows() && !File.Exists(Path.Combine(AppFolder, "portable.txt")))
+			{
+				// Uplink for Linux (v2.0): ~/.local/share/Interstellar/Uplink. An AppImage's own folder is read-only, and an
+				// update replaces the program folder, so the racer's files never live there.
+				string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+				if (local.Length > 0) folder = Path.Combine(local, "Interstellar", "Uplink");
+			}
 			Directory.CreateDirectory(folder);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

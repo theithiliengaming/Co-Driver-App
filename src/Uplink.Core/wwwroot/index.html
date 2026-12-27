@@ -35,6 +35,11 @@
 		<p><a id="download" class="button" href="/download/Interstellar-Uplink-win-x64.zip" aria-disabled="true">Download Interstellar Uplink for Windows</a></p>
 		<p class="status" id="downloadNote">Checking…</p>
 		<p>Unzip it anywhere (for example <code>Documents\Interstellar-Uplink</code>) and run <code>Uplink.exe</code>. It is already set up for this server. Already have Co-Driver? You don't need to download anything: it updates itself to Interstellar Uplink (Settings ▸ Updates), keeps your settings, routes and runs, and your Co-Driver shortcut still opens it.</p>
+		<h3>On Linux</h3>
+		<p><a id="downloadAppImage" class="button" href="/download/Interstellar-Uplink-linux-x64.AppImage" aria-disabled="true">Download for Linux (AppImage)</a>
+		<a id="downloadTar" class="button" href="/download/Interstellar-Uplink-linux-x64.tar.gz" aria-disabled="true">Linux (tar.gz folder)</a></p>
+		<p class="status" id="linuxNote">Checking…</p>
+		<p>AppImage: make it runnable (<code>chmod +x Interstellar-Uplink-linux-x64.AppImage</code>, or the file's Properties ▸ Allow executing) and open it. tar.gz: unpack it anywhere and run <code>Interstellar-Uplink/Uplink</code>. Both are set up for this server, so Linux and Windows racers race together. For an X11 desktop (or the game under XWayland), with Star Citizen through Wine, Lutris or Proton. Your files are kept in <code>~/.local/share/Interstellar/Uplink</code>.</p>
 	</div>
 
 	<div class="panel">
@@ -74,6 +79,11 @@
 		const size = Number(r.headers.get('content-length')) || 0;
 		document.getElementById('downloadNote').textContent = ok ? `Windows 10/11 · ${(size / 1048576).toFixed(0)} MB · no install needed` : 'The download is not on this server yet.';
 	}).catch(() => { document.getElementById('downloadNote').textContent = 'The download is not on this server yet.'; });
+	Promise.all(['/download/Interstellar-Uplink-linux-x64.AppImage', '/download/Interstellar-Uplink-linux-x64.tar.gz'].map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok ? Number(r.headers.get('content-length')) || 1 : 0).catch(() => 0))).then(([image, tar]) => {
+		document.getElementById('downloadAppImage').setAttribute('aria-disabled', image ? 'false' : 'true');
+		document.getElementById('downloadTar').setAttribute('aria-disabled', tar ? 'false' : 'true');
+		document.getElementById('linuxNote').textContent = image || tar ? `X11 desktops · ${((image || tar) / 1048576).toFixed(0)} MB · no install needed` : 'The Linux version is not on this server yet.';
+	});
 </script>
 </body>
 </html>

@@ -132,6 +132,7 @@ public sealed class GameWindow
 		get
 		{
 			if (_handle == 0) return false;
+			if (!OperatingSystem.IsWindows()) return X11.Active() == _handle;
 			nint fg = Win32.GetForegroundWindow();
 			if (fg == 0) return false;
 			if (fg == _handle) return true;
@@ -147,7 +148,7 @@ public sealed class GameWindow
 		{
 			if (_handle != 0)
 			{
-				return Win32.IsIconic(_handle);
+				return OperatingSystem.IsWindows() ? Win32.IsIconic(_handle) : X11.Find(_handle) is not { Viewable: true };
 			}
 			return false;
 		}
@@ -187,6 +188,17 @@ public sealed class GameWindow
 	public List<GameWindowState> Candidates()
 	{
 		List<GameWindowState> found = new List<GameWindowState>();
+		if (!OperatingSystem.IsWindows())
+		{
+			// Linux (X11 / XWayland): Wine names the window "Star Citizen" and its class after StarCitizen.exe.
+			foreach (X11.Window w in X11.Windows())
+				if (w.Viewable && w.Width > 0 && w.Height > 0
+					&& (w.Title == Title || w.Class.Contains(ProcessName, StringComparison.OrdinalIgnoreCase) || X11.ProcessName(w.ProcessId).StartsWith(ProcessName, StringComparison.OrdinalIgnoreCase)))
+					found.Add(Describe(w.Id));
+			found.RemoveAll(c => !c.Found);
+			found.Sort((GameWindowState l, GameWindowState r) => r.Area.CompareTo(l.Area));
+			return found;
+		}
 		Add(Win32.FindWindow(null, Title));
 		try
 		{
@@ -229,6 +241,12 @@ public sealed class GameWindow
 
 	private GameWindowState Describe(nint handle)
 	{
+		if (!OperatingSystem.IsWindows())
+		{
+			return handle != 0 && X11.Find(handle) is { Viewable: true, Width: > 0, Height: > 0 } x
+				? new GameWindowState(handle, x.X, x.Y, x.Width, x.Height, x.ProcessId, X11.ProcessName(x.ProcessId), x.Width, x.Height)
+				: default;
+		}
 		if (handle == 0 || !Win32.IsWindow(handle) || !Win32.IsWindowVisible(handle))
 		{
 			return default;
@@ -276,6 +294,8 @@ public sealed class GameWindow
 
 	public IEnumerable<WindowAbove> WindowsAbove()
 	{
+		// Linux: the X11 capture reads the game window itself, so windows in front don't spoil it.
+		if (!OperatingSystem.IsWindows()) yield break;
 		nint h = _handle;
 		for (int i = 0; i < 1024; i++)
 		{
@@ -342,6 +362,12 @@ public sealed class GameWindow
 
 	public bool BringToFront(out nint previous, int timeoutMs = 1500)
 	{
+		if (!OperatingSystem.IsWindows())
+		{
+			// Linux: Uplink doesn't move the game in front; it reads the game window wherever it is.
+			previous = 0;
+			return Resolve().Found;
+		}
 		previous = Win32.GetForegroundWindow();
 		GameWindowState gameWindowState = Resolve();
 		if (!gameWindowState.Found)
@@ -372,7 +398,7 @@ public sealed class GameWindow
 
 	public static void GiveForegroundBack(nint previous)
 	{
-		if (previous != 0 && Win32.IsWindow(previous))
+		if (OperatingSystem.IsWindows() && previous != 0 && Win32.IsWindow(previous))
 		{
 			Win32.SetForegroundWindow(previous);
 		}

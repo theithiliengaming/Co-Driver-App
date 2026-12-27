@@ -25,6 +25,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Switching a plugin off hides its tools, never your work.** With Co-Driver off, My Routes still lists, imports, exports and puts routes on the game. With Surveyor off, Maps ▸ 3D (Terrain) still shows your terrain and ground maps, and imports shared ones.
 - **Surveyor is off until you switch it on, unless you already map terrain:** if you have terrain captures, marks or a ground map, or Map as I Drive is on, the update switches Surveyor on for you, once.
 
+### Uplink for Linux
+- **Interstellar Uplink now runs on Linux too,** and Windows and Linux racers use the same server, events, parties and race control.
+- **Two downloads** on the racers' page, both set up for the server: an **AppImage** (one file: make it runnable and open it) and a **tar.gz** folder. Both update themselves from Settings ▸ Updates, like the Windows version.
+- **For X11 desktops**, and Star Citizen under XWayland, through Wine, Lutris or Proton. Uplink finds the game's window and reads r_DisplayInfo from it. Hotkeys, panels on the game (with click-through), game telemetry, the start beeps and Feed Check work as on Windows. Saved keys and passphrases are encrypted with a key only you can read.
+- Your files are kept in `~/.local/share/Interstellar/Uplink`.
+- **Not on Linux yet:** native Wayland, Steam Deck game mode, joystick-button hotkeys and the Dash's engine sound.
+
 ### Co-Driver, Co-Pilot and Surveyor as plugin files
 - **They ship as separate plugin files** in Uplink's `plugins` folder, each signed by Interstellar eSports and checked before it loads. Their tools show while their plugin file is loaded and switched on.
 - If a plugin file is missing or refused, its card under Plugins says why, and the things you made with it stay in Uplink's libraries.
