@@ -1073,7 +1073,7 @@ public sealed partial class CoreHub
 	}
 
 	/// <summary>Someone with no account links with the key (POST /api/event/join): a guest account, already linked.</summary>
-	public EventJoinAnswer GuestLink(string? keyText, string? nameText)
+	public EventJoinAnswer GuestLink(string? keyText, string? nameText, string? appVersion = null)
 	{
 		var key = EventKeys.Normalise(keyText);
 		if (key == null) return new EventJoinAnswer { Error = "that is not an event key - it looks like EV-XXXX-XXXX" };
@@ -1090,7 +1090,7 @@ public sealed partial class CoreHub
 			if (ev.FirstStartUtc != null) return new EventJoinAnswer { Error = $"{ev.Name} has already started" };
 			if (_racers.All.Count(x => x.Guest) >= MaxGuests) return new EventJoinAnswer { Error = "this server has too many guests right now - try again later" };
 			var guest = _racers.RegisterGuest(entry.GivenName ?? entry.RsiHandle);
-			var problem = LinkDriver(guest.Racer.Uuid, key, entry.GivenName, outbound);
+			var problem = LinkDriver(guest.Racer.Uuid, key, entry.GivenName, outbound, appVersion);
 			if (problem != null)
 			{
 				_racers.RemoveGuest(guest.Racer.Uuid);

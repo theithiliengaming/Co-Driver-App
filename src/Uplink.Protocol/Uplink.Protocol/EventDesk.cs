@@ -1153,6 +1153,8 @@ public sealed class EventJoinRequest
 	public string Name { get; set; } = "";
 	/// <summary>Coordinator sign-in on a new PC: moderators' and the owner's passphrase.</summary>
 	public string? Passphrase { get; set; }
+	/// <summary>v2.0: the app's version, checked against the event's minimum (v1.x apps send none).</summary>
+	public string? AppVersion { get; set; }
 }
 
 public sealed class EventJoinAnswer

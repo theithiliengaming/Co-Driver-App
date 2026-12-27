@@ -584,7 +584,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var deskTaken = await lead.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key, Name = $"Guest_{suffix}" });
 	Check(!deskTaken.Ok, $"a name already linked cannot be taken by someone else ({deskTaken.Error})");
 
-	var deskJoinResponse = await http.PostAsJsonAsync("api/event/join", new EventJoinRequest { Key = deskEvent.Key, Name = "wren vale" });
+	var deskJoinResponse = await http.PostAsJsonAsync("api/event/join", new EventJoinRequest { Key = deskEvent.Key, Name = "wren vale", AppVersion = "dev" });
 	var deskJoin = await deskJoinResponse.Content.ReadFromJsonAsync<EventJoinAnswer>(PartyJson.Options);
 	Check(deskJoin is { Ok: true, Pairing: not null }, $"a driver with no account links with the key and their name ({deskJoin?.Error ?? deskJoin?.Detail})");
 	Check(RacerCredential.TryParsePairingString(deskJoin!.Pairing, out var deskWrenCred, out _), "their pairing string parses");

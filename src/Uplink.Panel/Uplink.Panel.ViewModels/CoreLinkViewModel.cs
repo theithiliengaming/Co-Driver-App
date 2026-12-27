@@ -1190,7 +1190,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		{
 			using System.Net.Http.HttpClient http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 			using System.Net.Http.HttpResponseMessage response = await http.PostAsync(web + path,
-				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name, Passphrase = passphrase }, PartyJson.Options))
+				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name, Passphrase = passphrase, AppVersion = AppUpdate.Current.Version }, PartyJson.Options))
 				{
 					Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") }
 				}).ConfigureAwait(continueOnCapturedContext: true);
