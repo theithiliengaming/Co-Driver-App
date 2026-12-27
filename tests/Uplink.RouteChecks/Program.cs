@@ -1912,22 +1912,36 @@ Console.WriteLine("== overlay groups (docking)");
 
 Console.WriteLine("== event panel rules (where panels may be)");
 {
+	// v2.0: the race panels are Uplink's own, so a plugin-wide rule covers only that plugin's extras.
 	var rules = new Dictionary<string, string> { ["plugin:codriver"] = EventPanels.AppOnly, ["navmap"] = EventPanels.None };
-	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
-		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly,
-		"a plugin-wide rule covers its panels (the route bar's parts too); a panel's own rule wins; other plugins stay allowed");
+	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
+		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly
+		&& EventPanels.RuleFor(rules, null, EventModes.Full, "notes") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "routebar") == EventPanels.Any,
+		"v2.0: a Co-Driver rule covers its extras (notes, Turn Arrow), not Uplink's race panels; a panel's own rule wins");
 	Check(EventPanels.RuleFor(null, new List<string> { "hud" }, EventModes.Full, "hud") == EventPanels.None && EventPanels.RuleFor(null, null, EventModes.Transponder, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(null, null, EventModes.Transponder, "tripmeter") == EventPanels.Any, "older hidden lists and transponder defaults still switch panels off");
 	Check(EventPanels.RuleFor(new() { ["telemetry"] = EventPanels.AppOnly }, null, EventModes.Full, "tele-speed") == EventPanels.AppOnly, "one rule covers every telemetry panel");
-	Check(EventPanels.PluginsOf("navmap").SequenceEqual(new[] { "codriver", "copilot" }) && EventPanels.PluginsOf("heading").Count == 2 && EventPanels.PluginsOf("speedo").Single() == "codriver",
-		"the Nav Map and heading tape are offered by both Co-Driver and Co-Pilot");
-	Check(EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.AppOnly }, null, EventModes.Full, "navmap") == EventPanels.AppOnly
-		&& EventPanels.RuleFor(new() { ["plugin:codriver"] = EventPanels.None, ["plugin:copilot"] = EventPanels.AppOnly }, null, EventModes.Full, "heading") == EventPanels.None
-		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None, ["heading"] = EventPanels.Any }, null, EventModes.Full, "heading") == EventPanels.Any,
-		"a shared panel follows the strictest of both plugins' rules; its own rule still wins");
+	Check(EventPanels.PluginOf("navmap") == "uplink" && EventPanels.PluginOf("heading") == "uplink" && EventPanels.PluginOf("speedo") == "uplink" && EventPanels.PluginOf("rallycards") == "uplink"
+		&& EventPanels.PluginOf("flighthud") == "copilot" && EventPanels.PluginOf("tele-dash") == "dashes" && EventPanels.PluginOf("tele-sample-where") == "sample" && EventPanels.PluginOf("tele-speed") == "uplink",
+		"v2.0: the race panels are Uplink's; the Flight HUD is Co-Pilot's, the Dash is Dashes', a plugin file's panels are its own");
+	Check(EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None }, null, EventModes.Full, "tele-dash") == EventPanels.None
+		&& EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None, ["telemetry"] = EventPanels.Any }, null, EventModes.Full, "tele-dash") == EventPanels.Any
+		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None }, null, EventModes.Full, "heading") == EventPanels.Any,
+		"an event can switch the Dashes plugin off; the telemetry rule still counts for it; the heading tape no longer follows Co-Pilot");
 	Check(EventPanels.Strictest(EventPanels.Any, EventPanels.AppOnly) == EventPanels.AppOnly && EventPanels.Strictest(EventPanels.AppOnly, EventPanels.None) == EventPanels.None, "the strictest rule in force wins");
 	var cleaned = EventPanels.CleanRules(new() { ["speedo"] = "app", ["bogus"] = "none", ["plugin:copilot"] = "none", ["navmap"] = "maybe" });
 	Check(cleaned.Count == 2 && cleaned["speedo"] == "app" && cleaned["plugin:copilot"] == "none", "unknown panels and rules are dropped");
+	Check(EventPanels.CleanRules(new() { ["plugin:dashes"] = "none", ["plugin:surveyor"] = "app" }).Count == 2, "v2.0: rules for the Dashes and Surveyor plugins are kept");
+	Check(UplinkVersions.Meets("2.0.0", "2.0.0") && UplinkVersions.Meets("2.0.3", "2.0") && UplinkVersions.Meets("v2.1", "2.0.0") && !UplinkVersions.Meets("1.5.6", "2.0.0")
+		&& !UplinkVersions.Meets("1.5.6.1", "2.0.0"), "v2.0: the minimum Uplink version compares versions however they're written");
+	Check(!UplinkVersions.Meets(null, "2.0.0") && !UplinkVersions.Meets("", "2.0.0") && UplinkVersions.Meets(null, null) && UplinkVersions.Meets("1.4.3", ""),
+		"no version sent (v1.x) is older than any minimum; no minimum lets every Uplink in");
+	Check(UplinkVersions.Meets("dev", "2.0.0") && UplinkVersions.Words("dev") == "a development build" && UplinkVersions.Words(null) == "an older Uplink (v1.x)",
+		"development builds (testers, staff) meet any minimum");
+	Check(UplinkVersions.Clean("v2.0") == "2.0.0" && UplinkVersions.Clean(" ") == "" && UplinkVersions.Clean("soon") == null && UplinkVersions.Recommended == "2.0.0",
+		"staff can type a minimum like v2.0 (kept as 2.0.0) or leave it empty; v2.0.0 is the recommended one");
+	Check(UplinkVersions.TooOld("Daymar Rally", "2.0.0", "1.5.6").Contains("needs Interstellar Uplink v2.0.0 or newer - you have v1.5.6") && UplinkVersions.TooOld("X", "2.0.0", "1.5").Contains("Settings ▸ Updates"),
+		"a racer whose Uplink is too old is told which version is needed and where to update");
 	Check(Uplink.Panel.PanelPlaces.Effective("speedo", EventPanels.AppOnly) is "app" or "window" && Uplink.Panel.PanelPlaces.Effective("speedo", EventPanels.None) == null
 		&& Uplink.Panel.PanelPlaces.Effective("overlay", EventPanels.AppOnly) == null, "In the App Only moves a game panel into the app; Not Allowed switches it off; game-only panels can't move");
 }

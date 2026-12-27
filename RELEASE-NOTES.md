@@ -25,6 +25,10 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Switching a plugin off hides its tools, never your work.** With Co-Driver off, My Routes still lists, imports, exports and puts routes on the game. With Surveyor off, Maps ▸ 3D (Terrain) still shows your terrain and ground maps, and imports shared ones.
 - **Surveyor is off until you switch it on, unless you already map terrain:** if you have terrain captures, marks or a ground map, or Map as I Drive is on, the update switches Surveyor on for you, once.
 
+### Events: minimum version and plugin rules
+- **Events can set a minimum Uplink version.** New events need **v2.0.0** by default; race control can change it, or leave it empty for any version. A racer with an older Uplink can't enter the event or a team, and is told which version is needed and to update under Settings ▸ Updates. If staff raise the minimum later, the ready check holds back anyone it knows is below it. Older apps (v1.x) send no version, so they count as older.
+- **Event plugin rules follow v2.0.** The race panels (route bar, Nav Map, Rally Cards, trip meter, speedometer, heading tape) are Uplink's own, so each has its own rule. A Co-Driver rule now covers its extras (Notes and the Turn Arrow), and a Co-Pilot rule covers the Flight HUD. Events can also set rules for the **Dashes** and **Surveyor** plugins, and for any plugin file's panels.
+
 ### Uplink for Linux
 - **Interstellar Uplink now runs on Linux too,** and Windows and Linux racers use the same server, events, parties and race control.
 - **Two downloads** on the racers' page, both set up for the server: an **AppImage** (one file: make it runnable and open it) and a **tar.gz** folder. Both update themselves from Settings ▸ Updates, like the Windows version.

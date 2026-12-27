@@ -262,6 +262,12 @@ public sealed partial class CoreHub
 				var who = RacerIdFor(lobby, uuid); // any team member marks the team ready
 				var race = RaceOf(lobby.GroupFor(who), lobby.Id);
 				if (race.Generation != ready.Generation) continue;
+				// v2.0: an Uplink older than the event's minimum isn't let through the ready check; race control sees why.
+				if (ready.Ready && EventOfLobby(lobby) is { } minEvent && TooOldFor(minEvent, minEvent.Entries.FirstOrDefault(e => e.Uuid == uuid || e.Seats.Any(s => s.Uuid == uuid))) is { } tooOld)
+				{
+					LogEvent(minEvent, "not-ready", $"ready refused: {tooOld}", who);
+					continue;
+				}
 				var problem = race.Ready(who, ready.Generation, ready.Ready);
 				if (problem == null) outbound.Add(RaceStateMessage(lobby, race));
 				if (problem == null && who != uuid && RunMessage(lobby, race, who) is { } teamRun) outbound.Add(teamRun);

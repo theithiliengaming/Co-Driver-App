@@ -27,6 +27,8 @@ public enum EventStatus
 
 public sealed class EventEntry
 {
+	/// <summary>v2.0: the Interstellar Uplink version this driver last entered or asked with ("2.0.0", "dev"; null: v1.x).</summary>
+	public string? AppVersion { get; set; }
 	/// <summary>Registered with the key (v1.5): the account that registered this name - only it can enter the event as it.</summary>
 	public string? OwnerUuid { get; set; }
 	public bool SelfRegistered { get; set; }
@@ -156,6 +158,8 @@ public sealed class RaceEvent
 	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Where panels may be on drivers' screens (any, app, none per panel or "plugin:id"); null: none set.</summary>
 	public Dictionary<string, string>? PanelRules { get; set; }
+	/// <summary>v2.0: the oldest Interstellar Uplink that may enter (null: any). New events get UplinkVersions.Recommended.</summary>
+	public string? MinUplink { get; set; }
 	/// <summary>Team events: when captains can no longer enter or change their team (null: until the start). Staff can still.</summary>
 	public DateTime? RegistrationClosesUtc { get; set; }
 	/// <summary>The kind of event (Uplink.Protocol.EventKinds), picked first in Race Control (v1.5).</summary>
