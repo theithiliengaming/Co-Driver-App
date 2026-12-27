@@ -7,6 +7,11 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v1.5.6.1
+
+- **3D file library:** DXF files no longer say "Not shown: 1 EOF". That was only the file's end mark; the files always loaded whole.
+- Everything else is as in v1.5.6: planets and moons for Alpha 5.0, the globe and Lines on the Route Map, the 3D file library, and any number of place list files.
+
 ## v1.5.6
 
 ### Planets and moons for Alpha 5.0
