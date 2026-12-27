@@ -11,8 +11,10 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// A command ribbon (v1.5, like Rhino's or AutoCAD's): one strip along the top of a panel holding all of that panel's own
-/// tools, in labelled groups. Each command is an icon over a short name; switches light up teal while on. The strip scrolls
-/// sideways on narrow windows. Used by Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map.
+/// tools, in labelled groups. Switches light up teal while on. The strip scrolls sideways on narrow windows. Used by Maps ▸
+/// 3D (Terrain), Routes ▸ Flight Course and the Route Map.
+/// v2.1 (owner, 27 Dec 2026: "that will be the main way that toolbars work"): every command is a small icon only (16 px in a
+/// 28 px button), so the ribbon stays short; hovering shows the tool's name in bold and a one-line description.
 /// </summary>
 public class CommandRibbon : Border
 {
@@ -27,7 +29,7 @@ public class CommandRibbon : Border
 		CornerRadius = new CornerRadius(RouteBarLook.Radius);
 		BorderBrush = Rule;
 		BorderThickness = new Thickness(0, 0, 0, 1);
-		Padding = new Thickness(4, 4, 4, 2);
+		Padding = new Thickness(4, 3, 4, 1);
 		Margin = new Thickness(0, 0, 0, 8);
 		Child = new ScrollViewer { Content = _groups, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
 	}
@@ -51,32 +53,49 @@ public class CommandRibbon : Border
 		return this;
 	}
 
-	public static Control Face(string glyph, string label) => new StackPanel
+	/// <summary>Icon size (px) and the button's square size: small, so the ribbon stays one short row.</summary>
+	public const double IconSize = 16, ButtonSize = 28;
+
+	/// <summary>A command's face: its icon only (the name is in its tooltip).</summary>
+	public static Control Face(string glyph, string label) => new TextBlock
 	{
-		Spacing = 2,
-		Children =
-		{
-			new TextBlock { Text = glyph, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, Height = 22, TextAlignment = TextAlignment.Center },
-			new TextBlock { Text = label, FontSize = 11.0, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 78 }
-		}
+		Text = glyph,
+		FontSize = IconSize,
+		HorizontalAlignment = HorizontalAlignment.Center,
+		VerticalAlignment = VerticalAlignment.Center,
+		TextAlignment = TextAlignment.Center
 	};
 
-	private static void Look(ContentControl b)
+	/// <summary>The tooltip of every command: its name in bold, then what it does.</summary>
+	public static Control TipFace(string label, string? tip)
 	{
-		b.MinWidth = 54;
-		b.Padding = new Thickness(6, 4);
+		var panel = new StackPanel { Spacing = 2, MaxWidth = 300 };
+		panel.Children.Add(new TextBlock { Text = label, FontWeight = FontWeight.Bold, FontSize = 12.5 });
+		if (!string.IsNullOrWhiteSpace(tip) && tip.Trim() != label) panel.Children.Add(new TextBlock { Text = tip.Trim(), FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+		return panel;
+	}
+
+	private static void Look(ContentControl b, string label)
+	{
+		b.MinWidth = ButtonSize;
+		b.Width = ButtonSize;
+		b.Height = ButtonSize;
+		b.Padding = new Thickness(0);
 		b.Background = Brushes.Transparent;
 		b.BorderThickness = new Thickness(0);
 		b.VerticalAlignment = VerticalAlignment.Top;
 		b.HorizontalContentAlignment = HorizontalAlignment.Center;
+		b.VerticalContentAlignment = VerticalAlignment.Center;
+		ToolTip.SetShowDelay(b, 350);
+		Avalonia.Automation.AutomationProperties.SetName(b, label); // screen readers still hear the name
 	}
 
-	/// <summary>A command: icon over its name.</summary>
+	/// <summary>A command: its icon, with its name and description on hover.</summary>
 	public static Button Cmd(string glyph, string label, string tip, Action click)
 	{
 		Button b = new Button { Content = Face(glyph, label) };
-		Look(b);
-		ToolTip.SetTip(b, tip);
+		Look(b, label);
+		ToolTip.SetTip(b, TipFace(label, tip));
 		b.Click += (object? _, RoutedEventArgs _) => click();
 		return b;
 	}
@@ -86,7 +105,9 @@ public class CommandRibbon : Border
 	{
 		b.Content = Face(glyph, label);
 		b.Classes.Remove("accent");
-		Look(b);
+		// Keep what the panel's own tooltip said, under the name.
+		if (ToolTip.GetTip(b) is not Control) ToolTip.SetTip(b, TipFace(label, ToolTip.GetTip(b) as string));
+		Look(b, label);
 		if (b is ToggleButton t)
 		{
 			void Paint() => t.Background = t.IsChecked == true ? OnBack : Brushes.Transparent;
@@ -96,7 +117,7 @@ public class CommandRibbon : Border
 		return b;
 	}
 
-	/// <summary>A switch: icon over its name, teal while on.</summary>
+	/// <summary>A switch: its icon, teal while on, with its name and description on hover.</summary>
 	public static ToggleButton Toggle(string glyph, string label, string tip, bool on, Action<bool> changed)
 	{
 		ToggleButton t = new ToggleButton { IsChecked = on };
