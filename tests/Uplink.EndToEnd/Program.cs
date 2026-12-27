@@ -549,6 +549,71 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 		var rcRefresh = await lead.EventAsync(new EventRequest { Action = EventRequest.TracksReload });
 		Check(rcRefresh.Ok, $"staff refresh the library from the server ({rcRefresh.Detail ?? rcRefresh.Error})");
 		await Eventually(() => lead.Membership?.Maps.Any(m => m.Id == rcTrack.Id) == true ? "y" : null, "the track is still listed after the server reads its folder again");
+		// v2.1: Community Tracks - staff publish a one-gate track with pre-start steps; a racer races it solo, timed by the server.
+		{
+			var ctTrack = unpacked!.Map with { Id = Guid.NewGuid(), Name = "Community Sprint", Points = [gatePoint] };
+			Check(Uplink.Contracts.MapEditing.TryPack(ctTrack, new Dictionary<string, byte[]>(), null, out byte[] ctPackage, out string? ctProblem), $"a one-gate track is packed ({ctProblem})");
+			var ctSent = await lead.ShareMapAsync(ctPackage, MapUpload.RaceControlLibrary);
+			Check(ctSent.Done, $"staff send it to the Track Library ({ctSent.Error})");
+			var startSpot = Vec(gate.CentreKm, gate.Normal, -0.3);
+			var ctSettings = new CommunityTrackSettings
+			{
+				TrackId = ctTrack.Id, Published = true, RaceType = CommunityRaceTypes.Ground, Region = "Stanton · Daymar", Instructions = "Start at the approach, through the gate.",
+				Prize = "Bragging rights", CountdownSeconds = 3,
+				Steps =
+				[
+					new CommunityStep { Kind = CommunityStepKinds.Tick, Text = "Screen share on" },
+					new CommunityStep { Kind = CommunityStepKinds.At, Text = "Line up at the approach", X = startSpot.X, Y = startSpot.Y, Z = startSpot.Z, RadiusM = 40 }
+				]
+			};
+			var ctNotStaff = await guest.EventAsync(new EventRequest { Action = EventRequest.CommunitySave, Community = ctSettings });
+			Check(!ctNotStaff.Ok, $"a racer can't publish a community track ({ctNotStaff.Error})");
+			var ctSaved = await lead.EventAsync(new EventRequest { Action = EventRequest.CommunitySave, Community = ctSettings });
+			Check(ctSaved.Ok, $"staff publish it on the Community Leaderboard ({ctSaved.Detail ?? ctSaved.Error})");
+			var ctListed = await Eventually(() => guest.EventDesk?.Community.FirstOrDefault(t => t.Settings.TrackId == ctTrack.Id), "racers see the community track in their library");
+			Check(ctListed.Location == "Stanton · Daymar" && ctListed.Gates == 1 && ctListed.Settings.Steps.Count == 2 && ctListed.Board.Count == 0, "with its place, gate, steps and an empty board");
+			var ctFollow = await guest.EventAsync(new EventRequest { Action = EventRequest.CommunityFollow, On = true });
+			Check(ctFollow.Ok, "a racer turns on alerts for every track's new records");
+
+			var ctPick = await guest.EventAsync(new EventRequest { Action = EventRequest.CommunityPick, TrackId = ctTrack.Id });
+			Check(ctPick.Ok, $"a racer picks the track ({ctPick.Detail ?? ctPick.Error})");
+			var ctTooSoon = await guest.EventAsync(new EventRequest { Action = EventRequest.CommunityStart, StepsDone = [0] });
+			Check(!ctTooSoon.Ok && ctTooSoon.Error!.Contains("Line up"), $"Start stays locked until every step is met ({ctTooSoon.Error})");
+			guest.LiveHz = 20;
+			using var ctHold = new CancellationTokenSource();
+			var ctAtStart = Task.Run(async () =>
+			{
+				while (!ctHold.IsCancellationRequested)
+				{
+					guest.Offer(new PositionUpdate { Uuid = guest.Uuid, TUtcMicros = ProtocolTime.ToMicros(DateTime.UtcNow), Set = CoordinateSet.Local, X = startSpot.X, Y = startSpot.Y, Z = startSpot.Z, Container = "Stanton2b Daymar", Clock = ClockQuality.Synchronised });
+					try { await Task.Delay(100, ctHold.Token); } catch (OperationCanceledException) { }
+				}
+			});
+			await guest.EventAsync(new EventRequest { Action = EventRequest.CommunitySteps, StepsDone = [0] });
+			await Eventually(() => guest.EventDesk?.MyCommunityRun is { Phase: CommunityRunPhases.Steps } run && run.StepsMet.All(m => m) ? "y" : null, "both steps show as met (the spot by position, the box by the racer's word)");
+			var ctStart = await guest.EventAsync(new EventRequest { Action = EventRequest.CommunityStart, StepsDone = [0] });
+			Check(ctStart.Ok, $"Start begins the countdown ({ctStart.Detail ?? ctStart.Error})");
+			await Eventually(() => guest.EventDesk?.MyCommunityRun is { Phase: CommunityRunPhases.Running } ? "y" : null, "the clock starts on go", 10);
+			ctHold.Cancel();
+			await ctAtStart;
+			for (var i = 0; i <= 30; i++)
+			{
+				var v = Vec(gate.CentreKm, gate.Normal, -0.3 + 0.6 * i / 30);
+				guest.Offer(new PositionUpdate { Uuid = guest.Uuid, TUtcMicros = ProtocolTime.ToMicros(DateTime.UtcNow), Set = CoordinateSet.Local, X = v.X, Y = v.Y, Z = v.Z, Container = "Stanton2b Daymar", Clock = ClockQuality.Synchronised });
+				await Task.Delay(50);
+			}
+			var ctDone = await Eventually(() => guest.EventDesk?.MyCommunityRun is { Phase: CommunityRunPhases.Finished } run ? run : null, "the server times the run to the finish", 10);
+			Check(ctDone.TimeMs is > 0 and < 10_000 && ctDone.TrackRecord && ctDone.PersonalBest, $"a verified time and a new track record ({CommunityRules.Clock(ctDone.TimeMs ?? 0)})");
+			var ctBoard = await Eventually(() => lead.EventDesk?.Community.FirstOrDefault(t => t.Settings.TrackId == ctTrack.Id) is { Board.Count: 1 } t ? t : null, "the time is on the leaderboard");
+			Check(ctBoard.Board[0].Uuid == guest.Uuid && ctBoard.Board[0].Verified && ctBoard.Runs == 1, "the racer leads the board, verified");
+			await Eventually(() => guest.EventDesk?.CommunityAlerts.FirstOrDefault(a => a.TrackId == ctTrack.Id), "the racer who turned on alerts hears of the new record");
+			var ctApi = await http.GetStringAsync("api/community/tracks");
+			Check(ctApi.Contains("Community Sprint") && ctApi.Contains(CommunityRules.Clock(ctDone.TimeMs!.Value)), "the website's leaderboard lists the track and its top time");
+			var ctOne = await http.GetAsync($"api/community/tracks/{ctTrack.Id}");
+			Check(ctOne.IsSuccessStatusCode && (await http.GetAsync($"api/community/tracks/{Guid.NewGuid()}")).StatusCode == System.Net.HttpStatusCode.NotFound, "one track's board, and none for an unknown track");
+			var ctStop = await guest.EventAsync(new EventRequest { Action = EventRequest.CommunityStop });
+			Check(ctStop.Ok && (await Eventually(() => guest.EventDesk is { MyCommunityRun: null } ? "y" : null, "the run is put away")) == "y", "the racer puts the finished run away");
+		}
 		var rcNotTheirs = await guest.UnshareMapAsync(rcTrack.Id, MapUpload.RaceControlLibrary);
 		Check(!rcNotTheirs.Done, "a racer can't take a track out");
 		var rcGone = await lead.UnshareMapAsync(rcTrack.Id, MapUpload.RaceControlLibrary);

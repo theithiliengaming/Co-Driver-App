@@ -57,6 +57,9 @@ public sealed class CoreOptions
 	/// <summary>News (v1.5.3): Interstellar eSports posts for everyone are copied to this channel's webhook (empty: no copy).</summary>
 	public string DiscordNewsWebhookUrl { get; set; } = "";
 
+	/// <summary>v2.1: a webhook for the Community Leaderboard channel, where new track records are posted (empty = the main race channel, <see cref="DiscordWebhookUrl"/>).</summary>
+	public string DiscordCommunityWebhookUrl { get; set; } = "";
+
 	/// <summary>The public site for links in Discord posts, e.g. the website's Uplink page.</summary>
 	public string WebsiteUrl { get; set; } = "";
 

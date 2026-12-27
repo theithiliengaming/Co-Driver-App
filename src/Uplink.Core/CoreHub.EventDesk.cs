@@ -190,6 +190,7 @@ public sealed partial class CoreHub
 		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
 		if (RegistrationRequest(racer, r, outbound) is { } registrationReply) return registrationReply;
 		if (NewsRequest(racer, r) is { } newsReply) return newsReply;
+		if (CommunityRequest(racer, r, outbound) is { } communityReply) return communityReply;
 
 		switch (r.Action)
 		{
@@ -1310,6 +1311,7 @@ public sealed partial class CoreHub
 		if (racer.LeadCoordinator || racer.Owner) state.Support = _support.Open.ToList();
 		state.Mine = MyEventsOf(uuid);
 		NewsFor(racer, state);
+		CommunityFor(racer, state);
 		foreach (var ev in _events.List(includeUnpublished: true))
 		{
 			if (!IsDeskEvent(ev)) continue;
@@ -1384,7 +1386,9 @@ public sealed partial class CoreHub
 			}).ToList();
 		state.Teams = TeamsOf(uuid);
 		state.Industry = IndustryFor(racer);
-		if (!racer.Coordinator && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0 && state.Industry.Count == 0) return null;
+		// v2.1: every racer sees the community tracks (and their own run and alerts), event or not.
+		bool community = state.Community.Count > 0 || state.MyCommunityRun != null || state.CommunityAlerts.Count > 0;
+		if (!racer.Coordinator && !community && state.Linked.Count == 0 && state.Teams.Count == 0 && state.MySupport.Count == 0 && state.Industry.Count == 0) return null;
 		return state;
 	}
 
