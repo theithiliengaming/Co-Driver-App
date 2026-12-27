@@ -146,7 +146,7 @@ public class PointsWindow : Window
 		{
 			IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 			{
-				Title = "Import saved places (PathFinder or Co-Driver nav-points.json)",
+				Title = "Import saved places (PathFinder or Uplink nav-points.json)",
 				AllowMultiple = false,
 				FileTypeFilter = new FilePickerFileType[1]
 				{

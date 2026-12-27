@@ -38,7 +38,7 @@ public sealed class RaceHudWindow : Window
 
 	public RaceHudWindow()
 	{
-		Title = "Co-Driver · race panel";
+		Title = "Uplink · race panel";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };

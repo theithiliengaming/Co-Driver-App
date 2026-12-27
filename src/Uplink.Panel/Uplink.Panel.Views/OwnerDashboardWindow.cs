@@ -122,7 +122,7 @@ public sealed class StaffManagerView : UserControl
 		if (shape == _shape) return;
 		_shape = shape;
 		int mods = desk.Coordinators.Count(c => c.Lead && !c.Owner), staff = desk.Coordinators.Count(c => !c.Lead);
-		_head.Text = $"Signed in as {desk.Name}, the owner. {mods} moderator(s), {staff} staff. Changes below wait in CHANGES TO SEND until you press Update server; then everyone's Co-Driver picks up their new permissions straight away (or when they next sign in).";
+		_head.Text = $"Signed in as {desk.Name}, the owner. {mods} moderator(s), {staff} staff. Changes below wait in CHANGES TO SEND until you press Update server; then everyone's Uplink picks up their new permissions straight away (or when they next sign in).";
 		DrawPeople(desk);
 		DrawKeys(desk);
 		DrawMarshals(desk);

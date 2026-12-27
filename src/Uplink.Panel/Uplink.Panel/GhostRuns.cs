@@ -87,7 +87,7 @@ public static class GhostStore
 	public static (GhostRun? Run, string? Problem) Import(string path)
 	{
 		GhostRun? run = Load(path);
-		if (run == null) return (null, "that file isn't a saved Co-Driver run");
+		if (run == null) return (null, "that file isn't a saved Uplink run");
 		if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase))
 		{
 			var (_, problem) = Save(run);

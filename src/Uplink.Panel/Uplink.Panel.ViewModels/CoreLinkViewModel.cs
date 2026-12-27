@@ -1090,7 +1090,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	{
 		if (_link == null)
 		{
-			return Task.FromResult(new PartyReply { Ok = false, Error = "not connected to the server - Co-Driver connects when it has a key (SETUP)" });
+			return Task.FromResult(new PartyReply { Ok = false, Error = "not connected to the server - Uplink connects when it has a key (SETUP)" });
 		}
 		return _link.PartyAsync(request);
 	}
@@ -1118,7 +1118,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		string? web = ServerWebAddress;
 		if (web == null)
 		{
-			return (false, "This Co-Driver has no server set up - download it from your server's page, or set the server under SETUP.");
+			return (false, "This Uplink has no server set up - download it from your server's page, or set the server under SETUP.");
 		}
 		PartyJoinAnswer? answer;
 		try
@@ -1163,9 +1163,11 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	/// <summary>Asks the server's event desk (link to an event; coordinators make and run events).</summary>
 	public Task<EventReply> EventAsync(EventRequest request)
 	{
+		// v2.0: the server checks an event's minimum Uplink version against this.
+		request.AppVersion ??= AppUpdate.Current.Version;
 		if (_link == null)
 		{
-			return Task.FromResult(new EventReply { Ok = false, Error = "not connected to the server - Co-Driver connects when it has a key (SETUP)" });
+			return Task.FromResult(new EventReply { Ok = false, Error = "not connected to the server - Uplink connects when it has a key (SETUP)" });
 		}
 		return _link.EventAsync(request);
 	}
@@ -1181,14 +1183,14 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		string? web = ServerWebAddress;
 		if (web == null)
 		{
-			return (false, "This Co-Driver has no server set up - download it from your server's page, or set the server under SETUP.");
+			return (false, "This Uplink has no server set up - download it from your server's page, or set the server under SETUP.");
 		}
 		EventJoinAnswer? answer;
 		try
 		{
 			using System.Net.Http.HttpClient http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 			using System.Net.Http.HttpResponseMessage response = await http.PostAsync(web + path,
-				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name, Passphrase = passphrase }, PartyJson.Options))
+				new System.Net.Http.ByteArrayContent(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new EventJoinRequest { Key = key, Name = name, Passphrase = passphrase, AppVersion = AppUpdate.Current.Version }, PartyJson.Options))
 				{
 					Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") }
 				}).ConfigureAwait(continueOnCapturedContext: true);

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Co-Pilot plugin for Interstellar Uplink (v2.0, kit 2): a separate, Interstellar-signed plugin file shipped in Uplink's
+    plugins folder. CI builds it, signs it with Interstellar's key (the GitHub secret UPLINK_PLUGIN_KEY) and puts it in
+    release/Interstellar-Uplink/plugins/co-pilot. It ships only its own DLL: the kit and Avalonia come from Uplink.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Uplink.Plugins/Uplink.Plugins.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,5 +1,7 @@
 # Co-Driver parties
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 See your friends on your overlay and Nav Map, and they see you, wherever you are on a moon or planet. Open it with
 **Party**: in the menu on the left, *Race ▸ Party*.
 

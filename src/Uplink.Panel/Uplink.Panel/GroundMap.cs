@@ -141,7 +141,8 @@ public sealed class GroundMap
 	public void Reading(Vec3? hereKm, string? body, TelemetrySnapshot? telemetry)
 	{
 		GroundMapSettings s = GroundMapSettings.Current;
-		if (!s.MapWhileDriving) { Skipped = null; _last = null; SaveIfDue(); return; }
+		// Map as I Drive is Surveyor's (v2.0): with the plugin off, the map you have stays but nothing is added.
+		if (!s.MapWhileDriving || !Plugins.Makes(Plugins.Surveyor)) { Skipped = null; _last = null; SaveIfDue(); return; }
 		if (hereKm is not Vec3 here || body == null) { Skipped = "no position yet"; return; }
 		bool onFoot = telemetry?.Locomotion == TelemetryLocomotion.OnFoot;
 		string? vehicle = telemetry?.Vehicle is { } v ? v.Type.ToString() : null;

@@ -67,7 +67,7 @@ public static class WebsiteApi
 		{
 			if (!PartyJoinLimiter.Allow(ClientAddress(http), DateTime.UtcNow))
 				return Results.Json(new EventJoinAnswer { Error = "too many tries - wait a few minutes" }, statusCode: 429);
-			var answer = hub.GuestLink(body.Key, body.Name);
+			var answer = hub.GuestLink(body.Key, body.Name, body.AppVersion);
 			return answer.Ok ? Results.Ok(answer) : Results.Json(answer, statusCode: 400);
 		});
 

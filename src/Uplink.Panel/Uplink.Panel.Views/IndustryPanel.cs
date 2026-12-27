@@ -363,7 +363,7 @@ public sealed class IndustryPanel : UserControl
 		latest.Click += (object? _, RoutedEventArgs _) =>
 		{
 			string? p = IndustryShots.Latest();
-			if (p == null) { Say("No Star Citizen screenshots found - press Print Screen in the game, or Choose File… (Co-Driver remembers the folder).", bad: true); return; }
+			if (p == null) { Say("No Star Citizen screenshots found - press Print Screen in the game, or Choose File… (Uplink remembers the folder).", bad: true); return; }
 			_shots[ev.Id] = p;
 			ShowShot();
 		};
@@ -821,7 +821,7 @@ public sealed class IndustryPanel : UserControl
 			var reply = await Ask(new EventRequest { Action = EventRequest.IndustryAddTeam, EventId = id, Name = newName.Text, Count = newSize.SelectedIndex + 1 });
 			if (reply.Ok) newName.Text = "";
 		});
-		teams.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(0, 6, 0, 0), Children = { add, newName, newSize, new TextBlock { Text = "for pilots without Co-Driver", Foreground = Muted, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center } } });
+		teams.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6.0, Margin = new Thickness(0, 6, 0, 0), Children = { add, newName, newSize, new TextBlock { Text = "for pilots without Uplink", Foreground = Muted, FontSize = 12.0, VerticalAlignment = VerticalAlignment.Center } } });
 		teamsCard.Child = teams;
 		yield return Fold.Card("industry-staff-teams", teamsCard);
 
@@ -976,7 +976,7 @@ public sealed class IndustryHudWindow : Window
 
 	private IndustryHudWindow(IEventDeskSource desk, string eventId)
 	{
-		Title = "Industry HUD · Co-Driver";
+		Title = "Industry HUD · Uplink";
 		Width = 560;
 		Height = 620;
 		Topmost = true;

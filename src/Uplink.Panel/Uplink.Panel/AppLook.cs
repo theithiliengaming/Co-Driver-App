@@ -92,7 +92,7 @@ public sealed record AppLook
 		FirstTab = new Dictionary<string, string> { ["routes"] = "myroutes" },
 		PracticeCards = new[] { "route", "ghost", "control", "flight" },
 		HudSections = new[] { "panels", "gears", "screen", "route", "navto", "heading", "trip", "rally", "flight", "lock" },
-		HudBlurb = "What Co-Driver draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, heading tape, Flight HUD, party and team status, and telemetry panels."
+		HudBlurb = "What Uplink draws over the game: the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, heading tape, Flight HUD, party and team status, and telemetry panels."
 	};
 
 	public static readonly AppLook CoPilot = new()
@@ -114,7 +114,7 @@ public sealed record AppLook
 		PracticeCards = new[] { "flight", "route", "ghost", "control" },
 		HudSections = new[] { "panels", "gears", "screen", "flight", "heading", "route", "navto", "trip", "rally", "lock" },
 		PanelsFirst = new[] { "flighthud", "heading" },
-		HudBlurb = "What Co-Pilot draws over the game: the Flight HUD and heading tape first, then the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, party and team status, and telemetry panels.",
+		HudBlurb = "What Uplink draws over the game: the Flight HUD and heading tape first, then the Game HUD, overlay markers, route bar, Nav Map, race panel, Rally Cards, trip meter, party and team status, and telemetry panels.",
 		TurnOnFlightPanels = true,
 		Words = new Dictionary<string, string> { ["route"] = "course", ["Route"] = "Course", ["drive"] = "fly", ["driver"] = "pilot", ["vehicle"] = "ship" }
 	};

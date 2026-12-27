@@ -7,6 +7,52 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0
+
+**Co-Driver is now Interstellar Uplink.** One app for every Interstellar event, with Co-Driver (ground) and Co-Pilot (flight) as plugins inside it.
+
+### The new name
+- The program is **Uplink.exe**, in an **Interstellar-Uplink** folder and download. Window titles, the racers' page and messages say Interstellar Uplink.
+- **Nothing to do if you have Co-Driver:** Settings ▸ Updates brings Uplink in like any other update. Your settings, logins, keys, routes, runs, decks and courses stay where they are, and your **Co-Driver shortcut still opens Uplink**: a small Co-Driver.exe stays beside Uplink.exe and starts it.
+- The server's download is **Interstellar-Uplink-win-x64.zip**. The old Co-Driver and Uplink download links still work.
+
+### Uplink keeps it, plugins make it
+- **Uplink holds your libraries:** routes, flight courses, tracks, maps and Rally Card decks. It also runs every event with its own race panels: the route bar, Nav Map, Rally Cards, trip meter, speedometer and heading tape, so no event needs a plugin.
+- **Plugins are the tools that make things:**
+  - **Co-Driver** makes routes: the route editor, Record a Route, New from Places and from Points, Merge, Copy Points, editing on the Route Map, and the route mark key. Its extra panels are Notes and the Turn Arrow.
+  - **Co-Pilot** makes flight courses: the Flight Course editor, Save to My Routes and Save as a Track. Its extra panel is the Flight HUD.
+  - **Surveyor (new)** makes maps of the ground. Terrain capture, Map as I Drive, Mark My Location (and its hotkey), Features, the mesh settings, and the ground and CAD exports move into it.
+- **Switching a plugin off hides its tools, never your work.** With Co-Driver off, My Routes still lists, imports, exports and puts routes on the game. With Surveyor off, Maps ▸ 3D (Terrain) still shows your terrain and ground maps, and imports shared ones.
+- **Surveyor is off until you switch it on, unless you already map terrain:** if you have terrain captures, marks or a ground map, or Map as I Drive is on, the update switches Surveyor on for you, once.
+
+### Events: minimum version and plugin rules
+- **Events can set a minimum Uplink version.** New events need **v2.0.0** by default; race control can change it, or leave it empty for any version. A racer with an older Uplink can't enter the event or a team, and is told which version is needed and to update under Settings ▸ Updates. If staff raise the minimum later, the ready check holds back anyone it knows is below it. Older apps (v1.x) send no version, so they count as older.
+- **Event plugin rules follow v2.0.** The race panels (route bar, Nav Map, Rally Cards, trip meter, speedometer, heading tape) are Uplink's own, so each has its own rule. A Co-Driver rule now covers its extras (Notes and the Turn Arrow), and a Co-Pilot rule covers the Flight HUD. Events can also set rules for the **Dashes** and **Surveyor** plugins, and for any plugin file's panels.
+
+### Uplink for Linux
+- **Interstellar Uplink now runs on Linux too,** and Windows and Linux racers use the same server, events, parties and race control.
+- **Two downloads** on the racers' page, both set up for the server: an **AppImage** (one file: make it runnable and open it) and a **tar.gz** folder. Both update themselves from Settings ▸ Updates, like the Windows version.
+- **For X11 desktops**, and Star Citizen under XWayland, through Wine, Lutris or Proton. Uplink finds the game's window and reads r_DisplayInfo from it. Hotkeys, panels on the game (with click-through), game telemetry, the start beeps and Feed Check work as on Windows. Saved keys and passphrases are encrypted with a key only you can read.
+- Your files are kept in `~/.local/share/Interstellar/Uplink`.
+- **Not on Linux yet:** native Wayland, Steam Deck game mode, joystick-button hotkeys and the Dash's engine sound.
+
+### Co-Driver, Co-Pilot and Surveyor as plugin files
+- **They ship as separate plugin files** in Uplink's `plugins` folder, each signed by Interstellar eSports and checked before it loads. Their tools show while their plugin file is loaded and switched on.
+- If a plugin file is missing or refused, its card under Plugins says why, and the things you made with it stay in Uplink's libraries.
+- An update replaces the plugins that come with Uplink whole. Plugins you added yourself are kept.
+
+### Panels switch by vehicle
+- **Ground panels in ground vehicles, flight panels in ships.** With game telemetry on, Uplink sees what you're sitting in. Notes, the Turn Arrow, Rally Cards, the trip meter and the Dash show in rovers, buggies, bikes and hover bikes. The Flight HUD, Flight, Flight Assists, Warning Lights and Quantum Drive show in ships.
+- **On foot:** your last vehicle's panels stay, so getting out for a repair doesn't change your HUD. The vehicle-only panels (Vehicle, Shields & Power, Fuel & Boost, Weapons, Speedometer) are put away until you're back in a seat.
+- **Without telemetry,** or before you've sat in anything, Uplink follows the plugin in front: Co-Driver leads with ground, Co-Pilot with flight.
+- **You choose:** each panel card on Panels / HUD has **Shows In** (Always, Ground Vehicles, Ships or Any Vehicle). **Switch Panels by Vehicle** turns the whole thing off. A panel that's on but put away for now shows ◐ and why.
+- The Race panel, route bar, Nav Map and heading tape show always. Event rules still decide what's allowed, and panels in the app or on custom tabs always show.
+
+### Plugin files
+- **Uplink can load plugins as files.** Plugins from Interstellar eSports come as a **.uplink-plugin** file: **Plugins ▸ Add a Plugin…** checks it and adds it, and it loads the next time Uplink starts. A plugin you added has a **Remove** button on its card.
+- **Only Interstellar's plugins load.** Every plugin is signed by Interstellar eSports, and Uplink checks the signature on every file in it before loading. A plugin that is unsigned, signed by anyone else, or changed after signing is refused, and Plugins ▸ Plugin Files says why.
+- **Plugins only show things.** A plugin reads the same position and telemetry Uplink reads on your PC and adds panels and settings. It can't drive the game or a race, and an event's rules switch its panels off like any telemetry panel.
+- **Dashes now runs through the plugin kit**, the same way plugin files do. Its panel, places and settings are unchanged.
 ## v1.5.6.1
 
 - **3D file library:** DXF files no longer say "Not shown: 1 EOF". That was only the file's end mark; the files always loaded whole.

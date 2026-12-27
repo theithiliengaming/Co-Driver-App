@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Interstellar Uplink
+Comment=Race tools for Star Citizen by Interstellar eSports
+Exec=Uplink
+Icon=interstellar-uplink
+Categories=Game;Utility;
+Terminal=false

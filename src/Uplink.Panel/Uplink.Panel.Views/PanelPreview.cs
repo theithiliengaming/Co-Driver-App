@@ -45,7 +45,7 @@ public static class PanelPreview
 			"flighthud" => Lines(("GATE", "3 / 8 · 640 m ↑40"), ("CLOCK", "01:47.2"), ("ALT", "412 m"), ("SPLIT", "+0.6 s")),
 			"party" => Lines(("Ithi1ien", "1st · 6.2 km"), ("Rook", "2nd · +4.1 s"), ("Vela", "3rd · +9.8 s")),
 			"team" => Lines(("Team Orange", "2 of 3 in"), ("Team Cyan", "3 of 3 in")),
-			Plugins.DashPanel => new global::Uplink.Dashes.Views.DashView(DashHost.Session) { Width = 256 },
+			_ when PluginRuntime.Panel(id) is { } plugin => PluginRuntime.Make(plugin.Preview ?? plugin.View, id, 256),
 			_ when id.StartsWith("tele-", StringComparison.Ordinal) => Lines(("SPEED", "212 m/s"), ("THROTTLE", "68 %"), ("G", "2.1")),
 			_ => new TextBlock { Text = "panel", Foreground = Dim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
 		};

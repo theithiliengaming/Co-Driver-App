@@ -1,5 +1,7 @@
 # My Routes: a racer's own layer on top of a track
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 The race director hands out a **track** (a Core map: the stage, its gates, its landmarks). Each racer can
 build their own **route layer** on top of it while practising: their line, hazards, notes. The track is
 never changed, and timing still uses only the track's gates.

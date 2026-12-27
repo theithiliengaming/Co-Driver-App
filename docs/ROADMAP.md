@@ -1,5 +1,18 @@
 # Roadmap
 
+## v2.0: Interstellar Uplink (in progress, 25–26 Dec 2026)
+- **The name:** Interstellar Uplink (`Uplink.exe`, with a small `Co-Driver.exe` launcher so v1.x shortcuts and updaters work).
+- **The plugin kit:** signed plugin files (Interstellar eSports' key), Add a Plugin…, the signing tool, a sample plugin.
+- **Uplink keeps it, plugins make it:** the race panels and libraries are Uplink's. Co-Driver makes routes, Co-Pilot
+  makes flight courses, Surveyor (new) makes maps, and Dashes is the dashboard. They ship as separate signed files.
+- **Panels switch by vehicle:** ground panels in ground vehicles, flight panels in ships.
+- **Uplink for Linux:** X11 desktops (and XWayland), as an AppImage and a tar.gz, on the same server as Windows.
+- **Events:** a minimum Uplink version (v2.0.0 by default), and plugin rules for v2.0.
+- **Paused:** the Industry Log (screen-read cargo, mining and salvage logging), waiting on outside data and code.
+- **Still to do before release:** an in-game test on Linux, the repo rename to `Interstellar-Uplink`, and the v2.0 release and server update.
+
+The sections below are from v1.x.
+
 ## Done
 
 * Co-Driver source set up, Interstellar Reference palette applied.

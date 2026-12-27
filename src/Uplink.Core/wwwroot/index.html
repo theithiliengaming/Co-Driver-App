@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Co-Driver · Interstellar eSports</title>
+<title>Interstellar Uplink · Interstellar eSports</title>
 <style>
 	:root { --teal: #03b4c9; --teal-light: #5ce1e6; --orange: #ff7700; --orange-light: #ff914d; --text: #e6e4de; --bright: #faf7ee; --dim: #908c80; --line: #1b525c; --panel: #071012; --page: #050c0d; }
 	* { box-sizing: border-box; }
@@ -27,14 +27,19 @@
 <body>
 <main>
 	<div class="brand">INTERSTELLAR ESPORTS</div>
-	<h1>CO-DRIVER</h1>
-	<p class="lead">Race timing, live radar and event control for Star Citizen racing.</p>
+	<h1>INTERSTELLAR UPLINK</h1>
+	<p class="lead">Race timing, live radar and event control for Star Citizen racing - with the Co-Driver (ground) and Co-Pilot (flight) plugins built in.</p>
 
 	<div class="panel">
 		<h2>1 · Get the app</h2>
-		<p><a id="download" class="button" href="/download/Co-Driver-win-x64.zip" aria-disabled="true">Download Co-Driver for Windows</a></p>
+		<p><a id="download" class="button" href="/download/Interstellar-Uplink-win-x64.zip" aria-disabled="true">Download Interstellar Uplink for Windows</a></p>
 		<p class="status" id="downloadNote">Checking…</p>
-		<p>Unzip it anywhere (for example <code>Documents\Co-Driver</code>) and run <code>Co-Driver.exe</code>. It is already set up for this server. Coming from Uplink? Unzip it next to your Uplink folder and Co-Driver brings over your settings, routes and saved places the first time it starts.</p>
+		<p>Unzip it anywhere (for example <code>Documents\Interstellar-Uplink</code>) and run <code>Uplink.exe</code>. It is already set up for this server. Already have Co-Driver? You don't need to download anything: it updates itself to Interstellar Uplink (Settings ▸ Updates), keeps your settings, routes and runs, and your Co-Driver shortcut still opens it.</p>
+		<h3>On Linux</h3>
+		<p><a id="downloadAppImage" class="button" href="/download/Interstellar-Uplink-linux-x64.AppImage" aria-disabled="true">Download for Linux (AppImage)</a>
+		<a id="downloadTar" class="button" href="/download/Interstellar-Uplink-linux-x64.tar.gz" aria-disabled="true">Linux (tar.gz folder)</a></p>
+		<p class="status" id="linuxNote">Checking…</p>
+		<p>AppImage: make it runnable (<code>chmod +x Interstellar-Uplink-linux-x64.AppImage</code>, or the file's Properties ▸ Allow executing) and open it. tar.gz: unpack it anywhere and run <code>Interstellar-Uplink/Uplink</code>. Both are set up for this server, so Linux and Windows racers race together. For an X11 desktop (or the game under XWayland), with Star Citizen through Wine, Lutris or Proton. Your files are kept in <code>~/.local/share/Interstellar/Uplink</code>.</p>
 	</div>
 
 	<div class="panel">
@@ -42,15 +47,15 @@
 		<ol>
 			<li>Register for an event on the Interstellar eSports website with your RSI and Discord handles.</li>
 			<li>Your first registration shows a <b>pairing string</b> once. Copy it.</li>
-			<li>In Co-Driver: <b>SETUP</b> ▸ paste the pairing string ▸ <b>Connect</b>.</li>
-			<li>In Star Citizen, open the console and type <code>r_DisplayInfo 3</code> so Co-Driver can read your position.</li>
+			<li>In Uplink: <b>Account</b> ▸ paste the pairing string ▸ <b>Connect</b>.</li>
+			<li>In Star Citizen, open the console and type <code>r_DisplayInfo 3</code> so Uplink can read your position.</li>
 		</ol>
 	</div>
 
 	<div class="panel">
 		<h2>3 · Race day</h2>
 		<ol>
-			<li>When officials prepare the event, Co-Driver switches to it and shows your start position.</li>
+			<li>When officials prepare the event, Uplink switches to it and shows your start position.</li>
 			<li>Fly to the start and press <kbd>Ctrl</kbd>+<kbd>F6</kbd> to confirm you are ready.</li>
 			<li>Watch your HUD: <b>STANDBY</b> when you are next, then 30 s, 10 s, 3·2·1, <b>GO</b>.</li>
 		</ol>
@@ -68,12 +73,17 @@
 	fetch('/api/health').then((r) => r.json()).then((h) => {
 		document.getElementById('health').innerHTML = `Server: <span class="ok">online</span> · ${h.version}`;
 	}).catch(() => { document.getElementById('health').textContent = 'Server: not answering'; });
-	fetch('/download/Co-Driver-win-x64.zip', { method: 'HEAD' }).then((r) => {
+	fetch('/download/Interstellar-Uplink-win-x64.zip', { method: 'HEAD' }).then((r) => {
 		const ok = r.ok;
 		document.getElementById('download').setAttribute('aria-disabled', ok ? 'false' : 'true');
 		const size = Number(r.headers.get('content-length')) || 0;
 		document.getElementById('downloadNote').textContent = ok ? `Windows 10/11 · ${(size / 1048576).toFixed(0)} MB · no install needed` : 'The download is not on this server yet.';
 	}).catch(() => { document.getElementById('downloadNote').textContent = 'The download is not on this server yet.'; });
+	Promise.all(['/download/Interstellar-Uplink-linux-x64.AppImage', '/download/Interstellar-Uplink-linux-x64.tar.gz'].map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok ? Number(r.headers.get('content-length')) || 1 : 0).catch(() => 0))).then(([image, tar]) => {
+		document.getElementById('downloadAppImage').setAttribute('aria-disabled', image ? 'false' : 'true');
+		document.getElementById('downloadTar').setAttribute('aria-disabled', tar ? 'false' : 'true');
+		document.getElementById('linuxNote').textContent = image || tar ? `X11 desktops · ${((image || tar) / 1048576).toFixed(0)} MB · no install needed` : 'The Linux version is not on this server yet.';
+	});
 </script>
 </body>
 </html>

@@ -671,7 +671,7 @@ public class NavOverlayWindow : Window
 			IntermediateRoot = P_1
 		};
 		((ISupportInitialize)P_1).BeginInit();
-		P_1.Title = "Co-Driver navigation";
+		P_1.Title = "Uplink navigation";
 		P_1.WindowStartupLocation = WindowStartupLocation.Manual;
 		P_1.Topmost = true;
 		P_1.ShowActivated = false;

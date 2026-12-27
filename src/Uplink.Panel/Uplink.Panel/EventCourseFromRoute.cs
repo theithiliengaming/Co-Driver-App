@@ -41,7 +41,7 @@ public static class EventCourseFromRoute
 	public static (EventCourse? Course, string? Problem) Build(RouteLayer route, IReadOnlyList<string> roles, MapDefinition? track, double gateWidthM, double gateHeightM)
 	{
 		if (route.Points.Count < 2) return (null, "the route needs at least two points: a start and a finish");
-		if (track == null) return (null, $"Co-Driver doesn't have the track \"{route.ForMapName}\" this route was made on - pick it on SETUP once so it downloads");
+		if (track == null) return (null, $"Uplink doesn't have the track \"{route.ForMapName}\" this route was made on - pick it on SETUP once so it downloads");
 		if (track.Kind != MapKind.Body) return (null, "an event course is on a moon or planet");
 		var course = new EventCourse
 		{

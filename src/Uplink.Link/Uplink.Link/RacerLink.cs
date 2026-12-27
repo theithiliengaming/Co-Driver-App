@@ -319,9 +319,16 @@ public sealed class RacerLink : IAsyncDisposable
 
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<EventReply>> _eventWaiting = new System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<EventReply>>(StringComparer.Ordinal);
 
+	/// <summary>
+	/// v2.0: the version every event request carries when the request names none, so the server can check an event's
+	/// minimum. The app sets its own; tools and tests can set "dev".
+	/// </summary>
+	public static string? DefaultAppVersion { get; set; }
+
 	/// <summary>Asks the Core's event desk (link to an event; coordinators make and run events), and waits for its answer.</summary>
 	public async Task<EventReply> EventAsync(EventRequest request, CancellationToken token = default(CancellationToken))
 	{
+		request.AppVersion ??= DefaultAppVersion;
 		if (!_client.IsConnected)
 		{
 			return new EventReply { Ok = false, Error = "not connected to the server" };

@@ -57,7 +57,12 @@ builder.Services.AddCors(cors => cors.AddDefaultPolicy(p =>
 var app = builder.Build();
 app.UseCors();
 app.UseDefaultFiles();
-app.UseStaticFiles(); // wwwroot: the stream overlays (/overlay/)
+// wwwroot: the stream overlays (/overlay/) and the app downloads. v2.0: the Linux downloads too, whose types
+// ASP.NET doesn't know by itself (it serves only known types).
+var downloadTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+downloadTypes.Mappings[".AppImage"] = "application/vnd.appimage";
+downloadTypes.Mappings[".gz"] = "application/gzip";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = downloadTypes });
 WebsiteApi.Map(app);
 app.Services.GetRequiredService<LiveFeed>(); // subscribe to frames from the start
 

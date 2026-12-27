@@ -194,8 +194,8 @@ public static class OverlayPanels
 		var list = new List<OverlayPanel>();
 		SettingsViewModel settings = shell.Settings;
 
-		string? NoGame() => !shell.GameRect.Found ? "Star Citizen isn't running (or Co-Driver can't find its window)" : null;
-		string? NoReader() => !shell.ReaderRunning ? "The screen reader is off - press START (Race page) so Co-Driver reads your position" : null;
+		string? NoGame() => !shell.GameRect.Found ? "Star Citizen isn't running (or Uplink can't find its window)" : null;
+		string? NoReader() => !shell.ReaderRunning ? "The screen reader is off - press START (Race page) so Uplink reads your position" : null;
 
 		list.Add(new OverlayPanel
 		{
@@ -497,15 +497,15 @@ public static class OverlayPanels
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			string tid = info.Id;
-			bool dash = tid == Plugins.DashPanel;
-			list.Add(GroupPanel(shell, tid, dash ? info.Name : "Telemetry · " + info.Name, info.What,
+			global::Uplink.Plugins.PluginPanel? plugin = PluginRuntime.Panel(tid);
+			list.Add(GroupPanel(shell, tid, plugin != null ? info.Name : "Telemetry · " + info.Name, info.What,
 				() => TelemetryPanelsSettings.Current.Place(tid), p => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithPlace(tid, p)), game,
 				() => shell.Telemetry.Status switch
 				{
 					Uplink.Telemetry.TelemetryStatus.Off => "Game telemetry is off - switch it on in the Telemetry tab ▸ Connection",
 					Uplink.Telemetry.TelemetryStatus.Connected or Uplink.Telemetry.TelemetryStatus.Sample => null,
 					_ => shell.Telemetry.StatusText
-				}, dash ? (DashHost.Width, DashHost.Height, 0.4, 5.0) : null));
+				}, plugin != null ? (plugin.Width, plugin.Height, plugin.MinScale, plugin.MaxScale) : null));
 		}
 
 		// An event in force can switch panels off.
@@ -521,7 +521,7 @@ public static class OverlayPanels
 			Func<string?> own = p.Problem;
 			OverlayPanel panel = p;
 			p.Problem = () => own() ?? (panel.GetShown() && CaptureZone(shell, game.W, game.H) is { } zone && Overlaps(panel.GetRect(), zone)
-				? "It covers the debug text Co-Driver reads - move it (Configure Screen Overlay keeps panels off it)" : null);
+				? "It covers the debug text Uplink reads - move it (Configure Screen Overlay keeps panels off it)" : null);
 		}
 		return list;
 	}
@@ -571,6 +571,6 @@ public static class OverlayPanels
 			var (anchor, padX, padY) = PadsFor(left, top, size, game);
 			set(get() with { Scale = sc, Anchor = anchor, PadX = padX, PadY = padY });
 		},
-		Problem = () => !shell.GameRect.Found ? "Star Citizen isn't running (or Co-Driver can't find its window)" : problem()
+		Problem = () => !shell.GameRect.Found ? "Star Citizen isn't running (or Uplink can't find its window)" : problem()
 	};
 }
