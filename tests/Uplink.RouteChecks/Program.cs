@@ -1945,5 +1945,72 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	}
 }
 
+// The planet and moon list that ships with the app (assets/sc_containers.csv), checked for Alpha 5.0.
+{
+	string root = AppContext.BaseDirectory;
+	while (!File.Exists(Path.Combine(root, "assets", "sc_containers.csv"))) root = Path.GetDirectoryName(root) ?? throw new Exception("assets/sc_containers.csv not found");
+	string shipped = Path.Combine(root, "assets", "sc_containers.csv");
+	var list = ContainerCatalog.LoadAll(shipped, Array.Empty<string>(), out _);
+	var names = new ContainerIndex(list.Entries);
+	var bodies = list.Entries.Where(e => e.Type is "Planet" or "Moon" && !string.IsNullOrEmpty(e.Classification)).ToList();
+	Check(bodies.Count(e => e.System == "Stanton") == 16 && bodies.Count(e => e.System == "Pyro") == 12 && bodies.Count(e => e.System == "Nyx") == 3, "every planet and moon of Stanton (16), Pyro (12) and Nyx (3) has the game's name");
+	foreach (var e in bodies)
+	{
+		bool found = names.TryFind(e.Classification, out var m, out _) && m.Id == e.Id && names.TryFind(e.Classification.ToLowerInvariant(), out var low, out _) && low.Id == e.Id;
+		var here = new Vec3(e.RadiusKm, 1, 2);
+		var route = new RouteLayer { Name = "t" };
+		bool marked = found && route.TryMark(new PositionSample { TimestampUtc = DateTime.UtcNow, Global = here, Local = here, ContainerClassification = m.Classification }, "a", out _, out _) && route.Container == e.Classification;
+		Check(found && marked && e.RadiusKm > 0, $"{e.Name}: the game's name finds it (any capitals) and a route can be marked there");
+		bool unmeasured = e.Classification is "Nyx2" or "Nyx3";
+		Check(ContainerFrame.From(e).FacingKnown != unmeasured, unmeasured ? $"{e.Name}: not measured yet, so nothing is drawn on it" : $"{e.Name}: marks can be drawn on the game");
+	}
+	// Read off r_DisplayInfo on Nyx I, 26 Dec 2026 22:42:02 UTC.
+	var nyx = ContainerFrame.From(list.Entries.Single(e => e.Classification == "nyx1"));
+	var hudGlobal = new Vec3(6468483.5872, -3794940.4973, -72.788);
+	var hudLocal = new Vec3(996.7593, 61.9027, -72.788);
+	Check(Math.Abs(Vec.Distance(hudGlobal, nyx.CentreKm) - Vec.Length(hudLocal)) < 0.01, "Nyx I: its centre fits a real reading within 10 m");
+	// The clock on screen shows whole seconds, and the ground turns about 0.7 km in one.
+	var seen = Enumerable.Range(-20, 41).Min(i => Vec.Distance(nyx.GlobalToLocal(hudGlobal, new DateTime(2026, 12, 26, 22, 42, 2, DateTimeKind.Utc).AddSeconds(i / 10.0)), hudLocal));
+	Check(seen < 0.05, "Nyx I: its turn fits the same reading, within the clock's rounding");
+
+	string dir = Directory.CreateTempSubdirectory("lists").FullName;
+	const string Head = "\"ID\";\"System\";\"Type\";\"ObjectContainer\";\"InternalName\";\"XCoord\";\"YCoord\";\"ZCoord\";\"RotationSpeedX\";\"RotationAdjustmentX\";\"BodyRadius\";\"OrbitalMarkerRadius\";\"Classification\";\"RootId\"\n";
+	string a = Path.Combine(dir, "a.csv"), b = Path.Combine(dir, "b.csv"), gone = Path.Combine(dir, "gone.csv");
+	File.WriteAllText(a, Head + "900;Nyx;Planet;New Moon;Nyx1a;5;6;7;3;10;1000;0;nyx1a;126\n122;Nyx;Planet;Nyx1;Nyx1;0;0;0;0;0;1234000;0;nyx1;126\n");
+	File.WriteAllText(b, Head + "900;Nyx;Planet;New Moon;Nyx1a;0;0;0;0;0;2000;0;nyx1a;126\n");
+	string setting = ContainerCatalog.JoinPaths(new[] { a, b, a, gone, "" });
+	var paths = ContainerCatalog.SplitPaths(setting);
+	Check(paths.SequenceEqual(new[] { a, b, gone }), "many list files are kept in one setting, in order, without repeats or blanks");
+	Check(ContainerCatalog.SplitPaths(@"C:\My Files\list.csv").Count == 1 && ContainerCatalog.SplitPaths(null).Count == 0, "one file from an older version, or none, still reads");
+	var all = ContainerCatalog.LoadAll(shipped, paths, out var notes);
+	var added = all.Entries.Single(e => e.Classification == "nyx1a");
+	var nyxNow = all.Entries.Single(e => e.Classification == "nyx1");
+	Check(all.Entries.Count == list.Entries.Count + 1 && added.BodyRadius == 2000 && added.CentreX == 5 && added.RotationSpeedHours == 3, "files are laid over each other: the lower one wins, blanks keep what was there");
+	Check(nyxNow.BodyRadius == 1234000 && nyxNow.RotationSpeedHours == 2.48 && nyxNow.CentreX != 0, "a file can correct one value of a shipped place");
+	Check(notes.Count == 4 && notes[3] == "gone.csv: not found", "a missing file is named and the rest still load");
+	Directory.Delete(dir, true);
+}
+
+// The Route Map as a globe.
+{
+	Vec3 centre = GlobeProjection.Place(20, 40, 295);
+	var mid = GlobeProjection.Project(centre, centre);
+	Check(Math.Abs(mid.Right) < 1e-9 && Math.Abs(mid.Up) < 1e-9 && mid.Front, "globe: the centre is in the middle, facing you");
+	var north = GlobeProjection.Project(centre, GlobeProjection.Place(25, 40, 295));
+	var east = GlobeProjection.Project(centre, GlobeProjection.Place(20, 45, 295));
+	Check(north.Up > 20 && Math.Abs(north.Right) < 1e-9 && east.Right > 20, "globe: north is up and east is right");
+	Check(!GlobeProjection.Project(centre, Vec.Scale(centre, -1)).Front, "globe: the opposite side is behind");
+	Vec3 spot = GlobeProjection.Place(-15, 70, 295);
+	var seen = GlobeProjection.Project(centre, spot);
+	Check(seen.Front && Vec.Distance(GlobeProjection.Unproject(centre, seen.Right, seen.Up, 295)!.Value, spot) < 1e-6, "globe: a click gives back the spot drawn there");
+	Check(GlobeProjection.Unproject(centre, 300, 0, 295) == null, "globe: a click beside it is off the ground");
+	var arc = GlobeProjection.Arc(GlobeProjection.Place(0, 0, 295), GlobeProjection.Place(0, 90, 297));
+	Check(arc.Count == 46 && arc.All(p => Vec.Length(p) > 294.99 && Vec.Length(p) < 297.01) && Math.Abs(arc[23].Z) < 1e-9, "globe: a line follows the ground, not through it");
+	Vec3 pole = new Vec3(0, 0, 295);
+	Check(double.IsFinite(GlobeProjection.Project(pole, spot).Right) && GlobeProjection.Arc(spot, spot).Count == 2, "globe: the pole, and two marks in one place, are fine");
+}
+
+ShapeChecks.Run(Check);
+
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

@@ -67,7 +67,7 @@ public static class LocalFix
 		var bestAltitude = double.MaxValue;
 		foreach (var frame in frames.Values)
 		{
-			if (!frame.Rotates || frame.RadiusKm <= 0.0)
+			if (!frame.FacingKnown || frame.RadiusKm <= 0.0)
 			{
 				continue;
 			}

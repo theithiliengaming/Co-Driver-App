@@ -8,6 +8,10 @@ public sealed class ContainerIndex
 {
 	private readonly Dictionary<string, List<ContainerEntry>> _bySuffix;
 
+	// The game isn't consistent about capitals (nyx1, but OOC_Stanton_2b_Daymar), so a name that isn't found as
+	// written is looked up again whatever its case.
+	private readonly Dictionary<string, List<ContainerEntry>> _bySuffixAnyCase;
+
 	public int LongestClassificationWords { get; }
 
 	public int Count { get; }
@@ -17,6 +21,7 @@ public sealed class ContainerIndex
 	public ContainerIndex(IEnumerable<ContainerEntry> entries)
 	{
 		_bySuffix = new Dictionary<string, List<ContainerEntry>>(StringComparer.Ordinal);
+		_bySuffixAnyCase = new Dictionary<string, List<ContainerEntry>>(StringComparer.OrdinalIgnoreCase);
 		int num = 0;
 		int num2 = 0;
 		foreach (ContainerEntry entry in entries)
@@ -39,6 +44,11 @@ public sealed class ContainerIndex
 					value = (_bySuffix[key] = new List<ContainerEntry>());
 				}
 				value.Add(entry);
+				if (!_bySuffixAnyCase.TryGetValue(key, out List<ContainerEntry> anyCase))
+				{
+					anyCase = (_bySuffixAnyCase[key] = new List<ContainerEntry>());
+				}
+				anyCase.Add(entry);
 			}
 		}
 		LongestClassificationWords = num;
@@ -62,6 +72,11 @@ public sealed class ContainerIndex
 
 	public bool TryFind(IReadOnlyList<string> labelWords, out ContainerMatch match, out string? why)
 	{
+		return TryFind(_bySuffix, labelWords, out match, out why) || TryFind(_bySuffixAnyCase, labelWords, out match, out _);
+	}
+
+	private bool TryFind(Dictionary<string, List<ContainerEntry>> bySuffix, IReadOnlyList<string> labelWords, out ContainerMatch match, out string? why)
+	{
 		match = default;
 		why = null;
 		if (labelWords.Count == 0)
@@ -79,7 +94,7 @@ public sealed class ContainerIndex
 		for (int j = 1; j <= num; j++)
 		{
 			string key = Key(array, array.Length - j, j);
-			if (!_bySuffix.TryGetValue(key, out List<ContainerEntry> value))
+			if (!bySuffix.TryGetValue(key, out List<ContainerEntry> value))
 			{
 				why = ((list == null) ? ("no container ends with '" + string.Join(' ', array[^j..]) + "'") : ($"{list.Count} containers end with '{string.Join(' ', array[^(j - 1)..])}' and " + "none of them matches one word further back"));
 				return false;

@@ -78,16 +78,32 @@ public sealed class RouteMapView : UserControl
 			RouteMapSettings.Set(RouteMapSettings.Current with { ShowNames = names.IsChecked == true });
 			_map.InvalidateVisual();
 		};
+		ToggleButton lines = new ToggleButton { Content = "Lines", IsChecked = RouteMapSettings.Current.ShowLines };
+		ToolTip.SetTip(lines, "Show the line from point to point; off shows only the points");
+		lines.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			RouteMapSettings.Set(RouteMapSettings.Current with { ShowLines = lines.IsChecked == true });
+			_map.InvalidateVisual();
+		};
+		ToggleButton globe = new ToggleButton { Content = "Globe", IsChecked = RouteMapSettings.Current.Globe };
+		ToolTip.SetTip(globe, "The whole moon or planet as a globe: drag to turn it, wheel to zoom. Points on the far side are faint.");
+		globe.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
+		{
+			RouteMapSettings.Set(RouteMapSettings.Current with { Globe = globe.IsChecked == true });
+			_map.Fit();
+		};
 		// v1.5: the Route Map's command ribbon.
 		CommandRibbon.Adopt(fit, "⤢", "Fit");
 		CommandRibbon.Adopt(me, "◎", "Me");
 		CommandRibbon.Adopt(names, "Aa", "Names");
+		CommandRibbon.Adopt(lines, "╱", "Lines");
+		CommandRibbon.Adopt(globe, "◍", "Globe");
 		CommandRibbon.Adopt(_addTool, "＋", "Add Point");
 		CommandRibbon.Adopt(_markMe, "📍", "Mark My Location");
 		Button layersTop = CommandRibbon.Cmd("☰", "Layers", "Jump to the layers list: show up to 5 routes, pick the one you navigate by, ✎ edit one", () => _layers.BringIntoView());
 		Button pointsTop = CommandRibbon.Cmd("⋮", "Points", "Jump to the points of the route being edited", () => _points.BringIntoView());
 		CommandRibbon bar = new CommandRibbon()
-			.Group("View", fit, me, names)
+			.Group("View", fit, me, names, lines, globe)
 			.Group("Edit Route", _addTool, _markMe)
 			.Group("Layers", layersTop, pointsTop);
 
@@ -597,6 +613,9 @@ public sealed class RouteMapView : UserControl
 		private bool _moved;
 
 		private static readonly IBrush Ground = new SolidColorBrush(Color.FromRgb(36, 33, 29));
+		private static readonly IBrush GlobeGround = new SolidColorBrush(Color.FromRgb(50, 46, 41));
+		private static readonly IPen GlobeEdge = new Pen(new SolidColorBrush(Color.FromArgb(150, 3, 180, 201)), 1.5);
+		private static readonly IPen EquatorPen = new Pen(new SolidColorBrush(Color.FromArgb(100, 230, 228, 222)), 1);
 		private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.FromArgb(40, 230, 228, 222)), 1);
 		private static readonly IBrush Label = new SolidColorBrush(Color.FromRgb(230, 228, 222));
 		private static readonly IBrush Pill = new SolidColorBrush(Color.FromArgb(190, 5, 12, 13));
@@ -620,13 +639,83 @@ public sealed class RouteMapView : UserControl
 		private (double X, double Y) Px(Vec3 p)
 		{
 			(double e, double n) = NavMapProjection.Project(_centre!.Value, p);
+			if (Globe) (e, n, _) = GlobeProjection.Project(_centre!.Value, p);
 			return (Bounds.Width / 2 + e * _k, Bounds.Height / 2 - n * _k);
+		}
+
+		private static bool Globe => RouteMapSettings.Current.Globe;
+
+		/// <summary>On the side you see: always on the flat map, the near half on the globe.</summary>
+		private bool InFront(Vec3 p) => !Globe || GlobeProjection.Project(_centre!.Value, p).Front;
+
+		/// <summary>The least zoom (px per km): the globe may always be seen whole, however big the body is.</summary>
+		private double LeastK => Globe && _centre is Vec3 c && Vec.Length(c) > 0 ? Math.Min(0.5, 80 / Vec.Length(c)) : 0.5;
+
+		/// <summary>
+		/// A route's line on the map, in pieces that are each wholly in front or wholly behind. On the globe it follows the
+		/// ground from point to point. Empty with Lines off.
+		/// </summary>
+		private List<(Point A, Point B, bool Front)> LineOf(RouteLayer route)
+		{
+			var pieces = new List<(Point, Point, bool)>();
+			if (!RouteMapSettings.Current.ShowLines) return pieces;
+			List<Vec3> way = RouteTies.Waypoints(route).Select(V).ToList();
+			for (int i = 1; i < way.Count; i++)
+			{
+				List<Vec3> run = Globe ? GlobeProjection.Arc(way[i - 1], way[i]) : new List<Vec3> { way[i - 1], way[i] };
+				for (int j = 1; j < run.Count; j++)
+				{
+					var (ax, ay) = Px(run[j - 1]);
+					var (bx, by) = Px(run[j]);
+					pieces.Add((new Point(ax, ay), new Point(bx, by), InFront(run[j - 1]) && InFront(run[j])));
+				}
+			}
+			return pieces;
+		}
+
+		/// <summary>The globe itself: its disc, and lines of latitude and longitude every 30° on the near side (the equator brighter).</summary>
+		private void DrawGlobe(DrawingContext ctx)
+		{
+			double r = Vec.Length(_centre!.Value);
+			Point middle = new Point(Bounds.Width / 2, Bounds.Height / 2);
+			ctx.DrawEllipse(GlobeGround, GlobeEdge, middle, r * _k, r * _k);
+			void Trace(Func<double, Vec3> at, double from, double to, IPen pen)
+			{
+				for (double d = from; d < to - 1e-6; d += 5)
+				{
+					Vec3 a = at(d), b = at(d + 5);
+					if (!InFront(a) || !InFront(b)) continue;
+					var (ax, ay) = Px(a);
+					var (bx, by) = Px(b);
+					ctx.DrawLine(pen, new Point(ax, ay), new Point(bx, by));
+				}
+			}
+			for (int lat = -60; lat <= 60; lat += 30) Trace(lon => GlobeProjection.Place(lat, lon, r), -180, 180, lat == 0 ? EquatorPen : GridPen);
+			for (int lon = -180; lon < 180; lon += 30) Trace(lat => GlobeProjection.Place(lat, lon, r), -90, 90, GridPen);
+			foreach ((double lat, string name) in new[] { (90.0, "N"), (-90.0, "S") })
+			{
+				Vec3 pole = GlobeProjection.Place(lat, 0, r);
+				if (!InFront(pole)) continue;
+				var (x, y) = Px(pole);
+				Text(ctx, name, x - 4, y - 8, 12, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+			}
 		}
 
 		private Vec3 At(Point screen, double radius)
 		{
 			double e = (screen.X - Bounds.Width / 2) / _k, n = -(screen.Y - Bounds.Height / 2) / _k;
-			return NavMapProjection.Unproject(_centre!.Value, e, n, radius);
+			if (!Globe) return NavMapProjection.Unproject(_centre!.Value, e, n, radius);
+			// Off the globe: the nearest spot on its edge.
+			double d = Math.Sqrt(e * e + n * n), most = radius * 0.9999;
+			if (d > most) { e *= most / d; n *= most / d; }
+			return GlobeProjection.Unproject(_centre!.Value, e, n, radius) ?? _centre!.Value;
+		}
+
+		/// <summary>True when the mouse is over the ground: anywhere on the flat map, inside the disc on the globe.</summary>
+		private bool OnGround(Point p)
+		{
+			double e = (p.X - Bounds.Width / 2) / _k, n = (p.Y - Bounds.Height / 2) / _k;
+			return !Globe || e * e + n * n <= Vec.Dot(_centre!.Value, _centre!.Value);
 		}
 
 		private static Vec3 V(RoutePoint p) => new Vec3(p.X, p.Y, p.Z);
@@ -639,7 +728,7 @@ public sealed class RouteMapView : UserControl
 			var pts = AllPoints().Select(V).ToList();
 			if (pts.Count == 0)
 			{
-				if (_owner.Vm.Latest() is { Local: { } here }) { _centre = here; _k = 60; }
+				if (_owner.Vm.Latest() is { Local: { } here }) { _centre = here; _k = Globe ? GlobeK(here) : 60; }
 				if (redraw) InvalidateVisual();
 				return;
 			}
@@ -647,6 +736,14 @@ public sealed class RouteMapView : UserControl
 			double r = pts.Average(p => Vec.Length(p));
 			double l = Math.Sqrt(sx * sx + sy * sy + sz * sz);
 			_centre = l > 0 ? new Vec3(sx / l * r, sy / l * r, sz / l * r) : pts[0];
+			if (Globe)
+			{
+				// The whole globe, turned so the points face you.
+				_globeFills = true;
+				_k = GlobeK(_centre.Value);
+				if (redraw) InvalidateVisual();
+				return;
+			}
 			double span = 0.2;
 			foreach (Vec3 p in pts)
 			{
@@ -657,6 +754,11 @@ public sealed class RouteMapView : UserControl
 			_k = Math.Clamp(size * 0.45 / span, 0.5, 20000);
 			if (redraw) InvalidateVisual();
 		}
+
+		/// <summary>The globe fills the view (and keeps filling it as the window is sized) until you zoom.</summary>
+		private bool _globeFills = true;
+
+		private double GlobeK(Vec3 centre) => Math.Max(200, Math.Min(Bounds.Width, Bounds.Height)) * 0.45 / Math.Max(1, Vec.Length(centre));
 
 		public void CentreOnMe()
 		{
@@ -680,10 +782,12 @@ public sealed class RouteMapView : UserControl
 				Text(ctx, "No points yet. Add a layer (a route with points), or mark a first point in the game.", 16, h / 2 - 8, 13, Label);
 				return;
 			}
+			if (Globe && _globeFills) _k = GlobeK(_centre.Value);
+			if (Globe) DrawGlobe(ctx);
 			// Grid: a "nice" step of about 120 px.
 			double stepKm = Nice(120 / _k);
 			double half = Math.Max(w, h) / 2 / _k;
-			for (double d = 0; d <= half + stepKm; d += stepKm)
+			for (double d = 0; !Globe && d <= half + stepKm; d += stepKm)
 			{
 				foreach (double s in d == 0 ? new[] { 0.0 } : new[] { d, -d })
 				{
@@ -705,20 +809,27 @@ public sealed class RouteMapView : UserControl
 				bool sel = !layer.Ghosted;
 				using (ctx.PushOpacity(layer.Opacity))
 				{
-					var line = RouteTies.Waypoints(route).Select(p => { var (x, y) = Px(V(p)); return new Point(x, y); }).ToList();
+					var line = LineOf(route);
 					if (glow == route.Id)
 					{
 						// Highlighted (clicked, or being edited): the whole string stands out.
 						IPen halo = new Pen(new SolidColorBrush(Color.FromArgb(150, 3, 180, 201)), 9, null, PenLineCap.Round, PenLineJoin.Round);
-						for (int i = 1; i < line.Count; i++) ctx.DrawLine(halo, line[i - 1], line[i]);
+						foreach (var (from, to, front) in line) if (front) ctx.DrawLine(halo, from, to);
 					}
 					IPen pen = new Pen(new SolidColorBrush(sel ? Color.FromRgb(230, 228, 222) : Grey), focus || glow == route.Id ? 3 : 2, sel ? null : new DashStyle(new double[] { 3, 2 }, 0), PenLineCap.Round, PenLineJoin.Round);
-					for (int i = 1; i < line.Count; i++) ctx.DrawLine(pen, line[i - 1], line[i]);
+					foreach (var (from, to, front) in line) if (front) ctx.DrawLine(pen, from, to);
+					using (ctx.PushOpacity(0.25))
+						foreach (var (from, to, front) in line) if (!front) ctx.DrawLine(pen, from, to);
 					foreach (RoutePoint p in route.Points.Where(p => p.Shown))
 					{
 						var (x, y) = Px(V(p));
 						if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
+						bool front = InFront(V(p));
+						using var faint = ctx.PushOpacity(front ? 1.0 : 0.25);
 						double size = focus ? 20 : sel ? 17 : 14;
+						// With the lines off, a highlighted route's points are ringed instead.
+						if (glow == route.Id && !RouteMapSettings.Current.ShowLines)
+							ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(150, 3, 180, 201)), 3), new Point(x, y), size / 2 + 3, size / 2 + 3);
 						if (focus && p.Id == _owner.SelectedPoint)
 							ctx.DrawEllipse(null, new Pen(Orange, 2.5), new Point(x, y), size / 2 + 6, size / 2 + 6);
 						Color colour = sel ? ToColor(p.Colour) : Grey;
@@ -728,7 +839,7 @@ public sealed class RouteMapView : UserControl
 						if (sel && p.HeightGuessed)
 							ctx.DrawEllipse(null, new Pen(Label, 1, new DashStyle(new double[] { 2, 2 }, 0)), new Point(x, y), size / 2 + 3, size / 2 + 3);
 						// Names beside the icons: the selected layer's always (Names on), other layers' in grey once zoomed in.
-						bool named = p.Name.Length > 0 && ((focus && p.Id == _owner.SelectedPoint) || (RouteMapSettings.Current.ShowNames && (sel || focus || _k > 40)));
+						bool named = p.Name.Length > 0 && front && ((focus && p.Id == _owner.SelectedPoint) || (RouteMapSettings.Current.ShowNames && (sel || focus || Globe || _k > 40)));
 						if (named)
 						{
 							FormattedText t = new FormattedText(p.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, sel ? 11 : 10, sel ? Label : new SolidColorBrush(Grey));
@@ -749,10 +860,11 @@ public sealed class RouteMapView : UserControl
 			if (_owner.Vm.Latest() is { Local: { } here } meNow && meNow.ContainerClassification == container)
 			{
 				var (x, y) = Px(here);
+				using var faint = ctx.PushOpacity(InFront(here) ? 1.0 : 0.3);
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), new Point(x, y), 7, 7);
 			}
 			// North arrow and the scale.
-			Text(ctx, "N ↑", w - 40, 10, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
+			if (!Globe) Text(ctx, "N ↑", w - 40, 10, 13, new SolidColorBrush(Color.FromRgb(255, 107, 107)));
 			ctx.FillRectangle(Label, new Rect(16, h - 22, stepKm * _k, 3));
 			Text(ctx, RouteFormat.ShortDistance(stepKm), 16, h - 40, 11, Label);
 			if (_owner.Editing) Text(ctx, "EDITING · " + (selected?.Name ?? "") + (_owner.AddArmed ? " · click to place a point" : ""), 16, 10, 12, Orange);
@@ -787,16 +899,15 @@ public sealed class RouteMapView : UserControl
 			string container = Container ?? "";
 			var layers = _owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == container).ToList();
 			foreach (var (_, route, _) in layers)
-				foreach (RoutePoint p in route.Points.Where(p => p.Shown))
+				foreach (RoutePoint p in route.Points.Where(p => p.Shown && InFront(V(p))))
 				{
 					var (x, y) = Px(V(p));
 					if (Math.Abs(x - at.X) < 12 && Math.Abs(y - at.Y) < 12) return (route.Id, p.Id);
 				}
 			foreach (var (_, route, _) in layers)
 			{
-				var line = RouteTies.Waypoints(route).Select(p => { var (x, y) = Px(V(p)); return new Point(x, y); }).ToList();
-				for (int i = 1; i < line.Count; i++)
-					if (SegmentDistance(at, line[i - 1], line[i]) < 8) return (route.Id, null);
+				foreach (var (from, to, front) in LineOf(route))
+					if (front && SegmentDistance(at, from, to) < 8) return (route.Id, null);
 			}
 			return null;
 		}
@@ -815,7 +926,7 @@ public sealed class RouteMapView : UserControl
 			if (_centre == null || !_owner.Editing || _owner.SelectedRoute is not { } route) return null;
 			string? best = null;
 			double bestD = 12;
-			foreach (RoutePoint p in route.Points.Where(p => p.Shown))
+			foreach (RoutePoint p in route.Points.Where(p => p.Shown && InFront(V(p))))
 			{
 				var (x, y) = Px(V(p));
 				double d = Math.Sqrt((x - at.X) * (x - at.X) + (y - at.Y) * (y - at.Y));
@@ -910,7 +1021,7 @@ public sealed class RouteMapView : UserControl
 				return;
 			}
 			// Editing: a click only adds a point with + Point armed, and then it waits to be confirmed.
-			if (_owner.AddArmed)
+			if (_owner.AddArmed && OnGround(p))
 			{
 				Vec3 flat = At(p, Vec.Length(_centre.Value));
 				double radius = NavMapProjection.GuessRadius(flat, AllPoints().Select(V)) ?? Vec.Length(_centre.Value);
@@ -926,7 +1037,16 @@ public sealed class RouteMapView : UserControl
 			if (_centre == null) return;
 			Point p = e.GetPosition(this);
 			double factor = e.Delta.Y > 0 ? 1.25 : 0.8;
-			double newK = Math.Clamp(_k * factor, 0.5, 20000);
+			double newK = Math.Clamp(_k * factor, LeastK, 20000);
+			if (Globe)
+			{
+				// The globe grows and shrinks about its middle; drag turns it.
+				_k = newK;
+				_globeFills = false;
+				e.Handled = true;
+				InvalidateVisual();
+				return;
+			}
 			// Keep the spot under the mouse where it is.
 			double ex = (p.X - Bounds.Width / 2) / _k, ny = -(p.Y - Bounds.Height / 2) / _k;
 			double ex2 = (p.X - Bounds.Width / 2) / newK, ny2 = -(p.Y - Bounds.Height / 2) / newK;

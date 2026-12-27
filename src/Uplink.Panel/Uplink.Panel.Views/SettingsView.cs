@@ -287,32 +287,6 @@ public class SettingsView : UserControl
 		return card;
 	}
 
-	private async void BrowseCatalog(object? sender, RoutedEventArgs e)
-	{
-		object dataContext = DataContext;
-		if (!(dataContext is SettingsViewModel vm))
-		{
-			return;
-		}
-		TopLevel topLevel = TopLevel.GetTopLevel(this);
-		if (topLevel != null)
-		{
-			IReadOnlyList<IStorageFile> readOnlyList = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-			{
-				Title = "Object Containers.csv",
-				AllowMultiple = false,
-				FileTypeFilter = new _003C_003Ez__ReadOnlySingleElementList<FilePickerFileType>(new FilePickerFileType("CSV")
-				{
-					Patterns = new _003C_003Ez__ReadOnlySingleElementList<string>("*.csv")
-				})
-			});
-			if (readOnlyList.Count > 0)
-			{
-				vm.ObjectContainersCsvPath = readOnlyList[0].Path.LocalPath;
-			}
-		}
-	}
-
 	private void OpenCaptureArea(object? sender, RoutedEventArgs e)
 	{
 		if (DataContext is SettingsViewModel settingsViewModel && TopLevel.GetTopLevel(this) is Window window)
@@ -2324,7 +2298,7 @@ public class SettingsView : UserControl
 		children108.Add(textBlock120);
 		textBlock121.Classes.Add("label");
 		textBlock121.TextWrapping = TextWrapping.Wrap;
-		textBlock121.Text = "What the container the HUD names is looked up in. One ships with the panel and is used unless this points somewhere else - it is the community Object Containers.csv with the game's own classification appended, which is the column the lookup needs.";
+		textBlock121.Text = "What the container the HUD names is looked up in. One ships with the panel and is always used - it is the community Object Containers.csv with the game's own classification appended, which is the column the lookup needs.";
 		((ISupportInitialize)textBlock121).EndInit();
 		Controls children109 = stackPanel57.Children;
 		TextBlock textBlock123;
@@ -2378,54 +2352,10 @@ public class SettingsView : UserControl
 		((ISupportInitialize)textBlock132).BeginInit();
 		children112.Add(textBlock132);
 		textBlock133.Classes.Add("label");
-		textBlock133.Text = "use a different file";
+		textBlock133.Text = "your own files";
 		textBlock133.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
 		((ISupportInitialize)textBlock133).EndInit();
-		Controls children113 = stackPanel57.Children;
-		Grid grid47;
-		Grid grid46 = (grid47 = new Grid());
-		((ISupportInitialize)grid46).BeginInit();
-		children113.Add(grid46);
-		Grid grid48 = (grid4 = grid47);
-		context.PushParent(grid4);
-		Grid grid49 = grid4;
-		ColumnDefinitions columnDefinitions12 = new ColumnDefinitions();
-		columnDefinitions12.Capacity = 3;
-		columnDefinitions12.Add(new ColumnDefinition(new GridLength(1.0, GridUnitType.Star)));
-		columnDefinitions12.Add(new ColumnDefinition(new GridLength(6.0, GridUnitType.Pixel)));
-		columnDefinitions12.Add(new ColumnDefinition(new GridLength(0.0, GridUnitType.Auto)));
-		grid49.ColumnDefinitions = columnDefinitions12;
-		Controls children114 = grid49.Children;
-		TextBox textBox7;
-		TextBox textBox6 = (textBox7 = new TextBox());
-		((ISupportInitialize)textBox6).BeginInit();
-		children114.Add(textBox6);
-		TextBox textBox8 = (textBox4 = textBox7);
-		context.PushParent(textBox4);
-		TextBox textBox9 = textBox4;
-		Grid.SetColumn(textBox9, 0);
-		StyledProperty<string?> textProperty12 = TextBox.TextProperty;
-		CompiledBindingExtension compiledBindingExtension101 = new CompiledBindingExtension(new CompiledBindingPathBuilder(1).Property(XamlIlHelpers.Uplink_002EPanel_002EViewModels_002ESettingsViewModel_002CUplink_002EPanel_002EObjectContainersCsvPath_0021Property(), PropertyInfoAccessorFactory.CreateInpcPropertyAccessor).Build());
-		context.ProvideTargetProperty = TextBox.TextProperty;
-		CompiledBindingExtension binding54 = compiledBindingExtension101.ProvideValue(context);
-		context.ProvideTargetProperty = null;
-		AvaloniaObjectExtensions.Bind(textBox9, textProperty12, binding54);
-		textBox9.Watermark = "empty - the list that ships with the panel";
-		textBox9.FontSize = 11.0;
-		context.PopParent();
-		((ISupportInitialize)textBox8).EndInit();
-		Controls children115 = grid49.Children;
-		Button button15;
-		Button button14 = (button15 = new Button());
-		((ISupportInitialize)button14).BeginInit();
-		children115.Add(button14);
-		Grid.SetColumn(button15, 2);
-		button15.Classes.Add("ghost");
-		button15.AddHandler((RoutedEvent)Button.ClickEvent, (Delegate)new EventHandler<RoutedEventArgs>(context.RootObject.BrowseCatalog), RoutingStrategies.Direct | RoutingStrategies.Bubble, false);
-		button15.Content = "Browse…";
-		((ISupportInitialize)button15).EndInit();
-		context.PopParent();
-		((ISupportInitialize)grid48).EndInit();
+		stackPanel57.Children.Add(new PlaceListFiles());
 		Controls children116 = stackPanel57.Children;
 		TextBlock textBlock135;
 		TextBlock textBlock134 = (textBlock135 = new TextBlock());
@@ -2433,7 +2363,7 @@ public class SettingsView : UserControl
 		children116.Add(textBlock134);
 		textBlock135.Classes.Add("label");
 		textBlock135.TextWrapping = TextWrapping.Wrap;
-		textBlock135.Text = "A file without a Classification column - the plain community one - loads, but nothing can be named from it: coordinates are still recorded, with the container column empty.";
+		textBlock135.Text = "Your files are added on top of the list that ships with the app: a place in one of them updates the same place, or adds a new one. If two files have the same place, the lower one wins. Stop and start position reading afterwards to use a change.";
 		((ISupportInitialize)textBlock135).EndInit();
 		context.PopParent();
 		((ISupportInitialize)stackPanel56).EndInit();

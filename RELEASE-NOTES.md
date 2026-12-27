@@ -42,6 +42,36 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Only Interstellar's plugins load.** Every plugin is signed by Interstellar eSports, and Uplink checks the signature on every file in it before loading. A plugin that is unsigned, signed by anyone else, or changed after signing is refused, and Plugins ▸ Plugin Files says why.
 - **Plugins only show things.** A plugin reads the same position and telemetry Uplink reads on your PC and adds panels and settings. It can't drive the game or a race, and an event's rules switch its panels off like any telemetry panel.
 - **Dashes now runs through the plugin kit**, the same way plugin files do. Its panel, places and settings are unchanged.
+## v1.5.6.1
+
+- **3D file library:** DXF files no longer say "Not shown: 1 EOF". That was only the file's end mark; the files always loaded whole.
+- Everything else is as in v1.5.6: planets and moons for Alpha 5.0, the globe and Lines on the Route Map, the 3D file library, and any number of place list files.
+
+## v1.5.6
+
+### Planets and moons for Alpha 5.0
+- **Nyx I works:** routes can be marked there and marks show on the game. Before, Mark Here said "no local position" because the app didn't know the planet's name, and its size, position and turn were placeholders. Checked against a real reading taken on Nyx I.
+- **Pyro and Yela:** updated to the turn measured in 5.0 (Pyro's had moved by about 85°, Yela's by about 3°), so marks there should line up again. Vuur, Fuego and Pyro V haven't been measured in 5.0; theirs are worked out from the rest of Pyro and may be off by up to about half a degree.
+- **Fuego** doesn't turn, and marks there were never drawn. Now they are.
+- **Nyx II and Nyx III** haven't been measured yet, so marks can be saved there but aren't drawn on the game.
+- The game's names are matched whatever their capitals.
+
+### Maps ▸ 3D (Terrain): a library of 3D files
+- **Library** (on the right) keeps your 3D files together: show or hide each, **View** to turn to it, rename or remove it. They stay on your PC, in the terrain folder.
+- **Import 3D Files** reads, several at once: Rhino (**.3dm**, Rhino 4 and later), meshes (**.obj**, **.stl**, **.ply**, **.glb**/.gltf, **.3mf**, .off), CAD (**.dxf**) and points (**.xyz**, **.csv**, **.las**, .pts, .asc, .txt). For STEP, IGES, DWG, FBX and SketchUp files, open them in Rhino and save as one of these.
+- **Export…** on any library file, and **Any Format** in the ribbon for your ground map, save as Rhino (.3dm, Rhino 7 and later), OBJ, DXF, STL, PLY, GLB, XYZ or CSV. So the library also turns one kind of file into another.
+- From Rhino files: meshes, points, lines and curves; surfaces and solids show if Rhino saved their mesh (view them shaded before saving, and don't use Save Small).
+- **What you export is kept too:** the mesh, points and topo lines each get a copy in the Library, hidden at first, and go back exactly where they came from.
+- A file that doesn't say where it goes is put at the ground map's export point, so an export you changed in Rhino lines up again. **Place Here** puts it where you stand, and each file has its own unit and a **Y Up** switch (for terrain that stands on its side).
+
+### Route Map: globe and lines
+- **Globe** (Maps ▸ Route Map, in the View group): the whole moon or planet as a globe, to see how points relate to each other. Drag to turn it, wheel to zoom, Fit to turn your points to the front. Lines follow the ground, and points on the far side are faint. Editing works on the near side as on the flat map.
+- **Lines:** hides or shows the line from point to point, on both the flat map and the globe. It only changes this map, not the game or the Nav Map.
+
+### Your own place lists: as many as you like
+- **Settings ▸ Data & Storage ▸ Game Data Database** now takes any number of files. Choose one and an empty row opens for the next, or pick several at once in Browse. ✕ takes one off the list.
+- Your files are now **added on top of** the list that ships with the app, instead of replacing it. A file can hold just the places you want to add or correct. If two files have the same place, the lower one wins.
+- If you loaded a list by hand to get Nyx I working, you can take it off now.
 
 ## v1.5.5
 
