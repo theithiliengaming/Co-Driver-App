@@ -167,7 +167,8 @@ public static class RouteCsv
 				Y = py * scale,
 				Z = pz * scale,
 				Body = Cell(r, body),
-				Icon = IconFor(Cell(r, icon)),
+				// v2.0.1: no icon column (or none for this row), but a place type (Outpost, Facility, Fort...): its place icon.
+				Icon = IconFor(Cell(r, icon)) ?? RouteIcons.ForPlaceType(Cell(r, type)),
 				Colour = RouteColours.Normalise(Cell(r, colour)),
 				Note = nt.Length > 200 ? nt[..200] : nt,
 				Shown = sh is not ("false" or "no" or "0" or "hidden")

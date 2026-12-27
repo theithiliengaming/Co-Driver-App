@@ -1678,6 +1678,24 @@ Console.WriteLine("== new route from points (v1.5.4)");
 	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
 }
 
+Console.WriteLine("== place icons (v2.0.1)");
+{
+	string? P(string t) => Uplink.Navigation.RouteIcons.ForPlaceType(t);
+	Check(P("Outpost") == "place-outpost" && P("Security Outpost") == "place-security" && P("Derelict Outpost") == "place-derelict" && P("Colonial Outpost") == "place-settlement",
+		"outposts get the outpost icon; security, derelict and colonial outposts get their own");
+	Check(P("Underground Facility") == "place-facility" && P("Onyx Facility") == "place-facility" && P("Forward Operating Base") == "place-fort" && P("Fort Kirk") == "place-fort" && P("Colonial Bunker") == "place-bunker",
+		"facilities, forts and forward operating bases, and bunkers get their icons");
+	Check(P("Wreck") == "place-wreck" && P("Cave") == "place-cave" && P("AsteroidBase") == "place-station" && P("Comm Array") == "place-comm" && P("Landing Zone") == "place-landing"
+		&& P("RestStop") == "place-reststop" && P("Distribution Center") == "place-depot" && P("Racetrack (Community)") == "place-racetrack" && P("Jump Point") == "place-jump",
+		"wrecks, caves, stations, comm arrays, landing zones, rest stops, depots, racetracks and jump points get their icons");
+	Check(P("") == null && P("Waypoint") == null && P("Unknown") == null, "no type, a waypoint or an unknown type gets no place icon (the route's own icon stays)");
+	Check(Uplink.Navigation.RouteIcons.All.Where(i => i.Group == Uplink.Navigation.RouteIcons.Places).All(i => i.Id.StartsWith("place-")) && Uplink.Navigation.RouteIcons.Groups.Contains(Uplink.Navigation.RouteIcons.Places)
+		&& new[] { "place-outpost", "place-facility", "place-fort", "place-security", "place-cave", "place-wreck" }.All(id => Uplink.Navigation.RouteIcons.Find(id).Id == id), "the Places icons are in their own group");
+	var placeRoute = Uplink.Navigation.RouteCsv.Read("Name,X,Y,Z,Type\nKirk's Fort,1,2,3,Fort\nOld Hab,4,5,6,Derelict Outpost\nTurn,7,8,9,\n", out _, out _) ?? new();
+	Check(placeRoute.Count == 3 && placeRoute[0].Icon == "place-fort" && placeRoute[1].Icon == "place-derelict" && placeRoute[2].Icon == null,
+		"a spreadsheet with a Type column gives each place its icon");
+}
+
 Console.WriteLine("== Uplink for Linux: the update scripts (v2.0)");
 if (OperatingSystem.IsLinux())
 {

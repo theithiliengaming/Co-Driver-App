@@ -11,6 +11,9 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 - **The Nav Map, Rally Cards and the speedometer are Co-Driver's.** They show under Co-Driver in Panels / HUD, come off the game when Co-Driver is switched off, and follow an event's Co-Driver rule. The route bar, trip meter and heading tape stay Uplink's own.
 - **Plugin groups in order:** Panels / HUD, custom tabs and the event editor's panel rules now list Uplink first, then Co-Driver, Co-Pilot, Surveyor and Dashes.
+- **Place icons:** a new **Places** set of route icons: outpost, settlement, derelict, facility, fort and military base, security post, bunker, cave, wreck, station, landing zone, rest stop, depot, scrapyard, comm array, racetrack, jump point, mission area, wildlife area and cache.
+- **Imported places get their icon by themselves:** importing a spreadsheet of places (SC Org Tracker, Starmap.space) with a Type column now gives each one its place icon (Outpost, Underground Facility, Fort, Forward Operating Base, Security Outpost, Cave, Wreck…), so routes around Nyx I and elsewhere read at a glance. A row's own Icon column still wins.
+- **My Routes:** the Route Map Previewer on the right is no longer cut off at the window's edge.
 - **The Telemetry page shows the game's own readouts only.** The Dash is under Panels / HUD with Dashes, where you switch it on and place it.
 
 ## v2.0
