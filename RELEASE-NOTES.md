@@ -18,6 +18,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Race Control ▸ Tracks ▸ Community… (staff):** publish a track on the Community Leaderboard. Set its race type, place, prize, instructions, countdown, pre-start steps (spots and zones set from where you stand in the game, with **Use My Position**) and an optional finish zone.
   - Tracks made from routes work too: each point after the first is a checkpoint, reached within a radius you set (50 m unless you change it).
 - **Server owners:** new records go to `Core__DiscordCommunityWebhookUrl` in the server's env file, or to the race channel when that's empty. The website reads `/api/community/tracks`, `/api/community/tracks/{id}` and `/api/community/records`.
+- **Smaller toolbars.** The tool ribbons on the Route Map, 3D (Terrain) and Flight Course show small icons only, so they take much less room. Hover over a tool to see its name and what it does. Every map tool added in v2.1 works the same way.
 - **Race Control ▸ Tracks: the Track Library.** It lists every official track on the server, who sent it, and whether your PC has it yet.
   - Event staff can send one of their routes there, and it becomes an official track for everyone. Sending the same route again replaces its track.
   - Whoever sent a track, or a moderator, can take it out again.

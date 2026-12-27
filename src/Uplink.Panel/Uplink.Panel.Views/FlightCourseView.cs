@@ -126,7 +126,7 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Cmd("▶", "Test the Route", "Arm this course for practice and go to Race ▸ Practice: the clock starts at the start gate. No track needed.", TestTheRoute),
 				CommandRibbon.Cmd("↳", "Save to My Routes", "A new route with the course's gates in flying order (start and finish marked), on its moon or planet", () => { if (_course is { } c) { Save(); Say(_shell.SaveCourseAsRoute(c)); } else Say("Make or open a course first.", bad: true); }),
 				CommandRibbon.Cmd("⚑", "Save as a Track", "Your own track on the course's moon or planet - each gate once, as real gates - for Race ▸ Practice and Navigate, to share into a lobby or send to Race Control", SaveAsTrack),
-				CommandRibbon.Cmd("⤒", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
+				CommandRibbon.Cmd("⇫", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
 			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle(), CodesToggle(),
 				// v1.5.4: turn the ground and the marks off to see only the course.
 				CommandRibbon.Toggle("⛰", "Ground", "The ground under the course: the 3D mesh, your ground map and terrain captures. Off shows only the course.", GroundMapSettings.Current.CourseGround,
@@ -207,7 +207,7 @@ public sealed class FlightCourseView : UserControl
 			.Group("Capture",
 				record,
 				CommandRibbon.Cmd("✕", "Discard", "Stop the capture without saving it", () => _terrain.DiscardCapture()),
-				CommandRibbon.Cmd("◎", "Mark My Location", "Stand (or park) on the ground: this spot is taken as exact and a mark is shown in 3D", () => _terrain.MarkMyLocation()))
+				CommandRibbon.Cmd("⊕", "Mark My Location", "Stand (or park) on the ground: this spot is taken as exact and a mark is shown in 3D", () => _terrain.MarkMyLocation()))
 			.Group("Ground Map", drive, foot, show)
 			.Group("3D View",
 				CommandRibbon.Adopt(reset, "⟲", "Reset View"),
@@ -217,12 +217,12 @@ public sealed class FlightCourseView : UserControl
 				codes,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
-				CommandRibbon.Cmd("⤓", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library!.ImportAsync()),
-				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
+				CommandRibbon.Cmd("▣", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library!.ImportAsync()),
+				CommandRibbon.Cmd("⎘", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
 				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()),
 				CommandRibbon.Cmd("⤒", "Export Ground", "Save this map's driven cells as a file to share (flown cells stay on this PC)", () => _ = _terrain.ExportGroundAsync()))
 			.Group("Export for CAD",
-				CommandRibbon.Cmd("⤒", "Any Format", "The ground - mesh, topo lines and points - as Rhino (.3dm), OBJ, DXF, STL, PLY, GLB, XYZ or CSV", () => _ = _terrain.ExportAnyAsync()),
+				CommandRibbon.Cmd("⇪", "Any Format", "The ground - mesh, topo lines and points - as Rhino (.3dm), OBJ, DXF, STL, PLY, GLB, XYZ or CSV", () => _ = _terrain.ExportAnyAsync()),
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
 				CommandRibbon.Cmd("〰", "Topo .dxf", "The contour lines at their heights, for Rhino and CAD", () => _ = _terrain.ExportFileAsync("dxf")));
@@ -250,7 +250,7 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
 				show, grid, NamesToggle(), CodesToggle())
 			.Group("Files",
-				CommandRibbon.Cmd("⤓", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
+				CommandRibbon.Cmd("⎘", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
 				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Surveyor",
 				CommandRibbon.Cmd("⏻", "Switch On", "Capture terrain, mark and shape the ground, and export it: the Surveyor plugin", () => Plugins.Set(Plugins.Surveyor, true)));
