@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Uplink.Navigation.Editing;
+
+namespace Uplink.Panel.Views;
+
+/// <summary>What a view does with the shared toolbar's commands.</summary>
+public interface IMapCommandHost
+{
+	/// <summary>Whether the command can run now (otherwise it's greyed out).</summary>
+	bool Can(string id);
+
+	/// <summary>Whether the command's tool or switch is on now (it's lit).</summary>
+	bool IsOn(string id);
+
+	void Run(string id);
+}
+
+/// <summary>
+/// v2.1 (owner, 27 Dec 2026): the one map toolbar shared by the Route Map, 3D (Terrain), Flight Course and My Routes, built
+/// from <see cref="MapCommands"/>: the view's commands in the same groups and order with the same small icons; hovering
+/// shows the name, description and shortcut. Commands that can't run now are greyed out; a tool or switch that's on is lit.
+/// Shortcuts work while the view has the keyboard (never while typing in a box, and never in the game).
+/// </summary>
+public sealed class MapToolbar : CommandRibbon
+{
+	private static readonly IBrush OnBack = UiTheme.Brush(0x553DC9D6u);
+	private readonly IMapCommandHost _host;
+	private readonly MapViews _view;
+	private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
+	private readonly DispatcherTimer _tick;
+
+	public MapToolbar(MapViews view, IMapCommandHost host)
+	{
+		_view = view;
+		_host = host;
+		foreach (var (group, commands) in MapCommands.For(view))
+		{
+			var buttons = commands.Select(c =>
+			{
+				Button b = Cmd(c.Glyph, c.Name, c.Tip, () => { if (_host.Can(c.Id)) { _host.Run(c.Id); Refresh(); } });
+				_buttons[c.Id] = b;
+				return (Control)b;
+			}).ToArray();
+			Group(group, buttons);
+		}
+		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
+	}
+
+	/// <summary>Greys out what can't run and lights what's on.</summary>
+	public void Refresh()
+	{
+		foreach (var (id, b) in _buttons)
+		{
+			// Not available now: faded, but still there to hover for its name and what it does (a click does nothing).
+			bool can = _host.Can(id);
+			b.Opacity = can ? 1.0 : 0.3;
+			b.Cursor = can ? Cursor.Default : new Cursor(StandardCursorType.No);
+			b.Background = _host.IsOn(id) ? OnBack : Brushes.Transparent;
+		}
+	}
+
+	/// <summary>
+	/// Wires a view's keyboard to the toolbar: a key press that matches a command's shortcut runs it (when it can). Typing in a
+	/// text box is left alone, except Esc.
+	/// </summary>
+	public void ListenTo(InputElement view)
+	{
+		view.AddHandler(KeyDownEvent, (object? _, KeyEventArgs e) =>
+		{
+			if (e.Handled) return;
+			if (e.Source is TextBox && e.Key != Key.Escape) return;
+			if (e.Source is NumericUpDown or ComboBox && e.Key != Key.Escape) return;
+			string keys = Keys(e);
+			if (keys.Length == 0 || MapCommands.ForShortcut(keys, _view) is not { } c || !_buttons.ContainsKey(c.Id)) return;
+			if (!_host.Can(c.Id)) return;
+			// + and - zoom in and out: the host reads which from the key.
+			LastKey = keys;
+			_host.Run(c.Id);
+			Refresh();
+			e.Handled = true;
+		}, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+	}
+
+	/// <summary>The keys of the shortcut that ran the last command ("" from a click): Zoom tells + from -.</summary>
+	public static string LastKey { get; set; } = "";
+
+	/// <summary>A key press as a shortcut's words: "Ctrl+Shift+S", "Del", "Esc", "F2", "+", "M".</summary>
+	public static string Keys(KeyEventArgs e)
+	{
+		string key = e.Key switch
+		{
+			Key.Delete => "Del",
+			Key.Escape => "Esc",
+			Key.Home => "Home",
+			Key.OemPlus or Key.Add => "+",
+			Key.OemMinus or Key.Subtract => "-",
+			>= Key.A and <= Key.Z => e.Key.ToString(),
+			>= Key.F1 and <= Key.F12 => e.Key.ToString(),
+			_ => ""
+		};
+		if (key.Length == 0) return "";
+		var mods = new List<string>();
+		if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)) mods.Add("Ctrl");
+		if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && key is not ("+" or "-")) mods.Add("Shift");
+		if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) mods.Add("Alt");
+		mods.Add(key);
+		return string.Join("+", mods);
+	}
+}
+
+/// <summary>
+/// A small form for a tool's numbers (Move's bearing and distance, a circle's radius...): shown over the map, with OK and
+/// Cancel. Enter is OK, Esc is Cancel.
+/// </summary>
+public sealed class ToolForm : Border
+{
+	private readonly List<Func<bool>> _reads = new();
+	private readonly StackPanel _fields = new StackPanel { Spacing = 6.0 };
+	private readonly TextBlock _problem = new TextBlock { FontSize = 11.5, Foreground = UiTheme.Brush(0xFFFF6B6Bu), TextWrapping = TextWrapping.Wrap };
+
+	public ToolForm(string title, string? help, Action ok, Action cancel)
+	{
+		Background = UiTheme.Brush(0xF20A1618u);
+		BorderBrush = UiTheme.Brush(0xFF1B525Cu);
+		BorderThickness = new Thickness(1);
+		CornerRadius = new CornerRadius(8);
+		Padding = new Thickness(12);
+		MinWidth = 280;
+		MaxWidth = 360;
+		var okButton = new Button { Content = "OK", Classes = { "accent" }, IsDefault = true };
+		okButton.Click += (object? _, Avalonia.Interactivity.RoutedEventArgs _) => { if (_reads.All(r => r())) ok(); };
+		var cancelButton = new Button { Content = "Cancel", IsCancel = true };
+		cancelButton.Click += (object? _, Avalonia.Interactivity.RoutedEventArgs _) => cancel();
+		var body = new StackPanel { Spacing = 8.0 };
+		body.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.Bold, FontSize = 14 });
+		if (help != null) body.Children.Add(new TextBlock { Text = help, FontSize = 11.5, Foreground = UiTheme.Brush(0xBFCFE9F5u), TextWrapping = TextWrapping.Wrap });
+		body.Children.Add(_fields);
+		body.Children.Add(_problem);
+		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { okButton, cancelButton } });
+		Child = body;
+	}
+
+	private void Row(string label, Control field) => _fields.Children.Add(new DockPanel
+	{
+		Children = { Docked(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 }), field }
+	});
+
+	private static Control Docked(Control c) { DockPanel.SetDock(c, Dock.Left); return c; }
+
+	/// <summary>A number field; <paramref name="set"/> gets it on OK (refused outside min..max).</summary>
+	public ToolForm Number(string label, double value, double min, double max, Action<double> set, string format = "0.###")
+	{
+		var box = new TextBox { Text = value.ToString(format, System.Globalization.CultureInfo.InvariantCulture), Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+		Row(label, box);
+		_reads.Add(() =>
+		{
+			if (!double.TryParse((box.Text ?? "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) || v < min || v > max)
+			{
+				_problem.Text = $"{label}: a number from {min:0.###} to {max:0.###}";
+				return false;
+			}
+			set(v);
+			return true;
+		});
+		return this;
+	}
+
+	public ToolForm Text(string label, string value, Action<string> set)
+	{
+		var box = new TextBox { Text = value, MinWidth = 180 };
+		Row(label, box);
+		_reads.Add(() => { set((box.Text ?? "").Trim()); return true; });
+		return this;
+	}
+
+	/// <summary>A choice; <paramref name="set"/> gets the chosen index on OK.</summary>
+	public ToolForm Choice(string label, IReadOnlyList<string> options, int chosen, Action<int> set)
+	{
+		var box = new ComboBox { MinWidth = 180 };
+		foreach (var o in options) box.Items.Add(new ComboBoxItem { Content = o });
+		box.SelectedIndex = Math.Clamp(chosen, 0, Math.Max(0, options.Count - 1));
+		Row(label, box);
+		_reads.Add(() => { set(Math.Max(0, box.SelectedIndex)); return true; });
+		return this;
+	}
+}

@@ -16,12 +16,14 @@ namespace Uplink.Panel.Views;
 /// v2.1 (owner, 27 Dec 2026: "that will be the main way that toolbars work"): every command is a small icon only (16 px in a
 /// 28 px button), so the ribbon stays short; hovering shows the tool's name in bold and a one-line description.
 /// </summary>
-public sealed class CommandRibbon : Border
+public class CommandRibbon : Border
 {
 	private static readonly IBrush Muted = UiTheme.Brush(0xFFB4AFA1u);
 	private static readonly IBrush Rule = UiTheme.Brush(0xFF1B525Cu);
 	private static readonly IBrush OnBack = UiTheme.Brush(0x553DC9D6u);
-	private readonly StackPanel _groups = new StackPanel { Orientation = Orientation.Horizontal };
+	// v2.1 (owner, 27 Dec 2026): groups wrap onto more rows as the window narrows - a group never splits - so there's
+	// little or no sideways scrolling.
+	private readonly WrapPanel _groups = new WrapPanel { Orientation = Orientation.Horizontal };
 
 	public CommandRibbon()
 	{
@@ -31,13 +33,13 @@ public sealed class CommandRibbon : Border
 		BorderThickness = new Thickness(0, 0, 0, 1);
 		Padding = new Thickness(4, 3, 4, 1);
 		Margin = new Thickness(0, 0, 0, 8);
-		Child = new ScrollViewer { Content = _groups, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+		Child = _groups;
 	}
 
 	/// <summary>A labelled group of commands; a thin line separates it from the one before.</summary>
 	public CommandRibbon Group(string title, params Control[] items)
 	{
-		if (_groups.Children.Count > 0) _groups.Children.Add(new Border { Width = 1, Background = Rule, Margin = new Thickness(4, 2, 4, 2) });
+		bool first = _groups.Children.Count == 0;
 		StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
 		foreach (Control c in items)
 		{
@@ -49,7 +51,15 @@ public sealed class CommandRibbon : Border
 		TextBlock caption = new TextBlock { Text = title, FontSize = 9.5, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
 		Grid.SetRow(caption, 1);
 		g.Children.Add(caption);
-		_groups.Children.Add(g);
+		// Each group carries its own thin left edge (so no divider is left alone at the start of a wrapped row).
+		_groups.Children.Add(new Border
+		{
+			Child = g,
+			BorderBrush = Rule,
+			BorderThickness = new Thickness(first ? 0 : 1, 0, 0, 0),
+			Padding = new Thickness(first ? 0 : 4, 0, 2, 0),
+			Margin = new Thickness(0, 0, 2, 3)
+		});
 		return this;
 	}
 

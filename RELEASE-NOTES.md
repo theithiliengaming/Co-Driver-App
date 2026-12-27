@@ -18,6 +18,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Race Control ▸ Tracks ▸ Community… (staff):** publish a track on the Community Leaderboard. Set its race type, place, prize, instructions, countdown, pre-start steps (spots and zones set from where you stand in the game, with **Use My Position**) and an optional finish zone.
   - Tracks made from routes work too: each point after the first is a checkpoint, reached within a radius you set (50 m unless you change it).
 - **Server owners:** new records go to `Core__DiscordCommunityWebhookUrl` in the server's env file, or to the race channel when that's empty. The website reads `/api/community/tracks`, `/api/community/tracks/{id}` and `/api/community/records`.
+- **One toolbar for the maps.** The Route Map, 3D (Terrain) and Flight Course share one toolbar of small icons, in groups that wrap onto more rows on a narrow window. Hover over a tool to see its name, what it does and its shortcut.
+  - **Edit like a CAD tool:** select with a click, Shift-click or a box; Undo and Redo; Copy, Cut, Paste and Erase; Move, Rotate and Set X / Y / Z; Group and Ungroup.
+  - **Draw:** Line, Arc, Circle, Square and Rectangle, as points on the route or as a marked area (a no-go zone or staging area). Add a point a set distance and bearing from another point or from you, without going there.
+  - **Route tools:** Define Start and Finish, Make Checkpoint and Make Type for many points at once, attach hazards to their nearest waypoint, Clear Duplicates, Reorder, Regenerate, Merge and a Route Profile chart.
+  - **Map tools:** Measure (distance, bearing and area), Zoom, Pan, Zoom Fit, Compass Lock (the map turns to the way you're going), and Navigate To a point on the game overlay.
+  - **Files:** Export As also writes GPX and KML for Google Earth, Gaia GPS, onX and CalTopo, and Import reads them.
+  - Keyboard shortcuts (Ctrl+Z, Ctrl+C, Del, Esc...) work while Uplink has focus, never in the game.
 - **Smaller toolbars.** The tool ribbons on the Route Map, 3D (Terrain) and Flight Course show small icons only, so they take much less room. Hover over a tool to see its name and what it does. Every map tool added in v2.1 works the same way.
 - **Race Control ▸ Tracks: the Track Library.** It lists every official track on the server, who sent it, and whether your PC has it yet.
   - Event staff can send one of their routes there, and it becomes an official track for everyone. Sending the same route again replaces its track.
