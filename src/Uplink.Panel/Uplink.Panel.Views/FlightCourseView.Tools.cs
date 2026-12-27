@@ -17,7 +17,7 @@ public sealed partial class FlightCourseView : IMapCommandHost
 {
 	private MapToolbar? _bar;
 
-	public bool Can(string id)
+	bool IMapCommandHost.Can(string id)
 	{
 		bool course = _course != null;
 		if (_groundOnly)
@@ -36,9 +36,9 @@ public sealed partial class FlightCourseView : IMapCommandHost
 		};
 	}
 
-	public bool IsOn(string id) => id == "names" && GroundMapSettings.Current.ShowNames;
+	bool IMapCommandHost.IsOn(string id) => id == "names" && GroundMapSettings.Current.ShowNames;
 
-	public void Run(string id)
+	void IMapCommandHost.Run(string id)
 	{
 		if (_groundOnly)
 		{
