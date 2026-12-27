@@ -34,7 +34,7 @@ public sealed partial class CoreHub
 	/// <summary>A track's record fell: the track's settings and the new record. The Discord notifier listens.</summary>
 	public event Action<CommunityTrackSettings, CommunityAlert>? CommunityRecordSet;
 
-	private static readonly TimeSpan PositionFresh = TimeSpan.FromSeconds(10);
+	private static readonly TimeSpan CommunityPositionFresh = TimeSpan.FromSeconds(10);
 	private static readonly TimeSpan StepsLast = TimeSpan.FromHours(2);
 	private static readonly TimeSpan RunLasts = TimeSpan.FromHours(6);
 	private static readonly TimeSpan DoneShown = TimeSpan.FromMinutes(30);
@@ -149,7 +149,7 @@ public sealed partial class CoreHub
 	private List<bool> StepsMet(string uuid, CommunitySession on)
 	{
 		(double, double, double)? at = null;
-		if (_lastPosition.TryGetValue(uuid, out var p) && p.Set == CoordinateSet.Local && Now - ProtocolTime.FromMicros(p.TUtcMicros) < PositionFresh
+		if (_lastPosition.TryGetValue(uuid, out var p) && p.Set == CoordinateSet.Local && Now - ProtocolTime.FromMicros(p.TUtcMicros) < CommunityPositionFresh
 			&& Race.SameContainer(p.Container, _maps.Find(on.TrackId)?.Map.Frame.Container))
 			at = (p.X, p.Y, p.Z);
 		return on.Settings.Steps.Select((s, i) => CommunityRules.Met(s, at, on.AppSays.Contains(i))).ToList();
