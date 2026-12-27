@@ -15,7 +15,7 @@ public enum MapViews
 	MyRoutes = 8,
 	All = RouteMap | Terrain | FlightCourse | MyRoutes,
 	/// <summary>The views that edit a route's points.</summary>
-	RouteEditing = RouteMap | Terrain | MyRoutes,
+	RouteEditing = RouteMap | MyRoutes,
 	/// <summary>The views with a map to look at.</summary>
 	Maps = RouteMap | Terrain | FlightCourse
 }

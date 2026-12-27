@@ -24,7 +24,7 @@ namespace Uplink.Panel.Views;
 /// passed (a gate may come up more than once), a lap block, and ceiling / floor limits (level disks at a point's
 /// height). Check a saved run against it: passes, lap times and breaches. Everything saves as you go.
 /// </summary>
-public sealed class FlightCourseView : UserControl
+public sealed partial class FlightCourseView : UserControl
 {
 	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
 	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
@@ -113,13 +113,12 @@ public sealed class FlightCourseView : UserControl
 		reset.Click += (object? _, RoutedEventArgs _) => _view.ResetCamera();
 
 		// v1.5: the command ribbon - Flight Course's tools, or (Maps ▸ 3D (Terrain)) the ground's.
-		Control top = _groundOnly ? (_survey ? TerrainRibbon(reset) : ViewRibbon(reset)) : new CommandRibbon()
+		// v2.1: the one map toolbar shared with the Route Map and My Routes, then this view's own tools.
+		_bar = new MapToolbar(_groundOnly ? Uplink.Navigation.Editing.MapViews.Terrain : Uplink.Navigation.Editing.MapViews.FlightCourse, this);
+		_bar.ListenTo(this);
+		Control top = _groundOnly ? (_survey ? TerrainRibbon(reset) : ViewRibbon(reset)) : _bar
 			.Group("Course", CommandRibbon.Field("Open", _pick, 190),
-				CommandRibbon.Adopt(fromRoute, "⤳", "New from a Route"), CommandRibbon.Adopt(blank, "＋", "New"),
-				CommandRibbon.Adopt(save, "💾", "Save"), CommandRibbon.Adopt(copy, "⧉", "Save a Copy"))
-			.Group("Files", CommandRibbon.Adopt(import, "⤓", "Import"), CommandRibbon.Adopt(export, "⤒", "Export"))
-			.Group("Build Here", CommandRibbon.Cmd("◯", "Gate Here", "A sphere gate at your position in the game now", () => { if (_course is { } c) AddGateHere(c); else Say("Make or open a course first.", bad: true); }),
-				CommandRibbon.Cmd("⌃", "Ceiling Here", "A ceiling at your height in the game now (1.5 km across)", () => { if (_course is { } c) CeilingHere(c); else Say("Make or open a course first.", bad: true); }))
+				CommandRibbon.Adopt(fromRoute, "⤳", "New from a Route"), CommandRibbon.Adopt(blank, "🗋", "New"))
 			// v1.5.4: use the course - where am I, fly it now, and keep it as a route or a track.
 			.Group("Use It",
 				CommandRibbon.Cmd("⌖", "Check My Location", "Where you are in the game now: on the course's moon or planet? How far to the start and the nearest gate?", CheckMyLocation),
@@ -127,11 +126,11 @@ public sealed class FlightCourseView : UserControl
 				CommandRibbon.Cmd("↳", "Save to My Routes", "A new route with the course's gates in flying order (start and finish marked), on its moon or planet", () => { if (_course is { } c) { Save(); Say(_shell.SaveCourseAsRoute(c)); } else Say("Make or open a course first.", bad: true); }),
 				CommandRibbon.Cmd("⚑", "Save as a Track", "Your own track on the course's moon or planet - each gate once, as real gates - for Race ▸ Practice and Navigate, to share into a lobby or send to Race Control", SaveAsTrack),
 				CommandRibbon.Cmd("⇫", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
-			.Group("View", CommandRibbon.Adopt(reset, "⟲", "Reset View"), CommandRibbon.Field("Center On", CenterOnPicker(), 190), NamesToggle(), CodesToggle(),
+			.Group("Course View", CommandRibbon.Field("Center On", CenterOnPicker(), 190), CodesToggle(),
 				// v1.5.4: turn the ground and the marks off to see only the course.
 				CommandRibbon.Toggle("⛰", "Ground", "The ground under the course: the 3D mesh, your ground map and terrain captures. Off shows only the course.", GroundMapSettings.Current.CourseGround,
 					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseGround = on }); _surface = null; _view.InvalidateVisual(); }),
-				CommandRibbon.Toggle("◎", "Marks", "Your terrain marks and features (ridges, valleys...). Off shows only the course.", GroundMapSettings.Current.CourseMarks,
+				CommandRibbon.Toggle("◈", "Marks", "Your terrain marks and features (ridges, valleys...). Off shows only the course.", GroundMapSettings.Current.CourseMarks,
 					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseMarks = on }); _view.InvalidateVisual(); }));
 		DockPanel left = new DockPanel();
 		DockPanel.SetDock(_status, Dock.Bottom);
@@ -190,9 +189,8 @@ public sealed class FlightCourseView : UserControl
 			on => GroundMapSettings.Set(GroundMapSettings.Current with { OnFootToo = on }));
 		ToggleButton show = CommandRibbon.Toggle("👁", "Show in 3D", "Draw the ground map in the 3D view", g.ShowIn3D,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
-		ToggleButton grid = CommandRibbon.Toggle("▦", "Grid", "The background grid under the ground", g.ShowGrid,
+		ToggleButton grid = CommandRibbon.Toggle("⌗", "Grid", "The background grid under the ground", g.ShowGrid,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
-		ToggleButton names = NamesToggle();
 		ToggleButton codes = CodesToggle();
 		// The same switches are in the cards on the right: both follow the setting.
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
@@ -203,26 +201,20 @@ public sealed class FlightCourseView : UserControl
 			if (show.IsChecked != now.ShowIn3D) show.IsChecked = now.ShowIn3D;
 			if (grid.IsChecked != now.ShowGrid) grid.IsChecked = now.ShowGrid;
 		});
-		return new CommandRibbon()
+		return _bar!
 			.Group("Capture",
 				record,
-				CommandRibbon.Cmd("✕", "Discard", "Stop the capture without saving it", () => _terrain.DiscardCapture()),
-				CommandRibbon.Cmd("⊕", "Mark My Location", "Stand (or park) on the ground: this spot is taken as exact and a mark is shown in 3D", () => _terrain.MarkMyLocation()))
+				CommandRibbon.Cmd("✕", "Discard", "Stop the capture without saving it", () => _terrain.DiscardCapture()))
 			.Group("Ground Map", drive, foot, show)
 			.Group("3D View",
-				CommandRibbon.Adopt(reset, "⟲", "Reset View"),
 				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
 				grid,
-				names,
 				codes,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
 				CommandRibbon.Cmd("▣", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library!.ImportAsync()),
-				CommandRibbon.Cmd("⎘", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
-				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()),
-				CommandRibbon.Cmd("⤒", "Export Ground", "Save this map's driven cells as a file to share (flown cells stay on this PC)", () => _ = _terrain.ExportGroundAsync()))
+				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Export for CAD",
-				CommandRibbon.Cmd("⇪", "Any Format", "The ground - mesh, topo lines and points - as Rhino (.3dm), OBJ, DXF, STL, PLY, GLB, XYZ or CSV", () => _ = _terrain.ExportAnyAsync()),
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
 				CommandRibbon.Cmd("〰", "Topo .dxf", "The contour lines at their heights, for Rhino and CAD", () => _ = _terrain.ExportFileAsync("dxf")));
@@ -237,21 +229,19 @@ public sealed class FlightCourseView : UserControl
 		void Redraw() { _surface = null; _view.InvalidateVisual(); }
 		ToggleButton show = CommandRibbon.Toggle("👁", "Show in 3D", "Draw the ground map in the 3D view", GroundMapSettings.Current.ShowIn3D,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = on }); Redraw(); });
-		ToggleButton grid = CommandRibbon.Toggle("▦", "Grid", "The background grid under the ground", GroundMapSettings.Current.ShowGrid,
+		ToggleButton grid = CommandRibbon.Toggle("⌗", "Grid", "The background grid under the ground", GroundMapSettings.Current.ShowGrid,
 			on => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowGrid = on }); Redraw(); });
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
 			if (show.IsChecked != GroundMapSettings.Current.ShowIn3D) show.IsChecked = GroundMapSettings.Current.ShowIn3D;
 			if (grid.IsChecked != GroundMapSettings.Current.ShowGrid) grid.IsChecked = GroundMapSettings.Current.ShowGrid;
 		});
-		return new CommandRibbon()
+		return _bar!
 			.Group("3D View",
-				CommandRibbon.Adopt(reset, "⟲", "Reset View"),
 				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
-				show, grid, NamesToggle(), CodesToggle())
+				show, grid, CodesToggle())
 			.Group("Files",
-				CommandRibbon.Cmd("⎘", "Import Capture", "Bring in a terrain file someone shared (.terrain.json)", () => _ = _terrain.ImportCaptureAsync()),
-				CommandRibbon.Cmd("⤓", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
+				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Surveyor",
 				CommandRibbon.Cmd("⏻", "Switch On", "Capture terrain, mark and shape the ground, and export it: the Surveyor plugin", () => Plugins.Set(Plugins.Surveyor, true)));
 	}
