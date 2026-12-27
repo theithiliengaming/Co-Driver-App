@@ -672,7 +672,8 @@ public sealed class AppShell : UserControl
 			Spacing = 8.0,
 			Children =
 			{
-				new TextBlock { Text = "Panels on the Game", Classes = { "section" } },
+				PanelList.VehicleSwitch(),
+				new TextBlock { Text = "Panels on the Game", Classes = { "section" }, Margin = new Thickness(0, 8, 0, 0) },
 				PanelList.Build(_shell, compact: false)
 			}
 		};

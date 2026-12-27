@@ -25,6 +25,13 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Switching a plugin off hides its tools, never your work.** With Co-Driver off, My Routes still lists, imports, exports and puts routes on the game. With Surveyor off, Maps ▸ 3D (Terrain) still shows your terrain and ground maps, and imports shared ones.
 - **Surveyor is off until you switch it on, unless you already map terrain:** if you have terrain captures, marks or a ground map, or Map as I Drive is on, the update switches Surveyor on for you, once.
 
+### Panels switch by vehicle
+- **Ground panels in ground vehicles, flight panels in ships.** With game telemetry on, Uplink sees what you're sitting in. Notes, the Turn Arrow, Rally Cards, the trip meter and the Dash show in rovers, buggies, bikes and hover bikes. The Flight HUD, Flight, Flight Assists, Warning Lights and Quantum Drive show in ships.
+- **On foot:** your last vehicle's panels stay, so getting out for a repair doesn't change your HUD. The vehicle-only panels (Vehicle, Shields & Power, Fuel & Boost, Weapons, Speedometer) are put away until you're back in a seat.
+- **Without telemetry,** or before you've sat in anything, Uplink follows the plugin in front: Co-Driver leads with ground, Co-Pilot with flight.
+- **You choose:** each panel card on Panels / HUD has **Shows In** (Always, Ground Vehicles, Ships or Any Vehicle). **Switch Panels by Vehicle** turns the whole thing off. A panel that's on but put away for now shows ◐ and why.
+- The Race panel, route bar, Nav Map and heading tape show always. Event rules still decide what's allowed, and panels in the app or on custom tabs always show.
+
 ### Plugin files
 - **Uplink can load plugins as files.** Plugins from Interstellar eSports come as a **.uplink-plugin** file: **Plugins ▸ Add a Plugin…** checks it and adds it, and it loads the next time Uplink starts. A plugin you added has a **Remove** button on its card.
 - **Only Interstellar's plugins load.** Every plugin is signed by Interstellar eSports, and Uplink checks the signature on every file in it before loading. A plugin that is unsigned, signed by anyone else, or changed after signing is refused, and Plugins ▸ Plugin Files says why.

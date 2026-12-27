@@ -34,6 +34,7 @@
     <Compile Include="../../src/Uplink.Telemetry/TelemetryModel.cs" Link="TelemetryModel.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/AppLook.cs" Link="AppLook.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/AppFlavour.cs" Link="AppFlavour.cs" />
+    <Compile Include="../../src/Uplink.Panel/Uplink.Panel/PanelFit.cs" Link="PanelFit.cs" />
     <Compile Include="../../src/Uplink.Panel/Uplink.Panel/EventCourseFromRoute.cs" Link="EventCourseFromRoute.cs" />
   </ItemGroup>
 </Project>

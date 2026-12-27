@@ -39,6 +39,7 @@ public static class BuiltInPlugins
 				MinScale = 0.4,
 				MaxScale = 5.0,
 				Anchor = "BottomCentre",
+				Use = "Ground",
 				View = () => new global::Uplink.Dashes.Views.DashView(DashHost.Session),
 				Settings = () => new global::Uplink.Dashes.Views.DashSettingsView(DashHost.Session)
 			});
