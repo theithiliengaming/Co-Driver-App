@@ -562,6 +562,13 @@ public sealed partial class EventDeskView : UserControl
 		box.Children.Add(new TextBlock { Text = "Panels Drivers May Use", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
 		box.Children.Add(Note("Allowed Anywhere: on the game, in the app or in a window. In the App Only: never drawn over the game (a panel on the game moves into the app). Not Allowed: off everywhere. These go with the event key to every driver and apply from the ready check until the event is over."));
 		box.Children.Add(panelRules);
+		// v2.0: the oldest Uplink that may enter. New events need v2.0 (the panel and plugin rules above need it); the
+		// server refuses entry and the ready check to older ones, and tells the racer to update.
+		TextBox minUplink = new TextBox { Text = e == null ? UplinkVersions.Recommended : e.MinUplink ?? "", Watermark = "Any Uplink", Width = 120, IsEnabled = !listOnly, HorizontalAlignment = HorizontalAlignment.Left };
+		ToolTip.SetTip(minUplink, $"The oldest Interstellar Uplink that may enter, like {UplinkVersions.Recommended}. Leave it empty for any.");
+		box.Children.Add(new TextBlock { Text = "Minimum Uplink Version", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0.0, 6.0, 0.0, 0.0) });
+		box.Children.Add(minUplink);
+		box.Children.Add(Note($"Racers with an older Uplink can't enter or pass the ready check, and are told to update under Settings ▸ Updates. {UplinkVersions.Recommended} is recommended: from v2.0 the panel and plugin rules above are kept by every racer's app, and v1.x apps don't know them."));
 		// Team event: the rules teams must meet when their captain enters them.
 		TeamRules teamRules = e?.TeamRules is { } had0 ? new TeamRules { MinMembers = had0.MinMembers, MaxMembers = had0.MaxMembers, RolesLocked = had0.RolesLocked, Vehicles = had0.Vehicles.ToList(), Classes = had0.Classes.ToList(), Roles = had0.Roles.Select(x => new TeamRole { Name = x.Name, Count = x.Count, MayDrive = x.MayDrive }).ToList() } : TeamRules.Defaults();
 		CheckBox teamOn = new CheckBox { Content = "Team event (teams entered by their captain; one clock per team)", IsChecked = e?.TeamRules != null, IsEnabled = !listOnly };
@@ -904,6 +911,7 @@ public sealed partial class EventDeskView : UserControl
 				FinishBy = listOnly ? null : (finishBy.SelectedItem as ComboBoxItem)?.Tag as string,
 				HiddenPanels = panelRules.Hidden,
 				PanelRules = panelRules.Rules,
+				MinUplink = listOnly ? null : minUplink.Text?.Trim() ?? "",
 				TeamEvent = listOnly ? null : teamOn.IsChecked == true,
 				Kind = listOnly ? null : (kindBox.SelectedItem as ComboBoxItem)?.Tag as string,
 				SelfRegister = listOnly ? null : regOn.IsChecked == true,

@@ -185,6 +185,7 @@ public sealed partial class CoreHub
 		static EventReply Done(string detail, string? eventId = null) => new() { Ok = true, Detail = detail, EventId = eventId };
 		var racer = _racers.Find(uuid);
 		if (racer == null) return Fail("no account");
+		NoteAppVersion(uuid, r.AppVersion);
 		if (TeamRequest(uuid, r, outbound) is { } teamReply) return teamReply;
 		if (IndustryRequest(racer, r, outbound) is { } industryReply) return industryReply;
 		if (RegistrationRequest(racer, r, outbound) is { } registrationReply) return registrationReply;
@@ -193,7 +194,7 @@ public sealed partial class CoreHub
 		switch (r.Action)
 		{
 			case EventRequest.Link:
-				return LinkDriver(uuid, r.Key, r.Name, outbound) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
+				return LinkDriver(uuid, r.Key, r.Name, outbound, r.AppVersion) is { } problem ? Fail(problem) : Done(LinkedText(uuid, r.Key));
 			case EventRequest.Ping:
 				return new EventReply { Ok = true, Detail = "pong", ServerUtc = Now };
 			case EventRequest.Watch:
@@ -646,6 +647,8 @@ public sealed partial class CoreHub
 			ev = _events.Upsert(new RaceEvent
 			{
 				Name = name,
+				// v2.0: new events need Uplink v2.0 by default (event plugin rules need it); staff can change it.
+				MinUplink = Uplink.Protocol.UplinkVersions.Recommended,
 				Status = EventStatus.Draft, // not on the website until its ready check
 				StartsUtc = Now,
 				CoordinatorUuid = uuid,
@@ -690,6 +693,11 @@ public sealed partial class CoreHub
 		if (r.RallyCards is { } cards) ev.RallyCards = cards;
 		if (r.HiddenPanels is { } hidden) ev.HiddenPanels = Uplink.Protocol.EventPanels.Clean(hidden);
 		if (r.PanelRules is { } panelRules) ev.PanelRules = Uplink.Protocol.EventPanels.CleanRules(panelRules) is { Count: > 0 } cleanRules ? cleanRules : null;
+		if (r.MinUplink is { } minUplink)
+		{
+			if (Uplink.Protocol.UplinkVersions.Clean(minUplink) is not { } cleanMin) return $"\"{minUplink}\" isn't a version - write it like 2.0.0, or leave it empty for any Uplink";
+			ev.MinUplink = cleanMin.Length == 0 ? null : cleanMin;
+		}
 		if (r.TeamEvent == false) ev.TeamRules = null;
 		else if (r.Rules != null)
 		{
@@ -1007,12 +1015,40 @@ public sealed partial class CoreHub
 		return (null, $"{label} logged at {clock}");
 	}
 
-	private string? LinkDriver(string uuid, string? keyText, string? nameText, List<Outbound> outbound)
+	/// <summary>
+	/// v2.0: remembers the version a driver's Uplink sent on their entries in events not yet over, so the ready check can
+	/// hold back an app that is too old. A request with no version (v1.x) changes nothing.
+	/// </summary>
+	private void NoteAppVersion(string uuid, string? appVersion)
+	{
+		if (string.IsNullOrWhiteSpace(appVersion) || appVersion.Length > 32) return;
+		bool changed = false;
+		foreach (var ev in _events.List(includeUnpublished: true))
+		{
+			if (ev.Status == EventStatus.Finished) continue;
+			foreach (var e in ev.Entries)
+				if ((e.Uuid == uuid || e.Seats.Any(s => s.Uuid == uuid)) && e.AppVersion != appVersion) { e.AppVersion = appVersion; changed = true; }
+		}
+		if (changed) _events.Save();
+	}
+
+	/// <summary>
+	/// v2.0: why a driver can't be ready in this event: the Uplink they last asked with is older than its minimum (staff can
+	/// raise it after they entered). Entering is the main gate; a version not known yet doesn't hold a driver back here.
+	/// </summary>
+	private static string? TooOldFor(RaceEvent ev, EventEntry? entry) =>
+		ev.MinUplink is { } min && entry?.AppVersion is { } have && !Uplink.Protocol.UplinkVersions.Meets(have, min)
+			? Uplink.Protocol.UplinkVersions.TooOld(ev.Name, min, entry.AppVersion) : null;
+
+	private string? LinkDriver(string uuid, string? keyText, string? nameText, List<Outbound> outbound, string? appVersion = null)
 	{
 		var key = EventKeys.Normalise(keyText);
 		if (key == null) return "that is not an event key - it looks like EV-XXXX-XXXX";
 		var ev = DeskEventWithKey(key);
 		if (ev == null) return "no event has that key (the coordinator may have made a new one)";
+		// v2.0: an Uplink older than the event's minimum can't enter (a v1.x app sends no version, so it counts as older).
+		if (ev.MinUplink is { } minUplink && !Uplink.Protocol.UplinkVersions.Meets(appVersion, minUplink))
+			return Uplink.Protocol.UplinkVersions.TooOld(ev.Name, minUplink, appVersion);
 		var entry = EntryNamed(ev, nameText);
 		if (entry == null) return $"\"{nameText?.Trim()}\" is not on the list for {ev.Name} - use the name you gave the coordinator";
 		if (entry.Disconnected) return $"{entry.GivenName} races disconnected (no Co-Driver) in {ev.Name} - ask race control to switch them to connected first";
@@ -1307,6 +1343,7 @@ public sealed partial class CoreHub
 					RallyCards = ev.RallyCards,
 					HiddenPanels = ev.HiddenPanels,
 					PanelRules = ev.PanelRules,
+					MinUplink = ev.MinUplink,
 					DeckName = entry.DeckName,
 					Ready = lobby != null && lobby.Has(entry.Uuid) && _races.TryGetValue(lobby.GroupFor(entry.Uuid), out var myRace) && myRace.States.TryGetValue(entry.Uuid, out var mySt) && mySt != RacerRaceState.Entered,
 					TeamName = entry.TeamId != null ? entry.GivenName : null,
@@ -1392,6 +1429,7 @@ public sealed partial class CoreHub
 			RallyCards = ev.RallyCards,
 			HiddenPanels = ev.HiddenPanels,
 					PanelRules = ev.PanelRules,
+			MinUplink = ev.MinUplink,
 			TeamRules = ev.TeamRules
 		};
 		if (lobby != null && lobby.Groups().Select(g => _races.GetValueOrDefault(g)).FirstOrDefault(x => x is { Gates.Count: > 0 }) is { } anyRace)

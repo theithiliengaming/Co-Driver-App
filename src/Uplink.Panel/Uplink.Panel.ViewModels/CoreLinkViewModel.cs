@@ -1163,6 +1163,8 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 	/// <summary>Asks the server's event desk (link to an event; coordinators make and run events).</summary>
 	public Task<EventReply> EventAsync(EventRequest request)
 	{
+		// v2.0: the server checks an event's minimum Uplink version against this.
+		request.AppVersion ??= AppUpdate.Current.Version;
 		if (_link == null)
 		{
 			return Task.FromResult(new EventReply { Ok = false, Error = "not connected to the server - Uplink connects when it has a key (SETUP)" });

@@ -203,11 +203,18 @@ public static class EventPanels
 	public static string Owner(string panelId) =>
 		panelId is "position" or "notes" or "turn" ? "routebar" : panelId.StartsWith("tele-", StringComparison.Ordinal) ? "telemetry" : panelId;
 
-	/// <summary>The plugin a panel belongs to: codriver, copilot or uplink (Uplink's own).</summary>
-	public static string PluginOf(string panelId) => Owner(panelId) switch
+	/// <summary>
+	/// The plugin a panel belongs to (v2.0): Uplink's own race panels (route bar and position, Nav Map, Rally Cards, trip
+	/// meter, speedometer, heading tape) are "uplink", so every event works with no plugin on; Co-Driver's extras are the
+	/// route notes and Turn Arrow; Co-Pilot's is the Flight HUD; Dashes' is the Dash; a plugin file's panels are named
+	/// tele-&lt;its id&gt;-... . A "plugin:codriver" rule from before v2.0 so covers fewer panels now: set the race panels one by one.
+	/// </summary>
+	public static string PluginOf(string panelId) => panelId switch
 	{
-		"routebar" or "navmap" or "rallycards" or "tripmeter" or "speedo" => "codriver",
-		"flighthud" or "heading" => "copilot",
+		"notes" or "turn" => "codriver",
+		"flighthud" => "copilot",
+		"tele-dash" => "dashes",
+		_ when panelId.StartsWith("tele-", StringComparison.Ordinal) && panelId.IndexOf('-', 5) is > 5 and var dash => panelId[5..dash],
 		_ => "uplink"
 	};
 
@@ -215,10 +222,9 @@ public static class EventPanels
 	/// Every plugin that offers a panel: the Nav Map and the heading tape are one panel each, offered by both Co-Driver and
 	/// Co-Pilot; the rest by one plugin.
 	/// </summary>
-	public static IReadOnlyList<string> PluginsOf(string panelId) =>
-		Owner(panelId) is "navmap" or "heading" ? new[] { "codriver", "copilot" } : new[] { PluginOf(panelId) };
+	public static IReadOnlyList<string> PluginsOf(string panelId) => new[] { PluginOf(panelId) };
 
-	public static readonly (string Id, string Name)[] Plugins = { ("codriver", "Co-Driver"), ("copilot", "Co-Pilot"), ("uplink", "Interstellar Uplink") };
+	public static readonly (string Id, string Name)[] Plugins = { ("codriver", "Co-Driver"), ("copilot", "Co-Pilot"), ("dashes", "Dashes"), ("surveyor", "Surveyor"), ("uplink", "Interstellar Uplink") };
 
 	/// <summary>
 	/// What an event allows for a panel: its rule for the panel, else for the panel's plugin, else allowed anywhere. The older
@@ -263,6 +269,9 @@ public static class EventPanels
 
 public sealed class EventRequest
 {
+	/// <summary>v2.0: the app's version ("2.0.0", or "dev"); v1.x apps send none. Checked against an event's minimum.</summary>
+	public string? AppVersion { get; set; }
+
 	// anyone
 	/// <summary>Link to an event with its key and the name you gave the coordinator.</summary>
 	public const string Link = "link";
@@ -493,6 +502,8 @@ public sealed class EventRequest
 	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Save: where each panel (or plugin, "plugin:id") may be during the event: any, app or none (<see cref="EventPanels"/>).</summary>
 	public Dictionary<string, string>? PanelRules { get; set; }
+	/// <summary>Save (v2.0): the oldest Interstellar Uplink that may enter ("2.0.0"; "" for none; null: keep).</summary>
+	public string? MinUplink { get; set; }
 	public bool? Watching { get; set; }
 	/// <summary>Save: the event's penalty types (name and seconds each).</summary>
 	public List<PenaltyType>? PenaltyTypes { get; set; }
@@ -692,6 +703,8 @@ public sealed class DeskEvent
 	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Where panels may be during the event (<see cref="EventPanels.RuleFor"/>).</summary>
 	public Dictionary<string, string>? PanelRules { get; set; }
+	/// <summary>v2.0: the oldest Interstellar Uplink that may enter (null: any).</summary>
+	public string? MinUplink { get; set; }
 	/// <summary>Team events: the rules (null for a solo event).</summary>
 	/// <summary>The station whose pass starts each driver's clock (null: GO).</summary>
 	public int? ClockStartGate { get; set; }
@@ -880,6 +893,8 @@ public sealed class LinkedEvent
 	public List<string>? HiddenPanels { get; set; }
 	/// <summary>Where panels may be on this driver's screen during the event (<see cref="EventPanels.RuleFor"/>).</summary>
 	public Dictionary<string, string>? PanelRules { get; set; }
+	/// <summary>v2.0: the oldest Interstellar Uplink that may enter (null: any).</summary>
+	public string? MinUplink { get; set; }
 	/// <summary>The video of their run this driver sent (https link), if any.</summary>
 	public string? VideoUrl { get; set; }
 	/// <summary>Heats events: this driver's heat and how many heats there are (0 when not a heats event).</summary>
