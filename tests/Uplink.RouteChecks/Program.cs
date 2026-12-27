@@ -1551,6 +1551,9 @@ Console.WriteLine("== updating Co-Driver from the server");
 	Check(offered.IsNewerThan(new Uplink.Panel.AppVersionInfo()), "a development build (no version.json) is offered any release");
 	Check(offered.Label == "v0.5.2 (build 214)" && new Uplink.Panel.AppVersionInfo().Label == "development build", "versions read nicely");
 	var script = Uplink.Panel.AppUpdate.Script(4242, @"D:\Star Citizen\Co-Driver\.update\new\Co-Driver", @"D:\Star Citizen\Co-Driver", @"D:\Star Citizen\Co-Driver\Co-Driver.exe", @"D:\Star Citizen\Co-Driver\.update");
+	Check(script.Contains(@"if exist ""D:\Star Citizen\Co-Driver\.update\new\Co-Driver\plugins"" if exist ""D:\Star Citizen\Co-Driver\plugins"" rmdir /S /Q ""D:\Star Citizen\Co-Driver\plugins""")
+		&& script.IndexOf("rmdir /S /Q", StringComparison.Ordinal) < script.IndexOf("robocopy", StringComparison.Ordinal),
+		"v2.0: an update replaces the shipped plugins folder whole (only when the download has one), before copying");
 	Check(script.Contains("PID eq 4242") && script.Contains(@"robocopy ""D:\Star Citizen\Co-Driver\.update\new\Co-Driver"" ""D:\Star Citizen\Co-Driver"" /E"), "the script waits for Co-Driver to close, then copies the new files in (paths with spaces quoted)");
 	Check(new[] { "panel-settings.json", "nav-points.json", "party-local.json", "start-mode.json" }.All(f => script.Contains("\"" + f + "\"")) && script.Contains(@"/XD ""D:\Star Citizen\Co-Driver\routes"" ""D:\Star Citizen\Co-Driver\runs"""),
 		"the racer's own settings, places, routes and runs are never overwritten");
@@ -1673,6 +1676,116 @@ Console.WriteLine("== new route from points (v1.5.4)");
 	var npAlone = RoutePicks.Build("Just rocks", new List<RoutePicks.Pick> { new(npPa, npA2) });
 	Check(npAlone.Made.Points[0].AttachedTo == "", "a hazard picked without its point isn't attached to anything");
 	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
+}
+
+Console.WriteLine("== Uplink for Linux: the update scripts (v2.0)");
+if (OperatingSystem.IsLinux())
+{
+	string lx = Path.Combine(Path.GetTempPath(), "uplink-linux-update-" + Guid.NewGuid().ToString("N")[..8]);
+	string lxApp = Path.Combine(lx, "app with 'quote"), lxNew = Path.Combine(lx, "staging", "new"), lxStage = Path.Combine(lx, "staging");
+	Directory.CreateDirectory(Path.Combine(lxApp, "plugins", "old"));
+	File.WriteAllText(Path.Combine(lxApp, "plugins", "old", "stale.dll"), "old");
+	File.WriteAllText(Path.Combine(lxApp, "keep.txt"), "kept");
+	Directory.CreateDirectory(Path.Combine(lxNew, "plugins", "codriver"));
+	File.WriteAllText(Path.Combine(lxNew, "plugins", "codriver", "plugin.json"), "{}");
+	// The "program" just records that it was started.
+	File.WriteAllText(Path.Combine(lxNew, "Uplink"), "#!/bin/sh\necho started > \"$(dirname \"$0\")/started.txt\"\n");
+	string lxScript = Uplink.Panel.AppUpdate.LinuxFolderScript(999999, lxNew, lxApp, lxStage);
+	var lxRun = System.Diagnostics.Process.Start("/bin/sh", new[] { "-c", lxScript })!;
+	lxRun.WaitForExit(20000);
+	for (int i = 0; i < 50 && !File.Exists(Path.Combine(lxApp, "started.txt")); i++) Thread.Sleep(100);
+	Check(File.Exists(Path.Combine(lxApp, "plugins", "codriver", "plugin.json")) && !File.Exists(Path.Combine(lxApp, "plugins", "old", "stale.dll")), "Linux folder update: the shipped plugins are replaced whole");
+	Check(File.ReadAllText(Path.Combine(lxApp, "keep.txt")) == "kept", "Linux folder update: other files in the folder stay");
+	Check(File.Exists(Path.Combine(lxApp, "started.txt")) && !Directory.Exists(lxStage), "Linux folder update: Uplink is started again (even from a folder with a quote in its name) and the download is tidied away");
+	string lxImage = Path.Combine(lx, "Interstellar Uplink.AppImage"), lxNewImage = Path.Combine(lx, "img.update", "Uplink.AppImage");
+	Directory.CreateDirectory(Path.GetDirectoryName(lxNewImage)!);
+	File.WriteAllText(lxImage, "#!/bin/sh\necho old\n");
+	File.WriteAllText(lxNewImage, "#!/bin/sh\necho started > \"$(dirname \"$0\")/image-started.txt\"\n");
+	File.SetUnixFileMode(lxNewImage, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+	var lxRun2 = System.Diagnostics.Process.Start("/bin/sh", new[] { "-c", Uplink.Panel.AppUpdate.LinuxImageScript(999999, lxNewImage, lxImage, Path.GetDirectoryName(lxNewImage)!) })!;
+	lxRun2.WaitForExit(20000);
+	for (int i = 0; i < 50 && !File.Exists(Path.Combine(lx, "image-started.txt")); i++) Thread.Sleep(100);
+	Check(File.ReadAllText(lxImage).Contains("image-started") && File.Exists(Path.Combine(lx, "image-started.txt")), "Linux AppImage update: the new AppImage takes the old one's place and is started");
+	Directory.Delete(lx, recursive: true);
+}
+
+Console.WriteLine("== panels switch by vehicle (v2.0 step 4)");
+{
+	DateTime vt0 = new DateTime(2026, 12, 26, 12, 0, 0, DateTimeKind.Utc);
+	Uplink.Telemetry.TelemetrySnapshot VSnap(DateTime at, Uplink.Telemetry.TelemetryLocomotion loco, Uplink.Telemetry.TelemetryVehicleType? type) =>
+		new(at, 1, 0, Uplink.Telemetry.TelemetryGameState.InGame, false, "", true, loco, loco == Uplink.Telemetry.TelemetryLocomotion.Seated, "", Array.Empty<string>(),
+			type is { } t ? new Uplink.Telemetry.TelemetryVehicle("Ursa", "RSI_Ursa", "RSI", t, 0, 0, 0, 0, 0, false, 1) : null);
+	var vf = new Uplink.Panel.PanelFit();
+	Check(vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Driver) && !vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Driver), "no telemetry, Co-Driver in front: ground panels show, flight panels don't");
+	Check(vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Pilot) && !vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Pilot), "no telemetry, Co-Pilot in front: flight panels show, ground panels don't");
+	Check(vf.Fits(Uplink.Panel.PanelUse.Any, Uplink.Panel.AppFlavour.Pilot) && vf.Fits(Uplink.Panel.PanelUse.Vehicle, Uplink.Panel.AppFlavour.Pilot), "Always and Any Vehicle panels show when nothing is known");
+	var ship = VSnap(vt0, Uplink.Telemetry.TelemetryLocomotion.Seated, Uplink.Telemetry.TelemetryVehicleType.Spaceship);
+	Check(!vf.Observe(ship, vt0) && !vf.Observe(ship with { ReceivedUtc = vt0.AddSeconds(1) }, vt0.AddSeconds(1)), "sitting in a ship doesn't switch at once (it must hold for a moment)");
+	Check(vf.Observe(ship with { ReceivedUtc = vt0.AddSeconds(1.6) }, vt0.AddSeconds(1.6)) && vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Driver) && !vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Driver),
+		"after holding, a ship brings flight panels even with Co-Driver in front");
+	var foot = VSnap(vt0.AddSeconds(10), Uplink.Telemetry.TelemetryLocomotion.OnFoot, null);
+	vf.Observe(foot, vt0.AddSeconds(10)); vf.Observe(foot with { ReceivedUtc = vt0.AddSeconds(12) }, vt0.AddSeconds(12));
+	Check(vf.OnFoot && vf.Fits(Uplink.Panel.PanelUse.Flight, Uplink.Panel.AppFlavour.Driver) && !vf.Fits(Uplink.Panel.PanelUse.Vehicle, Uplink.Panel.AppFlavour.Driver), "on foot: the last ship's flight panels stay, the vehicle-only panels go");
+	var rover = VSnap(vt0.AddSeconds(20), Uplink.Telemetry.TelemetryLocomotion.Seated, Uplink.Telemetry.TelemetryVehicleType.Ground);
+	vf.Observe(rover, vt0.AddSeconds(20)); vf.Observe(rover with { ReceivedUtc = vt0.AddSeconds(22) }, vt0.AddSeconds(22));
+	Check(vf.Seated == Uplink.Panel.PanelFit.Kind.Ground && !vf.OnFoot && vf.Fits(Uplink.Panel.PanelUse.Ground, Uplink.Panel.AppFlavour.Pilot), "a rover brings ground panels back, even with Co-Pilot in front");
+	var hover = VSnap(vt0.AddSeconds(30), Uplink.Telemetry.TelemetryLocomotion.Seated, Uplink.Telemetry.TelemetryVehicleType.Gravlev);
+	Check(Uplink.Panel.PanelFit.Read(hover, vt0.AddSeconds(30)).Seated == Uplink.Panel.PanelFit.Kind.Ground, "a hover bike (gravlev) counts as ground");
+	Check(Uplink.Panel.PanelFit.Read(ship, vt0.AddSeconds(30)) == (null, null), "telemetry older than a few seconds says nothing");
+	vf.Observe(ship with { ReceivedUtc = vt0.AddSeconds(40) }, vt0.AddSeconds(40));
+	vf.Observe(rover with { ReceivedUtc = vt0.AddSeconds(41) }, vt0.AddSeconds(41));
+	Check(!vf.Observe(rover with { ReceivedUtc = vt0.AddSeconds(42) }, vt0.AddSeconds(42)) && vf.Seated == Uplink.Panel.PanelFit.Kind.Ground, "a brief flick to another vehicle doesn't switch the panels");
+	Check(Uplink.Panel.PanelFit.DefaultUse("routebar") == Uplink.Panel.PanelUse.Any && Uplink.Panel.PanelFit.DefaultUse("racepanel") == Uplink.Panel.PanelUse.Any && Uplink.Panel.PanelFit.DefaultUse("navmap") == Uplink.Panel.PanelUse.Any,
+		"the race panel, route bar and Nav Map show always");
+	Check(Uplink.Panel.PanelFit.DefaultUse("rallycards") == Uplink.Panel.PanelUse.Ground && Uplink.Panel.PanelFit.DefaultUse("flighthud") == Uplink.Panel.PanelUse.Flight && Uplink.Panel.PanelFit.DefaultUse("tele-fuel") == Uplink.Panel.PanelUse.Vehicle,
+		"Rally Cards are ground, the Flight HUD is flight, Fuel is any vehicle");
+}
+
+Console.WriteLine("== plugin kit: manifests and signatures (v2.0)");
+{
+	string pkDir = Path.Combine(Path.GetTempPath(), "uplink-plugin-check-" + Guid.NewGuid().ToString("N")[..8]);
+	Directory.CreateDirectory(Path.Combine(pkDir, "lib"));
+	var pkManifest = new Uplink.Contracts.Plugins.PluginManifest { Id = "sample", Name = "Sample", Version = "1.0.0", Api = 1, Assembly = "Uplink.Sample.dll", Entry = "Uplink.Sample.SamplePlugin", Publisher = "Interstellar eSports" };
+	File.WriteAllText(Path.Combine(pkDir, "plugin.json"), pkManifest.ToJson());
+	File.WriteAllBytes(Path.Combine(pkDir, "Uplink.Sample.dll"), new byte[] { 1, 2, 3 });
+	File.WriteAllText(Path.Combine(pkDir, "lib", "data.txt"), "hello");
+	Check(Uplink.Contracts.Plugins.PluginManifest.Read(File.ReadAllText(Path.Combine(pkDir, "plugin.json")), out string? pkProblem) is { Id: "sample", PanelPrefix: "tele-sample-" } && pkProblem == null, "a plugin.json reads back, and its panels must start with tele-<id>-");
+	Check(Uplink.Contracts.Plugins.PluginManifest.Read((pkManifest with { Api = 99 }).ToJson(), out string? pkNewer) == null && pkNewer!.Contains("newer Uplink"), $"a plugin built for a newer kit is refused ({pkNewer})");
+	Check(Uplink.Contracts.Plugins.PluginManifest.Read((pkManifest with { Assembly = "../evil.dll" }).ToJson(), out _) == null && Uplink.Contracts.Plugins.PluginManifest.Read((pkManifest with { Id = "Bad Id" }).ToJson(), out _) == null,
+		"a plugin.json pointing outside its folder, or with a bad id, is refused");
+	var (pkPrivate, pkPublic) = Uplink.Contracts.Plugins.PluginSignature.NewKey();
+	var (_, pkOtherPublic) = Uplink.Contracts.Plugins.PluginSignature.NewKey();
+	var pkSigned = Uplink.Contracts.Plugins.PluginSignature.Sign(pkDir, pkPrivate, "Interstellar eSports");
+	Check(pkSigned.Files.Keys.SequenceEqual(new[] { "Uplink.Sample.dll", "lib/data.txt", "plugin.json" }), "plugin.sig lists every file but itself, with folders written with /");
+	var pkGood = Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic });
+	Check(pkGood.Ok && pkGood.Signer == "Interstellar eSports", "a plugin signed with a trusted key passes");
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkOtherPublic }) is { Ok: false, Problem: var pkUnknown } && pkUnknown!.Contains("isn't signed by Interstellar"), "a plugin signed with any other key is refused");
+	Check(!Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, Array.Empty<string>()).Ok, "with no trusted keys, no plugin file loads");
+	File.WriteAllBytes(Path.Combine(pkDir, "Uplink.Sample.dll"), new byte[] { 1, 2, 4 });
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkChanged } && pkChanged!.Contains("changed after it was signed: Uplink.Sample.dll"), "a DLL changed after signing is refused");
+	File.WriteAllBytes(Path.Combine(pkDir, "Uplink.Sample.dll"), new byte[] { 1, 2, 3 });
+	File.WriteAllBytes(Path.Combine(pkDir, "extra.dll"), new byte[] { 9 });
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkExtra } && pkExtra!.Contains("added after it was signed: extra.dll"), "a DLL dropped in beside a signed plugin is refused");
+	File.Delete(Path.Combine(pkDir, "extra.dll"));
+	File.Delete(Path.Combine(pkDir, "lib", "data.txt"));
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkGone } && pkGone!.Contains("missing: lib/data.txt"), "a signed file that's missing is refused");
+	File.WriteAllText(Path.Combine(pkDir, "lib", "data.txt"), "hello");
+	string pkSig = File.ReadAllText(Path.Combine(pkDir, "plugin.sig"));
+	File.WriteAllText(Path.Combine(pkDir, "plugin.sig"), pkSig.Replace("Interstellar eSports", "Someone Else"));
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }) is { Ok: false, Problem: var pkForged } && pkForged!.Contains("doesn't match"), "editing plugin.sig breaks its signature");
+	File.WriteAllText(Path.Combine(pkDir, "plugin.sig"), pkSig);
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, new[] { pkPublic }).Ok, "put back as signed, it passes again");
+	Environment.SetEnvironmentVariable(Uplink.Contracts.Plugins.PluginTrust.DevKeysVariable, pkPublic);
+	Check(Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: true).Contains(pkPublic) && !Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: false).Contains(pkPublic),
+		"a development key is trusted only in a development build, never in a release");
+	Environment.SetEnvironmentVariable(Uplink.Contracts.Plugins.PluginTrust.DevKeysVariable, null);
+	// The owner's signing key (25 Dec 2026): trusted in every build, a valid P-256 key, and no other key passes in its place.
+	var pkTrusted = Uplink.Contracts.Plugins.PluginTrust.Interstellar;
+	Check(pkTrusted.Count == 1 && Uplink.Contracts.Plugins.PluginSignature.KeyIdOf(Convert.FromBase64String(pkTrusted[0])) == "748cb167e733ed8d", "Interstellar's plugin signing key is in the code (key id 748cb167e733ed8d)");
+	Check(Uplink.Contracts.Plugins.PluginTrust.Keys(developmentBuild: false).SequenceEqual(pkTrusted), "a release trusts Interstellar's key and nothing else");
+	using (var pkEc = System.Security.Cryptography.ECDsa.Create()) { pkEc.ImportSubjectPublicKeyInfo(Convert.FromBase64String(pkTrusted[0]), out _); Check(pkEc.KeySize == 256, "Interstellar's key is a valid P-256 public key"); }
+	Check(Uplink.Contracts.Plugins.PluginSignature.Verify(pkDir, pkTrusted) is { Ok: false, Problem: var pkStranger } && pkStranger!.Contains("isn't signed by Interstellar eSports"), "a plugin signed with any other key is refused by a release");
+	Directory.Delete(pkDir, recursive: true);
 }
 
 Console.WriteLine("== tracks and routes, both ways");
@@ -1799,22 +1912,36 @@ Console.WriteLine("== overlay groups (docking)");
 
 Console.WriteLine("== event panel rules (where panels may be)");
 {
+	// v2.0: the race panels are Uplink's own, so a plugin-wide rule covers only that plugin's extras.
 	var rules = new Dictionary<string, string> { ["plugin:codriver"] = EventPanels.AppOnly, ["navmap"] = EventPanels.None };
-	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
-		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly,
-		"a plugin-wide rule covers its panels (the route bar's parts too); a panel's own rule wins; other plugins stay allowed");
+	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
+		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly
+		&& EventPanels.RuleFor(rules, null, EventModes.Full, "notes") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "routebar") == EventPanels.Any,
+		"v2.0: a Co-Driver rule covers its extras (notes, Turn Arrow), not Uplink's race panels; a panel's own rule wins");
 	Check(EventPanels.RuleFor(null, new List<string> { "hud" }, EventModes.Full, "hud") == EventPanels.None && EventPanels.RuleFor(null, null, EventModes.Transponder, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(null, null, EventModes.Transponder, "tripmeter") == EventPanels.Any, "older hidden lists and transponder defaults still switch panels off");
 	Check(EventPanels.RuleFor(new() { ["telemetry"] = EventPanels.AppOnly }, null, EventModes.Full, "tele-speed") == EventPanels.AppOnly, "one rule covers every telemetry panel");
-	Check(EventPanels.PluginsOf("navmap").SequenceEqual(new[] { "codriver", "copilot" }) && EventPanels.PluginsOf("heading").Count == 2 && EventPanels.PluginsOf("speedo").Single() == "codriver",
-		"the Nav Map and heading tape are offered by both Co-Driver and Co-Pilot");
-	Check(EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.AppOnly }, null, EventModes.Full, "navmap") == EventPanels.AppOnly
-		&& EventPanels.RuleFor(new() { ["plugin:codriver"] = EventPanels.None, ["plugin:copilot"] = EventPanels.AppOnly }, null, EventModes.Full, "heading") == EventPanels.None
-		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None, ["heading"] = EventPanels.Any }, null, EventModes.Full, "heading") == EventPanels.Any,
-		"a shared panel follows the strictest of both plugins' rules; its own rule still wins");
+	Check(EventPanels.PluginOf("navmap") == "uplink" && EventPanels.PluginOf("heading") == "uplink" && EventPanels.PluginOf("speedo") == "uplink" && EventPanels.PluginOf("rallycards") == "uplink"
+		&& EventPanels.PluginOf("flighthud") == "copilot" && EventPanels.PluginOf("tele-dash") == "dashes" && EventPanels.PluginOf("tele-sample-where") == "sample" && EventPanels.PluginOf("tele-speed") == "uplink",
+		"v2.0: the race panels are Uplink's; the Flight HUD is Co-Pilot's, the Dash is Dashes', a plugin file's panels are its own");
+	Check(EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None }, null, EventModes.Full, "tele-dash") == EventPanels.None
+		&& EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None, ["telemetry"] = EventPanels.Any }, null, EventModes.Full, "tele-dash") == EventPanels.Any
+		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None }, null, EventModes.Full, "heading") == EventPanels.Any,
+		"an event can switch the Dashes plugin off; the telemetry rule still counts for it; the heading tape no longer follows Co-Pilot");
 	Check(EventPanels.Strictest(EventPanels.Any, EventPanels.AppOnly) == EventPanels.AppOnly && EventPanels.Strictest(EventPanels.AppOnly, EventPanels.None) == EventPanels.None, "the strictest rule in force wins");
 	var cleaned = EventPanels.CleanRules(new() { ["speedo"] = "app", ["bogus"] = "none", ["plugin:copilot"] = "none", ["navmap"] = "maybe" });
 	Check(cleaned.Count == 2 && cleaned["speedo"] == "app" && cleaned["plugin:copilot"] == "none", "unknown panels and rules are dropped");
+	Check(EventPanels.CleanRules(new() { ["plugin:dashes"] = "none", ["plugin:surveyor"] = "app" }).Count == 2, "v2.0: rules for the Dashes and Surveyor plugins are kept");
+	Check(UplinkVersions.Meets("2.0.0", "2.0.0") && UplinkVersions.Meets("2.0.3", "2.0") && UplinkVersions.Meets("v2.1", "2.0.0") && !UplinkVersions.Meets("1.5.6", "2.0.0")
+		&& !UplinkVersions.Meets("1.5.6.1", "2.0.0"), "v2.0: the minimum Uplink version compares versions however they're written");
+	Check(!UplinkVersions.Meets(null, "2.0.0") && !UplinkVersions.Meets("", "2.0.0") && UplinkVersions.Meets(null, null) && UplinkVersions.Meets("1.4.3", ""),
+		"no version sent (v1.x) is older than any minimum; no minimum lets every Uplink in");
+	Check(UplinkVersions.Meets("dev", "2.0.0") && UplinkVersions.Words("dev") == "a development build" && UplinkVersions.Words(null) == "an older Uplink (v1.x)",
+		"development builds (testers, staff) meet any minimum");
+	Check(UplinkVersions.Clean("v2.0") == "2.0.0" && UplinkVersions.Clean(" ") == "" && UplinkVersions.Clean("soon") == null && UplinkVersions.Recommended == "2.0.0",
+		"staff can type a minimum like v2.0 (kept as 2.0.0) or leave it empty; v2.0.0 is the recommended one");
+	Check(UplinkVersions.TooOld("Daymar Rally", "2.0.0", "1.5.6").Contains("needs Interstellar Uplink v2.0.0 or newer - you have v1.5.6") && UplinkVersions.TooOld("X", "2.0.0", "1.5").Contains("Settings ▸ Updates"),
+		"a racer whose Uplink is too old is told which version is needed and where to update");
 	Check(Uplink.Panel.PanelPlaces.Effective("speedo", EventPanels.AppOnly) is "app" or "window" && Uplink.Panel.PanelPlaces.Effective("speedo", EventPanels.None) == null
 		&& Uplink.Panel.PanelPlaces.Effective("overlay", EventPanels.AppOnly) == null, "In the App Only moves a game panel into the app; Not Allowed switches it off; game-only panels can't move");
 }

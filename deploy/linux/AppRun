@@ -1,0 +1,5 @@
+#!/bin/sh
+# Interstellar Uplink AppImage: starts Uplink from inside the image. The racer's files live in
+# ~/.local/share/Interstellar/Uplink, so the read-only image never needs writing to.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/Interstellar-Uplink/Uplink" "$@"

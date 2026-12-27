@@ -53,6 +53,11 @@ public sealed partial class RoutesView
 	private readonly Border _dropLine = new Border { Height = 3.0, CornerRadius = new CornerRadius(1.5), IsVisible = false };
 	private readonly List<(string Id, Control Row)> _markRows = new List<(string, Control)>();
 	private TextBlock? _countText;
+	/// <summary>
+	/// Co-Driver's making tools are on (v2.0): New Route, Record, from Places and Points, the editor, Merge and Copy Points.
+	/// With Co-Driver off, My Routes is Uplink's library: list, import, export, put on the game, send to Race Control.
+	/// </summary>
+	private readonly bool _makes = Plugins.Makes(Plugins.CoDriver);
 	private TextBlock? _saveState;
 	private RoutePreviewCanvas? _previewMap;
 
@@ -185,14 +190,14 @@ public sealed partial class RoutesView
 		};
 		ContextMenu wellMenu = new ContextMenu
 		{
-			ItemsSource = new object[]
+			ItemsSource = _makes ? new object[]
 			{
 				MenuItem("New Route", true, NewRouteNow),
 				MenuItem("New Route from Places…", true, () => OpenFromPlaces(null)),
 				MenuItem("New Route from Points…", true, () => OpenNewFromPoints(null)),
 				MenuItem("Record a Route…", true, OpenRecorder),
 				MenuItem("Import…", true, () => _ = ImportAsync())
-			}
+			} : new object[] { MenuItem("Import…", true, () => _ = ImportAsync()) }
 		};
 		well.ContextMenu = wellMenu;
 		inner.Children.Add(well);
@@ -218,7 +223,7 @@ public sealed partial class RoutesView
 		edit.Foreground = Ink;
 		edit.FontWeight = FontWeight.SemiBold;
 		ToolTip.SetTip(edit, "Open the picked (blue) route in the Current Route Editor");
-		foreach (Button b in new[] { import, export, exportPoints, fromPoints, edit })
+		foreach (Button b in _makes ? new[] { import, export, exportPoints, fromPoints, edit } : new[] { import, export, exportPoints })
 		{
 			b.FontSize = 12.0;
 			b.Padding = new Thickness(8.0, 2.0);
@@ -343,7 +348,7 @@ public sealed partial class RoutesView
 		void With(Action<RouteLayer> act) { if (L() is { } l) act(l); }
 		var items = new List<object>
 		{
-			MenuItem("Edit in the Current Route Editor", true, () => { Pick(id); EditPicked(); }),
+			MenuItem("Edit in the Current Route Editor", _makes, () => { Pick(id); EditPicked(); }),
 			MenuItem("Put on the Game (active)", true, () => PutOnOverlay(id)),
 			MenuItem("Take off the Game", true, () => { if (_vm.Store.ActiveId == id) { _overlayFollowsEditor = false; WriteFollows(false); _vm.Store.SetActive(null); Say("no route on the game"); } }),
 			MenuItem("Rename…", true, () => With(l => _ = RenameAsync(l))),
@@ -365,6 +370,15 @@ public sealed partial class RoutesView
 			MenuItem("Remove from My Routes", true, () => With(l => _ = UnlinkAsync(l))),
 			MenuItem("Delete Route File…", true, () => With(l => _ = DeleteAsync(l)))
 		};
+		if (!_makes)
+		{
+			// Co-Driver off: no making or changing routes, just the library (and a way to switch it on).
+			string[] making = { "Edit in the Current Route Editor", "Merge with Other Routes…", "Copy Points from Another Route…", "New Route", "New Route from Places…", "New Route from These Points…", "Record a Route…" };
+			items.RemoveAll(i => i is MenuItem m && making.Contains(m.Header as string));
+			for (int i = items.Count - 1; i > 0; i--) if (items[i] is Separator && items[i - 1] is Separator) items.RemoveAt(i);
+			items.Add(new Separator());
+			items.Add(MenuItem("Switch On Co-Driver (Make and Edit Routes)", true, () => Plugins.Set(Plugins.CoDriver, true)));
+		}
 		return new ContextMenu { ItemsSource = items };
 	}
 
@@ -423,7 +437,7 @@ public sealed partial class RoutesView
 	{
 		if (Host is not { } host) return false;
 		bool ok = false;
-		Window ask = new Window { Title = "Co-Driver · My Routes", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window ask = new Window { Title = "Uplink · My Routes", Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		Button go = new Button { Content = yes };
 		go.Classes.Add("accent");
 		go.Click += (object? _, RoutedEventArgs _) => { ok = true; ask.Close(); };
@@ -447,7 +461,7 @@ public sealed partial class RoutesView
 	{
 		if (Host is not { } host) return null;
 		string? result = null;
-		Window ask = new Window { Title = "Co-Driver · " + title, Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window ask = new Window { Title = "Uplink · " + title, Width = 420.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		TextBox box = new TextBox { Text = start, MaxLength = RouteLayer.MaxNameLength };
 		Button ok = new Button { Content = "OK" };
 		ok.Classes.Add("accent");
@@ -507,7 +521,7 @@ public sealed partial class RoutesView
 		body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { restart, more } });
 		Window w = new Window
 		{
-			Title = "Co-Driver · Route Overlay Settings",
+			Title = "Uplink · Route Overlay Settings",
 			Width = 460.0,
 			SizeToContent = SizeToContent.Height,
 			CanResize = false,
@@ -603,6 +617,19 @@ public sealed partial class RoutesView
 		_rows.Children.Clear();
 		_markRows.Clear();
 		_dropLine.IsVisible = false;
+		if (!_makes)
+		{
+			_countText = null;
+			_saveState = null;
+			_editorHead.Children.Add(CardTitle("Route Editor"));
+			_editorHead.Children.Add(Hint(Plugins.OffNote(Plugins.CoDriver, "Making and editing routes") + " Your routes stay here: put one on the game, export it or send it to Race Control from the Route List."));
+			Button on = HeadButton("Switch On Co-Driver", Teal, Ink, (object? _, RoutedEventArgs _) => Plugins.Set(Plugins.CoDriver, true));
+			on.Margin = new Thickness(0.0, 4.0, 0.0, 6.0);
+			on.HorizontalAlignment = HorizontalAlignment.Left;
+			_editorHead.Children.Add(on);
+			_editorHead.Children.Add(_status);
+			return;
+		}
 		if (layer == null)
 		{
 			_countText = null;
@@ -677,7 +704,7 @@ public sealed partial class RoutesView
 		});
 		ToolTip.SetTip(saveAs, "Save the route to a new file; that file is its file from now on.");
 		Button undo = SmallTool("Undo", (object? _, RoutedEventArgs _) => Undo(layer));
-		ToolTip.SetTip(undo, "Undo the last change to this route (step by step, while Co-Driver runs). Discard all changes since the last save: right-click Undo.");
+		ToolTip.SetTip(undo, "Undo the last change to this route (step by step, while Uplink runs). Discard all changes since the last save: right-click Undo.");
 		undo.ContextMenu = new ContextMenu
 		{
 			ItemsSource = new object[]
@@ -709,7 +736,7 @@ public sealed partial class RoutesView
 		Button showAll = SmallTool("Show All", (object? _, RoutedEventArgs _) => SetAllShown(layer, shown: true));
 		ToolTip.SetTip(showAll, "Show every mark (on the HUD, Nav Map and maps). Hide them all: right-click the route in the Route List.");
 		Button record = SmallTool("Record", (object? _, RoutedEventArgs _) => OpenRecorder());
-		ToolTip.SetTip(record, "Record a route: fly or drive it and Co-Driver keeps a point every N metres or seconds, plus wherever you press the mark key.");
+		ToolTip.SetTip(record, "Record a route: fly or drive it and Uplink keeps a point every N metres or seconds, plus wherever you press the mark key.");
 		WrapPanel tools = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 		foreach (Button b in new[] { save, saveAs, undo, clear, showAll, record })
 		{
@@ -1314,7 +1341,7 @@ public sealed partial class RoutesView
 	{
 		if (Host is not { } host) return;
 		string text = Location(layer, p);
-		Window w = new Window { Title = "Co-Driver · " + NameOnly(p), Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window w = new Window { Title = "Uplink · " + NameOnly(p), Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		Button copy = new Button { Content = "Copy position" };
 		copy.Click += (object? _, RoutedEventArgs _) =>
 		{

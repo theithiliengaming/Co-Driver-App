@@ -24,7 +24,7 @@ public sealed class RallyCardsWindow : Window
 
 	public RallyCardsWindow()
 	{
-		Title = "Co-Driver Rally Cards";
+		Title = "Uplink Rally Cards";
 		SystemDecorations = SystemDecorations.None;
 		Topmost = true;
 		ShowActivated = false;

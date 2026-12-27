@@ -246,7 +246,7 @@ public sealed class InAppSheet : Border
 	{
 		if (!_cards.TryGetValue(id, out var c)) return;
 		c.Slot.Opacity = live ? 1 : 0.35;
-		string text = (live ? "" : "Waiting - it shows when Co-Driver has something for it (e.g. the game is found). ") + note;
+		string text = (live ? "" : "Waiting - it shows when Uplink has something for it (e.g. the game is found). ") + note;
 		c.Note.Text = text.Trim();
 		c.Note.IsVisible = c.Note.Text.Length > 0;
 	}
@@ -298,7 +298,7 @@ public sealed class PopOutWindow : Window
 	public void Status(bool live, string note)
 	{
 		_box.Opacity = live ? 1 : 0.35;
-		_note.Text = ((live ? "" : "Waiting - it shows when Co-Driver has something for it. ") + note).Trim();
+		_note.Text = ((live ? "" : "Waiting - it shows when Uplink has something for it. ") + note).Trim();
 		_note.IsVisible = _note.Text.Length > 0;
 	}
 }

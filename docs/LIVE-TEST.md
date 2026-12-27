@@ -1,5 +1,7 @@
 # Live test: DigitalOcean server, Wix page, Google Sheet, Discord, OBS
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 About an hour.
 
 ## 1. Create the droplet (DigitalOcean)
@@ -17,7 +19,7 @@ No firewall setup is needed: the installer turns on the server's own firewall (p
 
 ## 2. Get the kit
 
-On GitHub: **theithiliengaming/Co-Driver-App ▸ Actions ▸ app-windows ▸ the newest green run ▸ Artifacts ▸ Uplink-kit**
+On GitHub: **theithiliengaming/Interstellar-Uplink ▸ Actions ▸ app-windows ▸ the newest green run ▸ Artifacts ▸ Uplink-kit**
 (download it to your PC and unzip once: inside is `Uplink-kit.zip`). It holds the server, the installer, the
 self-test, the tracks, the website code and the Windows app.
 

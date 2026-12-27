@@ -57,6 +57,7 @@ public sealed class TelemetryModuleView : Border
 	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(190, 207, 233, 245));
 
 	private readonly TelemetryPanelInfo _info;
+	private readonly bool _plugin;
 	private readonly StackPanel _body = new StackPanel { Spacing = 6 };
 	private readonly TextBlock _missing = new TextBlock { FontSize = 11, Foreground = Dim, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 	private readonly List<Action<TelemetryData>> _updates = new();
@@ -66,11 +67,12 @@ public sealed class TelemetryModuleView : Border
 	public TelemetryModuleView(TelemetryPanelInfo info, bool onGame)
 	{
 		_info = info;
-		if (info.Id == Plugins.DashPanel)
+		if (PluginRuntime.Panel(info.Id) is { } plugin)
 		{
-			// The dash draws itself, rim and all, and reads the game on its own clock.
-			Width = DashHost.Width;
-			Child = new global::Uplink.Dashes.Views.DashView(DashHost.Session);
+			// A plugin's panel (the Dash, ...) draws itself, rim and all, and reads the game on its own clock.
+			_plugin = true;
+			Width = plugin.Width;
+			Child = PluginRuntime.Make(plugin.View, info.Id);
 			return;
 		}
 		Width = PanelWidth;
@@ -101,7 +103,7 @@ public sealed class TelemetryModuleView : Border
 
 	public void Update(TelemetryData d)
 	{
-		if (_info.Id == Plugins.DashPanel) return;
+		if (_plugin) return;
 		bool has = d.Has(_info.Part);
 		_missing.IsVisible = !has;
 		_missing.Text = !d.Live ? "No telemetry - " + (d.Status == TelemetryStatus.Off ? "switch it on in the Telemetry tab ▸ Connection" : TelemetryText.Status(d.Status)) : "No data now · shows " + _info.Missing.ToLowerInvariant();

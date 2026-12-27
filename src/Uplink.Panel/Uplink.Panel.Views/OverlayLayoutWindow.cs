@@ -86,7 +86,7 @@ public sealed class OverlayLayoutWindow : Window
 	public OverlayLayoutWindow(ShellViewModel shell, (double W, double H) screen)
 	{
 		_shell = shell;
-		Title = "Co-Driver · Configure Screen Overlay";
+		Title = "Uplink · Configure Screen Overlay";
 		// Fits small screens too (the preview scales; the side column stays readable).
 		Width = Math.Min(1220.0, Math.Max(900.0, screen.W * 0.92));
 		Height = Math.Min(780.0, Math.Max(560.0, screen.H * 0.9));
@@ -154,7 +154,7 @@ public sealed class OverlayLayoutWindow : Window
 		leftGrid.Children.Add(_frame);
 		TextBlock help = new TextBlock
 		{
-			Text = "Drag a panel to move it · drag its corner ◢ to size it · drop a panel against another panel or a group to join them: side by side they share one height, stacked they share one width · drag a group by its ⠿ tab, size it by its corner · drag a panel out of a group to take it out · Ctrl+click picks several: Ctrl+G groups them, Ctrl+Shift+G ungroups · right-click for more · the red box is the debug text Co-Driver reads, so panels are kept off it.",
+			Text = "Drag a panel to move it · drag its corner ◢ to size it · drop a panel against another panel or a group to join them: side by side they share one height, stacked they share one width · drag a group by its ⠿ tab, size it by its corner · drag a panel out of a group to take it out · Ctrl+click picks several: Ctrl+G groups them, Ctrl+Shift+G ungroups · right-click for more · the red box is the debug text Uplink reads, so panels are kept off it.",
 			FontSize = 12.0, Foreground = Muted, TextWrapping = TextWrapping.Wrap
 		};
 		Grid.SetRow(help, 2);
@@ -362,7 +362,7 @@ public sealed class OverlayLayoutWindow : Window
 				Child = new TextBlock { Text = "DEBUG TEXT · keep clear", FontSize = 9.5, Foreground = Fixed(0xFFFFB3BAu), Margin = new Thickness(4.0, 2.0), TextTrimming = TextTrimming.CharacterEllipsis },
 				IsHitTestVisible = false
 			};
-			ToolTip.SetTip(zone, "Co-Driver reads your position from the game's debug text here. Panels can't go on it.");
+			ToolTip.SetTip(zone, "Uplink reads your position from the game's debug text here. Panels can't go on it.");
 			Canvas.SetLeft(zone, z.X * _k);
 			Canvas.SetTop(zone, z.Y * _k);
 			_canvas.Children.Add(zone);
@@ -761,7 +761,7 @@ public sealed class OverlayLayoutWindow : Window
 		if (best is not { } hit)
 		{
 			Snap(it);
-			if (KeepOffDebugText(new List<Item> { it }) is var (dx, dy) && (dx != 0 || dy != 0)) { it.X += dx; it.Y += dy; return $"{it.Panel.Name} can't sit on the game's debug text (Co-Driver reads it), so it was moved just off it."; }
+			if (KeepOffDebugText(new List<Item> { it }) is var (dx, dy) && (dx != 0 || dy != 0)) { it.X += dx; it.Y += dy; return $"{it.Panel.Name} can't sit on the game's debug text (Uplink reads it), so it was moved just off it."; }
 			return "";
 		}
 		if (hit.Solo is { } solo)

@@ -520,7 +520,7 @@ public sealed partial class EventDeskView
 		heads.Add("VERIFY");
 		for (int i = 0; i < heads.Count; i++)
 			Place(g, new TextBlock { Text = heads[i].ToUpperInvariant(), FontSize = 12.0, FontWeight = FontWeight.Bold, Foreground = White, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis }, i);
-		ToolTip.SetTip(g, "Timed by: Co-Driver (the driver links), or voice calls (disconnected: no app). Penalties: each press adds or takes off one of that penalty type. Checkpoints: auto logged for connected drivers; for disconnected drivers click each box as they call it in voice.");
+		ToolTip.SetTip(g, "Timed by: Uplink (the driver links), or voice calls (disconnected: no app). Penalties: each press adds or takes off one of that penalty type. Checkpoints: auto logged for connected drivers; for disconnected drivers click each box as they call it in voice.");
 		return g;
 	}
 
@@ -566,7 +566,7 @@ public sealed partial class EventDeskView
 
 			StackPanel who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, VerticalAlignment = VerticalAlignment.Center };
 			Ellipse dot = new Ellipse { Width = 8.0, Height = 8.0, Fill = x.Disconnected ? Accent : x.Online ? Good : x.Linked ? Warn : Dim, VerticalAlignment = VerticalAlignment.Center };
-			ToolTip.SetTip(dot, x.Disconnected ? "disconnected: no Co-Driver - timed from their voice calls" : x.Online ? "linked, online" : x.Linked ? "linked, Co-Driver not connected" : "not linked yet");
+			ToolTip.SetTip(dot, x.Disconnected ? "disconnected: no Uplink - timed from their voice calls" : x.Online ? "linked, online" : x.Linked ? "linked, Uplink not connected" : "not linked yet");
 			who.Children.Add(dot);
 			TextBlock nameText = new TextBlock { Text = x.Name, FontSize = 15.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160.0 };
 			if (x.DeckName != null) ToolTip.SetTip(nameText, "Rally Cards deck: " + x.DeckName);
@@ -758,7 +758,7 @@ public sealed partial class EventDeskView
 				new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center }
 			}
 		};
-		ToolTip.SetTip(line, (x.LightSource == "feed" ? "Feed check (race control looks at their VDO.Ninja feed). " : "DisplayInfo check (Co-Driver looks at the game window only). ") + " Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Co-Driver not connected, not checking, or the game window can't be seen.\n"
+		ToolTip.SetTip(line, (x.LightSource == "feed" ? "Feed check (race control looks at their VDO.Ninja feed). " : "DisplayInfo check (Uplink looks at the game window only). ") + " Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Uplink not connected, not checking, or the game window can't be seen.\n"
 			+ $"So far: yellow {Elapsed(x.YellowMs)}, grey {Elapsed(x.GreyMs)}. Every yellow and grey is in the Log with its length; marshals decide what it means.");
 		return line;
 	}
@@ -770,7 +770,7 @@ public sealed partial class EventDeskView
 	private void EditTeam(DeskEvent e, DeskEntrant x)
 	{
 		if (e.TeamRules is not { } rules) return;
-		Window dialog = new Window { Title = "Co-Driver · Edit team " + x.Name, Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Uplink · Edit team " + x.Name, Width = 460.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(new TextBlock { Text = "Edit Team · " + x.Name.ToUpperInvariant(), FontWeight = FontWeight.Bold, Foreground = Teal });
 		Dictionary<string, ComboBox> roles = new Dictionary<string, ComboBox>();
@@ -827,16 +827,16 @@ public sealed partial class EventDeskView
 	/// <summary>TIMED BY: Co-Driver or voice calls. Before the start, a click switches the driver (owner, lead or marshal).</summary>
 	private Control TimedByCell(DeskEvent e, DeskEntrant x)
 	{
-		string text = x.Disconnected ? "Voice calls" : "Co-Driver";
+		string text = x.Disconnected ? "Voice calls" : "Uplink";
 		IBrush ink = x.Disconnected ? Accent : Teal;
 		if (e.Phase is not (EventPhases.Setup or EventPhases.ReadyCheck)) return Cell(text, ink, size: 12.5);
 		Button b = PillButton(text + " ⇄", ink, filled: false);
 		ToolTip.SetTip(b, x.Disconnected
 			? $"{x.Name} races disconnected: no app; you click their checkpoint boxes when they call them. Click to make them connected (they link with the event key)."
-			: $"{x.Name} races with Co-Driver. Click to make them disconnected: no app needed; you click their checkpoint boxes from their voice calls.");
+			: $"{x.Name} races with Uplink. Click to make them disconnected: no app needed; you click their checkpoint boxes from their voice calls.");
 		b.Click += async (object? _, RoutedEventArgs _) =>
 		{
-			if (!x.Disconnected && x.Linked && !await AreYouSure($"{x.Name} is linked with Co-Driver. Make them disconnected? Their Co-Driver is unlinked, and you click their checkpoint boxes from their voice calls.")) return;
+			if (!x.Disconnected && x.Linked && !await AreYouSure($"{x.Name} is linked with Uplink. Make them disconnected? Their Uplink is unlinked, and you click their checkpoint boxes from their voice calls.")) return;
 			await Ask(new EventRequest { Action = EventRequest.Connection, EventId = e.Id, Name = x.Name, On = !x.Disconnected });
 		};
 		return b;
@@ -856,7 +856,7 @@ public sealed partial class EventDeskView
 			// Runs ended by race control: a Finish button on the driver's line.
 			Button fin = new Button { Content = "FINISH", FontSize = 12.0, FontWeight = FontWeight.Bold, Padding = new Thickness(12.0, 2.0), VerticalAlignment = VerticalAlignment.Center };
 			fin.Classes.Add("accent");
-			ToolTip.SetTip(fin, $"End {x.Name}'s run now: their time stops at this moment (checkpoints are still logged by their Co-Driver).");
+			ToolTip.SetTip(fin, $"End {x.Name}'s run now: their time stops at this moment (checkpoints are still logged by their Uplink).");
 			fin.Click += async (object? _, RoutedEventArgs _) => await Confirm($"End {x.Name}'s run now?", new EventRequest { Action = EventRequest.Mark, EventId = e.Id, Name = x.Name, Index = Math.Max(0, e.Stations.Count - 1) });
 			return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { Cell($"AUTO · {x.Gates}/{Math.Max(0, x.GateCount - 1)} CP", Dim, size: 10.0), fin } };
 		}
@@ -865,7 +865,7 @@ public sealed partial class EventDeskView
 			string text = x.Linked ? "AUTO LOGGED - CONNECTED" : "AUTO LOGGED - NOT LINKED YET";
 			if (!raced || !x.Linked) return Cell(text, Dim, size: 10.0);
 			Button review = new Button { Content = new TextBlock { Text = text + "  ✎", FontSize = 9.5, Foreground = Dim }, Background = Brushes.Transparent, BorderThickness = new Thickness(0.0), Padding = new Thickness(0.0), VerticalAlignment = VerticalAlignment.Center };
-			ToolTip.SetTip(review, "Logged by their Co-Driver. Click to adjust a time after video review.");
+			ToolTip.SetTip(review, "Logged by their Uplink. Click to adjust a time after video review.");
 			review.Click += async (object? _, RoutedEventArgs _) => await AdjustTimes(e, x);
 			return review;
 		}
@@ -941,7 +941,7 @@ public sealed partial class EventDeskView
 			TextBox time = new TextBox { Text = logged is { } ms ? Elapsed(ms) : "", Width = 110.0, Watermark = "m:ss.f", FontFamily = Mono };
 			TextBlock was = Note(logged is { } m2
 				? "logged " + Elapsed(m2) + (adj >= 0 && adj < x.AdjustedBy.Count ? $" · adjusted by {x.AdjustedBy[adj]}" : "")
-				: byHand ? "not logged - you can add it" : "not logged by their Co-Driver");
+				: byHand ? "not logged - you can add it" : "not logged by their Uplink");
 			Button save = new Button { Content = "Save", IsEnabled = logged != null || byHand };
 			save.Click += async (object? _, RoutedEventArgs _) =>
 			{

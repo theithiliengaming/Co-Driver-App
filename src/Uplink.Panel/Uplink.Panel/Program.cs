@@ -50,7 +50,7 @@ public static class CrashLog
 	{
 		try
 		{
-			string text = $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} · {kind} · Co-Driver {AppUpdate.Current.Label}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}";
+			string text = $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss} · {kind} · Uplink {AppUpdate.Current.Label}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}";
 			if (System.IO.File.Exists(FilePath) && new System.IO.FileInfo(FilePath).Length > 512 * 1024) System.IO.File.Delete(FilePath);
 			System.IO.File.AppendAllText(FilePath, text);
 		}

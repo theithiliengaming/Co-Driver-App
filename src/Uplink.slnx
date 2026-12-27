@@ -4,6 +4,7 @@
   <Project Path="Uplink.Dashes/Uplink.Dashes.csproj" />
   <Project Path="Uplink.Dashes.App/Uplink.Dashes.App.csproj" />
   <Project Path="Uplink.Dashes.Views/Uplink.Dashes.Views.csproj" />
+  <Project Path="Uplink.Launcher/Uplink.Launcher.csproj" />
   <Project Path="Uplink.Link/Uplink.Link.csproj" />
   <Project Path="Uplink.MapEditor.Views/Uplink.MapEditor.Views.csproj" />
   <Project Path="Uplink.MapEditor/Uplink.MapEditor.csproj" />
@@ -13,6 +14,7 @@
   <Project Path="Uplink.Panel/Uplink.Panel.csproj" />
   <Project Path="Uplink.Protocol/Uplink.Protocol.csproj" />
   <Project Path="Uplink.Recording/Uplink.Recording.csproj" />
+  <Project Path="Uplink.Plugins/Uplink.Plugins.csproj" />
   <Project Path="Uplink.Telemetry/Uplink.Telemetry.csproj" />
   <Project Path="Uplink.Time/Uplink.Time.csproj" />
   <Project Path="Uplink.ViewHost/Uplink.ViewHost.csproj" />

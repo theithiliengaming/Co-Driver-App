@@ -24,7 +24,7 @@ public sealed class HeadingTapeWindow : Window
 
 	public HeadingTapeWindow()
 	{
-		Title = "Co-Driver Heading";
+		Title = "Uplink Heading";
 		SystemDecorations = SystemDecorations.None;
 		Topmost = true;
 		ShowActivated = false;

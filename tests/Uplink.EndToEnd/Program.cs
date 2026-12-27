@@ -16,6 +16,8 @@ using Uplink.Contracts;
 using Uplink.Link;
 using Uplink.Protocol;
 
+// v2.0: these test drivers run a development build of Uplink (new events need v2.0 or newer; dev builds meet it).
+Uplink.Link.RacerLink.DefaultAppVersion = "dev";
 var http = new HttpClient { BaseAddress = new Uri(args[0]) };
 var adminKey = args[1];
 var host = args[2];
@@ -570,6 +572,10 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 		$"the desk shows the key {deskEvent.Key}, the setup phase, two unlinked drivers and the course's track");
 	await Eventually(() => lead.Membership?.Maps.FirstOrDefault(m => m.Name == "Flats Sprint " + suffix), "the course's track offered to racers");
 
+	// v2.0: a new event needs Uplink v2.0; an older app (v1.x sends no version, or says 1.5.6) can't enter.
+	var deskOldApp = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key, Name = $"guest_{suffix}", AppVersion = "1.5.6" });
+	Check(!deskOldApp.Ok && deskOldApp.Error?.Contains("needs Interstellar Uplink v2.0.0 or newer - you have v1.5.6") == true,
+		$"v2.0: an Uplink older than the event's minimum can't enter, and is told to update ({deskOldApp.Error})");
 	var deskWrongName = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key, Name = "Somebody Else" });
 	Check(!deskWrongName.Ok, $"a name not on the list does not link ({deskWrongName.Error})");
 	var deskLinked = await guest.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key.ToLowerInvariant(), Name = $"guest_{suffix}" });
@@ -578,7 +584,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	var deskTaken = await lead.EventAsync(new EventRequest { Action = EventRequest.Link, Key = deskEvent.Key, Name = $"Guest_{suffix}" });
 	Check(!deskTaken.Ok, $"a name already linked cannot be taken by someone else ({deskTaken.Error})");
 
-	var deskJoinResponse = await http.PostAsJsonAsync("api/event/join", new EventJoinRequest { Key = deskEvent.Key, Name = "wren vale" });
+	var deskJoinResponse = await http.PostAsJsonAsync("api/event/join", new EventJoinRequest { Key = deskEvent.Key, Name = "wren vale", AppVersion = "dev" });
 	var deskJoin = await deskJoinResponse.Content.ReadFromJsonAsync<EventJoinAnswer>(PartyJson.Options);
 	Check(deskJoin is { Ok: true, Pairing: not null }, $"a driver with no account links with the key and their name ({deskJoin?.Error ?? deskJoin?.Detail})");
 	Check(RacerCredential.TryParsePairingString(deskJoin!.Pairing, out var deskWrenCred, out _), "their pairing string parses");

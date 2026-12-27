@@ -112,7 +112,7 @@ public sealed class TelemetryPanel : UserControl
 		ToolTip.SetTip(retry, "Try again now - after the game refused the passphrase, or after you started the game");
 		retry.Click += (object? _, RoutedEventArgs _) => { _hub.Reconnect(); Say("Connecting again…", bad: false); };
 
-		CheckBox heading = Option("Heading Tape and Flight HUD use the vehicle's compass from the game while you're at the controls (smoother; on foot it falls back to Co-Driver's own)", s.HeadingFromGame, (x, v) => x with { HeadingFromGame = v });
+		CheckBox heading = Option("Heading Tape and Flight HUD use the vehicle's compass from the game while you're at the controls (smoother; on foot it falls back to Uplink's own)", s.HeadingFromGame, (x, v) => x with { HeadingFromGame = v });
 		CheckBox instruments = Option("Flight HUD shows the game's altitude above sea level and speed when it sends them", s.InstrumentsFromGame, (x, v) => x with { InstrumentsFromGame = v });
 		CheckBox breaks = Option("A practice run doesn't count if you die, are downed or leave the seat during it (it still runs to the finish)", s.BreakRuns, (x, v) => x with { BreakRuns = v });
 
@@ -123,8 +123,8 @@ public sealed class TelemetryPanel : UserControl
 			Children =
 			{
 				new TextBlock { Text = "Game Telemetry", Classes = { "section" } },
-				Note("Star Citizen 5.0 and later can send its own readings to apps on this PC: game state, your vehicle, heading, speed, altitude, and events like dying or leaving a seat. It doesn't send your position - Co-Driver still reads that from r_DisplayInfo."),
-				Note("Everything it sends stays on this PC. Co-Driver shows it to you here and on your panels, and never sends it to the Interstellar server or anyone else. It never sends anything to the game either."),
+				Note("Star Citizen 5.0 and later can send its own readings to apps on this PC: game state, your vehicle, heading, speed, altitude, and events like dying or leaving a seat. It doesn't send your position - Uplink still reads that from r_DisplayInfo."),
+				Note("Everything it sends stays on this PC. Uplink shows it to you here and on your panels, and never sends it to the Interstellar server or anyone else. It never sends anything to the game either."),
 				on,
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Children = { _dot, _status } },
 				_detail,
@@ -133,12 +133,12 @@ public sealed class TelemetryPanel : UserControl
 				Row("", sample, tab),
 				_said,
 				new TextBlock { Text = "Switch It On in the Game", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
-				Note("1. Options ▸ Comms, FOIP, VR & Head Tracking, scroll to the end. 2. Local Services Access: Local Only. 3. Game Telemetry: Yes (leave Game Telemetry Actions off - Co-Driver doesn't use them). 4. Click Game Telemetry Passphrase to copy it, paste it above, and Save and connect. Or put server.game.telemetry.enabled = 1 and server.game.telemetry.passphrase = your-own-passphrase in StarCitizen\\LIVE\\user.cfg. Regenerate in the game cuts Co-Driver off until you paste the new one."),
+				Note("1. Options ▸ Comms, FOIP, VR & Head Tracking, scroll to the end. 2. Local Services Access: Local Only. 3. Game Telemetry: Yes (leave Game Telemetry Actions off - Uplink doesn't use them). 4. Click Game Telemetry Passphrase to copy it, paste it above, and Save and connect. Or put server.game.telemetry.enabled = 1 and server.game.telemetry.passphrase = your-own-passphrase in StarCitizen\\LIVE\\user.cfg. Regenerate in the game cuts Uplink off until you paste the new one."),
 				new TextBlock { Text = "What It Changes", Classes = { "section" }, Margin = new Thickness(0, 6, 0, 0) },
 				heading,
 				instruments,
 				breaks,
-				Note("The top bar also shows whether you're in menus, loading, in game or paused. Co-Driver is unofficial and independent - not endorsed or supported by Roberts Space Industries or Cloud Imperium Games; it's compatible with the Star Citizen SDK.")
+				Note("The top bar also shows whether you're in menus, loading, in game or paused. Uplink is unofficial and independent - not endorsed or supported by Roberts Space Industries or Cloud Imperium Games; it's compatible with the Star Citizen SDK.")
 			}
 		};
 		return card;
@@ -207,7 +207,7 @@ public sealed class TelemetryPanel : UserControl
 	private Control EventsCard()
 	{
 		Border card = RouteBarLook.Panel();
-		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Events", Classes = { "section" } }, Note("What the game reported since Co-Driver started, newest first (your local time)."), _events } };
+		card.Child = new StackPanel { Spacing = 6.0, Children = { new TextBlock { Text = "Events", Classes = { "section" } }, Note("What the game reported since Uplink started, newest first (your local time)."), _events } };
 		return card;
 	}
 

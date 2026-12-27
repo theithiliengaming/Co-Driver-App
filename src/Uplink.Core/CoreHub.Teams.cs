@@ -208,6 +208,8 @@ public sealed partial class CoreHub
 		var ev = DeskEventWithKey(key);
 		if (ev == null) return "no event has that key (the coordinator may have made a new one)";
 		if (ev.TeamRules is not { } rules) return $"{ev.Name} is not a team event";
+		if (ev.MinUplink is { } minUplink && !Uplink.Protocol.UplinkVersions.Meets(r.AppVersion, minUplink))
+			return Uplink.Protocol.UplinkVersions.TooOld(ev.Name, minUplink, r.AppVersion);
 		var team = _teams.Find(r.TeamId);
 		if (team == null || team.CaptainUuid != uuid) return "only the team's captain can enter it";
 		if (ev.FirstStartUtc != null) return $"{ev.Name} has already started";

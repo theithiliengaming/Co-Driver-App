@@ -69,7 +69,7 @@ public sealed class FeedCheckView : UserControl
 		page.Children.Add(_title);
 		page.Children.Add(new TextBlock
 		{
-			Text = "For drivers racing without Co-Driver (or any driver, on request): race control checks their VDO.Ninja feed for r_DisplayInfo. 1) Open feed (keep the window visible). "
+			Text = "For drivers racing without Uplink (or any driver, on request): race control checks their VDO.Ninja feed for r_DisplayInfo. 1) Open feed (keep the window visible). "
 				+ "2) Set box… round the top-right corner where r_DisplayInfo draws. 3) In voice, ask the driver for r_DisplayInfo off: press Off. Then on for 5 s: press On. "
 				+ "4) Switch Check on. If On isn't clearly different from Off, the feed is too poor to check (grey) - the driver raises their share quality or crops less. "
 				+ "Calibrate… walks you through step 3. Boxes and calibrations are kept for the event, and a still of the feed is saved each time a light turns yellow (Stills). "

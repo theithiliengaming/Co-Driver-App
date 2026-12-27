@@ -81,7 +81,7 @@ public sealed class TracksView : UserControl
 			show.Click += (object? _, RoutedEventArgs _) => { HiddenTracks.ShowAll(); Build(); };
 			showHidden = show;
 		}
-		_body.Children.Add(Section("Shipped with Co-Driver", "The tracks that come with the app, kept up to date by updates. Hide any you don't use; routes built on one keep working.", _vm.Shipped.Where(r => !HiddenTracks.IsHidden(r.Entry.Map.Id)), "None shown.", showHidden));
+		_body.Children.Add(Section("Shipped with Uplink", "The tracks that come with the app, kept up to date by updates. Hide any you don't use; routes built on one keep working.", _vm.Shipped.Where(r => !HiddenTracks.IsHidden(r.Entry.Map.Id)), "None shown.", showHidden));
 		if (_vm.InLobbies.Count > 0 || _vm.InALobby)
 			_body.Children.Add(Section("Shared in Your Lobbies", "Tracks shared into a lobby you're in. Whoever shared one, or the lobby's host, may take it out.", _vm.InLobbies, "None shared yet."));
 

@@ -26,6 +26,12 @@ public static class Win32ClickThrough
 		{
 			return;
 		}
+		if (!System.OperatingSystem.IsWindows())
+		{
+			// Uplink for Linux (v2.0): an empty X11 input shape lets the mouse through to the game.
+			Uplink.Capture.X11.ClickThrough(num, clickThrough);
+			return;
+		}
 		nint windowLongPtrW = GetWindowLongPtrW(num, -20);
 		if (windowLongPtrW != 0 || Marshal.GetLastWin32Error() == 0)
 		{

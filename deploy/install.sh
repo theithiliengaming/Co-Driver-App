@@ -67,21 +67,31 @@ for i in $(seq 1 30); do curl -sf http://127.0.0.1:5080/api/health >/dev/null &&
 
 FP="$(curl -s http://127.0.0.1:5080/api/core | sed -n 's/.*"fingerprint":"\([0-9a-fA-F]*\)".*/\1/p')"
 
-# The racers' app is Co-Driver (kits before the rename carry it as app/Uplink).
+# The racers' app is Interstellar Uplink from v2.0 (app/Interstellar-Uplink); older kits carry it as app/Co-Driver
+# or app/Uplink.
 APPSRC=""
 [ -d "$KIT/app/Uplink" ] && APPSRC="$KIT/app/Uplink"
 [ -d "$KIT/app/Co-Driver" ] && APPSRC="$KIT/app/Co-Driver"
+[ -d "$KIT/app/Interstellar-Uplink" ] && APPSRC="$KIT/app/Interstellar-Uplink"
 if [ -n "$APPSRC" ] && [ -n "$FP" ]; then
-  echo "== Windows app download (Co-Driver), set up for this server"
+  echo "== Windows app download (Interstellar Uplink), set up for this server"
   command -v zip >/dev/null || apt-get install -y -q zip
   TMPAPP="$(mktemp -d)"
-  cp -r "$APPSRC" "$TMPAPP/Co-Driver"
-  printf '[{"host":"%s","port":8883,"fingerprint":"%s","label":"Interstellar"}]\n' "$HOST" "$FP" > "$TMPAPP/Co-Driver/Uplink.Cores.json"
+  cp -r "$APPSRC" "$TMPAPP/app"
+  printf '[{"host":"%s","port":8883,"fingerprint":"%s","label":"Interstellar"}]\n' "$HOST" "$FP" > "$TMPAPP/app/Uplink.Cores.json"
   mkdir -p /opt/uplink-core/wwwroot/download
-  rm -f /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
-  (cd "$TMPAPP" && zip -qr /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip Co-Driver)
-  # What Co-Driver's Settings ▸ UPDATES checks: the version on offer, and the zip's SHA-256 so the app can check its download.
-  ZIP=/opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip
+  DL=/opt/uplink-core/wwwroot/download
+  rm -f "$DL/Interstellar-Uplink-win-x64.zip" "$DL/Co-Driver-win-x64.zip" "$DL/Uplink-win-x64.zip"
+  # v2.0: the files go at the top of the zip. Racers' v1.x updaters read a zip that way (or with a Co-Driver folder),
+  # find Co-Driver.exe - now the small launcher - copy everything in and restart it, which starts Uplink.exe.
+  if [ -f "$TMPAPP/app/Uplink.exe" ]; then
+    (cd "$TMPAPP/app" && zip -qr "$DL/Interstellar-Uplink-win-x64.zip" .)
+  else
+    # An older kit (Co-Driver.exe only): the zip as v1.x made it.
+    mv "$TMPAPP/app" "$TMPAPP/Co-Driver" && (cd "$TMPAPP" && zip -qr "$DL/Interstellar-Uplink-win-x64.zip" Co-Driver)
+  fi
+  # What the app's Settings ▸ Updates checks: the version on offer, and the zip's SHA-256 so the app can check its download.
+  ZIP="$DL/Interstellar-Uplink-win-x64.zip"
   SHA="$(sha256sum "$ZIP" | cut -d' ' -f1)"
   SIZE="$(stat -c %s "$ZIP")"
   if [ -f "$APPSRC/version.json" ]; then
@@ -89,11 +99,35 @@ if [ -n "$APPSRC" ] && [ -n "$FP" ]; then
     BUILD="$(sed -n 's/.*"build": *\([0-9]*\).*/\1/p' "$APPSRC/version.json" | head -1)"
     COMMIT="$(sed -n 's/.*"commit": *"\([^"]*\)".*/\1/p' "$APPSRC/version.json" | head -1)"
   fi
-  printf '{"version":"%s","build":%s,"commit":"%s","url":"/download/Co-Driver-win-x64.zip","sha256":"%s","size":%s}\n' \
-    "${VER:-dev}" "${BUILD:-0}" "${COMMIT:-}" "$SHA" "$SIZE" > /opt/uplink-core/wwwroot/download/version.json
-  echo "   Co-Driver ${VER:-dev} (build ${BUILD:-0}) offered to racers' Settings ▸ UPDATES"
-  # Old links to the Uplink download keep working.
-  ln -f /opt/uplink-core/wwwroot/download/Co-Driver-win-x64.zip /opt/uplink-core/wwwroot/download/Uplink-win-x64.zip
+  # v2.0: Uplink for Linux, from the same kit, set up for this same server (Windows and Linux racers race together).
+  LINUXJSON=""
+  if [ -d "$KIT/app-linux/Interstellar-Uplink" ]; then
+    echo "== Linux app downloads (tar.gz and AppImage), set up for this server"
+    TMPLX="$(mktemp -d)"
+    cp -r "$KIT/app-linux/Interstellar-Uplink" "$TMPLX/Interstellar-Uplink"
+    cp "$TMPAPP/app/Uplink.Cores.json" "$TMPLX/Interstellar-Uplink/Uplink.Cores.json" 2>/dev/null || cp "$TMPAPP/Co-Driver/Uplink.Cores.json" "$TMPLX/Interstellar-Uplink/Uplink.Cores.json"
+    chmod +x "$TMPLX/Interstellar-Uplink/Uplink"
+    rm -f "$DL/Interstellar-Uplink-linux-x64.tar.gz" "$DL/Interstellar-Uplink-linux-x64.AppImage"
+    tar -C "$TMPLX" -czf "$DL/Interstellar-Uplink-linux-x64.tar.gz" Interstellar-Uplink
+    LSHA="$(sha256sum "$DL/Interstellar-Uplink-linux-x64.tar.gz" | cut -d' ' -f1)"; LSIZE="$(stat -c %s "$DL/Interstellar-Uplink-linux-x64.tar.gz")"
+    LINUXJSON=",\"linuxUrl\":\"/download/Interstellar-Uplink-linux-x64.tar.gz\",\"linuxSha256\":\"$LSHA\",\"linuxSize\":$LSIZE"
+    if [ -x "$KIT/deploy/linux/appimagetool" ] || chmod +x "$KIT/deploy/linux/appimagetool" 2>/dev/null; then
+      if bash "$KIT/deploy/linux/make-appimage.sh" "$TMPLX/Interstellar-Uplink" "$DL/Interstellar-Uplink-linux-x64.AppImage"; then
+        ASHA="$(sha256sum "$DL/Interstellar-Uplink-linux-x64.AppImage" | cut -d' ' -f1)"; ASIZE="$(stat -c %s "$DL/Interstellar-Uplink-linux-x64.AppImage")"
+        LINUXJSON="$LINUXJSON,\"appImageUrl\":\"/download/Interstellar-Uplink-linux-x64.AppImage\",\"appImageSha256\":\"$ASHA\",\"appImageSize\":$ASIZE"
+      else
+        echo "   (the AppImage couldn't be built; the tar.gz is offered)"
+      fi
+    fi
+    rm -rf "$TMPLX"
+    echo "   Linux downloads ready"
+  fi
+  printf '{"version":"%s","build":%s,"commit":"%s","url":"/download/Interstellar-Uplink-win-x64.zip","sha256":"%s","size":%s%s}\n' \
+    "${VER:-dev}" "${BUILD:-0}" "${COMMIT:-}" "$SHA" "$SIZE" "$LINUXJSON" > /opt/uplink-core/wwwroot/download/version.json
+  echo "   Interstellar Uplink ${VER:-dev} (build ${BUILD:-0}) offered to racers' Settings ▸ Updates"
+  # Old links to the Co-Driver and Uplink downloads keep working.
+  ln -f "$ZIP" "$DL/Co-Driver-win-x64.zip"
+  ln -f "$ZIP" "$DL/Uplink-win-x64.zip"
   chown -R uplink:uplink /opt/uplink-core/wwwroot
   rm -rf "$TMPAPP"
 fi
@@ -105,14 +139,14 @@ echo " Address (app, website, overlays):  https://$HOST"
 echo " MQTT port:                         8883"
 echo " Certificate fingerprint:           $FP"
 echo
-echo " Racers' page (Co-Driver download + how to connect):  https://$HOST/"
+echo " Racers' page (Interstellar Uplink download + how to connect):  https://$HOST/"
 echo " Overlay launcher:  https://$HOST/overlay/"
 echo " Health check:      https://$HOST/api/health   (HTTPS can take a minute the first time)"
 echo
 FIRSTKEY=/opt/uplink-core/data/first-coordinator-key.txt
 for i in $(seq 1 10); do [ -f "$FIRSTKEY" ] && break; sleep 1; done
 if [ -f "$FIRSTKEY" ]; then
-  echo " Your event coordinator key (Co-Driver ▸ Events ▸ Event coordinator ▸ Unlock - works once):"
+  echo " Your event coordinator key (Uplink ▸ Race Control ▸ Event coordinator ▸ Unlock - works once):"
   echo "    $(cat "$FIRSTKEY")"
   echo "    (to see it again later:  sudo cat $FIRSTKEY )"
   echo

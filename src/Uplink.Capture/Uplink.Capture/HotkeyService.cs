@@ -238,6 +238,8 @@ public sealed class HotkeyService : IDisposable
 			int code = -virtualKey;
 			return JoystickButtons(code / 100 - 1) is uint buttons && (buttons & (1u << (code % 100 - 1))) != 0;
 		}
+		// Uplink for Linux (v2.0): the keyboard from X11, named by the same Windows key codes.
+		if (!OperatingSystem.IsWindows()) return X11.KeyDown(virtualKey);
 		return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
 	}
 

@@ -13,7 +13,7 @@ public static class ThemeToggle
 	public static CheckBox Make(bool compact, TextBlock? note = null)
 	{
 		CheckBox toggle = new CheckBox { Content = compact ? "☀ Light" : "Light Mode", IsChecked = UiTheme.Light, VerticalAlignment = VerticalAlignment.Center };
-		ToolTip.SetTip(toggle, "Light or dark look. Co-Driver restarts to switch (don't use it during a race). The Game HUD and overlay stay dark.");
+		ToolTip.SetTip(toggle, "Light or dark look. Uplink restarts to switch (don't use it during a race). The Game HUD and overlay stay dark.");
 		TextBlock say = note ?? new TextBlock();
 		toggle.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
 		{
@@ -25,7 +25,7 @@ public static class ThemeToggle
 				toggle.IsChecked = UiTheme.Light;
 				return;
 			}
-			say.Text = (light ? "Light" : "Dark") + " - restarting Co-Driver…";
+			say.Text = (light ? "Light" : "Dark") + " - restarting Uplink…";
 			SettingsView.RestartUplink(say);
 		};
 		return toggle;

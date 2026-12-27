@@ -1640,7 +1640,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	private void ApplyTerrainHotkey()
 	{
 		_terrainKeyApplied = GroundMapSettings.Current.MarkKey;
-		RegisterAction("terrain-mark", GroundMapSettings.Current.MarkKey, () => Hud.Acted = TerrainMarkHandler?.Invoke() ?? MarkTerrainPoint("", TerrainMarkKinds.Point));
+		RegisterAction("terrain-mark", GroundMapSettings.Current.MarkKey, () => Hud.Acted = !Plugins.Makes(Plugins.Surveyor) ? "Mark My Location is Surveyor's - switch Surveyor on under Plugins"
+			: TerrainMarkHandler?.Invoke() ?? MarkTerrainPoint("", TerrainMarkKinds.Point));
 	}
 
 	/// <summary>Marks where you are on the ground (Mark My Location), returning what happened.</summary>
@@ -1860,6 +1861,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public void MarkHere()
 	{
+		// Marking route points is Co-Driver's (v2.0); recording a route is too.
+		if (!Plugins.Makes(Plugins.CoDriver)) { Hud.Acted = "Marking route points is Co-Driver's - switch Co-Driver on under Plugins"; return; }
 		if (Recorder.State == RecorderState.Recording || Recorder.State == RecorderState.Paused)
 		{
 			// While a route is being recorded, the mark key forces a point into the recording.
@@ -3084,7 +3087,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_appLog = log;
 		string[] array = new string[5]
 		{
-			"Co-Driver " + BuildInfo.Describe + ", started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + (_locked ? ", locked build" : "") + (CaptureToolsVisible ? ", capture tools on" : ""),
+			"Uplink " + BuildInfo.Describe + ", started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + (_locked ? ", locked build" : "") + (CaptureToolsVisible ? ", capture tools on" : ""),
 			"cores: " + ((_fixedCores.Count > 0) ? ("fixed, " + CoreList.Describe(_fixedCores) + " from " + DefaultCore.Source) : ("from settings, " + _settings.CoreHost + ":" + _settings.CorePort.ToString(CultureInfo.InvariantCulture))) + ((_fixedCores.Count == 0 && DefaultCore.IsConfigured) ? (" (default " + CoreList.Describe(DefaultCore.List) + ")") : ""),
 			"settings: " + _store.FilePath,
 			"runs: " + PanelSettingsStore.ResolveRunsRoot(_settings),

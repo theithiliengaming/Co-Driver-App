@@ -50,7 +50,7 @@ public sealed class RaceControlWindow : Window
 
 	public RaceControlWindow(IEventDeskSource source, string? select = null)
 	{
-		Title = "Co-Driver · Race Control";
+		Title = "Uplink · Race Control";
 		Width = 1560.0;
 		Height = 960.0;
 		MinWidth = 1100.0;
@@ -291,7 +291,7 @@ public sealed class RaceControlView : UserControl
 			else Say("No key saved on this PC yet - unlock with your coordinator key.", bad: true);
 		};
 		p.Children.Add(copyKey);
-		p.Children.Add(Note("Your name and coordinator key sign you in on any PC (moderators and the owner add their passphrase). This Co-Driver remembers your key and name, never the passphrase. Use one PC at a time."));
+		p.Children.Add(Note("Your name and coordinator key sign you in on any PC (moderators and the owner add their passphrase). This Uplink remembers your key and name, never the passphrase. Use one PC at a time."));
 		p.Children.Add(_passBox);
 		_ownerButton.Classes.Add("accent");
 		_ownerButton.Click += (object? _, RoutedEventArgs _) => { if (Host is { } w) OwnerDashboardWindow.Open(w, _source); };
@@ -462,7 +462,7 @@ public sealed class RaceControlView : UserControl
 		_kit.Children.Add(Note("Add each as a Browser source in OBS (width × height as shown). The driver cam scene follows whoever started last, showing their VDO.Ninja feed with the lower third; add &driver=Name to fix it on one driver. It always uses the stream key, so treat that link as private."));
 
 		_kit.Children.Add(Head("VDO.NINJA · DRIVERS' GAME FEEDS"));
-		_kit.Children.Add(Note("Each driver gets their own \"Send my game feed\" link in Co-Driver ▸ Events. They open it, pick the Star Citizen window, and leave it open. You can also send them their link from here."));
+		_kit.Children.Add(Note("Each driver gets their own \"Send my game feed\" link in Uplink ▸ Events. They open it, pick the Star Citizen window, and leave it open. You can also send them their link from here."));
 		StringBuilder all = new StringBuilder();
 		foreach (DeskEntrant d in e.Entrants.Where(x => x.StreamId != null))
 		{
@@ -681,7 +681,7 @@ public sealed class RaceControlView : UserControl
 
 	private async Task<bool> AreYouSure(string question)
 	{
-		Window dialog = new Window { Title = "Co-Driver", Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+		Window dialog = new Window { Title = "Interstellar Uplink", Width = 440.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		bool answer = false;
 		Button yes = new Button { Content = "Yes" };
 		yes.Classes.Add("accent");

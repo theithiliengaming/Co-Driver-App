@@ -27,7 +27,7 @@ public sealed class TelemetryOverlayWindow : Window
 
 	public TelemetryOverlayWindow(TelemetryPanelInfo info)
 	{
-		Title = "Co-Driver · Telemetry · " + info.Name;
+		Title = "Uplink · Telemetry · " + info.Name;
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };

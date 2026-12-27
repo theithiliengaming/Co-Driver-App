@@ -1,5 +1,7 @@
 # Terrain files: getting Co-Driver's ground into Rhino, CAD and your own pipelines
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 Co-Driver keeps everything it learns about the ground **on your PC**. This page says what the files are and how to use
 them in other tools. Nothing here is uploaded anywhere.
 

@@ -70,7 +70,7 @@ public sealed class HomePage : UserControl
 		}
 		SizeChanged += (object? _, SizeChangedEventArgs e) => Lay(e.NewSize.Width - 40.0);
 		Lay(1200.0);
-		Content = AppShell.Page("Home", "Start " + AppLook.Current.Name + ", see what it's doing, and jump to what you need.", body);
+		Content = AppShell.Page("Home", "Start Uplink, see what it's doing, and jump to what you need.", body);
 
 		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250.0), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
