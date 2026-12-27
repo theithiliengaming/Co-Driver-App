@@ -6,7 +6,10 @@
 //     #mapEmbed    Embed a site: live track map
 //     #liveNote    Text: "Live now: <event>" or the next event
 //   App
-//     #downloadButton  Button: "Download Interstellar Uplink for Windows" (the code sets its link)
+//     #downloadButton  Button: "Download for Windows" (the code sets its link)
+//     #downloadLinuxButton  Button: "Download for Linux (AppImage)" (v2.0; the code sets its link)
+//     #downloadLinuxTarButton  Button: "Linux (tar.gz folder)" (v2.0; the code sets its link)
+//     #downloadNote  Text (optional): what each download is for (the code fills it)
 //     #racersPageButton Button: "How to connect" (opens the Core's racers' page)
 //   Events and registration
 //     #eventsRepeater with #evName, #evWhen, #evType, #evTrack, #evVehicle, #evEntrants (Texts),
@@ -68,7 +71,13 @@ async function showSeason() {
 }
 
 $w.onReady(async () => {
+	// v2.0: one app for Windows and Linux, both set up for the same server. The Linux buttons are new: if they
+	// aren't on the page yet, the Windows button still works.
 	$w('#downloadButton').link = `${CORE}/download/Interstellar-Uplink-win-x64.zip`;
+	const optional = (id, set) => { try { const el = $w(id); if (el && el.id) set(el); } catch (e) { /* not on the page yet */ } };
+	optional('#downloadLinuxButton', (b) => { b.link = `${CORE}/download/Interstellar-Uplink-linux-x64.AppImage`; });
+	optional('#downloadLinuxTarButton', (b) => { b.link = `${CORE}/download/Interstellar-Uplink-linux-x64.tar.gz`; });
+	optional('#downloadNote', (t) => { t.text = 'Windows 10/11, or Linux (X11 desktops; Star Citizen through Wine, Lutris or Proton). Both are set up for the Interstellar server, so Windows and Linux racers race together. Linux AppImage: make it runnable, then open it.'; });
 	$w('#racersPageButton').link = `${CORE}/`;
 	$w('#racersPageButton').target = '_blank';
 	showLive();
