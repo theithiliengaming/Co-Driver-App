@@ -202,11 +202,13 @@ public sealed partial class CoreHub
 			.OfType<GateGeometry>().ToList();
 	}
 
+	private static double Apart(Vec3 a, Vec3 b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+
 	private static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
 	// ================================================================ what racers see
 
-	private CommunityRunState? RunStateOf(string uuid, CommunitySession on)
+	private CommunityRunState RunStateOf(string uuid, CommunitySession on)
 	{
 		if (on.Done != null) return on.Done;
 		var state = new CommunityRunState { TrackId = on.TrackId, TrackName = on.TrackName, BestMs = _community.BestOf(on.TrackId, uuid)?.TimeMs };
@@ -232,7 +234,7 @@ public sealed partial class CoreHub
 		if (_maps.Find(s.TrackId) is not { } held || held.Lobby != null) return null;
 		var gates = CheckpointsOf(held, s);
 		double km = 0;
-		for (int i = 1; i < gates.Count; i++) km += Vec.Distance(gates[i - 1].CentreKm, gates[i].CentreKm);
+		for (int i = 1; i < gates.Count; i++) km += Apart(gates[i - 1].CentreKm, gates[i].CentreKm);
 		return new CommunityTrackInfo
 		{
 			Settings = s,

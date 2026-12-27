@@ -107,7 +107,11 @@ public sealed class CommunityStore
 		lock (_gate)
 		{
 			List<string> list;
-			if (track is { } t) { if (!_data.Followers.TryGetValue(t, out list!)) _data.Followers[t] = list = []; }
+			if (track is { } t)
+			{
+				if (_data.Followers.TryGetValue(t, out var had)) list = had;
+				else _data.Followers[t] = list = [];
+			}
 			else list = _data.AlertsAll;
 			list.Remove(uuid);
 			if (on) list.Add(uuid);

@@ -126,7 +126,7 @@ public sealed class RaceControlTracksView : UserControl
 			if (staff)
 			{
 				// v2.1: put the track on the Community Leaderboard, with its instructions and pre-start steps.
-				var community = Ui.Little(new Button { Content = (_desk.Desk?.Community.FirstOrDefault(c => c.Settings.TrackId == t.Summary.Id) is { } c ? (c.Settings.Published ? "★ Community…" : "Community (Hidden)…") : "Community…") });
+				var community = Ui.Little(new Button { Content = (_desk.Desk?.Community.FirstOrDefault(x => x.Settings.TrackId == t.Summary.Id) is { } c ? (c.Settings.Published ? "★ Community…" : "Community (Hidden)…") : "Community…") });
 				ToolTip.SetTip(community, "Publish this track on the Interstellar Community Leaderboard for anyone to race solo, with its instructions, pre-start steps and finish.");
 				MapSummaryOf(t, out var summary);
 				community.Click += (object? _, RoutedEventArgs _) => CommunityTrackEditor.Open(TopLevel.GetTopLevel(this) as Window, _desk, _tracks, summary);
