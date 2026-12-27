@@ -168,7 +168,7 @@ public static class NavMapProjection
 		return (east * Math.Cos(h) - north * Math.Sin(h), east * Math.Sin(h) + north * Math.Cos(h));
 	}
 
-	private static (Vec3 East, Vec3 North) Axes(Vec3 up)
+	internal static (Vec3 East, Vec3 North) Axes(Vec3 up)
 	{
 		// East is along the body's spin; at a pole any direction will do.
 		var east = new Vec3(-up.Y, up.X, 0.0);

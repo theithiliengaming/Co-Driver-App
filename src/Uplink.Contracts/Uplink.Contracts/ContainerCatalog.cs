@@ -28,6 +28,93 @@ public sealed class ContainerCatalog
 		return Parse(reader, out report);
 	}
 
+	/// <summary>
+	/// This list with <paramref name="added"/> laid over it. A row for a body already here (same classification, or same
+	/// system and internal name) updates it: what the added row fills in wins, what it leaves blank or 0 is kept.
+	/// Any other row is added.
+	/// </summary>
+	public ContainerCatalog With(ContainerCatalog added)
+	{
+		List<ContainerEntry> list = new List<ContainerEntry>(_entries);
+		foreach (ContainerEntry a in added._entries)
+		{
+			int at = string.IsNullOrEmpty(a.Classification) ? -1 : list.FindIndex(e => string.Equals(e.Classification, a.Classification, StringComparison.OrdinalIgnoreCase));
+			if (at < 0)
+			{
+				at = list.FindIndex(e => string.Equals(e.System, a.System, StringComparison.OrdinalIgnoreCase) && string.Equals(e.InternalName, a.InternalName, StringComparison.OrdinalIgnoreCase)
+					&& string.Equals(e.Name, a.Name, StringComparison.OrdinalIgnoreCase));
+			}
+			if (at < 0)
+			{
+				list.Add(a);
+				continue;
+			}
+			ContainerEntry old = list[at];
+			bool placed = a.CentreX != 0.0 || a.CentreY != 0.0 || a.CentreZ != 0.0;
+			// Spin speed and offset only mean something together.
+			bool turned = a.RotationSpeedHours != 0.0 || a.RotationAdjustmentDegrees != 0.0;
+			list[at] = new ContainerEntry
+			{
+				System = old.System,
+				Type = a.Type.Length > 0 ? a.Type : old.Type,
+				Name = a.Name,
+				InternalName = a.InternalName,
+				CentreX = placed ? a.CentreX : old.CentreX,
+				CentreY = placed ? a.CentreY : old.CentreY,
+				CentreZ = placed ? a.CentreZ : old.CentreZ,
+				BodyRadius = a.BodyRadius > 0.0 ? a.BodyRadius : old.BodyRadius,
+				OrbitalMarkerRadius = a.OrbitalMarkerRadius > 0.0 ? a.OrbitalMarkerRadius : old.OrbitalMarkerRadius,
+				RotationSpeedHours = turned ? a.RotationSpeedHours : old.RotationSpeedHours,
+				RotationAdjustmentDegrees = turned ? a.RotationAdjustmentDegrees : old.RotationAdjustmentDegrees,
+				Id = a.Id ?? old.Id,
+				Classification = string.IsNullOrEmpty(old.Classification) ? a.Classification : old.Classification,
+				RootId = a.RootId ?? old.RootId
+			};
+		}
+		return new ContainerCatalog(list);
+	}
+
+	/// <summary>
+	/// The list that ships with the app with each of the player's files laid over it, in order. A file that is missing or
+	/// can't be read is left out and named in <paramref name="notes"/>; the rest still count.
+	/// </summary>
+	public static ContainerCatalog LoadAll(string shippedPath, IEnumerable<string> files, out List<string> notes)
+	{
+		notes = new List<string>();
+		ContainerCatalog all = Empty;
+		foreach (string path in new[] { shippedPath }.Concat(files))
+		{
+			string name = Path.GetFileName(path);
+			try
+			{
+				if (!File.Exists(path))
+				{
+					notes.Add(name + ": not found");
+					continue;
+				}
+				ContainerCatalog one = LoadObjectContainers(path, out CatalogImportReport report);
+				notes.Add(name + ": " + (report.Error ?? one.Entries.Count + " places"));
+				all = ReferenceEquals(all, Empty) ? one : all.With(one);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				notes.Add(name + ": could not be read (" + ex.Message + ")");
+			}
+		}
+		return all;
+	}
+
+	/// <summary>The player's own list files, as the one settings value holds them ("|" can't be in a Windows path).</summary>
+	public static List<string> SplitPaths(string? setting)
+	{
+		return (setting ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+	}
+
+	public static string JoinPaths(IEnumerable<string> paths)
+	{
+		return string.Join("|", SplitPaths(string.Join("|", paths)));
+	}
+
 	public static ContainerCatalog Parse(TextReader reader, out CatalogImportReport report)
 	{
 		List<ContainerEntry> list = new List<ContainerEntry>();

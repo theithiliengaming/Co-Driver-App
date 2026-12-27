@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Uplink.Capture;
 using Uplink.Contracts;
@@ -112,11 +113,7 @@ public sealed class PanelSettingsStore
 
 	public static string ResolveContainerList(PanelSettings settings)
 	{
-		if (!string.IsNullOrWhiteSpace(settings.ObjectContainersCsvPath))
-		{
-			return settings.ObjectContainersCsvPath;
-		}
-		return ContainerCatalog.DefaultPath;
+		return string.Join(Environment.NewLine, new[] { ContainerCatalog.DefaultPath }.Concat(ContainerCatalog.SplitPaths(settings.ObjectContainersCsvPath)));
 	}
 
 	public static string ResolveRunsRoot(PanelSettings settings)
