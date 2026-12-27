@@ -9,6 +9,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 
 ## v2.1
 
+- **Smaller toolbars.** The tool ribbons on the Route Map, 3D (Terrain) and Flight Course show small icons only, so they take much less room. Hover over a tool to see its name and what it does. Every map tool added in v2.1 works the same way.
 - **Race Control ▸ Tracks: the Track Library.** It lists every official track on the server, who sent it, and whether your PC has it yet.
   - Event staff can send one of their routes there, and it becomes an official track for everyone. Sending the same route again replaces its track.
   - Whoever sent a track, or a moderator, can take it out again.

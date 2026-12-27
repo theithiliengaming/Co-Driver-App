@@ -55,7 +55,7 @@ public sealed class RouteMapView : UserControl
 		ToolTip.SetTip(fit, "Zoom to show the shown layers");
 		fit.Click += (object? _, RoutedEventArgs _) => _map.Fit();
 		Button me = new Button { Content = "Me" };
-		ToolTip.SetTip(me, "Centre on where you are (when you're on this moon or planet)");
+		ToolTip.SetTip(me, "Center on where you are (when you're on this moon or planet)");
 		me.Click += (object? _, RoutedEventArgs _) => _map.CentreOnMe();
 		ToolTip.SetTip(_addTool, "Then click the map where the point goes; it waits there for you to confirm it");
 		_addTool.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
