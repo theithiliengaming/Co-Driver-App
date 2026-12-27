@@ -708,24 +708,26 @@ public sealed partial class RoutesView : UserControl
 		}
 	}
 
-	/// <summary>The route as a track file (.pfmap) for Race Control, on the same body and frame as the track it sits on.</summary>
+	/// <summary>v2.1: sends the route to Race Control's Track Library (staff only); sending it again replaces the track.</summary>
+	private async Task SendTrackAsync(RouteLayer layer)
+	{
+		if (!_vm.IsStaff()) { Say("only event staff (with a staff key) can send routes to Race Control - save it as a track file and give it to them instead"); return; }
+		Say("sending '" + layer.Name + "' to Race Control…");
+		string? problem = await _vm.SendToRaceControl(layer);
+		Say(problem == null ? "'" + layer.Name + "' is in Race Control ▸ Tracks, and every racer's Uplink is getting it." : "'" + layer.Name + "' wasn't sent: " + problem);
+	}
+
+	/// <summary>The route as a track file (.pfmap), on the same body and frame as the track it sits on.</summary>
 	private async Task ExportTrackAsync(RouteLayer layer)
 	{
-		if (Uplink.Navigation.TrackRoutes.CantBeATrack(layer) is { } why) { Say("it can't be a track yet: " + why); return; }
-		IReadOnlyList<Uplink.Contracts.MapDefinition> tracks = _vm.Tracks();
-		Uplink.Contracts.MapDefinition? on = tracks.FirstOrDefault(t => t.Id == layer.ForMapId) ?? tracks.FirstOrDefault(t => t.Frame.Container == layer.Container);
-		if (on == null) { Say("there's no track on " + layer.Container + " to take its frame from - build the route on a track first (Tracks ▸ Build a route on it)"); return; }
-		Uplink.Contracts.MapDefinition track = Uplink.Navigation.TrackRoutes.ToTrack(layer, on.Location, on.Kind == Uplink.Contracts.MapKind.Body, on.Frame.ContainerId);
-		if (!Uplink.Contracts.MapEditing.TryPack(track, new Dictionary<string, byte[]>(), null, out byte[] package, out string? problem))
-		{
-			Say("it couldn't be made into a track: " + problem);
-			return;
-		}
+		byte[]? package = RouteTrackPackage.Make(layer, _vm.Tracks(), out Uplink.Contracts.MapDefinition? made, out string? problem);
+		if (package == null || made == null) { Say(problem ?? "it couldn't be made into a track"); return; }
+		Uplink.Contracts.MapDefinition track = made;
 		try
 		{
 			IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
 			{
-				Title = "Send a route to Race Control as a track",
+				Title = "Save a route as a track file",
 				SuggestedFileName = Uplink.Contracts.MapEditing.FileNameFor(track),
 				DefaultExtension = ".pfmap"
 			});
@@ -735,7 +737,7 @@ public sealed partial class RoutesView : UserControl
 				stream.SetLength(0L);
 				await stream.WriteAsync(package);
 			}
-			Say("'" + layer.Name + "' saved as a track file (" + file.Name + "). Send it to Race Control (Discord or Settings ▸ Support) - they can make it a track on the Core.");
+			Say("'" + layer.Name + "' saved as a track file (" + file.Name + "). Event staff can send the route to Race Control from its menu, or import the file under Tracks.");
 		}
 		catch (Exception ex)
 		{

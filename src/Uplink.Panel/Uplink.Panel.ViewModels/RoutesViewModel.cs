@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using System.Linq;
 using System;
 using System.Collections.Generic;
@@ -131,6 +132,12 @@ public sealed class RoutesViewModel
 
 	/// <summary>The tracks (maps) installed here, for choosing which one a route is for.</summary>
 	public Func<IReadOnlyList<MapDefinition>> Tracks { get; init; } = () => Array.Empty<MapDefinition>();
+
+	/// <summary>v2.1: true when this account has a staff key (only staff send routes to Race Control).</summary>
+	public Func<bool> IsStaff { get; init; } = () => false;
+
+	/// <summary>v2.1: sends a route to Race Control's Track Library as an official track; null when done, else the problem.</summary>
+	public Func<RouteLayer, Task<string?>> SendToRaceControl { get; init; } = _ => Task.FromResult<string?>("not connected to the server");
 
 	/// <summary>Planet and moon frames, for placing lat/long and global places.</summary>
 	public Func<IReadOnlyDictionary<string, ContainerFrame>> Frames { get; init; } = () => new Dictionary<string, ContainerFrame>();

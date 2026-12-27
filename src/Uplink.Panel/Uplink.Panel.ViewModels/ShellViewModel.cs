@@ -1571,6 +1571,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_library.Changed += () =>
 		{
 			Dispatcher.UIThread.Post(OnMapsChanged);
+			TrackLibraryChanged?.Invoke();
 		};
 		Core.CoreMapsChanged += (IReadOnlyList<MapSummary> maps) =>
 		{
@@ -1579,6 +1580,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Core.MembershipChanged += (PartitionAssignment assignment) =>
 		{
 			_mapSync.LobbiesListed(LobbyMaps(assignment));
+			// v2.1: the official tracks come in every snapshot (the server never sends the old core/maps list), so this PC
+			// downloads new and changed ones - including tracks staff send to Race Control's Track Library.
+			_mapSync.CoreListed(assignment.Maps);
+			TrackLibraryChanged?.Invoke();
 			MapsPage.Refresh();
 		};
 		_lobbySurface.UseMaps(_library.MapsFor(Core.RaceGroup));
@@ -1824,6 +1829,51 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>The tracks this Co-Driver has (for making an event's course from a route).</summary>
 	public IReadOnlyList<MapDefinition> TracksForEvents => _library.MapsFor(Core.RaceGroup);
 
+	// ================================================================ v2.1: Race Control's Track Library
+
+	/// <summary>The official tracks or this PC's copies changed.</summary>
+	public event Action? TrackLibraryChanged;
+
+	/// <summary>True when this account has a staff key: only staff send routes to Race Control.</summary>
+	public bool IsStaff => Core.IsConnected && Core.EventDesk is { IsCoordinator: true };
+
+	/// <summary>The server's official tracks, and whether each is on this PC yet.</summary>
+	public IReadOnlyList<RaceControlTrack> OfficialTracks =>
+		(Core.CurrentMembership?.Maps ?? Array.Empty<MapSummary>()).Select(m => new RaceControlTrack(m, _library.Find(m.Id) != null, m.SharedBy == Core.Uuid)).ToList();
+
+	/// <summary>Sends a route to Race Control's Track Library as an official track (staff only). Null when done, else the problem.</summary>
+	public async Task<string?> SendRouteToRaceControlAsync(RouteLayer route)
+	{
+		if (!Core.IsConnected) return "not connected to the server";
+		if (!IsStaff) return "only event staff (with a staff key) can send routes to Race Control";
+		byte[]? package = RouteTrackPackage.Make(route, _library.MapsFor(Core.RaceGroup), out _, out string? problem);
+		if (package == null) return problem;
+		return RouteTrackPackage.Problem(await Core.ShareMapAsync(package, MapUpload.RaceControlLibrary));
+	}
+
+	/// <summary>Takes a track out of Race Control's Track Library (whoever sent it, or a moderator).</summary>
+	public async Task<string?> RemoveRaceControlTrackAsync(Guid trackId)
+	{
+		if (!IsStaff) return "only event staff can take tracks out";
+		return RouteTrackPackage.Problem(await Core.UnshareMapAsync(trackId, MapUpload.RaceControlLibrary));
+	}
+
+	/// <summary>The server reads its tracks folder again and tells everyone; this PC also downloads anything it's missing.</summary>
+	public async Task<string> RefreshRaceControlTracksAsync()
+	{
+		if (!Core.IsConnected) return "not connected to the server";
+		string said;
+		if (IsStaff)
+		{
+			EventReply reply = await Core.EventAsync(new EventRequest { Action = EventRequest.TracksReload });
+			said = reply.Ok ? reply.Detail ?? "refreshed" : reply.Error ?? "the server didn't refresh";
+		}
+		else said = "refreshed";
+		await _mapSync.CoreListed(Core.CurrentMembership?.Maps ?? Array.Empty<MapSummary>());
+		TrackLibraryChanged?.Invoke();
+		return said;
+	}
+
 	/// <summary>
 	/// The game's container for a moon or planet as a spreadsheet names it (v1.5.4): its container name ("OOC_Stanton_2b_Daymar"),
 	/// its plain name ("Daymar") or its internal name ("Stanton2b"), any case. Null when the catalogue doesn't know it.
@@ -1855,6 +1905,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			ResetProgress = Nav.ResetRouteProgress,
 			SavedPlaces = () => Points.All,
 			Tracks = () => _library.MapsFor(Core.RaceGroup),
+			IsStaff = () => IsStaff,
+			SendToRaceControl = SendRouteToRaceControlAsync,
 			Frames = () => _frames
 		};
 	}

@@ -77,6 +77,8 @@ public sealed class RaceControlPage : UserControl
 		tabs.Add("feed", "Feed Check", () => new FeedCheckView(_desk, () => _control!.SelectedEvent));
 		// v1.5: Industry events are a kind of event under Events (+ New Event, or Industry Events); this tab is the library of past events.
 		tabs.Add("past", "Past Events", () => new PastEventsPanel(_desk));
+		// v2.1: the Track Library - official tracks on the server; staff send routes here and they become tracks for everyone.
+		if (_desk is ITrackLibrarySource library) tabs.Add("tracks", "Tracks", () => new RaceControlTracksView(library, _desk));
 		tabs.Add("server", "Server & You", () => _control!.ServerPanel);
 		// v1.5.2: who is staff - upgrade a racer's account, staff keys, moderators (the owner manages it; others see who's who).
 		tabs.Add("staff", "Staff", () => new StaffManagerView(_desk));

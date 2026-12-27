@@ -73,7 +73,8 @@ public sealed class MapLibrary
 			{
 				var package = MapPackage.FromFolder(map);
 				MapPackage.TryUnpack(package, out var content, out _);
-				next[map.Id] = new HeldMap(map, package, content?.Revision ?? "", "core", _options.Label, null);
+				var (by, byName) = SharedBy(map.Directory);
+				next[map.Id] = new HeldMap(map, package, content?.Revision ?? "", by ?? "core", byName ?? _options.Label, null);
 			}
 			catch (Exception ex)
 			{
@@ -83,6 +84,19 @@ public sealed class MapLibrary
 		lock (_gate) _core = next;
 		_log.LogInformation("{Count} core maps loaded from {Root}", next.Count, CoreRoot);
 		CoreMapsChanged?.Invoke();
+	}
+
+	/// <summary>Who sent a track (the .shared-by file next to its map.json), or nulls for one put there by hand.</summary>
+	private static (string? Uuid, string? Name) SharedBy(string directory)
+	{
+		try
+		{
+			string file = Path.Combine(directory, ".shared-by");
+			if (!File.Exists(file)) return (null, null);
+			string[] lines = File.ReadAllLines(file);
+			return (lines.ElementAtOrDefault(0), lines.ElementAtOrDefault(1));
+		}
+		catch (IOException) { return (null, null); }
 	}
 
 	public IReadOnlyList<HeldMap> CoreMaps { get { lock (_gate) return _core.Values.OrderBy(m => m.Map.Name).ToList(); } }
@@ -126,15 +140,17 @@ public sealed class MapLibrary
 	{
 		MapUploadAnswer Fail(string why) => new() { RequestId = upload.RequestId, UploadId = upload.UploadId, Error = why };
 		var lobby = upload.Lobby;
-		if (string.IsNullOrEmpty(lobby) || !Topics.IsValidScopeId(lobby)) return (Fail("maps are shared into a lobby; core maps are added on the server"), false);
-		if (!mayShareInto(lobby)) return (Fail("you are not in that lobby"), false);
+		bool library = lobby == MapUpload.RaceControlLibrary;
+		if (!library && (string.IsNullOrEmpty(lobby) || !Topics.IsValidScopeId(lobby))) return (Fail("maps are shared into a lobby, or sent to Race Control's Track Library"), false);
+		if (!mayShareInto(lobby)) return (Fail(library ? "only event staff (with a staff key) can send routes to Race Control" : "you are not in that lobby"), false);
+		string dir = library ? CoreRoot : LobbyDir(lobby);
 
 		if (upload.Remove is { } removeId)
 		{
-			if (!mayRemove(lobby, removeId)) return (Fail("only whoever shared a map, or the lobby's host, may take it out"), false);
+			if (!mayRemove(lobby, removeId)) return (Fail(library ? "only whoever sent a track, or a moderator, may take it out" : "only whoever shared a map, or the lobby's host, may take it out"), false);
 			lock (_gate)
 			{
-				if (!MapPackage.TryRemove(removeId, LobbyDir(lobby), out var problem)) return (Fail(problem ?? "could not remove it"), false);
+				if (!MapPackage.TryRemove(removeId, dir, out var problem)) return (Fail(problem ?? "could not remove it"), false);
 				_lobbies.Remove(lobby);
 			}
 			return (new MapUploadAnswer { RequestId = upload.RequestId, UploadId = upload.UploadId, Done = true, MapId = removeId }, true);
@@ -165,14 +181,14 @@ public sealed class MapLibrary
 			var package = held.Bytes.ToArray();
 			if (!MapPackage.TryUnpack(package, out var content, out var problem) || content == null)
 				return (Fail(problem ?? "not a map package"), false);
-			var existing = LoadLobbyLocked(lobby).GetValueOrDefault(content.Map.Id);
+			var existing = library ? _core.GetValueOrDefault(content.Map.Id) : LoadLobbyLocked(lobby).GetValueOrDefault(content.Map.Id);
 			if (existing != null && existing.SharedBy != uploader && !mayRemove(lobby, content.Map.Id))
-				return (Fail("someone else shared that map; share it as a copy"), false);
-			if (!MapPackage.TryInstall(content, LobbyDir(lobby), out var installed, out problem) || installed == null)
+				return (Fail(library ? "someone else sent that track; a moderator can replace it" : "someone else shared that map; share it as a copy"), false);
+			if (!MapPackage.TryInstall(content, dir, out var installed, out problem) || installed == null)
 				return (Fail(problem ?? "could not install it"), false);
 			File.WriteAllText(Path.Combine(installed.Directory, ".shared-by"), uploader + "\n" + uploaderName);
 			_lobbies.Remove(lobby);
-			_log.LogInformation("{Who} shared map {Name} into lobby {Lobby}", uploaderName, installed.Name, lobby);
+			_log.LogInformation(library ? "{Who} sent track {Name} to {Lobby}" : "{Who} shared map {Name} into lobby {Lobby}", uploaderName, installed.Name, lobby);
 			return (new MapUploadAnswer { RequestId = upload.RequestId, UploadId = upload.UploadId, Received = package.LongLength, Done = true, MapId = installed.Id, Revision = content.Revision }, true);
 		}
 	}

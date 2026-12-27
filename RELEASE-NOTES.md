@@ -7,6 +7,15 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1
+
+- **Race Control ▸ Tracks: the Track Library.** It lists every official track on the server, who sent it, and whether your PC has it yet.
+  - Event staff can send one of their routes there, and it becomes an official track for everyone. Sending the same route again replaces its track.
+  - Whoever sent a track, or a moderator, can take it out again.
+- **Only event staff can send routes to Race Control.** In My Routes, a route's **Send to Race Control as a Track** now sends it straight to the Track Library, and it needs a staff key. Everyone can still use **Save as a Track File…**.
+- **Refresh in the Track Library** makes the server read its tracks again, including tracks put on the server by hand, and downloads what changed. When the server's tracks change, every open library and every racer's Tracks list updates by itself.
+- **Fixed:** official tracks on the server now download to every racer's Uplink by themselves.
+
 ## v2.0.1
 
 - **The Nav Map, Rally Cards and the speedometer are Co-Driver's.** They show under Co-Driver in Panels / HUD, come off the game when Co-Driver is switched off, and follow an event's Co-Driver rule. The route bar, trip meter and heading tape stay Uplink's own.
