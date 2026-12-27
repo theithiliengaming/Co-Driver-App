@@ -751,7 +751,7 @@ jobs:
 
       - name: Smoke test - Uplink starts on an X11 desktop, finds a window called Star Citizen, and loads the signed plugins
         run: |
-          sudo apt-get install -y -q xvfb openbox xterm imagemagick xdotool >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q xvfb openbox xterm imagemagick xdotool >/dev/null
           export DISPLAY=:99
           Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
           sleep 2; openbox >/dev/null 2>&1 & sleep 1
