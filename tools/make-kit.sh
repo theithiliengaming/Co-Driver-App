@@ -14,5 +14,9 @@ if [ -n "${APP_DIR:-}" ]; then   # the Windows app, without debug symbols or the
   mkdir -p "$OUT/app" && cp -r "$APP_DIR" "$OUT/app/Interstellar-Uplink"
   find "$OUT/app" \( -name '*.pdb' -o -name '*.log' \) -delete
 fi
+if [ -n "${APP_LINUX_DIR:-}" ]; then   # v2.0: Uplink for Linux, the same way
+  mkdir -p "$OUT/app-linux" && cp -r "$APP_LINUX_DIR" "$OUT/app-linux/Interstellar-Uplink"
+  find "$OUT/app-linux" \( -name '*.pdb' -o -name '*.log' \) -delete
+fi
 (cd "$ROOT/out" && zip -qr Uplink-kit.zip Uplink-kit)
 echo "built $ROOT/out/Uplink-kit.zip ($(du -h "$ROOT/out/Uplink-kit.zip" | cut -f1))"
