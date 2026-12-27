@@ -119,7 +119,9 @@ public sealed partial class RoutesView
 		// A window too narrow for all three columns scrolls sideways instead of cutting the editor off. The grid gets the
 		// window's width (at least what the columns need), so the star columns share real room instead of growing to their content.
 		ScrollViewer scroller = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
-		void Fit(double width) => grid.Width = Math.Max(width, columns[0].Width.Value + 14.0 + 480.0 + 14.0 + 240.0 + 28.0);
+		// The grid's own margin (16 each side) comes on top of its width, so it gets the window's width less those 32 -
+		// otherwise the Route Map Previewer on the right was always cut off by 32 pixels (owner, 27 Dec).
+		void Fit(double width) => grid.Width = Math.Max(width - grid.Margin.Left - grid.Margin.Right, columns[0].Width.Value + 14.0 + 480.0 + 14.0 + 240.0 + 28.0);
 		scroller.SizeChanged += (object? _, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
 		_refit = () => Fit(scroller.Bounds.Width);
 		return scroller;

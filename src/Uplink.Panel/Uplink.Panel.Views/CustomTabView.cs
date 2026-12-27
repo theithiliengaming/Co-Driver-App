@@ -146,7 +146,7 @@ public sealed class CustomTabView : UserControl
 			list.Children.Add(Item(info.Name, info.What, () => CustomTabs.Add(_tabId, CustomTabs.Telemetry, id)));
 		}
 		// HUD panels by plugin (Interstellar Uplink, Co-Driver, Co-Pilot, and any other plugin's panels).
-		foreach (var group in HudCatalog().GroupBy(p => Plugins.OfPanel(p.Id)))
+		foreach (var group in HudCatalog().GroupBy(p => Plugins.OfPanel(p.Id)).OrderBy(g => Plugins.GroupRank(g.Key)))
 		{
 			bool on = Plugins.On(group.Key) || group.Key == Plugins.Uplink;
 			Head("HUD Panels · " + Plugins.Title(group.Key), on

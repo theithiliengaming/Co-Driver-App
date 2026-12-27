@@ -38,7 +38,7 @@ public static class PanelCards
 			all.Children.Clear();
 			cards.Clear();
 			var panels = AppLook.Current.PanelOrder(OverlayPanels.All(shell, PanelList.ScreenOf(all)), p => p.Id).ToList();
-			var groups = Plugins.Ready.Select(x => x.Id).Append(Plugins.Uplink)
+			var groups = Plugins.Ready.Select(x => x.Id).Prepend(Plugins.Uplink).OrderBy(Plugins.GroupRank)
 				.Where(Plugins.On)
 				.Select(g => (Plugin: g, Panels: panels.Where(p => Plugins.PluginsOfPanel(p.Id).Contains(g)).ToList()))
 				.Where(g => g.Panels.Count > 0).ToList();

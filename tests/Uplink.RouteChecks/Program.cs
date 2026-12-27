@@ -1678,6 +1678,24 @@ Console.WriteLine("== new route from points (v1.5.4)");
 	Check(ReferenceEquals(npPa.Points[1], npA2) && npA2.AttachedTo == npA1.Id && npPa.Points.Count == 3, "the routes picked from aren't changed");
 }
 
+Console.WriteLine("== place icons (v2.0.1)");
+{
+	string? P(string t) => Uplink.Navigation.RouteIcons.ForPlaceType(t);
+	Check(P("Outpost") == "place-outpost" && P("Security Outpost") == "place-security" && P("Derelict Outpost") == "place-derelict" && P("Colonial Outpost") == "place-settlement",
+		"outposts get the outpost icon; security, derelict and colonial outposts get their own");
+	Check(P("Underground Facility") == "place-facility" && P("Onyx Facility") == "place-facility" && P("Forward Operating Base") == "place-fort" && P("Fort Kirk") == "place-fort" && P("Colonial Bunker") == "place-bunker",
+		"facilities, forts and forward operating bases, and bunkers get their icons");
+	Check(P("Wreck") == "place-wreck" && P("Cave") == "place-cave" && P("AsteroidBase") == "place-station" && P("Comm Array") == "place-comm" && P("Landing Zone") == "place-landing"
+		&& P("RestStop") == "place-reststop" && P("Distribution Center") == "place-depot" && P("Racetrack (Community)") == "place-racetrack" && P("Jump Point") == "place-jump",
+		"wrecks, caves, stations, comm arrays, landing zones, rest stops, depots, racetracks and jump points get their icons");
+	Check(P("") == null && P("Waypoint") == null && P("Unknown") == null, "no type, a waypoint or an unknown type gets no place icon (the route's own icon stays)");
+	Check(Uplink.Navigation.RouteIcons.All.Where(i => i.Group == Uplink.Navigation.RouteIcons.Places).All(i => i.Id.StartsWith("place-")) && Uplink.Navigation.RouteIcons.Groups.Contains(Uplink.Navigation.RouteIcons.Places)
+		&& new[] { "place-outpost", "place-facility", "place-fort", "place-security", "place-cave", "place-wreck" }.All(id => Uplink.Navigation.RouteIcons.Find(id).Id == id), "the Places icons are in their own group");
+	var placeRoute = Uplink.Navigation.RouteCsv.Read("Name,X,Y,Z,Type\nKirk's Fort,1,2,3,Fort\nOld Hab,4,5,6,Derelict Outpost\nTurn,7,8,9,\n", out _, out _) ?? new();
+	Check(placeRoute.Count == 3 && placeRoute[0].Icon == "place-fort" && placeRoute[1].Icon == "place-derelict" && placeRoute[2].Icon == null,
+		"a spreadsheet with a Type column gives each place its icon");
+}
+
 Console.WriteLine("== Uplink for Linux: the update scripts (v2.0)");
 if (OperatingSystem.IsLinux())
 {
@@ -1914,16 +1932,18 @@ Console.WriteLine("== event panel rules (where panels may be)");
 {
 	// v2.0: the race panels are Uplink's own, so a plugin-wide rule covers only that plugin's extras.
 	var rules = new Dictionary<string, string> { ["plugin:codriver"] = EventPanels.AppOnly, ["navmap"] = EventPanels.None };
-	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
+	Check(EventPanels.RuleFor(rules, null, EventModes.Full, "speedo") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(rules, null, EventModes.Full, "flighthud") == EventPanels.Any && EventPanels.RuleFor(rules, null, EventModes.Full, "turn") == EventPanels.AppOnly
 		&& EventPanels.RuleFor(rules, null, EventModes.Full, "notes") == EventPanels.AppOnly && EventPanels.RuleFor(rules, null, EventModes.Full, "routebar") == EventPanels.Any,
-		"v2.0: a Co-Driver rule covers its extras (notes, Turn Arrow), not Uplink's race panels; a panel's own rule wins");
+		"v2.0.1: a Co-Driver rule covers its panels (notes, Turn Arrow, speedometer...), not Uplink's route bar; a panel's own rule wins");
 	Check(EventPanels.RuleFor(null, new List<string> { "hud" }, EventModes.Full, "hud") == EventPanels.None && EventPanels.RuleFor(null, null, EventModes.Transponder, "navmap") == EventPanels.None
 		&& EventPanels.RuleFor(null, null, EventModes.Transponder, "tripmeter") == EventPanels.Any, "older hidden lists and transponder defaults still switch panels off");
 	Check(EventPanels.RuleFor(new() { ["telemetry"] = EventPanels.AppOnly }, null, EventModes.Full, "tele-speed") == EventPanels.AppOnly, "one rule covers every telemetry panel");
-	Check(EventPanels.PluginOf("navmap") == "uplink" && EventPanels.PluginOf("heading") == "uplink" && EventPanels.PluginOf("speedo") == "uplink" && EventPanels.PluginOf("rallycards") == "uplink"
+	Check(EventPanels.PluginOf("navmap") == "codriver" && EventPanels.PluginOf("heading") == "uplink" && EventPanels.PluginOf("speedo") == "codriver" && EventPanels.PluginOf("rallycards") == "codriver"
+		&& EventPanels.PluginOf("routebar") == "uplink" && EventPanels.PluginOf("tripmeter") == "uplink"
 		&& EventPanels.PluginOf("flighthud") == "copilot" && EventPanels.PluginOf("tele-dash") == "dashes" && EventPanels.PluginOf("tele-sample-where") == "sample" && EventPanels.PluginOf("tele-speed") == "uplink",
-		"v2.0: the race panels are Uplink's; the Flight HUD is Co-Pilot's, the Dash is Dashes', a plugin file's panels are its own");
+		"v2.0.1: the Nav Map, Rally Cards and speedometer are Co-Driver's; the route bar, trip meter and heading tape stay Uplink's; the Flight HUD is Co-Pilot's, the Dash is Dashes'");
+	Check(EventPanels.Plugins.Select(p => p.Id).SequenceEqual(new[] { "uplink", "codriver", "copilot", "surveyor", "dashes" }), "v2.0.1: plugins are listed Uplink, Co-Driver, Co-Pilot, Surveyor, Dashes");
 	Check(EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None }, null, EventModes.Full, "tele-dash") == EventPanels.None
 		&& EventPanels.RuleFor(new() { ["plugin:dashes"] = EventPanels.None, ["telemetry"] = EventPanels.Any }, null, EventModes.Full, "tele-dash") == EventPanels.Any
 		&& EventPanels.RuleFor(new() { ["plugin:copilot"] = EventPanels.None }, null, EventModes.Full, "heading") == EventPanels.Any,

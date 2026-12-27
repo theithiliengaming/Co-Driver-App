@@ -68,13 +68,15 @@ public sealed class TelemetryDashboard : UserControl
 	private void Build()
 	{
 		TelemetryPanelsSettings s = TelemetryPanelsSettings.Current;
-		string shape = string.Join(",", TelemetryPanelsSettings.All.Select(p => p.Id + (s.InApp(p.Id) ? "a" : "") + (s.Place(p.Id).Shown ? "g" : "")));
+		// The game's own readouts only: plugins' panels (the Dash) live under Panels / HUD with their plugin (owner, 27 Dec).
+		List<TelemetryPanelInfo> own = TelemetryPanelsSettings.All.Where(p => PluginRuntime.Panel(p.Id) == null).ToList();
+		string shape = string.Join(",", own.Select(p => p.Id + (s.InApp(p.Id) ? "a" : "") + (s.Place(p.Id).Shown ? "g" : "")));
 		if (shape == _built) return;
 		_built = shape;
 
 		_panels.Children.Clear();
 		_views.Clear();
-		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All.Where(p => s.InApp(p.Id)))
+		foreach (TelemetryPanelInfo info in own.Where(p => s.InApp(p.Id)))
 		{
 			TelemetryModuleView v = new TelemetryModuleView(info, onGame: false) { Margin = new Thickness(0, 0, 12, 12), VerticalAlignment = VerticalAlignment.Top };
 			_views.Add(v);
@@ -94,7 +96,7 @@ public sealed class TelemetryDashboard : UserControl
 		Grid.SetColumn(panelHead, 2);
 		head.Children.Add(panelHead);
 		_chooser.Children.Add(head);
-		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
+		foreach (TelemetryPanelInfo info in own)
 		{
 			string id = info.Id;
 			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };

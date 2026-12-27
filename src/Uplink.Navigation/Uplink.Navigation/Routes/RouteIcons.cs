@@ -50,7 +50,10 @@ public static class RouteIcons
 
 	public const string Directions = "Directions & notes";
 
-	public static IReadOnlyList<string> Groups { get; } = [Waypoints, Cautions, Terrain, Directions];
+	/// <summary>v2.0.1: places in the 'verse - outposts, facilities, forts, stations - for routes made from place lists.</summary>
+	public const string Places = "Places";
+
+	public static IReadOnlyList<string> Groups { get; } = [Waypoints, Cautions, Terrain, Directions, Places];
 
 	private const string Circle = "M1.5,8 A6.5,6.5 0 1,1 14.5,8 A6.5,6.5 0 1,1 1.5,8 Z";
 
@@ -96,7 +99,62 @@ public static class RouteIcons
 		new("left", "Turn left") { Group = Directions, Shape = "M0.8,8 L7,1.5 L7,5 L15.2,5 L15.2,11 L7,11 L7,14.5 Z" },
 		new("right", "Turn right") { Group = Directions, Shape = "M15.2,8 L9,1.5 L9,5 L0.8,5 L0.8,11 L9,11 L9,14.5 Z" },
 		new("flag", "Note") { Group = Directions, Shape = "M2,0.8 L14.5,4.5 L2,8.2 Z", Symbol = "M2,1 L2,15.2", SymbolOnShape = false },
+		// Places (v2.0.1): what's on and around a moon or planet, so a route made from a place list reads at a glance.
+		new("place-outpost", "Outpost") { Group = Places, Shape = "M1.5,14.5 L1.5,7 L8,1.5 L14.5,7 L14.5,14.5 Z", Symbol = "M6.5,14.5 L6.5,10 L9.5,10 L9.5,14.5", SuggestedColour = "#5FE0A0" },
+		new("place-settlement", "Settlement / colony") { Group = Places, Shape = "M0.8,14.5 L0.8,9 L4.6,5.8 L8.4,9 L8.4,14.5 Z M8.4,14.5 L8.4,7 L11.8,4 L15.2,7 L15.2,14.5 Z", SuggestedColour = "#5FE0A0" },
+		new("place-derelict", "Derelict / abandoned") { Group = Places, Shape = "M1.5,14.5 L1.5,7 L8,1.5 L14.5,7 L14.5,14.5 Z", Symbol = "M9.5,3.5 L7,7.5 L9,9 L6.5,14", SuggestedColour = "#908C80" },
+		new("place-facility", "Facility (underground)") { Group = Places, Shape = "M1,6 L15,6 L15,14.5 L1,14.5 Z", Symbol = "M8,7.8 L8,12.6 M5.8,10.4 L8,12.6 L10.2,10.4", SuggestedColour = "#3DC9D6" },
+		new("place-fort", "Fort / military base") { Group = Places, Shape = "M1,15 L1,3.5 L3.8,3.5 L3.8,6 L6.6,6 L6.6,3.5 L9.4,3.5 L9.4,6 L12.2,6 L12.2,3.5 L15,3.5 L15,15 Z", Symbol = "M6.6,15 L6.6,10.5 Q8,9 9.4,10.5 L9.4,15", SuggestedColour = "#FF7700" },
+		new("place-security", "Security post") { Group = Places, Shape = "M8,1 L14.5,3.6 L14,9 Q12.6,13 8,15 Q3.4,13 2,9 L1.5,3.6 Z", Symbol = "M8,4.6 L8,11.2", SuggestedColour = "#FF5F6D" },
+		new("place-bunker", "Bunker") { Group = Places, Shape = "M1,13.5 Q1,5 8,5 Q15,5 15,13.5 Z", Symbol = "M4.6,10.2 L11.4,10.2", SuggestedColour = "#FD904C" },
+		new("place-cave", "Cave") { Group = Places, Shape = "M1,14.5 Q1,2.5 8,2.5 Q15,2.5 15,14.5 Z", Dark = "M5.2,14.5 Q5.2,8 8,8 Q10.8,8 10.8,14.5 Z", SuggestedColour = "#C7C4BA" },
+		new("place-wreck", "Wreck") { Group = Places, Line = "M1.5,11 L6.5,7.5 L8.2,9.5 M9.5,7 L14.5,3.5 L12.8,10 Z M3,14 L13,14", SuggestedColour = "#B4AFA1" },
+		new("place-station", "Station / asteroid base") { Group = Places, Shape = Circle, Text = "S", SuggestedColour = "#CFE9F5" },
+		new("place-landing", "Landing zone / spaceport") { Group = Places, Shape = Circle, Text = "H", SuggestedColour = "#5CE1E6" },
+		new("place-reststop", "Rest stop / refuel") { Group = Places, Shape = Circle, Text = "R", SuggestedColour = "#5CE1E6" },
+		new("place-depot", "Distribution center / depot") { Group = Places, Shape = "M1.5,4.8 L8,1.5 L14.5,4.8 L14.5,11.2 L8,14.5 L1.5,11.2 Z", Symbol = "M1.5,4.8 L8,8 L14.5,4.8 M8,8 L8,14.5", SuggestedColour = "#FFE55F" },
+		new("place-scrapyard", "Scrapyard") { Group = Places, Shape = Plate, Text = "SC", TextSize = 7.0, SuggestedColour = "#B4AFA1" },
+		new("place-comm", "Comm array") { Group = Places, Line = "M8,15 L8,6.5 M4.8,15 L8,6.5 L11.2,15 M4.2,4.6 Q8,0.8 11.8,4.6 M5.9,6.2 Q8,4.1 10.1,6.2", SuggestedColour = "#3DC9D6" },
+		new("place-racetrack", "Racetrack") { Group = Places, Line = "M4.5,3.5 L11.5,3.5 Q15,3.5 15,8 Q15,12.5 11.5,12.5 L4.5,12.5 Q1,12.5 1,8 Q1,3.5 4.5,3.5 Z", SuggestedColour = "#A97BFF" },
+		new("place-jump", "Jump point") { Group = Places, Line = "M8,1.5 A6.5,6.5 0 1,1 1.5,8 M8,4.8 A3.2,3.2 0 1,0 11.2,8", SuggestedColour = "#A97BFF" },
+		new("place-mission", "Mission / event area") { Group = Places, Shape = "M8,1 L15,8 L8,15 L1,8 Z", Text = "!", SuggestedColour = "#FFE55F" },
+		new("place-wildlife", "Wildlife area") { Group = Places, Shape = Circle, Text = "A", SuggestedColour = "#5FE0A0" },
+		new("place-cache", "Cache / point of interest") { Group = Places, Shape = "M8,1.2 L10,6 L14.8,6.4 L11.2,9.6 L12.3,14.5 L8,11.9 L3.7,14.5 L4.8,9.6 L1.2,6.4 L6,6 Z", SuggestedColour = "#FFE55F" },
 	];
+
+	/// <summary>
+	/// v2.0.1: the place icon for a place's type as place lists write it ("Outpost", "Underground Facility", "Security
+	/// Outpost", "Forward Operating Base", "Fort"...), or null when it isn't a known kind of place. More particular
+	/// words are checked first, so a security or derelict outpost gets its own icon.
+	/// </summary>
+	public static string? ForPlaceType(string? type)
+	{
+		if (string.IsNullOrWhiteSpace(type)) return null;
+		string t = type.ToLowerInvariant();
+		bool Has(params string[] words) => words.Any(w => t.Contains(w, StringComparison.Ordinal));
+		if (Has("security", "checkpoint post", "prison", "guard")) return "place-security";
+		if (Has("derelict", "abandoned", "ruin")) return "place-derelict";
+		if (Has("fort", "forward operating", "military", "garrison", "barracks")) return "place-fort";
+		if (Has("bunker")) return "place-bunker";
+		if (Has("colonial", "colony", "settlement", "village", "town")) return "place-settlement";
+		if (Has("rest stop", "reststop", "refuel", "refinery stop")) return "place-reststop";
+		if (Has("asteroid base", "asteroidbase", "station", "platform")) return "place-station";
+		if (Has("facility", "onyx", "lab", "factory", "mine", "processing")) return "place-facility";
+		if (Has("outpost", "farm", "hab")) return "place-outpost";
+		if (Has("wreck", "crash", "derelict ship")) return "place-wreck";
+		if (Has("cave")) return "place-cave";
+		if (Has("racetrack", "race track", "raceway", "circuit")) return "place-racetrack";
+		if (Has("comm array", "comm relay", "relay", "array")) return "place-comm";
+		if (Has("landing", "spaceport", "port ", "lz")) return "place-landing";
+		if (Has("distribution", "depot", "warehouse", "storage")) return "place-depot";
+		if (Has("scrap")) return "place-scrapyard";
+		if (Has("race", "track")) return "place-racetrack";
+		if (Has("jump")) return "place-jump";
+		if (Has("mission", "event", "contract")) return "place-mission";
+		if (Has("animal", "wildlife", "creature", "valakkar")) return "place-wildlife";
+		if (Has("cache", "beacon", "easter", "point of interest") || t == "poi") return "place-cache";
+		return null;
+	}
 
 	public static RouteIcon Find(string? id) =>
 		All.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase)) ?? All[0];
