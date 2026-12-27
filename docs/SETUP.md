@@ -1,5 +1,7 @@
 # Setting up the Interstellar Core and the website
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 About an hour, most of it waiting for DNS.
 
 ## 1. Create the DigitalOcean droplet
@@ -119,3 +121,17 @@ string; `GET /api/admin/racers`; `GET /api/admin/racers/by-member/{memberId}`;
 
 Races are public on the website only when the lobby's host agreed (the app's "recordings may be shown
 publicly" setting); staff can hide any result with the visibility call.
+
+## Racers' downloads (v2.0)
+
+The server's installer (`deploy/install.sh`) builds three downloads from the kit, each with this server's
+`Uplink.Cores.json` inside, and lists them in `/download/version.json` for Settings ▸ Updates:
+
+| File | For |
+|---|---|
+| `Interstellar-Uplink-win-x64.zip` | Windows 10/11. v1.x apps update themselves to it; `Co-Driver-win-x64.zip` and `Uplink-win-x64.zip` still work as links. |
+| `Interstellar-Uplink-linux-x64.AppImage` | Linux (X11 or XWayland), one file. Built on the server with `appimagetool` from the kit. |
+| `Interstellar-Uplink-linux-x64.tar.gz` | Linux, as a folder. |
+
+The racers' page (`/`) shows the Windows button and an "On Linux" section with both Linux files.
+

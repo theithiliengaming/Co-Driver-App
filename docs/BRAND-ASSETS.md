@@ -1,5 +1,7 @@
 # Brand assets Co-Driver needs
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 Colors: Interstellar Reference palette (teal `#03b4c9` / `#5ce1e6`, orange `#ff7700` / `#ff914d`,
 neutral `#e6e4de` / `#faf7ee`). Supply one master; the other sizes are made from it.
 

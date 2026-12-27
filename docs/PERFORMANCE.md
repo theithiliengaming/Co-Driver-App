@@ -1,5 +1,7 @@
 # Co-Driver performance: keeping the game's CPU for the game
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 Testers measured the original app at 7–10% of an AMD 9800X3D (16 threads), which is about 1–1.5 cores.
 Almost all of that is the text reader (OCR): it reads three lines of Star Citizen's `r_DisplayInfo` text
 30 times a second. This build cuts that cost several times over without changing what it reads.

@@ -1,5 +1,7 @@
 # Running an event with Co-Driver
 
+> **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
+
 Two formats, both decided on **fastest overall time**:
 
 | | Staggered start (WRC-style) | Point-to-point |
