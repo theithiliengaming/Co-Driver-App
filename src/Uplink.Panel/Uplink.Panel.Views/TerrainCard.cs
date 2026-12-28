@@ -42,7 +42,12 @@ public sealed class TerrainCard : Border
 	private TerrainRecorder? _recorder;
 	private DateTime _lastPreview;
 	private readonly Dictionary<string, string> _confirm = new();
-	private readonly ComboBox _body = new ComboBox { MinWidth = 160 };
+	// Shows each body's everyday name (Bloom, not pyro3); the item itself stays the game's container name.
+	private readonly ComboBox _body = new ComboBox
+	{
+		MinWidth = 160,
+		ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((b, _) => new TextBlock { Text = Uplink.Navigation.NavMapNotes.BodyName(b) })
+	};
 
 	/// <summary>The body picked under Ground map (Maps ▸ 3D (Terrain) shows it when nothing else is chosen).</summary>
 	internal string? ChosenBody => _body.SelectedItem as string;

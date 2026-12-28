@@ -60,7 +60,7 @@ public sealed class TerrainLibraryCard : Border
 			catch (Exception ex) { Say("Couldn't open it: " + ex.Message, bad: true); }
 		};
 		Child = Fold.Section("terrain.library", "Library", true, false,
-			Note("Saved 3D files, kept on this PC. Files exported from here go back exactly where they came from. Others are placed at the ground map's export point, so an export you changed in Rhino lines up again. A file that doesn't say where it goes asks you: the moon or planet, and where its origin sits."),
+			Note("Saved 3D files, kept on this PC. Files exported from here carry where they came from: save them in Rhino as .3dm (the spot is kept in the document's Notes) and they go straight back. A file that doesn't say where it goes asks you - pick Same Spot as a File in the Library to put a cleaned-up file exactly where the original is."),
 			new WrapPanel { Children = { Gap(import), Gap(folder) } },
 			_said,
 			_place,
@@ -142,17 +142,27 @@ public sealed class TerrainLibraryCard : Border
 			_waiting.Clear();
 			return;
 		}
-		string? guess = _body() ?? read.Body ?? _shell.Nav.HereContainer;
+		// Round trip (owner, 28 Dec 2026): a file cleaned up in Rhino or elsewhere and saved in a format that dropped Uplink's
+		// stamp can go back exactly where the original is - "Same Spot as a File in the Library". A library file whose name
+		// the new one starts with ("Daymar ground-clean.obj" after "Daymar ground.3dm") is picked for you.
+		var library = TerrainLibrary.All.Where(i => i.Body.Length > 0).ToList();
+		string stem = Path.GetFileNameWithoutExtension(name);
+		int same = library.FindIndex(i => stem.StartsWith(Path.GetFileNameWithoutExtension(i.Name), StringComparison.OrdinalIgnoreCase)
+			|| Path.GetFileNameWithoutExtension(i.Name).StartsWith(stem, StringComparison.OrdinalIgnoreCase));
+		string? guess = same >= 0 ? library[same].Body : _body() ?? read.Body ?? _shell.Nav.HereContainer;
 		int body = Math.Max(0, bodies.FindIndex(b => string.Equals(b, guess, StringComparison.OrdinalIgnoreCase)));
-		int how = 0;
+		int how = same >= 0 ? 4 : 0, from = Math.Max(0, same);
 		double lat = 0, lon = 0, height = 0, x = 0, y = 0, z = 0;
 		var form = new ToolForm($"Where does '{name}' go?",
-			"This file doesn't say where it goes in the game. Pick the moon or planet, and where its origin (0, 0, 0) sits.",
+			same >= 0
+				? $"This file doesn't say where it goes (saving it from Rhino or another program as {Path.GetExtension(name)} can drop Uplink's stamp). It looks like '{library[same].Name}', so it's set to go to the same spot - change it if not."
+				: "This file doesn't say where it goes in the game. Pick the moon or planet, and where its origin (0, 0, 0) sits. Cleaned up a file Uplink exported? Pick Same Spot as a File in the Library.",
 			() =>
 			{
-				string on = bodies[body];
+				string on = how == 4 && library.Count > 0 ? library[from].Body : bodies[body];
 				Vec3? at = how switch
 				{
+					4 => library.Count > 0 ? (Vec3?)library[from].Origin : null,
 					0 => string.Equals(_shell.Nav.HereContainer, on, StringComparison.OrdinalIgnoreCase) ? _shell.Nav.HereLocal : null,
 					1 => OriginOn(on),
 					2 => _shell.BodyRadiusKm(on) is double r ? Uplink.Navigation.Geodetic.ToLocal(new Uplink.Navigation.Geographic(lat, lon, height), r) : null,
@@ -165,6 +175,7 @@ public sealed class TerrainLibraryCard : Border
 						0 => "Uplink doesn't see you on " + NavMapNotes.BodyName(on) + " right now - stand there with r_DisplayInfo on, or pick another way.",
 						1 => NavMapNotes.BodyName(on) + " has no ground map yet - pick another way.",
 						2 => "Uplink doesn't know " + NavMapNotes.BodyName(on) + "'s size yet - connect to the server, or use X, Y, Z.",
+						4 => "There's no file in the library to take the spot from - pick another way.",
 						_ => "X, Y, Z can't all be 0."
 					}, bad: true);
 					return;
@@ -177,7 +188,8 @@ public sealed class TerrainLibraryCard : Border
 			},
 			() => { _waiting.Dequeue(); Say($"'{name}' wasn't added."); AskWhere(); })
 			.Choice("Moon or Planet", bodies.Select(NavMapNotes.BodyName).ToList(), body, i => body = i)
-			.Choice("Its Origin Goes", new[] { "Where I Am in the Game", "The Ground Map's Export Point", "At a Latitude and Longitude", "At X, Y, Z (km)" }, 0, i => how = i)
+			.Choice("Its Origin Goes", new[] { "Where I Am in the Game", "The Ground Map's Export Point", "At a Latitude and Longitude", "At X, Y, Z (km)", "Same Spot as a File in the Library" }, how, i => how = i)
+			.Choice("Library File", library.Count == 0 ? new[] { "(none yet)" } : library.Select(i => $"{i.Name} · {NavMapNotes.BodyName(i.Body)}").ToList(), from, i => from = i)
 			.Number("Latitude (°)", 0, -90, 90, v => lat = v, "0.######")
 			.Number("Longitude (°)", 0, -180, 180, v => lon = v, "0.######")
 			.Number("Height (m)", 0, -20_000, 200_000, v => height = v)
