@@ -277,6 +277,19 @@ public sealed class TerrainLibraryCard : Border
 		unit.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (unit.SelectedIndex >= 0 && unit.SelectedIndex < Units.Length) Set(item with { UnitM = Units[unit.SelectedIndex].M }); };
 		Avalonia.Controls.Primitives.ToggleButton yUp = Toggle("Y Up", item.YUp, "Turn this on if the terrain stands on its side: some programs (and Rhino's usual .obj export) make Y the up direction", on => Set(item with { YUp = on }));
 
+		// v2.0.5: a file in the body's own X/Y/Z stands on its side and far away when read as east/north/up.
+		Avalonia.Controls.Primitives.ToggleButton bodyXyz = Toggle("Body X/Y/Z", item.BodyXyz, "Turn this on if the file's X, Y and Z are the moon's or planet's own, counted from its middle (as the game's local coordinates are) - it then stands on its side, with the pole as up, and far from where it should be. Turn it off for east, north and up from a place.", on =>
+		{
+			if (TerrainLibrary.Model(item) is not { } m || m.Middle() is not Vec3 mid) { Say("That file can't be read any more.", bad: true); return; }
+			if (!on) { Set(item with { BodyXyz = false }); return; }
+			double unitM = TerrainLibrary.RadiusOf?.Invoke(item.Body) is double r && m.BodyUnit(r, item.UnitM) is double u ? u : item.UnitM;
+			Vec3 at = Vec.Scale(mid, unitM / 1000.0);
+			TerrainLibraryItem moved = item with { BodyXyz = true, YUp = false, UnitM = unitM, OriginX = at.X, OriginY = at.Y, OriginZ = at.Z };
+			Set(moved);
+			View(moved);
+		});
+		yUp.IsEnabled = !item.BodyXyz;
+
 		Button view = Small("View", "Show it and turn the 3D view to it", () =>
 		{
 			if (!item.Shown) Set(item with { Shown = true });
@@ -286,7 +299,7 @@ public sealed class TerrainLibraryCard : Border
 		Button here = Small("Place Here", "Put the file's 0,0,0 where you are in the game now", () =>
 		{
 			if (_shell.Nav.HereContainer is not string body || _shell.Nav.HereLocal is not Vec3 me) { Say("Co-Driver doesn't know where you are yet.", bad: true); return; }
-			TerrainLibraryItem moved = item with { Body = body, OriginX = me.X, OriginY = me.Y, OriginZ = me.Z };
+			TerrainLibraryItem moved = item with { Body = body, BodyXyz = false, OriginX = me.X, OriginY = me.Y, OriginZ = me.Z };
 			Set(moved);
 			View(moved);
 		});
@@ -310,7 +323,7 @@ public sealed class TerrainLibraryCard : Border
 			head,
 			Note(gone ? "The file is missing from the library's folder." : $"{Path.GetExtension(item.File).TrimStart('.').ToUpperInvariant()} · {_shell.BodyNameOf(item.Body)} · {item.Holds}"),
 			new WrapPanel { Children = { Gap(view), Gap(here), Gap(export), Gap(remove) } },
-			new WrapPanel { Children = { Gap(unit), Gap(yUp) } }
+			new WrapPanel { Children = { Gap(unit), Gap(yUp), Gap(bodyXyz) } }
 		} };
 		if (item.Notes.Length > 0) body.Children.Add(Note(item.Notes));
 		return new Border { Background = new SolidColorBrush(Color.FromArgb(18, 207, 233, 245)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 6), Child = body };

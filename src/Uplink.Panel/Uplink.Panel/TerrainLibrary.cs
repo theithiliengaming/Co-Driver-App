@@ -26,6 +26,11 @@ public sealed record TerrainLibraryItem
 	public double UnitM { get; init; } = 1;
 	/// <summary>The file has Y up and not Z (Rhino's usual .obj export turns it that way).</summary>
 	public bool YUp { get; init; }
+	/// <summary>
+	/// v2.0.5: the file's X, Y and Z are the body's own, counted from its middle like the game's local coordinates
+	/// (in <see cref="UnitM"/>), not east/north/up from <see cref="Origin"/>. Origin is then just the file's middle.
+	/// </summary>
+	public bool BodyXyz { get; init; }
 	public bool Shown { get; init; } = true;
 	/// <summary>What's in it, for the list.</summary>
 	public string Holds { get; init; } = "";
@@ -37,6 +42,7 @@ public sealed record TerrainLibraryItem
 	/// <summary>A point of the file, on the body (local km).</summary>
 	public Vec3 OnBody(Vec3 p, GroundFrame f)
 	{
+		if (BodyXyz) return Vec.Scale(p, UnitM / 1000.0);
 		Vec3 v = YUp ? new Vec3(p.X, -p.Z, p.Y) : p;
 		double k = UnitM / 1000.0;
 		return new Vec3(
@@ -57,6 +63,8 @@ public static class TerrainLibrary
 	private static string _from = "";
 	private static readonly Dictionary<string, ShapeModel?> Models = new();
 	public static event Action? Changed;
+	/// <summary>A body's radius (km) by its container name, set by the shell once the container list is in.</summary>
+	public static Func<string, double?>? RadiusOf;
 
 	public static string Folder => Path.Combine(StorageFolders.TerrainFolder, "library");
 	private static string IndexPath => Path.Combine(Folder, "library.json");
@@ -108,6 +116,16 @@ public static class TerrainLibrary
 		if (model == null) return (null, problem);
 		string? on = model.Body ?? body;
 		Vec3? at = model.Frame?.OriginKm ?? (string.Equals(on, body, StringComparison.OrdinalIgnoreCase) ? origin : null);
+		// v2.0.5: a file that holds the body's own X/Y/Z (not east/north/up from a place) is placed by its points.
+		double unitM = model.UnitM ?? 1;
+		bool bodyXyz = false, yUp = false;
+		if (model.Frame == null && !string.IsNullOrEmpty(on) && RadiusOf?.Invoke(on) is double r && model.BodyUnit(r, unitM) is double u && model.Middle() is Vec3 mid)
+		{
+			bodyXyz = true;
+			unitM = u;
+			at = Vec.Scale(mid, u / 1000.0);
+		}
+		else yUp = model.LooksYUp();
 		if (string.IsNullOrEmpty(on) || at is not { } o || Vec.Length(o) <= 0)
 			return (null, "it doesn't say where it goes - pick a moon or planet first (or stand on one in the game)");
 		string stem = Path.GetFileNameWithoutExtension(fileName), ext = Path.GetExtension(fileName).ToLowerInvariant();
@@ -122,7 +140,8 @@ public static class TerrainLibrary
 			var item = new TerrainLibraryItem
 			{
 				Id = Guid.NewGuid().ToString("N"), Name = Path.GetFileNameWithoutExtension(file), File = file, AddedUtc = DateTime.UtcNow, Body = on,
-				OriginX = o.X, OriginY = o.Y, OriginZ = o.Z, UnitM = model.UnitM ?? 1, Holds = model.Describe(), Notes = string.Join(" ", model.Notes)
+				OriginX = o.X, OriginY = o.Y, OriginZ = o.Z, UnitM = unitM, YUp = yUp, BodyXyz = bodyXyz, Holds = model.Describe(),
+				Notes = string.Join(" ", model.Notes.Concat(bodyXyz ? new[] { "Its X, Y and Z are the moon's or planet's own (from its middle), so it was placed by them." } : yUp ? new[] { "It looked to stand on its side, so Y Up was turned on." } : Array.Empty<string>()))
 			};
 			_items!.Insert(0, item);
 			Models[item.Id] = Light(model);
@@ -151,7 +170,11 @@ public static class TerrainLibrary
 	/// <summary>All of an item (not thinned), in metres from its place, ready to save as another kind of file.</summary>
 	public static ShapeModel? Whole(TerrainLibraryItem item, out string? problem)
 	{
-		try { return ShapeReader.Read(item.File, File.ReadAllBytes(PathOf(item)), out problem)?.Placed(item.UnitM, item.YUp, item.Body, item.Frame); }
+		try
+		{
+			ShapeModel? read = ShapeReader.Read(item.File, File.ReadAllBytes(PathOf(item)), out problem);
+			return item.BodyXyz ? read?.PlacedFromBody(item.UnitM, item.Body, item.Frame) : read?.Placed(item.UnitM, item.YUp, item.Body, item.Frame);
+		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problem = ex.Message; return null; }
 	}
 
