@@ -80,7 +80,7 @@ public sealed partial class FlightCourseView : UserControl
 			}
 			_view.CentreOnSize(mid.At, mid.SizeM);
 		};
-		if (groundOnly) _terrain.BodyPicked += () => { _libraryBody = null; _surface = null; };
+		if (groundOnly) _terrain.BodyPicked += () => { _libraryBody = null; _surface = null; Dispatcher.UIThread.Post(() => _view.ResetCamera()); };
 		Action libraryChanged = () => Dispatcher.UIThread.Post(() => { _view.InvalidateVisual(); if (!_groundOnly) DrawSide(); });
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed += libraryChanged;
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed -= libraryChanged;
@@ -418,12 +418,27 @@ public sealed partial class FlightCourseView : UserControl
 	{
 		if (_course is { } c && c.Gates.Count > 0) return c.IsLocal ? c.Container : null;
 		_terrainFiles ??= TerrainStore.All();
-		return _terrain.Recording?.Container
-			?? _libraryBody
-			?? _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id))?.Container
+		// v2.0.5: the moon or planet picked in 3D (Terrain) wins when there's anything on it - ground, captures, marks
+		// or library files. (A capture on another body, even an empty one, used to win and the view said "No terrain yet".)
+		if (_terrain.Recording?.Container is string recording) return recording;
+		if (_libraryBody != null) return _libraryBody;
+		if (_groundOnly && _terrain.ChosenBody is string picked && HasAnything(picked)) return picked;
+		return _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id) && l.Samples.Count > 0)?.Container
 			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
 			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null)
-			?? (_groundOnly ? TerrainLibrary.All.FirstOrDefault(i => i.Shown)?.Body : null);
+			?? (_groundOnly ? TerrainLibrary.All.FirstOrDefault(i => i.Shown)?.Body : null)
+			?? (_groundOnly && _terrain.ChosenBody is string chosenMarks && TerrainMarks.On(chosenMarks).Any() ? chosenMarks : null)
+			?? (_groundOnly ? TerrainMarks.All.FirstOrDefault()?.Body : null);
+	}
+
+	/// <summary>True when there's something to show on a body: ground mapped, a capture with points, marks or a library file.</summary>
+	private bool HasAnything(string body)
+	{
+		_terrainFiles ??= TerrainStore.All();
+		return _shell.Ground.Grid(body).Count > 0
+			|| _terrainFiles.Any(t => t.Layer.Samples.Count > 0 && string.Equals(t.Layer.Container, body, StringComparison.OrdinalIgnoreCase))
+			|| TerrainMarks.On(body).Any()
+			|| TerrainLibrary.All.Any(i => string.Equals(i.Body, body, StringComparison.OrdinalIgnoreCase));
 	}
 
 	/// <summary>The library's files shown in the 3D view: those on its body.</summary>
@@ -1311,6 +1326,9 @@ public sealed partial class FlightCourseView : UserControl
 				o = anchor;
 			else if (_owner.LibraryShown().Select(l => MiddleOf(l.Item, l.Model)).FirstOrDefault(x => x != null) is { } file)
 				o = file.At;
+			// v2.0.5: marks alone (Mark My Location) are enough to show the place.
+			else if (_owner.ShowsMarks && _owner.ViewBody() is string mb && TerrainMarks.On(mb).ToList() is { Count: > 0 } marks)
+				o = new Vec3(marks.Average(m => m.X), marks.Average(m => m.Y), marks.Average(m => m.Z));
 			else return null;
 			// v1.5.4: keep the middle where it was (new captures, ground cells or gates used to move it and the view
 			// jumped), unless the view moved to another place; Reset View and Center On set it again.
@@ -1337,7 +1355,8 @@ public sealed partial class FlightCourseView : UserControl
 			{
 				var gatePts = (_owner.Course?.Gates ?? new List<FlightGate>()).Select(g => Local(f, g.At));
 				var terrainPts = _owner.TerrainShown().SelectMany(l => Thin(l.Samples, 1000)).Select(t => Local(f, new Vec3(t[0], t[1], t[2])));
-				double span = gatePts.Concat(terrainPts).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
+				var markPts = _owner.ShowsMarks && _owner.ViewBody() is string mb ? TerrainMarks.On(mb).Select(m => Local(f, new Vec3(m.X, m.Y, m.Z))) : Enumerable.Empty<Vec3>();
+				double span = gatePts.Concat(terrainPts).Concat(markPts).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
 				_dist = Math.Clamp(span * 3, 400, 200000);
 			}
 			InvalidateVisual();

@@ -534,7 +534,12 @@ public sealed class TerrainCard : Border
 	private void FillBodies()
 	{
 		string? keep = _body.SelectedItem as string ?? _shell.Nav.HereContainer;
-		var bodies = _shell.Ground.Bodies().ToList();
+		// v2.0.5: every moon or planet with something on it - ground, captures, marks or library files.
+		var bodies = _shell.Ground.Bodies()
+			.Concat(TerrainStore.All().Where(t => t.Layer.Samples.Count > 0).Select(t => t.Layer.Container))
+			.Concat(TerrainMarks.All.Select(m => m.Body))
+			.Concat(TerrainLibrary.All.Select(i => i.Body))
+			.Where(b => !string.IsNullOrWhiteSpace(b)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		if (_shell.Nav.HereContainer is string here && !bodies.Contains(here, StringComparer.OrdinalIgnoreCase)) bodies.Insert(0, here);
 		_body.Items.Clear();
 		foreach (string b in bodies) _body.Items.Add(b);
