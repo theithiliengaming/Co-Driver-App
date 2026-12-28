@@ -1657,11 +1657,13 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// open, marks with its chosen kind and name; otherwise a plain point is marked.
 	/// </summary>
 	public static Func<string>? TerrainMarkHandler { get; set; }
+	/// <summary>v2.0.5: Flight Course, while a boundary is being marked: the same key adds a mark to it (no Surveyor needed).</summary>
+	public static Func<string?>? BoundaryMarkHandler { get; set; }
 
 	private void ApplyTerrainHotkey()
 	{
 		_terrainKeyApplied = GroundMapSettings.Current.MarkKey;
-		RegisterAction("terrain-mark", GroundMapSettings.Current.MarkKey, () => Hud.Acted = !Plugins.Makes(Plugins.Surveyor) ? "Mark My Location is Surveyor's - switch Surveyor on under Plugins"
+		RegisterAction("terrain-mark", GroundMapSettings.Current.MarkKey, () => Hud.Acted = BoundaryMarkHandler?.Invoke() is string marked ? marked : !Plugins.Makes(Plugins.Surveyor) ? "Mark My Location is Surveyor's - switch Surveyor on under Plugins"
 			: TerrainMarkHandler?.Invoke() ?? MarkTerrainPoint("", TerrainMarkKinds.Point));
 	}
 

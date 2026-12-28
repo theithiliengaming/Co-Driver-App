@@ -59,6 +59,7 @@ public static class ShapeReader
 	{
 		var m = new ShapeModel();
 		m.ReadHeader(text);
+		int layer = -1;
 		using var reader = new StringReader(text);
 		while (reader.ReadLine() is { } line)
 		{
@@ -76,6 +77,11 @@ public static class ShapeReader
 				case "v" when p.Length >= 4 && Num(p[1], out double x) && Num(p[2], out double y) && Num(p[3], out double z):
 					m.Vertices.Add(new Vec3(x, y, z));
 					break;
+				case "g" or "o":
+					// v2.0.5: groups and objects as layers.
+					m.TagTo(layer);
+					layer = m.LayerIndex(string.Join(" ", p.Skip(1)));
+					break;
 				case "f":
 					int[] f = p.Skip(1).Select(At).ToArray();
 					for (int i = 2; i < f.Length; i++) m.Triangle(f[0], f[i - 1], f[i]);
@@ -89,6 +95,7 @@ public static class ShapeReader
 			}
 		}
 		if (m.IsEmpty) m.Points.AddRange(m.Vertices);
+		if (m.Layers.Count > 0) m.TagTo(layer);
 		return m;
 	}
 
@@ -160,7 +167,7 @@ public static class ShapeReader
 		var skipped = new SortedDictionary<string, int>();
 		// An old-style polyline being read: its flags and corners.
 		List<(Vec3 At, int Flags, int[] Face)>? poly = null;
-		int polyFlags = 0, polyM = 0, polyN = 0;
+		int polyFlags = 0, polyM = 0, polyN = 0, layer = -1;
 		for (int i = 0; i < pairs.Count; i++)
 		{
 			if (pairs[i] is (9, "$INSUNITS") && i + 1 < pairs.Count && m.UnitM == null)
@@ -177,6 +184,8 @@ public static class ShapeReader
 			double D(int code, double other = 0) { foreach (var x in e) if (x.Code == code && Num(x.Value, out double v)) return v; return other; }
 			bool Has(int code) => e.Any(x => x.Code == code);
 			Vec3 P(int k) => new(D(10 + k), D(20 + k), D(30 + k));
+			// v2.0.5: the entity's layer (a polyline's vertices go on the polyline's).
+			if (kind is "LINE" or "POINT" or "3DFACE" or "LWPOLYLINE" or "SPLINE" or "POLYLINE") layer = m.LayerIndex(e.FirstOrDefault(x => x.Code == 8).Value ?? "0");
 			switch (kind)
 			{
 				case "LINE": m.Lines.Add((P(0), P(1))); break;
@@ -245,6 +254,7 @@ public static class ShapeReader
 				case "ENDSEC" or "VERTEX" or "SEQEND": break;
 				default: skipped[kind] = skipped.GetValueOrDefault(kind) + 1; break;
 			}
+			m.TagTo(layer);
 		}
 		if (skipped.Count > 0) m.Notes.Add("Not shown: " + string.Join(", ", skipped.Select(s => s.Value + " " + s.Key)) + ".");
 		return m;

@@ -23,6 +23,37 @@ public sealed class ShapeModel
 	public string? Body { get; set; }
 	public GroundFrame? Frame { get; set; }
 
+	/// <summary>v2.0.5: the file's layers (Rhino layers, DXF layers, OBJ groups), with Rhino's layer colors ("#rrggbb").</summary>
+	public List<string> Layers { get; } = new();
+	public List<string?> LayerColours { get; } = new();
+	/// <summary>Which layer each face, point and line is on (an index into <see cref="Layers"/>, -1: none).</summary>
+	public List<int> FaceLayer { get; } = new();
+	public List<int> PointLayer { get; } = new();
+	public List<int> LineLayer { get; } = new();
+
+	/// <summary>True when every face, point and line has its layer.</summary>
+	public bool HasLayers => Layers.Count > 0 && FaceLayer.Count == Faces.Count && PointLayer.Count == Points.Count && LineLayer.Count == Lines.Count;
+
+	/// <summary>A layer's index by name, added when new.</summary>
+	public int LayerIndex(string name, string? colour = null)
+	{
+		name = name.Trim();
+		if (name.Length == 0) name = "0";
+		int at = Layers.IndexOf(name);
+		if (at >= 0) { if (colour != null && LayerColours[at] == null) LayerColours[at] = colour; return at; }
+		Layers.Add(name);
+		LayerColours.Add(colour);
+		return Layers.Count - 1;
+	}
+
+	/// <summary>Puts everything added since the last call on a layer.</summary>
+	public void TagTo(int layer)
+	{
+		while (FaceLayer.Count < Faces.Count) FaceLayer.Add(layer);
+		while (PointLayer.Count < Points.Count) PointLayer.Add(layer);
+		while (LineLayer.Count < Lines.Count) LineLayer.Add(layer);
+	}
+
 	/// <summary>What was in the file but can't be shown, for the player.</summary>
 	public List<string> Notes { get; } = new();
 
@@ -120,6 +151,11 @@ public sealed class ShapeModel
 	private ShapeModel Mapped(Func<Vec3, Vec3> To, string body, GroundFrame frame)
 	{
 		var made = new ShapeModel { UnitM = 1, Body = body, Frame = frame };
+		made.Layers.AddRange(Layers);
+		made.LayerColours.AddRange(LayerColours);
+		made.FaceLayer.AddRange(FaceLayer);
+		made.PointLayer.AddRange(PointLayer);
+		made.LineLayer.AddRange(LineLayer);
 		made.Vertices.AddRange(Vertices.Select(To));
 		made.Faces.AddRange(Faces);
 		made.Points.AddRange(Points.Select(To));
@@ -130,10 +166,26 @@ public sealed class ShapeModel
 	internal ShapeModel Clean()
 	{
 		static bool Ok(Vec3 v) => double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z) && Math.Abs(v.X) < 1e12 && Math.Abs(v.Y) < 1e12 && Math.Abs(v.Z) < 1e12;
-		Faces.RemoveAll(f => !Ok(Vertices[f.A]) || !Ok(Vertices[f.B]) || !Ok(Vertices[f.C]));
-		Points.RemoveAll(p => !Ok(p));
-		Lines.RemoveAll(l => !Ok(l.A) || !Ok(l.B));
+		if (Layers.Count > 0) TagTo(-1);
+		bool layered = HasLayers;
+		Keep(Faces, layered ? FaceLayer : null, f => Ok(Vertices[f.A]) && Ok(Vertices[f.B]) && Ok(Vertices[f.C]));
+		Keep(Points, layered ? PointLayer : null, Ok);
+		Keep(Lines, layered ? LineLayer : null, l => Ok(l.A) && Ok(l.B));
 		return this;
+	}
+
+	private static void Keep<T>(List<T> items, List<int>? layers, Func<T, bool> ok)
+	{
+		int w = 0;
+		for (int r = 0; r < items.Count; r++)
+		{
+			if (!ok(items[r])) continue;
+			items[w] = items[r];
+			if (layers != null) layers[w] = layers[r];
+			w++;
+		}
+		items.RemoveRange(w, items.Count - w);
+		layers?.RemoveRange(w, layers.Count - w);
 	}
 
 	/// <summary>
@@ -144,13 +196,17 @@ public sealed class ShapeModel
 	{
 		var made = new ShapeModel { UnitM = UnitM, Body = Body, Frame = Frame };
 		made.Notes.AddRange(Notes);
+		bool layered = HasLayers;
+		if (layered) { made.Layers.AddRange(Layers); made.LayerColours.AddRange(LayerColours); }
 		static IEnumerable<T> Thin<T>(List<T> all, int max) => all.Count <= max ? all : Enumerable.Range(0, max).Select(i => all[(int)((long)i * all.Count / max)]);
 		made.Points.AddRange(Thin(Points, maxPoints));
 		made.Lines.AddRange(Thin(Lines, maxLines));
+		if (layered) { made.PointLayer.AddRange(Thin(PointLayer, maxPoints)); made.LineLayer.AddRange(Thin(LineLayer, maxLines)); }
 		if (Faces.Count <= maxFaces)
 		{
 			made.Vertices.AddRange(Vertices);
 			made.Faces.AddRange(Faces);
+			if (layered) made.FaceLayer.AddRange(FaceLayer);
 			return made;
 		}
 		var used = Faces.SelectMany(f => new[] { f.A, f.B, f.C }).Distinct().Select(i => Vertices[i]).ToList();
@@ -171,16 +227,19 @@ public sealed class ShapeModel
 			}
 			var seen = new HashSet<(int, int, int)>();
 			var faces = new List<(int, int, int)>();
-			foreach (var (a, b, c) in Faces)
+			var faceLayers = new List<int>();
+			for (int fi = 0; fi < Faces.Count; fi++)
 			{
+				var (a, b, c) = Faces[fi];
 				int x = to[a], y = to[b], z = to[c];
 				if (x == y || y == z || x == z) continue;
 				int lo = Math.Min(x, Math.Min(y, z)), hi = Math.Max(x, Math.Max(y, z));
-				if (seen.Add((lo, x + y + z - lo - hi, hi))) faces.Add((x, y, z));
+				if (seen.Add((lo, x + y + z - lo - hi, hi))) { faces.Add((x, y, z)); if (layered) faceLayers.Add(FaceLayer[fi]); }
 			}
 			if (faces.Count > maxFaces) continue;
 			made.Vertices.AddRange(sum.Select(s => new Vec3(s.X / s.N, s.Y / s.N, s.Z / s.N)));
 			made.Faces.AddRange(faces);
+			made.FaceLayer.AddRange(faceLayers);
 			return made;
 		}
 	}

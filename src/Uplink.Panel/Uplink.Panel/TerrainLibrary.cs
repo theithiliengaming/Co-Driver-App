@@ -32,6 +32,34 @@ public sealed record TerrainLibraryItem
 	/// </summary>
 	public bool BodyXyz { get; init; }
 	public bool Shown { get; init; } = true;
+
+	// v2.0.5: shown like a CAD xref - kinds and layers on or off, a color each, and how see-through.
+	/// <summary>Kinds switched off: <see cref="LibraryKinds"/> Faces, Lines, Points.</summary>
+	public List<string> HiddenKinds { get; init; } = new();
+	/// <summary>A color per kind ("#rrggbb"); none: the usual one.</summary>
+	public Dictionary<string, string> KindColours { get; init; } = new();
+	/// <summary>The file's layers switched off, by name.</summary>
+	public List<string> HiddenLayers { get; init; } = new();
+	/// <summary>A color per layer, by name; it wins over the kind's.</summary>
+	public Dictionary<string, string> LayerColours { get; init; } = new();
+	/// <summary>Use the colors the file gives its layers (Rhino) when no color is set here.</summary>
+	public bool FileColours { get; init; } = true;
+	/// <summary>0.1 (faint) to 1 (solid).</summary>
+	public double Opacity { get; init; } = 1;
+
+	public bool ShowsKind(string kind) => !HiddenKinds.Contains(kind);
+	public bool ShowsLayer(ShapeModel m, int layer) => layer < 0 || layer >= m.Layers.Count || !HiddenLayers.Contains(m.Layers[layer]);
+
+	/// <summary>The color set for something of this kind on this layer ("#rrggbb"), or null for the usual one.</summary>
+	public string? ColourOf(ShapeModel m, string kind, int layer)
+	{
+		if (layer >= 0 && layer < m.Layers.Count)
+		{
+			if (LayerColours.TryGetValue(m.Layers[layer], out string? set)) return set;
+			if (FileColours && !KindColours.ContainsKey(kind) && layer < m.LayerColours.Count && m.LayerColours[layer] is string file) return file;
+		}
+		return KindColours.TryGetValue(kind, out string? k) ? k : null;
+	}
 	/// <summary>What's in it, for the list.</summary>
 	public string Holds { get; init; } = "";
 	public string Notes { get; init; } = "";
@@ -50,6 +78,15 @@ public sealed record TerrainLibraryItem
 			f.OriginKm.Y + (f.East.Y * v.X + f.North.Y * v.Y + f.Up.Y * v.Z) * k,
 			f.OriginKm.Z + (f.East.Z * v.X + f.North.Z * v.Y + f.Up.Z * v.Z) * k);
 	}
+}
+
+/// <summary>v2.0.5: the kinds of thing in a 3D file, for showing and coloring them.</summary>
+public static class LibraryKinds
+{
+	public const string Faces = "faces";
+	public const string Lines = "lines";
+	public const string Points = "points";
+	public static readonly (string Id, string Name)[] All = { (Faces, "Surfaces & Meshes"), (Lines, "Lines & Curves"), (Points, "Points") };
 }
 
 /// <summary>

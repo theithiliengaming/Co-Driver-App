@@ -72,7 +72,7 @@ public sealed class TerrainLibraryCard : Border
 
 	internal async Task ImportAsync()
 	{
-		if (TopLevel.GetTopLevel(this) is not { } top) return;
+		if ((TopLevel.GetTopLevel(this) ?? Window?.Invoke()) is not { } top) return;
 		var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
 		{
 			Title = "Import 3D files",
@@ -242,6 +242,25 @@ public sealed class TerrainLibraryCard : Border
 		return TerrainLibrary.All.FirstOrDefault(i => string.Equals(i.Body, body, StringComparison.OrdinalIgnoreCase))?.Origin;
 	}
 
+	/// <summary>
+	/// v2.0.5: Flight Course (which doesn't show this card) borrows its messages and the "where does it go?" question.
+	/// A fresh panel each time; the two are moved out of wherever they were.
+	/// </summary>
+	/// <summary>The window to open file pickers on when this card isn't shown (Flight Course).</summary>
+	internal Func<TopLevel?>? Window;
+
+	internal Control PlaceForm
+	{
+		get
+		{
+			foreach (Control c in new Control[] { _said, _place }) if (c.Parent is Avalonia.Controls.Panel p) p.Children.Remove(c);
+			return new StackPanel { Spacing = 4, Children = { _said, _place } };
+		}
+	}
+
+	/// <summary>Items whose Layers & Colors are open (kept while the list refills).</summary>
+	internal static readonly HashSet<string> Open = new();
+
 	private void Fill()
 	{
 		_list.Children.Clear();
@@ -305,7 +324,7 @@ public sealed class TerrainLibraryCard : Border
 		});
 		Button export = Small("Export…", "Save it as another kind of file: Rhino, OBJ, DXF, STL, PLY, GLB, or points (XYZ, CSV)", async () =>
 		{
-			if (TopLevel.GetTopLevel(this) is not { } top) return;
+			if ((TopLevel.GetTopLevel(this) ?? Window?.Invoke()) is not { } top) return;
 			var (said, bad) = await SaveAsAsync(top, item.Name, () => (TerrainLibrary.Whole(item, out string? why), why));
 			if (said.Length > 0) Say(said, bad);
 		});
@@ -325,6 +344,16 @@ public sealed class TerrainLibraryCard : Border
 			new WrapPanel { Children = { Gap(view), Gap(here), Gap(export), Gap(remove) } },
 			new WrapPanel { Children = { Gap(unit), Gap(yUp), Gap(bodyXyz) } }
 		} };
+		// v2.0.5: like a CAD xref - kinds and layers on or off, colors, transparency.
+		bool open = Open.Contains(item.Id);
+		Button xref = Small(open ? "Layers & Colors ▴" : "Layers & Colors ▾", "Show or hide its surfaces, lines, points and layers, color them, and make it see-through", () =>
+		{
+			if (!Open.Add(item.Id)) Open.Remove(item.Id);
+			Fill();
+		});
+		xref.IsEnabled = !gone;
+		body.Children.Add(xref);
+		if (open && !gone) body.Children.Add(TerrainXref.For(item, now => Dispatcher.UIThread.Post(() => Set(now))));
 		if (item.Notes.Length > 0) body.Children.Add(Note(item.Notes));
 		return new Border { Background = new SolidColorBrush(Color.FromArgb(18, 207, 233, 245)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 6), Child = body };
 	}

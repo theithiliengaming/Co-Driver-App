@@ -136,14 +136,25 @@ public static class ShapeWriter
 		foreach (string l in HeadLines(head)) b.Append("999\n").Append(l).Append('\n');
 		b.Append("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
 		void P(int k, Vec3 v) => b.Append(C, $"{10 + k}\n{v.X:0.####}\n{20 + k}\n{v.Y:0.####}\n{30 + k}\n{v.Z:0.####}\n");
-		foreach (var (x, y, z) in m.Faces)
+		// v2.0.5: the file's own layers when it has them, so a round trip through CAD keeps them.
+		bool layered = m.HasLayers;
+		string L(List<int> on, int i, string usual) => layered && on[i] >= 0 ? Safe(m.Layers[on[i]]) : usual;
+		for (int i = 0; i < m.Faces.Count; i++)
 		{
-			b.Append("0\n3DFACE\n8\nMESH\n");
+			var (x, y, z) = m.Faces[i];
+			b.Append("0\n3DFACE\n8\n").Append(L(m.FaceLayer, i, "MESH")).Append('\n');
 			P(0, m.Vertices[x]); P(1, m.Vertices[y]); P(2, m.Vertices[z]); P(3, m.Vertices[z]);
 		}
-		foreach (var (p, q) in m.Lines) { b.Append("0\nLINE\n8\nLINES\n"); P(0, p); P(1, q); }
-		foreach (Vec3 p in m.Points) { b.Append("0\nPOINT\n8\nPOINTS\n"); P(0, p); }
+		for (int i = 0; i < m.Lines.Count; i++) { b.Append("0\nLINE\n8\n").Append(L(m.LineLayer, i, "LINES")).Append('\n'); P(0, m.Lines[i].A); P(1, m.Lines[i].B); }
+		for (int i = 0; i < m.Points.Count; i++) { b.Append("0\nPOINT\n8\n").Append(L(m.PointLayer, i, "POINTS")).Append('\n'); P(0, m.Points[i]); }
 		return b.Append("0\nENDSEC\n0\nEOF\n").ToString();
+	}
+
+	/// <summary>A layer name DXF can hold: no line breaks or the characters it doesn't allow.</summary>
+	private static string Safe(string name)
+	{
+		string clean = new string(name.Select(c => c is '\n' or '\r' or '<' or '>' or '/' or '\\' or '"' or ':' or ';' or '?' or '*' or '|' or '=' or '`' ? '_' : c).ToArray()).Trim();
+		return clean.Length == 0 ? "0" : clean;
 	}
 
 	private static byte[] Stl(ShapeModel m)

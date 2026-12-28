@@ -252,9 +252,18 @@ public sealed class GroundMap
 		foreach (string kind in new[] { "obj", "dxf", "xyz" })
 		{
 			if (Export(body, kind, drivenOnly) is not { } text || ShapeReader.Read("ground." + kind, System.Text.Encoding.UTF8.GetBytes(text), out _) is not { } part) continue;
-			if (made == null) { made = part; continue; }
-			made.Lines.AddRange(part.Lines);
-			made.Points.AddRange(part.Points);
+			// v2.0.5: one layer per part (the topo keeps its major and minor layers), so it can be shown like an xref.
+			made ??= new ShapeModel { UnitM = part.UnitM, Body = part.Body, Frame = part.Frame };
+			int v0 = made.Vertices.Count;
+			made.Vertices.AddRange(part.Vertices);
+			made.Faces.AddRange(part.Faces.Select(f => (f.A + v0, f.B + v0, f.C + v0)));
+			made.TagTo(made.LayerIndex("Ground Mesh"));
+			for (int i = 0; i < part.Lines.Count; i++)
+			{
+				made.Lines.Add(part.Lines[i]);
+				made.TagTo(made.LayerIndex(part.HasLayers && part.LineLayer[i] >= 0 ? part.Layers[part.LineLayer[i]] : "Topo"));
+			}
+			if (kind == "xyz") { made.Points.AddRange(part.Points); made.TagTo(made.LayerIndex("Ground Points")); }
 		}
 		return made;
 	}

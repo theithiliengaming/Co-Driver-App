@@ -629,9 +629,39 @@ public sealed partial class RouteMapView : UserControl
 		private IEnumerable<RoutePoint> AllPoints() =>
 			_owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == Container).SelectMany(l => l.Route.Points);
 
+		/// <summary>
+		/// v2.0.5: the flat map's fixed middle. Flat is a 2D map: it's drawn about this spot, and panning slides the view
+		/// over it (the map doesn't bend again round each new middle, as the globe turns). Fit and Center On set it again.
+		/// </summary>
+		private Vec3? _anchor;
+		private Vec3 Anchor => _anchor ??= _centre!.Value;
+
+		/// <summary>Where a spot is on the flat map, km east and north of the view's middle.</summary>
+		private (double E, double N) Flat(Vec3 p)
+		{
+			var (e, n) = NavMapProjection.Project(Anchor, p);
+			var (ce, cn) = NavMapProjection.Project(Anchor, _centre!.Value);
+			return (e - ce, n - cn);
+		}
+
+		/// <summary>The spot km east and north of the view's middle on the flat map.</summary>
+		private Vec3 FlatBack(double e, double n, double radius)
+		{
+			var (ce, cn) = NavMapProjection.Project(Anchor, _centre!.Value);
+			return NavMapProjection.Unproject(Anchor, ce + e, cn + n, radius);
+		}
+
+		/// <summary>Moves the view's middle; on the flat map the map itself stays put (unless it's gone far from its middle).</summary>
+		private void SetCentre(Vec3 c, bool anchor)
+		{
+			_centre = c;
+			double r = Vec.Length(c);
+			if (anchor || _anchor is not Vec3 a || r <= 0 || Vec.Distance(a, c) > r * 0.5) _anchor = c;
+		}
+
 		private (double X, double Y) Px(Vec3 p)
 		{
-			(double e, double n) = NavMapProjection.Project(_centre!.Value, p);
+			(double e, double n) = Globe ? (0, 0) : Flat(p);
 			if (Globe) (e, n, _) = GlobeProjection.Project(_centre!.Value, p);
 			if (Turn != 0)
 			{
@@ -704,7 +734,7 @@ public sealed partial class RouteMapView : UserControl
 		{
 			double e = (screen.X - Bounds.Width / 2) / _k, n = -(screen.Y - Bounds.Height / 2) / _k;
 			(e, n) = Unturn(e, n);
-			if (!Globe) return NavMapProjection.Unproject(_centre!.Value, e, n, radius);
+			if (!Globe) return FlatBack(e, n, radius);
 			// Off the globe: the nearest spot on its edge.
 			double d = Math.Sqrt(e * e + n * n), most = radius * 0.9999;
 			if (d > most) { e *= most / d; n *= most / d; }
@@ -728,14 +758,14 @@ public sealed partial class RouteMapView : UserControl
 			var pts = AllPoints().Select(V).ToList();
 			if (pts.Count == 0)
 			{
-				if (_owner.Vm.Latest() is { Local: { } here }) { _centre = here; _k = Globe ? GlobeK(here) : 60; }
+				if (_owner.Vm.Latest() is { Local: { } here }) { SetCentre(here, anchor: true); _k = Globe ? GlobeK(here) : 60; }
 				if (redraw) InvalidateVisual();
 				return;
 			}
 			double sx = pts.Average(p => p.X), sy = pts.Average(p => p.Y), sz = pts.Average(p => p.Z);
 			double r = pts.Average(p => Vec.Length(p));
 			double l = Math.Sqrt(sx * sx + sy * sy + sz * sz);
-			_centre = l > 0 ? new Vec3(sx / l * r, sy / l * r, sz / l * r) : pts[0];
+			SetCentre(l > 0 ? new Vec3(sx / l * r, sy / l * r, sz / l * r) : pts[0], anchor: true);
 			if (Globe)
 			{
 				// The whole globe, turned so the points face you.
@@ -762,7 +792,7 @@ public sealed partial class RouteMapView : UserControl
 
 		public void CentreOnMe(bool quiet = false)
 		{
-			if (_owner.Vm.Latest() is { Local: { } here } s && (Container == null || s.ContainerClassification == Container)) { _centre = here; InvalidateVisual(); }
+			if (_owner.Vm.Latest() is { Local: { } here } s && (Container == null || s.ContainerClassification == Container)) { SetCentre(here, anchor: false); InvalidateVisual(); }
 			else if (!quiet) _owner.Say("No position on this route's moon or planet right now.", bad: true);
 		}
 
@@ -792,7 +822,7 @@ public sealed partial class RouteMapView : UserControl
 
 		public void CentreOn(RoutePoint p)
 		{
-			_centre = V(p);
+			SetCentre(V(p), anchor: false);
 			InvalidateVisual();
 		}
 
@@ -811,11 +841,14 @@ public sealed partial class RouteMapView : UserControl
 			// Grid: a "nice" step of about 120 px.
 			double stepKm = Nice(120 / _k);
 			double half = Math.Max(w, h) / 2 / _k;
-			for (double d = 0; !Globe && d <= half + stepKm; d += stepKm)
+			// v2.0.5: on the flat map the grid is the map's, so it slides with it when you pan.
+			var (gce, gcn) = !Globe && Turn == 0 ? NavMapProjection.Project(Anchor, _centre.Value) : (0.0, 0.0);
+			double ge = gce - Math.Floor(gce / stepKm) * stepKm, gn = gcn - Math.Floor(gcn / stepKm) * stepKm;
+			for (double d = 0; !Globe && d <= half + 2 * stepKm; d += stepKm)
 			{
 				foreach (double s in d == 0 ? new[] { 0.0 } : new[] { d, -d })
 				{
-					double x = w / 2 + s * _k, y = h / 2 - s * _k;
+					double x = w / 2 + (s - ge) * _k, y = h / 2 - (s - gn) * _k;
 					ctx.DrawLine(GridPen, new Point(x, 0), new Point(x, h));
 					ctx.DrawLine(GridPen, new Point(0, y), new Point(w, y));
 				}
@@ -1049,7 +1082,9 @@ public sealed partial class RouteMapView : UserControl
 			{
 				double r = Vec.Length(_centre.Value);
 				var (de, dn) = Unturn(-(p.X - _last.X) / _k, (p.Y - _last.Y) / _k);
-				_centre = NavMapProjection.Unproject(_centre.Value, de, dn, r);
+				// Globe: drag turns it. Flat: drag slides the map, which doesn't change shape.
+				if (Globe) { _centre = NavMapProjection.Unproject(_centre.Value, de, dn, r); _anchor = null; }
+				else SetCentre(FlatBack(de, dn, r), anchor: false);
 			}
 			_last = p;
 			InvalidateVisual();
@@ -1159,7 +1194,7 @@ public sealed partial class RouteMapView : UserControl
 			double ex = (p.X - Bounds.Width / 2) / _k, ny = -(p.Y - Bounds.Height / 2) / _k;
 			double ex2 = (p.X - Bounds.Width / 2) / newK, ny2 = -(p.Y - Bounds.Height / 2) / newK;
 			var (we, wn) = Unturn(ex - ex2, ny - ny2);
-			_centre = NavMapProjection.Unproject(_centre.Value, we, wn, Vec.Length(_centre.Value));
+			SetCentre(FlatBack(we, wn, Vec.Length(_centre.Value)), anchor: false);
 			_k = newK;
 			e.Handled = true;
 			InvalidateVisual();
