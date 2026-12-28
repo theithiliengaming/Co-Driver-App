@@ -160,6 +160,27 @@ public sealed class TerrainCard : Border
 	internal System.Threading.Tasks.Task ImportGroundAsync() => ImportMapAsync();
 	internal System.Threading.Tasks.Task ExportFileAsync(string kind) => SaveExportAsync(kind, _drivenOnly.IsChecked == true);
 
+	/// <summary>
+	/// v2.0.5: Save to Library - the ground made here (mesh, topo lines and points, each on its own layer) kept in the
+	/// library on this PC, with its place and orientation, without exporting it anywhere. Flight Course shows it under
+	/// a course (Backgrounds); Export there or here takes it to Rhino or CAD later.
+	/// </summary>
+	internal async System.Threading.Tasks.Task SaveToLibraryAsync()
+	{
+		if (_body.SelectedItem as string is not string body) { Say("Pick a moon or planet first.", bad: true); return; }
+		bool driven = _drivenOnly.IsChecked == true;
+		Say("Saving to the Library…");
+		var (item, problem) = await System.Threading.Tasks.Task.Run(() =>
+		{
+			if (_shell.Ground.Model(body, driven) is not { } model) return ((TerrainLibraryItem?)null, (string?)("Nothing to save - no ground mapped on " + _shell.BodyNameOf(body) + (driven ? " from driving" : "") + " yet."));
+			if (ShapeWriter.Write(".dxf", model, out string? why, out _) is not { } data) return (null, why);
+			string name = $"{_shell.BodyNameOf(body)} ground {DateTime.Now:yyyy-MM-dd HHmm}.dxf";
+			return TerrainLibrary.Add(name, data, body, null);
+		});
+		if (item == null) { Say("Couldn't save to the Library: " + problem, bad: true); return; }
+		Say($"Saved to the Library as '{item.Name}' ({item.Holds}). Flight Course shows it under a course on {_shell.BodyNameOf(body)} (Backgrounds).");
+	}
+
 	// ───────────────────────── recording
 
 	// Ground points only: peaks and valleys are marked by hand, and edges are gone (v1.4.2).
@@ -443,6 +464,9 @@ public sealed class TerrainCard : Border
 		Button dxf = new Button { Content = "Topo lines (.dxf)…", FontSize = 11, Padding = new Thickness(6, 2) };
 		ToolTip.SetTip(dxf, "The contour lines at their heights (major lines on their own layer) - opens in Rhino and CAD");
 		dxf.Click += async (object? _, RoutedEventArgs _) => await SaveExportAsync("dxf", drivenOnly.IsChecked == true);
+		Button lib = new Button { Content = "⛁ Save to Library", FontSize = 11, Padding = new Thickness(6, 2) };
+		ToolTip.SetTip(lib, "Keep the ground made here - mesh, topo lines and points, each on its own layer - in the library on this PC, in place, without exporting it. Flight Course shows it under a course (Backgrounds).");
+		lib.Click += async (object? _, RoutedEventArgs _) => await SaveToLibraryAsync();
 		CheckBox live = new CheckBox { Content = "Live points file while I map", IsChecked = GroundMapSettings.Current.LiveFile };
 		ToolTip.SetTip(live, "Every new ground point is added to terrain/live/<moon>.xyz as you drive - point Grasshopper's Read File at it (with updates on) to build the mesh live");
 		live.IsCheckedChanged += (object? _, RoutedEventArgs _) =>
@@ -468,6 +492,7 @@ public sealed class TerrainCard : Border
 			{
 				new TextBlock { Text = "For Rhino, CAD and Your Own Pipelines", FontSize = 11, Foreground = Muted },
 				Note("Files on this PC in metres - X east, Y north, Z up - from a fixed point on this moon or planet, so everything you export lines up, whenever you export it. Each file's header says where that point is."),
+				new WrapPanel { Children = { Gap(lib) } },
 				new WrapPanel { Children = { Gap(obj), Gap(xyz), Gap(dxf) } },
 				drivenOnly,
 				new WrapPanel { Children = { Gap(live), Gap(folder) } }

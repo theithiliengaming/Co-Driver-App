@@ -40,7 +40,7 @@ public sealed partial class FlightCourseView : UserControl
 	private bool _filling;
 	private GhostRun? _run;
 	private readonly TerrainCard _terrain;
-	private readonly TerrainLibraryCard? _library;
+	private readonly TerrainLibraryCard _library;
 	/// <summary>The body of the library file last viewed: the 3D view stays on it until a capture starts or another is viewed.</summary>
 	private string? _libraryBody;
 	private IReadOnlyList<(string Path, TerrainLayer Layer)>? _terrainFiles;
@@ -62,19 +62,26 @@ public sealed partial class FlightCourseView : UserControl
 		_view = new Viewport(this);
 		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual(), tools: _survey);
 		_terrain.ViewBody = () => ViewBody();
-		if (groundOnly)
+		// v2.0.5: Flight Course has the library too (its Backgrounds card), so 3D files can sit under a course.
+		_library = new TerrainLibraryCard(shell, () => ViewBody() ?? _terrain.ChosenBody);
+		_library.Window = () => TopLevel.GetTopLevel(this);
+		_library.View = item =>
 		{
-			_library = new TerrainLibraryCard(shell, () => ViewBody() ?? _terrain.ChosenBody);
-			_library.View = item =>
+			_libraryBody = item.Body;
+			_surface = null;
+			if (TerrainLibrary.Model(item) is not { } m || MiddleOf(item, m) is not { } mid) { Say("That file can't be read any more.", bad: true); return; }
+			// With a course open, keep it in view too: frame the file and the course together.
+			if (!_groundOnly && _course is { Gates.Count: > 0 } c)
 			{
-				_libraryBody = item.Body;
-				_surface = null;
-				if (TerrainLibrary.Model(item) is { } m && MiddleOf(item, m) is { } mid) _view.CentreOnSize(mid.At, mid.SizeM);
-				else Say("That file can't be read any more.", bad: true);
-			};
-			_terrain.BodyPicked += () => { _libraryBody = null; _surface = null; };
-		}
-		Action libraryChanged = () => Dispatcher.UIThread.Post(() => _view.InvalidateVisual());
+				Vec3 mine = new(c.Gates.Average(g => g.X), c.Gates.Average(g => g.Y), c.Gates.Average(g => g.Z));
+				double apart = Vec.Distance(mine, mid.At) * 1000;
+				if (apart > 50_000) Say($"{item.Name} is {apart / 1000:0} km from the course - it may be placed wrong (Maps ▸ 3D (Terrain) ▸ Library: Place Here, Body X/Y/Z).", bad: true);
+				else { _view.CentreOnSize(Vec.Scale(Vec.Add(mine, mid.At), 0.5), Math.Max(mid.SizeM, apart * 2 + 400)); return; }
+			}
+			_view.CentreOnSize(mid.At, mid.SizeM);
+		};
+		if (groundOnly) _terrain.BodyPicked += () => { _libraryBody = null; _surface = null; };
+		Action libraryChanged = () => Dispatcher.UIThread.Post(() => { _view.InvalidateVisual(); if (!_groundOnly) DrawSide(); });
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed += libraryChanged;
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed -= libraryChanged;
 		TerrainFeatures.Changed += () => Dispatcher.UIThread.Post(() => { _surface = null; _view.InvalidateVisual(); });
@@ -149,7 +156,7 @@ public sealed partial class FlightCourseView : UserControl
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 12, Children = { groundCard, _library!, MeshCard(shaping: _survey), _terrain } }
+			? new StackPanel { Spacing = 12, Children = { groundCard, _library, MeshCard(shaping: _survey), _terrain } }
 			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -220,7 +227,8 @@ public sealed partial class FlightCourseView : UserControl
 				codes,
 				CommandRibbon.Cmd("⛰", "Build Mesh", "Build the mesh and topo lines again from every recorded point now", () => { _rebuilds++; Redraw(); }))
 			.Group("Files",
-				CommandRibbon.Cmd("▣", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library!.ImportAsync()),
+				CommandRibbon.Cmd("⛁", "Save to Library", "Keep the ground made here (mesh, topo lines and points, each on its own layer) in the library on this PC, in place - Flight Course can show it under a course", () => _ = _terrain.SaveToLibraryAsync()),
+				CommandRibbon.Cmd("▣", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library.ImportAsync()),
 				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Export for CAD",
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
@@ -604,7 +612,7 @@ public sealed partial class FlightCourseView : UserControl
 	}
 
 	/// <summary>CI preview: turn to the newest library file.</summary>
-	public void PreviewLibrary() { if (TerrainLibrary.All.Count > 0) _library?.View(TerrainLibrary.All[0]); }
+	public void PreviewLibrary() { if (TerrainLibrary.All.Count > 0) _library.View(TerrainLibrary.All[0]); }
 
 	/// <summary>CI preview: open a course and check a run against it.</summary>
 	public void PreviewOpen(string path, GhostRun run, string selectGate)
@@ -952,6 +960,18 @@ public sealed partial class FlightCourseView : UserControl
 			Row("Floors", ColourPick(c.Colours.Floor, FloorColour, v => c.Colours.Floor = v)),
 			Row("Boundaries", ColourPick(c.Colours.Boundary, BoundaryColour, v => c.Colours.Boundary = v))));
 
+		// v2.0.5: 3D files under the course (the library's, on this moon or planet), each shown like a CAD xref.
+		StackPanel backs = new StackPanel { Spacing = 6 };
+		foreach (TerrainLibraryItem item in TerrainLibrary.All.Where(i => string.Equals(i.Body, c.Container, StringComparison.OrdinalIgnoreCase)))
+			backs.Children.Add(BackgroundRow(item));
+		if (backs.Children.Count == 0) backs.Children.Add(Note("None on " + (c.Container.Length > 0 ? _shell.BodyNameOf(c.Container) : "this course's moon or planet") + " yet."));
+		Button importB = new Button { Content = "Import 3D Files…" };
+		ToolTip.SetTip(importB, "Add Rhino, mesh, CAD or point files to the library, to show under the course");
+		importB.Click += (object? _, RoutedEventArgs _) => _ = _library.ImportAsync();
+		_side.Children.Add(Card("Backgrounds · " + TerrainLibrary.All.Count(i => string.Equals(i.Body, c.Container, StringComparison.OrdinalIgnoreCase)),
+			Note("3D files from the library on this course's moon or planet: your topo and meshes from Maps ▸ 3D (Terrain) (Save to Library there), or files from Rhino and CAD. They keep their place and orientation, before, during or after you build the course." + (GroundMapSettings.Current.CourseGround ? "" : " Turn on ⛰ Ground to see them.")),
+			backs, importB, _library.PlaceForm));
+
 		// Check a saved run.
 		ComboBox runs = new ComboBox { PlaceholderText = "pick a saved run", HorizontalAlignment = HorizontalAlignment.Stretch };
 		foreach (var (_, r) in GhostStore.All()) runs.Items.Add(new ComboBoxItem { Content = r.Name + (r.Driver.Length > 0 ? " · " + r.Driver : ""), Tag = r });
@@ -1192,6 +1212,32 @@ public sealed partial class FlightCourseView : UserControl
 
 	private static Control Gap(Control c) { c.Margin = new Thickness(0, 0, 6, 4); return c; }
 
+	private Control BackgroundRow(TerrainLibraryItem item)
+	{
+		void Set(TerrainLibraryItem now) { if (TerrainLibrary.Update(now) is { } problem) Say("Couldn't save: " + problem, bad: true); }
+		CheckBox show = new CheckBox { IsChecked = item.Shown, VerticalAlignment = VerticalAlignment.Center };
+		ToolTip.SetTip(show, "Show it under the course");
+		show.IsCheckedChanged += (object? _, RoutedEventArgs _) => Dispatcher.UIThread.Post(() => Set(item with { Shown = show.IsChecked == true }));
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+		head.Children.Add(show);
+		TextBlock name = new TextBlock { Text = item.Name, FontWeight = FontWeight.SemiBold, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+		ToolTip.SetTip(name, item.Holds);
+		Grid.SetColumn(name, 1);
+		head.Children.Add(name);
+		Button view = Small("View", "Turn the view to it (with the course)", true, () => { if (!item.Shown) Set(item with { Shown = true }); _library.View(item); });
+		Grid.SetColumn(view, 2);
+		head.Children.Add(view);
+		bool open = TerrainLibraryCard.Open.Contains(item.Id);
+		Button xref = Small(open ? "Layers & Colors ▴" : "Layers & Colors ▾", "Show or hide its surfaces, lines, points and layers, color them, and make it see-through", true, () =>
+		{
+			if (!TerrainLibraryCard.Open.Add(item.Id)) TerrainLibraryCard.Open.Remove(item.Id);
+			DrawSide();
+		});
+		StackPanel box = new StackPanel { Spacing = 2, Children = { head, xref } };
+		if (open) box.Children.Add(TerrainXref.For(item, now => Dispatcher.UIThread.Post(() => Set(now))));
+		return new Border { Background = new SolidColorBrush(Color.FromArgb(18, 207, 233, 245)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 6), Child = box };
+	}
+
 	private void Recheck()
 	{
 		if (_course == null || _run == null || _run.Samples.Count < 2) { _check = null; return; }
@@ -1319,17 +1365,28 @@ public sealed partial class FlightCourseView : UserControl
 
 		private readonly Dictionary<string, (TerrainLibraryItem Item, Vec3 Origin, Vec3[] V, Vec3[] P, (Vec3, Vec3)[] L)> _placed = new();
 
-		/// <summary>The library's files: meshes lit in one colour (or as lines), points as dots, lines as lines.</summary>
+		/// <summary>
+		/// The library's files, each like a CAD xref (v2.0.5): its kinds and layers on or off, a color per kind or layer
+		/// (or the file's own layer colors), and how see-through. Meshes lit, lines as lines, points as dots.
+		/// </summary>
 		private void DrawLibrary(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 		{
 			var shown = _owner.LibraryShown();
 			foreach (string gone in _placed.Keys.Where(k => shown.All(s => s.Item.Id != k)).ToList()) _placed.Remove(gone);
 			if (shown.Count == 0) return;
-			IBrush[] shades = MeshBrushes.TryGetValue(_owner.MeshColour, out IBrush[]? found) ? found : MeshBrushes["green"];
+			Color usualMesh = MeshColours.FirstOrDefault(c => c.Id == _owner.MeshColour).Colour;
+			if (usualMesh == default) usualMesh = MeshColours.First(c => c.Id == "green").Colour;
 			Vec3 light = Vec.Normalise(new Vec3(-0.5, 0.6, 0.8));
 			string style = _owner.ViewStyle;
-			IPen[] edges = shades.Select(b => (IPen)new Pen(b, 0.6)).ToArray();
-			var faces = new List<(Point A, Point B, Point C, double Depth, int L)>();
+			var faces = new List<(Point A, Point B, Point C, double Depth, IBrush Fill, IPen Edge)>();
+			var brushes = new Dictionary<(Color, int, byte), (IBrush, IPen)>();
+			(IBrush, IPen) Shade(Color c, int l, byte alpha)
+			{
+				if (brushes.TryGetValue((c, l, alpha), out var got)) return got;
+				double k = 0.42 + 0.58 * l / 7.0;
+				var brush = new SolidColorBrush(Color.FromArgb(alpha, (byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k)));
+				return brushes[(c, l, alpha)] = (brush, new Pen(brush, alpha >= 230 ? 0.6 : 0));
+			}
 			foreach (var (item, m) in shown)
 			{
 				if (!_placed.TryGetValue(item.Id, out var at) || at.Item != item || at.Origin != f.Origin)
@@ -1338,15 +1395,24 @@ public sealed partial class FlightCourseView : UserControl
 					Vec3 To(Vec3 p) => Local(f, item.OnBody(p, on));
 					_placed[item.Id] = at = (item, f.Origin, m.Vertices.Select(To).ToArray(), m.Points.Select(To).ToArray(), m.Lines.Select(l => (To(l.A), To(l.B))).ToArray());
 				}
+				if (!item.ShowsKind(LibraryKinds.Faces)) continue;
+				bool layered = m.HasLayers;
+				byte alpha = (byte)Math.Round(240 * Math.Clamp(item.Opacity, 0.1, 1));
 				var seen = new (Point P, double Depth)?[at.V.Length];
 				for (int i = 0; i < seen.Length; i++) seen[i] = Screen(Ex(at.V[i]));
-				foreach (var (a, b, c) in m.Faces)
+				for (int fi = 0; fi < m.Faces.Count; fi++)
 				{
+					var (a, b, c) = m.Faces[fi];
+					int layer = layered ? m.FaceLayer[fi] : -1;
+					if (layered && !item.ShowsLayer(m, layer)) continue;
 					if (seen[a] is not { } pa || seen[b] is not { } pb || seen[c] is not { } pc) continue;
 					Vec3 u = Vec.Sub(Ex(at.V[b]), Ex(at.V[a])), v = Vec.Sub(Ex(at.V[c]), Ex(at.V[a]));
 					Vec3 n = Vec.Normalise(new Vec3(u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X));
 					if (n.Z < 0) n = Vec.Scale(n, -1);
-					faces.Add((pa.P, pb.P, pc.P, (pa.Depth + pb.Depth + pc.Depth) / 3, (int)Math.Round(Math.Clamp(Vec.Dot(n, light), 0, 1) * 7)));
+					int l = (int)Math.Round(Math.Clamp(Vec.Dot(n, light), 0, 1) * 7);
+					Color col = ColourOr(item.ColourOf(m, LibraryKinds.Faces, layer) ?? "", usualMesh);
+					var (fill, edge) = Shade(col, l, alpha);
+					faces.Add((pa.P, pb.P, pc.P, (pa.Depth + pb.Depth + pc.Depth) / 3, fill, edge));
 				}
 			}
 			foreach (var t in faces.OrderByDescending(x => x.Depth))
@@ -1360,20 +1426,42 @@ public sealed partial class FlightCourseView : UserControl
 					g.EndFigure(true);
 				}
 				// Shaded faces get an edge of their own colour, so no gaps show between them.
-				if (style == "shaded") ctx.DrawGeometry(shades[t.L], edges[t.L], geo);
+				if (style == "shaded") ctx.DrawGeometry(t.Fill, t.Edge, geo);
 				else ctx.DrawGeometry(style == "hidden" ? Sky : null, HiddenEdge, geo);
 			}
-			foreach (var (item, _) in shown)
+			var pens = new Dictionary<(Color, byte), IPen>();
+			var dots = new Dictionary<(Color, byte), IBrush>();
+			foreach (var (item, m) in shown)
 			{
 				var at = _placed[item.Id];
-				foreach (var (a, b) in at.L) Seg(ctx, LightMinor, Ex(a), Ex(b));
-				foreach (Vec3 p in at.P)
-					if (Screen(Ex(p)) is { } s) ctx.FillRectangle(LibraryDot, new Rect(s.P.X - 1.25, s.P.Y - 1.25, 2.5, 2.5));
+				bool layered = m.HasLayers;
+				byte alpha = (byte)Math.Round(255 * Math.Clamp(item.Opacity, 0.1, 1));
+				if (item.ShowsKind(LibraryKinds.Lines))
+					for (int i = 0; i < at.L.Length; i++)
+					{
+						int layer = layered ? m.LineLayer[i] : -1;
+						if (layered && !item.ShowsLayer(m, layer)) continue;
+						Color c = ColourOr(item.ColourOf(m, LibraryKinds.Lines, layer) ?? "", LibraryLine);
+						byte a = (byte)(alpha * 150 / 255);
+						if (!pens.TryGetValue((c, a), out IPen? pen)) pens[(c, a)] = pen = new Pen(new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)), 0.8);
+						Seg(ctx, pen, Ex(at.L[i].Item1), Ex(at.L[i].Item2));
+					}
+				if (item.ShowsKind(LibraryKinds.Points))
+					for (int i = 0; i < at.P.Length; i++)
+					{
+						int layer = layered ? m.PointLayer[i] : -1;
+						if (layered && !item.ShowsLayer(m, layer)) continue;
+						if (Screen(Ex(at.P[i])) is not { } s) continue;
+						Color c = ColourOr(item.ColourOf(m, LibraryKinds.Points, layer) ?? "", LibraryLine);
+						if (!dots.TryGetValue((c, alpha), out IBrush? dot)) dots[(c, alpha)] = dot = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+						ctx.FillRectangle(dot, new Rect(s.P.X - 1.25, s.P.Y - 1.25, 2.5, 2.5));
+					}
 				if (GroundMapSettings.Current.ShowNames && at.V.Concat(at.P).Concat(at.L.Select(l => l.Item1)).Select(Ex).Select(Screen).FirstOrDefault(x => x != null) is { } start)
 					Text(ctx, item.Name, start.P.X + 6, start.P.Y + 4, 10.5, new SolidColorBrush(Color.FromArgb(210, 190, 230, 190)));
 			}
 		}
 
+		private static readonly Color LibraryLine = Color.FromRgb(127, 227, 255);
 		private static readonly IBrush LibraryDot = new SolidColorBrush(Color.FromRgb(127, 227, 255));
 
 		/// <summary>World metres → screen, or null when behind the camera. Also the depth (for sizes).</summary>
