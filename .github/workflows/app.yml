@@ -517,6 +517,8 @@ jobs:
             @('RMAP', @('--page','maps','routemap','--routemap-preview')),
             @('RGLOBE', @('--page','maps','routemap','--routemap-preview','--globe')),
             @('FLIGHT', @('--page','routes','flight','--flight-preview')),
+            @('REPLAY', @('--page','routes','flight','--flight-preview','--replay')),
+            @('STREAM', @('--page','routes','flight','--flight-preview','--replay-stream')),
             @('ACT', @('--page','activity')),
             @('RCEV', @('--page','racecontrol','events','--page-demo')),
             @('RCOV', @('--page','racecontrol','overlays','--page-demo')),

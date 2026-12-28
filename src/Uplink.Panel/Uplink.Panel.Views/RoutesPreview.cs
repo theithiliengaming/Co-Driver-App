@@ -959,7 +959,7 @@ public static class RoutesPreview
 	}
 
 	/// <summary>CI: a figure-8 flight course in 3D, with a flown run checked against it (one breach in lap 2).</summary>
-	public static void ShowFlight(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell, bool groundOnly = false)
+	public static void ShowFlight(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell, bool groundOnly = false, bool replay = false, bool stream = false)
 	{
 		var c0 = new Uplink.Contracts.Vec3(200, -105, 190);
 		double r0 = Vec.Length(c0);
@@ -1036,7 +1036,7 @@ public static class RoutesPreview
 		}
 		var view = new FlightCourseView(shell, groundOnly);
 		Window window = new Window { Title = groundOnly ? "Uplink · Maps ▸ 3D (Terrain) preview" : "Uplink · Flight course preview", Width = 1280, Height = 800, Content = view };
-		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); }, DispatcherPriority.Background);
+		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); if (replay && path != null && !groundOnly) view.PreviewReplay(new[] { run, Rival(run) }, stream); }, DispatcherPriority.Background);
 		if (owner != null) window.Show(owner); else window.Show();
 	}
 
@@ -1044,6 +1044,19 @@ public static class RoutesPreview
 	/// CI (Co-Pilot): flight practice on a figure 8 - one run flown in full (kept as the best), a second, faster one
 	/// part-way round with a ceiling breach going on. Race ▸ Practice shows the card; the Flight HUD shows on its own.
 	/// </summary>
+	/// <summary>CI: a second run of the same course for the replay - a wider line, a little slower.</summary>
+	private static GhostRun Rival(GhostRun run)
+	{
+		var other = new GhostRun { Name = "Earlier run", Container = run.Container, Driver = "Preview (earlier)", CreatedUtc = run.CreatedUtc.AddDays(-1), FinishMs = run.FinishMs + 6000 };
+		for (int i = 0; i < run.Samples.Count; i++)
+		{
+			double[] s = run.Samples[i];
+			double r = Math.Sqrt(s[1] * s[1] + s[2] * s[2] + s[3] * s[3]), k = (r + 0.03 * Math.Sin(i / 9.0)) / r;
+			other.Samples.Add(new[] { s[0] * 1.04, s[1] * k + 0.04 * Math.Sin(i / 23.0), s[2] * k, s[3] * k });
+		}
+		return other;
+	}
+
 	public static void ShowFlightPractice(Window? owner, Uplink.Panel.ViewModels.ShellViewModel shell)
 	{
 		var c0 = new Uplink.Contracts.Vec3(200, -105, 190);

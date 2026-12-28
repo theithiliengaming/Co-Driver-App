@@ -1130,7 +1130,7 @@ public class App : Application
 			if ((array.Contains("--flight-preview") || array.Contains("--ground-preview")) && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel flightShell)
 			{
 				bool groundOnly = array.Contains("--ground-preview");
-				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell, groundOnly), DispatcherPriority.Background);
+				Dispatcher.UIThread.Post(() => RoutesPreview.ShowFlight(classicDesktopStyleApplicationLifetime.MainWindow, flightShell, groundOnly, array.Contains("--replay") || array.Contains("--replay-stream"), array.Contains("--replay-stream")), DispatcherPriority.Background);
 			}
 			if (array.Contains("--flight-practice-preview") && classicDesktopStyleApplicationLifetime.MainWindow?.DataContext is Uplink.Panel.ViewModels.ShellViewModel practiceShell)
 			{

@@ -980,6 +980,7 @@ public sealed partial class FlightCourseView : UserControl
 			if ((runs.SelectedItem as ComboBoxItem)?.Tag is not GhostRun r) return;
 			Dispatcher.UIThread.Post(() => { _run = r; Recheck(); DrawSide(); _view.InvalidateVisual(); });
 		};
+		if (!_groundOnly) _side.Children.Add(ReplayCard());
 		_side.Children.Add(Card("Check a Run", Note("Fly the course in Race ▸ Practice and save the run (or import one), then check it here: its path is drawn in the view, with each pass, lap time and breach."), runs, Results()));
 		_view.InvalidateVisual();
 	}
@@ -1271,7 +1272,7 @@ public sealed partial class FlightCourseView : UserControl
 	/// The 3D view: the course in metres around its middle (east, north, up), seen by an orbiting camera. Drawn with
 	/// plain 2D drawing; spheres as rings, planes as rectangles, limits as see-through disks, the run's path as a line.
 	/// </summary>
-	private sealed class Viewport : Control
+	private sealed partial class Viewport : Control
 	{
 		private readonly FlightCourseView _owner;
 		private double _yaw = -30, _pitch = 30, _dist = 4000;
@@ -1492,6 +1493,7 @@ public sealed partial class FlightCourseView : UserControl
 				Text(ctx, _owner._groundOnly ? "No terrain yet. Record some, or import a 3D file (Library, on the right)." : "No gates or terrain yet. Pick or make a course on the right, or record some terrain.", 16, h / 2 - 8, 13, Brushes.White);
 				return;
 			}
+			ReplayCamera(f);
 			var gates = c?.Gates.ToDictionary(g => g.Id, g => Local(f, g.At)) ?? new Dictionary<string, Vec3>();
 			IReadOnlyList<TerrainLayer> terrain = _owner.TerrainShown();
 			var everything = gates.Values.Concat(terrain.SelectMany(l => Thin(l.Samples, 1000)).Select(t => Local(f, new Vec3(t[0], t[1], t[2])))).ToList();
@@ -1608,10 +1610,13 @@ public sealed partial class FlightCourseView : UserControl
 
 			}
 
+			DrawReplay(ctx, f);
+
 			// You, live.
 			if (_owner._shell.Nav.HereLocal is Vec3 here && (c == null ? string.Equals(_owner._shell.Nav.HereContainer, _owner.ViewBody(), StringComparison.OrdinalIgnoreCase) : !c.IsLocal || _owner._shell.Nav.HereContainer == c.Container) && Screen(Local(f, here)) is { } me)
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), me.P, 6, 6);
 
+			if (Stream) { DrawReplayBoard(ctx); return; }
 			Text(ctx, (_owner.ShowGrid ? $"{RouteFormat.ShortDistance(step / 1000)} grid · " : "") + $"{_dist / 1000:0.0} km away" + (surface is { } su ? $" · ground mesh {su.StepM:0.#} m · topo every {su.Interval:0.#} m, major every {su.Interval * 10:0.#} m" : ""), 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
 		}
 
