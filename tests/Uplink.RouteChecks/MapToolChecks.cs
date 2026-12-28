@@ -31,6 +31,17 @@ internal static class MapToolChecks
 		var ring = MapTools.Ring(P(-30, 60), 5, R, 36);
 		Check(ring.Count == 37 && ring.All(p => Near(MapTools.BearingTo(P(-30, 60), p, R).Km, 5, 1e-6)) && Vec.Distance(ring[0], ring[^1]) < 1e-9, "rings: every point is 5 km out, and the ring closes");
 
+		// Measure: from the start over the curve, headings out and on arrival
+		var m = MapTools.Measure([P(0, 0), P(0, 90)], R)!;
+		Check(Near(m.FromStartKm, quarter, 1e-6) && Near(m.ThroughKm, R * Math.Sqrt(2), 1e-6) && Near(m.StartHeadingDeg, 90, 1e-6) && Near(m.ArriveHeadingDeg, 90, 1e-6), "measure: a quarter of the way round - over the ground, straight through, due east all the way");
+		var diag = MapTools.Measure([P(0, 0, 0), P(40, 60, 250)], R)!;
+		Check(diag.StartHeadingDeg < diag.ArriveHeadingDeg - 5 && Near(diag.ClimbM, 250, 1e-6) && diag.FromStartKm > diag.ThroughKm, "measure: on a sphere you arrive on another heading than you set off on, and the ground is longer than the line through");
+		var three = MapTools.Measure([P(0, 0), P(0, 0.01), P(0.01, 0.01)], R)!;
+		Check(Near(three.PathKm, 2 * Math.PI * R * 0.01 / 180, 1e-4) && Near(three.LegHeadingDeg, 0, 0.01) && Near(three.StartHeadingDeg, 45, 0.05) && three.AreaKm2 > 0, "measure: path, last leg (north), heading from the start (north-east), area");
+		Check(MapTools.Measure([P(0, 0)], R) == null && Near(MapTools.RadiusOf([P(1, 2, 0), P(3, 4, 0)])!.Value, R, 1e-9), "measure: needs two points; the radius comes from the clicked points");
+		var arc = MapTools.Curve(P(0, 0), P(0, 90), R, 4);
+		Check(arc.Count == 5 && arc.All(c => Near(Vec.Length(c), R, 1e-9)) && Near(Geodetic.ToGeographic(arc[2], R).LongitudeDegrees, 45, 1e-6), "measure: the drawn line follows the curve of the body");
+
 		// Profile, cross-section
 		var climb = MapTools.Profile([P(0, 0, 0), P(0, 0.01, 100), P(0, 0.02, 40)], R, stepKm: 0.1);
 		Check(Near(climb.ClimbM, 100, 1e-3) && Near(climb.DescentM, 60, 1e-3) && Near(climb.LengthKm, MapTools.PathKm([P(0, 0), P(0, 0.01), P(0, 0.02)], R), 1e-6), "profile: climb, descent and length");

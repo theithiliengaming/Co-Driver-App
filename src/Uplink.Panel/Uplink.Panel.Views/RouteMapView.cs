@@ -901,7 +901,17 @@ public sealed partial class RouteMapView : UserControl
 				{
 					var (tx, ty) = Px(_owner.ToolPoints[i]);
 					ctx.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 212, 95)), null, new Point(tx, ty), 4, 4);
-					if (i > 0) { var (px0, py0) = Px(_owner.ToolPoints[i - 1]); ctx.DrawLine(toolPen, new Point(px0, py0), new Point(tx, ty)); }
+					if (i > 0)
+					{
+						// Drawn over the curve of the body, as it's measured.
+						var curve = MapTools.Curve(_owner.ToolPoints[i - 1], _owner.ToolPoints[i], MapTools.RadiusOf(_owner.ToolPoints) ?? Vec.Length(_owner.ToolPoints[i]));
+						for (int k = 1; k < curve.Count; k++)
+						{
+							var (ax, ay) = Px(curve[k - 1]);
+							var (bx, by) = Px(curve[k]);
+							ctx.DrawLine(toolPen, new Point(ax, ay), new Point(bx, by));
+						}
+					}
 				}
 			}
 			if (Box is { } box) ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 61, 201, 214)), new Pen(new SolidColorBrush(Color.FromRgb(61, 201, 214)), 1, new DashStyle(new double[] { 3, 2 }, 0)), new Rect(box.A, box.B));

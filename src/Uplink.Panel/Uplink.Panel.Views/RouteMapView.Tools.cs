@@ -285,13 +285,22 @@ public sealed partial class RouteMapView : IMapCommandHost
 		_map.InvalidateVisual();
 	}
 
+	/// <summary>
+	/// Measure's line: from the start to the last click over the curve of the moon or planet (and, for comparison, straight
+	/// through it), the heading to set off on and the heading you arrive on, the height difference, the whole path, its last
+	/// leg and the area. The body's size comes from the clicked points themselves.
+	/// </summary>
 	private string MeasureWords()
 	{
-		double r = RadiusOf(SelectedRoute);
-		if (ToolPoints.Count < 2) return "Measure: click the next point.";
-		var (bearing, legKm) = MapTools.BearingTo(ToolPoints[^2], ToolPoints[^1], r);
-		string words = $"Path {RouteFormat.ShortDistance(MapTools.PathKm(ToolPoints, r))} · last leg {RouteFormat.ShortDistance(legKm)} on {bearing:000}°";
-		if (ToolPoints.Count >= 3) words += $" · area {MapTools.AreaKm2(ToolPoints, r):0.###} km²";
+		if (ToolPoints.Count < 2) return "Measure: click the next point (from the start, the distance follows the curve of the moon or planet).";
+		double r = MapTools.RadiusOf(ToolPoints) ?? RadiusOf(SelectedRoute);
+		if (MapTools.Measure(ToolPoints, r) is not { } m) return "";
+		string words = $"From the start: {RouteFormat.ShortDistance(m.FromStartKm)} over the ground, heading {m.StartHeadingDeg:000}°";
+		if (Math.Abs(MapTools.Signed(m.ArriveHeadingDeg - m.StartHeadingDeg)) >= 0.5) words += $" (arriving on {m.ArriveHeadingDeg:000}°)";
+		if (m.FromStartKm - m.ThroughKm >= 0.001) words += $", {RouteFormat.ShortDistance(m.ThroughKm)} straight through";
+		if (Math.Abs(m.ClimbM) >= 1) words += $", {(m.ClimbM > 0 ? "up" : "down")} {Math.Abs(m.ClimbM):0} m";
+		if (ToolPoints.Count > 2) words += $" · path {RouteFormat.ShortDistance(m.PathKm)} · last leg {RouteFormat.ShortDistance(m.LegKm)} heading {m.LegHeadingDeg:000}°";
+		if (m.AreaKm2 is { } area) words += $" · area {area:0.###} km²";
 		return words + ". Esc ends.";
 	}
 
