@@ -805,7 +805,7 @@ public sealed partial class FlightCourseView : UserControl
 	private static Grid Row(string label, params Control[] items)
 	{
 		Grid r = new Grid { ColumnDefinitions = new ColumnDefinitions("80,Auto,*") };
-		r.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
+		r.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 4, 0) });
 		bool noteLast = items.Length > 1 && items[^1] is TextBlock;
 		StackPanel boxes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
 		foreach (Control c in noteLast ? items[..^1] : items) boxes.Children.Add(c);
