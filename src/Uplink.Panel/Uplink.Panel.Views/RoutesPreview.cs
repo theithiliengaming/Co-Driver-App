@@ -976,6 +976,18 @@ public static class RoutesPreview
 		var ceiling = At(0, 0, 0);
 		course.Limits.Add(new Uplink.Navigation.Flight.HeightLimit { Id = "h1", Name = "Ceiling", Kind = "ceiling", X = ceiling.X, Y = ceiling.Y, Z = ceiling.Z, OffsetM = 150, RadiusM = 2600 });
 		course.Limits.Add(new Uplink.Navigation.Flight.HeightLimit { Id = "h2", Name = "Floor", Kind = "floor", X = ceiling.X, Y = ceiling.Y, Z = ceiling.Z, OffsetM = 0, RadiusM = 2600 });
+		// v2.0.5: a fitted wall east of the course and a net over loop 1.
+		Uplink.Navigation.Flight.BoundaryMark Mk(double e, double n, double up) { var p = At(e, n, up); return new Uplink.Navigation.Flight.BoundaryMark { X = p.X, Y = p.Y, Z = p.Z }; }
+		course.Boundaries.Add(new Uplink.Navigation.Flight.FlightBoundary
+		{
+			Id = "b1", Name = "East Wall", Shape = "wall", Method = "points", Rule = "keep-out",
+			Marks = { Mk(3.4, -2, 0), Mk(3.4, -2, 250), Mk(3.6, 0, 30), Mk(3.6, 0, 140), Mk(3.6, 0, 260), Mk(3.4, 2, 0), Mk(3.4, 2, 250) }
+		});
+		course.Boundaries.Add(new Uplink.Navigation.Flight.FlightBoundary
+		{
+			Id = "b2", Name = "Loop Net", Shape = "net", Rule = "stay-below", LevelKm = r0 + 0.3,
+			Marks = { Mk(-3.4, -1.4, 200), Mk(-0.8, -1.4, 220), Mk(-0.8, 1.4, 260), Mk(-2, 0.6, 240), Mk(-3.4, 1.4, 230) }
+		});
 		var (path, _) = FlightCourseStore.Save(course);
 		var run = new GhostRun { Name = "Figure 8 test run", Container = course.Container, Driver = "Preview", CreatedUtc = DateTime.UtcNow };
 		var pts = new List<(double E, double N)>();
