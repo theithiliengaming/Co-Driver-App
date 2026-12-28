@@ -31,6 +31,12 @@ internal static class MapToolChecks
 		var ring = MapTools.Ring(P(-30, 60), 5, R, 36);
 		Check(ring.Count == 37 && ring.All(p => Near(MapTools.BearingTo(P(-30, 60), p, R).Km, 5, 1e-6)) && Vec.Distance(ring[0], ring[^1]) < 1e-9, "rings: every point is 5 km out, and the ring closes");
 
+		// Everyday names for bodies (owner, 28 Dec: "Bloom is not in the list")
+		var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["pyro3"] = "Bloom", ["pyro5c"] = "Adir", ["Stanton1a"] = "Arial" };
+		NavMapNotes.CommonName = c => names.GetValueOrDefault(c);
+		Check(NavMapNotes.BodyName("pyro3") == "Bloom" && NavMapNotes.BodyName("Pyro5c") == "Adir" && NavMapNotes.BodyName("OOC_Stanton_1a_Ariel") == "Ariel" && NavMapNotes.BodyName("somewhere") == "somewhere", "body names: Pyro's moons by their everyday names; Stanton's from their OOC names (the list's \"Arial\" typo doesn't win)");
+		NavMapNotes.CommonName = null;
+
 		// Measure: from the start over the curve, headings out and on arrival
 		var m = MapTools.Measure([P(0, 0), P(0, 90)], R)!;
 		Check(Near(m.FromStartKm, quarter, 1e-6) && Near(m.ThroughKm, R * Math.Sqrt(2), 1e-6) && Near(m.StartHeadingDeg, 90, 1e-6) && Near(m.ArriveHeadingDeg, 90, 1e-6), "measure: a quarter of the way round - over the ground, straight through, due east all the way");

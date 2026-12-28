@@ -268,12 +268,18 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		return course == null ? Array.Empty<Uplink.Navigation.Flight.GateOutline>() : Nav.GateOutlines(course, Flight.Course != null ? Flight.Progress : null, st.ShowLimits);
 	}
 
-	/// <summary>Every moon and planet Uplink knows (it has their frame and size), by name: for placing a 3D file that doesn't say where it goes.</summary>
-	public IReadOnlyList<string> KnownBodies() => _frames.Where(f => f.Value.RadiusKm is > 0).Select(f => f.Key)
+	/// <summary>
+	/// Every moon and planet in the container list with a size (Bloom, Monox, Adir... - not only those whose spin is known),
+	/// for placing a 3D file that doesn't say where it goes. Sorted by their everyday names.
+	/// </summary>
+	public IReadOnlyList<string> KnownBodies() => _entries.Values
+		.Where(e => e.RadiusKm > 0 && (string.Equals(e.Type, "Planet", StringComparison.OrdinalIgnoreCase) || string.Equals(e.Type, "Moon", StringComparison.OrdinalIgnoreCase)))
+		.Select(e => e.Classification)
 		.OrderBy(k => Uplink.Navigation.NavMapNotes.BodyName(k), StringComparer.OrdinalIgnoreCase).ToList();
 
 	/// <summary>A moon or planet's surface radius (km), when known: for altitude on the flight HUD.</summary>
-	public double? BodyRadiusKm(string? container) => container != null && _frames.TryGetValue(container, out ContainerFrame? f) ? f.RadiusKm : null;
+	public double? BodyRadiusKm(string? container) => container != null && _frames.TryGetValue(container, out ContainerFrame? f) ? f.RadiusKm
+		: container != null && _entries.GetValueOrDefault(container) is { RadiusKm: > 0 } e ? e.RadiusKm : null;
 
 	/// <summary>Arms a flight course for practice (keeps your best on it to race against).</summary>
 	public void ArmFlight(Uplink.Navigation.Flight.FlightCourse course, string? path)
@@ -281,6 +287,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Flight.Arm(course, FlightBests.For(course.Name));
 		_flightFinishedUtc = null;
 		if (path != null && FlightHudSettings.Current.LastCourse != path) FlightHudSettings.Set(FlightHudSettings.Current with { LastCourse = path });
+	}
+
+	private static bool TryAnyCase(IReadOnlyDictionary<string, ContainerEntry> entries, string key, out ContainerEntry? found)
+	{
+		found = entries.FirstOrDefault(kv => string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+		return found != null;
 	}
 
 	/// <summary>A moon or planet's name ("Bloom" for pyro3), from the container list; the container itself when unknown.</summary>
@@ -3025,6 +3037,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			.GroupBy((ContainerEntry e) => e.Classification, StringComparer.Ordinal).ToDictionary((IGrouping<string, ContainerEntry> g) => g.Key, (IGrouping<string, ContainerEntry> g) => g.First(), StringComparer.Ordinal);
 		_frames = _entries.Values.Select(ContainerFrame.From).Where((ContainerFrame f) => f.FacingKnown).ToDictionary((ContainerFrame f) => f.Classification, StringComparer.Ordinal);
 		Nav.UseFrames(_frames);
+		// Everyday names for containers that aren't "OOC_..." ones (pyro3 → Bloom), everywhere a body is named.
+		var entries = _entries;
+		Uplink.Navigation.NavMapNotes.CommonName = c => entries.TryGetValue(c, out ContainerEntry? e) || TryAnyCase(entries, c, out e) ? (e!.Name.Length > 0 ? e.Name : null) : null;
 		Settings.CatalogStatus = string.Join("  ·  ", notes) + $"  ·  {Containers.Count} places the game's names are matched to";
 	}
 

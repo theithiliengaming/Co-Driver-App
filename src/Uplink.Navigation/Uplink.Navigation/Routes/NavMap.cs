@@ -282,14 +282,23 @@ public static class ScreenPlacement
 /// <summary>What the Nav Map says when it cannot draw the route (yet), naming the track and its moon or planet.</summary>
 public static class NavMapNotes
 {
-	/// <summary>"OOC_Stanton_2b_Daymar" → "Daymar", "OOC_Stanton_1_Hurston" → "Hurston"; anything else as it is.</summary>
+	/// <summary>
+	/// The everyday name for a container that isn't an "OOC_System_Id_Name" one ("pyro3" → "Bloom"), from the container list
+	/// the app loads (its ObjectContainer column); null when it isn't known. Set by the app; the server leaves it unset.
+	/// </summary>
+	public static Func<string, string?>? CommonName { get; set; }
+
+	/// <summary>
+	/// "OOC_Stanton_2b_Daymar" → "Daymar", "OOC_Stanton_1_Hurston" → "Hurston"; "pyro3" → "Bloom" and "pyro5c" → "Adir" from the
+	/// container list (owner, 28 Dec 2026: list the common names); anything else as it is.
+	/// </summary>
 	public static string BodyName(string? container)
 	{
 		if (string.IsNullOrWhiteSpace(container)) return "";
 		string[] parts = container.Split('_', StringSplitOptions.RemoveEmptyEntries);
 		if (parts.Length >= 4 && parts[0].Equals("OOC", StringComparison.OrdinalIgnoreCase))
 			return string.Join(" ", parts.Skip(3));
-		return container;
+		return CommonName?.Invoke(container) is { Length: > 0 } common ? common : container;
 	}
 
 	/// <param name="trackName">The track navigation uses (SETUP), e.g. "Daymar Dash".</param>
