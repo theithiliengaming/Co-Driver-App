@@ -122,7 +122,17 @@ public sealed partial class RoutesView
 		// The grid's own margin (16 each side) comes on top of its width, so it gets the window's width less those 32 -
 		// otherwise the Route Map Previewer on the right was always cut off by 32 pixels (owner, 27 Dec).
 		void Fit(double width) => grid.Width = Math.Max(width - grid.Margin.Left - grid.Margin.Right, columns[0].Width.Value + 14.0 + 480.0 + 14.0 + 240.0 + 28.0);
-		scroller.SizeChanged += (object? _, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
+		scroller.SizeChanged += (object? _, SizeChangedEventArgs e) => { Fit(e.NewSize.Width); FitTools(); };
+		// v2.0.2 (owner, 27 Dec): on a narrow window the page scrolls sideways and the editor card is wider than what shows;
+		// the toolbar wraps to the part of the card you can see, so it never runs past the panel.
+		void FitTools()
+		{
+			if (_toolbar == null || editor.TranslatePoint(new Point(0.0, 0.0), scroller) is not { } at) return;
+			double seen = scroller.Viewport.Width - Math.Max(0.0, at.X) - 28.0;
+			_toolbar.MaxWidth = Math.Max(220.0, Math.Min(seen, Math.Max(220.0, editor.Bounds.Width - 28.0)));
+		}
+		scroller.ScrollChanged += (object? _, ScrollChangedEventArgs _) => FitTools();
+		editor.SizeChanged += (object? _, SizeChangedEventArgs _) => FitTools();
 		_refit = () => Fit(scroller.Bounds.Width);
 		return scroller;
 	}
@@ -551,6 +561,7 @@ public sealed partial class RoutesView
 		// v2.0.2: the shared map toolbar (as on the Route Map), and a place for its tools' small forms.
 		_toolbar = new MapToolbar(Uplink.Navigation.Editing.MapViews.MyRoutes, this);
 		_toolbar.ListenTo(this);
+		_toolbar.HorizontalAlignment = HorizontalAlignment.Left;
 		StackPanel tools = new StackPanel { Children = { _toolbar, _formHost } };
 		DockPanel.SetDock(tools, Dock.Top);
 		dock.Children.Add(tools);
