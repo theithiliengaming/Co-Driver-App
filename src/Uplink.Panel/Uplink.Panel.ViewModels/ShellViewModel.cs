@@ -268,6 +268,10 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		return course == null ? Array.Empty<Uplink.Navigation.Flight.GateOutline>() : Nav.GateOutlines(course, Flight.Course != null ? Flight.Progress : null, st.ShowLimits);
 	}
 
+	/// <summary>Every moon and planet Uplink knows (it has their frame and size), by name: for placing a 3D file that doesn't say where it goes.</summary>
+	public IReadOnlyList<string> KnownBodies() => _frames.Where(f => f.Value.RadiusKm is > 0).Select(f => f.Key)
+		.OrderBy(k => Uplink.Navigation.NavMapNotes.BodyName(k), StringComparer.OrdinalIgnoreCase).ToList();
+
 	/// <summary>A moon or planet's surface radius (km), when known: for altitude on the flight HUD.</summary>
 	public double? BodyRadiusKm(string? container) => container != null && _frames.TryGetValue(container, out ContainerFrame? f) ? f.RadiusKm : null;
 
