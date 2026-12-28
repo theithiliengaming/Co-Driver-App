@@ -2081,6 +2081,7 @@ CommunityChecks.Run(Check);
 EditingChecks.Run(Check);
 PlacementChecks.Run(Check);
 BoundaryChecks.Run(Check);
+LayerChecks.Run(Check);
 
 Console.WriteLine($"{checks - failures} of {checks} route checks passed");
 return failures == 0 ? 0 : 1;

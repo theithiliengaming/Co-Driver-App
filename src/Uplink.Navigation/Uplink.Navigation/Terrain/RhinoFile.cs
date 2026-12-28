@@ -16,6 +16,8 @@ namespace Uplink.Navigation.Terrain;
 internal static class RhinoFile
 {
 	private const uint Settings = 0x10000015, UnitsChunk = 0x20008031, ObjectTable = 0x10000013, ObjectRecord = 0x20008070;
+	// v2.0.5: layers - the layer table and its records, and each object's attributes (which hold its layer).
+	private const uint LayerTable = 0x10000011, LayerRecord = 0x20008050, ObjectAttributes = 0x02008072;
 	private const uint ObjectType = 0x82000071, ClassWrapper = 0x00027FFA, ClassId = 0x0002FFFB, ClassData = 0x0002FFFC, Anonymous = 0x40008000;
 
 	private static readonly Guid MeshId = new("4ED7D4E4-E947-11d3-BFE5-0010830122F0");
@@ -69,6 +71,7 @@ internal static class RhinoFile
 			throw new InvalidDataException("it was saved by a very old Rhino - save it again as Rhino 4 or later");
 		var m = new ShapeModel();
 		int solids = 0, blocks = 0, other = 0;
+		var layers = new List<(int Index, string Name, string Colour)>();
 		var file = new Cursor(d, 32, d.Length, version >= 50);
 		while (file.More)
 		{
@@ -76,16 +79,27 @@ internal static class RhinoFile
 			if (body == null) continue;
 			if (type == 1) { double? unit = m.UnitM; m.ReadHeader(Encoding.UTF8.GetString(body.Data, body.At, body.End - body.At)); m.UnitM = unit; }
 			if (type == Settings) Units(body, m);
+			if (type == LayerTable) { try { Layers(body, layers); } catch (Exception ex) when (ex is EndOfStreamException or InvalidDataException or ArgumentException) { } }
 			if (type != ObjectTable) continue;
 			while (body.More)
 			{
 				var (record, inside, _) = body.Chunk();
 				if (record != ObjectRecord || inside == null) continue;
 				long kind = 0;
+				m.TagTo(-1);
+				int layer = -1;
 				while (inside.More)
 				{
 					var (t, part, value) = inside.Chunk();
 					if (t == ObjectType) kind = value;
+					if (t == ObjectAttributes && part != null && part.End - part.At >= 21)
+					{
+						// Its chunk version (1 byte), its id (16), then its layer's index.
+						int index = BitConverter.ToInt32(part.Data, part.At + 17);
+						int at = layers.FindIndex(l => l.Index == index);
+						if (at < 0 && index >= 0 && index < layers.Count) at = index;
+						if (at >= 0) layer = m.LayerIndex(layers[at].Name, layers[at].Colour);
+					}
 					if (t != ClassWrapper || part == null) continue;
 					int faces = m.Faces.Count;
 					bool known;
@@ -96,12 +110,42 @@ internal static class RhinoFile
 					else if ((kind & 0x40040018) != 0) solids++;
 					else other++;
 				}
+				if (layer >= 0) m.TagTo(layer);
 			}
 		}
 		if (solids > 0) m.Notes.Add($"{solids} surface{(solids == 1 ? "" : "s")} or solid{(solids == 1 ? "" : "s")} had no mesh saved in the file. In Rhino, run Mesh on them (or view them shaded) and save again without Save Small.");
 		if (blocks > 0) m.Notes.Add($"{blocks} block{(blocks == 1 ? "" : "s")} not shown: explode them in Rhino first.");
 		if (other > 0) m.Notes.Add($"{other} other object{(other == 1 ? "" : "s")} (text, lights and the like) not shown.");
 		return m;
+	}
+
+	/// <summary>The layer table: each layer's index, name and color.</summary>
+	private static void Layers(Cursor table, List<(int Index, string Name, string Colour)> into)
+	{
+		while (table.More)
+		{
+			var (rec, inside, _) = table.Chunk();
+			if (rec != LayerRecord || inside == null) continue;
+			while (inside.More)
+			{
+				var (t, part, _) = inside.Chunk();
+				if (t != ClassWrapper || part == null) continue;
+				var (idType, _, _) = part.Chunk();
+				if (idType != ClassId) continue;
+				var (dataType, b, _) = part.Chunk();
+				if (dataType != ClassData || b == null) continue;
+				// Version (1), mode (4), index (4), IGES level (4), material (4), unused (4), color (4: R G B A),
+				// line style (2 + 2 + 8 + 8), then the name (UTF-16, its count with the null first).
+				b.Skip(1 + 4);
+				int index = b.Int();
+				b.Skip(4 + 4 + 4);
+				byte r = b.Byte(), g = b.Byte(), bl = b.Byte();
+				b.Skip(1 + 20);
+				int n = b.Count(2);
+				string name = n <= 1 ? "" : Encoding.Unicode.GetString(b.Data, b.At, (n - 1) * 2);
+				into.Add((index, name.Length > 0 ? name : "Layer " + (index + 1), $"#{r:x2}{g:x2}{bl:x2}"));
+			}
+		}
 	}
 
 	private static void Units(Cursor c, ShapeModel m)
