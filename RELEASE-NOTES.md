@@ -7,6 +7,12 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.3
+
+- **My Routes toolbar starts small.** It opens as one slim row: **Tools ▾** plus Save, Undo, Redo, Copy, Paste and Erase. Tools ▾ shows every group, and Tools ▴ folds it again. Keyboard shortcuts work either way.
+- **Toolbars show only what a view can use.** My Routes, Flight Course and 3D (Terrain) no longer show tools they don't have. A tool that's only unavailable right now (Copy with nothing selected) still shows, faded.
+- **Fixed:** on a narrow window (or with the In-App Panels open), the My Routes toolbar ran past the edge of the panel. It now wraps to the part you can see.
+
 ## v2.0.2
 
 - **Race ▸ Community Tracks: the Interstellar Community Leaderboard.** Race Control publishes tracks that anyone can race solo, whenever they like, as often as they like.
