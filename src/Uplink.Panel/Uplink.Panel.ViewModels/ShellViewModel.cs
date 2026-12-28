@@ -3040,6 +3040,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		// Everyday names for containers that aren't "OOC_..." ones (pyro3 → Bloom), everywhere a body is named.
 		var entries = _entries;
 		Uplink.Navigation.NavMapNotes.CommonName = c => entries.TryGetValue(c, out ContainerEntry? e) || TryAnyCase(entries, c, out e) ? (e!.Name.Length > 0 ? e.Name : null) : null;
+		// v2.0.5: 3D files that hold a body's own X/Y/Z are recognised by its radius.
+		TerrainLibrary.RadiusOf = c => BodyRadiusKm(c) ?? (TryAnyCase(entries, c, out ContainerEntry? any) && any!.RadiusKm > 0 ? any.RadiusKm : null);
 		Settings.CatalogStatus = string.Join("  ·  ", notes) + $"  ·  {Containers.Count} places the game's names are matched to";
 	}
 
