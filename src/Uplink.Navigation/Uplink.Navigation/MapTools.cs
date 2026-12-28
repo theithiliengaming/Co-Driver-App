@@ -57,6 +57,38 @@ public static class MapTools
 		return Math.Abs(excess) * radiusKm * radiusKm;
 	}
 
+	/// <summary>
+	/// What Measure shows: from the start to the last point, over the curve of the moon or planet - the distance over the
+	/// ground, the straight line through the body (for comparison), the heading to set off on from the start, and the heading
+	/// you arrive on (on a sphere these differ over long distances); the whole clicked path; its last leg; and the height
+	/// difference start to end.
+	/// </summary>
+	public sealed record Measurement(double PathKm, double FromStartKm, double ThroughKm, double StartHeadingDeg, double ArriveHeadingDeg,
+		double LegKm, double LegHeadingDeg, double ClimbM, double? AreaKm2);
+
+	/// <summary>Measures clicked points (at least two) on a body of the given radius; null with fewer.</summary>
+	public static Measurement? Measure(IReadOnlyList<Vec3> points, double radiusKm)
+	{
+		if (points.Count < 2) return null;
+		Vec3 start = points[0], end = points[^1];
+		SurfaceFix whole = SurfaceNavigation.Between(start, end, radiusKm);
+		double arrive = Vec.Normalise360(SurfaceNavigation.Between(end, start, radiusKm).HeadingDegrees + 180);
+		var (legHeading, legKm) = BearingTo(points[^2], end, radiusKm);
+		return new Measurement(PathKm(points, radiusKm), whole.SurfaceKm, whole.StraightKm, whole.HeadingDegrees, arrive,
+			legKm, legHeading, whole.ClimbMetres, points.Count >= 3 ? AreaKm2(points, radiusKm) : null);
+	}
+
+	/// <summary>The radius points lie on (their mean distance from the body's middle): the body the clicks are on.</summary>
+	public static double? RadiusOf(IEnumerable<Vec3> points)
+	{
+		var lengths = points.Select(Vec.Length).Where(l => l > 1).ToList();
+		return lengths.Count == 0 ? null : lengths.Average();
+	}
+
+	/// <summary>A leg drawn as it really runs over the body: <paramref name="steps"/> + 1 points along the great circle.</summary>
+	public static List<Vec3> Curve(Vec3 a, Vec3 b, double radiusKm, int steps = 24) =>
+		Enumerable.Range(0, Math.Max(1, steps) + 1).Select(i => Along(a, b, (double)i / Math.Max(1, steps), radiusKm)).ToList();
+
 	// ─────────────────────────── bearing and range rings (CalTopo)
 
 	/// <summary>The bearing (0–360°, clockwise from the body's north) and distance over the ground from one point to another.</summary>
