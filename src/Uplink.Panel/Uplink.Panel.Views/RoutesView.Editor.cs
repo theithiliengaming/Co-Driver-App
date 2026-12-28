@@ -559,7 +559,8 @@ public sealed partial class RoutesView
 		ScrollViewer scroll = new ScrollViewer { Content = rowsHost, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0.0, 8.0, 0.0, 0.0) };
 		DockPanel dock = new DockPanel();
 		// v2.0.2: the shared map toolbar (as on the Route Map), and a place for its tools' small forms.
-		_toolbar = new MapToolbar(Uplink.Navigation.Editing.MapViews.MyRoutes, this);
+		// v2.0.3 (owner, 27 Dec): small and expandable - one slim row until Tools ▾ opens the rest.
+		_toolbar = new MapToolbar(Uplink.Navigation.Editing.MapViews.MyRoutes, this, collapsible: true);
 		_toolbar.ListenTo(this);
 		_toolbar.HorizontalAlignment = HorizontalAlignment.Left;
 		StackPanel tools = new StackPanel { Children = { _toolbar, _formHost } };

@@ -127,6 +127,20 @@ public sealed partial class RoutesView : IMapCommandHost
 
 	bool IMapCommandHost.IsOn(string id) => false;
 
+	/// <summary>What My Routes has (owner: don't show what it can't use). No map here, so no drawing or view tools.</summary>
+	private static readonly HashSet<string> MyRoutesCommands = new(StringComparer.Ordinal)
+	{
+		"load", "save", "saveas", "overwrite", "import", "export", "exportas", "merge",
+		"undo", "redo", "copy", "cut", "paste", "erase", "dedupe", "reorder", "esc",
+		"selectall", "deselect", "group", "ungroup",
+		"markhere", "frompoint",
+		"move", "rotate", "setx", "sety", "setz",
+		"record", "start", "finish", "checkpoint", "maketype", "attach", "detach", "profile", "regenerate", "overlay",
+		"navigateto"
+	};
+
+	bool IMapCommandHost.Supports(string id) => MyRoutesCommands.Contains(id);
+
 	void IMapCommandHost.Run(string id)
 	{
 		var route = OpenRoute;

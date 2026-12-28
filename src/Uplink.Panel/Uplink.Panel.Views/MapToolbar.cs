@@ -22,6 +22,12 @@ public interface IMapCommandHost
 	bool IsOn(string id);
 
 	void Run(string id);
+
+	/// <summary>
+	/// Whether this view has the command at all. Commands a view never supports aren't shown (owner, 27 Dec 2026: "a waste of
+	/// space to show the ones it can't use"); ones it supports but can't run right now are faded.
+	/// </summary>
+	bool Supports(string id) => true;
 }
 
 /// <summary>
@@ -38,12 +44,45 @@ public sealed class MapToolbar : CommandRibbon
 	private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
 	private readonly DispatcherTimer _tick;
 
-	public MapToolbar(MapViews view, IMapCommandHost host)
+	/// <summary>The quick commands a collapsed toolbar keeps showing.</summary>
+	private static readonly string[] Quick = ["save", "undo", "redo", "copy", "paste", "erase"];
+	private readonly List<(string Id, Button Button)> _quick = new();
+	private readonly bool _collapsible;
+	private static readonly HashSet<MapViews> Expanded = new();
+	private Button? _expand;
+
+	/// <param name="collapsible">
+	/// Starts as one slim row - Tools ▾ and the quick commands (Save, Undo, Redo, Copy, Paste, Erase); Tools ▾ shows every group.
+	/// The choice is remembered for the view while Uplink runs.
+	/// </param>
+	public MapToolbar(MapViews view, IMapCommandHost host, bool collapsible = false)
 	{
 		_view = view;
 		_host = host;
-		foreach (var (group, commands) in MapCommands.For(view))
+		_collapsible = collapsible;
+		if (collapsible)
 		{
+			_expand = Ui.Little(new Button { Content = "Tools ▾", FontSize = 11.5, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 6, 0) });
+			ToolTip.SetTip(_expand, "Show or hide all the tools");
+			_expand.Click += (object? _, Avalonia.Interactivity.RoutedEventArgs _) =>
+			{
+				if (!Expanded.Remove(_view)) Expanded.Add(_view);
+				Fold();
+			};
+			var quick = new List<Control> { _expand };
+			foreach (var id in Quick)
+			{
+				if (!host.Supports(id) || !MapCommands.TryGet(id, out var c) || !c.In(view)) continue;
+				Button b = Cmd(c.Glyph, c.Name, c.Tip, () => { if (_host.Can(c.Id)) { _host.Run(c.Id); Refresh(); } });
+				_quick.Add((id, b));
+				quick.Add(b);
+			}
+			Group("Tools", quick.ToArray());
+		}
+		foreach (var (group, all) in MapCommands.For(view))
+		{
+			var commands = all.Where(c => host.Supports(c.Id)).ToList();
+			if (commands.Count == 0) continue;
 			var buttons = commands.Select(c =>
 			{
 				Button b = Cmd(c.Glyph, c.Name, c.Tip, () => { if (_host.Can(c.Id)) { _host.Run(c.Id); Refresh(); } });
@@ -52,14 +91,30 @@ public sealed class MapToolbar : CommandRibbon
 			}).ToArray();
 			Group(group, buttons);
 		}
+		Fold();
 		_tick = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (object? _, EventArgs _) => Refresh());
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { _tick.Start(); Refresh(); };
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _tick.Stop();
 	}
 
+	/// <summary>Collapsed: only the Tools row (Tools ▾ and the quick commands). Expanded: every group (the quick ones hide, as they're in their groups).</summary>
+	private void Fold()
+	{
+		if (!_collapsible || _expand == null) return;
+		bool open = Expanded.Contains(_view);
+		_expand.Content = open ? "Tools ▴" : "Tools ▾";
+		for (int i = 1; i < GroupBoxes.Count; i++) GroupBoxes[i].IsVisible = open;
+		foreach (var (_, b) in _quick) b.IsVisible = !open;
+	}
+
 	/// <summary>Greys out what can't run and lights what's on.</summary>
 	public void Refresh()
 	{
+		foreach (var (id, b) in _quick)
+		{
+			bool can = _host.Can(id);
+			b.Opacity = can ? 1.0 : 0.3;
+		}
 		foreach (var (id, b) in _buttons)
 		{
 			// Not available now: faded, but still there to hover for its name and what it does (a click does nothing).

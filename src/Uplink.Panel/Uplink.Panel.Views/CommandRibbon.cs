@@ -25,6 +25,9 @@ public class CommandRibbon : Border
 	// little or no sideways scrolling.
 	private readonly WrapPanel _groups = new WrapPanel { Orientation = Orientation.Horizontal };
 
+	/// <summary>The groups as added (each in its own edged box), for toolbars that collapse.</summary>
+	protected Avalonia.Controls.Controls GroupBoxes => _groups.Children;
+
 	public CommandRibbon()
 	{
 		Background = UiTheme.Brush(0xFF0A1618u);
