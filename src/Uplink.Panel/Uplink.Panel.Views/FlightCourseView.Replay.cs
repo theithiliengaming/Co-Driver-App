@@ -56,7 +56,41 @@ public sealed partial class FlightCourseView
 			.OrderByDescending(r => r.Run.CreatedUtc).Select(r => (r.Path, r.Run)).ToList();
 
 	/// <summary>Builds the replay from the picked runs (lined up at the start gate when asked) and works out its moments.</summary>
-	private void ReplayLoad() => ReplayLoad(ReplayRuns().Where(r => _replayPicked.Contains(r.Path)));
+	private void ReplayLoad() => ReplayLoad(_eventRuns ?? ReplayRuns().Where(r => _replayPicked.Contains(r.Path)).ToList());
+
+	/// <summary>An event's runs, from its files (race control's download); null: your saved runs.</summary>
+	private List<(string Path, GhostRun Run)>? _eventRuns;
+	private string _eventName = "";
+
+	/// <summary>Opens an event's files (.zip from race control: every driver's trail) to replay.</summary>
+	private async System.Threading.Tasks.Task OpenEventFilesAsync()
+	{
+		if (TopLevel.GetTopLevel(this) is not { } top) return;
+		var files = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+		{
+			Title = "Open an event's files",
+			AllowMultiple = false,
+			FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Event files") { Patterns = new[] { "*.zip" } } }
+		});
+		if (files.Count == 0) return;
+		try
+		{
+			await using var stream = await files[0].OpenReadAsync();
+			if (stream.Length > ReplayFiles.MaxBytes) { Say("That file is too big to replay.", bad: true); return; }
+			using var buffer = new System.IO.MemoryStream();
+			await stream.CopyToAsync(buffer);
+			var trails = ReplayFiles.ReadEventZip(buffer.ToArray(), out string? problem);
+			if (trails.Count == 0) { Say("Couldn't replay it: " + problem, bad: true); return; }
+			_eventRuns = trails.Take(24).Select(t => ("event:" + t.Uuid, new GhostRun { Name = t.Name, Driver = t.Name, Container = t.Container, CreatedUtc = t.StartUtc, Samples = t.Samples })).ToList();
+			_eventName = System.IO.Path.GetFileNameWithoutExtension(files[0].Name);
+			_replay.LineUp = false;
+			ReplayLoad();
+			DrawSide();
+			string elsewhere = _course is { IsLocal: true } c && trails.Any(t => !string.Equals(t.Container, c.Container, StringComparison.OrdinalIgnoreCase)) ? " Some trails are on another moon or planet than this course." : "";
+			Say($"{_eventRuns.Count} drivers' runs from {_eventName}, in real time." + (trails.Count > 24 ? " (The first 24.)" : "") + elsewhere);
+		}
+		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { Say("Couldn't open it: " + ex.Message, bad: true); }
+	}
 
 	/// <summary>CI: replays these runs (not from the runs folder), halfway through; with the Stream Window open when asked.</summary>
 	public void PreviewReplay(IEnumerable<GhostRun> runs, bool stream)
@@ -149,9 +183,16 @@ public sealed partial class FlightCourseView
 	/// <summary>The Replay card on the right.</summary>
 	private Control ReplayCard()
 	{
-		var runs = ReplayRuns();
+		var runs = _eventRuns ?? ReplayRuns();
 		StackPanel pick = new StackPanel { Spacing = 2 };
-		foreach (var (path, run) in runs.Take(40))
+		if (_eventRuns != null)
+		{
+			Button mine = Small("Back to My Runs", "Replay your own saved runs instead", true, () => { _eventRuns = null; _replay.LineUp = true; ReplayLoad(); DrawSide(); });
+			pick.Children.Add(new WrapPanel { Children = { new TextBlock { Text = "Event: " + _eventName + "  ", FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, mine } });
+			foreach (var (t, _) in _replay.Tracks)
+				pick.Children.Add(new TextBlock { Text = t.Name, FontSize = 12, Foreground = Color.TryParse(t.Colour, out Color ec) ? new SolidColorBrush(ec) : Muted });
+		}
+		foreach (var (path, run) in (_eventRuns != null ? new List<(string, GhostRun)>() : runs).Take(40))
 		{
 			string when = run.CreatedUtc == default ? "" : run.CreatedUtc.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
 			string time = run.FinishMs is long f ? ReplayAnalysis.FormatMs(f) : "not finished";
@@ -166,7 +207,7 @@ public sealed partial class FlightCourseView
 			};
 			pick.Children.Add(on);
 		}
-		if (runs.Count == 0) pick.Children.Add(Note("No saved runs here yet. Fly the course in Race ▸ Practice (Arm it, fly through the start) - each run is saved, with your position from the game's display info, to replay here."));
+		if (runs.Count == 0 && _eventRuns == null) pick.Children.Add(Note("No saved runs here yet. Fly the course in Race ▸ Practice (Arm it, fly through the start) - each run is saved, with your position from the game's display info, to replay here."));
 
 		Button play = new Button { Content = _replay.Playing ? "❚❚ Pause" : "▶ Play", MinWidth = 80 };
 		play.Click += (object? _, RoutedEventArgs _) => ReplayPlay(!_replay.Playing);
@@ -199,6 +240,9 @@ public sealed partial class FlightCourseView
 		CheckBox lineUp = new CheckBox { Content = "Line runs up at the start gate", IsChecked = _replay.LineUp, FontSize = 12 };
 		ToolTip.SetTip(lineUp, "On: every run starts together at the start gate, to compare lines. Off: real time, each run where it was in the day.");
 		lineUp.IsCheckedChanged += (object? _, RoutedEventArgs _) => { _replay.LineUp = lineUp.IsChecked == true; Dispatcher.UIThread.Post(() => { ReplayLoad(); DrawSide(); }); };
+		Button openEvent = new Button { Content = "Open Event Files…" };
+		ToolTip.SetTip(openEvent, "Replay an event: open its files (.zip, from Race Control's event download) - every driver's line, in real time");
+		openEvent.Click += (object? _, RoutedEventArgs _) => _ = OpenEventFilesAsync();
 		Button stream = new Button { Content = "Stream Window" };
 		ToolTip.SetTip(stream, "A clean replay view in its own window, with the clock and standings - add it to OBS as a Window Capture for Twitch or YouTube");
 		stream.Click += (object? _, RoutedEventArgs _) => OpenStreamWindow();
@@ -225,7 +269,7 @@ public sealed partial class FlightCourseView
 			_replaySlider,
 			new WrapPanel { Children = { Gap(follow), Gap(trail) } },
 			vectors,
-			stream,
+			new WrapPanel { Children = { Gap(stream), Gap(openEvent) } },
 			_replay.Moments.Count > 0 ? new TextBlock { Text = "Moments (click to jump)", FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 4, 0, 0) } : new StackPanel(),
 			new ScrollViewer { Content = moments, MaxHeight = 200 });
 	}

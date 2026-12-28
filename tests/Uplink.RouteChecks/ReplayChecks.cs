@@ -49,3 +49,25 @@ internal static class ReplayChecks
 		Check(ReplayAnalysis.FormatMs(83_456) == "1:23.4", "replay: times read m:ss.t");
 	}
 }
+
+internal static class ReplayFileChecks
+{
+	public static void Run(Action<bool, string> Check)
+	{
+		using var ms = new MemoryStream();
+		using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+		{
+			void Put(string name, string text) { using var w = new StreamWriter(zip.CreateEntry(name).Open()); w.Write(text); }
+			Put("drivers.csv", "name,uuid,trail\nAce Pilot,u1,trails/u1.csv\nSlow Joe,u2,trails/u2.csv\n");
+			Put("trails/u1.csv", "# driver: Ace Pilot\nutc,x_km,y_km,z_km,speed_mps,container\n2026-12-28T15:00:01.0000000Z,100,0,400,50,pyro3\n2026-12-28T15:00:02.0000000Z,100.05,0,400,50,pyro3\n2026-12-28T15:00:03.0000000Z,1,2,3,,Stanton\n");
+			Put("trails/u2.csv", "# driver: Slow Joe\nutc,x_km,y_km,z_km,speed_mps,container\n2026-12-28T15:00:00.0000000Z,100,1,400,20,pyro3\n2026-12-28T15:00:04.0000000Z,100.08,1,400,20,pyro3\n");
+			Put("log.csv", "nothing\n");
+		}
+		var trails = ReplayFiles.ReadEventZip(ms.ToArray(), out string? problem);
+		Check(problem == null && trails.Count == 2 && trails[0].Name == "Ace Pilot" && trails[1].Name == "Slow Joe", $"replay: an event's files give each driver's trail ({trails.Count}, {problem})");
+		Check(trails.Count == 2 && trails[0].Samples.Count == 2 && trails[0].Container == "pyro3", "replay: readings off the moon or planet are left out");
+		Check(trails.Count == 2 && trails[1].Samples[0][0] == 0 && trails[0].Samples[0][0] == 1000, "replay: event trails play in real time from the earliest reading");
+		ReplayFiles.ReadEventZip(new byte[] { 1, 2, 3 }, out string? bad);
+		Check(bad != null, "replay: a file that isn't event files says so");
+	}
+}
