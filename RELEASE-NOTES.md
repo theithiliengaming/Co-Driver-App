@@ -7,6 +7,11 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.4
+
+- **Measure follows the curve of the moon or planet.** From the start point to your last click it shows the distance over the ground, the heading to set off on and the heading you arrive on (over long distances these differ), the straight line through the body for comparison, and the height difference. The measured line is drawn along the curve, and the size of the body comes from the points you click.
+- **Importing a 3D file asks where it goes.** A file Uplink didn't export (Rhino .3dm, OBJ, STL...) doesn't say where it belongs in the game. Maps ▸ 3D (Terrain) ▸ Library ▸ Import 3D Files now asks for the moon or planet (any Uplink knows) and where the file's origin goes: where you are in the game, the ground map's export point, a latitude and longitude, or X, Y, Z. Files exported from Uplink still go straight back where they came from.
+
 ## v2.0.3
 
 - **My Routes toolbar starts small.** It opens as one slim row: **Tools ▾** plus Save, Undo, Redo, Copy, Paste and Erase. Tools ▾ shows every group, and Tools ▴ folds it again. Keyboard shortcuts work either way.
