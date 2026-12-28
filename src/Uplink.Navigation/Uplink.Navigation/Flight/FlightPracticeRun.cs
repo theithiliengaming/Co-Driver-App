@@ -170,6 +170,10 @@ public sealed class FlightPracticeRun
 		var outside = Progress.OutsideNow(utc).OrderByDescending(o => o.ByM).FirstOrDefault();
 		if (outside.Limit != null)
 			return new FlightHeightWarning(outside.Limit.Kind == LimitKinds.Floor ? "TOO LOW" : "TOO HIGH", true, outside.ByM, outside.Seconds);
+		// v2.0.5: past a boundary.
+		var past = Progress.OutOfBoundsNow(utc).OrderByDescending(o => o.ByM).FirstOrDefault();
+		if (past.Boundary != null)
+			return new FlightHeightWarning("OUT OF BOUNDS", true, past.ByM, past.Seconds);
 		var near = Progress.Live.Where(l => l.ByM > -WarnM).OrderByDescending(l => l.ByM).FirstOrDefault();
 		if (near.Limit != null)
 		{

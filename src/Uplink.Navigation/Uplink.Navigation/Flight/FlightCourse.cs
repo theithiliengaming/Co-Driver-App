@@ -74,6 +74,15 @@ public sealed class HeightLimit
 	public Vec3 At => new Vec3(X, Y, Z);
 }
 
+/// <summary>v2.0.5: a course's colors in the 3D view, by kind ("#rrggbb"; empty: the usual one).</summary>
+public sealed class FlightColours
+{
+	public string Gate { get; set; } = "";
+	public string Ceiling { get; set; } = "";
+	public string Floor { get; set; } = "";
+	public string Boundary { get; set; } = "";
+}
+
 /// <summary>
 /// A flight course: gates, the order they're passed in (a gate may appear more than once), an optional lap block,
 /// height limits, and how long a racer may be outside a limit before it counts (brief touches don't).
@@ -83,6 +92,8 @@ public sealed class FlightCourse
 	public const int MaxGates = 100;
 	public const int MaxSteps = 200;
 	public const int MaxLimits = 50;
+	public const int MaxBoundaries = 30;
+	public const int MaxMarks = 200;
 
 	public string Name { get; set; } = "";
 	/// <summary>"local" (a moon or planet, <see cref="Container"/>) or "global" (in space, e.g. around a station).</summary>
@@ -93,6 +104,10 @@ public sealed class FlightCourse
 	public List<string> Steps { get; set; } = new();
 	public FlightLaps? Laps { get; set; }
 	public List<HeightLimit> Limits { get; set; } = new();
+	/// <summary>v2.0.5: walls and nets made from flown marks, each with its own rule.</summary>
+	public List<FlightBoundary> Boundaries { get; set; } = new();
+	/// <summary>v2.0.5: colors for the 3D view, one per kind ("#rrggbb"); empty: the usual ones.</summary>
+	public FlightColours Colours { get; set; } = new();
 	/// <summary>Seconds outside a limit before it's logged.</summary>
 	public double GraceSeconds { get; set; } = 3;
 
@@ -102,7 +117,7 @@ public sealed class FlightCourse
 
 	public string NewId(string prefix)
 	{
-		var used = Gates.Select(g => g.Id).Concat(Limits.Select(l => l.Id)).ToHashSet(StringComparer.Ordinal);
+		var used = Gates.Select(g => g.Id).Concat(Limits.Select(l => l.Id)).Concat(Boundaries.Select(b => b.Id)).ToHashSet(StringComparer.Ordinal);
 		for (int i = 1; ; i++)
 			if (!used.Contains(prefix + i)) return prefix + i;
 	}
@@ -160,6 +175,10 @@ public sealed class FlightCourse
 		}
 		if (Limits.Count > MaxLimits) return $"a course has at most {MaxLimits} height limits";
 		if (Limits.Count > 0 && !IsLocal) return "height limits are for courses on a moon or planet (in space there's no up)";
+		if (Boundaries.Count > MaxBoundaries) return $"a course has at most {MaxBoundaries} boundaries";
+		if (Boundaries.Any(b => b.Marks.Count > MaxMarks)) return $"a boundary has at most {MaxMarks} marks";
+		if (Boundaries.Count > 0 && !IsLocal) return "boundaries are for courses on a moon or planet";
+		if (Boundaries.FirstOrDefault(b => !b.Usable) is { } thin) return $"boundary '{thin.Name}' needs more marks ({(thin.Shape == BoundaryShapes.Wall && thin.Method == WallMethods.Line ? 2 : 3)} at least)";
 		if (!(GraceSeconds >= 0) || GraceSeconds > 60) return "the grace time is 0 to 60 seconds";
 		return null;
 	}

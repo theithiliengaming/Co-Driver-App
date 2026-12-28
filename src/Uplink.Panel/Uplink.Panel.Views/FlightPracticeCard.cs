@@ -73,7 +73,7 @@ public sealed class FlightPracticeCard : UserControl
 			Children =
 			{
 				new TextBlock { Text = "Flight Course Practice", Classes = { "section" } },
-				new TextBlock { Text = "Pick a flight course and Arm it. The clock starts when you fly through the start gate and stops at the finish; every gate in between counts only in order (laps too). Each gate shows your split against your best run on the course, and time spent above a ceiling or below a floor for longer than the course's grace time is logged. Make courses in Maps ▸ Flight Course; the example (Shubin figure 8) is there to try.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
+				new TextBlock { Text = "Pick a flight course and Arm it. The clock starts when you fly through the start gate and stops at the finish; every gate in between counts only in order (laps too). Each gate shows your split against your best run on the course, and time spent out of bounds (above a ceiling, below a floor or past a boundary) for longer than the course's Out of Bounds Rule is logged. Make courses in Maps ▸ Flight Course; the example (Shubin figure 8) is there to try.", Foreground = Muted, FontSize = TypeScale.Note, TextWrapping = TextWrapping.Wrap },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { _courses, arm, restart, stop, edit } },
 				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16.0, Children = { _clock, new StackPanel { Spacing = 2.0, VerticalAlignment = VerticalAlignment.Center, Children = { _status, _next } } } },
 				_warning,
@@ -212,6 +212,6 @@ public sealed class FlightPracticeCard : UserControl
 		if (laps.Count > 0)
 			_breaches.Children.Add(new TextBlock { Text = "Laps: " + string.Join("   ", laps.Select((l, i) => $"{i + 1}: {FlightPracticeRun.Clock(l)}")), FontSize = 12.0, FontFamily = Mono, TextWrapping = TextWrapping.Wrap });
 		foreach (FlightBreach b in p.Breaches)
-			_breaches.Children.Add(new TextBlock { Text = $"{(b.Kind == LimitKinds.Floor ? "Below the floor" : "Above the ceiling")} '{b.LimitName}'{(b.Lap > 0 ? $" on lap {b.Lap}" : "")}: {b.Seconds:0.0} s, up to {b.WorstM:0} m out", FontSize = 12.0, Foreground = Bad, TextWrapping = TextWrapping.Wrap });
+			_breaches.Children.Add(new TextBlock { Text = $"{(b.Kind == LimitKinds.Floor ? "Below the floor" : b.Kind == LimitKinds.Ceiling ? "Above the ceiling" : "Out of bounds (" + BoundaryRules.Words(b.Kind) + ")")} '{b.LimitName}'{(b.Lap > 0 ? $" on lap {b.Lap}" : "")}: {b.Seconds:0.0} s, up to {b.WorstM:0} m out", FontSize = 12.0, Foreground = Bad, TextWrapping = TextWrapping.Wrap });
 	}
 }

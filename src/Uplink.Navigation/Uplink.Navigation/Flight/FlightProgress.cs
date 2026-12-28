@@ -98,6 +98,10 @@ public sealed class FlightProgress
 	private DateTime _lastUtc;
 	private DateTime? _startUtc;
 	private readonly Dictionary<string, (DateTime Since, double Worst)> _out = new();
+	// v2.0.5: boundaries - their triangles, time out of bounds, and for open walls the side allowed and the side you're on.
+	private readonly Dictionary<string, List<BoundaryGeometry.Tri>> _tris = new();
+	private readonly Dictionary<string, (DateTime Since, double Worst)> _outB = new();
+	private readonly Dictionary<string, int> _allowed = new(), _side = new();
 
 	public FlightProgress(FlightCourse course)
 	{
@@ -125,6 +129,13 @@ public sealed class FlightProgress
 
 	/// <summary>The last reading's distance out of each limit (for the HUD).</summary>
 	public List<(HeightLimit Limit, double ByM)> Live { get; } = new();
+
+	/// <summary>Live: the boundaries you're out of bounds of right now, with how far (m) and for how long (s).</summary>
+	public IEnumerable<(FlightBoundary Boundary, double ByM, double Seconds)> OutOfBoundsNow(DateTime utc) =>
+		_outB.Select(kv => (_course.Boundaries.First(b => b.Id == kv.Key), kv.Value.Worst, (utc - kv.Value.Since).TotalSeconds));
+
+	/// <summary>The last reading's distance out of bounds of each boundary that applies there (negative: inside, that far from it).</summary>
+	public List<(FlightBoundary Boundary, double ByM)> LiveBounds { get; } = new();
 
 	/// <summary>Lap times in ms: lap k from the pass that started it to the pass that ended it.</summary>
 	public List<long> LapTimes()
@@ -173,6 +184,7 @@ public sealed class FlightProgress
 			}
 		}
 		Heights(here, utc);
+		Bounds(here, utc);
 		_last = here;
 		_lastUtc = utc;
 	}
@@ -198,6 +210,47 @@ public sealed class FlightProgress
 		}
 	}
 
+	private void Bounds(Vec3 here, DateTime utc)
+	{
+		LiveBounds.Clear();
+		if (!_course.IsLocal) return;
+		foreach (FlightBoundary b in _course.Boundaries)
+		{
+			if (!b.Usable) continue;
+			if (!_tris.TryGetValue(b.Id, out var tris)) _tris[b.Id] = tris = BoundaryGeometry.Triangles(b);
+			double? by;
+			if (b.Shape == BoundaryShapes.Wall && !b.Closed)
+			{
+				// An open wall: don't go through it. The allowed side is the start gate's.
+				if (!_allowed.ContainsKey(b.Id))
+				{
+					Vec3 start = _seq.Count > 0 && _course.Gate(_seq[0].GateId) is { } g ? g.At : here;
+					_allowed[b.Id] = BoundaryGeometry.SideOf(tris, start);
+				}
+				if (!_side.TryGetValue(b.Id, out int side)) side = BoundaryGeometry.SideOf(tris, here);
+				else if (_last is Vec3 a && BoundaryGeometry.Crosses(tris, a, here)) side = -side;
+				_side[b.Id] = side;
+				double dist = BoundaryGeometry.DistanceM(tris, here);
+				by = _allowed[b.Id] == 0 || side == 0 ? null : side == _allowed[b.Id] ? -dist : dist;
+			}
+			else by = BoundaryGeometry.Outside(b, tris, here, 0);
+			if (by is double v) LiveBounds.Add((b, v));
+			if (by is > 0)
+			{
+				if (_outB.TryGetValue(b.Id, out var o)) _outB[b.Id] = (o.Since, Math.Max(o.Worst, by!.Value));
+				else _outB[b.Id] = (utc, by!.Value);
+			}
+			else if (_outB.Remove(b.Id, out var ended)) CloseBound(b, ended.Since, utc, ended.Worst);
+		}
+	}
+
+	private void CloseBound(FlightBoundary b, DateTime since, DateTime until, double worst)
+	{
+		double seconds = (until - since).TotalSeconds;
+		if (seconds >= _course.GraceSeconds)
+			Breaches.Add(new FlightBreach(b.Id, b.Name, b.Rule, Lap, since, seconds, worst));
+	}
+
 	private void Close(HeightLimit l, DateTime since, DateTime until, double worst)
 	{
 		double seconds = (until - since).TotalSeconds;
@@ -211,5 +264,8 @@ public sealed class FlightProgress
 		foreach (var (id, o) in _out.ToList())
 			if (_course.Limits.FirstOrDefault(x => x.Id == id) is { } l) Close(l, o.Since, utc, o.Worst);
 		_out.Clear();
+		foreach (var (id, o) in _outB.ToList())
+			if (_course.Boundaries.FirstOrDefault(x => x.Id == id) is { } b) CloseBound(b, o.Since, utc, o.Worst);
+		_outB.Clear();
 	}
 }

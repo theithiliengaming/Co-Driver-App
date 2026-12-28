@@ -170,7 +170,15 @@ public sealed partial class FlightCourseView : UserControl
 			if (_course == null && FlightCourseStore.All().FirstOrDefault() is { Path: { } p }) Open(p);
 			else DrawSide();
 			Say("Drag to turn the view, right-drag to move it, wheel to zoom. Click a gate to select it.");
+			// v2.0.5: the Mark My Location key adds to the boundary being marked.
+			ShellViewModel.BoundaryMarkHandler = () =>
+			{
+				string? said = null;
+				Dispatcher.UIThread.Invoke(() => said = _marking == null ? null : MarkBoundary(MarkEdges.Middle));
+				return said;
+			};
 		};
+		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { if (!_groundOnly) ShellViewModel.BoundaryMarkHandler = null; };
 	}
 
 	/// <summary>
@@ -836,7 +844,7 @@ public sealed partial class FlightCourseView : UserControl
 			_course = null; _path = null; FillPicker(); DrawSide();
 		};
 		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? _shell.BodyNameOf(c.Container) : "(no moon or planet yet)") : "In space (global)";
-		_side.Children.Add(Card("Course", name, Note(where), Row("Grace", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s outside a limit before it's logged")), delete));
+		_side.Children.Add(Card("Course", name, Note(where), Row("Out of Bounds Rule", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s out of bounds (past a ceiling, floor or boundary) before it's logged")), delete));
 
 		// Gates.
 		StackPanel gates = new StackPanel { Spacing = 4 };
@@ -921,8 +929,28 @@ public sealed partial class FlightCourseView : UserControl
 		Button limitHere = new Button { Content = "Add a ceiling where I am" };
 		limitHere.Click += (object? _, RoutedEventArgs _) => CeilingHere(c);
 		_side.Children.Add(Card("Ceiling and Floor · " + c.Limits.Count,
-			Note("A limit is a level disk at a point's height (plus the offset), reaching out its radius. Over the disk, a ceiling can't be flown above and a floor can't be flown below. A breach is logged only when it lasts longer than the grace time."),
+			Note("A limit is a level disk at a point's height (plus the offset), reaching out its radius. Over the disk, a ceiling can't be flown above and a floor can't be flown below. A breach is logged only when it lasts longer than the course's Out of Bounds Rule."),
 			limits, addLimit, limitHere));
+
+		// v2.0.5: boundaries - walls and nets from marks you fly.
+		StackPanel bounds = new StackPanel { Spacing = 8 };
+		foreach (FlightBoundary b in c.Boundaries) bounds.Children.Add(BoundaryEditor(c, b));
+		Button addWall = new Button { Content = "+ Wall" };
+		ToolTip.SetTip(addWall, "A standing surface through points you fly to and mark");
+		addWall.Click += (object? _, RoutedEventArgs _) => AddBoundary(c, BoundaryShapes.Wall);
+		Button addNet = new Button { Content = "+ Net" };
+		ToolTip.SetTip(addNet, "An outline you fly and mark, pulled flat to one height");
+		addNet.Click += (object? _, RoutedEventArgs _) => AddBoundary(c, BoundaryShapes.Net);
+		_side.Children.Add(Card("Boundaries · " + c.Boundaries.Count,
+			Note("Fly to each point and press Mark Here (or the Mark My Location key, " + GroundMapSettings.Current.MarkKey + ", while a boundary is open for marking). A wall stands through its marks; a net is its marks' outline at one height. Each has its own rule; time out of bounds counts like ceilings and floors."),
+			bounds, new WrapPanel { Children = { Gap(addWall), Gap(addNet) } }));
+
+		// v2.0.5: colors by kind, saved with the course.
+		_side.Children.Add(Card("Colors",
+			Row("Gates", ColourPick(c.Colours.Gate, Cyan, v => c.Colours.Gate = v)),
+			Row("Ceilings", ColourPick(c.Colours.Ceiling, CeilingColour, v => c.Colours.Ceiling = v)),
+			Row("Floors", ColourPick(c.Colours.Floor, FloorColour, v => c.Colours.Floor = v)),
+			Row("Boundaries", ColourPick(c.Colours.Boundary, BoundaryColour, v => c.Colours.Boundary = v))));
 
 		// Check a saved run.
 		ComboBox runs = new ComboBox { PlaceholderText = "pick a saved run", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -1005,6 +1033,165 @@ public sealed partial class FlightCourseView : UserControl
 		};
 	}
 
+	// ───────────────────────── v2.0.5: boundaries and colors
+
+	internal static readonly Color Cyan = Color.FromRgb(3, 180, 201);
+	internal static readonly Color CeilingColour = Color.FromRgb(255, 77, 77);
+	internal static readonly Color FloorColour = Color.FromRgb(77, 139, 255);
+	internal static readonly Color BoundaryColour = Color.FromRgb(255, 196, 61);
+	private static readonly (string Name, string Hex)[] Swatches =
+	{
+		("Usual", ""), ("Cyan", "#56d6e8"), ("Red", "#ff4d4d"), ("Blue", "#4d8bff"), ("Amber", "#ffc43d"), ("Green", "#5be37d"),
+		("Magenta", "#e85ad6"), ("Orange", "#ff8a3d"), ("White", "#f2f2f2"), ("Purple", "#9b6bff")
+	};
+
+	internal static Color ColourOr(string hex, Color usual) => hex.Length > 0 && Color.TryParse(hex, out Color c) ? c : usual;
+
+	private Control ColourPick(string now, Color usual, Action<string> set)
+	{
+		ComboBox pick = new ComboBox { MinWidth = 130 };
+		foreach (var (name, hex) in Swatches)
+		{
+			Color col = ColourOr(hex, usual);
+			pick.Items.Add(new ComboBoxItem { Tag = hex, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children =
+			{
+				new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(col) },
+				new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center }
+			} } });
+		}
+		int at = Array.FindIndex(Swatches, s => string.Equals(s.Hex, now, StringComparison.OrdinalIgnoreCase));
+		pick.SelectedIndex = at < 0 ? 0 : at;
+		pick.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if ((pick.SelectedItem as ComboBoxItem)?.Tag is string hex && hex != now) { set(hex); Save(redrawSide: false); }
+		};
+		return pick;
+	}
+
+	private static string BreachWords(FlightBreach b) => b.Kind switch
+	{
+		LimitKinds.Ceiling => "Above",
+		LimitKinds.Floor => "Below",
+		_ => "Out of bounds (" + BoundaryRules.Words(b.Kind) + "):"
+	};
+
+	/// <summary>The boundary being marked: Mark Here and the Mark My Location key add to it.</summary>
+	private string? _marking;
+
+	private void AddBoundary(FlightCourse c, string shape)
+	{
+		if (c.Boundaries.Count >= FlightCourse.MaxBoundaries) { Say($"A course has at most {FlightCourse.MaxBoundaries} boundaries.", bad: true); return; }
+		string id = c.NewId("b");
+		int n = c.Boundaries.Count(b => b.Shape == shape) + 1;
+		c.Boundaries.Add(new FlightBoundary
+		{
+			Id = id, Name = (shape == BoundaryShapes.Net ? "Net " : "Wall ") + n.ToString(CultureInfo.InvariantCulture), Shape = shape,
+			Rule = shape == BoundaryShapes.Net ? BoundaryRules.StayAbove : BoundaryRules.KeepOut
+		});
+		_marking = id;
+		Save();
+		Say("Fly to its first point and press Mark Here (or " + GroundMapSettings.Current.MarkKey + " in the game).");
+	}
+
+	/// <summary>Adds a mark where you are to the boundary being marked. Null: no boundary is open for marking.</summary>
+	private string? MarkBoundary(string edge)
+	{
+		if (_course is not { } c || c.Boundaries.FirstOrDefault(b => b.Id == _marking) is not { } b) return null;
+		if (b.Marks.Count >= FlightCourse.MaxMarks) return $"{b.Name} has {FlightCourse.MaxMarks} marks already.";
+		if (Here(c) is not { } p) return "No position on a moon or planet right now.";
+		b.Marks.Add(new BoundaryMark { X = p.X, Y = p.Y, Z = p.Z, Edge = edge });
+		Save();
+		string what = edge == MarkEdges.Top ? "top " : edge == MarkEdges.Bottom ? "bottom " : "";
+		string said = $"{b.Name}: {what}mark {b.Marks.Count}" + (b.Usable ? "" : $" ({(b.Shape == BoundaryShapes.Wall && b.Method == WallMethods.Line ? 2 : 3)} needed)");
+		Say(said);
+		return said;
+	}
+
+	private Control BoundaryEditor(FlightCourse c, FlightBoundary b)
+	{
+		bool wall = b.Shape == BoundaryShapes.Wall, open = _marking == b.Id;
+		TextBox name = new TextBox { Text = b.Name, MaxLength = 40, FontWeight = FontWeight.SemiBold };
+		name.LostFocus += (object? _, RoutedEventArgs _) => { string n = (name.Text ?? "").Trim(); if (n.Length > 0 && n != b.Name) { b.Name = n; Save(redrawSide: false); } };
+		Button rm = Small("✕", "Delete this boundary", true, () => { c.Boundaries.Remove(b); if (_marking == b.Id) _marking = null; Save(); });
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+		head.Children.Add(new TextBlock { Text = wall ? "▥ " : "▦ ", VerticalAlignment = VerticalAlignment.Center });
+		Grid.SetColumn(name, 1);
+		head.Children.Add(name);
+		Grid.SetColumn(rm, 2);
+		head.Children.Add(rm);
+		StackPanel box = new StackPanel { Spacing = 4, Children = { head } };
+
+		ComboBox rule = new ComboBox { MinWidth = 140 };
+		foreach (string r in BoundaryRules.For(b.Shape)) rule.Items.Add(new ComboBoxItem { Content = BoundaryRules.Words(r), Tag = r });
+		rule.SelectedIndex = Math.Max(0, Array.IndexOf(BoundaryRules.For(b.Shape), b.Rule));
+		rule.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((rule.SelectedItem as ComboBoxItem)?.Tag is string r && r != b.Rule) { b.Rule = r; Dispatcher.UIThread.Post(() => Save()); } };
+		ToolTip.SetTip(rule, wall
+			? "Keep Out: don't fly through it (the start gate's side is the right side); closed into a loop, stay out of the zone. Keep In: closed into a loop, stay inside it."
+			: "Stay Above / Stay Below: over the net's outline, don't go under / over it. Keep In / Keep Out: stay inside / outside its outline, at any height.");
+		box.Children.Add(Row("Rule", rule));
+
+		if (wall)
+		{
+			ComboBox method = new ComboBox { MinWidth = 140 };
+			foreach (var (label, m) in new[] { ("Free Points", WallMethods.Points), ("Top + Bottom Edges", WallMethods.Edges), ("Base Line + Height", WallMethods.Line) })
+				method.Items.Add(new ComboBoxItem { Content = label, Tag = m });
+			method.SelectedIndex = b.Method == WallMethods.Edges ? 1 : b.Method == WallMethods.Line ? 2 : 0;
+			method.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if ((method.SelectedItem as ComboBoxItem)?.Tag is string m && m != b.Method) { b.Method = m; Dispatcher.UIThread.Post(() => Save()); } };
+			ToolTip.SetTip(method, "Free Points: mark low, high and in between - the wall is fitted through all of them. Top + Bottom Edges: fly the top edge and the bottom edge (middle marks bend it). Base Line + Height: fly along the bottom; it stands the height above.");
+			box.Children.Add(Row("Made From", method));
+			if (b.Method == WallMethods.Line) box.Children.Add(Row("Height", Number(b.HeightM, 5, 20000, 10, "0", v => b.HeightM = v), Note("m above its base marks")));
+			CheckBox closed = new CheckBox { Content = "Closed loop (makes a zone)", IsChecked = b.Closed };
+			closed.IsCheckedChanged += (object? _, RoutedEventArgs _) => { b.Closed = closed.IsChecked == true; Save(redrawSide: false); };
+			box.Children.Add(closed);
+		}
+		else
+		{
+			double? r = _shell.BodyRadiusKm(c.Container);
+			double avg = b.Marks.Count == 0 ? 0 : b.Marks.Average(m => Vec.Length(m.At));
+			string from = b.LevelKm > 0 ? "set" : "the marks' average";
+			// The height is typed above the surface when the radius is known, else above the marks' average.
+			double shown = r is double rr ? (b.Level - rr) * 1000 : b.LevelKm > 0 ? (b.LevelKm - avg) * 1000 : 0;
+			box.Children.Add(Row("Height", Number(shown, -20000, 200000, 10, "0", v =>
+			{
+				if (r is double rk) b.LevelKm = rk + v / 1000;
+				else if (avg > 0) b.LevelKm = avg + v / 1000;
+			}), Note(r != null ? "m above the surface (" + from + ")" : "m above the marks' average")));
+			Button pick = Small("Pick a Point", "Click a point in the 3D view - a gate, a mark, or a point of a 3D file or terrain - to put the net at its height", true, () =>
+			{
+				_view.PickFor = km => { b.LevelKm = Vec.Length(km); Save(); Say($"{b.Name} is now at that point's height."); };
+				Say("Click a point in the 3D view for the net's height (Esc to stop).");
+			});
+			Button avgB = Small("Marks' Average", "Put the net at the average height of its marks", true, () => { b.LevelKm = 0; Save(); });
+			box.Children.Add(new WrapPanel { Children = { Gap(pick), Gap(avgB) } });
+		}
+
+		string count = $"{b.Marks.Count} marks" + (b.Usable ? "" : $" - {(wall && b.Method == WallMethods.Line ? 2 : 3)} needed");
+		if (wall && b.Method == WallMethods.Edges) count += $" ({b.Marks.Count(m => m.Edge == MarkEdges.Top)} top, {b.Marks.Count(m => m.Edge == MarkEdges.Bottom)} bottom)";
+		box.Children.Add(Note(count));
+		var row = new WrapPanel();
+		if (open)
+		{
+			if (wall && b.Method == WallMethods.Edges)
+			{
+				row.Children.Add(Gap(Small("Mark Top", "Add a mark on the top edge where you are", true, () => MarkBoundary(MarkEdges.Top))));
+				row.Children.Add(Gap(Small("Mark Bottom", "Add a mark on the bottom edge where you are", true, () => MarkBoundary(MarkEdges.Bottom))));
+				row.Children.Add(Gap(Small("Mark Middle", "A control point in between, to bend the wall", true, () => MarkBoundary(MarkEdges.Middle))));
+			}
+			else row.Children.Add(Gap(Small("Mark Here", "Add a mark where you are (or press " + GroundMapSettings.Current.MarkKey + " in the game)", true, () => MarkBoundary(MarkEdges.Middle))));
+			row.Children.Add(Gap(Small("Done", "Stop marking this boundary", true, () => { _marking = null; DrawSide(); })));
+		}
+		else row.Children.Add(Gap(Small("Mark…", "Open this boundary for marking: Mark Here and the Mark My Location key add to it", true, () => { _marking = b.Id; DrawSide(); _view.InvalidateVisual(); })));
+		if (b.Marks.Count > 0)
+		{
+			row.Children.Add(Gap(Small("Undo Mark", "Take away the last mark", true, () => { b.Marks.RemoveAt(b.Marks.Count - 1); Save(); })));
+			row.Children.Add(Gap(Small("Clear", "Take away all its marks", true, () => { b.Marks.Clear(); Save(); })));
+		}
+		box.Children.Add(row);
+		return new Border { Background = new SolidColorBrush(Color.FromArgb((byte)(open ? 36 : 18), 255, 196, 61)), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 6), Child = box };
+	}
+
+	private static Control Gap(Control c) { c.Margin = new Thickness(0, 0, 6, 4); return c; }
+
 	private void Recheck()
 	{
 		if (_course == null || _run == null || _run.Samples.Count < 2) { _check = null; return; }
@@ -1027,10 +1214,10 @@ public sealed partial class FlightCourseView : UserControl
 		for (int i = 0; i < laps.Count; i++) s.Children.Add(new TextBlock { Text = $"Lap {i + 1}: {RacePanel.Clock(laps[i])}", FontSize = 12 });
 		var byLap = p.BreachSecondsByLap();
 		foreach (FlightBreach b in p.Breaches)
-			s.Children.Add(new TextBlock { Text = $"{(b.Kind == LimitKinds.Ceiling ? "Above" : "Below")} {b.LimitName}: {b.Seconds:0.0} s, up to {b.WorstM:0} m{(b.Lap > 0 ? $" (lap {b.Lap})" : "")}", Foreground = Bad, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+			s.Children.Add(new TextBlock { Text = $"{BreachWords(b)} {b.LimitName}: {b.Seconds:0.0} s, up to {b.WorstM:0} m{(b.Lap > 0 ? $" (lap {b.Lap})" : "")}", Foreground = Bad, FontSize = 12, TextWrapping = TextWrapping.Wrap });
 		if (p.Breaches.Count > 0)
 			s.Children.Add(new TextBlock { Text = "Total outside: " + string.Join(", ", byLap.OrderBy(k => k.Key).Select(k => (k.Key == 0 ? "outside laps" : "lap " + k.Key) + $" {k.Value:0.0} s")), FontSize = 12, Foreground = Muted, TextWrapping = TextWrapping.Wrap });
-		else s.Children.Add(new TextBlock { Text = "No height breaches.", FontSize = 12, Foreground = Muted });
+		else s.Children.Add(new TextBlock { Text = "Nothing out of bounds.", FontSize = 12, Foreground = Muted });
 		return s;
 	}
 
@@ -1253,7 +1440,7 @@ public sealed partial class FlightCourseView : UserControl
 				double z = at.Z + l.OffsetM;
 				var ring = Enumerable.Range(0, 48).Select(i => { double a = i * Math.PI * 2 / 48; return Screen(new Vec3(at.X + Math.Cos(a) * l.RadiusM, at.Y + Math.Sin(a) * l.RadiusM, z)); }).ToList();
 				if (ring.Any(r => r == null)) continue;
-				Color col = l.Kind == LimitKinds.Ceiling ? Color.FromRgb(255, 77, 77) : Color.FromRgb(77, 139, 255);
+				Color col = l.Kind == LimitKinds.Ceiling ? ColourOr(c.Colours.Ceiling, CeilingColour) : ColourOr(c.Colours.Floor, FloorColour);
 				var geo = new StreamGeometry();
 				using (var g = geo.Open())
 				{
@@ -1264,6 +1451,8 @@ public sealed partial class FlightCourseView : UserControl
 				ctx.DrawGeometry(new SolidColorBrush(Color.FromArgb(40, col.R, col.G, col.B)), new Pen(new SolidColorBrush(Color.FromArgb(160, col.R, col.G, col.B)), 1.5), geo);
 				if (ring[0] is { } lp) Text(ctx, l.Name + (l.OffsetM != 0 ? $" ({l.OffsetM:+0;-0} m)" : ""), lp.P.X + 4, lp.P.Y - 14, 11, new SolidColorBrush(col));
 			}
+
+			DrawBoundaries(ctx, f, c);
 
 			// The order: a line from step to step, laps in orange.
 			for (int i = 1; i < c.Steps.Count; i++)
@@ -1295,7 +1484,7 @@ public sealed partial class FlightCourseView : UserControl
 			{
 				Vec3 p = gates[g.Id];
 				bool sel = g.Id == _owner.Selected;
-				Color col = sel ? Orange : Cyan;
+				Color col = sel ? Orange : ColourOr(c.Colours.Gate, Cyan);
 				Seg(ctx, new Pen(new SolidColorBrush(Color.FromArgb(70, 200, 220, 230)), 1), p, new Vec3(p.X, p.Y, floorZ));
 				if (Screen(p) is not { } sp) continue;
 				if (g.Shape == GateShapes.Sphere)
@@ -1567,6 +1756,85 @@ public sealed partial class FlightCourseView : UserControl
 			InvalidateVisual();
 		}
 
+		/// <summary>v2.0.5: the next click picks a point (km) for this, e.g. a net's height. Esc stops it.</summary>
+		public Action<Vec3>? PickFor;
+
+		protected override void OnKeyDown(KeyEventArgs e)
+		{
+			base.OnKeyDown(e);
+			if (e.Key == Key.Escape && PickFor != null) { PickFor = null; _owner.Say("Stopped picking."); e.Handled = true; }
+		}
+
+		/// <summary>The point drawn nearest a click (within 25 px): gates, boundary marks, 3D files and terrain. km on the body.</summary>
+		private Vec3? PickPoint((Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f, Point at)
+		{
+			var cands = new List<(Vec3 Local, Vec3 Drawn)>();
+			if (_owner.Course is { } c)
+			{
+				foreach (FlightGate g in c.Gates) { Vec3 l = Local(f, g.At); cands.Add((l, l)); }
+				foreach (BoundaryMark m in c.Boundaries.SelectMany(b => b.Marks)) { Vec3 l = Local(f, m.At); cands.Add((l, l)); }
+				foreach (HeightLimit h in c.Limits) { Vec3 l = Local(f, h.At); cands.Add((l, l)); }
+			}
+			foreach (var placed in _placed.Values)
+			{
+				var pts = placed.P.Concat(placed.V).Concat(placed.L.SelectMany(x => new[] { x.Item1, x.Item2 })).ToList();
+				int stepBy = Math.Max(1, pts.Count / 20000);
+				for (int i = 0; i < pts.Count; i += stepBy) cands.Add((pts[i], Ex(pts[i])));
+			}
+			foreach (TerrainLayer t in _owner.TerrainShown())
+				foreach (double[] s in Thin(t.Samples, 5000)) { Vec3 l = Local(f, new Vec3(s[0], s[1], s[2])); cands.Add((l, l)); }
+			Vec3? best = null;
+			double bestD = 25;
+			foreach (var (local, drawn) in cands)
+				if (Screen(drawn) is { } sp)
+				{
+					double d = Math.Sqrt((sp.P.X - at.X) * (sp.P.X - at.X) + (sp.P.Y - at.Y) * (sp.P.Y - at.Y));
+					if (d < bestD) { bestD = d; best = local; }
+				}
+			if (best is not Vec3 b) return null;
+			return Vec.Add(f.Origin, Vec.Scale(Vec.Add(Vec.Add(Vec.Scale(f.East, b.X), Vec.Scale(f.North, b.Y)), Vec.Scale(f.Up, b.Z)), 0.001));
+		}
+
+		/// <summary>v2.0.5: walls and nets, see-through in the boundary color; the one being marked shows its marks in order.</summary>
+		private void DrawBoundaries(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f, FlightCourse c)
+		{
+			Color col = ColourOr(c.Colours.Boundary, BoundaryColour);
+			IBrush fill = new SolidColorBrush(Color.FromArgb(55, col.R, col.G, col.B));
+			IPen edge = new Pen(new SolidColorBrush(Color.FromArgb(150, col.R, col.G, col.B)), 0.8);
+			IBrush dot = new SolidColorBrush(col);
+			foreach (FlightBoundary b in c.Boundaries)
+			{
+				var faces = new List<(Point A, Point B, Point C, double Depth)>();
+				foreach (var t in BoundaryGeometry.Triangles(b))
+					if (Screen(Local(f, t.A)) is { } a && Screen(Local(f, t.B)) is { } bb && Screen(Local(f, t.C)) is { } cc)
+						faces.Add((a.P, bb.P, cc.P, (a.Depth + bb.Depth + cc.Depth) / 3));
+				foreach (var t in faces.OrderByDescending(x => x.Depth))
+				{
+					var geo = new StreamGeometry();
+					using (var g = geo.Open())
+					{
+						g.BeginFigure(t.A, true);
+						g.LineTo(t.B);
+						g.LineTo(t.C);
+						g.EndFigure(true);
+					}
+					ctx.DrawGeometry(fill, edge, geo);
+				}
+				bool open = _owner._marking == b.Id;
+				Point? prev = null;
+				foreach (BoundaryMark m in b.Marks)
+				{
+					if (Screen(Local(f, m.At)) is not { } sp) { prev = null; continue; }
+					if (open && prev is { } pp) ctx.DrawLine(new Pen(dot, 1.2, new DashStyle(new double[] { 3, 3 }, 0)), pp, sp.P);
+					double r = m.Edge == MarkEdges.Top ? 4.5 : m.Edge == MarkEdges.Bottom ? 3 : 3.5;
+					ctx.DrawEllipse(m.Edge == MarkEdges.Bottom ? Brushes.Transparent : dot, new Pen(dot, 1.4), sp.P, r, r);
+					prev = sp.P;
+				}
+				if (b.Marks.Count > 0 && Screen(Local(f, b.Marks[0].At)) is { } first)
+					Text(ctx, b.Name + " · " + BoundaryRules.Words(b.Rule) + (open ? " · marking" : ""), first.P.X + 6, first.P.Y - 16, 11, dot);
+			}
+		}
+
 		protected override void OnPointerReleased(PointerReleasedEventArgs e)
 		{
 			base.OnPointerReleased(e);
@@ -1574,6 +1842,12 @@ public sealed partial class FlightCourseView : UserControl
 			bool click = _press != null && !_moved && !_right;
 			_press = null;
 			e.Pointer.Capture(null);
+			if (click && PickFor is { } pick && Frame() is { } pf)
+			{
+				if (PickPoint(pf, at) is Vec3 km) { PickFor = null; pick(km); }
+				else _owner.Say("Nothing there to pick - click right on a point (Esc to stop).", bad: true);
+				return;
+			}
 			if (!click || _owner.Course is not { } c || Frame() is not { } f) return;
 			string? best = null;
 			double bestD = 20;
