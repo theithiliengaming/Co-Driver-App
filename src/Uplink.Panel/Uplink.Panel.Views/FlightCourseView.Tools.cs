@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Avalonia.Controls;
@@ -35,6 +37,13 @@ public sealed partial class FlightCourseView : IMapCommandHost
 			_ => false
 		};
 	}
+
+	private static readonly HashSet<string> TerrainCommands = new(StringComparer.Ordinal) { "import", "export", "exportas", "markhere", "fit", "toggle3d", "names", "esc" };
+	private static readonly HashSet<string> CourseCommands = new(StringComparer.Ordinal)
+		{ "load", "save", "saveas", "import", "export", "exportas", "planegate", "spheregate", "ceiling", "floor", "markhere", "profile", "fit", "toggle3d", "names", "esc" };
+
+	/// <summary>Only the commands these views have are shown (owner: don't show what can't be used).</summary>
+	bool IMapCommandHost.Supports(string id) => (_groundOnly ? TerrainCommands : CourseCommands).Contains(id);
 
 	bool IMapCommandHost.IsOn(string id) => id == "names" && GroundMapSettings.Current.ShowNames;
 
