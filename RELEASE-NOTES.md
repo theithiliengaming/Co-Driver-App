@@ -7,6 +7,37 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.5
+
+- **Replay: fly your runs again in 3D.** Flight Course ▸ Replay plays saved runs over the course and the ground.
+  - Each racer has a line, a small icon pointing the way they're going, a speed and direction arrow (where they'd be in 2 s), their speed and how hard they're turning (g).
+  - **Compare your runs:** pick up to 8 saved runs and line them up at the start gate to see where one line beats another. Or play them in real time.
+  - **Moments:** gates passed, the finish, time out of bounds and dips into the ground are listed. Click one to jump there; out of bounds and into the ground are also marked in the view.
+  - Play, pause, 0.25× to 8×, a time slider, follow one racer, and choose how much line trails behind.
+  - **Event replays:** Open Event Files… takes race control's event download (the .zip from the Core) and plays every driver's line in real time.
+  - **Stream Window:** a clean replay view with the clock and standings, to add to OBS as a Window Capture for Twitch or YouTube.
+  - Replays use your position from the game's display info (r_DisplayInfo), never telemetry.
+- **Flight Course boundaries.** Make 3D boundaries from points you fly to and mark:
+  - **Walls,** made one of three ways: Free Points (the wall is fitted through every mark: low, high and in between), Top + Bottom Edges, or Base Line + Height. Close a wall into a loop to make a zone.
+  - **Nets:** an outline of marks pulled flat to one height. Type the height, take it from any point you click in the 3D view (a gate, a mark, a point in a 3D file or terrain), or use the marks' average.
+  - **A rule for each boundary:** Keep Out or Keep In for walls, and also Stay Above or Stay Below for nets. Time out of bounds is logged like ceilings and floors, and the practice HUD shows OUT OF BOUNDS.
+  - While a boundary is open for marking, the Mark My Location key adds a mark in the game.
+- **Out of Bounds Rule** is the new name for "Grace": how long a racer can be out of bounds before it's logged. Courses you've already made keep their setting.
+- **Colors by kind** for gates, ceilings, floors and boundaries, saved with each course.
+- **3D files like CAD xrefs.** In Maps ▸ 3D (Terrain) ▸ Library and Flight Course ▸ Backgrounds, **Layers & Colors** lets you:
+  - show or hide a file's surfaces and meshes, lines and points, and give each its own color;
+  - show or hide each of its layers and color them, or use the file's own layer colors;
+  - make the file see-through.
+  - Layers are read from Rhino (.3dm, with layer colors), DXF and OBJ groups, and DXF export keeps them.
+- **Save to Library** in 3D (Terrain) keeps the ground you've made on this PC, in place: the mesh, topo lines and points, each on its own layer. You don't need to export it first.
+- **Flight Course ▸ Backgrounds** shows library files on the course's moon or planet under the course, before, during or after you build it. Import 3D files from there too.
+- **Fixed: 3D files on their side.** A file that holds the moon or planet's own X/Y/Z stood on its side (the pole as "up") and landed far from the course. It's now recognised and placed correctly.
+  - A file already in your library can be fixed with its new **Body X/Y/Z** switch.
+  - Ground that comes in with Y up (Rhino's usual .obj export) gets Y Up turned on automatically.
+- **Bloom and other planets by their own names.** The Moon or Planet lists show everyday names, for example Bloom instead of pyro3.
+- **Same Spot as a File in the Library:** a new placement choice when importing, for a file you cleaned up in Rhino. It goes exactly where the original was.
+- **Fixed: the Route Map's Flat view now stays a flat 2D map.** Panning and zooming slide the map instead of bending it like a globe. Globe still turns as a 3D globe.
+
 ## v2.0.4
 
 - **Measure follows the curve of the moon or planet.** From the start point to your last click it shows the distance over the ground, the heading to set off on and the heading you arrive on (over long distances these differ), the straight line through the body for comparison, and the height difference. The measured line is drawn along the curve, and the size of the body comes from the points you click.
