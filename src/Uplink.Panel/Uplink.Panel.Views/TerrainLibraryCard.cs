@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Uplink.Contracts;
+using Uplink.Navigation;
 using Uplink.Navigation.Terrain;
 using Uplink.Panel.ViewModels;
 
@@ -59,9 +60,10 @@ public sealed class TerrainLibraryCard : Border
 			catch (Exception ex) { Say("Couldn't open it: " + ex.Message, bad: true); }
 		};
 		Child = Fold.Section("terrain.library", "Library", true, false,
-			Note("Saved 3D files, kept on this PC. Files exported from here go back exactly where they came from. Others are placed at the ground map's export point, so an export you changed in Rhino lines up again."),
+			Note("Saved 3D files, kept on this PC. Files exported from here go back exactly where they came from. Others are placed at the ground map's export point, so an export you changed in Rhino lines up again. A file that doesn't say where it goes asks you: the moon or planet, and where its origin sits."),
 			new WrapPanel { Children = { Gap(import), Gap(folder) } },
 			_said,
+			_place,
 			_list);
 		Action changed = () => Dispatcher.UIThread.Post(Fill);
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => { TerrainLibrary.Changed += changed; Fill(); };
@@ -100,6 +102,13 @@ public sealed class TerrainLibraryCard : Border
 				string? unread = null;
 				ShapeModel? read = await Task.Run(() => ShapeReader.Read(name, data, out unread));
 				if (read == null) { problems.Add(name + ": " + unread); continue; }
+				// A file that doesn't say where it goes (no Uplink frame in it), with no moon or planet picked or no spot on it:
+				// ask where it goes instead of refusing it (owner, 27 Dec 2026).
+				if (read.Frame?.OriginKm == null && (string.IsNullOrEmpty(read.Body ?? body) || (read.Body == null && origin == null)))
+				{
+					_waiting.Enqueue((name, data, read));
+					continue;
+				}
 				var (item, problem) = TerrainLibrary.Add(name, data, body, origin, read);
 				if (item != null) added.Add(item);
 				if (problem != null) problems.Add(name + ": " + problem);
@@ -109,6 +118,74 @@ public sealed class TerrainLibraryCard : Border
 		string said = added.Count == 0 ? "" : added.Count == 1 ? $"Added '{added[0].Name}': {added[0].Holds}." : $"Added {added.Count} files.";
 		Say((said + " " + string.Join("  ", problems)).Trim(), bad: problems.Count > 0);
 		if (added.Count > 0) View(added[0]);
+		AskWhere();
+	}
+
+	// ================================================================ placing a file that doesn't say where it goes
+
+	private readonly Queue<(string Name, byte[] Data, ShapeModel Read)> _waiting = new();
+	private readonly ContentControl _place = new ContentControl { Margin = new Thickness(0, 6, 0, 0) };
+
+	/// <summary>
+	/// Asks where the next waiting file goes: the moon or planet (any Uplink knows), and the spot on it - where you are in the
+	/// game, its ground map's export point, a latitude and longitude, or X, Y, Z (km) - then adds it to the library there.
+	/// </summary>
+	private void AskWhere()
+	{
+		if (_waiting.Count == 0) { _place.Content = null; return; }
+		var (name, data, read) = _waiting.Peek();
+		var bodies = _shell.KnownBodies().Concat(_shell.Ground.Bodies()).Concat(_shell.Nav.HereContainer is string h ? new[] { h } : Array.Empty<string>())
+			.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(b => NavMapNotes.BodyName(b), StringComparer.OrdinalIgnoreCase).ToList();
+		if (bodies.Count == 0)
+		{
+			Say($"'{name}' doesn't say where it goes, and Uplink doesn't know any moons or planets yet - connect to the server once (it sends them), then import it again.", bad: true);
+			_waiting.Clear();
+			return;
+		}
+		string? guess = _body() ?? read.Body ?? _shell.Nav.HereContainer;
+		int body = Math.Max(0, bodies.FindIndex(b => string.Equals(b, guess, StringComparison.OrdinalIgnoreCase)));
+		int how = 0;
+		double lat = 0, lon = 0, height = 0, x = 0, y = 0, z = 0;
+		var form = new ToolForm($"Where does '{name}' go?",
+			"This file doesn't say where it goes in the game. Pick the moon or planet, and where its origin (0, 0, 0) sits.",
+			() =>
+			{
+				string on = bodies[body];
+				Vec3? at = how switch
+				{
+					0 => string.Equals(_shell.Nav.HereContainer, on, StringComparison.OrdinalIgnoreCase) ? _shell.Nav.HereLocal : null,
+					1 => OriginOn(on),
+					2 => _shell.BodyRadiusKm(on) is double r ? Uplink.Navigation.Geodetic.ToLocal(new Uplink.Navigation.Geographic(lat, lon, height), r) : null,
+					_ => new Vec3(x, y, z)
+				};
+				if (at is not { } o || Vec.Length(o) <= 0)
+				{
+					Say(how switch
+					{
+						0 => "Uplink doesn't see you on " + NavMapNotes.BodyName(on) + " right now - stand there with r_DisplayInfo on, or pick another way.",
+						1 => NavMapNotes.BodyName(on) + " has no ground map yet - pick another way.",
+						2 => "Uplink doesn't know " + NavMapNotes.BodyName(on) + "'s size yet - connect to the server, or use X, Y, Z.",
+						_ => "X, Y, Z can't all be 0."
+					}, bad: true);
+					return;
+				}
+				_waiting.Dequeue();
+				var (item, problem) = TerrainLibrary.Add(name, data, on, o, read);
+				Say(item != null ? $"Added '{item.Name}' on {NavMapNotes.BodyName(on)}: {item.Holds}." : name + ": " + problem, bad: item == null);
+				if (item != null) View(item);
+				AskWhere();
+			},
+			() => { _waiting.Dequeue(); Say($"'{name}' wasn't added."); AskWhere(); })
+			.Choice("Moon or Planet", bodies.Select(NavMapNotes.BodyName).ToList(), body, i => body = i)
+			.Choice("Its Origin Goes", new[] { "Where I Am in the Game", "The Ground Map's Export Point", "At a Latitude and Longitude", "At X, Y, Z (km)" }, 0, i => how = i)
+			.Number("Latitude (°)", 0, -90, 90, v => lat = v, "0.######")
+			.Number("Longitude (°)", 0, -180, 180, v => lon = v, "0.######")
+			.Number("Height (m)", 0, -20_000, 200_000, v => height = v)
+			.Number("X (km)", 0, -1e7, 1e7, v => x = v, "0.######")
+			.Number("Y (km)", 0, -1e7, 1e7, v => y = v, "0.######")
+			.Number("Z (km)", 0, -1e7, 1e7, v => z = v, "0.######");
+		_place.Content = form;
+		Say(_waiting.Count > 1 ? $"{_waiting.Count} files need a place - one at a time." : "");
 	}
 
 	/// <summary>Saves a model as any kind the player picks. Returns what to say.</summary>
