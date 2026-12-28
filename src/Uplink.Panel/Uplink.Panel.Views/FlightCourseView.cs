@@ -61,6 +61,9 @@ public sealed partial class FlightCourseView : UserControl
 		_survey = !groundOnly || Plugins.Makes(Plugins.Surveyor);
 		_view = new Viewport(this);
 		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual(), tools: _survey);
+		// v2.0.5: the marks list turns the view to picked marks and rebuilds the mesh.
+		_terrain.FitTo = km => _view.CentreOn(km);
+		_terrain.Rebuild = () => { _rebuilds++; _surface = null; _view.InvalidateVisual(); };
 		_terrain.ViewBody = () => ViewBody();
 		// v2.0.5: Flight Course has the library too (its Backgrounds card), so 3D files can sit under a course.
 		_library = new TerrainLibraryCard(shell, () => ViewBody() ?? _terrain.ChosenBody);
@@ -588,11 +591,13 @@ public sealed partial class FlightCourseView : UserControl
 		// The mesh is built from the recorded points: the ground map, the capture in progress, and (when chosen) the saved
 		// captures shown in 3D. Filling between points turns a few driven or flown lines into one surface.
 		IReadOnlyList<TerrainLayer> shown = m.MeshFromCaptures ? TerrainShown().Where(l => l != rec).ToList() : Array.Empty<TerrainLayer>();
-		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{m.MeshFollow}|{m.MeshPower}|{m.MeshSides}|{m.MeshSmooth}|{FeatureKey(body)}|{_rebuilds}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
+		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{m.MeshFollow}|{m.MeshPower}|{m.MeshSides}|{m.MeshSmooth}|{FeatureKey(body)}|{_rebuilds}|{TerrainMarks.On(body).Count(mk => TerrainCard.Picked.Contains(mk.Id))}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
 		if (_surface is { } cached && cached.Key == key) return cached.Surface;
 		IEnumerable<Vec3> pts = m.ShowIn3D ? grid.Cells.Values.Select(c => c.Mean) : Enumerable.Empty<Vec3>();
 		if (rec != null && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) pts = pts.Concat(rec.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
 		foreach (TerrainLayer l in shown) pts = pts.Concat(l.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
+		// v2.0.5: marks picked in the list are ground points too (e.g. extracted from an imported file).
+		pts = pts.Concat(TerrainMarks.On(body).Where(mk => TerrainCard.Picked.Contains(mk.Id)).Select(mk => new Vec3(mk.X, mk.Y, mk.Z)));
 		GroundSurface? surface = GroundSurface.Build(pts, f.Origin, f.East, f.North, f.Up, 15000, m.MeshStepM > 0 ? Math.Min(m.MeshStepM, grid.CellM) : grid.CellM,
 			stepM: m.MeshStepM, fillM: m.FillM, contourM: m.ContourM, lines: FeatureLines(body), shaping: m.Shaping);
 		_surface = (key, surface);
@@ -1763,10 +1768,11 @@ public sealed partial class FlightCourseView : UserControl
 			foreach (TerrainMark mark in TerrainMarks.On(body))
 			{
 				if (Screen(Ex(Local(f, new Vec3(mark.X, mark.Y, mark.Z)))) is not { } s) continue;
-				string hex = mark.Kind switch { TerrainMarkKinds.Peak => m.PeakColour, TerrainMarkKinds.Valley => m.ValleyColour, _ => m.PointColour };
+				string hex = TerrainCard.Picked.Contains(mark.Id) ? "#ff8a3d" : mark.Kind switch { TerrainMarkKinds.Peak => m.PeakColour, TerrainMarkKinds.Valley => m.ValleyColour, _ => m.PointColour };
 				Color col = Color.TryParse(hex, out Color parsed) ? parsed : Colors.White;
 				IBrush fill = new SolidColorBrush(col);
-				if (mark.Kind == TerrainMarkKinds.Point) ctx.DrawEllipse(fill, new Pen(Brushes.Black, 1), s.P, 5, 5);
+				bool picked = TerrainCard.Picked.Contains(mark.Id);
+				if (mark.Kind == TerrainMarkKinds.Point) ctx.DrawEllipse(fill, new Pen(picked ? Brushes.White : Brushes.Black, picked ? 1.6 : 1), s.P, picked ? 7 : 5, picked ? 7 : 5);
 				else
 				{
 					double d = mark.Kind == TerrainMarkKinds.Peak ? -1 : 1;

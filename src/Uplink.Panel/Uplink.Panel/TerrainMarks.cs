@@ -76,6 +76,23 @@ public static class TerrainMarks
 
 	public static void Remove(string id) { Edit(l => l.RemoveAll(m => m.Id == id)); TerrainFeatures.Forget(id); }
 
+	/// <summary>v2.0.5: adds many marks at once (one save), each with its next code.</summary>
+	public static int AddMany(IEnumerable<TerrainMark> marks)
+	{
+		int n = 0;
+		Edit(l => { foreach (TerrainMark m in marks) { l.Add(m.Code.Length > 0 ? m : m with { Code = NextCode(l, m.Kind) }); n++; } });
+		return n;
+	}
+
+	/// <summary>v2.0.5: removes many marks at once (one save).</summary>
+	public static void RemoveMany(IEnumerable<string> ids)
+	{
+		var gone = new HashSet<string>(ids);
+		if (gone.Count == 0) return;
+		Edit(l => l.RemoveAll(m => gone.Contains(m.Id)));
+		foreach (string id in gone) TerrainFeatures.Forget(id);
+	}
+
 	private static void Edit(Action<List<TerrainMark>> change)
 	{
 		List<TerrainMark> list = All.ToList();

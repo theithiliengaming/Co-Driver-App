@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Uplink.Contracts;
 using Uplink.Navigation;
 using Uplink.Navigation.Terrain;
 using Uplink.Panel.ViewModels;
@@ -213,27 +214,118 @@ public sealed class TerrainCard : Border
 		return said;
 	}
 
+	/// <summary>v2.0.5: marks picked in the list: orange in the 3D view, and added to the mesh when it's built.</summary>
+	internal static readonly HashSet<string> Picked = new();
+	/// <summary>Turns the 3D view to a spot (km on the body).</summary>
+	internal Action<Vec3>? FitTo;
+	/// <summary>Builds the mesh again.</summary>
+	internal Action? Rebuild;
+	private bool _clearing;
+
 	private void FillMarks()
 	{
 		_marks.Children.Clear();
-		foreach (TerrainMark m in TerrainMarks.All.OrderByDescending(m => m.MarkedUtc).Take(12))
+		string? body = ChosenBody;
+		var all = TerrainMarks.All.Where(m => body == null || string.Equals(m.Body, body, StringComparison.OrdinalIgnoreCase)).OrderByDescending(m => m.MarkedUtc).ToList();
+		Picked.RemoveWhere(id => TerrainMarks.Find(id) == null);
+		int picked = all.Count(m => Picked.Contains(m.Id));
+		void Changed() { FillMarks(); _redraw(); }
+
+		Button selectAll = Tiny("Select All", "Pick every mark in this list", () => { foreach (TerrainMark m in all) Picked.Add(m.Id); Changed(); });
+		Button selectNone = Tiny("Select None", "Unpick them all", () => { Picked.Clear(); Changed(); });
+		Button fit = Tiny("Fit To", "Turn the 3D view to the picked marks", () =>
+		{
+			var sel = all.Where(m => Picked.Contains(m.Id)).ToList();
+			if (sel.Count == 0) { Say("Pick a mark first.", bad: true); return; }
+			FitTo?.Invoke(new Vec3(sel.Average(m => m.X), sel.Average(m => m.Y), sel.Average(m => m.Z)));
+		});
+		Button rebuild = Tiny("Rebuild Mesh", "Build the mesh and topo lines again, with the picked marks as ground points", () =>
+		{
+			Rebuild?.Invoke();
+			Say(picked > 0 ? $"Mesh rebuilt with {picked:N0} picked marks." : "Mesh rebuilt. (Pick marks to add them to it.)");
+		});
+		Button remove = Tiny("Delete Picked", "Delete the picked marks", () =>
+		{
+			var sel = all.Where(m => Picked.Contains(m.Id)).Select(m => m.Id).ToList();
+			if (sel.Count == 0) { Say("Pick marks first.", bad: true); return; }
+			TerrainMarks.RemoveMany(sel);
+			Picked.ExceptWith(sel);
+			Say($"Deleted {sel.Count:N0} marks.");
+			_redraw();
+		});
+		Button clear = Tiny(_clearing ? "Sure? Clear All" : "Clear All…", "Delete every mark in this list" + (body != null ? " (on " + _shell.BodyNameOf(body) + ")" : ""), () =>
+		{
+			if (!_clearing) { _clearing = true; FillMarks(); return; }
+			_clearing = false;
+			TerrainMarks.RemoveMany(all.Select(m => m.Id));
+			Picked.Clear();
+			Say($"Cleared {all.Count:N0} marks.");
+			_redraw();
+		});
+		if (_clearing) clear.Foreground = Bad;
+
+		// Extract points from an imported 3D file (the library's, on this body) as marks.
+		ComboBox from = new ComboBox { FontSize = 11, MinWidth = 150, PlaceholderText = "A library file…" };
+		foreach (TerrainLibraryItem item in TerrainLibrary.All.Where(i => body == null || string.Equals(i.Body, body, StringComparison.OrdinalIgnoreCase)))
+			from.Items.Add(new ComboBoxItem { Content = item.Name, Tag = item.Id });
+		Button extract = Tiny("Extract Points", "Make marks from the points of an imported 3D file (its points, mesh corners and line ends; up to 2,000, evenly spread), in place", () =>
+		{
+			if ((from.SelectedItem as ComboBoxItem)?.Tag is not string id || TerrainLibrary.All.FirstOrDefault(i => i.Id == id) is not { } item) { Say("Pick a library file to extract points from.", bad: true); return; }
+			if (TerrainLibrary.Model(item) is not { } m) { Say("That file can't be read any more.", bad: true); return; }
+			var pts = m.Points.Concat(m.Vertices).Concat(m.Lines.SelectMany(l => new[] { l.A, l.B })).ToList();
+			if (pts.Count == 0) { Say("That file has no points.", bad: true); return; }
+			int step = Math.Max(1, (pts.Count + 1999) / 2000);
+			GroundFrame frame = item.Frame;
+			DateTime now = DateTime.UtcNow;
+			var made = pts.Where((_, i) => i % step == 0).Select(p => item.OnBody(p, frame))
+				.Select(km => new TerrainMark { Body = item.Body, Name = item.Name, Kind = TerrainMarkKinds.Point, X = km.X, Y = km.Y, Z = km.Z, MarkedUtc = now }).ToList();
+			int n = TerrainMarks.AddMany(made);
+			foreach (TerrainMark mk in TerrainMarks.All.Where(x => x.MarkedUtc == now && x.Name == item.Name)) Picked.Add(mk.Id);
+			Say($"Made {n:N0} marks from {item.Name}" + (step > 1 ? $" (every {step} of its {pts.Count:N0} points)" : "") + ". They're picked: Rebuild Mesh to build the ground from them.");
+			_redraw();
+		});
+
+		_marks.Children.Add(new TextBlock { Text = $"{all.Count:N0} marks" + (body != null ? " on " + _shell.BodyNameOf(body) : "") + (picked > 0 ? $" · {picked:N0} picked" : ""), FontSize = 12, Foreground = Muted });
+		_marks.Children.Add(new WrapPanel { Children = { Gap(selectAll), Gap(selectNone), Gap(fit), Gap(rebuild), Gap(remove), Gap(clear) } });
+		_marks.Children.Add(new WrapPanel { Children = { Gap(from), Gap(extract) } });
+
+		StackPanel rows = new StackPanel { Spacing = 2 };
+		IBrush orange = new SolidColorBrush(Color.FromArgb(70, 255, 138, 61));
+		foreach (TerrainMark m in all.Take(1500))
 		{
 			string id = m.Id;
-			Button remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(6, 2) };
-			remove.Click += (object? _, RoutedEventArgs _) => { TerrainMarks.Remove(id); _redraw(); };
-			string label = m.Code + "  " + (m.Name.Length > 0 ? m.Name + " · " : "") + TerrainMarkKinds.Label(m.Kind) + " on " + _shell.BodyNameOf(m.Body) + " · " + m.MarkedUtc.ToLocalTime().ToString("d MMM HH:mm");
-			StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { remove } };
+			bool on = Picked.Contains(id);
+			CheckBox pick = new CheckBox { IsChecked = on, VerticalAlignment = VerticalAlignment.Center, MinWidth = 0 };
+			pick.IsCheckedChanged += (object? _, RoutedEventArgs _) => { if (pick.IsChecked == true) Picked.Add(id); else Picked.Remove(id); Dispatcher.UIThread.Post(Changed); };
+			string label = m.Code + "  " + (m.Name.Length > 0 ? m.Name + " · " : "") + TerrainMarkKinds.Label(m.Kind) + (body == null ? " on " + _shell.BodyNameOf(m.Body) : "") + " · " + m.MarkedUtc.ToLocalTime().ToString("d MMM HH:mm");
+			Button go = new Button { Content = new TextBlock { Text = label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis }, Background = Brushes.Transparent, Padding = new Thickness(2, 1), HorizontalContentAlignment = HorizontalAlignment.Left };
+			ToolTip.SetTip(go, "Pick only this mark and turn the 3D view to it");
+			go.Click += (object? _, RoutedEventArgs _) => { Picked.Clear(); Picked.Add(id); FitTo?.Invoke(new Vec3(m.X, m.Y, m.Z)); Dispatcher.UIThread.Post(Changed); };
+			Button removeOne = new Button { Content = "✕", FontSize = 11, Padding = new Thickness(5, 1) };
+			ToolTip.SetTip(removeOne, "Delete this mark");
+			removeOne.Click += (object? _, RoutedEventArgs _) => { TerrainMarks.Remove(id); Picked.Remove(id); _redraw(); };
+			StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { pick, removeOne } };
 			// v1.5.4: add it to the feature being edited.
 			if (TerrainFeatures.ActiveId is { } fid && TerrainFeatures.Find(fid) is { } active && string.Equals(active.Body, m.Body, StringComparison.OrdinalIgnoreCase) && !active.Marks.Contains(id))
 			{
-				Button join = new Button { Content = "+ " + (active.Code.Length > 0 ? active.Code : "Feature"), FontSize = 11, Padding = new Thickness(6, 2) };
+				Button join = new Button { Content = "+ " + (active.Code.Length > 0 ? active.Code : "Feature"), FontSize = 11, Padding = new Thickness(6, 1) };
 				ToolTip.SetTip(join, "Add this mark to the end of " + active.Label(true, true));
 				join.Click += (object? _, RoutedEventArgs _) => { TerrainFeatures.Append(fid, id); _redraw(); };
 				row.Children.Add(join);
 			}
-			row.Children.Add(new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
-			_marks.Children.Add(row);
+			row.Children.Add(go);
+			rows.Children.Add(new Border { Background = on ? orange : Brushes.Transparent, CornerRadius = new CornerRadius(3), Child = row });
 		}
+		if (all.Count > 1500) rows.Children.Add(new TextBlock { Text = $"The newest 1,500 of {all.Count:N0} are listed; Select All picks every one.", FontSize = 11, Foreground = Muted });
+		_marks.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 280, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+	}
+
+	private static Button Tiny(string text, string tip, Action click)
+	{
+		Button b = new Button { Content = text, FontSize = 11, Padding = new Thickness(6, 2) };
+		ToolTip.SetTip(b, tip);
+		b.Click += (object? _, RoutedEventArgs _) => click();
+		return b;
 	}
 
 	private void Start()
@@ -401,7 +493,7 @@ public sealed class TerrainCard : Border
 		CheckBox show = new CheckBox { Content = "Show in the 3D view", IsChecked = g.ShowIn3D };
 		show.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = show.IsChecked == true }); _redraw(); };
 		// Only a pick by hand moves the 3D view off a library file (the list refills itself, too).
-		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (_body.IsDropDownOpen) BodyPicked?.Invoke(); ShowMap(); _redraw(); };
+		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (_body.IsDropDownOpen) BodyPicked?.Invoke(); ShowMap(); FillMarks(); _redraw(); };
 		// The ribbon has the same switches (v1.5): both follow the setting.
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
