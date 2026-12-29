@@ -162,6 +162,25 @@ public sealed class TerrainCard : Border
 	internal System.Threading.Tasks.Task ExportFileAsync(string kind) => SaveExportAsync(kind, _drivenOnly.IsChecked == true);
 
 	/// <summary>
+	/// After v2.0.6: what the 3D view meshes besides the ground map, so Save to Library and the exports keep the mesh on screen:
+	/// the picked marks, the terrain captures shown (when "Use the Terrain Captures Shown" is on; driven ones only when
+	/// <paramref name="drivenOnly"/>), the feature lines and the shaping sliders. Show in 3D off leaves the ground map's
+	/// own cells out, as the view does.
+	/// </summary>
+	internal static GroundMap.MeshExtras ViewExtras(string body, bool drivenOnly)
+	{
+		GroundMapSettings m = GroundMapSettings.Current;
+		var pts = new List<Vec3>();
+		if (m.MeshFromCaptures)
+			foreach (var (_, layer) in TerrainStore.All())
+				if (!TerrainStore.Hidden.Contains(layer.Id) && string.Equals(layer.Container, body, StringComparison.OrdinalIgnoreCase)
+					&& (!drivenOnly || layer.Source == TerrainSource.Driven))
+					pts.AddRange(layer.Samples.Where(t => t.Length >= 3).Select(t => new Vec3(t[0], t[1], t[2])));
+		pts.AddRange(TerrainMarks.On(body).Where(mk => Picked.Contains(mk.Id)).Select(mk => new Vec3(mk.X, mk.Y, mk.Z)));
+		return new GroundMap.MeshExtras(pts, FlightCourseView.FeatureLines(body), m.Shaping, m.ShowIn3D);
+	}
+
+	/// <summary>
 	/// v2.0.5: Save to Library - the ground made here (mesh, topo lines and points, each on its own layer) kept in the
 	/// library on this PC, with its place and orientation, without exporting it anywhere. Flight Course shows it under
 	/// a course (Backgrounds); Export there or here takes it to Rhino or CAD later.
@@ -171,9 +190,11 @@ public sealed class TerrainCard : Border
 		if (_body.SelectedItem as string is not string body) { Say("Pick a moon or planet first.", bad: true); return; }
 		bool driven = _drivenOnly.IsChecked == true;
 		Say("Saving to the Library…");
+		// After v2.0.6: the mesh as the view shows it (picked marks, captures shown, feature lines, shaping), not the ground map alone.
+		GroundMap.MeshExtras extras = ViewExtras(body, driven);
 		var (item, problem) = await System.Threading.Tasks.Task.Run(() =>
 		{
-			if (_shell.Ground.Model(body, driven) is not { } model) return ((TerrainLibraryItem?)null, (string?)("Nothing to save - no ground mapped on " + _shell.BodyNameOf(body) + (driven ? " from driving" : "") + " yet."));
+			if (_shell.Ground.Model(body, driven, extras) is not { } model) return ((TerrainLibraryItem?)null, (string?)("Nothing to save - no ground or picked marks on " + _shell.BodyNameOf(body) + (driven ? " from driving" : "") + " yet."));
 			if (ShapeWriter.Write(".dxf", model, out string? why, out _) is not { } data) return (null, why);
 			string name = $"{_shell.BodyNameOf(body)} ground {DateTime.Now:yyyy-MM-dd HHmm}.dxf";
 			return TerrainLibrary.Add(name, data, body, null);
@@ -474,8 +495,15 @@ public sealed class TerrainCard : Border
 			using var reader = new System.IO.StreamReader(stream);
 			TerrainLayer? layer = TerrainStore.Parse(await reader.ReadToEndAsync());
 			if (layer == null) { Say("That file isn't a terrain file.", bad: true); return; }
-			var (path, problem) = TerrainStore.Save(layer with { Id = Guid.NewGuid().ToString("N") });
-			Say(path == null ? "Couldn't save it: " + problem : $"Imported '{layer.Name}' - {layer.Samples.Count} points on {layer.Container}.", bad: path == null);
+			TerrainLayer kept = layer with { Id = Guid.NewGuid().ToString("N") };
+			var (path, problem) = TerrainStore.Save(kept);
+			// After v2.0.6: an imported capture is treated like one you recorded - its points join the moon's or planet's ground map too.
+			if (path != null) _shell.Ground.AddCapture(kept);
+			FillSaved();
+			FillBodies();
+			ShowMap();
+			_redraw();
+			Say(path == null ? "Couldn't save it: " + problem : $"Imported '{layer.Name}' - {layer.Samples.Count} points - and added to {_shell.BodyNameOf(layer.Container)}'s ground map.", bad: path == null);
 		}
 		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException) { Say("Could not import: " + ex.Message, bad: true); }
 	}
@@ -595,8 +623,8 @@ public sealed class TerrainCard : Border
 	private async System.Threading.Tasks.Task SaveExportAsync(string kind, bool drivenOnly)
 	{
 		if (_body.SelectedItem as string is not string body || TopLevel.GetTopLevel(this) is not { } top) return;
-		string? text = _shell.Ground.Export(body, kind, drivenOnly);
-		if (text == null) { Say("Nothing to export - no ground mapped on " + body + (drivenOnly ? " from driving" : "") + " yet.", bad: true); return; }
+		string? text = _shell.Ground.Export(body, kind, drivenOnly, ViewExtras(body, drivenOnly));
+		if (text == null) { Say("Nothing to export - no ground or picked marks on " + body + (drivenOnly ? " from driving" : "") + " yet.", bad: true); return; }
 		try
 		{
 			IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Export " + body + " ground", SuggestedFileName = body + (kind == "obj" ? "-ground.obj" : kind == "dxf" ? "-topo.dxf" : "-points.xyz"), DefaultExtension = "." + kind });
@@ -617,7 +645,7 @@ public sealed class TerrainCard : Border
 	internal async System.Threading.Tasks.Task ExportAnyAsync()
 	{
 		if (_body.SelectedItem as string is not string body || TopLevel.GetTopLevel(this) is not { } top) return;
-		ShapeModel? ground = _shell.Ground.Model(body, _drivenOnly.IsChecked == true);
+		ShapeModel? ground = _shell.Ground.Model(body, _drivenOnly.IsChecked == true, ViewExtras(body, _drivenOnly.IsChecked == true));
 		if (ground == null) { Say("Nothing to export - no ground mapped on " + body + (_drivenOnly.IsChecked == true ? " from driving" : "") + " yet.", bad: true); return; }
 		var (said, bad) = await TerrainLibraryCard.SaveAsAsync(top, body + "-ground", () => (ground, null));
 		if (said.Length > 0) Say(said, bad);
