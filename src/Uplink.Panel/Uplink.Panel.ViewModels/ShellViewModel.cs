@@ -216,6 +216,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// HUD and practice-run checks on this PC; nothing from it is sent to the server (CIG Developer Terms, section 5).
 	/// </summary>
 	public GameTelemetryHub Telemetry { get; } = new GameTelemetryHub();
+	/// <summary>v2.0.6: the player's sticks and bound keys (Telemetry ▸ Inputs).</summary>
+	public InputHub Inputs { get; } = new InputHub();
 
 	/// <summary>The ground maps (Maps ▸ 3D (Terrain)): your driven ground, per moon or planet, on this PC.</summary>
 	public GroundMap Ground { get; } = new GroundMap();
@@ -284,7 +286,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>Arms a flight course for practice (keeps your best on it to race against).</summary>
 	public void ArmFlight(Uplink.Navigation.Flight.FlightCourse course, string? path)
 	{
+		SaveFlightRun();
 		Flight.Arm(course, FlightBests.For(course.Name));
+		_flightSaved = false;
 		_flightFinishedUtc = null;
 		if (path != null && FlightHudSettings.Current.LastCourse != path) FlightHudSettings.Set(FlightHudSettings.Current with { LastCourse = path });
 	}
@@ -334,11 +338,47 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public byte[]? TrackFile(Guid id) =>
 		_library.All.FirstOrDefault(m => m.Map.Id == id) is { } m && MapEditing.TryPack(m.Map, new Dictionary<string, byte[]>(), null, out byte[] bytes, out _) ? bytes : null;
 
+	private bool _flightSaved;
+
+	/// <summary>Stops flight practice, keeping the run under way for Replay.</summary>
+	public void StopFlight()
+	{
+		SaveFlightRun();
+		Flight.Stop();
+	}
+
+	/// <summary>
+	/// v2.0.6: keeps the flight run (finished, or flown through the start and stopped) in runs/ghosts for Flight Course ▸
+	/// Replay: its track from arming, its gate splits, and the inputs when Telemetry ▸ Inputs keeps them. Once per run.
+	/// </summary>
+	private void SaveFlightRun()
+	{
+		if (_flightSaved || Flight.Course is not { } c || Flight.Progress is not { Passes.Count: > 0 } p || Flight.Trail.Count < 5 || Flight.TrailStartUtc is not DateTime start) return;
+		_flightSaved = true;
+		long startGate = (long)(p.Passes[0].Utc - start).TotalMilliseconds;
+		var run = new GhostRun
+		{
+			Name = c.Name + " " + DateTime.Now.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture) + (Flight.FinishMs == null ? " (unfinished)" : ""),
+			CreatedUtc = start,
+			Container = c.Container,
+			RouteName = c.Name,
+			Driver = Core.SignedInAs ?? PartyLocal.MyName,
+			FinishMs = Flight.FinishMs is long f ? startGate + f : null,
+			Splits = p.Passes.Select(x => new GhostSplit(x.Index, x.GateName, (long)(x.Utc - start).TotalMilliseconds)).ToList(),
+			Samples = Flight.Trail.Select(t => (double[])t.Clone()).ToList(),
+			Inputs = InputSettings.Current.RecordWithRuns ? Flight.InputRows.Select(t => (double[])t.Clone()).ToList() : new()
+		};
+		var (_, problem) = GhostStore.Save(run);
+		if (problem != null) Hud.Acted = "Couldn't keep the run for Replay: " + problem;
+	}
+
 	/// <summary>Restart key / button: the same course again, from the start gate.</summary>
 	public void RestartFlight()
 	{
 		if (Flight.Course is not { } c) return;
+		SaveFlightRun();
 		Flight.Arm(c, FlightBests.For(c.Name));
+		_flightSaved = false;
 		_flightFinishedUtc = null;
 		Hud.Acted = "Flight course armed - fly through the start gate";
 	}
@@ -355,6 +395,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_flightFinishedUtc = utcNow;
 			if (Flight.Course is { } c && Flight.AsBest() is { } run) FlightBests.Offer(c.Name, run);
+			SaveFlightRun();
 		}
 		// After a finish, arm the course again by itself so you can go straight round again.
 		if (_flightFinishedUtc is { } done && FlightHudSettings.Current.AutoRearm && (utcNow - done).TotalSeconds >= 10) RestartFlight();
@@ -1486,6 +1527,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_routeFileCheck.Tick += (object? _, EventArgs _) => Routes.CheckFiles();
 		_routeFileCheck.Start();
 		Telemetry.GameEvent += e => Dispatcher.UIThread.Post(() => OnTelemetryEvent(e));
+		// v2.0.6: the player's inputs go with the flight run under way (on this PC only).
+		Inputs.Changed += () => { if (InputSettings.Current.RecordWithRuns) Flight.FeedInput(Inputs.Now, DateTime.UtcNow); };
 		_groundTick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
 		_groundTick.Tick += (object? _, EventArgs _) => Ground.Reading(Nav.HereLocal, Nav.HereContainer, Telemetry.Fresh(DateTime.UtcNow));
 		_groundTick.Start();

@@ -51,7 +51,7 @@ public sealed class FlightPracticeCard : UserControl
 		ToolTip.SetTip(restart, "The same course again from the start gate (also: right-click the Flight HUD, or the restart key)");
 		restart.Click += (object? _, RoutedEventArgs _) => _shell.RestartFlight();
 		Button stop = new Button { Content = "Stop" };
-		stop.Click += (object? _, RoutedEventArgs _) => _shell.Flight.Stop();
+		stop.Click += (object? _, RoutedEventArgs _) => _shell.StopFlight();
 		Button edit = new Button { Content = "Make or edit courses…" };
 		edit.Click += (object? _, RoutedEventArgs _) => AppNavigator.Go("routes", "flight");
 		Button forget = new Button { Content = "Forget my best" };

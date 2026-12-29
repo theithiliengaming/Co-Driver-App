@@ -1641,6 +1641,7 @@ public sealed partial class FlightCourseView : UserControl
 			if (_owner._shell.Nav.HereLocal is Vec3 here && (c == null ? string.Equals(_owner._shell.Nav.HereContainer, _owner.ViewBody(), StringComparison.OrdinalIgnoreCase) : !c.IsLocal || _owner._shell.Nav.HereContainer == c.Container) && Screen(Local(f, here)) is { } me)
 				ctx.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 2), me.P, 6, 6);
 
+			DrawReplayInputs(ctx);
 			if (Stream) { DrawReplayBoard(ctx); return; }
 			Text(ctx, (_owner.ShowGrid ? $"{RouteFormat.ShortDistance(step / 1000)} grid · " : "") + $"{_dist / 1000:0.0} km away" + (surface is { } su ? $" · ground mesh {su.StepM:0.#} m · topo every {su.Interval:0.#} m, major every {su.Interval * 10:0.#} m" : ""), 12, h - 22, 11, new SolidColorBrush(Color.FromArgb(200, 230, 228, 222)));
 		}

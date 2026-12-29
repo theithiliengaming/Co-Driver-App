@@ -58,6 +58,26 @@ public sealed class FlightPracticeRun
 	public Vec3? Here { get; private set; }
 	/// <summary>Why this run no longer counts ("you died", from the game's telemetry), or null. A broken run isn't kept as a best.</summary>
 	public string? Broken { get; private set; }
+
+	// v2.0.6: the run's track (for Replay) from the moment it's armed, and the player's inputs with it.
+	/// <summary>[ms from arming, x, y, z] km, about 5 a second.</summary>
+	public List<double[]> Trail { get; } = new();
+	/// <summary>Inputs as <see cref="Inputs.InputState.Row"/>, ms from arming, about 20 a second.</summary>
+	public List<double[]> InputRows { get; } = new();
+	/// <summary>When the track began (the first position after arming).</summary>
+	public DateTime? TrailStartUtc { get; private set; }
+	private long _lastTrailMs = -1000, _lastInputMs = -1000;
+	public const int MaxTrail = 2 * 60 * 60 * 5;
+
+	/// <summary>The player's inputs now, kept with the run while it's armed or under way.</summary>
+	public void FeedInput(Inputs.InputState s, DateTime utc)
+	{
+		if (State is not (FlightRunState.Armed or FlightRunState.Running) || TrailStartUtc is not DateTime start || InputRows.Count >= MaxTrail * 4) return;
+		long ms = (long)(utc - start).TotalMilliseconds;
+		if (ms < 0 || ms - _lastInputMs < 45) return;
+		_lastInputMs = ms;
+		InputRows.Add(s.Row(ms));
+	}
 	public event Action? Changed;
 
 	/// <summary>Marks the run in progress as not counting (it still runs to the finish, so you see the time).</summary>
@@ -77,6 +97,10 @@ public sealed class FlightPracticeRun
 		NewBest = false;
 		Waiting = null;
 		Broken = null;
+		Trail.Clear();
+		InputRows.Clear();
+		TrailStartUtc = null;
+		_lastTrailMs = _lastInputMs = -1000;
 		State = FlightRunState.Armed;
 		Changed?.Invoke();
 	}
@@ -119,12 +143,16 @@ public sealed class FlightPracticeRun
 		}
 		Waiting = null;
 		Here = here;
+		TrailStartUtc ??= utc;
+		long tms = (long)(utc - TrailStartUtc.Value).TotalMilliseconds;
+		if (tms - _lastTrailMs >= 200 && Trail.Count < MaxTrail) { Trail.Add(new[] { (double)tms, here.X, here.Y, here.Z }); _lastTrailMs = tms; }
 		int before = Progress.Passes.Count;
 		Progress.Feed(here, utc);
 		if (State == FlightRunState.Armed && Progress.Passes.Count > 0) State = FlightRunState.Running;
 		if (State == FlightRunState.Running && Progress.Finished)
 		{
 			Progress.End(utc);
+			if (tms > _lastTrailMs) { Trail.Add(new[] { (double)tms, here.X, here.Y, here.Z }); _lastTrailMs = tms; }
 			FinishMs = Progress.Passes[^1].Ms;
 			NewBest = Broken == null && (Best == null || FinishMs < Best.TotalMs);
 			State = FlightRunState.Finished;
