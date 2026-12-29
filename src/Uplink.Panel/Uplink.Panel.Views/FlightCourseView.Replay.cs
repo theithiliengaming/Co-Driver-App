@@ -207,7 +207,7 @@ public sealed partial class FlightCourseView
 			};
 			pick.Children.Add(on);
 		}
-		if (runs.Count == 0 && _eventRuns == null) pick.Children.Add(Note("No saved runs here yet. Fly the course in Race ▸ Practice (Arm it, fly through the start) - each run is saved, with your position from the game's display info, to replay here."));
+		if (runs.Count == 0 && _eventRuns == null) pick.Children.Add(Note("No runs here yet. Arm this course in Race ▸ Practice and fly through the start gate: each run is kept by itself for Replay, finished or stopped - with your inputs when Telemetry ▸ Inputs is on."));
 
 		Button play = new Button { Content = _replay.Playing ? "❚❚ Pause" : "▶ Play", MinWidth = 80 };
 		play.Click += (object? _, RoutedEventArgs _) => ReplayPlay(!_replay.Playing);
@@ -393,6 +393,30 @@ public sealed partial class FlightCourseView
 				ctx.DrawLine(red, new Point(sp.P.X - 5, sp.P.Y - 5), new Point(sp.P.X + 5, sp.P.Y + 5));
 				ctx.DrawLine(red, new Point(sp.P.X - 5, sp.P.Y + 5), new Point(sp.P.X + 5, sp.P.Y - 5));
 			}
+		}
+
+		/// <summary>
+		/// v2.0.6: the inputs of the racer followed (or the first run that has them), bottom right: what they were telling
+		/// their ship to do at that moment, next to their speed and direction arrow.
+		/// </summary>
+		private void DrawReplayInputs(DrawingContext ctx)
+		{
+			var r = _owner._replay;
+			var pick = r.Tracks.FirstOrDefault(t => t.Track.Id == r.Follow && t.Run.Inputs.Count > 0);
+			if (pick.Track == null) pick = r.Tracks.FirstOrDefault(t => t.Run.Inputs.Count > 0);
+			if (pick.Track is not { } track || pick.Run is not { } run) return;
+			long at = r.Ms - track.OffsetMs;
+			var rows = run.Inputs;
+			if (at < rows[0][0] - 500 || at > rows[^1][0] + 500) return;
+			int lo = 0, hi = rows.Count - 1;
+			while (hi - lo > 1) { int mid = (lo + hi) / 2; if (rows[mid][0] <= at) lo = mid; else hi = mid; }
+			var state = Uplink.Navigation.Inputs.InputState.FromRow(rows[lo]);
+			double k = Stream ? 1.3 : 1;
+			Size n = InputBoxes.Natural(k);
+			var rect = new Rect(Bounds.Width - n.Width - 16, Bounds.Height - n.Height - (Stream ? 16 : 40), n.Width, n.Height);
+			Color col = Color.TryParse(track.Colour, out Color c) ? c : Color.FromRgb(127, 227, 255);
+			InputBoxes.Draw(ctx, rect, state, 0.55, col);
+			Text(ctx, track.Name + " · inputs", rect.X + 4, rect.Y - 16, Stream ? 13 : 11, new SolidColorBrush(col));
 		}
 
 		/// <summary>The Stream Window's clock and standings: by gates passed, then who got to the latest first.</summary>

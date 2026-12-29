@@ -1,3 +1,6 @@
+using Uplink.Contracts;
+using Uplink.Navigation;
+using Uplink.Navigation.Flight;
 using Uplink.Navigation.Inputs;
 
 /// <summary>v2.0.6+: the player's flight binds from actionmaps.xml, mixed into the ship's controls.</summary>
@@ -43,5 +46,31 @@ internal static class InputChecks
 		Check(plain.Longitudinal == 1 && plain.Roll == -1, "inputs: with no actionmaps.xml, the usual keys");
 		var row = s.Row(1234);
 		Check(row.Length == 9 && InputState.FromRow(row) == s, "inputs: stored with a run and read back");
+
+		// Flight practice keeps the run's track from arming, and the inputs with it.
+		const double R = 413.9;
+		Vec3 P(double nM) => Geodetic.ToLocal(new Geographic(12 + nM / 1000 / R * 180 / Math.PI, 97, 50), R);
+		var course = new FlightCourse { Container = "pyro3" };
+		var g1 = P(200); var g2 = P(1200);
+		course.Gates.Add(new FlightGate { Id = "s", Name = "Start", X = g1.X, Y = g1.Y, Z = g1.Z, RadiusM = 40 });
+		course.Gates.Add(new FlightGate { Id = "f", Name = "Finish", X = g2.X, Y = g2.Y, Z = g2.Z, RadiusM = 40 });
+		course.Steps.Add("s"); course.Steps.Add("f");
+		var run = new FlightPracticeRun();
+		run.Arm(course, null);
+		var t0 = new DateTime(2026, 12, 29, 12, 0, 0, DateTimeKind.Utc);
+		for (int i = 0; i <= 60; i++)
+		{
+			var at = t0.AddMilliseconds(i * 250);
+			run.Feed(P(i * 25), "pyro3", null, at);
+			run.FeedInput(new InputState(0.2, 0, 0, 0, 0, 1, 0, 0), at);
+			run.FeedInput(new InputState(0.2, 0, 0, 0, 0, 1, 0, 0), at.AddMilliseconds(100));
+		}
+		Check(run.State == FlightRunState.Finished && run.Trail.Count >= 45 && run.Trail[0][0] == 0, $"inputs: flight practice keeps its track ({run.State}, {run.Trail.Count} points)");
+		Check(run.InputRows.Count >= 90 && run.InputRows.All(r => r[6] == 1), $"inputs: ...and the inputs with it ({run.InputRows.Count})");
+		int kept = run.InputRows.Count;
+		run.FeedInput(InputState.None, t0.AddMinutes(1));
+		Check(run.InputRows.Count == kept, "inputs: nothing more is kept after the finish");
+		run.Arm(course, null);
+		Check(run.Trail.Count == 0 && run.InputRows.Count == 0, "inputs: arming again starts a new run");
 	}
 }

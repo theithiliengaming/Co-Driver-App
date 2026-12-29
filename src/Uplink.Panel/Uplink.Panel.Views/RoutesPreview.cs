@@ -1036,7 +1036,7 @@ public static class RoutesPreview
 		}
 		var view = new FlightCourseView(shell, groundOnly);
 		Window window = new Window { Title = groundOnly ? "Uplink · Maps ▸ 3D (Terrain) preview" : "Uplink · Flight course preview", Width = 1280, Height = 800, Content = view };
-		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); if (replay && path != null && !groundOnly) view.PreviewReplay(new[] { run, Rival(run) }, stream); }, DispatcherPriority.Background);
+		window.Opened += (object? _, EventArgs _) => Dispatcher.UIThread.Post(() => { if (path != null && !groundOnly) view.PreviewOpen(path, run, "M"); if (replay && path != null && !groundOnly) { Inputs(run); view.PreviewReplay(new[] { run, Rival(run) }, stream); } }, DispatcherPriority.Background);
 		if (owner != null) window.Show(owner); else window.Show();
 	}
 
@@ -1044,6 +1044,17 @@ public static class RoutesPreview
 	/// CI (Co-Pilot): flight practice on a figure 8 - one run flown in full (kept as the best), a second, faster one
 	/// part-way round with a ceiling breach going on. Race ▸ Practice shows the card; the Flight HUD shows on its own.
 	/// </summary>
+	/// <summary>CI: made-up inputs for the preview run (a weave of pitch, yaw and strafe, boost on the straights).</summary>
+	private static void Inputs(GhostRun run)
+	{
+		if (run.Samples.Count == 0) return;
+		for (double ms = run.Samples[0][0]; ms <= run.Samples[^1][0]; ms += 50)
+		{
+			double t = ms / 1000;
+			run.Inputs.Add(new Uplink.Navigation.Inputs.InputState(0.6 * Math.Sin(t / 3), 0.5 * Math.Cos(t / 4), 0.3 * Math.Sin(t / 2), 0.4 * Math.Sin(t / 5), 0.2 * Math.Cos(t / 6), 0.8, Math.Sin(t / 7) > 0.5 ? 1 : 0, 0).Row((long)ms));
+		}
+	}
+
 	/// <summary>CI: a second run of the same course for the replay - a wider line, a little slower.</summary>
 	private static GhostRun Rival(GhostRun run)
 	{

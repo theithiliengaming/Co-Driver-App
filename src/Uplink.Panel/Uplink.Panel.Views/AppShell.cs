@@ -104,6 +104,8 @@ public sealed class AppShell : UserControl
 		_shell = shell;
 		_desk = desk;
 		_desk.Changed += () => Dispatcher.UIThread.Post(StaffMenu);
+		// v2.0.6: the input overlay, when Telemetry ▸ Inputs has it on.
+		Dispatcher.UIThread.Post(() => InputOverlay.Attach(shell), DispatcherPriority.Background);
 		// News (v1.5.3): staff and event posts come with the desk; the Home badge and Important pop-ups follow the feed.
 		NewsFeed.Personal = () => _desk.Desk?.News;
 		_desk.Changed += () => Dispatcher.UIThread.Post(NewsFeed.DeskChanged);
@@ -1206,6 +1208,7 @@ public sealed class AppShell : UserControl
 		strip.Add("dashboard", "Dashboard", () => new TelemetryDashboard(_shell.Telemetry));
 		strip.Add("raw", "Raw Data", () => new TelemetryPanel(_shell.Telemetry, connection: false, events: true, fields: true));
 		strip.Add("connection", "Connection", () => new TelemetryPanel(_shell.Telemetry));
+		strip.Add("inputs", "Inputs", () => new InputsView(_shell));
 		// v1.5.3: the racer's own tabs (telemetry and HUD panels, arranged as they like), then Create a Tab.
 		foreach (CustomTab tab in CustomTabs.All)
 		{

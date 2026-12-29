@@ -29,6 +29,8 @@ public sealed class GhostRun
 	public List<GhostSplit> Splits { get; set; } = new();
 	/// <summary>[ms from the start, x, y, z] in local kilometres.</summary>
 	public List<double[]> Samples { get; set; } = new();
+	/// <summary>v2.0.6: the player's inputs through the run (Telemetry ▸ Inputs), same clock as Samples: [ms, pitch, yaw, roll, lateral, vertical, longitudinal, boost, brake].</summary>
+	public List<double[]> Inputs { get; set; } = new();
 
 	public long LengthMs => FinishMs ?? (Samples.Count > 0 ? (long)Samples[^1][0] : 0);
 
