@@ -7,6 +7,19 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.7
+
+- **Where You're Mapping.** Maps ▸ 3D (Terrain) now starts with one card: pick the moon or planet you're building a map of, then everything on the page works on it.
+  - **Map of** lists every moon and planet Uplink knows, not only ones with something on them. ● marks the ones with something already kept. A moon or planet you pick shows in 3D even before there's anything on it.
+  - **Import Terrain to (moon or planet)** brings in captures (.terrain.json), ground maps (.ground.json) and points files (.xyz, .csv, .txt, .pts). Each becomes a capture under Saved Terrain and joins the ground map, as if you'd mapped it yourself. A file mapped to another moon or planet is turned away and tells you which one to pick. The ribbon's Import Ground is now **Import Terrain**.
+  - **Kept for this moon or planet** shows the ground map, captures, marks and features, and library files (backgrounds), with how much of each. Each has its own **Clear**, and hovering over it says what it deletes. **Start (moon or planet) Over** clears all four for that moon or planet only. Every Clear asks once more first.
+  - **Saved Terrain** shows only the captures on the moon or planet you picked.
+  - The side panel runs Where You're Mapping, then the mesh, then the making tools, then the library.
+- **Flight Course: Ground Map and Backgrounds have their own switches.** ⛰ Ground Map shows or hides the live ground (the green mesh from your ground map, captures and picked marks). ▣ Backgrounds shows or hides your library files. Before, one switch hid both, so a saved background couldn't be shown without the live mesh on top of it.
+- **Save to Library and the .obj, .dxf and .xyz exports save the mesh you're looking at:** the shaping sliders, picked marks, captures shown and features. Before, they saved only the ground map's cells.
+- **Import Capture adds the capture to the ground map**, like one you recorded.
+- Points files you import stay on this PC (they're kept as flown ground) and are left out when you tick "Leave out flown ground", because they may hold ground from game telemetry.
+
 ## v2.0.6
 
 - **Fixed: 3D (Terrain) said "No terrain yet" when there was something to show.** The moon or planet you pick is now the one shown, whenever it has anything on it (ground, captures, marks or library files). Mark My Location marks alone are enough to show the place, and Reset View fits them. The Moon or Planet list includes every body with something on it.

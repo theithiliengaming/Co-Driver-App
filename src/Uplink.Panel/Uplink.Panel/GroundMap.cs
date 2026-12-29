@@ -42,6 +42,8 @@ public sealed record GroundMapSettings
 	public string MarkKey { get; init; } = "Ctrl+Shift+F7";
 	/// <summary>v1.5.4: what the Flight Course view draws besides the course - the ground (mesh, ground map, captures) and marks with features.</summary>
 	public bool CourseGround { get; init; } = true;
+	/// <summary>v2.0.7: Flight Course shows its library backgrounds (Flight Course ▸ Backgrounds), on their own switch.</summary>
+	public bool CourseBackgrounds { get; init; } = true;
 	public bool CourseMarks { get; init; } = true;
 	/// <summary>v1.5.4: the mesh sliders (see <see cref="Uplink.Navigation.Terrain.MeshShaping"/>).</summary>
 	public double MeshFollow { get; init; } = 0.7;
@@ -223,35 +225,59 @@ public sealed class GroundMap
 		_live.Clear();
 	}
 
-	/// <summary>The whole map of a body as a mesh in its export frame (driven cells only, when asked).</summary>
-	public GroundSurface? Surface(string body, bool drivenOnly)
+	/// <summary>
+	/// v2.0.7: what the 3D view meshes besides the ground map - picked marks, the terrain captures shown (when "Use the
+	/// Terrain Captures Shown" is on), feature lines and the shaping sliders - so a saved or exported mesh is the one on
+	/// screen. <see cref="GroundCells"/> follows Show in 3D: off, the ground map's own cells are left out, as in the view.
+	/// </summary>
+	public sealed record MeshExtras(IReadOnlyList<Vec3> Points, IReadOnlyList<IReadOnlyList<Vec3>> Lines, MeshShaping? Shaping, bool GroundCells = true);
+
+	/// <summary>The points a mesh is built from: the ground map's cells (unless left out) and the extras.</summary>
+	private static List<Vec3> MeshPoints(GroundGrid g, MeshExtras? extras)
+	{
+		var pts = extras is { GroundCells: false } ? new List<Vec3>() : g.Cells.Values.Select(c => c.Mean).ToList();
+		if (extras != null) pts.AddRange(extras.Points);
+		return pts;
+	}
+
+	/// <summary>The export frame: the ground map's fixed one, or (with no ground mapped yet) one at the first extra point.</summary>
+	private static GroundFrame FrameFor(GroundGrid all, MeshExtras? extras) =>
+		all.Count == 0 && extras is { Points.Count: > 0 } ? GroundFrame.At(extras.Points[0]) : all.Frame;
+
+	/// <summary>The whole map of a body as a mesh in its export frame (driven cells only, when asked), plus the view's extras.</summary>
+	public GroundSurface? Surface(string body, bool drivenOnly, MeshExtras? extras = null)
 	{
 		GroundGrid all = Grid(body);
 		GroundGrid g = drivenOnly ? all.DrivenOnly() : all;
-		GroundFrame f = all.Frame;
-		return GroundSurface.Build(g.Cells.Values.Select(c => c.Mean), f.OriginKm, f.East, f.North, f.Up, 1e7, g.CellM, maxNodes: 250000,
-			stepM: GroundMapSettings.Current.MeshStepM, fillM: GroundMapSettings.Current.FillM, contourM: GroundMapSettings.Current.ContourM);
+		GroundFrame f = FrameFor(all, extras);
+		GroundMapSettings m = GroundMapSettings.Current;
+		return GroundSurface.Build(MeshPoints(g, extras), f.OriginKm, f.East, f.North, f.Up, 1e7, g.CellM, maxNodes: 250000,
+			stepM: m.MeshStepM, fillM: m.FillM, contourM: m.ContourM, lines: extras?.Lines, shaping: extras?.Shaping);
 	}
 
 	/// <summary>Files for Rhino and other tools: "obj" (mesh), "xyz" (one point per mapped cell), "dxf" (topo lines). Null when there's nothing.</summary>
-	public string? Export(string body, string kind, bool drivenOnly)
+	public string? Export(string body, string kind, bool drivenOnly, MeshExtras? extras = null)
 	{
 		GroundGrid all = Grid(body);
 		GroundGrid g = drivenOnly ? all.DrivenOnly() : all;
-		if (g.Count == 0) return null;
-		GroundFrame f = all.Frame;
-		if (kind == "xyz") return TerrainExport.Xyz(g.Cells.Values.Select(c => f.Local(c.Mean)), body, f, $"ground points, one per {g.CellM:0} m cell (the mean of its readings)");
-		if (Surface(body, drivenOnly) is not { } s) return null;
+		List<Vec3> pts = MeshPoints(g, extras);
+		if (pts.Count == 0) return null;
+		GroundFrame f = FrameFor(all, extras);
+		if (kind == "xyz")
+			return TerrainExport.Xyz(pts.Select(p => f.Local(p)), body, f, extras == null
+				? $"ground points, one per {g.CellM:0} m cell (the mean of its readings)"
+				: $"ground points: the ground map ({g.CellM:0} m cells) and the marks and captures the mesh was built from");
+		if (Surface(body, drivenOnly, extras) is not { } s) return null;
 		return kind == "dxf" ? TerrainExport.Dxf(s, body, f) : TerrainExport.Obj(s, body, f);
 	}
 
 	/// <summary>The body's ground as one 3D model (its mesh, topo lines and points), to save as any kind of file. Null: nothing mapped.</summary>
-	public ShapeModel? Model(string body, bool drivenOnly)
+	public ShapeModel? Model(string body, bool drivenOnly, MeshExtras? extras = null)
 	{
 		ShapeModel? made = null;
 		foreach (string kind in new[] { "obj", "dxf", "xyz" })
 		{
-			if (Export(body, kind, drivenOnly) is not { } text || ShapeReader.Read("ground." + kind, System.Text.Encoding.UTF8.GetBytes(text), out _) is not { } part) continue;
+			if (Export(body, kind, drivenOnly, extras) is not { } text || ShapeReader.Read("ground." + kind, System.Text.Encoding.UTF8.GetBytes(text), out _) is not { } part) continue;
 			// v2.0.5: one layer per part (the topo keeps its major and minor layers), so it can be shown like an xref.
 			made ??= new ShapeModel { UnitM = part.UnitM, Body = part.Body, Frame = part.Frame };
 			int v0 = made.Vertices.Count;

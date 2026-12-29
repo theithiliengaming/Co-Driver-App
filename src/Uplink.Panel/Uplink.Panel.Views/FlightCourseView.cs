@@ -138,8 +138,11 @@ public sealed partial class FlightCourseView : UserControl
 				CommandRibbon.Cmd("⇫", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
 			.Group("Course View", CommandRibbon.Field("Center On", CenterOnPicker(), 190), CodesToggle(),
 				// v1.5.4: turn the ground and the marks off to see only the course.
-				CommandRibbon.Toggle("⛰", "Ground", "The ground under the course: the 3D mesh, your ground map and terrain captures. Off shows only the course.", GroundMapSettings.Current.CourseGround,
+				// v2.0.7: the live ground map and the library backgrounds have their own switches.
+				CommandRibbon.Toggle("⛰", "Ground Map", "The live ground under the course: the mesh built from your ground map, terrain captures and picked marks. Off hides it; Backgrounds stay.", GroundMapSettings.Current.CourseGround,
 					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseGround = on }); _surface = null; _view.InvalidateVisual(); }),
+				CommandRibbon.Toggle("▣", "Backgrounds", "Library files under the course (Flight Course ▸ Backgrounds): saved ground, Rhino and CAD files. Off hides them; the live ground map stays.", GroundMapSettings.Current.CourseBackgrounds,
+					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseBackgrounds = on }); _view.InvalidateVisual(); if (!_groundOnly) DrawSide(); }),
 				CommandRibbon.Toggle("◈", "Marks", "Your terrain marks and features (ridges, valleys...). Off shows only the course.", GroundMapSettings.Current.CourseMarks,
 					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseMarks = on }); _view.InvalidateVisual(); }));
 		DockPanel left = new DockPanel();
@@ -150,16 +153,11 @@ public sealed partial class FlightCourseView : UserControl
 
 		Border pickCard = RouteBarLook.Panel();
 		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "Flight Course", Classes = { "section" } }, Note("Open, make, save, import and export courses in the ribbon above the view.") } };
-		Border groundCard = RouteBarLook.Panel();
-		groundCard.Child = new StackPanel { Spacing = 6, Children =
-		{
-			new TextBlock { Text = "The Ground in 3D", Classes = { "section" } },
-			Note("Maps are the ground itself: your terrain captures and ground maps, drawn as a mesh with contour lines. Routes and flight courses are drawn on top of them. Everything here stays on your PC.")
-		} };
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 12, Children = { groundCard, _library, MeshCard(shaping: _survey), _terrain } }
+			// v2.0.7 (owner, 29 Dec 2026): where you're mapping first, then the mesh, the making tools and the library.
+			? new StackPanel { Spacing = 12, Children = { _terrain.BodyCard, MeshCard(shaping: _survey), _terrain, _library } }
 			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -232,7 +230,7 @@ public sealed partial class FlightCourseView : UserControl
 			.Group("Files",
 				CommandRibbon.Cmd("⛁", "Save to Library", "Keep the ground made here (mesh, topo lines and points, each on its own layer) in the library on this PC, in place - Flight Course can show it under a course", () => _ = _terrain.SaveToLibraryAsync()),
 				CommandRibbon.Cmd("▣", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library.ImportAsync()),
-				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
+				CommandRibbon.Cmd("⇩", "Import Terrain", "Bring a capture, ground map or points file onto the moon or planet picked under Where You're Mapping - as if you'd mapped it yourself", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Export for CAD",
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
@@ -260,7 +258,7 @@ public sealed partial class FlightCourseView : UserControl
 				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
 				show, grid, CodesToggle())
 			.Group("Files",
-				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
+				CommandRibbon.Cmd("⇩", "Import Terrain", "Bring a capture, ground map or points file onto the moon or planet picked under Where You're Mapping - as if you'd mapped it yourself", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Surveyor",
 				CommandRibbon.Cmd("⏻", "Switch On", "Capture terrain, mark and shape the ground, and export it: the Surveyor plugin", () => Plugins.Set(Plugins.Surveyor, true)));
 	}
@@ -425,7 +423,8 @@ public sealed partial class FlightCourseView : UserControl
 		// or library files. (A capture on another body, even an empty one, used to win and the view said "No terrain yet".)
 		if (_terrain.Recording?.Container is string recording) return recording;
 		if (_libraryBody != null) return _libraryBody;
-		if (_groundOnly && _terrain.ChosenBody is string picked && HasAnything(picked)) return picked;
+		// v2.0.7: a moon or planet picked by hand is shown even with nothing on it yet - you're about to map it.
+		if (_groundOnly && _terrain.ChosenBody is string picked && (_terrain.PickedByHand || HasAnything(picked))) return picked;
 		return _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id) && l.Samples.Count > 0)?.Container
 			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
 			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null)
@@ -447,7 +446,7 @@ public sealed partial class FlightCourseView : UserControl
 	/// <summary>The library's files shown in the 3D view: those on its body.</summary>
 	internal IReadOnlyList<(TerrainLibraryItem Item, ShapeModel Model)> LibraryShown()
 	{
-		if (!ShowsGround || ViewBody() is not string body) return Array.Empty<(TerrainLibraryItem, ShapeModel)>();
+		if (!ShowsBackgrounds || ViewBody() is not string body) return Array.Empty<(TerrainLibraryItem, ShapeModel)>();
 		var list = new List<(TerrainLibraryItem, ShapeModel)>();
 		foreach (TerrainLibraryItem i in TerrainLibrary.All)
 			if (i.Shown && string.Equals(i.Body, body, StringComparison.OrdinalIgnoreCase) && TerrainLibrary.Model(i) is { } m) list.Add((i, m));
@@ -620,6 +619,8 @@ public sealed partial class FlightCourseView : UserControl
 	/// <summary>v1.5.4: the Flight Course view can hide the ground (mesh, ground map, captures) and the marks, to show only the course.</summary>
 	internal bool ShowsGround => _groundOnly || GroundMapSettings.Current.CourseGround;
 	internal bool ShowsMarks => _groundOnly || GroundMapSettings.Current.CourseMarks;
+	/// <summary>v2.0.7: library files under the course, switched apart from the live ground map.</summary>
+	internal bool ShowsBackgrounds => _groundOnly || GroundMapSettings.Current.CourseBackgrounds;
 
 	/// <summary>Terrain shown in the 3D view: saved layers on the view's body (not hidden), and the capture in progress.</summary>
 	internal IReadOnlyList<TerrainLayer> TerrainShown()
@@ -989,7 +990,7 @@ public sealed partial class FlightCourseView : UserControl
 		ToolTip.SetTip(importB, "Add Rhino, mesh, CAD or point files to the library, to show under the course");
 		importB.Click += (object? _, RoutedEventArgs _) => _ = _library.ImportAsync();
 		_side.Children.Add(Card("Backgrounds · " + TerrainLibrary.All.Count(i => string.Equals(i.Body, c.Container, StringComparison.OrdinalIgnoreCase)),
-			Note("3D files from the library on this course's moon or planet: your topo and meshes from Maps ▸ 3D (Terrain) (Save to Library there), or files from Rhino and CAD. They keep their place and orientation, before, during or after you build the course." + (GroundMapSettings.Current.CourseGround ? "" : " Turn on ⛰ Ground to see them.")),
+			Note("3D files from the library on this course's moon or planet: your topo and meshes from Maps ▸ 3D (Terrain) (Save to Library there), or files from Rhino and CAD. They keep their place and orientation, before, during or after you build the course." + (GroundMapSettings.Current.CourseBackgrounds ? " The ⛰ Ground Map switch hides the live ground map without hiding these." : " Turn on ▣ Backgrounds to see them.")),
 			backs, importB, _library.PlaceForm));
 
 		// Check a saved run.
