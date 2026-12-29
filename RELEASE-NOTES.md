@@ -7,6 +7,16 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.6
+
+- **Fixed: 3D (Terrain) said "No terrain yet" when there was something to show.** The moon or planet you pick is now the one shown, whenever it has anything on it (ground, captures, marks or library files). Mark My Location marks alone are enough to show the place, and Reset View fits them. The Moon or Planet list includes every body with something on it.
+- **The marks list** (3D (Terrain) ▸ Mark My Location):
+  - shows every mark on the chosen moon or planet, in a scrolling list;
+  - tick marks to pick them, or click one to pick just it and turn the view to it; picked marks are orange and larger in the 3D view;
+  - has Select All, Select None, Fit To, Delete Picked and Clear All (click twice to confirm);
+  - **Rebuild Mesh** builds the mesh and topo lines again, using the picked marks as ground points;
+  - **Extract Points** makes marks from a library file's points, mesh corners and line ends (up to 2,000, evenly spread, in place). They start picked, so Rebuild Mesh builds ground from them.
+
 ## v2.0.5
 
 - **Replay: fly your runs again in 3D.** Flight Course ▸ Replay plays saved runs over the course and the ground.
