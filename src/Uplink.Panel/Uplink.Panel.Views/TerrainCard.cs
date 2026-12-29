@@ -161,7 +161,7 @@ public sealed partial class TerrainCard : Border
 	internal System.Threading.Tasks.Task ExportFileAsync(string kind) => SaveExportAsync(kind, _drivenOnly.IsChecked == true);
 
 	/// <summary>
-	/// After v2.0.6: what the 3D view meshes besides the ground map, so Save to Library and the exports keep the mesh on screen:
+	/// v2.0.7: what the 3D view meshes besides the ground map, so Save to Library and the exports keep the mesh on screen:
 	/// the picked marks, the terrain captures shown (when "Use the Terrain Captures Shown" is on; driven ones only when
 	/// <paramref name="drivenOnly"/>), the feature lines and the shaping sliders. Show in 3D off leaves the ground map's
 	/// own cells out, as the view does.
@@ -189,7 +189,7 @@ public sealed partial class TerrainCard : Border
 		if (_body.SelectedItem as string is not string body) { Say("Pick a moon or planet first.", bad: true); return; }
 		bool driven = _drivenOnly.IsChecked == true;
 		Say("Saving to the Library…");
-		// After v2.0.6: the mesh as the view shows it (picked marks, captures shown, feature lines, shaping), not the ground map alone.
+		// v2.0.7: the mesh as the view shows it (picked marks, captures shown, feature lines, shaping), not the ground map alone.
 		GroundMap.MeshExtras extras = ViewExtras(body, driven);
 		var (item, problem) = await System.Threading.Tasks.Task.Run(() =>
 		{
@@ -415,7 +415,7 @@ public sealed partial class TerrainCard : Border
 	private void FillSaved()
 	{
 		_saved.Children.Clear();
-		// After v2.0.6: only the captures on the moon or planet picked under Where You're Mapping.
+		// v2.0.7: only the captures on the moon or planet picked under Where You're Mapping.
 		var every = TerrainStore.All();
 		string? on = ChosenBody;
 		var all = every.Where(t => on == null || string.Equals(t.Layer.Container, on, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -627,7 +627,7 @@ public sealed partial class TerrainCard : Border
 			.Where(b => !string.IsNullOrWhiteSpace(b)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		WithData.Clear();
 		foreach (string b in used) WithData.Add(b);
-		// After v2.0.6: and every other moon or planet Uplink knows, so you can pick where you're building a map before
+		// v2.0.7: and every other moon or planet Uplink knows, so you can pick where you're building a map before
 		// there's anything on it (the list used to be empty until something was).
 		var bodies = used.Concat(_shell.KnownBodies())
 			.Concat(_shell.Nav.HereContainer is string here ? new[] { here } : Array.Empty<string>())

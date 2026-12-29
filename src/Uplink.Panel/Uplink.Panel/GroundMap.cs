@@ -42,7 +42,7 @@ public sealed record GroundMapSettings
 	public string MarkKey { get; init; } = "Ctrl+Shift+F7";
 	/// <summary>v1.5.4: what the Flight Course view draws besides the course - the ground (mesh, ground map, captures) and marks with features.</summary>
 	public bool CourseGround { get; init; } = true;
-	/// <summary>After v2.0.6: Flight Course shows its library backgrounds (Flight Course ▸ Backgrounds), on their own switch.</summary>
+	/// <summary>v2.0.7: Flight Course shows its library backgrounds (Flight Course ▸ Backgrounds), on their own switch.</summary>
 	public bool CourseBackgrounds { get; init; } = true;
 	public bool CourseMarks { get; init; } = true;
 	/// <summary>v1.5.4: the mesh sliders (see <see cref="Uplink.Navigation.Terrain.MeshShaping"/>).</summary>
@@ -226,7 +226,7 @@ public sealed class GroundMap
 	}
 
 	/// <summary>
-	/// After v2.0.6: what the 3D view meshes besides the ground map - picked marks, the terrain captures shown (when "Use the
+	/// v2.0.7: what the 3D view meshes besides the ground map - picked marks, the terrain captures shown (when "Use the
 	/// Terrain Captures Shown" is on), feature lines and the shaping sliders - so a saved or exported mesh is the one on
 	/// screen. <see cref="GroundCells"/> follows Show in 3D: off, the ground map's own cells are left out, as in the view.
 	/// </summary>

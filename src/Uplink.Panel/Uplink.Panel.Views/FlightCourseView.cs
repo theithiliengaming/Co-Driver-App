@@ -138,7 +138,7 @@ public sealed partial class FlightCourseView : UserControl
 				CommandRibbon.Cmd("⇫", "Track File", "Save the course's track as a file (.pfmap) to send to Race Control, so they can make it official", () => _ = ExportTrackFileAsync()))
 			.Group("Course View", CommandRibbon.Field("Center On", CenterOnPicker(), 190), CodesToggle(),
 				// v1.5.4: turn the ground and the marks off to see only the course.
-				// After v2.0.6: the live ground map and the library backgrounds have their own switches.
+				// v2.0.7: the live ground map and the library backgrounds have their own switches.
 				CommandRibbon.Toggle("⛰", "Ground Map", "The live ground under the course: the mesh built from your ground map, terrain captures and picked marks. Off hides it; Backgrounds stay.", GroundMapSettings.Current.CourseGround,
 					on => { GroundMapSettings.Set(GroundMapSettings.Current with { CourseGround = on }); _surface = null; _view.InvalidateVisual(); }),
 				CommandRibbon.Toggle("▣", "Backgrounds", "Library files under the course (Flight Course ▸ Backgrounds): saved ground, Rhino and CAD files. Off hides them; the live ground map stays.", GroundMapSettings.Current.CourseBackgrounds,
@@ -156,7 +156,7 @@ public sealed partial class FlightCourseView : UserControl
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			// After v2.0.6 (owner, 29 Dec 2026): where you're mapping first, then the mesh, the making tools and the library.
+			// v2.0.7 (owner, 29 Dec 2026): where you're mapping first, then the mesh, the making tools and the library.
 			? new StackPanel { Spacing = 12, Children = { _terrain.BodyCard, MeshCard(shaping: _survey), _terrain, _library } }
 			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -423,7 +423,7 @@ public sealed partial class FlightCourseView : UserControl
 		// or library files. (A capture on another body, even an empty one, used to win and the view said "No terrain yet".)
 		if (_terrain.Recording?.Container is string recording) return recording;
 		if (_libraryBody != null) return _libraryBody;
-		// After v2.0.6: a moon or planet picked by hand is shown even with nothing on it yet - you're about to map it.
+		// v2.0.7: a moon or planet picked by hand is shown even with nothing on it yet - you're about to map it.
 		if (_groundOnly && _terrain.ChosenBody is string picked && (_terrain.PickedByHand || HasAnything(picked))) return picked;
 		return _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id) && l.Samples.Count > 0)?.Container
 			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
@@ -619,7 +619,7 @@ public sealed partial class FlightCourseView : UserControl
 	/// <summary>v1.5.4: the Flight Course view can hide the ground (mesh, ground map, captures) and the marks, to show only the course.</summary>
 	internal bool ShowsGround => _groundOnly || GroundMapSettings.Current.CourseGround;
 	internal bool ShowsMarks => _groundOnly || GroundMapSettings.Current.CourseMarks;
-	/// <summary>After v2.0.6: library files under the course, switched apart from the live ground map.</summary>
+	/// <summary>v2.0.7: library files under the course, switched apart from the live ground map.</summary>
 	internal bool ShowsBackgrounds => _groundOnly || GroundMapSettings.Current.CourseBackgrounds;
 
 	/// <summary>Terrain shown in the 3D view: saved layers on the view's body (not hidden), and the capture in progress.</summary>

@@ -15,7 +15,7 @@ using Uplink.Navigation.Terrain;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// After v2.0.6 (owner, 29 Dec 2026): "I want to define where I am building a map and then import terrain that is mapped to
+/// v2.0.7 (owner, 29 Dec 2026): "I want to define where I am building a map and then import terrain that is mapped to
 /// that planet." Maps ▸ 3D (Terrain) starts with one card: pick the moon or planet (any Uplink knows, not only those with
 /// something on them), see what's kept for it - ground map, captures, marks, library files - clear any of them or start
 /// it over, and import terrain to it. Every other card works on the moon or planet picked here.
