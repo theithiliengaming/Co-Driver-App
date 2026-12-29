@@ -153,16 +153,11 @@ public sealed partial class FlightCourseView : UserControl
 
 		Border pickCard = RouteBarLook.Panel();
 		pickCard.Child = new StackPanel { Spacing = 8, Children = { new TextBlock { Text = "Flight Course", Classes = { "section" } }, Note("Open, make, save, import and export courses in the ribbon above the view.") } };
-		Border groundCard = RouteBarLook.Panel();
-		groundCard.Child = new StackPanel { Spacing = 6, Children =
-		{
-			new TextBlock { Text = "The Ground in 3D", Classes = { "section" } },
-			Note("Maps are the ground itself: your terrain captures and ground maps, drawn as a mesh with contour lines. Routes and flight courses are drawn on top of them. Everything here stays on your PC.")
-		} };
 		Border underCourse = RouteBarLook.Panel();
 		underCourse.Child = Note("Ground you've mapped (Maps ▸ 3D (Terrain)) is drawn under the course.");
 		StackPanel sideItems = _groundOnly
-			? new StackPanel { Spacing = 12, Children = { groundCard, _library, MeshCard(shaping: _survey), _terrain } }
+			// After v2.0.6 (owner, 29 Dec 2026): where you're mapping first, then the mesh, the making tools and the library.
+			? new StackPanel { Spacing = 12, Children = { _terrain.BodyCard, MeshCard(shaping: _survey), _terrain, _library } }
 			: new StackPanel { Spacing = 12, Children = { pickCard, _side, underCourse } };
 		ScrollViewer side = new ScrollViewer { Content = sideItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
@@ -235,7 +230,7 @@ public sealed partial class FlightCourseView : UserControl
 			.Group("Files",
 				CommandRibbon.Cmd("⛁", "Save to Library", "Keep the ground made here (mesh, topo lines and points, each on its own layer) in the library on this PC, in place - Flight Course can show it under a course", () => _ = _terrain.SaveToLibraryAsync()),
 				CommandRibbon.Cmd("▣", "Import 3D Files", "Add Rhino, mesh, CAD or point files to the library and show them here", () => _ = _library.ImportAsync()),
-				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
+				CommandRibbon.Cmd("⇩", "Import Terrain", "Bring a capture, ground map or points file onto the moon or planet picked under Where You're Mapping - as if you'd mapped it yourself", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Export for CAD",
 				CommandRibbon.Cmd("△", "Mesh .obj", "The ground mesh, for Rhino, Blender and most 3D tools", () => _ = _terrain.ExportFileAsync("obj")),
 				CommandRibbon.Cmd("∴", "Points .xyz", "One ground point per mapped cell, 'east north up' per line", () => _ = _terrain.ExportFileAsync("xyz")),
@@ -263,7 +258,7 @@ public sealed partial class FlightCourseView : UserControl
 				CommandRibbon.Field("Center On", CenterOnPicker(), 190),
 				show, grid, CodesToggle())
 			.Group("Files",
-				CommandRibbon.Cmd("⇩", "Import Ground", "Add someone's shared ground map into yours", () => _ = _terrain.ImportGroundAsync()))
+				CommandRibbon.Cmd("⇩", "Import Terrain", "Bring a capture, ground map or points file onto the moon or planet picked under Where You're Mapping - as if you'd mapped it yourself", () => _ = _terrain.ImportGroundAsync()))
 			.Group("Surveyor",
 				CommandRibbon.Cmd("⏻", "Switch On", "Capture terrain, mark and shape the ground, and export it: the Surveyor plugin", () => Plugins.Set(Plugins.Surveyor, true)));
 	}
@@ -428,7 +423,8 @@ public sealed partial class FlightCourseView : UserControl
 		// or library files. (A capture on another body, even an empty one, used to win and the view said "No terrain yet".)
 		if (_terrain.Recording?.Container is string recording) return recording;
 		if (_libraryBody != null) return _libraryBody;
-		if (_groundOnly && _terrain.ChosenBody is string picked && HasAnything(picked)) return picked;
+		// After v2.0.6: a moon or planet picked by hand is shown even with nothing on it yet - you're about to map it.
+		if (_groundOnly && _terrain.ChosenBody is string picked && (_terrain.PickedByHand || HasAnything(picked))) return picked;
 		return _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id) && l.Samples.Count > 0)?.Container
 			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
 			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null)

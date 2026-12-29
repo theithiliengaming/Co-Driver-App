@@ -21,7 +21,7 @@ namespace Uplink.Panel.Views;
 /// (Mark My Location), and show it as a mesh in the 3D view. Each capture is a terrain file of its own, so any course
 /// can show it and it can be uploaded later. Peaks and valleys are marks you make, not something it guesses (v1.4.2).
 /// </summary>
-public sealed class TerrainCard : Border
+public sealed partial class TerrainCard : Border
 {
 	private static readonly IBrush Muted = UiTheme.Brush(0xBFCFE9F5u);
 	private static readonly IBrush Good = UiTheme.Brush(0xFF5BE37Du);
@@ -47,14 +47,13 @@ public sealed class TerrainCard : Border
 	private readonly ComboBox _body = new ComboBox
 	{
 		MinWidth = 160,
-		ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((b, _) => new TextBlock { Text = Uplink.Navigation.NavMapNotes.BodyName(b) })
+		ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((b, _) => new TextBlock { Text = Uplink.Navigation.NavMapNotes.BodyName(b) + (b != null && WithData.Contains(b) ? "  ●" : "") })
 	};
 
 	/// <summary>The body picked under Ground map (Maps ▸ 3D (Terrain) shows it when nothing else is chosen).</summary>
 	internal string? ChosenBody => _body.SelectedItem as string;
 	private readonly TextBlock _mapState = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
 	private readonly DispatcherTimer _mapTick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-	private bool _clearSure;
 
 	/// <summary>The capture in progress, for the 3D view (refreshed about once a second).</summary>
 	public TerrainLayer? Recording { get; private set; }
@@ -75,11 +74,11 @@ public sealed class TerrainCard : Border
 		Button discard = new Button { Content = "Discard" };
 		discard.Click += (object? _, RoutedEventArgs _) => { if (_recorder != null) Stop(save: false); };
 		Button import = new Button { Content = "Import…" };
-		ToolTip.SetTip(import, "Bring in a terrain file someone shared (.terrain.json)");
-		import.Click += async (object? _, RoutedEventArgs _) => await ImportAsync();
+		ToolTip.SetTip(import, "Bring a capture or points file onto the moon or planet picked under Where You're Mapping (.terrain.json, .xyz...)");
+		import.Click += async (object? _, RoutedEventArgs _) => await ImportToBodyAsync();
 		_tick.Tick += (object? _, EventArgs _) => Sample();
 		_mapTick.Tick += (object? _, EventArgs _) => ShowMap();
-		TerrainStore.Changed += () => Dispatcher.UIThread.Post(FillSaved);
+		TerrainStore.Changed += () => { _allCaptures = null; Dispatcher.UIThread.Post(FillSaved); };
 		TerrainMarks.Changed += () => Dispatcher.UIThread.Post(FillMarks);
 		TerrainFeatures.Changed += () => Dispatcher.UIThread.Post(FillMarks);
 		Button mark = new Button { Content = "◎ Mark My Location" };
@@ -156,9 +155,9 @@ public sealed class TerrainCard : Border
 	internal void RecordOrStop() { if (_recorder == null) Start(); else Stop(save: true); }
 	internal void DiscardCapture() { if (_recorder != null) Stop(save: false); }
 	internal void MarkMyLocation() => MarkHere();
-	internal System.Threading.Tasks.Task ImportCaptureAsync() => ImportAsync();
+	internal System.Threading.Tasks.Task ImportCaptureAsync() => ImportToBodyAsync();
 	internal System.Threading.Tasks.Task ExportGroundAsync() => ExportMapAsync();
-	internal System.Threading.Tasks.Task ImportGroundAsync() => ImportMapAsync();
+	internal System.Threading.Tasks.Task ImportGroundAsync() => ImportToBodyAsync();
 	internal System.Threading.Tasks.Task ExportFileAsync(string kind) => SaveExportAsync(kind, _drivenOnly.IsChecked == true);
 
 	/// <summary>
@@ -416,8 +415,13 @@ public sealed class TerrainCard : Border
 	private void FillSaved()
 	{
 		_saved.Children.Clear();
-		var all = TerrainStore.All();
-		if (all.Count == 0) { _saved.Children.Add(Note("None yet.")); return; }
+		// After v2.0.6: only the captures on the moon or planet picked under Where You're Mapping.
+		var every = TerrainStore.All();
+		string? on = ChosenBody;
+		var all = every.Where(t => on == null || string.Equals(t.Layer.Container, on, StringComparison.OrdinalIgnoreCase)).ToList();
+		int elsewhere = every.Count - all.Count;
+		if (all.Count == 0) _saved.Children.Add(Note(on != null ? "None on " + _shell.BodyNameOf(on) + " yet - record one, or Import Terrain." : "None yet."));
+		if (elsewhere > 0) _saved.Children.Add(Note($"{elsewhere:N0} more on other moons and planets - pick one under Map of to see them."));
 		foreach (var (path, layer) in all)
 		{
 			string id = layer.Id;
@@ -479,34 +483,6 @@ public sealed class TerrainCard : Border
 		catch (Exception ex) { Say("Could not export: " + ex.Message, bad: true); }
 	}
 
-	private async System.Threading.Tasks.Task ImportAsync()
-	{
-		if (TopLevel.GetTopLevel(this) is not { } top) return;
-		try
-		{
-			var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-			{
-				Title = "Import terrain",
-				AllowMultiple = false,
-				FileTypeFilter = new[] { new FilePickerFileType("Terrain") { Patterns = new[] { "*.terrain.json", "*.json" } } }
-			});
-			if (files.Count == 0) return;
-			await using System.IO.Stream stream = await files[0].OpenReadAsync();
-			using var reader = new System.IO.StreamReader(stream);
-			TerrainLayer? layer = TerrainStore.Parse(await reader.ReadToEndAsync());
-			if (layer == null) { Say("That file isn't a terrain file.", bad: true); return; }
-			TerrainLayer kept = layer with { Id = Guid.NewGuid().ToString("N") };
-			var (path, problem) = TerrainStore.Save(kept);
-			// After v2.0.6: an imported capture is treated like one you recorded - its points join the moon's or planet's ground map too.
-			if (path != null) _shell.Ground.AddCapture(kept);
-			FillSaved();
-			FillBodies();
-			ShowMap();
-			_redraw();
-			Say(path == null ? "Couldn't save it: " + problem : $"Imported '{layer.Name}' - {layer.Samples.Count} points - and added to {_shell.BodyNameOf(layer.Container)}'s ground map.", bad: path == null);
-		}
-		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException) { Say("Could not import: " + ex.Message, bad: true); }
-	}
 
 	// ───────────────────────── ground map
 
@@ -521,7 +497,11 @@ public sealed class TerrainCard : Border
 		CheckBox show = new CheckBox { Content = "Show in the 3D view", IsChecked = g.ShowIn3D };
 		show.IsCheckedChanged += (object? _, RoutedEventArgs _) => { GroundMapSettings.Set(GroundMapSettings.Current with { ShowIn3D = show.IsChecked == true }); _redraw(); };
 		// Only a pick by hand moves the 3D view off a library file (the list refills itself, too).
-		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (_body.IsDropDownOpen) BodyPicked?.Invoke(); ShowMap(); FillMarks(); _redraw(); };
+		_body.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (_body.IsDropDownOpen) { PickedByHand = true; _sureOf = null; BodyPicked?.Invoke(); }
+			ShowMap(); FillMarks(); FillSaved(); FillContents(force: true); _redraw();
+		};
 		// The ribbon has the same switches (v1.5): both follow the setting.
 		GroundMapSettings.Changed += () => Dispatcher.UIThread.Post(() =>
 		{
@@ -537,20 +517,6 @@ public sealed class TerrainCard : Border
 		ToolTip.SetTip(export, "Save this map's driven cells as a file to share. Cells from flying (game telemetry) are left out - they stay on this PC.");
 		export.Click += async (object? _, RoutedEventArgs _) => await ExportMapAsync();
 		export.IsVisible = tools;
-		Button import = new Button { Content = "Import a ground map…", FontSize = 11, Padding = new Thickness(6, 2) };
-		ToolTip.SetTip(import, "Add someone's shared ground map into yours (cells already mapped get the extra points)");
-		import.Click += async (object? _, RoutedEventArgs _) => await ImportMapAsync();
-		Button clear = new Button { Content = "Clear this map", FontSize = 11, Padding = new Thickness(6, 2) };
-		clear.Click += (object? _, RoutedEventArgs _) =>
-		{
-			if (_body.SelectedItem as string is not string b) return;
-			if (!_clearSure) { _clearSure = true; clear.Content = "Really clear " + b + "?"; return; }
-			_clearSure = false;
-			clear.Content = "Clear this map";
-			_shell.Ground.Clear(b);
-			ShowMap();
-			_redraw();
-		};
 		return new StackPanel
 		{
 			Spacing = 6,
@@ -558,13 +524,12 @@ public sealed class TerrainCard : Border
 			Children =
 			{
 				new TextBlock { Text = "Ground Map", Classes = { "section" } },
-				Note("A running map of the ground for each moon and planet, built from where you've driven, plus every terrain capture. Kept on this PC; the driven part can be shared."),
+				Note("Uplink's running map of the ground on the moon or planet you're mapping: every 10 m of ground you've driven, captured or imported, averaged into one. The live (green) mesh is built from it. Your captures stay files of their own (Saved Terrain); clear either under Where You're Mapping. Kept on this PC; the driven part can be shared."),
 				map,
 				new WrapPanel { Children = { Gap(foot), Gap(show) } },
 				driveNote,
-				new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Map of", VerticalAlignment = VerticalAlignment.Center }, _body } },
 				_mapState,
-				new WrapPanel { Children = { Gap(export), Gap(import), Gap(clear) } },
+				new WrapPanel { Children = { Gap(export) } },
 				RhinoSection()
 			}
 		};
@@ -655,20 +620,30 @@ public sealed class TerrainCard : Border
 	{
 		string? keep = _body.SelectedItem as string ?? _shell.Nav.HereContainer;
 		// v2.0.5: every moon or planet with something on it - ground, captures, marks or library files.
-		var bodies = _shell.Ground.Bodies()
+		var used = _shell.Ground.Bodies()
 			.Concat(TerrainStore.All().Where(t => t.Layer.Samples.Count > 0).Select(t => t.Layer.Container))
 			.Concat(TerrainMarks.All.Select(m => m.Body))
 			.Concat(TerrainLibrary.All.Select(i => i.Body))
 			.Where(b => !string.IsNullOrWhiteSpace(b)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-		if (_shell.Nav.HereContainer is string here && !bodies.Contains(here, StringComparer.OrdinalIgnoreCase)) bodies.Insert(0, here);
+		WithData.Clear();
+		foreach (string b in used) WithData.Add(b);
+		// After v2.0.6: and every other moon or planet Uplink knows, so you can pick where you're building a map before
+		// there's anything on it (the list used to be empty until something was).
+		var bodies = used.Concat(_shell.KnownBodies())
+			.Concat(_shell.Nav.HereContainer is string here ? new[] { here } : Array.Empty<string>())
+			.Distinct(StringComparer.OrdinalIgnoreCase)
+			.OrderBy(b => Uplink.Navigation.NavMapNotes.BodyName(b), StringComparer.OrdinalIgnoreCase).ToList();
 		_body.Items.Clear();
 		foreach (string b in bodies) _body.Items.Add(b);
-		_body.SelectedItem = bodies.FirstOrDefault(b => string.Equals(b, keep, StringComparison.OrdinalIgnoreCase)) ?? bodies.FirstOrDefault();
+		_body.SelectedItem = bodies.FirstOrDefault(b => string.Equals(b, keep, StringComparison.OrdinalIgnoreCase))
+			?? bodies.FirstOrDefault(b => WithData.Contains(b)) ?? bodies.FirstOrDefault();
+		FillContents(force: true);
 	}
 
 	private void ShowMap()
 	{
 		if (_shell.Nav.HereContainer is string here && !_body.Items.OfType<string>().Contains(here, StringComparer.OrdinalIgnoreCase)) FillBodies();
+		FillContents();
 		if (_body.SelectedItem as string is not string body) { _mapState.Text = "No ground mapped yet."; _mapState.Foreground = Muted; return; }
 		var grid = _shell.Ground.Grid(body);
 		int driven = grid.Cells.Values.Count(c => (c.From & Uplink.Navigation.Terrain.GroundGrid.Driven) != 0);
@@ -697,23 +672,6 @@ public sealed class TerrainCard : Border
 		catch (Exception ex) { Say("Could not export: " + ex.Message, bad: true); }
 	}
 
-	private async System.Threading.Tasks.Task ImportMapAsync()
-	{
-		if (TopLevel.GetTopLevel(this) is not { } top) return;
-		try
-		{
-			var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import a ground map", AllowMultiple = false, FileTypeFilter = new[] { new FilePickerFileType("Ground map") { Patterns = new[] { "*.ground.json", "*.json" } } } });
-			if (files.Count == 0) return;
-			await using System.IO.Stream stream = await files[0].OpenReadAsync();
-			using var reader = new System.IO.StreamReader(stream);
-			string? problem = _shell.Ground.Import(await reader.ReadToEndAsync());
-			Say(problem ?? "Ground map added.", bad: problem != null);
-			FillBodies();
-			ShowMap();
-			_redraw();
-		}
-		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException) { Say("Could not import: " + ex.Message, bad: true); }
-	}
 
 	// ───────────────────────── bits
 
