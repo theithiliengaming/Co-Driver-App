@@ -61,6 +61,9 @@ public sealed partial class FlightCourseView : UserControl
 		_survey = !groundOnly || Plugins.Makes(Plugins.Surveyor);
 		_view = new Viewport(this);
 		_terrain = new TerrainCard(shell, () => _view.InvalidateVisual(), tools: _survey);
+		// v2.0.5: the marks list turns the view to picked marks and rebuilds the mesh.
+		_terrain.FitTo = km => _view.CentreOn(km);
+		_terrain.Rebuild = () => { _rebuilds++; _surface = null; _view.InvalidateVisual(); };
 		_terrain.ViewBody = () => ViewBody();
 		// v2.0.5: Flight Course has the library too (its Backgrounds card), so 3D files can sit under a course.
 		_library = new TerrainLibraryCard(shell, () => ViewBody() ?? _terrain.ChosenBody);
@@ -80,7 +83,7 @@ public sealed partial class FlightCourseView : UserControl
 			}
 			_view.CentreOnSize(mid.At, mid.SizeM);
 		};
-		if (groundOnly) _terrain.BodyPicked += () => { _libraryBody = null; _surface = null; };
+		if (groundOnly) _terrain.BodyPicked += () => { _libraryBody = null; _surface = null; Dispatcher.UIThread.Post(() => _view.ResetCamera()); };
 		Action libraryChanged = () => Dispatcher.UIThread.Post(() => { _view.InvalidateVisual(); if (!_groundOnly) DrawSide(); });
 		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed += libraryChanged;
 		DetachedFromVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => TerrainLibrary.Changed -= libraryChanged;
@@ -418,12 +421,27 @@ public sealed partial class FlightCourseView : UserControl
 	{
 		if (_course is { } c && c.Gates.Count > 0) return c.IsLocal ? c.Container : null;
 		_terrainFiles ??= TerrainStore.All();
-		return _terrain.Recording?.Container
-			?? _libraryBody
-			?? _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id))?.Container
+		// v2.0.5: the moon or planet picked in 3D (Terrain) wins when there's anything on it - ground, captures, marks
+		// or library files. (A capture on another body, even an empty one, used to win and the view said "No terrain yet".)
+		if (_terrain.Recording?.Container is string recording) return recording;
+		if (_libraryBody != null) return _libraryBody;
+		if (_groundOnly && _terrain.ChosenBody is string picked && HasAnything(picked)) return picked;
+		return _terrainFiles.Select(t => t.Layer).FirstOrDefault(l => !TerrainStore.Hidden.Contains(l.Id) && l.Samples.Count > 0)?.Container
 			?? (GroundMapSettings.Current.ShowIn3D && _shell.Nav.HereContainer is string here && _shell.Ground.Grid(here).Count > 0 ? here : null)
 			?? (GroundMapSettings.Current.ShowIn3D && _terrain.ChosenBody is string chosen && _shell.Ground.Grid(chosen).Count > 0 ? chosen : null)
-			?? (_groundOnly ? TerrainLibrary.All.FirstOrDefault(i => i.Shown)?.Body : null);
+			?? (_groundOnly ? TerrainLibrary.All.FirstOrDefault(i => i.Shown)?.Body : null)
+			?? (_groundOnly && _terrain.ChosenBody is string chosenMarks && TerrainMarks.On(chosenMarks).Any() ? chosenMarks : null)
+			?? (_groundOnly ? TerrainMarks.All.FirstOrDefault()?.Body : null);
+	}
+
+	/// <summary>True when there's something to show on a body: ground mapped, a capture with points, marks or a library file.</summary>
+	private bool HasAnything(string body)
+	{
+		_terrainFiles ??= TerrainStore.All();
+		return _shell.Ground.Grid(body).Count > 0
+			|| _terrainFiles.Any(t => t.Layer.Samples.Count > 0 && string.Equals(t.Layer.Container, body, StringComparison.OrdinalIgnoreCase))
+			|| TerrainMarks.On(body).Any()
+			|| TerrainLibrary.All.Any(i => string.Equals(i.Body, body, StringComparison.OrdinalIgnoreCase));
 	}
 
 	/// <summary>The library's files shown in the 3D view: those on its body.</summary>
@@ -573,11 +591,13 @@ public sealed partial class FlightCourseView : UserControl
 		// The mesh is built from the recorded points: the ground map, the capture in progress, and (when chosen) the saved
 		// captures shown in 3D. Filling between points turns a few driven or flown lines into one surface.
 		IReadOnlyList<TerrainLayer> shown = m.MeshFromCaptures ? TerrainShown().Where(l => l != rec).ToList() : Array.Empty<TerrainLayer>();
-		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{m.MeshFollow}|{m.MeshPower}|{m.MeshSides}|{m.MeshSmooth}|{FeatureKey(body)}|{_rebuilds}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
+		string key = $"{body}|{m.ShowIn3D}|{grid.Count}|{grid.Ignored}|{grid.Replaced}|{_shell.Ground.AddedThisSession}|{rec?.Samples.Count ?? 0}|{string.Join(",", shown.Select(l => l.Id + ":" + l.Samples.Count))}|{m.MeshStepM}|{m.FillM}|{m.ContourM}|{m.MeshFollow}|{m.MeshPower}|{m.MeshSides}|{m.MeshSmooth}|{FeatureKey(body)}|{_rebuilds}|{TerrainMarks.On(body).Count(mk => TerrainCard.Picked.Contains(mk.Id))}|{f.Origin.X:0.###},{f.Origin.Y:0.###},{f.Origin.Z:0.###}";
 		if (_surface is { } cached && cached.Key == key) return cached.Surface;
 		IEnumerable<Vec3> pts = m.ShowIn3D ? grid.Cells.Values.Select(c => c.Mean) : Enumerable.Empty<Vec3>();
 		if (rec != null && string.Equals(rec.Container, body, StringComparison.OrdinalIgnoreCase)) pts = pts.Concat(rec.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
 		foreach (TerrainLayer l in shown) pts = pts.Concat(l.Samples.Select(t => new Vec3(t[0], t[1], t[2])));
+		// v2.0.5: marks picked in the list are ground points too (e.g. extracted from an imported file).
+		pts = pts.Concat(TerrainMarks.On(body).Where(mk => TerrainCard.Picked.Contains(mk.Id)).Select(mk => new Vec3(mk.X, mk.Y, mk.Z)));
 		GroundSurface? surface = GroundSurface.Build(pts, f.Origin, f.East, f.North, f.Up, 15000, m.MeshStepM > 0 ? Math.Min(m.MeshStepM, grid.CellM) : grid.CellM,
 			stepM: m.MeshStepM, fillM: m.FillM, contourM: m.ContourM, lines: FeatureLines(body), shaping: m.Shaping);
 		_surface = (key, surface);
@@ -1311,6 +1331,9 @@ public sealed partial class FlightCourseView : UserControl
 				o = anchor;
 			else if (_owner.LibraryShown().Select(l => MiddleOf(l.Item, l.Model)).FirstOrDefault(x => x != null) is { } file)
 				o = file.At;
+			// v2.0.5: marks alone (Mark My Location) are enough to show the place.
+			else if (_owner.ShowsMarks && _owner.ViewBody() is string mb && TerrainMarks.On(mb).ToList() is { Count: > 0 } marks)
+				o = new Vec3(marks.Average(m => m.X), marks.Average(m => m.Y), marks.Average(m => m.Z));
 			else return null;
 			// v1.5.4: keep the middle where it was (new captures, ground cells or gates used to move it and the view
 			// jumped), unless the view moved to another place; Reset View and Center On set it again.
@@ -1337,7 +1360,8 @@ public sealed partial class FlightCourseView : UserControl
 			{
 				var gatePts = (_owner.Course?.Gates ?? new List<FlightGate>()).Select(g => Local(f, g.At));
 				var terrainPts = _owner.TerrainShown().SelectMany(l => Thin(l.Samples, 1000)).Select(t => Local(f, new Vec3(t[0], t[1], t[2])));
-				double span = gatePts.Concat(terrainPts).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
+				var markPts = _owner.ShowsMarks && _owner.ViewBody() is string mb ? TerrainMarks.On(mb).Select(m => Local(f, new Vec3(m.X, m.Y, m.Z))) : Enumerable.Empty<Vec3>();
+				double span = gatePts.Concat(terrainPts).Concat(markPts).Select(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Y))).DefaultIfEmpty(500).Max();
 				_dist = Math.Clamp(span * 3, 400, 200000);
 			}
 			InvalidateVisual();
@@ -1744,10 +1768,11 @@ public sealed partial class FlightCourseView : UserControl
 			foreach (TerrainMark mark in TerrainMarks.On(body))
 			{
 				if (Screen(Ex(Local(f, new Vec3(mark.X, mark.Y, mark.Z)))) is not { } s) continue;
-				string hex = mark.Kind switch { TerrainMarkKinds.Peak => m.PeakColour, TerrainMarkKinds.Valley => m.ValleyColour, _ => m.PointColour };
+				string hex = TerrainCard.Picked.Contains(mark.Id) ? "#ff8a3d" : mark.Kind switch { TerrainMarkKinds.Peak => m.PeakColour, TerrainMarkKinds.Valley => m.ValleyColour, _ => m.PointColour };
 				Color col = Color.TryParse(hex, out Color parsed) ? parsed : Colors.White;
 				IBrush fill = new SolidColorBrush(col);
-				if (mark.Kind == TerrainMarkKinds.Point) ctx.DrawEllipse(fill, new Pen(Brushes.Black, 1), s.P, 5, 5);
+				bool picked = TerrainCard.Picked.Contains(mark.Id);
+				if (mark.Kind == TerrainMarkKinds.Point) ctx.DrawEllipse(fill, new Pen(picked ? Brushes.White : Brushes.Black, picked ? 1.6 : 1), s.P, picked ? 7 : 5, picked ? 7 : 5);
 				else
 				{
 					double d = mark.Kind == TerrainMarkKinds.Peak ? -1 : 1;
