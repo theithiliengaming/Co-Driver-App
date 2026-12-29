@@ -96,7 +96,9 @@ public sealed partial class FlightCourseView
 	public void PreviewReplay(IEnumerable<GhostRun> runs, bool stream)
 	{
 		ReplayLoad(runs.Select((r, i) => ("preview-" + i, r)));
-		_replay.Ms = _replay.First + (_replay.Last - _replay.First) * 2 / 5;
+		// Halfway through the first run that has inputs (so they show), else 2/5 of the way.
+		var withInputs = _replay.Tracks.FirstOrDefault(t => t.Run.Inputs.Count > 0).Track;
+		_replay.Ms = withInputs != null ? (withInputs.FirstMs + withInputs.LastMs) / 2 : _replay.First + (_replay.Last - _replay.First) * 2 / 5;
 		DrawSide();
 		ReplayRedraw();
 		if (stream) OpenStreamWindow();
