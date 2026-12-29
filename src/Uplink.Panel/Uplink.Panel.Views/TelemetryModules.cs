@@ -53,8 +53,15 @@ public sealed class TelemetryModuleView : Border
 {
 	public const double PanelWidth = 320;
 
-	private static readonly IBrush Title = new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77));
+	private static readonly IBrush Orange = new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77));
 	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(190, 207, 233, 245));
+	// v2.0.8 Glass look (after CitizenSpooner's Spooner Systems): cyan accents, hairline edges, a cut corner.
+	internal static readonly Color GlassCyan = Color.FromRgb(95, 216, 245);
+	private static readonly IBrush GlassTitle = new ImmutableSolidColorBrush(GlassCyan);
+	private static readonly IBrush GlassEdge = new ImmutableSolidColorBrush(Color.FromArgb(87, 95, 216, 245));
+	private static readonly IPen GlassCut = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(150, 95, 216, 245)), 1);
+	private const double Cut = 13;
+	private readonly bool _glass;
 
 	private readonly TelemetryPanelInfo _info;
 	private readonly bool _plugin;
@@ -76,23 +83,61 @@ public sealed class TelemetryModuleView : Border
 			return;
 		}
 		Width = PanelWidth;
-		CornerRadius = new CornerRadius(6);
+		_glass = TelemetryPanelsSettings.Glass;
+		if (_glass)
+		{
+			// See-through dark glass with a hairline edge; on the game its window blurs what's behind (Windows acrylic).
+			CornerRadius = new CornerRadius(0);
+			Background = new ImmutableSolidColorBrush(onGame ? Color.FromArgb(150, 8, 17, 26) : Color.FromArgb(240, 8, 17, 26));
+			BorderBrush = GlassEdge;
+			BorderThickness = new Thickness(1);
+			Padding = new Thickness(12, 9, 12, 11);
+		}
+		else
+		{
+			CornerRadius = new CornerRadius(6);
+			Background = new ImmutableSolidColorBrush(onGame ? Color.FromArgb(204, 5, 12, 13) : Color.FromArgb(255, 9, 17, 19));
+			BorderBrush = Orange;
+			BorderThickness = new Thickness(0, 3, 0, 0);
+			Padding = new Thickness(12, 8, 12, 10);
+		}
 		ClipToBounds = true;
-		Background = new ImmutableSolidColorBrush(onGame ? Color.FromArgb(204, 5, 12, 13) : Color.FromArgb(255, 9, 17, 19));
-		BorderBrush = Title;
-		BorderThickness = new Thickness(0, 3, 0, 0);
-		Padding = new Thickness(12, 8, 12, 10);
 		Child = new StackPanel
 		{
 			Spacing = 6,
 			Children =
 			{
-				new TextBlock { Text = info.Name.ToUpperInvariant(), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Title, LetterSpacing = 1.2 },
+				new TextBlock { Text = info.Name.ToUpperInvariant(), FontSize = _glass ? 11.5 : 12, FontWeight = FontWeight.Bold, Foreground = _glass ? GlassTitle : Orange, LetterSpacing = _glass ? 2.2 : 1.2 },
 				_missing,
 				_body
 			}
 		};
 		TelemetryModules.Fill(this, info.Id);
+	}
+
+	protected override void OnSizeChanged(SizeChangedEventArgs e)
+	{
+		base.OnSizeChanged(e);
+		if (!_glass) return;
+		// The cut corner, top right.
+		double w = e.NewSize.Width, h = e.NewSize.Height;
+		var g = new StreamGeometry();
+		using (var c = g.Open())
+		{
+			c.BeginFigure(new Point(0, 0), true);
+			c.LineTo(new Point(w - Cut, 0));
+			c.LineTo(new Point(w, Cut));
+			c.LineTo(new Point(w, h));
+			c.LineTo(new Point(0, h));
+			c.EndFigure(true);
+		}
+		Clip = g;
+	}
+
+	public override void Render(DrawingContext ctx)
+	{
+		base.Render(ctx);
+		if (_glass && !_plugin) ctx.DrawLine(GlassCut, new Point(Bounds.Width - Cut - 0.5, 0.5), new Point(Bounds.Width - 0.5, Cut + 0.5));
 	}
 
 	internal void Add(Control view, Action<TelemetryData> update)
@@ -130,7 +175,10 @@ internal static class TelemetryModules
 	private static readonly IBrush Text = new ImmutableSolidColorBrush(Color.FromRgb(232, 236, 238));
 	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(190, 207, 233, 245));
 	private static readonly IBrush Faint = new ImmutableSolidColorBrush(Color.FromArgb(110, 207, 233, 245));
-	private static readonly IBrush Accent = new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77));
+	private static readonly IBrush OrangeAccent = new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77));
+	private static readonly IBrush CyanAccent = new ImmutableSolidColorBrush(Color.FromRgb(95, 216, 245));
+	/// <summary>The panels' accent: orange, or cyan in the Glass look.</summary>
+	private static IBrush Accent => TelemetryPanelsSettings.Glass ? CyanAccent : OrangeAccent;
 	private static readonly IBrush Good = new ImmutableSolidColorBrush(Color.FromRgb(95, 224, 160));
 	private static readonly IBrush Warn = new ImmutableSolidColorBrush(Color.FromRgb(255, 214, 102));
 	private static readonly IBrush Bad = new ImmutableSolidColorBrush(Color.FromRgb(255, 107, 107));
@@ -180,6 +228,19 @@ internal static class TelemetryModules
 
 			case "tele-warnings":
 				Lights(m, ("PWR", "pwr"), ("WPN", "wpn"), ("THR", "thr"), ("SHLD", "shld"), ("COOL", "cool"), ("QDRV", "qdrv"), ("RADR", "radr"), ("PROX", "prox"), ("HIT", "hit"), ("MISL", "misl"));
+				break;
+
+			case "tele-power":
+				// v2.0.8: the ship's power at a glance (after Spooner Systems' power page): warning lights, which systems
+				// have power, the shields round the ship, boost left.
+				Lights(m, ("PWR", "pwr"), ("WPN", "wpn"), ("THR", "thr"), ("SHLD", "shld"), ("COOL", "cool"), ("QTM", "qdrv"), ("RADR", "radr"), ("PROX", "prox"), ("HIT", "hit"), ("MISL", "misl"));
+				Tiles(m,
+					("POWER PLANT", V + "power.powerplants"), ("ENGINES", V + "power.engines"), ("WEAPONS", V + "power.weapons"),
+					("SHIELD GEN", V + "power.shield_generators"), ("EMITTERS", V + "power.shield_emitters"), ("COOLERS", V + "power.coolers"),
+					("LIFE SUPPORT", V + "power.life_support"), ("GRAVITY", V + "power.gravity_generators"), ("SENSORS", V + "power.sensors"));
+				ShieldRing(m);
+				Segments(m, "BOOST", d => d.N(FI + "boost.reserves"), d => d.N(FI + "boost.critical") == 1, d => d.N(FI + "boost.engaged") == 1);
+				Bar(m, "Health", d => d.N(V + "health"), d => d.N(V + "health") is double h ? $"{h * 100:0}%" : "-");
 				break;
 
 			case "tele-shields":
@@ -430,6 +491,121 @@ internal static class TelemetryModules
 			});
 		}
 		m.Add(grid, d => { foreach (var u in ups) u(d); });
+	}
+
+	/// <summary>v2.0.8: on/off switches as a grid of tiles: lit when the system has power.</summary>
+	private static void Tiles(TelemetryModuleView m, params (string Label, string Path)[] items)
+	{
+		UniformGrid grid = new UniformGrid { Columns = 3 };
+		var ups = new List<Action<TelemetryData>>();
+		foreach (var (label, path) in items)
+		{
+			TextBlock t = new TextBlock { Text = label, FontSize = 9.5, FontWeight = FontWeight.Bold, LetterSpacing = 0.8, HorizontalAlignment = HorizontalAlignment.Center };
+			TextBlock word = new TextBlock { FontSize = 8.5, LetterSpacing = 0.6, HorizontalAlignment = HorizontalAlignment.Center };
+			Border cell = new Border { Margin = new Thickness(0, 0, 3, 3), Padding = new Thickness(2, 5), BorderThickness = new Thickness(1), Child = new StackPanel { Children = { t, word } } };
+			grid.Children.Add(cell);
+			ups.Add(d =>
+			{
+				Chip c = Bool(d, path);
+				IBrush fg = c == Chip.On ? Accent : c == Chip.Off ? Dim : Faint;
+				t.Foreground = fg;
+				word.Foreground = fg;
+				word.Text = c == Chip.On ? "ON" : c == Chip.Off ? "OFF" : "";
+				cell.BorderBrush = c == Chip.On ? fg : Inset;
+				cell.Background = c == Chip.On ? new ImmutableSolidColorBrush(((ImmutableSolidColorBrush)fg).Color, 0.14) : Brushes.Transparent;
+				cell.Opacity = c == Chip.None ? 0.5 : 1;
+			});
+		}
+		m.Add(grid, d => { foreach (var u in ups) u(d); });
+	}
+
+	/// <summary>v2.0.8: a bar in segments (like the game's), amber; red when critical; brighter while in use.</summary>
+	private static void Segments(TelemetryModuleView m, string label, Func<TelemetryData, double?> ratio, Func<TelemetryData, bool> critical, Func<TelemetryData, bool> inUse)
+	{
+		const int n = 12;
+		TextBlock name = Small(label);
+		TextBlock value = Small("");
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		head.Children.Add(name);
+		Grid.SetColumn(value, 1);
+		head.Children.Add(value);
+		UniformGrid segs = new UniformGrid { Columns = n, Height = 9, Margin = new Thickness(0, 3, 0, 0) };
+		var cells = new List<Border>();
+		for (int i = 0; i < n; i++) { var b = new Border { Margin = new Thickness(0, 0, 2, 0), Background = Track }; cells.Add(b); segs.Children.Add(b); }
+		m.Add(new StackPanel { Children = { head, segs } }, d =>
+		{
+			double? r = ratio(d);
+			value.Text = Pct(r) + (inUse(d) ? " · BOOSTING" : "");
+			IBrush on = critical(d) ? Bad : inUse(d) ? Accent : Warn;
+			int lit = r is double v ? (int)Math.Round(Math.Clamp(v, 0, 1) * n) : 0;
+			for (int i = 0; i < n; i++) cells[i].Background = i < lit ? on : Track;
+		});
+	}
+
+	/// <summary>v2.0.8: the shield faces round a little ship: front, back, left, right (or one bubble).</summary>
+	private static void ShieldRing(TelemetryModuleView m)
+	{
+		var ring = new ShieldFaces();
+		TextBlock label = Small("SHIELDS");
+		m.Add(new StackPanel { Children = { label, ring } }, d =>
+		{
+			var faces = new List<double>();
+			for (int i = 0; i < 4 && d.N($"{V}shields.faces[{i}]") is double f; i++) faces.Add(f);
+			ring.Faces = faces;
+			ring.Level = d.N(V + "shields.level");
+			ring.Accent = ((ImmutableSolidColorBrush)Accent).Color;
+			label.Text = d.N(V + "shields.level") is double l ? $"SHIELDS · {l * 100:0}%" : "SHIELDS · NONE";
+			ring.InvalidateVisual();
+		});
+	}
+
+	private sealed class ShieldFaces : Control
+	{
+		public List<double> Faces = new();
+		public double? Level;
+		public Color Accent = Color.FromRgb(95, 216, 245);
+
+		protected override Size MeasureOverride(Size available) => new(double.IsInfinity(available.Width) ? 296 : available.Width, 74);
+
+		public override void Render(DrawingContext ctx)
+		{
+			double cx = Bounds.Width / 2, cy = 37, rx = 56, ry = 30;
+			var faint = new Pen(new SolidColorBrush(Color.FromArgb(50, 207, 233, 245)), 6);
+			IPen Arc(double v) => new Pen(new SolidColorBrush(v < 0.25 ? Color.FromRgb(255, 107, 107) : v < 0.6 ? Color.FromRgb(255, 214, 102) : Accent, (byte)(90 + 165 * Math.Clamp(v, 0, 1))), 6);
+			void Seg(double from, double to, IPen pen)
+			{
+				var g = new StreamGeometry();
+				using (var c = g.Open())
+				{
+					bool first = true;
+					for (double a = from; a <= to + 0.01; a += 4)
+					{
+						double r = a * Math.PI / 180;
+						var p = new Point(cx + rx * Math.Sin(r), cy - ry * Math.Cos(r));
+						if (first) { c.BeginFigure(p, false); first = false; } else c.LineTo(p);
+					}
+					c.EndFigure(false);
+				}
+				ctx.DrawGeometry(null, pen, g);
+			}
+			// Front (top), back (bottom), left, right - each a quarter, with a gap between.
+			var quarters = new[] { (-40.0, 40.0), (140.0, 220.0), (230.0, 310.0), (50.0, 130.0) };
+			if (Faces.Count == 0 && Level == null) { foreach (var (a, b) in quarters) Seg(a, b, faint); }
+			else if (Faces.Count <= 1) { double v = Faces.Count == 1 ? Faces[0] : Level ?? 0; Seg(0, 360, faint); Seg(0, 360 * Math.Clamp(v, 0, 1), Arc(v)); }
+			else if (Faces.Count == 2) { Seg(-85, 85, Arc(Faces[0])); Seg(95, 265, Arc(Faces[1])); }
+			else for (int i = 0; i < 4 && i < Faces.Count; i++) { Seg(quarters[i].Item1, quarters[i].Item2, faint); Seg(quarters[i].Item1, quarters[i].Item1 + (quarters[i].Item2 - quarters[i].Item1) * Math.Clamp(Faces[i], 0, 1), Arc(Faces[i])); }
+			// The ship, nose up.
+			var ship = new StreamGeometry();
+			using (var c = ship.Open())
+			{
+				c.BeginFigure(new Point(cx, cy - 15), true);
+				c.LineTo(new Point(cx + 11, cy + 12));
+				c.LineTo(new Point(cx, cy + 6));
+				c.LineTo(new Point(cx - 11, cy + 12));
+				c.EndFigure(true);
+			}
+			ctx.DrawGeometry(new SolidColorBrush(Color.FromArgb(70, 207, 233, 245)), new Pen(new SolidColorBrush(Color.FromArgb(160, 207, 233, 245)), 1), ship);
+		}
 	}
 
 	private static void Weapons(TelemetryModuleView m)

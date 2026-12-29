@@ -22,6 +22,9 @@ public sealed class TelemetryOverlayWindow : Window
 
 	public TelemetryModuleView Module { get; }
 
+	/// <summary>The look it was made with (a new look makes the window again).</summary>
+	public string Look { get; }
+
 	/// <summary>Dragged to a new place: the new padding (pixels) from the anchor.</summary>
 	public event Action<int, int>? Dragged;
 
@@ -30,7 +33,9 @@ public sealed class TelemetryOverlayWindow : Window
 		Title = "Uplink · Telemetry · " + info.Name;
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
-		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+		// v2.0.8 Glass look: Windows blurs the game behind the panel (acrylic), where it can; else plain see-through.
+		Look = TelemetryPanelsSettings.Current.Look;
+		TransparencyLevelHint = Look == "glass" ? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent } : new[] { WindowTransparencyLevel.Transparent };
 		Topmost = true;
 		ShowInTaskbar = false;
 		ShowActivated = false;

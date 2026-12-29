@@ -28,6 +28,7 @@ public sealed record TelemetryPanelsSettings
 		new("tele-vehicle", "Vehicle", "Name, maker, type, health, master mode, lights and doors", "vehicle.state", "At a vehicle's controls"),
 		new("tele-assists", "Flight Assists", "Coupled, ESP, gravity compensation, G-Safe, cruise, speed limiter, proximity assist and the rest", "vehicle.state.flight.settings", "At a ship's controls"),
 		new("tele-warnings", "Warning Lights", "The ship's annunciator panel: power, weapons, thrusters, shields, cooling, quantum, radar, proximity, hit, missile", "vehicle.state.annunciators", "At a ship's controls"),
+		new("tele-power", "Power & Systems", "The ship's warning lights, which systems have power, shield faces and boost - at a glance", "vehicle.state", "At a vehicle's controls"),
 		new("tele-shields", "Shields & Power", "Shield level and faces, and which systems have power", "vehicle.state", "At a vehicle's controls"),
 		new("tele-fuel", "Fuel & Boost", "Hydrogen and quantum fuel, boost reserves and output", "vehicle.state.flight.instruments", "At a vehicle's controls"),
 		new("tele-quantum", "Quantum Drive", "State, spool, calibration, destination, time and distance left", "vehicle.state.quantum_travel", "At the controls of a ship with a quantum drive"),
@@ -40,6 +41,10 @@ public sealed record TelemetryPanelsSettings
 	};
 	/// <summary>Any telemetry panel, its plugin on or off.</summary>
 	public static TelemetryPanelInfo? Find(string id) => Own.FirstOrDefault(p => p.Id == id) ?? (PluginRuntime.Panel(id) is { } pp ? OfPlugin(pp) : null);
+
+	/// <summary>v2.0.8: how telemetry panels look - "classic" or "glass" (after Spooner Systems: see-through, hairline edges).</summary>
+	public string Look { get; init; } = "classic";
+	public static bool Glass => Current.Look == "glass";
 
 	/// <summary>Panels hidden from the Telemetry tab's dashboard (shown by default).</summary>
 	public List<string> HiddenInApp { get; init; } = new();
