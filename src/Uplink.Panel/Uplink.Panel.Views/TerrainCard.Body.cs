@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Uplink.Contracts;
 using Uplink.Navigation;
 using Uplink.Navigation.Terrain;
 
