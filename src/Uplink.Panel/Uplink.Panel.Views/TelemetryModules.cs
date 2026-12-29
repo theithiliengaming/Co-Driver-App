@@ -102,7 +102,7 @@ public sealed class TelemetryModuleView : Border
 			Padding = new Thickness(12, 8, 12, 10);
 		}
 		ClipToBounds = true;
-		Child = new StackPanel
+		var content = new StackPanel
 		{
 			Spacing = 6,
 			Children =
@@ -112,6 +112,15 @@ public sealed class TelemetryModuleView : Border
 				_body
 			}
 		};
+		if (_glass)
+		{
+			// The edge line along the cut corner, top right (over the padding and the border).
+			var grid = new Grid();
+			grid.Children.Add(content);
+			grid.Children.Add(new CutLine { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -(Padding.Top + 1), -(Padding.Right + 1), 0) });
+			Child = grid;
+		}
+		else Child = content;
 		TelemetryModules.Fill(this, info.Id);
 	}
 
@@ -134,10 +143,11 @@ public sealed class TelemetryModuleView : Border
 		Clip = g;
 	}
 
-	public override void Render(DrawingContext ctx)
+	/// <summary>The cut corner's edge line (Border.Render can't be overridden, so a small control draws it).</summary>
+	private sealed class CutLine : Control
 	{
-		base.Render(ctx);
-		if (_glass && !_plugin) ctx.DrawLine(GlassCut, new Point(Bounds.Width - Cut - 0.5, 0.5), new Point(Bounds.Width - 0.5, Cut + 0.5));
+		public CutLine() { Width = Cut + 1; Height = Cut + 1; IsHitTestVisible = false; }
+		public override void Render(DrawingContext ctx) => ctx.DrawLine(GlassCut, new Point(0.5, 0.5), new Point(Cut + 0.5, Cut + 0.5));
 	}
 
 	internal void Add(Control view, Action<TelemetryData> update)
