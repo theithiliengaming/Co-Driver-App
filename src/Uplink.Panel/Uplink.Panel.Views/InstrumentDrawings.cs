@@ -84,8 +84,9 @@ internal sealed class FlightDial : Control
 		}
 		if (Level == 1)
 		{
-			Draw.Text(ctx, "0", new Point(C.X - RA, C.Y + 12), 8.5, Muted, FontWeight.Medium);
-			Draw.Text(ctx, Draw.Short(_altTop), new Point(C.X + RA - 4, C.Y + 12), 8.5, Muted, FontWeight.Medium);
+			// The scale's ends, outside the speed ring: 0 at the left, the top at the right.
+			Draw.Text(ctx, "0", new Point(C.X - RA + 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Right);
+			Draw.Text(ctx, Draw.Short(_altTop), new Point(C.X + RA - 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Left);
 		}
 		Draw.Text(ctx, Speed is double sp ? $"{Math.Abs(sp):0}" : "-", new Point(C.X, C.Y + 2), 26, White, FontWeight.Bold);
 		Draw.Text(ctx, "M/S", new Point(C.X, C.Y + 19), 8.5, Muted);
