@@ -7,6 +7,14 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1.1
+
+- **Flight:** the altitude tag that rides around the top of the dial stays inside the panel now, at both ends of its scale, and the scale's 0 and top sit clear of the speed ring.
+- **Flight:** the orange ring shows the boost you have left, not how hard boost is in use; it reads "Boost 82% left".
+- **Vector on or off** (Telemetry ▸ Dashboard ▸ Vector): leave it out of the Flight panel when you don't want it. The Vector panel still shows it on its own.
+- **Configure Screen Overlay draws telemetry panels at their real size**, even before they're on the game, so a layout made there fits when you turn them on.
+- **Telemetry ▸ Dashboard ▸ Place on Screen…** opens Configure Screen Overlay, to put telemetry panels on the game and group them with the others.
+
 ## v2.1
 
 - **Instruments, a new look for telemetry panels** (Telemetry ▸ Dashboard ▸ Look). It's the new default. Six panels take the place of thirteen, drawn as rings, icons and lit tiles on dark glass:
