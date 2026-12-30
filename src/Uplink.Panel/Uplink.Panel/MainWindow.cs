@@ -343,6 +343,33 @@ public class MainWindow : Window
 		JoinTouchingPanels();
 	}
 
+	private Views.TouchDeckWindow? _deck;
+
+	/// <summary>
+	/// v2.1 Touch Deck (Panels / HUD ▸ Touch Deck): on the screen you pick - by default the last one that isn't your main
+	/// screen, like a Xeneon Edge or a touch monitor. It shows whether or not the game runs.
+	/// </summary>
+	private void SyncTouchDeck(ShellViewModel shell)
+	{
+		TouchDeckSettings s = TouchDeckSettings.Current;
+		if (!s.Shown || !IsVisible)
+		{
+			if (_deck is { IsVisible: true }) _deck.Hide();
+			return;
+		}
+		var screens = Screens.All;
+		if (screens.Count == 0) return;
+		var screen = s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen]
+			: screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
+		if (_deck == null)
+		{
+			_deck = new Views.TouchDeckWindow(shell);
+			_deck.Closed += (object? _, EventArgs _) => _deck = null;
+		}
+		_deck.PlaceOn(screen, s);
+		if (!_deck.IsVisible) _deck.Show(this);
+	}
+
 	/// <summary>v2.1: Instruments panels that touch (a group, or snapped edge to edge) share one glass frame.</summary>
 	private void JoinTouchingPanels()
 	{
@@ -737,6 +764,7 @@ public class MainWindow : Window
 			if (Screens.Primary is { } primary) PanelScreen.MainDisplay = (primary.Bounds.Width, primary.Bounds.Height);
 			SyncGroupPanels(sh);
 			SyncTelemetryPanels(sh);
+			SyncTouchDeck(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
 			if (hudBlocked != _wasTransponder)

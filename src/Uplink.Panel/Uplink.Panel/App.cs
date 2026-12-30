@@ -965,6 +965,11 @@ public class App : Application
 			if (lookAt >= 0 && lookAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = array[lookAt + 1] });
 			int themeAt = Array.IndexOf(array, "--tele-theme");
 			if (themeAt >= 0 && themeAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = TelemetryTheme.Named(array[themeAt + 1]).Name });
+			// CI (v2.1): the Touch Deck on the main screen - the whole screen, or a bar along the bottom with panels above it.
+			if (array.Contains("--deck-preview"))
+				TouchDeckSettings.Set(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "full", Panels = new() { "tele-i-flight", "tele-i-fuel" } });
+			if (array.Contains("--deck-bar-preview"))
+				TouchDeckSettings.Set(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "bar", Edge = "bottom", Labels = false, Panels = new() { "tele-i-flight", "tele-i-ship", "tele-i-fuel" } });
 			int fromAt = Array.IndexOf(array, "--tele-from");
 			if (fromAt >= 0 && fromAt + 1 < array.Length) Uplink.Panel.Views.TelemetryDashboard.PreviewFrom = array[fromAt + 1];
 			int levelAt = Array.IndexOf(array, "--tele-level");

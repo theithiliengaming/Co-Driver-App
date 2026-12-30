@@ -100,6 +100,7 @@ public sealed class AppShell : UserControl
 
 	public AppShell(Window window, ShellViewModel shell, IEventDeskSource desk)
 	{
+		Current = this;
 		_window = window;
 		_shell = shell;
 		_desk = desk;
@@ -468,6 +469,15 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>Opens a page, and one of its tabs when given.</summary>
+	/// <summary>The app's window shell (the Touch Deck's app tabs open pages through it).</summary>
+	public static AppShell? Current { get; private set; }
+
+	/// <summary>The page open now.</summary>
+	public string Page => _page;
+
+	/// <summary>A page was opened (the Touch Deck lights its tab).</summary>
+	public static event Action<string>? PageShown;
+
 	public void Show(string id, string? tab = null)
 	{
 		// Rule 5 of AppLook: a page this look leaves out of its menu still opens when something links to it.
@@ -484,6 +494,7 @@ public sealed class AppShell : UserControl
 		if (tab != null && page is RaceControlPage rc) rc.SelectTab(tab);
 		if (tab != null && id == "settings") _settingsPick?.Invoke(tab);
 		Highlight();
+		PageShown?.Invoke(id);
 	}
 
 	/// <summary>Marks the open page in the left menu.</summary>
@@ -772,7 +783,11 @@ public sealed class AppShell : UserControl
 			Margin = new Thickness(16.0, 0.0, 16.0, 0.0),
 			Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, panelLook, new TextBlock { Text = "Theme", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }, panelTheme }
 		};
-		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, lookRow, settingsPart } };
+		Border deckCard = RouteBarLook.Panel();
+		deckCard.Margin = new Thickness(16.0, 0.0, 16.0, 0.0);
+		deckCard.Child = TouchDeckPanel.Build(deckCard);
+		Fold.Card("hud.Touch Deck", deckCard);
+		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, lookRow, deckCard, settingsPart } };
 		void PaintLock()
 		{
 			string? by = _shell.Core.ConfigLockedBy;
