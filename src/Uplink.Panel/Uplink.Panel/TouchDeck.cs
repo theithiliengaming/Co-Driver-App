@@ -106,6 +106,13 @@ public sealed record TouchDeckSettings
 		Changed?.Invoke();
 	}
 
+	/// <summary>CI previews: for this run only, not saved (so later screenshots don't get the deck).</summary>
+	public static void Preview(TouchDeckSettings s)
+	{
+		Current = s;
+		Changed?.Invoke();
+	}
+
 	public TouchDeckSettings WithPanel(string id, bool on) =>
 		this with { Panels = on ? Panels.Where(p => p != id).Append(id).ToList() : Panels.Where(p => p != id).ToList() };
 }
