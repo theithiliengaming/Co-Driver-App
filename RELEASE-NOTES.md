@@ -23,6 +23,14 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Nav to a mission's place.** When an objective names one of your saved points or route points, Mission shows it with a Nav To button: the Game Overlay and Nav Map then mark it. Only you see it.
 - **Panels that join up.** In Configure Screen Overlay, an orange bar shows where a dragged panel will join a group, and dashed lines show where it will snap; the screen's centre line is a snap line too. On the game, Instruments panels that touch share one glass frame.
 - Glass and Classic are still there, with the thirteen panels of v2.0.
+- **Co-Driver and Co-Pilot panels in the new look** (Panels / HUD ▸ Look and Theme): the route bar, race panel, Nav Map, trip meter, heading tape, flight HUD, Game HUD, party and team status, rally cards and the markers over the game sit on dark glass in your theme. They keep their one coloured edge, now in the theme's colour unless the colour means something (the turn's side, a race state). The speedometer becomes a ring like Flight's. The turn plates don't change. Classic is one click away.
+- **Touch Deck** (Panels / HUD ▸ Touch Deck): big buttons for a touch screen beside the game, like a Corsair Xeneon Edge, a touch monitor or a tablet.
+  - **App tabs** open Home, Race, Routes, Maps, Tracks, Telemetry, Panels, Party or Settings in Uplink on its own screen.
+  - **Builder tools** show by themselves for what's open: the Route Builder, the Map, 3D Terrain or the Course Builder. Select, pan, zoom, mark, move, erase, undo, save and the rest, lit when on.
+  - **Quick commands:** Mark Here, previous and next point, route on or off, Ready, start or stop, rally card back and on, and the Game HUD. Pick which ones show.
+  - **Telemetry panels** in the deck if you like: the commands in one row with the panels above or below, made for a tablet or the Edge.
+  - **Shapes:** the whole screen, one bar along the top or bottom, or one column on the left or right; a size slider; names under the icons, or icons only.
+  - It never takes focus: the game keeps the keyboard and your hands stay on the stick and throttle. Its buttons act in Uplink only and send nothing to the game.
 - The grouping follows IRIS by Niteb1rd, and the glass look Spooner Systems by CitizenSpooner, both with their permission; Uplink's versions are its own code.
 
 ## v2.0.8
