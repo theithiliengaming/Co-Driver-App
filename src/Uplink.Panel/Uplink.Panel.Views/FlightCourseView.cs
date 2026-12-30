@@ -501,7 +501,7 @@ public sealed partial class FlightCourseView : UserControl
 			};
 			return box;
 		}
-		// Icon colours: a few that read well on the dark view.
+		// Icon colors: a few that read well on the dark view.
 		(string, string)[] swatches = { ("Cyan", "#7FE3FF"), ("Gold", "#FFD666"), ("Blue", "#5AA0FF"), ("Orange", "#FF8A3D"), ("Green", "#5BE37D"), ("Red", "#FF6B6B"), ("Magenta", "#E07BFF"), ("White", "#FFFFFF") };
 		GroundMapSettings m = GroundMapSettings.Current;
 		Control style = Pick("Shaded: the mesh in one color, lit, with topo lines. Hidden line: the mesh as lines, with the ground behind it hidden. Linework: only the topo lines.",
@@ -606,7 +606,7 @@ public sealed partial class FlightCourseView : UserControl
 		return surface;
 	}
 
-	/// <summary>Where to centre a view of the ground map alone: you, when you're on that body, else its first cell.</summary>
+	/// <summary>Where to center a view of the ground map alone: you, when you're on that body, else its first cell.</summary>
 	internal Vec3? GroundAnchor()
 	{
 		if (!GroundMapSettings.Current.ShowIn3D || ViewBody() is not string body) return null;
@@ -1290,7 +1290,7 @@ public sealed partial class FlightCourseView : UserControl
 	}
 
 	/// <summary>
-	/// The 3D view: the course in metres around its middle (east, north, up), seen by an orbiting camera. Drawn with
+	/// The 3D view: the course in meters around its middle (east, north, up), seen by an orbiting camera. Drawn with
 	/// plain 2D drawing; spheres as rings, planes as rectangles, limits as see-through disks, the run's path as a line.
 	/// </summary>
 	private sealed partial class Viewport : Control
@@ -1316,7 +1316,7 @@ public sealed partial class FlightCourseView : UserControl
 			Focusable = true;
 		}
 
-		/// <summary>The course's middle and its local axes; everything is drawn in metres from there.</summary>
+		/// <summary>The course's middle and its local axes; everything is drawn in meters from there.</summary>
 		private (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up)? Frame()
 		{
 			FlightCourse? c = _owner.Course;
@@ -1451,7 +1451,7 @@ public sealed partial class FlightCourseView : UserControl
 					g.LineTo(t.C);
 					g.EndFigure(true);
 				}
-				// Shaded faces get an edge of their own colour, so no gaps show between them.
+				// Shaded faces get an edge of their own color, so no gaps show between them.
 				if (style == "shaded") ctx.DrawGeometry(t.Fill, t.Edge, geo);
 				else ctx.DrawGeometry(style == "hidden" ? Sky : null, HiddenEdge, geo);
 			}
@@ -1490,7 +1490,7 @@ public sealed partial class FlightCourseView : UserControl
 		private static readonly Color LibraryLine = Color.FromRgb(127, 227, 255);
 		private static readonly IBrush LibraryDot = new SolidColorBrush(Color.FromRgb(127, 227, 255));
 
-		/// <summary>World metres → screen, or null when behind the camera. Also the depth (for sizes).</summary>
+		/// <summary>World meters → screen, or null when behind the camera. Also the depth (for sizes).</summary>
 		private (Point P, double Depth)? Screen(Vec3 w)
 		{
 			double y = _yaw * Math.PI / 180, p = _pitch * Math.PI / 180;
@@ -1648,11 +1648,11 @@ public sealed partial class FlightCourseView : UserControl
 
 
 
-		/// <summary>The mesh colours to choose from (Maps ▸ 3D (Terrain) ▸ Mesh colour).</summary>
+		/// <summary>The mesh colors to choose from (Maps ▸ 3D (Terrain) ▸ Mesh color).</summary>
 		internal static readonly (string Id, string Name, Color Colour)[] MeshColours =
 		{
 			("white", "White", Color.FromRgb(236, 236, 230)),
-			("grey", "Grey", Color.FromRgb(150, 156, 162)),
+			("grey", "Gray", Color.FromRgb(150, 156, 162)),
 			("green", "Green", Color.FromRgb(104, 150, 92)),
 			("tan", "Tan", Color.FromRgb(206, 182, 136)),
 			("brown", "Brown", Color.FromRgb(136, 100, 70))
@@ -1661,7 +1661,7 @@ public sealed partial class FlightCourseView : UserControl
 		private static readonly Dictionary<string, IBrush[]> MeshBrushes = MeshColours.ToDictionary(m => m.Id, m =>
 			Enumerable.Range(0, 8).Select(l =>
 			{
-				// One colour, lit from the north-west: brighter facing the light, darker facing away - not by height.
+				// One color, lit from the north-west: brighter facing the light, darker facing away - not by height.
 				double shade = 0.42 + 0.58 * l / 7.0;
 				return (IBrush)new SolidColorBrush(Color.FromArgb(240, (byte)(m.Colour.R * shade), (byte)(m.Colour.G * shade), (byte)(m.Colour.B * shade)));
 			}).ToArray());
@@ -1683,7 +1683,7 @@ public sealed partial class FlightCourseView : UserControl
 		}
 
 		/// <summary>
-		/// The ground, drawn the chosen way: Shaded (a mesh in one colour, lit, with topo lines), Hidden line (the mesh as
+		/// The ground, drawn the chosen way: Shaded (a mesh in one color, lit, with topo lines), Hidden line (the mesh as
 		/// lines, with the ground behind hidden) or Linework (topo lines only). Far quads first.
 		/// </summary>
 		private void DrawSurface(DrawingContext ctx, GroundSurface? s)
@@ -1734,10 +1734,10 @@ public sealed partial class FlightCourseView : UserControl
 				Seg(ctx, line.Major ? major : minor, Ex(new Vec3(line.E1, line.N1, line.Level)) with { Z = Ex(new Vec3(line.E1, line.N1, line.Level)).Z + 0.3 }, Ex(new Vec3(line.E2, line.N2, line.Level)) with { Z = Ex(new Vec3(line.E2, line.N2, line.Level)).Z + 0.3 });
 		}
 
-		/// <summary>Marks made with Mark My Location on the body in view: a dot, a peak (▲) or a valley (▼), in their colours.</summary>
+		/// <summary>Marks made with Mark My Location on the body in view: a dot, a peak (▲) or a valley (▼), in their colors.</summary>
 		/// <summary>
 		/// v1.5.4: features - ridges, valleys, draws, spurs and cliffs as solid lines through their marks in order; an outpost as
-		/// a dashed outline around its marks; peaks, saddles and others as dashed lines. Each labelled at its first mark.
+		/// a dashed outline around its marks; peaks, saddles and others as dashed lines. Each labeled at its first mark.
 		/// </summary>
 		private void DrawFeatures(DrawingContext ctx, (Vec3 Origin, Vec3 East, Vec3 North, Vec3 Up) f)
 		{

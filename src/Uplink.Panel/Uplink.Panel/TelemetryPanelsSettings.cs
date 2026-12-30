@@ -27,13 +27,13 @@ public sealed record TelemetryPanelsSettings
 
 	/// <summary>
 	/// v2.1 Instruments look: six panels in place of thirteen (owner, 29 Dec 2026) - rings, icons and lit tiles on dark
-	/// glass, in a colour theme, at one of three levels of detail - plus Vector, which can sit in Flight or on its own.
+	/// glass, in a color theme, at one of three levels of detail - plus Vector, which can sit in Flight or on its own.
 	/// </summary>
 	public static readonly IReadOnlyList<TelemetryPanelInfo> InstrumentPanels = new TelemetryPanelInfo[]
 	{
-		new("tele-i-flight", "Flight", "Speed and boost dial with altitude round it, height above ground, climb, G, heading and flight assists (Vector inside, unless Vector is on as its own panel)", "vehicle.state.flight", "At a vehicle's controls"),
+		new("tele-i-flight", "Flight", "Speed and boost dial with altitude around it, height above ground, climb, G, heading and flight assists (Vector inside, unless Vector is on as its own panel)", "vehicle.state.flight", "At a vehicle's controls"),
 		new("tele-i-vector", "Vector", "Your stick, throttle and keys: forward and back, strafe, up and down, pitch, yaw and roll", "inputs", "With a stick or keys (Telemetry ▸ Inputs)"),
-		new("tele-i-ship", "Ship", "Hull and shield faces round your ship, which systems have power, the warning lights, mode, doors, lights and gear", "vehicle.state", "At a vehicle's controls"),
+		new("tele-i-ship", "Ship", "Hull and shield faces around your ship, which systems have power, the warning lights, mode, doors, lights and gear", "vehicle.state", "At a vehicle's controls"),
 		new("tele-i-fuel", "Fuel & Quantum", "Hydrogen, quantum fuel and boost in one ring, the quantum spool and calibration, destination, distance and time left", "vehicle.state.flight.instruments", "At a vehicle's controls"),
 		new("tele-i-combat", "Combat", "Weapon group, each weapon ready or not, gimbals and stagger, decoys and noise", "weapons", "With weapon controls"),
 		new("tele-i-pilot", "Pilot", "Health, oxygen, hunger and thirst in one ring, CrimeStat, location, credits, temperature, gravity and radiation", "actor.state", "Once you're in the universe"),
@@ -62,14 +62,14 @@ public sealed record TelemetryPanelsSettings
 	public static TelemetryPanelInfo? Find(string id) => Own.FirstOrDefault(p => p.Id == id) ?? InstrumentPanels.FirstOrDefault(p => p.Id == id) ?? (PluginRuntime.Panel(id) is { } pp ? OfPlugin(pp) : null);
 
 	/// <summary>
-	/// How telemetry panels look: "instruments" (v2.1, the six panels), "glass" (v2.0.8, after Spooner Systems:
+	/// How telemetry panels look: "instruments" (v2.1, the six panels), "glass" (v2.0.8:
 	/// see-through, hairline edges) or "classic".
 	/// </summary>
 	public string Look { get; init; } = "instruments";
 	public static bool Glass => Current.Look == "glass";
 	public static bool Instruments => Current.Look == "instruments";
 
-	/// <summary>The Instruments look's colour theme (<see cref="TelemetryTheme.All"/>).</summary>
+	/// <summary>The Instruments look's color theme (<see cref="TelemetryTheme.All"/>).</summary>
 	public string Theme { get; init; } = TelemetryTheme.Base.Name;
 
 	/// <summary>Each Instruments panel's level of detail: 1 Labeled, 2 Icons, 3 Graphic (1 when not set).</summary>
@@ -102,7 +102,7 @@ public sealed record TelemetryPanelsSettings
 	public GroupPanelPlace Place(string id)
 	{
 		if (OnGame.TryGetValue(id, out GroupPanelPlace? p)) return p;
-		// A plugin's panel goes where the plugin asks the first time (the Dash: bottom centre).
+		// A plugin's panel goes where the plugin asks the first time (the Dash: bottom center).
 		if (PluginRuntime.Panel(id) is { } pp)
 		{
 			ScreenAnchor anchor = Enum.TryParse(pp.Anchor.Replace("Center", "Centre"), true, out ScreenAnchor a) ? a : ScreenAnchor.TopRight;

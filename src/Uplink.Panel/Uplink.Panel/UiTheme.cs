@@ -8,7 +8,7 @@ using Avalonia.Styling;
 namespace Uplink.Panel;
 
 /// <summary>
-/// Dark (as designed) or light look for the panel's windows. Every colour in the app is a fixed dark-theme
+/// Dark (as designed) or light look for the panel's windows. Every color in the app is a fixed dark-theme
 /// value; in light mode <see cref="Map"/> turns each one into its light counterpart by role. Dark surfaces
 /// become light (the darkest page the lightest), light text becomes dark, and accents are deepened so they
 /// read on white. The in-game HUD, overlay and capture-area windows never go through this: they stay dark
@@ -95,7 +95,7 @@ public static class UiTheme
 		}
 	}
 
-	/// <summary>The light counterpart of a dark-theme colour (alpha kept).</summary>
+	/// <summary>The light counterpart of a dark-theme color (alpha kept).</summary>
 	public static uint Map(uint argb)
 	{
 		uint a = argb >> 24;
@@ -107,7 +107,7 @@ public static class UiTheme
 		double s2 = s;
 		if (s < 0.2 || l > 0.9)
 		{
-			// Neutrals: text and greys swap ends (light text becomes dark).
+			// Neutrals: text and grays swap ends (light text becomes dark).
 			l2 = 1.0 - l;
 			s2 = Math.Min(s, 0.15);
 		}
@@ -125,7 +125,7 @@ public static class UiTheme
 		}
 		else if (l > 0.75)
 		{
-			// Pale tints used as text on a coloured fill: deep versions of the same hue.
+			// Pale tints used as text on a colored fill: deep versions of the same hue.
 			l2 = Math.Max(0.12, 1.0 - l);
 		}
 		else

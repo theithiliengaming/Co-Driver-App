@@ -919,7 +919,7 @@ public sealed partial class CoreHub
 	}
 
 	/// <summary>
-	/// Moves a driver's DisplayInfo light, logging every switch to yellow or grey, and how long each lasted when it ends.
+	/// Moves a driver's DisplayInfo light, logging every switch to yellow or gray, and how long each lasted when it ends.
 	/// Returns true when it changed (the caller saves).
 	/// </summary>
 	private bool SetLight(RaceEvent ev, EventEntry entry, string light)
@@ -938,8 +938,8 @@ public sealed partial class CoreHub
 		}
 		if (light != WatchLights.Green)
 			LogEvent(ev, "light", entry.LightSource == "feed"
-					? (light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo seen on their VDO.Ninja feed (race control's feed check)" : "GREY - the feed check has no usable picture of them")
-					: (light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo is showing over their game" : "GREY - no signal from their Co-Driver's check"),
+					? (light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo seen on their VDO.Ninja feed (race control's feed check)" : "GRAY - the feed check has no usable picture of them")
+					: (light == WatchLights.Yellow ? "YELLOW - r_DisplayInfo is showing over their game" : "GRAY - no signal from their Co-Driver's check"),
 				entry.Uuid, by: by, data: new { to = light });
 		else if (entry.Light == null) LogEvent(ev, "light", "GREEN - Co-Driver's check is running, no r_DisplayInfo", entry.Uuid, by: by, data: new { to = light });
 		entry.Light = light;
@@ -947,13 +947,13 @@ public sealed partial class CoreHub
 		return true;
 	}
 
-	/// <summary>Once a second: drivers whose Co-Driver has gone quiet for 60 s turn grey (transponder events, ready check to finish).</summary>
+	/// <summary>Once a second: drivers whose Co-Driver has gone quiet for 60 s turn gray (transponder events, ready check to finish).</summary>
 	private void LightTick()
 	{
 		bool any = false;
 		foreach (var ev in _events.List(includeUnpublished: true).Where(e => e.EventKey != null && e.Transponder))
 		{
-			// From the ready check, every linked Co-Driver driver has a light: grey until their Co-Driver says otherwise.
+			// From the ready check, every linked Co-Driver driver has a light: gray until their Co-Driver says otherwise.
 			if (ev.Status == EventStatus.Live && !ev.Stopped && PhaseOf(ev) is EventPhases.ReadyCheck or EventPhases.Started)
 				foreach (var entry in ev.Entries.Where(x => x.Light == null && !x.Withdrawn && !x.Disconnected && x.Uuid.Length > 0 && !x.Uuid.StartsWith("dc-", StringComparison.Ordinal)))
 					any |= SetLight(ev, entry, WatchLights.Of(entry.DisplayInfo, entry.Watching, entry.WatchUtc, Now));
@@ -967,7 +967,7 @@ public sealed partial class CoreHub
 		if (any) _events.Save();
 	}
 
-	/// <summary>The event is over for this driver: the open yellow or grey is logged with its length, and the light switches off (totals stay).</summary>
+	/// <summary>The event is over for this driver: the open yellow or gray is logged with its length, and the light switches off (totals stay).</summary>
 	private bool CloseLight(RaceEvent ev, EventEntry entry)
 	{
 		if (entry.Light is not { } was) return false;
@@ -978,7 +978,7 @@ public sealed partial class CoreHub
 			if (was == WatchLights.Grey) entry.GreyMs += ms;
 			if (was != WatchLights.Green) LogEvent(ev, "light", $"{was.ToUpperInvariant()} for {Elapsed(ms)} - check ended", entry.Uuid, by: EntryName(ev, entry.Uuid), data: new { from = was, ms, sinceUtc = since });
 		}
-		LogEvent(ev, "light", $"Check over: yellow {Elapsed(entry.YellowMs)} in all, grey {Elapsed(entry.GreyMs)}", entry.Uuid, by: EntryName(ev, entry.Uuid), data: new { yellowMs = entry.YellowMs, greyMs = entry.GreyMs });
+		LogEvent(ev, "light", $"Check over: yellow {Elapsed(entry.YellowMs)} in all, gray {Elapsed(entry.GreyMs)}", entry.Uuid, by: EntryName(ev, entry.Uuid), data: new { yellowMs = entry.YellowMs, greyMs = entry.GreyMs });
 		entry.Light = null;
 		entry.LightSinceUtc = null;
 		return true;

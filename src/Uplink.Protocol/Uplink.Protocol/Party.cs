@@ -9,7 +9,7 @@ namespace Uplink.Protocol;
 
 /// <summary>
 /// Parties: a host makes one and shares its key; anyone with Co-Driver and the key joins (as a guest if they have no
-/// account), and everyone in it sees everyone else's position, name, role and colour. A party rides on a Core lobby
+/// account), and everyone in it sees everyone else's position, name, role and color. A party rides on a Core lobby
 /// marked as a party. Party messages go on each racer's own topics (<see cref="Topics.PartyRequest"/> and friends) as
 /// plain JSON, so the Core decides exactly who sees whom (live events can hide party markers).
 /// </summary>
@@ -102,7 +102,7 @@ public sealed class PartyRequest
 
 	public string? RoleName { get; set; }
 
-	/// <summary>Colour: "#RRGGBB" (null = the default).</summary>
+	/// <summary>Color: "#RRGGBB" (null = the default).</summary>
 	public string? ColourHex { get; set; }
 
 	/// <summary>Course: the course (start, checkpoints, finish) made from the host's route.</summary>
@@ -145,7 +145,7 @@ public sealed class PartyMemberInfo
 	/// <summary>One of <see cref="PartyRoles.All"/>, set by the host (null = none yet).</summary>
 	public string? Role { get; set; }
 
-	/// <summary>The colour they picked for themselves ("#RRGGBB"), or null.</summary>
+	/// <summary>The color they picked for themselves ("#RRGGBB"), or null.</summary>
 	public string? Colour { get; set; }
 
 	public bool IsHost { get; set; }

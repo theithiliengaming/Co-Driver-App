@@ -26,8 +26,8 @@ public sealed class CsvPoint
 /// Routes as spreadsheets (v1.5.4): reads a CSV (or tab- or semicolon-separated) file of points - a Starmap.space location
 /// sheet, or one Uplink exported - and writes a route back out the same way, so it can be edited in Excel or Google Sheets.
 /// <para>Columns are found by their header, in any order. Name: Name, PoiName, Location, Title. Position: X/Y/Z or
-/// XCoord/YCoord/ZCoord, in km (a header saying "(m)" means metres). Moon or planet: Planet, Body, Container, Moon,
-/// ObjectContainer. Optional: Icon, Color/Colour, Note/Comment/Description, Type (kept in the note), Shown.</para>
+/// XCoord/YCoord/ZCoord, in km (a header saying "(m)" means meters). Moon or planet: Planet, Body, Container, Moon,
+/// ObjectContainer. Optional: Icon, Color/Color, Note/Comment/Description, Type (kept in the note), Shown.</para>
 /// </summary>
 public static class RouteCsv
 {
@@ -145,7 +145,7 @@ public static class RouteCsv
 				: "no X, Y and Z columns found (X / Y / Z or XCoord / YCoord / ZCoord, in km)";
 			return null;
 		}
-		// km unless the header says metres ("X (m)", "x_m", "XCoord (m)").
+		// km unless the header says meters ("X (m)", "x_m", "XCoord (m)").
 		string xh = Norm(heads[x]);
 		double scale = xh.EndsWith("(m)", StringComparison.Ordinal) || xh is "xm" or "xcoordm" ? 0.001 : 1.0;
 		string Cell(List<string> r, int i) => i >= 0 && i < r.Count ? r[i].Trim() : "";

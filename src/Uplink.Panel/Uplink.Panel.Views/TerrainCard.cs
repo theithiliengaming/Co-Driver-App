@@ -576,7 +576,7 @@ public sealed partial class TerrainCard : Border
 			Children =
 			{
 				new TextBlock { Text = "For Rhino, CAD and Your Own Pipelines", FontSize = 11, Foreground = Muted },
-				Note("Files on this PC in metres - X east, Y north, Z up - from a fixed point on this moon or planet, so everything you export lines up, whenever you export it. Each file's header says where that point is."),
+				Note("Files on this PC in meters - X east, Y north, Z up - from a fixed point on this moon or planet, so everything you export lines up, whenever you export it. Each file's header says where that point is."),
 				new WrapPanel { Children = { Gap(lib) } },
 				new WrapPanel { Children = { Gap(obj), Gap(xyz), Gap(dxf) } },
 				drivenOnly,

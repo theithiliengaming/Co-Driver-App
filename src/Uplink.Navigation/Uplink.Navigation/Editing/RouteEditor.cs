@@ -462,7 +462,7 @@ public sealed class RouteEditor
 	// ================================================================ placing points
 
 	/// <summary>
-	/// Point from Distance and Bearing: the spot <paramref name="metres"/> away from <paramref name="from"/>, on a bearing
+	/// Point from Distance and Bearing: the spot <paramref name="meters"/> away from <paramref name="from"/>, on a bearing
 	/// measured from north, from your heading (<paramref name="headingDeg"/>), or from the route's direction at the point
 	/// (<paramref name="routeHeadingDeg"/>). Height: the start point's.
 	/// </summary>
@@ -540,7 +540,7 @@ public sealed class RouteEditor
 /// <summary>Shapes for the Line, Arc, Circle, Square and Rectangle tools, as outlines over the ground (body-local km).</summary>
 public static class MapShapes
 {
-	/// <summary>Points from a to b every <paramref name="everyM"/> metres, both ends included; heights blend straight.</summary>
+	/// <summary>Points from a to b every <paramref name="everyM"/> meters, both ends included; heights blend straight.</summary>
 	public static List<Vec3> Line(Vec3 a, Vec3 b, double everyM, double radiusKm)
 	{
 		double km = MapTools.PathKm([a, b], radiusKm);

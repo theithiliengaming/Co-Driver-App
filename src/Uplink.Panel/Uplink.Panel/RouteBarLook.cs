@@ -13,15 +13,15 @@ namespace Uplink.Panel;
 
 /// <summary>
 /// The app's windows in the same look as the in-game route bar: 6 px rounded corners, panels with a 3 px
-/// coloured edge along the top instead of a box outline, pale-blue labels, and the accent colour for small
+/// colored edge along the top instead of a box outline, pale-blue labels, and the accent color for small
 /// section titles (like the bar's "NEXT"). Added after the app's own styles, so these win.
-/// Colours are the dark-theme values; <see cref="UiTheme"/> turns them into the light look when chosen.
+/// Colors are the dark-theme values; <see cref="UiTheme"/> turns them into the light look when chosen.
 /// </summary>
 public static class RouteBarLook
 {
 	public const double Radius = 6.0;
 
-	/// <summary>The route bar's coloured top edge.</summary>
+	/// <summary>The route bar's colored top edge.</summary>
 	public const double Edge = 3.0;
 
 	/// <summary>Panels: a little lighter than the page, so they stand apart without an outline.</summary>
@@ -29,7 +29,7 @@ public static class RouteBarLook
 
 	public const uint AccentArgb = 0xFF03B4C9;
 
-	/// <summary>The route bar's label colour (#CFE9F5) at three quarters.</summary>
+	/// <summary>The route bar's label color (#CFE9F5) at three quarters.</summary>
 	public const uint LabelArgb = 0xBFCFE9F5;
 
 	/// <summary>
@@ -111,7 +111,7 @@ public static class RouteBarLook
 		Padding = new Thickness(padding)
 	};
 
-	// v2.0 switches: light teal with a white knob when on, warm grey with a pale knob when off.
+	// v2.0 switches: light teal with a white knob when on, warm gray with a pale knob when off.
 	public const uint SwitchOnArgb = 0xFF5CE1E6;
 	public const uint SwitchOffArgb = 0xFF666258;
 

@@ -50,7 +50,7 @@ public static class CommunityStepKinds
 
 /// <summary>
 /// A zone on a moon or planet: a cylinder standing on the ground (a hab, shelter or airlock), <see cref="RadiusM"/> across
-/// and <see cref="HalfHeightM"/> up and down from its centre along the local up. With no height it's a sphere. Coordinates
+/// and <see cref="HalfHeightM"/> up and down from its center along the local up. With no height it's a sphere. Coordinates
 /// are body-local km, as tracks and r_DisplayInfo use.
 /// </summary>
 public sealed class CommunityZone
@@ -60,7 +60,7 @@ public sealed class CommunityZone
 	public double Y { get; set; }
 	public double Z { get; set; }
 	public double RadiusM { get; set; } = 10;
-	/// <summary>Half the cylinder's height, in metres; 0 makes the zone a sphere of <see cref="RadiusM"/>.</summary>
+	/// <summary>Half the cylinder's height, in meters; 0 makes the zone a sphere of <see cref="RadiusM"/>.</summary>
 	public double HalfHeightM { get; set; } = 4;
 }
 
@@ -72,7 +72,7 @@ public sealed class CommunityStep
 	public double X { get; set; }
 	public double Y { get; set; }
 	public double Z { get; set; }
-	/// <summary>How close counts for a spot (metres), or the zone's radius.</summary>
+	/// <summary>How close counts for a spot (meters), or the zone's radius.</summary>
 	public double RadiusM { get; set; } = 25;
 	/// <summary>For a zone step: half the cylinder's height (0 = a sphere).</summary>
 	public double HalfHeightM { get; set; } = 4;
@@ -97,7 +97,7 @@ public sealed class CommunityTrackSettings
 	/// <summary>When set, the run finishes on entering this zone instead of at the track's finish gate (e.g. a shelter through its airlock).</summary>
 	public CommunityZone? FinishZone { get; set; }
 	public int CountdownSeconds { get; set; } = 30;
-	/// <summary>For a track made from a route (no gates): how close counts as reaching each point after the first (metres).</summary>
+	/// <summary>For a track made from a route (no gates): how close counts as reaching each point after the first (meters).</summary>
 	public double CheckpointRadiusM { get; set; } = 50;
 	/// <summary>Post a new track record to the community Discord channel.</summary>
 	public bool DiscordPosts { get; set; } = true;
@@ -191,7 +191,7 @@ public static class CommunityRules
 		double distance2 = dx * dx + dy * dy + dz * dz;
 		double centre = Math.Sqrt(cx * cx + cy * cy + cz * cz);
 		if (halfHeightM <= 0 || centre < 1e-6) return distance2 <= radiusM * radiusM;
-		// Along the local up (from the body's centre through the zone's centre), and across it.
+		// Along the local up (from the body's center through the zone's center), and across it.
 		double up = (dx * cx + dy * cy + dz * cz) / centre;
 		double across2 = Math.Max(0, distance2 - up * up);
 		return Math.Abs(up) <= halfHeightM && across2 <= radiusM * radiusM;

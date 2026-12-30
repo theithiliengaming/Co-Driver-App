@@ -12,7 +12,7 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// Flight Course's and 3D (Terrain)'s side of the shared map toolbar (v2.1): the shared commands these views have run their
-/// tools - gates, ceiling and floor, save and files, the view - and the rest are greyed out. Each view's own tools (capture,
+/// tools - gates, ceiling and floor, save and files, the view - and the rest are grayed out. Each view's own tools (capture,
 /// ground map, CAD exports, Test the Route...) follow as extra groups.
 /// </summary>
 public sealed partial class FlightCourseView : IMapCommandHost

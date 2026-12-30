@@ -92,7 +92,7 @@ public sealed class HomePage : UserControl
 			Children =
 			{
 				new TextBlock { Text = "Race", Classes = { "section" } },
-				new TextBlock { Text = "Start, practise, race your party or an event from the Race page: one tab per mode, each with its own start button.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 },
+				new TextBlock { Text = "Start, practice, race your party or an event from the Race page: one tab per mode, each with its own start button.", TextWrapping = TextWrapping.Wrap, Foreground = Muted, FontSize = 12.0 },
 				go
 			}
 		};

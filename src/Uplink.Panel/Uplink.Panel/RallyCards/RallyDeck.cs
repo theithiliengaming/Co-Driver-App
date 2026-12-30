@@ -68,7 +68,7 @@ public sealed class CardItem
 	public const string Dotted = "dotted";
 
 	/// <summary>
-	/// Evens out the wobble of a hand-drawn line: each point moves toward the average of its neighbours (the ends stay
+	/// Evens out the wobble of a hand-drawn line: each point moves toward the average of its neighbors (the ends stay
 	/// put). <paramref name="passes"/> = how smooth.
 	/// </summary>
 	public static List<double> Smooth(List<double> points, int passes = 2)

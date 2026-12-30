@@ -15,7 +15,7 @@ public sealed record SpeedometerSettings
 	/// <summary>Size against the base 220 × 220 px.</summary>
 	public double Scale { get; init; } = 1.0;
 	public double Opacity { get; init; } = 0.95;
-	/// <summary>kmh, mph or ms (metres a second).</summary>
+	/// <summary>kmh, mph or ms (meters a second).</summary>
 	public string Units { get; init; } = "kmh";
 	/// <summary>The dial's top speed in km/h; 0 = it grows with your speed.</summary>
 	public double TopKmh { get; init; }
@@ -62,7 +62,7 @@ public sealed class SpeedReading
 	private double _shownMs;
 	private double _peakKmh;
 
-	/// <summary>Metres a second, smoothed; null when there's no speed to show yet.</summary>
+	/// <summary>Meters a second, smoothed; null when there's no speed to show yet.</summary>
 	public double? SpeedMs { get; private set; }
 	/// <summary>Where the speed came from: "game" or "position".</summary>
 	public string Source { get; private set; } = "";

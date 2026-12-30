@@ -5,7 +5,7 @@ namespace Uplink.Panel.FeedCheck;
 /// <summary>
 /// Is r_DisplayInfo on screen in a driver's VDO.Ninja feed? It looks for the text block's sharp light-on-dark edges in the
 /// corner where it draws, without reading it. Calibrated per driver at the ready check: a sample with r_DisplayInfo off,
-/// one with it on; the line sits between them. A feed where "on" isn't clearly sharper than "off" is too poor to check (grey).
+/// one with it on; the line sits between them. A feed where "on" isn't clearly sharper than "off" is too poor to check (gray).
 /// </summary>
 public static class FeedDetector
 {

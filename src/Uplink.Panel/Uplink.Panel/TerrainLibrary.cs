@@ -22,7 +22,7 @@ public sealed record TerrainLibraryItem
 	public double OriginX { get; init; }
 	public double OriginY { get; init; }
 	public double OriginZ { get; init; }
-	/// <summary>Metres per unit of the file.</summary>
+	/// <summary>Meters per unit of the file.</summary>
 	public double UnitM { get; init; } = 1;
 	/// <summary>The file has Y up and not Z (Rhino's usual .obj export turns it that way).</summary>
 	public bool YUp { get; init; }
@@ -204,7 +204,7 @@ public static class TerrainLibrary
 		return Models[item.Id] = m;
 	}
 
-	/// <summary>All of an item (not thinned), in metres from its place, ready to save as another kind of file.</summary>
+	/// <summary>All of an item (not thinned), in meters from its place, ready to save as another kind of file.</summary>
 	public static ShapeModel? Whole(TerrainLibraryItem item, out string? problem)
 	{
 		try

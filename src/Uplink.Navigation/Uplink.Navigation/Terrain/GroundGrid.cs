@@ -7,7 +7,7 @@ namespace Uplink.Navigation.Terrain;
 
 /// <summary>
 /// The ground map of one moon or planet: every ground point you've driven (or captured) adds to a grid of cells about
-/// <see cref="CellM"/> metres across, so the more you drive an area the fuller its ground gets. Each cell keeps the
+/// <see cref="CellM"/> meters across, so the more you drive an area the fuller its ground gets. Each cell keeps the
 /// sum of its points (for the mean position and height), how many there were, and where they came from.
 /// Cells are on a cube wrapped round the body (6 faces), so they stay about the same size everywhere and the poles
 /// are fine. This is the plain storage Surveyor will fill later too.
@@ -26,9 +26,9 @@ public sealed class GroundGrid
 
 	/// <summary>A cell is settled once it has this many points…</summary>
 	public int SettleCount { get; init; } = 20;
-	/// <summary>…that agree to within this (metres, spread). Settled cells ignore readings that match them.</summary>
+	/// <summary>…that agree to within this (meters, spread). Settled cells ignore readings that match them.</summary>
 	public double SettleSpreadM { get; init; } = 1.5;
-	/// <summary>A reading this far (metres) from a settled cell's height disagrees with it…</summary>
+	/// <summary>A reading this far (meters) from a settled cell's height disagrees with it…</summary>
 	public double ChangeM { get; init; } = 3;
 	/// <summary>…and this many disagreeing readings in a row (that agree with each other) replace the cell: the ground changed.</summary>
 	public int ChangeCount { get; init; } = 5;
@@ -99,7 +99,7 @@ public sealed class GroundGrid
 	/// <summary>
 	/// Mark My Location: you're standing on the ground here, so the cell is set to exactly this point and settled -
 	/// whatever it held before. Readings that match it are then ignored; a run that disagrees can still replace it.
-	/// Returns the cell's key and how far (metres, up or down) the cell's height moved (null for a new cell).
+	/// Returns the cell's key and how far (meters, up or down) the cell's height moved (null for a new cell).
 	/// </summary>
 	public (string Key, double? MovedM) Pin(Vec3 groundKm, int source = Driven)
 	{
@@ -185,7 +185,7 @@ public sealed class GroundGrid
 		Changed = true;
 	}
 
-	/// <summary>Area covered, square kilometres.</summary>
+	/// <summary>Area covered, square kilometers.</summary>
 	public double AreaKm2 => Count * CellM * CellM / 1e6;
 
 	// ── storage: a plain record of arrays, so the file stays small
@@ -215,7 +215,7 @@ public sealed class GroundGrid
 	}
 }
 
-/// <summary>A body's export frame: an origin on the ground and east, north and up there. Metres.</summary>
+/// <summary>A body's export frame: an origin on the ground and east, north and up there. Meters.</summary>
 public readonly record struct GroundFrame(Vec3 OriginKm, Vec3 East, Vec3 North, Vec3 Up)
 {
 	public static GroundFrame At(Vec3 originKm)
@@ -227,7 +227,7 @@ public readonly record struct GroundFrame(Vec3 OriginKm, Vec3 East, Vec3 North, 
 		return new GroundFrame(originKm, east, north, up);
 	}
 
-	/// <summary>Body-local km → (east, north, up) metres from the origin.</summary>
+	/// <summary>Body-local km → (east, north, up) meters from the origin.</summary>
 	public (double E, double N, double U) Local(Vec3 km)
 	{
 		Vec3 d = Vec.Scale(Vec.Sub(km, OriginKm), 1000);
@@ -245,9 +245,9 @@ public sealed class GroundCell
 
 	/// <summary>The cell's mean ground point (body-local km).</summary>
 	public Vec3 Mean => N == 0 ? new Vec3(0, 0, 0) : new Vec3(Sx / N, Sy / N, Sz / N);
-	/// <summary>Mean distance from the body's middle (metres).</summary>
+	/// <summary>Mean distance from the body's middle (meters).</summary>
 	public double RadiusM => N == 0 ? 0 : Sr / N;
-	/// <summary>How much the points in the cell disagree (metres): low is trustworthy.</summary>
+	/// <summary>How much the points in the cell disagree (meters): low is trustworthy.</summary>
 	public double SpreadM => N < 2 ? 0 : Math.Sqrt(Math.Max(0, Srr / N - RadiusM * RadiusM));
 
 	public GroundCell Copy() => new() { Sx = Sx, Sy = Sy, Sz = Sz, Sr = Sr, Srr = Srr, N = N, From = From };
@@ -280,6 +280,6 @@ public static class GroundMapping
 		return onFoot && onFootToo;
 	}
 
-	/// <summary>How far above the ground your position is (metres): a vehicle's seat, or a person's.</summary>
+	/// <summary>How far above the ground your position is (meters): a vehicle's seat, or a person's.</summary>
 	public static double HeightAboveGround(bool onFoot) => onFoot ? 0.0 : 1.0;
 }

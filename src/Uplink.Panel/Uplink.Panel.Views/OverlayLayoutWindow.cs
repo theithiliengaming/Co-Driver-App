@@ -451,7 +451,7 @@ public sealed class OverlayLayoutWindow : Window
 		return m;
 	}
 
-	/// <summary>Right-click a panel in the preview: select it, group or take it out of its group, its own width, size, centre, remake, Del.</summary>
+	/// <summary>Right-click a panel in the preview: select it, group or take it out of its group, its own width, size, center, remake, Del.</summary>
 	private ContextMenu PanelMenu(Item it)
 	{
 		string id = it.Panel.Id;
@@ -479,14 +479,14 @@ public sealed class OverlayLayoutWindow : Window
 				Draw();
 				Say($"{it.Panel.Name} back to 100 % - Update Screen to make it so on the game.");
 			}));
-			items.Add(MenuOf("Centre on Screen", true, () =>
+			items.Add(MenuOf("Center on Screen", true, () =>
 			{
 				it.X = _area.X + (_area.W - it.W) / 2;
 				it.Y = _area.Y + (_area.H - it.H) / 2;
 				Clamp(it);
 				_pick = id;
 				Draw();
-				Say($"{it.Panel.Name} centred - Update Screen to make it so on the game.");
+				Say($"{it.Panel.Name} centered - Update Screen to make it so on the game.");
 			}));
 			if (_docks.Count > 0)
 			{
@@ -820,7 +820,7 @@ public sealed class OverlayLayoutWindow : Window
 		Clamp(m);
 	}
 
-	// ───────────────────────── v2.1: hints while dragging (after IRIS by Niteb1rd): where a panel will join, or the lines it will snap to
+	// ───────────────────────── v2.1: hints while dragging: where a panel will join, or the lines it will snap to
 
 	private readonly List<Control> _hints = new();
 	private static readonly IBrush HintJoin = Fixed(0xFFFD904Cu);

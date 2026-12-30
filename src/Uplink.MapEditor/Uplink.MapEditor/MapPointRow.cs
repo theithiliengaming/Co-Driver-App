@@ -411,7 +411,7 @@ public sealed class MapPointRow : ObservableObject
 		{
 			if (!MapEditorViewModel.TryNumber(GateWidthM, out var value) || !MapEditorViewModel.TryNumber(GateHeightM, out var value2) || !MapEditorViewModel.TryNumber(GateHeadingDeg, out var value3))
 			{
-				return Fail("the gate '" + text + "' is a width and a height in metres and a heading in degrees", out problem);
+				return Fail("the gate '" + text + "' is a width and a height in meters and a heading in degrees", out problem);
 			}
 			gate = new MapGate(value, value2, value3);
 		}
@@ -420,7 +420,7 @@ public sealed class MapPointRow : ObservableObject
 		{
 			if (!MapEditorViewModel.TryNumber(AreaRadiusKm, out var value4) || !MapEditorViewModel.TryTriple(AreaX, AreaY, AreaZ, out double[] triple2))
 			{
-				return Fail("the area of '" + text + "' is a centre and a radius, in km", out problem);
+				return Fail("the area of '" + text + "' is a center and a radius, in km", out problem);
 			}
 			area = new MapArea(triple2, value4);
 		}

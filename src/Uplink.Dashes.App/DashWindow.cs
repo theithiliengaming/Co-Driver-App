@@ -38,7 +38,7 @@ public sealed class DashWindow : Window
 		Button B(string text, string tip, Action act) { var b = new Button { Content = text, FontSize = 12, Padding = new Thickness(10, 6), MinHeight = 32 }; ToolTip.SetTip(b, tip); b.Click += (_, _) => act(); return b; }
 		_sound = B("Sound", "Engine sound on or off", session.ToggleSound);
 		_top = B("On Top", "Keep the dash over the game (run the game borderless)", () => { _s.Settings.OnTop = !_s.Settings.OnTop; _s.Apply(); });
-		_clear = B("Clear", "See through round the edges", () => { _s.Settings.ClusterOnly = !_s.Settings.ClusterOnly; _s.Apply(); });
+		_clear = B("Clear", "See through around the edges", () => { _s.Settings.ClusterOnly = !_s.Settings.ClusterOnly; _s.Apply(); });
 		_bar = new StackPanel
 		{
 			Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6), IsVisible = false,

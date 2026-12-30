@@ -22,15 +22,15 @@ public sealed record GroundMapSettings
 	public bool LiveFile { get; init; }
 
 	// Maps ▸ 3D (Terrain) ▸ 3D mesh (v1.4.1): how the recorded points become the mesh and topo lines.
-	/// <summary>Mesh node spacing in metres; 0 = automatic (follows the data).</summary>
+	/// <summary>Mesh node spacing in meters; 0 = automatic (follows the data).</summary>
 	public double MeshStepM { get; init; }
-	/// <summary>Fill the mesh between recorded points up to this far (metres); 0 = only where there are points.</summary>
+	/// <summary>Fill the mesh between recorded points up to this far (meters); 0 = only where there are points.</summary>
 	public double FillM { get; init; } = 150;
-	/// <summary>Topo line spacing in metres (1 m: a major line every 10 m); 0 = automatic.</summary>
+	/// <summary>Topo line spacing in meters (1 m: a major line every 10 m); 0 = automatic.</summary>
 	public double ContourM { get; init; } = 1;
 	/// <summary>How the mesh is drawn: shaded, hidden (hidden line: the mesh as lines, the ground behind hidden) or lines (topo lines only).</summary>
 	public string ViewStyle { get; init; } = "shaded";
-	/// <summary>The mesh's colour: white, grey, green, tan or brown (shaded by the light, not by height).</summary>
+	/// <summary>The mesh's color: white, gray, green, tan or brown (shaded by the light, not by height).</summary>
 	public string MeshColour { get; init; } = "green";
 	/// <summary>The background grid under the ground.</summary>
 	public bool ShowGrid { get; init; } = true;
@@ -52,7 +52,7 @@ public sealed record GroundMapSettings
 	public int MeshSmooth { get; init; }
 
 	public Uplink.Navigation.Terrain.MeshShaping Shaping => new() { Follow = MeshFollow, Power = MeshPower, SidesNeeded = MeshSides, SmoothPasses = MeshSmooth };
-	/// <summary>Colours of the marks' icons (#RRGGBB).</summary>
+	/// <summary>Colors of the marks' icons (#RRGGBB).</summary>
 	public string PointColour { get; init; } = "#7FE3FF";
 	public string PeakColour { get; init; } = "#FFD666";
 	public string ValleyColour { get; init; } = "#5AA0FF";

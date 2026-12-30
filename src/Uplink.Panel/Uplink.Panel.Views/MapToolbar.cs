@@ -15,7 +15,7 @@ namespace Uplink.Panel.Views;
 /// <summary>What a view does with the shared toolbar's commands.</summary>
 public interface IMapCommandHost
 {
-	/// <summary>Whether the command can run now (otherwise it's greyed out).</summary>
+	/// <summary>Whether the command can run now (otherwise it's grayed out).</summary>
 	bool Can(string id);
 
 	/// <summary>Whether the command's tool or switch is on now (it's lit).</summary>
@@ -33,7 +33,7 @@ public interface IMapCommandHost
 /// <summary>
 /// v2.1 (owner, 27 Dec 2026): the one map toolbar shared by the Route Map, 3D (Terrain), Flight Course and My Routes, built
 /// from <see cref="MapCommands"/>: the view's commands in the same groups and order with the same small icons; hovering
-/// shows the name, description and shortcut. Commands that can't run now are greyed out; a tool or switch that's on is lit.
+/// shows the name, description and shortcut. Commands that can't run now are grayed out; a tool or switch that's on is lit.
 /// Shortcuts work while the view has the keyboard (never while typing in a box, and never in the game).
 /// </summary>
 public sealed class MapToolbar : CommandRibbon
@@ -109,7 +109,7 @@ public sealed class MapToolbar : CommandRibbon
 		foreach (var (_, b) in _quick) b.IsVisible = !open;
 	}
 
-	/// <summary>Greys out what can't run and lights what's on.</summary>
+	/// <summary>Grays out what can't run and lights what's on.</summary>
 	public void Refresh()
 	{
 		foreach (var (id, b) in _quick)

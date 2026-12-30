@@ -19,7 +19,7 @@ public static class TerrainXref
 {
 	private static readonly (string Name, string Hex)[] Swatches =
 	{
-		("Usual", ""), ("Green", "#68965c"), ("Tan", "#ceb688"), ("Brown", "#886446"), ("Grey", "#969ca2"), ("White", "#ececE6"),
+		("Usual", ""), ("Green", "#68965c"), ("Tan", "#ceb688"), ("Brown", "#886446"), ("Gray", "#969ca2"), ("White", "#ececE6"),
 		("Cyan", "#7fe3ff"), ("Red", "#ff4d4d"), ("Blue", "#4d8bff"), ("Amber", "#ffc43d"), ("Magenta", "#e85ad6"), ("Black", "#1a1a1a")
 	};
 

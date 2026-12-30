@@ -58,7 +58,7 @@ public sealed class RaceHudWindow : Window
 		{
 			Width = BaseWidth,
 			Height = BaseHeight,
-			// The route bar's look: 80 % dark teal-black, 6 px corners, a 3 px coloured edge along the top.
+			// The route bar's look: 80 % dark teal-black, 6 px corners, a 3 px colored edge along the top.
 			CornerRadius = OverlayGlass.Corners(),
 			ClipToBounds = true,
 			Background = OverlayGlass.Back(),

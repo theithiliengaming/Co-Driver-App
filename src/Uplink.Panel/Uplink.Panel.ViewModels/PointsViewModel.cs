@@ -86,8 +86,8 @@ public sealed class PointsViewModel : ObservableObject
 
 	public string FrameDescription => Selected?.Frame switch
 	{
-		NavFrame.Global => "system coordinates, kilometres", 
-		NavFrame.Local => "relative to the container, kilometres - turns with it", 
+		NavFrame.Global => "system coordinates, kilometers", 
+		NavFrame.Local => "relative to the container, kilometers - turns with it", 
 		NavFrame.LatLon => "on the container's surface", 
 		_ => "", 
 	};

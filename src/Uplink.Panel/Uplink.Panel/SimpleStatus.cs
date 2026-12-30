@@ -93,21 +93,21 @@ public sealed class SimpleStatus(string Line, string Sub, string FixText, Status
 		}
 		if (notice != null && notice.Length > 0)
 		{
-			return new SimpleStatus("The organisers sent a message", notice, "OK, got it", StatusTone.Warn, StatusFix.Acknowledge);
+			return new SimpleStatus("The organizers sent a message", notice, "OK, got it", StatusTone.Warn, StatusFix.Acknowledge);
 		}
 		if (PanelModes.FollowsTheCore(mode))
 		{
 			if (coreRejected)
 			{
-				return new SimpleStatus("The code was refused", "Ask the organiser for a new code.", "", StatusTone.Bad, StatusFix.None);
+				return new SimpleStatus("The code was refused", "Ask the organizer for a new code.", "", StatusTone.Bad, StatusFix.None);
 			}
 			if (!coreConnected)
 			{
 				if (!hasKey)
 				{
-					return new SimpleStatus("Not connected to the organiser", "Paste the code they gave you on SETUP.", "Open SETUP", StatusTone.Warn, StatusFix.OpenSetup);
+					return new SimpleStatus("Not connected to the organizer", "Paste the code they gave you on SETUP.", "Open SETUP", StatusTone.Warn, StatusFix.OpenSetup);
 				}
-				return new SimpleStatus("Not connected to the organiser", "Press Connect to use the code you have.", "Connect", StatusTone.Warn, StatusFix.Connect);
+				return new SimpleStatus("Not connected to the organizer", "Press Connect to use the code you have.", "Connect", StatusTone.Warn, StatusFix.Connect);
 			}
 			if (!active)
 			{

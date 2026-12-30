@@ -7,8 +7,8 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// v2.1: the Co-Driver and Co-Pilot panels on the game in the Instruments look (owner, 30 Dec 2026): the same panels
-/// and ideas, on dark glass in the telemetry theme's tint, with the one coloured edge they always had - in the theme's
-/// colour unless the colour means something (the turn's side, a race state). Panels / HUD ▸ Look switches it back to
+/// and ideas, on dark glass in the telemetry theme's tint, with the one colored edge they always had - in the theme's
+/// color unless the color means something (the turn's side, a race state). Panels / HUD ▸ Look switches it back to
 /// Classic.
 /// </summary>
 internal static class OverlayGlass
@@ -30,7 +30,7 @@ internal static class OverlayGlass
 		};
 	}
 
-	/// <summary>The one coloured edge: the theme's instrument colour, or the panel's own in Classic.</summary>
+	/// <summary>The one colored edge: the theme's instrument color, or the panel's own in Classic.</summary>
 	public static IBrush Edge(IBrush classic) => On ? new ImmutableSolidColorBrush(Color.FromUInt32(Theme.Instrument)) : classic;
 
 	public static IBrush Accent(IBrush classic) => On ? new ImmutableSolidColorBrush(Color.FromUInt32(Theme.Accent)) : classic;
@@ -45,7 +45,7 @@ internal static class OverlayGlass
 		? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent }
 		: new[] { WindowTransparencyLevel.Transparent };
 
-	/// <summary>A panel's frame in the current look, keeping its one coloured edge.</summary>
+	/// <summary>A panel's frame in the current look, keeping its one colored edge.</summary>
 	public static void Frame(Border b, IBrush classicEdge, double classicCorner = 6, byte classicAlpha = 204)
 	{
 		b.Background = Back(classicAlpha);

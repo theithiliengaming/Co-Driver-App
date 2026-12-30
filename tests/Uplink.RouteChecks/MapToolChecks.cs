@@ -108,7 +108,7 @@ internal static class MapToolChecks
 		string code = MapTools.ShareCode("Daymar", spot, R);
 		Check(code == "uplink:daymar/-12.34568/98.76543/812", "share code: body, latitude, longitude, height");
 		var read = MapTools.ParseShareCode(code, R);
-		Check(read is { Body: "daymar" } r1 && Vec.Distance(r1.At, spot) < 0.001, "share code: reads back to within a metre");
+		Check(read is { Body: "daymar" } r1 && Vec.Distance(r1.At, spot) < 0.001, "share code: reads back to within a meter");
 		Check(MapTools.ParseShareCode("uplink:daymar/95/0/0", R) == null && MapTools.ParseShareCode("hello", R) == null && MapTools.ParseShareCode("uplink:x/1/2", R) == null, "share code: nonsense is refused");
 		Check(MapTools.LatLonWords(spot, R) == "12.34568° S, 98.76543° E, 812 m" && MapTools.LocalWords(new Vec3(1, -2.5, 3.25)) == "1.000, -2.500, 3.250 km", "coordinates: as words");
 

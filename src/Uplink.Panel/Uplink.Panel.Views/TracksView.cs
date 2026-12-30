@@ -87,7 +87,7 @@ public sealed class TracksView : UserControl
 
 		// Track files Race Control handed out (imported), and the lobby picker for sharing them.
 		Button import = new Button { Content = "Import a track file (.pfmap)…" };
-		ToolTip.SetTip(import, "A track file from Race Control or an event's organisers");
+		ToolTip.SetTip(import, "A track file from Race Control or an event's organizers");
 		import.Click += async (object? _, RoutedEventArgs _) => await _vm.ImportCommand.ExecuteAsync(null);
 		_body.Children.Add(Section("Track Files You Imported", "Track files you were given. Share one into a lobby you're in, or delete it here.", _vm.Mine, "None.",
 			new WrapPanel { Children = { Spaced(import), Spaced(LobbyPicker()) } }));

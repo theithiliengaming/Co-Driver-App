@@ -106,7 +106,7 @@ public enum RouteBarAnchor
 public static class RouteBarPlacement
 {
 	/// <summary>
-	/// The bar's left edge (pixels). Centre: <paramref name="offset"/> moves it right (negative: left).
+	/// The bar's left edge (pixels). Center: <paramref name="offset"/> moves it right (negative: left).
 	/// Left / Right: <paramref name="offset"/> is the gap from that edge of the game, inwards.
 	/// </summary>
 	public static double BarLeft(RouteBarAnchor anchor, int offset, double gameX, double gameWidth, double barWidth) => anchor switch

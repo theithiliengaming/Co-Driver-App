@@ -1541,7 +1541,7 @@ public class LobbyControlView : UserControl
 		children45.Add(textBlock50);
 		textBlock51.Classes.Add("label");
 		textBlock51.TextWrapping = TextWrapping.Wrap;
-		textBlock51.Text = "Everybody keeps their own recording on their own machine either way. Sent to the server, every racer's full recording of each race arrives when it ends, so watching it back is the whole flight rather than the live positions. Shown publicly means the organisers may put it in front of an audience - a stream, a replay, a results page - without anybody's name; your answer is stored against you with the time. Everybody in the lobby is told before they confirm ready, and it applies whatever their own settings say.";
+		textBlock51.Text = "Everybody keeps their own recording on their own machine either way. Sent to the server, every racer's full recording of each race arrives when it ends, so watching it back is the whole flight rather than the live positions. Shown publicly means the organizers may put it in front of an audience - a stream, a replay, a results page - without anybody's name; your answer is stored against you with the time. Everybody in the lobby is told before they confirm ready, and it applies whatever their own settings say.";
 		((ISupportInitialize)textBlock51).EndInit();
 		Controls children46 = stackPanel25.Children;
 		TextBlock textBlock53;

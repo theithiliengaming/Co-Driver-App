@@ -259,7 +259,7 @@ public class CoreSettingsView : UserControl
 		children12.Add(textBlock18);
 		textBlock19.Classes.Add("label");
 		textBlock19.TextWrapping = TextWrapping.Wrap;
-		textBlock19.Text = "From the website, or from the organiser of a private event. It can publish your positions and serve your public runs, and nothing else.";
+		textBlock19.Text = "From the website, or from the organizer of a private event. It can publish your positions and serve your public runs, and nothing else.";
 		((ISupportInitialize)textBlock19).EndInit();
 		context.PopParent();
 		((ISupportInitialize)stackPanel16).EndInit();
@@ -311,7 +311,7 @@ public class CoreSettingsView : UserControl
 		children16.Add(textBlock22);
 		textBlock23.Classes.Add("label");
 		textBlock23.TextWrapping = TextWrapping.Wrap;
-		textBlock23.Text = "Also from the organiser. It is what proves you reached their Core and not somebody answering in its place. A pairing string with three parts already contains it and will be split out for you.";
+		textBlock23.Text = "Also from the organizer. It is what proves you reached their Core and not somebody answering in its place. A pairing string with three parts already contains it and will be split out for you.";
 		((ISupportInitialize)textBlock23).EndInit();
 		Controls children17 = stackPanel21.Children;
 		Grid grid2;
@@ -548,7 +548,7 @@ public class CoreSettingsView : UserControl
 		CompiledBindingExtension binding16 = compiledBindingExtension20.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock33, isVisibleProperty6, binding16);
-		textBlock33.Text = "The Core is reachable but will not accept this pairing string. Ask the organiser to issue a new one - retrying will not help.";
+		textBlock33.Text = "The Core is reachable but will not accept this pairing string. Ask the organizer to issue a new one - retrying will not help.";
 		context.PopParent();
 		((ISupportInitialize)textBlock32).EndInit();
 		Controls children31 = panel5.Children;
@@ -570,7 +570,7 @@ public class CoreSettingsView : UserControl
 		CompiledBindingExtension binding17 = compiledBindingExtension21.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock37, isVisibleProperty7, binding17);
-		textBlock37.Text = "Encrypted, but nothing proves this is the organiser's Core. Their pairing string should have a third part - ask for the full one.";
+		textBlock37.Text = "Encrypted, but nothing proves this is the organizer's Core. Their pairing string should have a third part - ask for the full one.";
 		context.PopParent();
 		((ISupportInitialize)textBlock36).EndInit();
 		context.PopParent();
@@ -778,7 +778,7 @@ public class CoreSettingsView : UserControl
 		CompiledBindingExtension binding23 = compiledBindingExtension33.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBlock61, isVisibleProperty9, binding23);
-		textBlock61.Text = "Not synchronised yet.";
+		textBlock61.Text = "Not synchronized yet.";
 		context.PopParent();
 		((ISupportInitialize)textBlock60).EndInit();
 		context.PopParent();

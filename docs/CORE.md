@@ -44,6 +44,6 @@ the track's container (local coordinates), so a track on Daymar only times racer
 
 ## Not in this version yet
 
-The app also speaks these; the Core logs and ignores them for now (see ROADMAP): organised-event
+The app also speaks these; the Core logs and ignores them for now (see ROADMAP): organized-event
 operator console and rosters, rally (crew, arrivals, radar pings, team requests), notices to racers,
 collecting racers' recordings after a race, replay library, Core handoff/failover.

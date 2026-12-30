@@ -65,10 +65,10 @@ public static class FlightChecks
 		return warnings;
 	}
 
-	/// <summary>How far a gate reaches from its centre (a sphere's radius, or half a plane's width).</summary>
+	/// <summary>How far a gate reaches from its center (a sphere's radius, or half a plane's width).</summary>
 	private static double Reach(FlightGate g) => g.Shape == GateShapes.Sphere ? g.RadiusM : g.WidthM / 2;
 
-	/// <summary>A height limit's height above the body's radius, in metres (its point's height plus its offset).</summary>
+	/// <summary>A height limit's height above the body's radius, in meters (its point's height plus its offset).</summary>
 	public static double LimitHeightM(HeightLimit l, double radiusKm) => (Vec.Length(new Vec3(l.X, l.Y, l.Z)) - radiusKm) * 1000 + l.OffsetM;
 
 	/// <summary>

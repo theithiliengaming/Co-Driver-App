@@ -19,11 +19,11 @@ using Uplink.Protocol;
 
 namespace Uplink.Panel.Views;
 
-/// <summary>The party: your name and colour, host or join, members, roles and the key. Lives on Teams & Party, and in the Party window.</summary>
+/// <summary>The party: your name and color, host or join, members, roles and the key. Lives on Teams & Party, and in the Party window.</summary>
 
 /// <summary>
 /// The Party window: host a party (size, key), join one with a key (no account needed), and - in a party - everyone's
-/// name, role (set by the host), colour (theirs, or yours for them on this screen), whether they are online, and how far.
+/// name, role (set by the host), color (theirs, or yours for them on this screen), whether they are online, and how far.
 /// </summary>
 public sealed class PartyPanel : UserControl
 {
@@ -107,7 +107,7 @@ public sealed class PartyPanel : UserControl
 	{
 		StackPanel box = Section("You");
 		PartyMemberInfo? me = party?.Members.FirstOrDefault((PartyMemberInfo m) => m.Uuid == _source.SelfUuid);
-		// What you've typed survives a redraw (picking a colour redraws the panel), until it is saved or you leave the page.
+		// What you've typed survives a redraw (picking a color redraws the panel), until it is saved or you leave the page.
 		TextBox name = new TextBox { Text = _typedName ?? me?.Name ?? _source.Local.MyName, Width = 220.0, Watermark = "your name (2-24 characters)" };
 		name.TextChanged += (object? _, TextChangedEventArgs _) => _typedName = name.Text;
 		Button saveName = new Button { Content = "Save name" };
@@ -145,7 +145,7 @@ public sealed class PartyPanel : UserControl
 		colour.SelectionChanged += async (object? _, SelectionChangedEventArgs _) =>
 		{
 			string? hex = ChosenColour(colour);
-			// Keep the name: a typed (valid) name is saved with the colour, so picking a colour never loses it.
+			// Keep the name: a typed (valid) name is saved with the color, so picking a color never loses it.
 			string? typed = PartyJson.Name(name.Text);
 			string keep = typed ?? me?.Name ?? _source.Local.MyName;
 			_source.Local.SetMe(keep, hex);

@@ -12,26 +12,25 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Instruments, a new look for telemetry panels** (Telemetry ▸ Dashboard ▸ Look). It's the new default. Six panels take the place of thirteen, drawn as rings, icons and lit tiles on dark glass:
   - **Flight:** speed (teal) and boost (orange) in one dial, with your altitude as a white arc over the top: 0 at the left, the top of the scale at the right, and a marker with the height that moves along it. Height above ground, climb and G beside it; heading tape; flight assists as tiles.
   - **Vector:** where your stick, throttle and keys are sending the ship: forward and back, strafe, up and down, pitch, yaw and roll. It sits inside Flight, or on its own: turn Vector on as a panel and Flight leaves it out.
-  - **Ship:** your ship with the shield faces round it and the hull as a ring, which systems have power, and the warning lights. The lights stay quiet green outlines while all is well and light up solid yellow or red when not.
+  - **Ship:** your ship with the shield faces around it and the hull as a ring, which systems have power, and the warning lights. The lights stay quiet green outlines while all is well and light up solid yellow or red when not.
   - **Fuel & Quantum:** hydrogen, quantum fuel and boost as rings inside each other; the quantum spool with calibration inside it; where you're going, how far, how long, and a bar to get there.
   - **Combat:** each weapon ready or not, the group, gimbals and stagger, decoys and noise.
   - **Pilot:** health, oxygen, hunger and thirst as rings inside each other; CrimeStat, where you are, credits, temperature, gravity and radiation.
   - **Mission:** the contract you track, as a ring of objectives with time left and what's next, plus your recent events.
-- **Three levels of detail** for each panel (Panels ▾ ▸ Detail): Labeled (icon, value and name), Icons (icon and value) or Graphic (shapes and colour, numbers only where they matter).
-- **Seven colour themes:** Interstellar (teal, blue and orange; the default), Skyline, Hazard, Xeno, Hauler, Gunmetal and Navy. Green, yellow and red mean the same in every theme.
+- **Three levels of detail** for each panel (Panels ▾ ▸ Detail): Labeled (icon, value and name), Icons (icon and value) or Graphic (shapes and color, numbers only where they matter).
+- **Seven color themes:** Interstellar (teal, blue and orange; the default), Skyline, Hazard, Xeno, Hauler, Gunmetal and Navy. Green, yellow and red mean the same in every theme.
 - **Missions you can tab between.** Mission remembers the contracts you tracked this session; tap the arrows to look back at one. The game sends only the contract you track now, so the others show as they were when you last tracked them.
 - **Nav to a mission's place.** When an objective names one of your saved points or route points, Mission shows it with a Nav To button: the Game Overlay and Nav Map then mark it. Only you see it.
-- **Panels that join up.** In Configure Screen Overlay, an orange bar shows where a dragged panel will join a group, and dashed lines show where it will snap; the screen's centre line is a snap line too. On the game, Instruments panels that touch share one glass frame.
+- **Panels that join up.** In Configure Screen Overlay, an orange bar shows where a dragged panel will join a group, and dashed lines show where it will snap; the screen's center line is a snap line too. On the game, Instruments panels that touch share one glass frame.
 - Glass and Classic are still there, with the thirteen panels of v2.0.
-- **Co-Driver and Co-Pilot panels in the new look** (Panels / HUD ▸ Look and Theme): the route bar, race panel, Nav Map, trip meter, heading tape, flight HUD, Game HUD, party and team status, rally cards and the markers over the game sit on dark glass in your theme. They keep their one coloured edge, now in the theme's colour unless the colour means something (the turn's side, a race state). The speedometer becomes a ring like Flight's. The turn plates don't change. Classic is one click away.
+- **Co-Driver and Co-Pilot panels in the new look** (Panels / HUD ▸ Look and Theme): the route bar, race panel, Nav Map, trip meter, heading tape, flight HUD, Game HUD, party and team status, rally cards and the markers over the game sit on dark glass in your theme. They keep their one colored edge, now in the theme's color unless the color means something (the turn's side, a race state). The speedometer becomes a ring like Flight's. The turn plates don't change. Classic is one click away.
 - **Touch Deck** (Panels / HUD ▸ Touch Deck): big buttons for a touch screen beside the game, like a Corsair Xeneon Edge, a touch monitor or a tablet.
   - **App tabs** open Home, Race, Routes, Maps, Tracks, Telemetry, Panels, Party or Settings in Uplink on its own screen.
   - **Builder tools** show by themselves for what's open: the Route Builder, the Map, 3D Terrain or the Course Builder. Select, pan, zoom, mark, move, erase, undo, save and the rest, lit when on.
-  - **Quick commands:** Mark Here, previous and next point, route on or off, Ready, start or stop, rally card back and on, and the Game HUD. Pick which ones show.
+  - **Quick commands:** Mark Here, previous and next point, route on or off, Ready, start or stop, previous and next rally card, and the Game HUD. Pick which ones show.
   - **Telemetry panels** in the deck if you like: the commands in one row with the panels above or below, made for a tablet or the Edge.
   - **Shapes:** the whole screen, one bar along the top or bottom, or one column on the left or right; a size slider; names under the icons, or icons only.
   - It never takes focus: the game keeps the keyboard and your hands stay on the stick and throttle. Its buttons act in Uplink only and send nothing to the game.
-- The grouping follows IRIS by Niteb1rd, and the glass look Spooner Systems by CitizenSpooner, both with their permission; Uplink's versions are its own code.
 
 ## v2.0.8
 
@@ -47,7 +46,6 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - which systems have power, as a 3×3 grid of ON/OFF tiles;
   - the shield faces round the ship;
   - boost as a segmented bar, and health.
-- The input boxes, the Glass look and the power panel follow CitizenSpooner's Spooner Systems, with his permission; Uplink's versions are its own code.
 - **Fixed:** the telemetry dashboard's status text no longer runs into the buttons in narrow windows.
 
 ## v2.0.7
@@ -97,7 +95,7 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - Layers are read from Rhino (.3dm, with layer colors), DXF and OBJ groups, and DXF export keeps them.
 - **Save to Library** in 3D (Terrain) keeps the ground you've made on this PC, in place: the mesh, topo lines and points, each on its own layer. You don't need to export it first.
 - **Flight Course ▸ Backgrounds** shows library files on the course's moon or planet under the course, before, during or after you build it. Import 3D files from there too.
-- **Fixed: 3D files on their side.** A file that holds the moon or planet's own X/Y/Z stood on its side (the pole as "up") and landed far from the course. It's now recognised and placed correctly.
+- **Fixed: 3D files on their side.** A file that holds the moon or planet's own X/Y/Z stood on its side (the pole as "up") and landed far from the course. It's now recognized and placed correctly.
   - A file already in your library can be fixed with its new **Body X/Y/Z** switch.
   - Ground that comes in with Y up (Rhino's usual .obj export) gets Y Up turned on automatically.
 - **Bloom and other planets by their own names.** The Moon or Planet lists show everyday names, for example Bloom instead of pyro3.
@@ -281,12 +279,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 ### Routes as spreadsheets
 - **Import a spreadsheet:** Routes ▸ My Routes ▸ **Import** now also takes CSV files (comma, tab or semicolon), such as a **Starmap.space** location sheet. Each moon or planet in the file becomes a new route, named after the file; press Save to keep it.
 - **Add from CSV** (beside Add Places in the route editor) adds a spreadsheet's points for that route's moon or planet to its end.
-- **Columns** are found by their heading, in any order: the name (Name or PoiName), the position (X / Y / Z or XCoord / YCoord / ZCoord, in km - a "(m)" heading means metres), the moon or planet (Planet, Body or Container - "Daymar", "Stanton2b" or "OOC_Stanton_2b_Daymar"), and optionally Icon or Kind (an icon name, or the short codes st / cp / fi for Start, Checkpoint and Finish), Color, Note or Comment, Type (kept in the note) and Shown. Rows without a position are skipped and counted. Latitude and longitude alone aren't enough - keep Starmap's XCoord, YCoord and ZCoord columns.
+- **Columns** are found by their heading, in any order: the name (Name or PoiName), the position (X / Y / Z or XCoord / YCoord / ZCoord, in km - a "(m)" heading means meters), the moon or planet (Planet, Body or Container - "Daymar", "Stanton2b" or "OOC_Stanton_2b_Daymar"), and optionally Icon or Kind (an icon name, or the short codes st / cp / fi for Start, Checkpoint and Finish), Color, Note or Comment, Type (kept in the note) and Shown. Rows without a position are skipped and counted. Latitude and longitude alone aren't enough - keep Starmap's XCoord, YCoord and ZCoord columns.
 - **Export as:** **Export** and **Export Points** ask which kind of file: an Uplink route (.route.json) or a **spreadsheet (.csv)** - one row per point in route order, with Starmap-style headings, so it opens in Excel or Google Sheets and imports back the same.
 
 
 ### Layout on a full-screen window
-- **Race ▸ Navigate, Practice and Lobby** lay their panels out in **two left-aligned columns** on a wide window (one column, still left-aligned, when it's narrow) instead of one centred strip.
+- **Race ▸ Navigate, Practice and Lobby** lay their panels out in **two left-aligned columns** on a wide window (one column, still left-aligned, when it's narrow) instead of one centered strip.
 - **Teams & Party** has two columns too: **Party** (with the status panels under it) and **Team**, under your Racer ID.
 - **Activity ▸ Runs** (Recorded Runs) is as wide as the Tracks panels instead of the full window.
 - **Panels line up:** on Race ▸ Practice and Lobby the blue Race Time, Live Readout, This Session and Messages panels now share the column's edges with the cards above and below them (Flight Course Practice, Party Race), instead of sitting 16 px inside.
@@ -328,7 +326,7 @@ Fixes and polish after v1.5: Routes ▸ My Routes, one key box on Race, and a pa
 
 ### Look (the UI pass)
 - **Two button sizes:** every standard button, dropdown and text box is **24 px** tall with 12 px text, so a row of them lines up. Main actions (Mark Here, New Route, Race this mode, Download, Update Screen) are **52 px** - two small buttons stacked with a 4 px gap.
-- **Corners:** 6 px on everything you click or read in (buttons, dropdowns, boxes, cards, map frames, dialogs); 4 px on small parts inside a card (swatches, tags, chips). Only switches are round. The Config. Overlay pill, the round panel ⚙ and the round Rally Card colour swatches are now rounded squares.
+- **Corners:** 6 px on everything you click or read in (buttons, dropdowns, boxes, cards, map frames, dialogs); 4 px on small parts inside a card (swatches, tags, chips). Only switches are round. The Config. Overlay pill, the round panel ⚙ and the round Rally Card color swatches are now rounded squares.
 - **Spacing and text on one scale:** gaps and insets snap to 2 · 4 · 6 · 8 · 12 · 16 · 24 and text to 9.5 · 11 · 12 · 13 · 15.5 · 17 (and the display sizes), across the app's pages and windows. The panels on the game keep their own in-game look.
 
 ### Routes ▸ My Routes
@@ -359,7 +357,7 @@ Fixes and polish after v1.5: Routes ▸ My Routes, one key box on Race, and a pa
 - **Nav Map and Heading Tape** are listed under both **Co-Driver** and **Co-Pilot** in Panels / HUD - still one panel each, on while either plugin is. An event's rule for either plugin covers them (the stricter one wins).
 
 ### Command Ribbons
-- **Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map** each have a ribbon across the top, like Rhino or AutoCAD: every tool for that panel in one strip, in labelled groups, with an icon over each name. Switches light up while they're on. On a narrow window the ribbon scrolls sideways.
+- **Maps ▸ 3D (Terrain), Routes ▸ Flight Course and the Route Map** each have a ribbon across the top, like Rhino or AutoCAD: every tool for that panel in one strip, in labeled groups, with an icon over each name. Switches light up while they're on. On a narrow window the ribbon scrolls sideways.
 - **3D (Terrain):** Capture (Record / Stop and Save, Discard, Mark My Location), Ground Map (Map as I Drive, On Foot Too, Show in 3D), 3D View (Reset View, Grid, Build Mesh), Files (Import Capture, Import Ground, Export Ground) and Export for CAD (Mesh .obj, Points .xyz, Topo .dxf). The cards on the right keep the settings behind them, and both stay in step.
 - **Flight Course:** Course (open a course, New from a Route, New, Save, Save a Copy), Files (Import, Export), Build Here (Gate Here, Ceiling Here) and View (Reset View).
 - **Route Map:** View (Fit, Me, Names), Edit Route (Add Point, Mark My Location) and Layers (jump to the layers or the points).
@@ -406,14 +404,14 @@ Everything since v1.4.2: Industry events, overlay groups, the new Interstellar U
     "development build" note is in Settings ▸ About.
   - Top right: SERVER, GAME and TELEMETRY lights (hover for detail; click Server or Telemetry to open them), help,
     standard window buttons and a link to the GitHub repository.
-- **New menu icons** (grey, orange when the page is open, teal in the light look). The menu is: Home, Telemetry, Race,
+- **New menu icons** (gray, orange when the page is open, teal in the light look). The menu is: Home, Telemetry, Race,
   Teams & Party, Panels / HUD, Maps, Tracks, Routes, Activity, Race Control and **Plugins**, with Account and Settings
   at the bottom.
 - **Page headers:** a big orange title with a short description beside it.
 - **Colors:**
   - The new Interstellar palette: teal #3dc9d6 accents and buttons, orange #fd904c / #ff7700, status yellow #ffe55f
     and red #ff5f6d.
-  - Switches are teal with a white knob when on, grey when off.
+  - Switches are teal with a white knob when on, gray when off.
   - Cards have their colored edge on the left.
 - **Title Case** for headings, tabs and labels. Only the app and window titles are in capitals; status words like
   LIVE and GO, and everything drawn on the game, stay as they were.
@@ -550,10 +548,10 @@ about the ground, and ready-made examples.
   **Insert Deck Before / After** (copies another deck's cards in), **Move to Start / End** and **Delete Card**. A locked
   card (🔒) can't be drawn on, moved or deleted until it's unlocked. Cards still reorder by dragging them in the list.
 - **Route points:** right-click a point on the Route Map, or a point's row in Routes ▸ My Routes, for **Edit Point**,
-  **Centre the Map Here**, **Move Earlier / Later / to Start / to End**, **Duplicate**, **Show / Hide**, **Re-log in the
+  **Center the Map Here**, **Move Earlier / Later / to Start / to End**, **Duplicate**, **Show / Hide**, **Re-log in the
   Game**, **Copy Position** and **Delete Point**. On the Route Map, changes need the route's ✎ on - **Edit Route…** in
   the menu turns it on.
-- **Configure Screen Overlay:** right-click a panel in the preview for **Select**, **Size 100 %**, **Centre on Screen**,
+- **Configure Screen Overlay:** right-click a panel in the preview for **Select**, **Size 100 %**, **Center on Screen**,
   **Split from All**, **Refresh on the Game** and **Del**.
 
 ### Rally Cards ▸ Auto Generate
@@ -579,7 +577,7 @@ about the ground, and ready-made examples.
 - **3D VIEW** card, every box first at the left:
   - **View:** Shaded (the mesh, lit, with topo lines), Hidden line (the mesh as lines, the ground behind hidden) or
     Linework (topo lines only).
-  - **Mesh color:** White, Grey, Green, Tan or Brown - shaded by the light, no longer colored by height.
+  - **Mesh color:** White, Gray, Green, Tan or Brown - shaded by the light, no longer colored by height.
   - **Background grid** on or off, and **Height** (×1-×10).
   - **Mark colors** for points, peaks and valleys.
   - Mesh detail, Fill between points and Topo lines every, as before.
@@ -664,7 +662,7 @@ everything.
 ### Game telemetry (Star Citizen 5.0)
 - **Telemetry tab** in the left menu (under Home), like CIG's Telemetry Viewer:
   - **Dashboard:** telemetry panels - Flight, Vehicle, Flight assists, Warning lights, Shields & power, Fuel & boost,
-    Quantum drive, Weapons, Pilot, Vitals, Contract, Game & performance, and Events. A panel greys out with "no data
+    Quantum drive, Weapons, Pilot, Vitals, Contract, Game & performance, and Events. A panel grays out with "no data
     now" when its part doesn't apply (vehicle panels on foot, weapons without weapon controls).
   - **Panels ▾** chooses, for each panel, whether it shows **in the app** (put Co-Driver on a second screen) and/or
     **on the game** as a HUD panel. On the game they're HUD panels like the others: listed in Panels / HUD, moved and
@@ -722,7 +720,7 @@ Three tabs, side by side in the menu:
   - **Export driven ground** shares the driven cells only; **Import a ground map** adds someone else's into yours.
 - **For Rhino, CAD and your own pipelines:** export the ground as a **mesh (.obj)**, **points (.xyz)** or **topo lines
   (.dxf)**, or switch on a **live points file** that grows as you drive (point Grasshopper's Read File at it). All in
-  metres - X east, Y north, Z up - from a fixed point on each moon or planet, so exports from different days line up.
+  meters - X east, Y north, Z up - from a fixed point on each moon or planet, so exports from different days line up.
   **Leave out flown ground** before sharing. How to use them: `docs/terrain-files.md`.
 - **Nothing is written until you ask:** recording, Map the ground as I drive and the live points file are all off
   until you switch them on. **Settings ▸ My files ▸ Terrain** chooses where terrain files go (beside the app unless you
@@ -829,18 +827,18 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
     box (white). Configure Screen Overlay keeps panels inside the green area, off the debug text, and draws the same
     zones. Before the debug text has been found, its usual top-right corner is kept clear.
 - **Heading tape follows the camera:** it now turns the moment you do, like the overlay markers (it used to wait for
-  you to travel a few metres in the new direction), and glides between readings instead of jumping. Turn **Follow the
+  you to travel a few meters in the new direction), and glides between readings instead of jumping. Turn **Follow the
   camera** off to go back to the direction of travel.
 - **The Nav Map's ⚙ has the Route overlay settings,** so you can change what it shows right from the game.
 - **Nav to any route:** Nav to lists the points of your other routes on the same moon or planet too, under each
   route's name.
-- **The Nav to bar keeps a set width** (centred over the Nav Map), and is narrower only when the Nav Map is.
+- **The Nav to bar keeps a set width** (centered over the Nav Map), and is narrower only when the Nav Map is.
 - **Panels off your screen?** **Bring all panels inside** (Panels / HUD, and in Configure Screen Overlay) moves any
   panel that's off the edge or in the edge buffer back in, keeping its size.
 
 ### Route Map (new: Maps ▸ Route Map)
 
-- Each point's name shows beside its icon (the **Names** button turns them off). Other layers' names show in grey
+- Each point's name shows beside its icon (the **Names** button turns them off). Other layers' names show in gray
   once you zoom in.
 
 ### Co-Driver and Co-Pilot
@@ -885,7 +883,7 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
   come in front of always-on-top windows when it gets focus. While the game is in front, Co-Driver now puts its
   panels back on top straight away, then about once a second.
 - **Trip meter counted while standing still** on a moon: when the debug text's local line was missed for a reading,
-  Co-Driver worked the position out from the global one, which can sit some metres away and drift slowly as the moon
+  Co-Driver worked the position out from the global one, which can sit some meters away and drift slowly as the moon
   turns, and each switch between the two added distance. Switching no longer counts, and slow drift on worked-out
   positions is ignored.
 - **Party markers missing for some members:** a member whose PC clock ran a few seconds slow was treated as "no recent
@@ -1001,7 +999,7 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
 
 ### Route Map (new: Maps ▸ Route Map)
 - A big top-down map of your routes, drawn like the Nav Map. Drag to pan, wheel to zoom, **Fit** and **Me** to jump.
-- **Layers:** up to 5 routes. The selected layer is in color and is the one you edit; the others are grey so they sit
+- **Layers:** up to 5 routes. The selected layer is in color and is the one you edit; the others are gray so they sit
   back. Each layer has its own opacity, can be hidden, and moves up or down with ▲▼.
 - **Edit route:** click the map to add a point to the selected route, drag a point to move it, click one to edit its
   name, icon, color and note (or hide or delete it). The side list sets the order with ▲▼. Everything saves as you go.
@@ -1009,7 +1007,7 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
   guessed from the points around it and shows dashed ("~h" in the list). **Re-log in the game**, then go there and press
   the mark key: the point moves to where you are, with its real height.
 - **One layer system everywhere:** Panels / HUD ▸ Nav Map ▸ **Underlay** draws the Route Map's layers (or any one
-  route) faintly in grey under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
+  route) faintly in gray under your route; Routes ▸ While driving ▸ **Compare with** puts another route's points on the
   game beside your overlay route.
 
 ### Co-Driver and Co-Pilot
@@ -1147,7 +1145,7 @@ Co-Pilot gets its own flight practice and Flight HUD; routes move to files you c
 ### Transponder mode
 - Self-navigated events: Co-Driver shows only STANDBY/GO and the clock, and sends no position.
 - Marshals mark each checkpoint and the finish.
-- A green / yellow / grey light per driver shows whether r_DisplayInfo is on screen; every yellow and grey is logged with how long it lasted.
+- A green / yellow / gray light per driver shows whether r_DisplayInfo is on screen; every yellow and gray is logged with how long it lasted.
 
 ### Racers
 - **Status reports:** stuck, vehicle destroyed, repairing, swapping vehicle, swapping driver, back racing, retiring. Each is logged with the time and place.

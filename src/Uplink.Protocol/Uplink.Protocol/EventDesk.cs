@@ -371,7 +371,7 @@ public sealed class EventRequest
 	public const string Deck = "deck";
 	/// <summary>
 	/// Race control's feed check: whether r_DisplayInfo is seen on a driver's VDO.Ninja feed (<see cref="On"/>) and whether the
-	/// check is running for them (<see cref="Watching"/>). Moves the same green / yellow / grey light as Co-Driver's own check.
+	/// check is running for them (<see cref="Watching"/>). Moves the same green / yellow / gray light as Co-Driver's own check.
 	/// </summary>
 	public const string FeedLight = "feedlight";
 	/// <summary>Teams (Account ▸ Teams): make one (<see cref="Name"/>), join with its key, leave, remove a member (<see cref="Uuid"/>), new key, rename, disband.</summary>
@@ -651,7 +651,7 @@ public sealed class DeskEntrant
 	public string? VerifiedBy { get; set; }
 	/// <summary>Under a red flag: still moving (seen in the last few seconds).</summary>
 	public bool Moving { get; set; }
-	/// <summary>Under a red flag: how far they have moved since the freeze, in metres.</summary>
+	/// <summary>Under a red flag: how far they have moved since the freeze, in meters.</summary>
 	public double? MovedM { get; set; }
 	/// <summary>The driver's last status report (a <see cref="RacerStatuses"/> id) and when it was sent.</summary>
 	public string? Report { get; set; }
@@ -661,8 +661,8 @@ public sealed class DeskEntrant
 	public bool Watching { get; set; }
 	public DateTime? WatchUtc { get; set; }
 	/// <summary>
-	/// The DisplayInfo light (<see cref="WatchLights"/>): green, yellow (r_DisplayInfo showing) or grey (no signal), since when,
-	/// and the total time spent yellow and grey so far. Null when the event has no check for this driver.
+	/// The DisplayInfo light (<see cref="WatchLights"/>): green, yellow (r_DisplayInfo showing) or gray (no signal), since when,
+	/// and the total time spent yellow and gray so far. Null when the event has no check for this driver.
 	/// </summary>
 	public string? Light { get; set; }
 	public DateTime? LightSinceUtc { get; set; }
@@ -950,8 +950,8 @@ public sealed class LinkedEvent
 /// r_DisplayInfo (and tells race control if it shows), and marshals at the stations mark each driver through.
 /// </summary>
 /// <summary>
-/// The DisplayInfo light marshals see per driver. Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal (Co-Driver not
-/// connected or not checking, or the game window can't be seen). Every yellow and grey is logged with how long it lasted; nothing
+/// The DisplayInfo light marshals see per driver. Green: r_DisplayInfo not showing. Yellow: showing. Gray: no signal (Co-Driver not
+/// connected or not checking, or the game window can't be seen). Every yellow and gray is logged with how long it lasted; nothing
 /// is decided automatically.
 /// </summary>
 public static class WatchLights
@@ -960,7 +960,7 @@ public static class WatchLights
 	public const string Yellow = "yellow";
 	public const string Grey = "grey";
 
-	/// <summary>What the light is from what the driver's Co-Driver last said, and when (grey after 60 s of silence).</summary>
+	/// <summary>What the light is from what the driver's Co-Driver last said, and when (gray after 60 s of silence).</summary>
 	public static string Of(bool displayInfo, bool watching, DateTime? heardUtc, DateTime now) =>
 		heardUtc is not { } heard || now - heard > TimeSpan.FromSeconds(60) || !watching ? Grey : displayInfo ? Yellow : Green;
 }
@@ -1014,7 +1014,7 @@ public sealed class CheckpointCheck
 	/// <summary>The server timed them through it (the gate was crossed, in order).</summary>
 	public bool Logged { get; set; }
 	public long? SplitMs { get; set; }
-	/// <summary>The closest their recorded trail came to the checkpoint's centre, in metres (null: no trail).</summary>
+	/// <summary>The closest their recorded trail came to the checkpoint's center, in meters (null: no trail).</summary>
 	public double? ClosestM { get; set; }
 }
 

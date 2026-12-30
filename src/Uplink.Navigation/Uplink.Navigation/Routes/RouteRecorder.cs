@@ -35,7 +35,7 @@ public enum RecorderState
 /// </summary>
 public sealed class RouteRecorder
 {
-	/// <summary>A time-spaced point is skipped while the ship has moved less than this (metres): no pile of points while parked.</summary>
+	/// <summary>A time-spaced point is skipped while the ship has moved less than this (meters): no pile of points while parked.</summary>
 	public const double MinimumMoveMetres = 10.0;
 
 	/// <summary>Jumps longer than this (km) between two samples are not counted as flown distance (a quantum jump, a bad read).</summary>
@@ -55,7 +55,7 @@ public sealed class RouteRecorder
 
 	public RecordEvery Mode { get; set; } = RecordEvery.Distance;
 
-	/// <summary>Spacing in metres (distance mode).</summary>
+	/// <summary>Spacing in meters (distance mode).</summary>
 	public double EveryMetres { get; set; } = 500.0;
 
 	/// <summary>Spacing in seconds (time mode).</summary>
@@ -220,7 +220,7 @@ public sealed class RouteRecorder
 
 	/// <summary>
 	/// The recording as a route layer: Start, then numbered waypoints, the pilot's marks as checkpoints,
-	/// and Finish. It is a normal route afterwards: icons, colours, notes and order can all be changed.
+	/// and Finish. It is a normal route afterwards: icons, colors, notes and order can all be changed.
 	/// </summary>
 	public RouteLayer ToLayer(string name, Guid? mapId, string mapName)
 	{

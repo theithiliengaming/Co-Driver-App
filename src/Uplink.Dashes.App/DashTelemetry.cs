@@ -20,7 +20,7 @@ public sealed class DashTelemetry
 	private TelemetrySnapshot? _seen;
 	/// <summary>Real pitch and bank, when the host has them (Uplink's screen reader).</summary>
 	public Func<(double Pitch, double Bank)?>? Attitude { get; init; }
-	/// <summary>A ground vehicle's real speed, when the host can measure it (Uplink's position reading), metres per second.</summary>
+	/// <summary>A ground vehicle's real speed, when the host can measure it (Uplink's position reading), meters per second.</summary>
 	public Func<double?>? Speed { get; init; }
 	/// <summary>Drops the connection to the game and opens it again.</summary>
 	public Action? Reconnect { get; init; }

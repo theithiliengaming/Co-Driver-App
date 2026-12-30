@@ -91,7 +91,7 @@ public static class Ui
 	/// <summary>
 	/// Panels in one or two left-aligned columns (v1.5.4). Under <paramref name="top"/>, which spans both, come the left and right
 	/// stacks side by side on a wide window (two columns of at most <see cref="ColumnWidth"/>), or one under the other, left-aligned,
-	/// when it is narrow. Nothing is centred on a full-screen window.
+	/// when it is narrow. Nothing is centered on a full-screen window.
 	/// </summary>
 	public static Control Columns(IEnumerable<Control> top, IEnumerable<Control> left, IEnumerable<Control> right, double wideAt = 1100.0)
 	{

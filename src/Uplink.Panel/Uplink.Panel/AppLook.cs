@@ -85,7 +85,7 @@ public sealed record AppLook
 		{
 			"Build a route by driving it and marking points, or import one from your event.",
 			"Learn it with the Nav Map, turn cards and your own Rally Cards (pace notes you flip with hotkeys).",
-			"Practise against your best run or a ghost, then race in a party or an Interstellar event.",
+			"Practice against your best run or a ghost, then race in a party or an Interstellar event.",
 			"Routes opens on My Routes; the HUD puts the route bar, Nav Map and trip meter first."
 		},
 		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol" },
@@ -106,7 +106,7 @@ public sealed record AppLook
 		{
 			"Build a flight course in 3D: place sphere and plane gates where you are, set the order, laps and height limits.",
 			"Fly it with the Flight HUD and heading tape (turned on for you), and telemetry panels for speed, altitude and G.",
-			"Practise the course first, then race it in a party or an Interstellar flight event.",
+			"Practice the course first, then race it in a party or an Interstellar flight event.",
 			"Routes opens on Flight Course; the words say course, fly and ship instead of route, drive and vehicle."
 		},
 		Menu = new[] { "home", "telemetry", "race", "teams", "hud", "maps", "tracks", "routes", "activity", "racecontrol" },

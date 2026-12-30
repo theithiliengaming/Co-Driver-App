@@ -31,7 +31,7 @@ public static class LocalFix
 	/// container filled in (and <paramref name="inferred"/> set). Returns the sample unchanged when neither
 	/// applies, e.g. in open space.
 	/// </summary>
-	/// <param name="best">Optional: swaps a stored frame for a better one (the live alignment's solved centre).</param>
+	/// <param name="best">Optional: swaps a stored frame for a better one (the live alignment's solved center).</param>
 	public static PositionSample Apply(PositionSample sample, IReadOnlyDictionary<string, ContainerFrame> frames,
 		Func<ContainerFrame, ContainerFrame>? best, out bool inferred)
 	{

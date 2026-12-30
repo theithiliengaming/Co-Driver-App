@@ -12,7 +12,7 @@ public sealed record RouteMapLayer
 	public Guid RouteId { get; init; }
 	public bool Shown { get; init; } = true;
 	public double Opacity { get; init; } = 1.0;
-	/// <summary>Drawn grey and dashed (ghosted) instead of in the points' own colours.</summary>
+	/// <summary>Drawn gray and dashed (ghosted) instead of in the points' own colors.</summary>
 	public bool Ghosted { get; init; }
 }
 
@@ -37,7 +37,7 @@ public static class CompareSource
 }
 
 /// <summary>
-/// The Route Map's layers (up to 5, top first), which one is selected (in colour and the one you edit), and what the
+/// The Route Map's layers (up to 5, top first), which one is selected (in color and the one you edit), and what the
 /// Nav Map and game overlay compare against. One layer system for the Route Map, the Nav Map underlay and the second
 /// route on the game. Kept in route-map.json beside the app; saved on every change.
 /// </summary>

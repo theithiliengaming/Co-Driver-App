@@ -15,9 +15,9 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// The route bar over the game: the racer's place in the field on the left (during a live event), the notes for the next route point on the left and its turn card on the
-/// right, joined into one bar of one height with a coloured edge along the top (the next point's colour)
-/// and a divider between them. With no note to show, only the turn card is shown. The bar keeps its centre
-/// lined up with the game window (left, centre or right, with an offset and a gap from the top: Settings ▸ ROUTES) as
+/// right, joined into one bar of one height with a colored edge along the top (the next point's color)
+/// and a divider between them. With no note to show, only the turn card is shown. The bar keeps its center
+/// lined up with the game window (left, center or right, with an offset and a gap from the top: Settings ▸ ROUTES) as
 /// it grows and shrinks. Drag it to move it; mouse wheel over it to resize it (when the HUD is not click-through).
 /// Always dark, like the other in-game panels.
 /// </summary>
@@ -202,7 +202,7 @@ public sealed class TurnWindow : Window
 	private double WidthPixels => ClientSize.Width * ((DesktopScaling > 0.0) ? DesktopScaling : 1.0);
 
 	/// <summary>
-	/// Places the bar against the game window (pixels): lined up left, centre or right, moved sideways by
+	/// Places the bar against the game window (pixels): lined up left, center or right, moved sideways by
 	/// <paramref name="offsetX"/> and down from the game's top by <paramref name="padTop"/>. Cheap to call every tick.
 	/// </summary>
 	public void PlaceIn(double gameX, double gameY, double gameWidth, RouteBarAnchor anchor, int offsetX, int padTop)
@@ -214,7 +214,7 @@ public sealed class TurnWindow : Window
 		Recentre();
 	}
 
-	/// <summary>Puts the bar's centre at <paramref name="centreX"/> and its top at <paramref name="top"/> (pixels).</summary>
+	/// <summary>Puts the bar's center at <paramref name="centreX"/> and its top at <paramref name="top"/> (pixels).</summary>
 	public void PlaceAt(double centreX, double top) => PlaceIn(centreX, top, 0.0, RouteBarAnchor.Centre, 0, 0);
 
 	private void FinishDrag()
@@ -252,7 +252,7 @@ public sealed class TurnWindow : Window
 	}
 
 	/// <summary>
-	/// Shows the next point: its turn card (null turn: a grey card, still waiting for a direction) and,
+	/// Shows the next point: its turn card (null turn: a gray card, still waiting for a direction) and,
 	/// when <paramref name="showNotes"/>, its notes to the left (name, distance, the note from close by, the point after).
 	/// Either can be switched off (<paramref name="showTurn"/>, <paramref name="showNotes"/>).
 	/// </summary>

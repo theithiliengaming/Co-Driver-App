@@ -226,7 +226,7 @@ public static class RoutesPreview
 	/// <summary>
 	/// `--route-settings-preview`: Settings ▸ ROUTES (keys, route bar placement) beside My Routes' marker brightness,
 	/// with made-up choices (a mouse thumb button and a HOSAS button as keys), over a fake 1600-wide game window with
-	/// the route bar placed top centre, 40 px down.
+	/// the route bar placed top center, 40 px down.
 	/// </summary>
 	public static void ShowRouteSettings(Window? owner)
 	{

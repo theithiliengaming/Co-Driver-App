@@ -6,7 +6,7 @@ using Uplink.Contracts;
 namespace Uplink.Navigation.Terrain;
 
 // Terrain capture (until Surveyor): fly or drive over ground and keep points on it, then find peaks, valleys and
-// canyons, edges and cliffs, and perimeters. Points are body-local kilometres (the same as routes and courses), on
+// canyons, edges and cliffs, and perimeters. Points are body-local kilometers (the same as routes and courses), on
 // the ground itself.
 
 /// <summary>Where a layer's ground points came from.</summary>
@@ -36,19 +36,19 @@ public sealed record TerrainCaptureOptions
 	public bool Edges { get; init; } = true;
 	/// <summary>The outline you flew or drove (closed when you end near where you started).</summary>
 	public bool Perimeter { get; init; }
-	/// <summary>How far a peak must rise above, or a valley sink below, the ground on both sides (metres).</summary>
+	/// <summary>How far a peak must rise above, or a valley sink below, the ground on both sides (meters).</summary>
 	public double ProminenceM { get; init; } = 15;
-	/// <summary>How far to each side a peak or valley is compared with (metres along the track).</summary>
+	/// <summary>How far to each side a peak or valley is compared with (meters along the track).</summary>
 	public double ReachM { get; init; } = 300;
-	/// <summary>An edge: the ground steps at least this much (metres)…</summary>
+	/// <summary>An edge: the ground steps at least this much (meters)…</summary>
 	public double EdgeStepM { get; init; } = 6;
 	/// <summary>…and at least this steep (rise over run; 1 = 45°).</summary>
 	public double EdgeSlope { get; init; } = 1.0;
-	/// <summary>Keep a point at most every this many metres along the track.</summary>
+	/// <summary>Keep a point at most every this many meters along the track.</summary>
 	public double SpacingM { get; init; } = 5;
-	/// <summary>Driven: your position is this far above the ground (metres).</summary>
+	/// <summary>Driven: your position is this far above the ground (meters).</summary>
 	public double VehicleHeightM { get; init; } = 1.0;
-	/// <summary>Flown: heights above the ground beyond this are ignored (metres).</summary>
+	/// <summary>Flown: heights above the ground beyond this are ignored (meters).</summary>
 	public double MaxGroundDistanceM { get; init; } = 3000;
 }
 
@@ -58,11 +58,11 @@ public sealed record TerrainFeature
 	public string Kind { get; init; } = TerrainFeatureKinds.Peak;
 	/// <summary>Body-local km, as [x, y, z] each.</summary>
 	public List<double[]> Points { get; init; } = new();
-	/// <summary>Distance from the body's middle, metres (subtract the body's radius for a height).</summary>
+	/// <summary>Distance from the body's middle, meters (subtract the body's radius for a height).</summary>
 	public double RadiusM { get; init; }
-	/// <summary>How far it rises or sinks against its surroundings, or the step of an edge (metres).</summary>
+	/// <summary>How far it rises or sinks against its surroundings, or the step of an edge (meters).</summary>
 	public double SizeM { get; init; }
-	/// <summary>Length of a line feature (metres).</summary>
+	/// <summary>Length of a line feature (meters).</summary>
 	public double LengthM { get; init; }
 	public bool Closed { get; init; }
 }
@@ -110,7 +110,7 @@ public sealed class TerrainRecorder
 
 	/// <summary>
 	/// One reading: where you are (body-local km), on which body, and (flown) the game's height above the ground below,
-	/// metres. Returns true when a ground point was kept.
+	/// meters. Returns true when a ground point was kept.
 	/// </summary>
 	public bool Add(Vec3 hereKm, string container, double? groundDistanceM, long timeMs)
 	{
@@ -163,7 +163,7 @@ public static class TerrainFeatures
 		if (n < 3) return found;
 		Vec3[] p = samples.Select(s => new Vec3(s[0], s[1], s[2])).ToArray();
 		double[] radius = p.Select(v => Vec.Length(v) * 1000).ToArray();
-		// Along-track distance (metres, over the ground).
+		// Along-track distance (meters, over the ground).
 		double[] along = new double[n];
 		for (int i = 1; i < n; i++) along[i] = along[i - 1] + Flat(p[i - 1], p[i], radius[i - 1], radius[i]);
 		double[] h = Smooth(radius, along, 12);
@@ -200,7 +200,7 @@ public static class TerrainFeatures
 
 		if (o.Edges)
 		{
-			// A step between two neighbouring points; steps next to each other make one edge line.
+			// A step between two neighboring points; steps next to each other make one edge line.
 			List<int>? run = null;
 			double runStep = 0;
 			void Close()

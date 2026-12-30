@@ -11,7 +11,7 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// A command ribbon (v1.5, like Rhino's or AutoCAD's): one strip along the top of a panel holding all of that panel's own
-/// tools, in labelled groups. Switches light up teal while on. The strip scrolls sideways on narrow windows. Used by Maps ▸
+/// tools, in labeled groups. Switches light up teal while on. The strip scrolls sideways on narrow windows. Used by Maps ▸
 /// 3D (Terrain), Routes ▸ Flight Course and the Route Map.
 /// v2.1 (owner, 27 Dec 2026: "that will be the main way that toolbars work"): every command is a small icon only (16 px in a
 /// 28 px button), so the ribbon stays short; hovering shows the tool's name in bold and a one-line description.
@@ -39,7 +39,7 @@ public class CommandRibbon : Border
 		Child = _groups;
 	}
 
-	/// <summary>A labelled group of commands; a thin line separates it from the one before.</summary>
+	/// <summary>A labeled group of commands; a thin line separates it from the one before.</summary>
 	public CommandRibbon Group(string title, params Control[] items)
 	{
 		bool first = _groups.Children.Count == 0;
@@ -139,7 +139,7 @@ public class CommandRibbon : Border
 		return Adopt(t, glyph, label);
 	}
 
-	/// <summary>A small labelled box (a list or a number) for a group, its name above it.</summary>
+	/// <summary>A small labeled box (a list or a number) for a group, its name above it.</summary>
 	public static Control Field(string label, Control box, double width = 130)
 	{
 		if (box.Parent is Avalonia.Controls.Panel p) p.Children.Remove(box);

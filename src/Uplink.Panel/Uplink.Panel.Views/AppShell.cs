@@ -48,7 +48,7 @@ public sealed class AppShell : UserControl
 	private static readonly IBrush Faint = UiTheme.Brush(0xFF908C80u);
 	private static readonly IBrush Selected = UiTheme.Brush(0x33FF7700u);
 	private static readonly IBrush SelectedEdge = UiTheme.Brush(0xFFFF7700u);
-	/// <summary>Menu icons (owner's icon sheets): grey, orange when the page is open; teal in the light look.</summary>
+	/// <summary>Menu icons (owner's icon sheets): gray, orange when the page is open; teal in the light look.</summary>
 	private static readonly IBrush RailIcon = UiTheme.Light ? new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFF5CE1E6u)) : UiTheme.Brush(0xFFC7C4BAu);
 	private static readonly IBrush RailText = UiTheme.Light ? UiTheme.Brush(0xFFE6E4DEu) : UiTheme.Brush(0xFFC7C4BAu);
 	private static readonly IBrush Brand2 = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromUInt32(0xFFFF7700u));
@@ -661,7 +661,7 @@ public sealed class AppShell : UserControl
 		PageTabs strip = RaceModesPage.Build(_shell, _desk);
 		_tabs["race"] = strip;
 		strip.Select(RaceModesPage.TabOf(_shell.CurrentMode));
-		return Page("Race", "Navigate, practise, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one Uplink runs.", strip, scroll: false);
+		return Page("Race", "Navigate, practice, race your party, or race an event. Pick the tab, then \"Race this mode\" makes it the one Uplink runs.", strip, scroll: false);
 	}
 
 	private Control HudPage()
@@ -758,10 +758,10 @@ public sealed class AppShell : UserControl
 		Control more = Fold.Section("hud.overlay-settings", "Overlay Settings", false, false, overlaySettings);
 		more.Margin = new Thickness(16.0, 16.0, 16.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { cards, more } };
-		// v2.1: the panels' look on the game (Instruments: dark glass in a colour theme; or Classic) and the theme, the same
+		// v2.1: the panels' look on the game (Instruments: dark glass in a color theme; or Classic) and the theme, the same
 		// theme the telemetry panels use.
 		ComboBox panelLook = new ComboBox { Items = { "Instruments", "Classic" }, SelectedIndex = OverlayExtras.Current.PanelLook == "classic" ? 1 : 0, MinWidth = 130 };
-		ToolTip.SetTip(panelLook, "How the Co-Driver and Co-Pilot panels look on the game. Instruments: dark glass in the theme's colours, the same panels and ideas. The turn plates never change.");
+		ToolTip.SetTip(panelLook, "How the Co-Driver and Co-Pilot panels look on the game. Instruments: dark glass in the theme's colors, the same panels and ideas. The turn plates never change.");
 		panelLook.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			string want = panelLook.SelectedIndex == 1 ? "classic" : "instruments";
@@ -775,7 +775,7 @@ public sealed class AppShell : UserControl
 			if (panelTheme.SelectedItem is ComboBoxItem { Tag: string name } && name != TelemetryPanelsSettings.Current.Theme)
 				TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = name });
 		};
-		ToolTip.SetTip(panelTheme, "The colours for the Instruments look: shared with the telemetry panels.");
+		ToolTip.SetTip(panelTheme, "The colors for the Instruments look: shared with the telemetry panels.");
 		StackPanel lookRow = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -909,7 +909,7 @@ public sealed class AppShell : UserControl
 
 	private static CheckBox FollowCameraToggle()
 	{
-		CheckBox c = new CheckBox { Content = "Follow the camera (turns the moment you do; off: the direction you're travelling, which lags a little)", IsChecked = HeadingTapeSettings.Current.FollowCamera };
+		CheckBox c = new CheckBox { Content = "Follow the camera (turns the moment you do; off: the direction you're traveling, which lags a little)", IsChecked = HeadingTapeSettings.Current.FollowCamera };
 		c.IsCheckedChanged += (object? _, RoutedEventArgs _) => HeadingTapeSettings.Set(HeadingTapeSettings.Current with { FollowCamera = c.IsChecked == true });
 		return c;
 	}
@@ -1281,7 +1281,7 @@ public sealed class AppShell : UserControl
 		// v1.5.4: Recorded Runs as wide as the Tracks panels (980 plus its 16 px sides), left-aligned - not full width.
 		strip.Add("runs", "Runs", () =>
 		{
-			// A star column capped at 1012 beside a near-zero one: full width up to the cap, then left-aligned (never centred).
+			// A star column capped at 1012 beside a near-zero one: full width up to the cap, then left-aligned (never centered).
 			Grid g = new Grid { ColumnDefinitions = { new ColumnDefinition(1.0, GridUnitType.Star) { MaxWidth = 1012.0 }, new ColumnDefinition(0.0001, GridUnitType.Star) } };
 			g.Children.Add(new RunsView { DataContext = _shell });
 			return g;

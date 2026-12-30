@@ -38,7 +38,7 @@ internal static class ShapeChecks
 		byte[] bin = new byte[134]; bin[80] = 1; BitConverter.GetBytes(2f).CopyTo(bin, 108); BitConverter.GetBytes(3f).CopyTo(bin, 124);
 		Check(stl is { Faces.Count: 1 } && ShapeReader.Read("b.stl", bin, out _) is { Faces.Count: 1, Vertices.Count: 3 }, "stl: text and binary");
 		var dxf = Shape("a.dxf", "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\n3DFACE\n10\n0\n20\n0\n30\n0\n11\n1\n21\n0\n31\n0\n12\n1\n22\n1\n32\n0\n13\n0\n23\n1\n33\n0\n0\nLWPOLYLINE\n70\n1\n38\n5\n10\n0\n20\n0\n10\n1\n20\n0\n10\n1\n20\n1\n0\nPOLYLINE\n70\n64\n0\nVERTEX\n70\n192\n10\n0\n20\n0\n30\n0\n0\nVERTEX\n70\n192\n10\n1\n20\n0\n30\n0\n0\nVERTEX\n70\n192\n10\n0\n20\n1\n30\n0\n0\nVERTEX\n70\n128\n71\n1\n72\n2\n73\n3\n0\nSEQEND\n0\nTEXT\n1\nhi\n0\nENDSEC\n0\nEOF\n", out _);
-		Check(dxf is { Faces.Count: 3, Lines.Count: 3, UnitM: 0.001 } && dxf.Lines[0].A.Z == 5 && dxf.Notes[0] == "Not shown: 1 TEXT.", "dxf: faces, flat polylines at their height, meshes, millimetres, and what was left out");
+		Check(dxf is { Faces.Count: 3, Lines.Count: 3, UnitM: 0.001 } && dxf.Lines[0].A.Z == 5 && dxf.Notes[0] == "Not shown: 1 TEXT.", "dxf: faces, flat polylines at their height, meshes, millimeters, and what was left out");
 		Check(Shape("a.csv", "x,y,z\n1,2,3\n4;5;6\n", out _) is { Points.Count: 2 }, "points: with a heading, commas or semicolons");
 		Check(Shape("a.obj", "hello", out string? nothing) == null && nothing != null && Shape("a.3dm", "hello", out string? notRhino) == null && notRhino == "that isn't a Rhino file", "a file with nothing to show says so");
 
@@ -49,7 +49,7 @@ internal static class ShapeChecks
 			byte[]? made = ShapeWriter.Write(kind.Ext, whole, out string? why, out string? left);
 			var again = made == null ? null : ShapeReader.Read("x" + kind.Ext, made, out why);
 			Check(again != null && (!kind.Faces || again.Faces.Count == whole.Faces.Count) && (!kind.Lines || again.Lines.Count == whole.Lines.Count) && (kind.Faces ? !kind.Points || kind.Ext == ".ply" || again.Points.Count == 8 : again.Points.Count > 8), $"{kind.Ext}: written and read back whole ({why})");
-			Check((kind.Ext == ".stl" ? again?.Body == null : again?.Body == "nyx1" && again.Frame is { } fr && Vec.Distance(fr.OriginKm, whole.Frame!.Value.OriginKm) < 1e-6) && (again!.UnitM ?? 1) == 1 && (left != null) == (kind.Faces && !(kind.Lines && kind.Points)), $"{kind.Ext}: keeps its place, in metres, and says what it left out");
+			Check((kind.Ext == ".stl" ? again?.Body == null : again?.Body == "nyx1" && again.Frame is { } fr && Vec.Distance(fr.OriginKm, whole.Frame!.Value.OriginKm) < 1e-6) && (again!.UnitM ?? 1) == 1 && (left != null) == (kind.Faces && !(kind.Lines && kind.Points)), $"{kind.Ext}: keeps its place, in meters, and says what it left out");
 			Vec3 far = again!.Points.Concat(again.Vertices).OrderByDescending(p => p.X).First(), want = (kind.Faces && !kind.Points ? whole.Vertices : whole.Points.Concat(whole.Vertices)).OrderByDescending(p => p.X).First();
 			Check(Math.Abs(far.X - want.X) < 0.001 && Math.Abs(far.Z - want.Z) < 0.01, $"{kind.Ext}: the right way up");
 			var rnd = new Random(9);
@@ -72,7 +72,7 @@ internal static class ShapeChecks
 			using (var zip = new System.IO.Compression.ZipArchive(zipped, System.IO.Compression.ZipArchiveMode.Create, true))
 			using (var w = new StreamWriter(zip.CreateEntry("3D/3dmodel.model").Open()))
 				w.Write("<model unit=\"millimeter\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\"><resources><object id=\"1\"><mesh><vertices><vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"1\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"1\" z=\"0\"/></vertices><triangles><triangle v1=\"0\" v2=\"1\" v3=\"2\"/></triangles></mesh></object><object id=\"2\"><components><component objectid=\"1\"/><component objectid=\"1\" transform=\"1 0 0 0 1 0 0 0 1 10 0 0\"/></components></object></resources><build><item objectid=\"2\" transform=\"1 0 0 0 1 0 0 0 1 0 0 5\"/></build></model>");
-			Check(ShapeReader.Read("a.3mf", zipped.ToArray(), out _) is { Faces.Count: 2, UnitM: 0.001 } mf && mf.Vertices[4] == new Vec3(11, 0, 5), "3mf: parts placed where the file puts them, in millimetres");
+			Check(ShapeReader.Read("a.3mf", zipped.ToArray(), out _) is { Faces.Count: 2, UnitM: 0.001 } mf && mf.Vertices[4] == new Vec3(11, 0, 5), "3mf: parts placed where the file puts them, in millimeters");
 		}
 
 		// What Co-Driver exports comes back to the same place on the body.
@@ -83,7 +83,7 @@ internal static class ShapeChecks
 		GroundFrame gf = GroundFrame.At(ground);
 		string xyz = TerrainExport.Xyz(new[] { (10.0, 20.0, 5.0), (0.0, 0.0, 0.0) }, Moon, gf, "ground points");
 		var back = Shape("g.xyz", xyz, out _)!;
-		Check(back.Body == Moon && back.UnitM == 1 && back.Frame is { } bf && Vec.Distance(bf.OriginKm, ground) < 1e-6 && back.Points.Count == 2, "an export's header is read back: body, metres and place");
+		Check(back.Body == Moon && back.UnitM == 1 && back.Frame is { } bf && Vec.Distance(bf.OriginKm, ground) < 1e-6 && back.Points.Count == 2, "an export's header is read back: body, meters and place");
 		try
 		{
 			StorageFolders.Set(before with { Terrain = home });
@@ -93,7 +93,7 @@ internal static class ShapeChecks
 			Check(second != null && second.File == "g (2).xyz" && TerrainLibrary.Add("h.xyz", System.Text.Encoding.UTF8.GetBytes("1 2 3\n"), null, null).Item == null, "library: same names are kept apart, and a file with nowhere to go is refused");
 			var up = second! with { YUp = true, UnitM = 0.01 };
 			var turned = gf.Local(up.OnBody(new Vec3(100, 500, -200), up.Frame));
-			Check(Math.Abs(turned.E - 1) < 1e-6 && Math.Abs(turned.N - 2) < 1e-6 && Math.Abs(turned.U - 5) < 1e-6, "library: Y Up and centimetres");
+			Check(Math.Abs(turned.E - 1) < 1e-6 && Math.Abs(turned.N - 2) < 1e-6 && Math.Abs(turned.U - 5) < 1e-6, "library: Y Up and centimeters");
 			TerrainLibrary.Update(up with { Name = "New name", Shown = false });
 			StorageFolders.Set(before);
 			_ = TerrainLibrary.All;

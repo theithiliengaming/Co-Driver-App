@@ -581,7 +581,7 @@ public class LobbyView : UserControl
 		CompiledBindingExtension binding20 = compiledBindingExtension20.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(checkBox21, isCheckedProperty5, binding20);
-		ToolTip.SetTip(checkBox21, "Leave samples the detector rejected out of the path and out of the camera's framing - live, in a loaded recording and in a race watched back. One of them a million kilometres out otherwise sets the scale and flattens the real path to a dot. The count stays in the view's status line.");
+		ToolTip.SetTip(checkBox21, "Leave samples the detector rejected out of the path and out of the camera's framing - live, in a loaded recording and in a race watched back. One of them a million kilometers out otherwise sets the scale and flattens the real path to a dot. The count stays in the view's status line.");
 		context.PopParent();
 		((ISupportInitialize)checkBox20).EndInit();
 		context.PopParent();

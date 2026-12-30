@@ -11,7 +11,7 @@ namespace Uplink.Panel.Views;
 /// <summary>
 /// A rally pace-note plate for a turn call: a tilted square with a black arrow rising from a dot, bent as
 /// far as the turn (gentle curve for 30°, firmer for 60°, a square corner for 90°, a hairpin for turn around),
-/// and the call in the corner. The colour gives the side: teal for left, orange for right, deeper as the turn
+/// and the call in the corner. The color gives the side: teal for left, orange for right, deeper as the turn
 /// gets sharper; straight on is neutral. Drawn in a 100 x 100 box; right turns are drawn as such and left
 /// turns mirrored.
 /// </summary>
@@ -35,7 +35,7 @@ public static class PacePlate
 
 	private static readonly IBrush Shadow = new ImmutableSolidColorBrush(Color.FromArgb(140, 0, 0, 0));
 
-	/// <summary>The side's colour for texts beside the plate.</summary>
+	/// <summary>The side's color for texts beside the plate.</summary>
 	public static string SideColour(TurnCall? call, double angle)
 	{
 		if (call is null or TurnCall.Straight)

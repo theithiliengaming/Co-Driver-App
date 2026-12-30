@@ -52,12 +52,12 @@ public sealed class TelemetryDashboard : UserControl
 		look.Items.Add("Glass");
 		look.Items.Add("Classic");
 		look.SelectedIndex = Math.Max(0, Array.IndexOf(looks, TelemetryPanelsSettings.Current.Look));
-		ToolTip.SetTip(look, "How telemetry panels look, here and on the game. Instruments: six panels of rings, icons and lit tiles on dark glass, in a colour theme. Glass and Classic: the thirteen panels of v2.0. Co-Driver and Co-Pilot panels keep their own look.");
+		ToolTip.SetTip(look, "How telemetry panels look, here and on the game. Instruments: six panels of rings, icons and lit tiles on dark glass, in a color theme. Glass and Classic: the thirteen panels of v2.0. Co-Driver and Co-Pilot panels keep their own look.");
 		ComboBox theme = new ComboBox { MinWidth = 120 };
 		foreach (TelemetryTheme t in TelemetryTheme.All) theme.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Name, [ToolTip.TipProperty] = t.Like });
 		theme.SelectedIndex = Math.Max(0, TelemetryTheme.All.ToList().FindIndex(t => t.Name == TelemetryTheme.Current.Name));
 		theme.IsVisible = TelemetryPanelsSettings.Instruments;
-		ToolTip.SetTip(theme, "The Instruments panels' colours. Green, yellow and red mean the same in every theme.");
+		ToolTip.SetTip(theme, "The Instruments panels' colors. Green, yellow and red mean the same in every theme.");
 		theme.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
 			if (theme.SelectedItem is ComboBoxItem { Tag: string name } && name != TelemetryPanelsSettings.Current.Theme)
@@ -146,7 +146,7 @@ public sealed class TelemetryDashboard : UserControl
 			{
 				// Each panel's level of detail: Labeled (icon, value and label), Icons (icon and value), Graphic.
 				ComboBox detail = new ComboBox { Items = { "Labeled", "Icons", "Graphic" }, SelectedIndex = s.LevelOf(id) - 1, MinWidth = 96, FontSize = 12 };
-				ToolTip.SetTip(detail, "Labeled: icon, value and label. Icons: icon and value. Graphic: shapes and colour, with numbers only where they matter.");
+				ToolTip.SetTip(detail, "Labeled: icon, value and label. Icons: icon and value. Graphic: shapes and color, with numbers only where they matter.");
 				detail.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 				{
 					if (detail.SelectedIndex >= 0 && detail.SelectedIndex + 1 != TelemetryPanelsSettings.Current.LevelOf(id))

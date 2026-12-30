@@ -301,7 +301,7 @@ public class HelpWindow : Window
 		InlineCollection? inlines2 = textBlock35.Inlines;
 		Run run3 = new Run();
 		((ISupportInitialize)run3).BeginInit();
-		run3.Text = " - something described for one may not be in the other. Ask the organiser which panel to use.";
+		run3.Text = " - something described for one may not be in the other. Ask the organizer which panel to use.";
 		((ISupportInitialize)run3).EndInit();
 		inlines2.Add(run3);
 		context.PopParent();

@@ -101,8 +101,7 @@ public sealed class InputsView : UserControl
 					Note("Your inputs over the game, for you or your stream: OBS can capture it (add it as a Window Capture of 'Uplink Inputs', or use Game Capture with 'Capture third-party overlays'). It never takes the mouse or keyboard from the game, except while you move it. Needs the game in Borderless (Windows lets nothing draw over exclusive Fullscreen)."),
 					overlay,
 					new WrapPanel { Children = { Gap(new TextBlock { Text = "Size", VerticalAlignment = VerticalAlignment.Center }), Gap(size), Gap(new TextBlock { Text = "Background", VerticalAlignment = VerticalAlignment.Center }), Gap(back) } },
-					new WrapPanel { Children = { Gap(move), Gap(resetPlace) } }),
-				Note("The input boxes follow CitizenSpooner's Spooner Systems (its Stick Inputs), with his permission; Uplink's are its own code.")
+					new WrapPanel { Children = { Gap(move), Gap(resetPlace) } })
 			}
 		};
 	}

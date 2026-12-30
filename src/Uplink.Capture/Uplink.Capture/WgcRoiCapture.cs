@@ -46,7 +46,7 @@ public sealed class WgcRoiCapture : IRoiCapture, IDisposable
 		}
 		if (Win32.IsIconic(gameWindowState.Handle))
 		{
-			return CaptureResult.Failed("the game is minimised");
+			return CaptureResult.Failed("the game is minimized");
 		}
 		if (_session == null || _session.Hwnd != gameWindowState.Handle)
 		{

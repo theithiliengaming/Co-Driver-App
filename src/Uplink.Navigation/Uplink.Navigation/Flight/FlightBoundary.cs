@@ -78,7 +78,7 @@ public sealed class FlightBoundary
 	public string Method { get; set; } = WallMethods.Points;
 	public string Rule { get; set; } = BoundaryRules.KeepOut;
 	public List<BoundaryMark> Marks { get; set; } = new();
-	/// <summary>Line walls: how tall the wall stands above its base marks, metres.</summary>
+	/// <summary>Line walls: how tall the wall stands above its base marks, meters.</summary>
 	public double HeightM { get; set; } = 100;
 	/// <summary>A wall whose ends meet: it closes a zone (Keep In: stay inside; Keep Out: stay out).</summary>
 	public bool Closed { get; set; }
@@ -99,7 +99,7 @@ public static class BoundaryGeometry
 {
 	public readonly record struct Tri(Vec3 A, Vec3 B, Vec3 C);
 
-	/// <summary>A local flat frame at the boundary's middle: (east, north) metres for "where", and height above the middle's level.</summary>
+	/// <summary>A local flat frame at the boundary's middle: (east, north) meters for "where", and height above the middle's level.</summary>
 	private readonly record struct Flat(Vec3 Mid, Vec3 Up, Vec3 East, Vec3 North, double R)
 	{
 		public static Flat At(IEnumerable<Vec3> pts)
@@ -178,7 +178,7 @@ public static class BoundaryGeometry
 	private static Vec3 OnLevel(Vec3 p, double levelKm) => Vec.Scale(Vec.Normalise(p), levelKm);
 
 	/// <summary>
-	/// How far out of bounds a position is (metres, positive: out), or null when the boundary doesn't apply there.
+	/// How far out of bounds a position is (meters, positive: out), or null when the boundary doesn't apply there.
 	/// <paramref name="side"/> is for open walls: which side is allowed (+1 or -1, from <see cref="SideOf"/>).
 	/// </summary>
 	public static double? Outside(FlightBoundary b, IReadOnlyList<Tri> tris, Vec3 here, int side)
@@ -215,7 +215,7 @@ public static class BoundaryGeometry
 		return side == 0 ? null : sign == side ? -dist : dist;
 	}
 
-	/// <summary>How far a point is from the surface, metres.</summary>
+	/// <summary>How far a point is from the surface, meters.</summary>
 	public static double DistanceM(IReadOnlyList<Tri> tris, Vec3 p) => tris.Count == 0 ? double.MaxValue : Nearest(tris, p).Metres;
 
 	/// <summary>Which side of a wall a point is on (+1 / -1), by the nearest triangle's face; 0 when it's on it.</summary>

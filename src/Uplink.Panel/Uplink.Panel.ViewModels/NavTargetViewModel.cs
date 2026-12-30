@@ -64,7 +64,7 @@ public sealed class NavTargetViewModel : ObservableObject
 		}
 	}
 
-	/// <summary>A Co-Driver party member: how they are drawn (colour, name, role). Null for everything else.</summary>
+	/// <summary>A Co-Driver party member: how they are drawn (color, name, role). Null for everything else.</summary>
 	public PartyLook? Party { get; set; }
 
 	public ScreenPoint? Screen { get; set; }

@@ -14,7 +14,7 @@ namespace Uplink.Panel;
 public sealed record GhostSplit(int Index, string Name, long Ms);
 
 /// <summary>
-/// A practice run saved to race against: where you were every fifth of a second (local kilometres on one moon or planet,
+/// A practice run saved to race against: where you were every fifth of a second (local kilometers on one moon or planet,
 /// from the start), the route checkpoints you passed and when, and the finish. Kept as JSON in runs/ghosts beside the app.
 /// </summary>
 public sealed class GhostRun
@@ -27,7 +27,7 @@ public sealed class GhostRun
 	/// <summary>Finish time from the start; null when the run was stopped before the finish.</summary>
 	public long? FinishMs { get; set; }
 	public List<GhostSplit> Splits { get; set; } = new();
-	/// <summary>[ms from the start, x, y, z] in local kilometres.</summary>
+	/// <summary>[ms from the start, x, y, z] in local kilometers.</summary>
 	public List<double[]> Samples { get; set; } = new();
 	/// <summary>v2.0.6: the player's inputs through the run (Telemetry ▸ Inputs), same clock as Samples: [ms, pitch, yaw, roll, lateral, vertical, longitudinal, boost, brake].</summary>
 	public List<double[]> Inputs { get; set; } = new();

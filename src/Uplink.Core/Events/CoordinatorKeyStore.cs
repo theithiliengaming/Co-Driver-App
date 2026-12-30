@@ -13,7 +13,7 @@ namespace Uplink.Core.Events;
 public sealed class CoordinatorKeyRecord
 {
 	public string Hash { get; set; } = "";
-	/// <summary>The last four characters, so a key can be recognised in a list without being stored.</summary>
+	/// <summary>The last four characters, so a key can be recognized in a list without being stored.</summary>
 	public string Ends { get; set; } = "";
 	public bool Lead { get; set; }
 	/// <summary>Makes whoever uses it the server's owner (only the admin API makes these).</summary>

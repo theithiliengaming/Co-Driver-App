@@ -5,7 +5,7 @@ using Uplink.Contracts;
 
 namespace Uplink.Navigation.Flight;
 
-/// <summary>Gate and height checks for flight courses. Positions in km; sizes in metres.</summary>
+/// <summary>Gate and height checks for flight courses. Positions in km; sizes in meters.</summary>
 public static class FlightGeometry
 {
 	/// <summary>
@@ -61,7 +61,7 @@ public static class FlightGeometry
 	}
 
 	/// <summary>
-	/// How far outside a height limit a position is, in metres (positive: outside; 0 or less: fine), or null when the
+	/// How far outside a height limit a position is, in meters (positive: outside; 0 or less: fine), or null when the
 	/// position isn't over the limit's disk. Heights are distance from the body's middle, so "level" follows the curve.
 	/// </summary>
 	public static double? Outside(HeightLimit limit, Vec3 here)
@@ -70,7 +70,7 @@ public static class FlightGeometry
 		double hereR = Vec.Length(here);
 		if (refR <= 0 || hereR <= 0) return null;
 		double cos = Math.Clamp(Vec.Dot(limit.At, here) / (refR * hereR), -1, 1);
-		double along = Math.Acos(cos) * refR * 1000.0; // metres over the ground, at the limit's height
+		double along = Math.Acos(cos) * refR * 1000.0; // meters over the ground, at the limit's height
 		if (along > limit.RadiusM) return null;
 		double level = refR * 1000.0 + limit.OffsetM;
 		double alt = hereR * 1000.0;

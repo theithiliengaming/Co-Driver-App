@@ -6,8 +6,8 @@ using Uplink.Protocol;
 
 namespace Uplink.Panel;
 
-/// <summary>How a party member is drawn on this screen: their colour (yours for them, else theirs), role and name.</summary>
-/// <summary>A party member's position now, on a planet or moon (local kilometres, like route points).</summary>
+/// <summary>How a party member is drawn on this screen: their color (yours for them, else theirs), role and name.</summary>
+/// <summary>A party member's position now, on a planet or moon (local kilometers, like route points).</summary>
 public sealed record PartySpot(string Uuid, string Name, string Container, double X, double Y, double Z);
 
 public sealed record PartyLook(string Uuid, string Name, string Colour, string? Role, bool IsHost);
@@ -94,7 +94,7 @@ public sealed class PartyMembers
 	}
 
 	/// <summary>The party's members with a fresh position, as targets; never yourself, never someone who left.</summary>
-	/// <param name="liftM">Draw markers this many metres higher (minus: lower) than the positions say (on a moon or planet).</param>
+	/// <param name="liftM">Draw markers this many meters higher (minus: lower) than the positions say (on a moon or planet).</param>
 	/// <param name="team">Your teammates in a team event: shown too, even when not in your party.</param>
 	public IReadOnlyList<NavPoint> Targets(DateTime nowUtc, string selfUuid, PartyState? party, Func<string?, string?> classificationOf, double liftM = 0, IReadOnlyList<TeamSeat>? team = null)
 	{
