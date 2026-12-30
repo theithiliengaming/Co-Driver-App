@@ -79,7 +79,20 @@ public sealed class TelemetryDashboard : UserControl
 		_status.Margin = new Thickness(0, 0, 12, 0);
 		Grid.SetColumn(_status, 1);
 		bar.Children.Add(_status);
-		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, look, theme, sample, retry, panels } };
+		// v2.1.1: Vector inside Flight, on or off.
+		CheckBox vector = new CheckBox { Content = "Vector", IsChecked = TelemetryPanelsSettings.Current.ShowVector, IsVisible = TelemetryPanelsSettings.Instruments, VerticalAlignment = VerticalAlignment.Center };
+		ToolTip.SetTip(vector, "Vector (your stick, throttle and keys) inside the Flight panel. Off: Flight without it. The Vector panel shows it on its own.");
+		vector.IsCheckedChanged += (object? _, Avalonia.Interactivity.RoutedEventArgs _) =>
+		{
+			if ((vector.IsChecked == true) != TelemetryPanelsSettings.Current.ShowVector)
+				TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { ShowVector = vector.IsChecked == true });
+		};
+		look.SelectionChanged += (object? _, SelectionChangedEventArgs _) => vector.IsVisible = look.SelectedIndex == 0;
+		// Place the telemetry panels on the game from here too: Configure Screen Overlay, at their real sizes.
+		Button place = new Button { Content = "Place on Screen…" };
+		ToolTip.SetTip(place, "Configure Screen Overlay: put telemetry panels on the game, move, size and group them with the other panels.");
+		place.Click += (object? _, Avalonia.Interactivity.RoutedEventArgs _) => { if (Instruments.Shell is { } shell) OverlayLayoutWindow.Open(this, shell); };
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, look, theme, vector, sample, retry, panels, place } };
 		Grid.SetColumn(buttons, 2);
 		bar.Children.Add(buttons);
 		Grid root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };

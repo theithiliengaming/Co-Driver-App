@@ -72,6 +72,9 @@ public sealed record TelemetryPanelsSettings
 	/// <summary>The Instruments look's color theme (<see cref="TelemetryTheme.All"/>).</summary>
 	public string Theme { get; init; } = TelemetryTheme.Base.Name;
 
+	/// <summary>Vector inside Flight (v2.1.1: a switch). Vector as its own panel is the Vector panel.</summary>
+	public bool ShowVector { get; init; } = true;
+
 	/// <summary>Each Instruments panel's level of detail: 1 Labeled, 2 Icons, 3 Graphic (1 when not set).</summary>
 	public Dictionary<string, int> Levels { get; init; } = new();
 
@@ -87,7 +90,7 @@ public sealed record TelemetryPanelsSettings
 	public string StyleKey(string id, bool onGame)
 	{
 		string key = Look + "|" + Theme + "|" + LevelOf(id);
-		if (id == "tele-i-flight") key += VectorApart(onGame) ? "|apart" : "|in";
+		if (id == "tele-i-flight") key += !ShowVector ? "|novector" : VectorApart(onGame) ? "|apart" : "|in";
 		return key;
 	}
 
