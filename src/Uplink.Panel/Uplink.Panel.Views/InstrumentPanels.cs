@@ -809,7 +809,7 @@ internal static class Instruments
 			Grid.SetColumn(side, 1);
 			head.Children.Add(side);
 			var stack = new StackPanel { Spacing = 8, Children = { head } };
-			if (rows.Children.Count > 4) stack.Children.Add(rows);
+			if (rows.Children.Count > 2 || k.L == 1) stack.Children.Add(rows);
 			else side.Children.Add(rows);
 			body.Children.Add(stack);
 		});
