@@ -25,6 +25,9 @@ public sealed class TelemetryDashboard : UserControl
 	private static readonly IBrush Warn = UiTheme.Brush(0xFFFFD666u);
 	private static readonly IBrush Bad = UiTheme.Brush(0xFFFF6B6Bu);
 
+	/// <summary>CI: start the dashboard at this panel, so the screenshot shows the ones further down.</summary>
+	public static string? PreviewFrom;
+
 	private readonly GameTelemetryHub _hub;
 	private readonly WrapPanel _panels = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 16, 16) };
 	private readonly List<TelemetryModuleView> _views = new();
@@ -106,7 +109,8 @@ public sealed class TelemetryDashboard : UserControl
 
 		_panels.Children.Clear();
 		_views.Clear();
-		foreach (TelemetryPanelInfo info in own.Where(p => s.InApp(p.Id)))
+		int from = PreviewFrom == null ? 0 : Math.Max(0, own.FindIndex(p => p.Id == PreviewFrom));
+		foreach (TelemetryPanelInfo info in own.Skip(from).Where(p => s.InApp(p.Id)))
 		{
 			TelemetryModuleView v = new TelemetryModuleView(info, onGame: false) { Margin = new Thickness(0, 0, 12, 12), VerticalAlignment = VerticalAlignment.Top };
 			_views.Add(v);

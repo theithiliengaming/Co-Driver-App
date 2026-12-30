@@ -126,7 +126,7 @@ internal static class Instruments
 			ToolTip.SetTip(this, name);
 			if (level == 1)
 			{
-				_name = new TextBlock { Text = name.ToUpperInvariant(), FontSize = 7.5, FontWeight = FontWeight.SemiBold, LetterSpacing = 0.4, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 60 };
+				_name = new TextBlock { Text = name.ToUpperInvariant(), FontSize = 8, FontWeight = FontWeight.SemiBold, LetterSpacing = 0.4, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 68 };
 				Child = new StackPanel { Spacing = 2, Margin = new Thickness(1, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { _icon, _name } };
 				_icon.HorizontalAlignment = HorizontalAlignment.Center;
 			}
@@ -152,7 +152,8 @@ internal static class Instruments
 
 	private static UniformGrid TilesInto(TelemetryModuleView? m, Kit k, Color on, double height, (string Icon, string Name, Func<TelemetryData, Chip> State)[] items)
 	{
-		var grid = new UniformGrid { Columns = items.Length, Margin = new Thickness(0, 0, -3, -3) };
+		// Level 1 has names under the icons: two rows of four, so they fit.
+		var grid = new UniformGrid { Columns = k.L == 1 && items.Length > 5 ? (items.Length + 1) / 2 : items.Length, Margin = new Thickness(0, 0, -3, -3) };
 		var tiles = new List<(Tile T, Func<TelemetryData, Chip> S)>();
 		foreach (var (icon, name, state) in items)
 		{
@@ -228,8 +229,10 @@ internal static class Instruments
 			{
 				TextBlock n = Num(15);
 				nums.Add(n);
-				var left = Row(6, new IconView(r.Icon, 14, Kit.Muted), n);
-				list.Children.Add(k.L == 1 ? Spread(left, Label(r.Name, Kit.Muted, 8)) : left);
+				// Level 1: the name under the value (beside it there's no room next to the dial).
+				list.Children.Add(k.L == 1
+					? Row(7, new IconView(r.Icon, 14, Kit.Muted), new StackPanel { Spacing = 1, Children = { n, Label(r.Name, Kit.Muted, 7.5) } })
+					: Row(6, new IconView(r.Icon, 14, Kit.Muted), n));
 			}
 			stats = list;
 			statsUpdate = d =>

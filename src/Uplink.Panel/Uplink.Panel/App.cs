@@ -965,6 +965,8 @@ public class App : Application
 			if (lookAt >= 0 && lookAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = array[lookAt + 1] });
 			int themeAt = Array.IndexOf(array, "--tele-theme");
 			if (themeAt >= 0 && themeAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = TelemetryTheme.Named(array[themeAt + 1]).Name });
+			int fromAt = Array.IndexOf(array, "--tele-from");
+			if (fromAt >= 0 && fromAt + 1 < array.Length) Uplink.Panel.Views.TelemetryDashboard.PreviewFrom = array[fromAt + 1];
 			int levelAt = Array.IndexOf(array, "--tele-level");
 			if (levelAt >= 0 && levelAt + 1 < array.Length && int.TryParse(array[levelAt + 1], out int teleLevel))
 			{
