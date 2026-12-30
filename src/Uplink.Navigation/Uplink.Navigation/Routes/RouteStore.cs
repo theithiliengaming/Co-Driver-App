@@ -70,10 +70,10 @@ public sealed class RouteStore
 	/// <summary>The race position section (place in the field, from the server during a live event) on the left of the route bar.</summary>
 	public bool PlaceShown { get; private set; } = true;
 
-	/// <summary>Which side of the game window the route bar lines up with (default: centre).</summary>
+	/// <summary>Which side of the game window the route bar lines up with (default: center).</summary>
 	public RouteBarAnchor BarAnchor { get; private set; } = RouteBarAnchor.Centre;
 
-	/// <summary>Sideways offset of the route bar, pixels. Centre: + right / − left. Left or Right: gap from that edge, inwards.</summary>
+	/// <summary>Sideways offset of the route bar, pixels. Center: + right / − left. Left or Right: gap from that edge, inwards.</summary>
 	public int BarOffsetX { get; private set; }
 
 	/// <summary>Gap between the top of the game window and the route bar, pixels.</summary>
@@ -648,7 +648,7 @@ public sealed class RouteStore
 	}
 
 	/// <summary>
-	/// On (the default): a newly marked point takes the icon and colour of the point marked last on that route. The
+	/// On (the default): a newly marked point takes the icon and color of the point marked last on that route. The
 	/// first point of a route is still a blue waypoint.
 	/// </summary>
 	public bool CopyLastStyle { get; private set; } = true;
@@ -663,7 +663,7 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
-	/// <summary>Gives a just-marked point the icon and colour of the route's last marked point (when <see cref="CopyLastStyle"/> is on).</summary>
+	/// <summary>Gives a just-marked point the icon and color of the route's last marked point (when <see cref="CopyLastStyle"/> is on).</summary>
 	public void StyleLikeLast(RouteLayer layer, RoutePoint point)
 	{
 		if (!CopyLastStyle) return;
@@ -739,7 +739,7 @@ public sealed class RouteStore
 		Changed?.Invoke();
 	}
 
-	/// <summary>Where the route bar goes over the game: lined up left, centre or right, moved sideways, and down from the top.</summary>
+	/// <summary>Where the route bar goes over the game: lined up left, center or right, moved sideways, and down from the top.</summary>
 	public void SetBarPlacement(RouteBarAnchor anchor, int offsetX, int padTop)
 	{
 		lock (_gate)

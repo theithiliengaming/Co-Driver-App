@@ -674,7 +674,7 @@ public class MainWindow : Window
 				list.Add(new Views.TapeMark(NavMapProjection.BearingDeg(here, p), t.Route.Icon, C(t.Route.Colour), isNext, isNext ? t.Point.Name + "  " + RouteFormat.ShortDistance(Vec.Distance(here, p)) : ""));
 			}
 		}
-		// Navigating from the Route Map: the other shown layers' points too, as reference marks (ghosted ones in grey).
+		// Navigating from the Route Map: the other shown layers' points too, as reference marks (ghosted ones in gray).
 		RouteMapSettings rmt = RouteMapSettings.Current;
 		if (OverlayExtras.Current.HeadingMarkers && rmt.FromRouteMap)
 		{
@@ -922,7 +922,7 @@ public class MainWindow : Window
 			return;
 		}
 		_navToBar ??= new Views.NavToBarWindow(shell);
-		// A set width (fits the longest names); narrower only when the Nav Map itself is smaller. Centred over the map.
+		// A set width (fits the longest names); narrower only when the Nav Map itself is smaller. Centered over the map.
 		const double BarWidth = 340;
 		double w = Math.Min(BarWidth, Math.Max(160, map.Width));
 		if (Math.Abs(_navToBar.Width - w) > 0.5) _navToBar.Width = w;
@@ -980,7 +980,7 @@ public class MainWindow : Window
 					(double right, double ahead) = NavMapProjection.HeadingUp(east, north, heading);
 					pts.Add(new NavMapMark("u:" + layer.Id + ":" + p.Id, p.Name, p.Icon, p.Colour, right, ahead, 1.0, false, RouteTies.IsWaypoint(layer, p), false, true, order++, false));
 				}
-				// Route Map layers keep their own look (coloured or ghosted, and opacity); a single underlay route is ghosted.
+				// Route Map layers keep their own look (colored or ghosted, and opacity); a single underlay route is ghosted.
 				underlay.Add((pts, Math.Clamp(rm.FromRouteMap ? opacity : opacity * rm.UnderlayOpacity, 0.1, 1.0), coloured));
 			}
 		}

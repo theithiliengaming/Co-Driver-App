@@ -20,8 +20,8 @@ namespace Uplink.Panel.Views;
 /// <summary>
 /// Race Control ▸ Feed check (beta): watches drivers' VDO.Ninja feeds on this PC for r_DisplayInfo, for drivers racing without
 /// Co-Driver. Open a driver's feed, put a box round the corner where r_DisplayInfo draws, calibrate with the driver (off, then on
-/// for about 5 s), and switch the check on. Each feed is sampled in turn; the driver's light (green / yellow / grey) moves on the
-/// board and every yellow and grey is logged with its length. Nothing is installed on the driver's PC, and nothing is decided
+/// for about 5 s), and switch the check on. Each feed is sampled in turn; the driver's light (green / yellow / gray) moves on the
+/// board and every yellow and gray is logged with its length. Nothing is installed on the driver's PC, and nothing is decided
 /// automatically. The feed windows must stay visible on screen (a second monitor works well).
 /// </summary>
 public sealed class FeedCheckView : UserControl
@@ -70,8 +70,8 @@ public sealed class FeedCheckView : UserControl
 		page.Children.Add(new TextBlock
 		{
 			Text = "For drivers racing without Uplink (or any driver, on request): race control checks their VDO.Ninja feed for r_DisplayInfo. 1) Open feed (keep the window visible). "
-				+ "2) Set box… round the top-right corner where r_DisplayInfo draws. 3) In voice, ask the driver for r_DisplayInfo off: press Off. Then on for 5 s: press On. "
-				+ "4) Switch Check on. If On isn't clearly different from Off, the feed is too poor to check (grey) - the driver raises their share quality or crops less. "
+				+ "2) Set box… around the top-right corner where r_DisplayInfo draws. 3) In voice, ask the driver for r_DisplayInfo off: press Off. Then on for 5 s: press On. "
+				+ "4) Switch Check on. If On isn't clearly different from Off, the feed is too poor to check (gray) - the driver raises their share quality or crops less. "
 				+ "Calibrate… walks you through step 3. Boxes and calibrations are kept for the event, and a still of the feed is saved each time a light turns yellow (Stills). "
 				+ "Not yet proven on real feeds: test with a few drivers first (resolutions, snowy backgrounds, share quality).",
 			Foreground = Muted, FontSize = 12.0, TextWrapping = TextWrapping.Wrap
@@ -178,7 +178,7 @@ public sealed class FeedCheckView : UserControl
 		Remember(name, w);
 		_status.Text = w.Threshold != null
 			? $"{name}: calibrated ({Quality(w)}). Ask them to turn r_DisplayInfo off again, then switch Check on."
-			: $"{name}: on and off look the same in that box - check the box sits on r_DisplayInfo, and ask them to raise their share quality (or race grey, marshal's call).";
+			: $"{name}: on and off look the same in that box - check the box sits on r_DisplayInfo, and ask them to raise their share quality (or race gray, marshal's call).";
 		paint();
 	}
 
@@ -219,7 +219,7 @@ public sealed class FeedCheckView : UserControl
 		Button box = new Button { Content = w.Box == null ? "Set box…" : "Box ✓" };
 		box.Click += async (object? _, RoutedEventArgs _) =>
 		{
-			PixelRect? picked = await RegionPicker.PickAsync(TopLevel.GetTopLevel(this) as Window, $"Drag a box round the corner of {x.Name}'s feed where r_DisplayInfo draws (Esc cancels)");
+			PixelRect? picked = await RegionPicker.PickAsync(TopLevel.GetTopLevel(this) as Window, $"Drag a box around the corner of {x.Name}'s feed where r_DisplayInfo draws (Esc cancels)");
 			if (picked == null) return;
 			w.Box = picked;
 			w.Off = w.On = w.Threshold = null;
@@ -249,9 +249,9 @@ public sealed class FeedCheckView : UserControl
 			dot.Fill = ink;
 			state.Foreground = ink;
 			state.Text = w.Box == null ? "no box yet"
-				: w.Threshold == null ? (w.Off == null || w.On == null ? $"calibrate: off {(w.Off is { } o ? o.ToString("0.000") : "-")}, on {(w.On is { } n ? n.ToString("0.000") : "-")}" : "on and off look the same - feed too poor (grey)")
+				: w.Threshold == null ? (w.Off == null || w.On == null ? $"calibrate: off {(w.Off is { } o ? o.ToString("0.000") : "-")}, on {(w.On is { } n ? n.ToString("0.000") : "-")}" : "on and off look the same - feed too poor (gray)")
 				: !w.Enabled ? $"ready · {Quality(w)} · line {w.Threshold:0.000}"
-				: !w.LastOk ? "GREY · can't read the box (window hidden or moved?)"
+				: !w.LastOk ? "GRAY · can't read the box (window hidden or moved?)"
 				: (w.Showing ? "YELLOW · r_DisplayInfo seen" : "GREEN") + $" · {w.LastScore:0.000} / {w.Threshold:0.000}";
 		}
 		_painters.Add(Paint);

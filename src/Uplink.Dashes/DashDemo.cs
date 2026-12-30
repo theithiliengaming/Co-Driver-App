@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Uplink.Dashes;
 
-/// <summary>A made-up drive and flight, so a dash can be seen working without the game. Clearly labelled as sample data wherever it shows.</summary>
+/// <summary>A made-up drive and flight, so a dash can be seen working without the game. Clearly labeled as sample data wherever it shows.</summary>
 public sealed class DashDemo
 {
 	/// <summary>With the game sending a vehicle, the sample plays this long and then hands back to it.</summary>

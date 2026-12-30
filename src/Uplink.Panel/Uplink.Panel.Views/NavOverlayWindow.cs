@@ -119,7 +119,7 @@ public class NavOverlayWindow : Window
 			ScreenPoint? screen = target.Screen;
 			if (target.Party != null)
 			{
-				// Party members: a marker in their colour when in view, else an arrow at the screen edge (also behind you).
+				// Party members: a marker in their color when in view, else an arrow at the screen edge (also behind you).
 				// With "keep party and team markers in focus", anyone outside the focus box rides its edge instead.
 				if (screen is { InFront: true, OnScreen: true } seen && (!OverlayExtras.Current.PartyFocus || FocusBox(num, num2).Contains(seen.X, seen.Y)))
 				{
@@ -238,7 +238,7 @@ public class NavOverlayWindow : Window
 		Add(canvas, control, x + 9.0 + 4.0, y - 10.0);
 	}
 
-	/// <summary>A point from the racer's route layer: its icon in its colour, numbered label beside it.</summary>
+	/// <summary>A point from the racer's route layer: its icon in its color, numbered label beside it.</summary>
 	private void RouteMarker(Canvas canvas, double x, double y, NavTargetViewModel target, RouteTarget route)
 	{
 		IBrush brush = BrushOf(route.Colour);
@@ -350,7 +350,7 @@ public class NavOverlayWindow : Window
 	}
 
 	/// <summary>
-	/// Top-centre banner: the next point on the racer's route (icon, number and name, distance and
+	/// Top-center banner: the next point on the racer's route (icon, number and name, distance and
 	/// heading), then its note in large type once they are within <see cref="RouteProgress.NoteKm"/>.
 	/// </summary>
 	private void RouteBanner(Canvas canvas, double centreX, double top, RouteNext next, IReadOnlyList<NavTargetViewModel> targets)
@@ -447,7 +447,7 @@ public class NavOverlayWindow : Window
 		return new SolidColorBrush(Color.FromArgb(200, r, g, b));
 	}
 
-	/// <summary>A party member in view: a dot in their colour, their name, role and distance under it.</summary>
+	/// <summary>A party member in view: a dot in their color, their name, role and distance under it.</summary>
 	private void PartyMarker(Canvas canvas, double x, double y, NavTargetViewModel target, PartyLook look)
 	{
 		IBrush colour = BrushOf(look.Colour);

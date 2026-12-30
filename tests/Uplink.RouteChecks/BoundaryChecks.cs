@@ -10,7 +10,7 @@ internal static class BoundaryChecks
 		const double R = 413.9;
 		Vec3 P(double eastM, double northM, double upM)
 		{
-			// Around lat 12, lon 97 on Bloom, metres east/north/up.
+			// Around lat 12, lon 97 on Bloom, meters east/north/up.
 			double lat = 12 + northM / 1000 / R * 180 / Math.PI, lon = 97 + eastM / 1000 / (R * Math.Cos(12 * Math.PI / 180)) * 180 / Math.PI;
 			return Geodetic.ToLocal(new Geographic(lat, lon, upM), R);
 		}

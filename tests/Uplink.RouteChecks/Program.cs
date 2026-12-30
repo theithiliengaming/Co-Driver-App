@@ -71,7 +71,7 @@ Check(RouteFile.FileNameFor(layer) == "my-daymar-line.route.json", "export file 
 
 // Overlay targets
 var targets = RouteTargets.From(layer);
-Check(targets.Count == 1 && targets[0].Order == 1 && targets[0].Point.Name == "Cliff edge", "only shown points are targets, in route order, labelled with their own name");
+Check(targets.Count == 1 && targets[0].Order == 1 && targets[0].Point.Name == "Cliff edge", "only shown points are targets, in route order, labeled with their own name");
 Check(targets[0].Point.Frame == NavFrame.Local && targets[0].Point.Container == Daymar && RouteTargets.IsFromRoute(targets[0].Point), "targets are local to the route's container");
 layer.Shown = false;
 Check(RouteTargets.From(layer).Count == 0, "a hidden layer draws nothing");
@@ -253,7 +253,7 @@ keyAgain.SetShortLabels(true);
 var keyThird = new RouteStore(keyFolder);
 keyThird.Load();
 Check(keyThird.ShortLabels, "the short-labels choice is remembered");
-Check(keyThird.TurnShown && keyThird.NotesShown && keyThird.PlaceShown && keyThird.BarShown && keyThird.TurnScale == 1.0 && keyThird.BarAnchor == RouteBarAnchor.Centre && keyThird.BarOffsetX == 0 && keyThird.BarPadTop == RouteStore.DefaultBarPadTop && keyThird.TurnKey == "Ctrl+Shift+F8", "route bar defaults: shown, size 1, top centre of the game, Ctrl+Shift+F8");
+Check(keyThird.TurnShown && keyThird.NotesShown && keyThird.PlaceShown && keyThird.BarShown && keyThird.TurnScale == 1.0 && keyThird.BarAnchor == RouteBarAnchor.Centre && keyThird.BarOffsetX == 0 && keyThird.BarPadTop == RouteStore.DefaultBarPadTop && keyThird.TurnKey == "Ctrl+Shift+F8", "route bar defaults: shown, size 1, top center of the game, Ctrl+Shift+F8");
 keyThird.SetTurn(false);
 keyThird.SetNotes(true);
 keyThird.SetPlace(false);
@@ -367,7 +367,7 @@ Check(HStep(17)?.Call == TurnCall.Straight && HStep(22)?.Call == TurnCall.Right3
 Check(TurnGuide.Describe(TurnCall.Left60) == (-60, "60° L") && TurnGuide.Describe(TurnCall.TurnAround).Text == "TURN AROUND", "arrow angles and texts");
 
 // Short labels
-Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in metres under 1 km");
+Check(RouteFormat.ShortDistance(0.9) == "900 m" && RouteFormat.ShortDistance(0.0456) == "50 m", "short distance in meters under 1 km");
 Check(RouteFormat.ShortDistance(2.14) == "2.1 km" && RouteFormat.ShortDistance(14.4) == "14 km", "short distance in km");
 Check(RouteFormat.ShortDistance(null) == "" && RouteFormat.ShortLabel("Shubin", null) == "Shubin", "no distance yet: just the name");
 Check(RouteFormat.ShortLabel("1", 0.9) == "1·900m" && RouteFormat.ShortLabel("Shubin", 2.14) == "Shubin·2.1km", "short label is the point's own name and distance, tight");
@@ -390,7 +390,7 @@ var anHourLater = markedAt.AddHours(1);
 var wherePointIsLater = NavPoints.GlobalAt(fixedPoint, moon, anHourLater)!.Value;
 Check(Vec.Distance(wherePointIsLater, moon.LocalToGlobal(onGround, anHourLater)) * 1000 < 0.01, "the Local mark turns with the moon (no drift)");
 var oldGlobalMark = NavPoints.FromSample("x2", "Mark 2", unread, "s");
-Check(oldGlobalMark.Frame == NavFrame.Global && Vec.Distance(NavPoints.GlobalAt(oldGlobalMark, null, anHourLater)!.Value, moon.LocalToGlobal(onGround, anHourLater)) > 10, "without the fix the same mark would be Global and drift kilometres in an hour");
+Check(oldGlobalMark.Frame == NavFrame.Global && Vec.Distance(NavPoints.GlobalAt(oldGlobalMark, null, anHourLater)!.Value, moon.LocalToGlobal(onGround, anHourLater)) > 10, "without the fix the same mark would be Global and drift kilometers in an hour");
 var pinned = moon.GlobalToLocal(new Vec3(oldGlobalMark.X, oldGlobalMark.Y, oldGlobalMark.Z), markedAt);
 Check(LocalFix.NearestBody(groundGlobal, frames) == moon && Vec.Distance(pinned, onGround) * 1000 < 0.01, "a drifted Global mark can be pinned back where it was saved");
 
@@ -436,8 +436,8 @@ Check(routeLayer.TryMark(fixedSample, null, out _, out _) && routeLayer.Containe
 	Directory.Delete(brightFolder, true);
 
 	// A 2560-wide game at x=0; bar 700 wide.
-	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Centre, 0, 0, 2560, 700) == 930, "centre: the bar's middle is the game's middle");
-	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Centre, -100, 100, 2560, 700) == 930, "centre: offset moves it, on a game window not at the screen edge");
+	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Centre, 0, 0, 2560, 700) == 930, "center: the bar's middle is the game's middle");
+	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Centre, -100, 100, 2560, 700) == 930, "center: offset moves it, on a game window not at the screen edge");
 	Check(RouteBarPlacement.BarLeft(RouteBarAnchor.Left, 20, 0, 2560, 700) == 20 && RouteBarPlacement.BarLeft(RouteBarAnchor.Right, 20, 0, 2560, 700) == 1840, "left / right: the offset is the gap from that edge");
 	foreach (var a in new[] { RouteBarAnchor.Left, RouteBarAnchor.Centre, RouteBarAnchor.Right })
 		Check(RouteBarPlacement.BarLeft(a, RouteBarPlacement.OffsetFor(a, 1234, 0, 2560, 700), 0, 2560, 700) == 1234, $"dragging the bar keeps it lined up {a}");
@@ -622,7 +622,7 @@ Console.WriteLine("== attached points, groups and locks (Routes editor)");
 	var (tl, tt) = ScreenPlacement.Place(ScreenAnchor.TopLeft, 10, 20, 100, 50, 1920, 1080, 300, 300);
 	Check(tl == 110 && tt == 70, "top left of a game window that is not at the screen corner");
 	var (cl, ct) = ScreenPlacement.Place(ScreenAnchor.MiddleLeft, 0, 0, 0, 0, 1000, 800, 200, 200);
-	Check(cl == 0 && ct == 300, "middle left is centred up and down");
+	Check(cl == 0 && ct == 300, "middle left is centered up and down");
 
 	foreach (var anc in Enum.GetValues<ScreenAnchor>())
 	{
@@ -674,7 +674,7 @@ Console.WriteLine("== attached points, groups and locks (Routes editor)");
 }
 
 
-// Co-Driver parties: keys, roles, names, colours and the messages.
+// Co-Driver parties: keys, roles, names, colors and the messages.
 {
 	var k = Uplink.Protocol.PartyKeys.New();
 	Check(k.Length == 8 && k.All(c => Uplink.Protocol.PartyKeys.Alphabet.Contains(c)), "party keys are 8 easy-to-read characters");
@@ -709,7 +709,7 @@ Console.WriteLine("== attached points, groups and locks (Routes editor)");
 	var pt = pm.Targets(nowP, "me", party, c => c == "Stanton2b Daymar" ? "OOC_Stanton_2b_Daymar" : c);
 	Check(pt.Count == 1 && pt[0].Id == "party:w" && pt[0].Name == "Wren" && pt[0].Comment == "Co-Driver" && pt[0].Container == "OOC_Stanton_2b_Daymar", "party targets: fresh members only, never yourself or someone who left, named, with their role (even with their PC clock off)");
 	Check(pm.Targets(nowP, "me", new Uplink.Protocol.PartyState { PartyId = "p", Hidden = true, Members = party.Members }, c => c).Count == 0, "hidden by a live event: no party targets");
-	Check(Uplink.Panel.PartyMembers.IsParty(pt[0]) && Uplink.Panel.PartyMembers.UuidOf(pt[0]) == "w", "party targets are recognised");
+	Check(Uplink.Panel.PartyMembers.IsParty(pt[0]) && Uplink.Panel.PartyMembers.UuidOf(pt[0]) == "w", "party targets are recognized");
 	var lifted = pm.Targets(nowP, "me", party, c => c, liftM: 3)[0];
 	double r0 = Math.Sqrt(1 + 4 + 9), r1 = Math.Sqrt(lifted.X * lifted.X + lifted.Y * lifted.Y + lifted.Z * lifted.Z);
 	Check(Math.Abs((r1 - r0) * 1000 - 3) < 0.01 && Math.Abs(lifted.X / lifted.Z - 1.0 / 3) < 1e-9, $"marker height: +3 m moves a party marker 3 m straight up ({(r1 - r0) * 1000:0.00} m)");
@@ -874,7 +874,7 @@ Console.WriteLine("== event desk: checking a trail against the course");
 	List<DateTime> splits = [vT0.AddSeconds(80), vT0.AddSeconds(160)];
 	var good = Uplink.Core.Events.EventVerify.Check("Kade", "Finished", vGates, vLine, splits, vT0, clean);
 	Check(good.Verdict == "clean" && good.Checkpoints.All(c => c.Logged && c.ClosestM < 30) && good.Gaps == 0 && good.Jumps == 0 && good.MaxSpeedKph is > 85 and < 95,
-		$"a clean run: both gates timed, trail passes within metres, 90 km/h, no gaps or jumps ({good.Verdict}, {good.MaxSpeedKph} km/h)");
+		$"a clean run: both gates timed, trail passes within meters, 90 km/h, no gaps or jumps ({good.Verdict}, {good.MaxSpeedKph} km/h)");
 	Check(good.Checkpoints[0].SplitMs == 80_000, "the split comes from the server's timing");
 	var jumpy = Drive(i => i < 40 ? i * 0.025 : 4.0 + (i - 40) * 0.001, 60);   // 1 km then a 3 km leap
 	var jumped = Uplink.Core.Events.EventVerify.Check("Ash", "Finished", vGates, vLine, [vT0.AddSeconds(41), vT0.AddSeconds(41)], vT0, jumpy);
@@ -1024,7 +1024,7 @@ Console.WriteLine("== Route Map (v1.1.2)");
 	rmStore.SetRelog(rmLayer.Id, "p1");
 	Check(rmStore.Relog is { } rl && rl.Point == "p1", "a re-log waits for the mark key");
 	rmStore.ClearRelog();
-	Check(rmStore.Relog == null, "a re-log can be cancelled");
+	Check(rmStore.Relog == null, "a re-log can be canceled");
 	try { Directory.Delete(rmFolder, true); } catch { }
 }
 
@@ -1356,7 +1356,7 @@ Console.WriteLine("== live flight practice (Co-Pilot)");
 		string dxf = Uplink.Navigation.Terrain.TerrainExport.Dxf(oneM, "Daymar", xf);
 		Check(dxf.Split('\n').Count(l => l == "LINE") == oneM.Contours.Count && dxf.TrimEnd().EndsWith("EOF") && dxf.Contains("TOPO_MAJOR"), "export: DXF has every topo line, majors on their own layer");
 		var (le, ln, lu) = xf.Local(new Vec3(R + 0.05, 0.2, -0.1));
-		Check(Math.Abs(le - 200) < 0.01 && Math.Abs(ln + 100) < 0.01 && Math.Abs(lu - 50) < 0.2, $"export: the frame is metres east, north, up ({le:0.0}, {ln:0.0}, {lu:0.0})");
+		Check(Math.Abs(le - 200) < 0.01 && Math.Abs(ln + 100) < 0.01 && Math.Abs(lu - 50) < 0.2, $"export: the frame is meters east, north, up ({le:0.0}, {ln:0.0}, {lu:0.0})");
 		string xyz = Uplink.Navigation.Terrain.TerrainExport.Xyz(new[] { (1.0, 2.0, 3.0) }, "Daymar", xf, "test");
 		Check(xyz.EndsWith("1 2 3\n") && xyz.Split('\n').Count(l => l.StartsWith("#")) == 5, "export: XYZ is a header and one point per line");
 		var anchored = new Uplink.Navigation.Terrain.GroundGrid("Daymar");
@@ -1472,7 +1472,7 @@ Console.WriteLine("== feed check (v1.1)");
 			for (int x = 0; x < w; x++)
 			{
 				int i = (y * w + x) * 4;
-				byte v = (byte)(120 + rng.Next(30)); // mid-grey terrain with a little noise
+				byte v = (byte)(120 + rng.Next(30)); // mid-gray terrain with a little noise
 				if (text && y % 6 < 3 && x % 4 < 2 && y < h / 2) v = 240; // white glyph strokes on the dark text block
 				else if (text && y < h / 2) v = 30;
 				px[i] = px[i + 1] = px[i + 2] = v;
@@ -1979,7 +1979,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		"Starmap's PoiName, XCoord/YCoord/ZCoord (km), Planet, Type and Comment are taken");
 	Check(sm.Select(p => p.Body).Distinct().Count() == 2, "points keep their moon or planet, so they can go to a route each");
 	var semi = RouteCsv.Read("Name;X (m);Y (m);Z (m)\n\"A\";1500,5;-2000;250", out _, out _);
-	Check(semi != null && semi[0].X == 1.5005 && semi[0].Y == -2.0 && semi[0].Z == 0.25, "semicolon files with decimal commas, and metre columns, are read in km");
+	Check(semi != null && semi[0].X == 1.5005 && semi[0].Y == -2.0 && semi[0].Z == 0.25, "semicolon files with decimal commas, and meter columns, are read in km");
 	Check(RouteCsv.Read("Name,Latitude,Longitude\nA,1,2", out string? llProblem, out _) == null && llProblem!.Contains("XCoord"), "latitude and longitude alone are refused with a clear reason");
 	var csvLayer = new RouteLayer { Name = "Sheet", Container = "OOC_Stanton_2b_Daymar" };
 	csvLayer.Points.Add(new RoutePoint { Id = "a", Name = "Start, north gate", X = 1.2346, Y = -2, Z = 3, Icon = "checkpoint", Colour = "#FF7700", Note = "say \"go\"" });
@@ -1987,7 +1987,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	string written = RouteCsv.Write(csvLayer, "Daymar");
 	var csvBack = RouteCsv.Read(written, out string? backProblem, out _);
 	Check(backProblem == null && csvBack!.Count == 2 && csvBack[0].Name == "Start, north gate" && csvBack[0].X == 1.235 && csvBack[0].Icon == "checkpoint" && csvBack[0].Colour == "#FF7700" && csvBack[0].Note == "say \"go\"" && csvBack[1].Shown == false && csvBack[1].Body == "Daymar",
-		"a route written as a spreadsheet reads back: names with commas, quotes, icons, colours, hidden points");
+		"a route written as a spreadsheet reads back: names with commas, quotes, icons, colors, hidden points");
 
 	// A rally sheet with a Kind column of short codes (st / cp / fi) and a System column.
 	string rally = "name,kind,system,body,x,y,z\r\n" +
@@ -2005,7 +2005,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		if (fileRows != null)
 		{
 			double far = fileRows.Max(r => Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z)), near = fileRows.Min(r => Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z));
-			Console.WriteLine($"file: distance from the moon's centre {near:0.0}-{far:0.0} km");
+			Console.WriteLine($"file: distance from the moon's center {near:0.0}-{far:0.0} km");
 		}
 	}
 }
@@ -2033,7 +2033,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	var nyx = ContainerFrame.From(list.Entries.Single(e => e.Classification == "nyx1"));
 	var hudGlobal = new Vec3(6468483.5872, -3794940.4973, -72.788);
 	var hudLocal = new Vec3(996.7593, 61.9027, -72.788);
-	Check(Math.Abs(Vec.Distance(hudGlobal, nyx.CentreKm) - Vec.Length(hudLocal)) < 0.01, "Nyx I: its centre fits a real reading within 10 m");
+	Check(Math.Abs(Vec.Distance(hudGlobal, nyx.CentreKm) - Vec.Length(hudLocal)) < 0.01, "Nyx I: its center fits a real reading within 10 m");
 	// The clock on screen shows whole seconds, and the ground turns about 0.7 km in one.
 	var seen = Enumerable.Range(-20, 41).Min(i => Vec.Distance(nyx.GlobalToLocal(hudGlobal, new DateTime(2026, 12, 26, 22, 42, 2, DateTimeKind.Utc).AddSeconds(i / 10.0)), hudLocal));
 	Check(seen < 0.05, "Nyx I: its turn fits the same reading, within the clock's rounding");
@@ -2060,7 +2060,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 {
 	Vec3 centre = GlobeProjection.Place(20, 40, 295);
 	var mid = GlobeProjection.Project(centre, centre);
-	Check(Math.Abs(mid.Right) < 1e-9 && Math.Abs(mid.Up) < 1e-9 && mid.Front, "globe: the centre is in the middle, facing you");
+	Check(Math.Abs(mid.Right) < 1e-9 && Math.Abs(mid.Up) < 1e-9 && mid.Front, "globe: the center is in the middle, facing you");
 	var north = GlobeProjection.Project(centre, GlobeProjection.Place(25, 40, 295));
 	var east = GlobeProjection.Project(centre, GlobeProjection.Place(20, 45, 295));
 	Check(north.Up > 20 && Math.Abs(north.Right) < 1e-9 && east.Right > 20, "globe: north is up and east is right");

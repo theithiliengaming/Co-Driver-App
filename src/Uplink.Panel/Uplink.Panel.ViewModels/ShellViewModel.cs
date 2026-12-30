@@ -410,7 +410,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	private readonly PartyMembers _partyMembers = new PartyMembers();
 
-	/// <summary>Party choices kept on this computer: markers on/off, your colours for others, your name and colour.</summary>
+	/// <summary>Party choices kept on this computer: markers on/off, your colors for others, your name and color.</summary>
 	public PartyLocal PartyLocal { get; } = new PartyLocal();
 
 	/// <summary>Raised when the party or the local party choices change (the Party window redraws).</summary>
@@ -424,7 +424,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	public bool SharesWithParty => Core.InParty && PartyLocal.Shown && Core.Party?.Hidden != true;
 
-	/// <summary>How a party member is drawn here: your colour for them, else theirs; their name and role.</summary>
+	/// <summary>How a party member is drawn here: your color for them, else theirs; their name and role.</summary>
 	public PartyLook? PartyLookFor(string targetId)
 	{
 		if (!targetId.StartsWith(PartyMembers.Prefix, StringComparison.Ordinal))
@@ -1981,7 +1981,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	/// <summary>
 	/// The game's container for a moon or planet as a spreadsheet names it (v1.5.4): its container name ("OOC_Stanton_2b_Daymar"),
-	/// its plain name ("Daymar") or its internal name ("Stanton2b"), any case. Null when the catalogue doesn't know it.
+	/// its plain name ("Daymar") or its internal name ("Stanton2b"), any case. Null when the catalog doesn't know it.
 	/// </summary>
 	public string? ContainerNamed(string text)
 	{
@@ -2039,7 +2039,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RouteLayer route = Routes.Active;
 		if (route == null && Routes.MarkIntoActive && NavigationOn)
 		{
-			// No route yet: the first mark starts one for this track, so marks get icons, colours and notes.
+			// No route yet: the first mark starts one for this track, so marks get icons, colors and notes.
 			route = CreateRoutesViewModel().NewRoute();
 		}
 		if (route != null && Routes.MarkIntoActive)
@@ -2070,7 +2070,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>Party members with a fresh position (for Nav to).</summary>
 	public IReadOnlyList<PartySpot> PartySpotsNow() => _partyMembers.Spots(Core.Time.UtcNow, Core.Uuid, Core.Party, ClassificationOf);
 
-	/// <summary>Where Nav to points: the target's position, name and colour, when it can be found on this moon or planet.</summary>
+	/// <summary>Where Nav to points: the target's position, name and color, when it can be found on this moon or planet.</summary>
 	public (Vec3 At, string Name, string Colour)? ResolveNavTo()
 	{
 		string? t = NavTo.Target;
@@ -2355,7 +2355,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		string text;
 		if (_locked)
 		{
-			text = "the organiser's Core";
+			text = "the organizer's Core";
 		}
 		else
 		{
@@ -2516,7 +2516,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			{
 				return "";
 			}
-			text = "in the grey area";
+			text = "in the gray area";
 		}
 		return text;
 	}
@@ -3101,7 +3101,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		// Everyday names for containers that aren't "OOC_..." ones (pyro3 → Bloom), everywhere a body is named.
 		var entries = _entries;
 		Uplink.Navigation.NavMapNotes.CommonName = c => entries.TryGetValue(c, out ContainerEntry? e) || TryAnyCase(entries, c, out e) ? (e!.Name.Length > 0 ? e.Name : null) : null;
-		// v2.0.5: 3D files that hold a body's own X/Y/Z are recognised by its radius.
+		// v2.0.5: 3D files that hold a body's own X/Y/Z are recognized by its radius.
 		TerrainLibrary.RadiusOf = c => BodyRadiusKm(c) ?? (TryAnyCase(entries, c, out ContainerEntry? any) && any!.RadiusKm > 0 ? any.RadiusKm : null);
 		Settings.CatalogStatus = string.Join("  ·  ", notes) + $"  ·  {Containers.Count} places the game's names are matched to";
 	}

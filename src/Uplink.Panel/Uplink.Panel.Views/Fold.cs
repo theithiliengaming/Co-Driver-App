@@ -40,7 +40,7 @@ public static class Fold
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 	}
 
-	/// <summary>A titled section whose body folds. <paramref name="small"/>: a small grey title (a part of a card).</summary>
+	/// <summary>A titled section whose body folds. <paramref name="small"/>: a small gray title (a part of a card).</summary>
 	public static Control Section(string key, string title, bool openByDefault, bool small, params Control[] body)
 	{
 		StackPanel inner = new StackPanel { Spacing = small ? 6 : 8 };

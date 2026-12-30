@@ -128,7 +128,7 @@ public sealed class HeadingTapeWindow : Window
 			double w = Bounds.Width, h = Bounds.Height, k = Scale;
 			if (OverlayGlass.On)
 			{
-				// v2.1 Instruments look: glass in the theme's tint, the one coloured edge along the top.
+				// v2.1 Instruments look: glass in the theme's tint, the one colored edge along the top.
 				ctx.DrawRectangle(OverlayGlass.Back(200), null, new Rect(0, 0, w, h), 3 * k, 3 * k);
 				ctx.FillRectangle(OverlayGlass.Edge(Cyan), new Rect(0, 0, w, 3 * k));
 			}

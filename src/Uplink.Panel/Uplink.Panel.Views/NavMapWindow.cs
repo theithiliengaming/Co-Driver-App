@@ -41,11 +41,11 @@ public sealed record NavMapFrame(double RangeKm, bool Auto, double HeadingDeg, I
 	/// <summary>No heading yet: drawn with north up.</summary>
 	public bool NorthUp { get; init; }
 
-	/// <summary>Nav to: a straight line from you to this (km right and ahead), with its name, distance and colour.</summary>
+	/// <summary>Nav to: a straight line from you to this (km right and ahead), with its name, distance and color.</summary>
 	public (double Right, double Ahead, string Name, double Km, string Colour)? NavTo { get; init; }
 
-	/// <summary>Routes drawn underneath to compare (grey, faded): each route's points in order, and its opacity.</summary>
-	/// <summary>Routes drawn underneath for reference: their points, opacity, and whether in their own colours (else ghosted grey).</summary>
+	/// <summary>Routes drawn underneath to compare (gray, faded): each route's points in order, and its opacity.</summary>
+	/// <summary>Routes drawn underneath for reference: their points, opacity, and whether in their own colors (else ghosted gray).</summary>
 	public IReadOnlyList<(IReadOnlyList<NavMapMark> Points, double Opacity, bool Coloured)> Underlay { get; init; } = Array.Empty<(IReadOnlyList<NavMapMark>, double, bool)>();
 
 	public static NavMapFrame Message(double rangeKm, bool auto, string note) => new NavMapFrame(rangeKm, auto, 0.0, Array.Empty<NavMapMark>(), null, null) { Note = note, NorthUp = true };
@@ -250,7 +250,7 @@ public sealed class NavMapWindow : Window
 			Fill = Cone
 		});
 
-		// Compare routes underneath: grey line and small grey icons, faded.
+		// Compare routes underneath: gray line and small gray icons, faded.
 		foreach (var (points, opacity, coloured) in frame.Underlay)
 		{
 			List<Point> line = points.Where(m => m.Waypoint).OrderBy(m => m.Order).Select(m => { (double x, double y) = Px(m.Right, m.Ahead); return new Point(x, y); }).ToList();
@@ -436,7 +436,7 @@ public sealed class NavMapWindow : Window
 		return icon;
 	}
 
-	/// <summary>A party member: a dot in their colour, ringed, the same size at every zoom.</summary>
+	/// <summary>A party member: a dot in their color, ringed, the same size at every zoom.</summary>
 	private static Control PartyDot(string colour) => new Ellipse { Width = 16, Height = 16, Fill = Brush(colour, 255), Stroke = Brushes.White, StrokeThickness = 2.0 };
 
 	private static Control TrackDot(double size) => new Ellipse { Width = size, Height = size, Fill = Edge, Stroke = Track, StrokeThickness = 2.0 };

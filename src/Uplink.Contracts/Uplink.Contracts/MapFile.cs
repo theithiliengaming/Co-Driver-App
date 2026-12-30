@@ -293,7 +293,7 @@ public static class MapFile
 									continue;
 								}
 							}
-							problem = "model '" + mapModelDto.File + "' has no usable 'scaleKmPerUnit'. It cannot be defaulted: a model's declared unit is whatever its exporter wrote, and this one would be three centimetres across";
+							problem = "model '" + mapModelDto.File + "' has no usable 'scaleKmPerUnit'. It cannot be defaulted: a model's declared unit is whatever its exporter wrote, and this one would be three centimeters across";
 							return false;
 						}
 						if (list.Count > 3)
@@ -458,11 +458,11 @@ public static class MapFile
 						return false;
 					}
 				}
-				problem = "gate '" + pointId + "' has no usable 'heightM' - metres tall, more than zero";
+				problem = "gate '" + pointId + "' has no usable 'heightM' - meters tall, more than zero";
 				return false;
 			}
 		}
-		problem = "gate '" + pointId + "' has no usable 'widthM' - metres across, more than zero";
+		problem = "gate '" + pointId + "' has no usable 'widthM' - meters across, more than zero";
 		return false;
 	}
 
@@ -502,7 +502,7 @@ public static class MapFile
 					handler.AppendFormatted(pointId);
 					handler.AppendLiteral("' is ");
 					handler.AppendFormatted(num4, "0.0");
-					handler.AppendLiteral(" km from the centre of its area, which is ");
+					handler.AppendLiteral(" km from the center of its area, which is ");
 					handler.AppendFormatted(valueOrDefault, "0.#");
 					handler.AppendLiteral(" km across the radius - the area has to hold its point");
 					problem = string.Create(invariantCulture, ref handler);
@@ -512,7 +512,7 @@ public static class MapFile
 				return true;
 			}
 		}
-		problem = "point '" + pointId + "' has an area with no usable 'radiusKm' - kilometres, more than zero";
+		problem = "point '" + pointId + "' has an area with no usable 'radiusKm' - kilometers, more than zero";
 		return false;
 	}
 

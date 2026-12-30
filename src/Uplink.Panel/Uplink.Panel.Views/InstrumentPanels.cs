@@ -15,8 +15,8 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// The Instruments look's panels (v2.1, owner 29 Dec 2026): Flight, Vector, Ship, Fuel &amp; Quantum, Combat, Pilot
-/// and Mission - rings, icons and lit tiles in a colour theme, at a level of detail: 1 Labeled (icon, value and label),
-/// 2 Icons (icon and value), 3 Graphic (shapes and colour; numbers only where they matter).
+/// and Mission - rings, icons and lit tiles in a color theme, at a level of detail: 1 Labeled (icon, value and label),
+/// 2 Icons (icon and value), 3 Graphic (shapes and color; numbers only where they matter).
 /// </summary>
 internal static class Instruments
 {
@@ -167,7 +167,7 @@ internal static class Instruments
 
 	private static void AddTiles(TelemetryModuleView m, UniformGrid g) => m.Add(g, (Action<TelemetryData>)g.Tag!);
 
-	/// <summary>Legend rows beside stacked rings: colour bar, icon, name (level 1), value.</summary>
+	/// <summary>Legend rows beside stacked rings: color bar, icon, name (level 1), value.</summary>
 	private static (Control View, Action<int, string> Set) Legend(Kit k, params (string Icon, Color Color, string Name)[] rows)
 	{
 		var stack = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center };

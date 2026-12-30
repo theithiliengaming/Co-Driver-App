@@ -8,7 +8,7 @@ using Uplink.Navigation.Inputs;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Flight's dial: speed (the theme's instrument colour) and boost (its accent) in a ring open at the bottom, and
+/// Flight's dial: speed (the theme's instrument color) and boost (its accent) in a ring open at the bottom, and
 /// altitude round the top as a white arc from 0 at the left to the scale's top at the right, with a marker and the
 /// value that move along it (owner, 29 Dec 2026).
 /// </summary>
@@ -157,7 +157,7 @@ internal sealed class ShieldShip : Control
 	{
 		var c = new Point(64, 64);
 		const double R = 54, span = 70;
-		// Front, back, left, right: centres up, down, left, right.
+		// Front, back, left, right: centers up, down, left, right.
 		double[] centres = Faces.Count == 2 ? new double[] { 0, 180 } : new double[] { 0, 180, 270, 90 };
 		if (Faces.Count <= 1)
 		{

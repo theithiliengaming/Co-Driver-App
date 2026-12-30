@@ -371,7 +371,7 @@ public class HudWindow : Window
 		border5.BorderBrush = new ImmutableSolidColorBrush(4280517006u);
 		border5.BorderThickness = new Thickness(1.0, 1.0, 1.0, 1.0);
 		border5.CornerRadius = new CornerRadius(8.0, 8.0, 8.0, 8.0);
-		// v2.1 Instruments look: dark glass in the theme's tint, the one coloured edge along the top.
+		// v2.1 Instruments look: dark glass in the theme's tint, the one colored edge along the top.
 		if (Views.OverlayGlass.On)
 		{
 			border5.Background = Views.OverlayGlass.Back();

@@ -18,7 +18,7 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// Maps ▸ Route Map: a big top-down map of your routes in the Nav Map's style. Up to five layers (routes from My Routes),
-/// each coloured or ghosted at its own opacity. NAV on a layer makes it the route you navigate by (when the route
+/// each colored or ghosted at its own opacity. NAV on a layer makes it the route you navigate by (when the route
 /// overlay navigates from the Route Map). ✎ on a layer edits its route: drag a point to move it, click one to edit
 /// it, + Point then click (and Confirm) to add one, 📍 to mark where you are. Not editing, clicking a route highlights
 /// it. Points placed here get a guessed height until re-logged in the game. Changes wait for 💾 Save.
@@ -393,7 +393,7 @@ public sealed partial class RouteMapView : UserControl
 			ToolTip.SetTip(shown, "Show this layer");
 			shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Shown = shown.IsChecked == true } : x).ToList() });
 			ToggleButton look = new ToggleButton { Content = l.Ghosted ? "Ghosted" : "Colored", IsChecked = !l.Ghosted, Padding = new Thickness(6, 2), FontSize = 11 };
-			ToolTip.SetTip(look, "Colored: in the points' own colors. Ghosted: grey and dashed, to sit back.");
+			ToolTip.SetTip(look, "Colored: in the points' own colors. Ghosted: gray and dashed, to sit back.");
 			look.Click += (object? _, RoutedEventArgs _) => Change(s => s with { Layers = s.Layers.Select((x, k) => k == at ? x with { Ghosted = !x.Ghosted } : x).ToList() });
 			Slider opacity = new Slider { Minimum = 10, Maximum = 100, Value = l.Opacity * 100, Width = 180 };
 			TextBlock opacityText = new TextBlock { Text = $"{l.Opacity * 100:0}%", VerticalAlignment = VerticalAlignment.Center };
@@ -478,7 +478,7 @@ public sealed partial class RouteMapView : UserControl
 		return new SolidColorBrush(Color.FromRgb(r, g, b));
 	}
 
-	/// <summary>The quick edit for the selected point: name, icon, colour, note, shown; re-log, delete.</summary>
+	/// <summary>The quick edit for the selected point: name, icon, color, note, shown; re-log, delete.</summary>
 	private void DrawEditor()
 	{
 		// A tool's form (Move, Circle, Merge...) stays until OK, Cancel or Esc.
@@ -574,7 +574,7 @@ public sealed partial class RouteMapView : UserControl
 			ToolTip.SetTip(relog, "Fly or drive to this point and press the mark key: the point moves to where you are, with its real height. Click again to cancel.");
 			relog.Click += (object? _, RoutedEventArgs _) =>
 			{
-				if (waiting) { _vm.Store.ClearRelog(); Say("Re-log cancelled."); }
+				if (waiting) { _vm.Store.ClearRelog(); Say("Re-log canceled."); }
 				else { _vm.Store.SetRelog(route.Id, p.Id); Say("Go to '" + p.Name + "' in the game and press the mark key: it will move there with its real height."); }
 			};
 			CheckBox shown = new CheckBox { Content = "Shown", IsChecked = p.Shown };
@@ -855,13 +855,13 @@ public sealed partial class RouteMapView : UserControl
 			}
 			string container = Container ?? "";
 			RouteLayer? selected = _owner.SelectedRoute;
-			// Bottom layers first; the selected layer last (on top) in colour.
+			// Bottom layers first; the selected layer last (on top) in color.
 			var layers = _owner.Layers().Where(l => l.Layer.Shown && l.Route.Container == container).ToList();
 			layers.Reverse();
 			Guid? glow = _owner.Editing ? _owner.EditingRoute?.Id : _owner.Highlight;
 			foreach (var (layer, route, _) in layers.Where(l => l.Route.Id != selected?.Id).Concat(layers.Where(l => l.Route.Id == selected?.Id)))
 			{
-				// Each layer coloured (its points' own colours) or ghosted (grey, dashed); the selected one larger.
+				// Each layer colored (its points' own colors) or ghosted (gray, dashed); the selected one larger.
 				bool focus = route.Id == selected?.Id;
 				bool sel = !layer.Ghosted;
 				using (ctx.PushOpacity(layer.Opacity))
@@ -897,7 +897,7 @@ public sealed partial class RouteMapView : UserControl
 							RallyCardCanvas.DrawMarker(ctx, RouteIcons.Find(p.Icon), colour);
 						if (sel && p.HeightGuessed)
 							ctx.DrawEllipse(null, new Pen(Label, 1, new DashStyle(new double[] { 2, 2 }, 0)), new Point(x, y), size / 2 + 3, size / 2 + 3);
-						// Names beside the icons: the selected layer's always (Names on), other layers' in grey once zoomed in.
+						// Names beside the icons: the selected layer's always (Names on), other layers' in gray once zoomed in.
 						bool named = p.Name.Length > 0 && front && ((focus && p.Id == _owner.SelectedPoint) || (RouteMapSettings.Current.ShowNames && (sel || focus || Globe || _k > 40)));
 						if (named)
 						{

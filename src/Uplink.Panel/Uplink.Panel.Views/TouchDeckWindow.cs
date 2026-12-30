@@ -302,15 +302,15 @@ public sealed class TouchDeckWindow : Window
 		new TouchCommand("route", "route", "Route On/Off", () => _shell.RouteKey(0), () => !_shell.Routes.OverlayHidden && _shell.Routes.ActiveId != null),
 		new TouchCommand("ready", "check", "Ready", () => _ = _shell.ConfirmReadyAsync()),
 		new TouchCommand("mode", "play", "Start / Stop", _shell.ToggleMode),
-		new TouchCommand("card-", "undo", "Card Back", () => _shell.FlipRallyCard(-1)),
-		new TouchCommand("card+", "redo", "Card On", () => _shell.FlipRallyCard(1)),
+		new TouchCommand("card-", "undo", "Previous Card", () => _shell.FlipRallyCard(-1)),
+		new TouchCommand("card+", "redo", "Next Card", () => _shell.FlipRallyCard(1)),
 		new TouchCommand("hud", "flight", "Game HUD", () => _shell.Settings.HudVisible = !_shell.Settings.HudVisible, () => _shell.Settings.HudVisible)
 	};
 
 	public static IReadOnlyList<(string Id, string Name)> QuickNames => new[]
 	{
 		("mark", "Mark Here"), ("prev", "Prev Point"), ("next", "Next Point"), ("route", "Route On/Off"), ("ready", "Ready"),
-		("mode", "Start / Stop"), ("card-", "Card Back"), ("card+", "Card On"), ("hud", "Game HUD")
+		("mode", "Start / Stop"), ("card-", "Previous Card"), ("card+", "Next Card"), ("hud", "Game HUD")
 	};
 
 	private Control PanelsView(TouchDeckSettings s)

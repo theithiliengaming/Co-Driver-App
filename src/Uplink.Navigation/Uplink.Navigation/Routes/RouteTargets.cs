@@ -28,7 +28,7 @@ public static class RouteTargets
 
 	public static bool IsFromRoute(NavPoint point) => point.Id.StartsWith(Prefix, StringComparison.Ordinal);
 
-	/// <summary>The layer's shown points in the racer's order (hidden points keep their order number), labelled with their own names.</summary>
+	/// <summary>The layer's shown points in the racer's order (hidden points keep their order number), labeled with their own names.</summary>
 	public static IReadOnlyList<RouteTarget> From(RouteLayer layer)
 	{
 		var list = new List<RouteTarget>();

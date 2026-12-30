@@ -12,7 +12,7 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Teams &amp; Party: everything about racing with other people in one place - your racer ID (RSI handle) to give organisers,
+/// Teams &amp; Party: everything about racing with other people in one place - your racer ID (RSI handle) to give organizers,
 /// the party (host, join, members, roles, key), your teams (make, join, keys, members), and the Party status and Team status
 /// panels on the game. A party or team set up here works from the Race page in any mode.
 /// </summary>
@@ -32,7 +32,7 @@ public static class TeamsPartyPage
 		return AppShell.Page("Teams & Party", "Your racer ID, your party and your teams. Set them up here; they work from the Race page in any mode.", body);
 	}
 
-	/// <summary>The racer ID line: the RSI handle this Co-Driver is signed in as, to give organisers.</summary>
+	/// <summary>The racer ID line: the RSI handle this Co-Driver is signed in as, to give organizers.</summary>
 	private static Control RacerId(ShellViewModel shell, IEventDeskSource desk)
 	{
 		Border card = RouteBarLook.Panel(Accent);
@@ -58,7 +58,7 @@ public static class TeamsPartyPage
 			copy.IsVisible = who.Length > 0;
 			connect.IsVisible = !shell.Core.IsConnected && shell.Core.HasKey;
 			detail.Text = on
-				? "Your racer ID is your RSI handle - one account per RSI name on the Interstellar server. Give it to organisers when you enter an event or join a team."
+				? "Your racer ID is your RSI handle - one account per RSI name on the Interstellar server. Give it to organizers when you enter an event or join a team."
 				: shell.Core.HasKey ? "Not connected to the server right now - your ID shows once you are." : "No login on this PC yet: sign in under Account (or join a party with its key - no account needed).";
 		}
 		StackPanel line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12.0, Children = { handle, copy, connect } };

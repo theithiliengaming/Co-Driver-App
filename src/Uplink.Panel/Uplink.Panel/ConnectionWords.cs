@@ -136,8 +136,8 @@ public static class ConnectionWords
 		}
 		else
 		{
-			list.Add("Your position is sent to the organiser at " + where + text + " - about once a second, faster when they ask.");
-			list.Add("The organiser runs your race: it is recorded from the start the Core declares, once you confirm ready.");
+			list.Add("Your position is sent to the organizer at " + where + text + " - about once a second, faster when they ask.");
+			list.Add("The organizer runs your race: it is recorded from the start the Core declares, once you confirm ready.");
 			list.Add("Officials can read your position and status, ask for the recording of a race you confirmed ready for, and send you notices.");
 			if (rally)
 			{
@@ -165,7 +165,7 @@ public static class ConnectionWords
 		}
 		List<string> points = new List<string>
 		{
-			"The organiser stops receiving your position. Your tracking has a gap from now until you enable it again.",
+			"The organizer stops receiving your position. Your tracking has a gap from now until you enable it again.",
 			racing ? "A race is running. Officials may treat the gap as leaving the course - a penalty is possible." : "A race that starts meanwhile goes on without you.",
 			"Your own recording of a race in progress continues on this machine."
 		};

@@ -232,7 +232,7 @@ public sealed partial class CoreHub
 			if (points.Count == 0) return _ => (0, 0);
 			var c = new Vec3(points.Average(p => p.X), points.Average(p => p.Y), points.Average(p => p.Z));
 			var length = Math.Sqrt(c.X * c.X + c.Y * c.Y + c.Z * c.Z);
-			// On a planet "up" is away from its centre; far from any surface (space tracks), use the frame's Z.
+			// On a planet "up" is away from its center; far from any surface (space tracks), use the frame's Z.
 			var up = length > 1 ? new Vec3(c.X / length, c.Y / length, c.Z / length) : new Vec3(0, 0, 1);
 			var pole = Math.Abs(up.Z) > 0.99 ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
 			var east = Unit(Cross(pole, up));

@@ -42,7 +42,7 @@ public readonly record struct FlightHeightWarning(string Text, bool Outside, dou
 /// </summary>
 public sealed class FlightPracticeRun
 {
-	/// <summary>How close to a ceiling or floor before the HUD warns (metres).</summary>
+	/// <summary>How close to a ceiling or floor before the HUD warns (meters).</summary>
 	public const double WarnM = 50;
 
 	public FlightRunState State { get; private set; }

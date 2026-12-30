@@ -52,7 +52,7 @@ public sealed class DashRenderer
 		return null;
 	}
 
-	// ---- colour ----
+	// ---- color ----
 
 	public static uint Hex(string s) => s.Length == 7 && uint.TryParse(s.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint v) ? 0xFF000000 | v : 0xFF888888;
 	private static uint Alpha(uint c, double a) => (c & 0xFFFFFF) | (uint)Math.Clamp(a * 255, 0, 255) << 24;
@@ -139,7 +139,7 @@ public sealed class DashRenderer
 	private static void Print(IDashCanvas c, DashEngine e, bool lit, double cabin)
 	{
 		DashDefinition d = e.Dash;
-		// While lit, the paint itself darkens so the colour comes through clean.
+		// While lit, the paint itself darkens so the color comes through clean.
 		uint main = lit ? DashSources.Color(e.Setup.Color) : Under(Hex(d.Colors.Print), cabin, .92), second = lit ? 0xFFEEF2F0 : Under(Hex(d.Colors.Second), cabin, .92);
 		uint tick = lit ? 0xFFFF7A2A : Under(Hex(d.Colors.Tick), cabin), red = lit ? 0xFFFF2F25 : Under(0xFFCF3328, cabin), yellow = lit ? 0xFFFFD92E : Under(0xFFD8B52C, cabin);
 
@@ -335,7 +335,7 @@ public sealed class DashRenderer
 		c.Stroke(new DashPath().Circle(hx, hy, hub), Black(.5), .04);
 	}
 
-	/// <summary>A turned metal knob: light fans out from its middle, as on brushed aluminium.</summary>
+	/// <summary>A turned metal knob: light fans out from its middle, as on brushed aluminum.</summary>
 	private void Knob(IDashCanvas c, DashDefinition d, double x, double y, double r, double cabin)
 	{
 		uint metal = Under(Hex(d.Colors.Trim), cabin, 1.0);
@@ -367,7 +367,7 @@ public sealed class DashRenderer
 	{
 		c.Fill(Shape($"dk{x}|{y}", p => p.Round(x - w / 2, y - h / 2, w, h, .12)), DashBrush.Solid(Under(0xFF040505, cabin)));
 		c.Stroke(Shape($"dk{x}|{y}", p => p.Round(x - w / 2, y - h / 2, w, h, .12)), White(.03 + cabin * .05), .04);
-		// White by day, the backlight's colour at night. They stay readable with the lights off.
+		// White by day, the backlight's color at night. They stay readable with the lights off.
 		uint ink = Mix(Under(0xFFE8EDEE, Math.Max(cabin, .55), .95), back, Math.Min(1, lit * 1.1));
 		double tag = word.Length > 0 ? Math.Min(h * .3, .42) : 0, room = w - .3 - (tag > 0 ? DashFont.Lamp.Width(word, tag) + .2 : 0);
 		double size = Math.Min(h * .66, room / Math.Max(.1, DashFont.Dial.Width(text, 1))), wide = DashFont.Dial.Width(text, size), all = wide + (tag > 0 ? DashFont.Lamp.Width(word, tag) + .2 : 0);

@@ -655,7 +655,7 @@ public class RallyCardsView : UserControl
 		children4.Add(textBlock8);
 		textBlock9.Classes.Add("label");
 		textBlock9.TextWrapping = TextWrapping.Wrap;
-		textBlock9.Text = "Your position is still sent until you disable the connection - the organisers may still need to find you.";
+		textBlock9.Text = "Your position is still sent until you disable the connection - the organizers may still need to find you.";
 		((ISupportInitialize)textBlock9).EndInit();
 		context.PopParent();
 		((ISupportInitialize)stackPanel8).EndInit();
@@ -1052,7 +1052,7 @@ public class RallyCardsView : UserControl
 		CompiledBindingExtension binding14 = compiledBindingExtension16.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(button9, commandProperty2, binding14);
-		ToolTip.SetTip(button9, "Tell the organisers who drives now");
+		ToolTip.SetTip(button9, "Tell the organizers who drives now");
 		context.PopParent();
 		((ISupportInitialize)button8).EndInit();
 		Controls children27 = grid17.Children;
@@ -1119,7 +1119,7 @@ public class RallyCardsView : UserControl
 		CompiledBindingExtension binding16 = compiledBindingExtension20.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(button13, commandProperty3, binding16);
-		ToolTip.SetTip(button13, "Tell the organisers you are in this vehicle");
+		ToolTip.SetTip(button13, "Tell the organizers you are in this vehicle");
 		context.PopParent();
 		((ISupportInitialize)button12).EndInit();
 		Controls children31 = grid17.Children;
@@ -1187,7 +1187,7 @@ public class RallyCardsView : UserControl
 		CompiledBindingExtension binding18 = compiledBindingExtension24.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(button17, commandProperty4, binding18);
-		ToolTip.SetTip(button17, "Report a DNF to the organisers - with this moment and how far the team has got");
+		ToolTip.SetTip(button17, "Report a DNF to the organizers - with this moment and how far the team has got");
 		context.PopParent();
 		((ISupportInitialize)button16).EndInit();
 		Controls children35 = grid17.Children;
@@ -1208,7 +1208,7 @@ public class RallyCardsView : UserControl
 		CompiledBindingExtension binding19 = compiledBindingExtension25.ProvideValue(context);
 		context.ProvideTargetProperty = null;
 		AvaloniaObjectExtensions.Bind(textBox5, textProperty9, binding19);
-		textBox5.Watermark = "what happened - optional, for the organisers";
+		textBox5.Watermark = "what happened - optional, for the organizers";
 		context.PopParent();
 		((ISupportInitialize)textBox3).EndInit();
 		context.PopParent();

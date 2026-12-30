@@ -7,7 +7,7 @@ namespace Uplink.Navigation;
 
 public sealed record RouteColour(string Hex, string Name);
 
-/// <summary>Preset marker colours, and checks for a "#RRGGBB" colour typed in by hand.</summary>
+/// <summary>Preset marker colors, and checks for a "#RRGGBB" color typed in by hand.</summary>
 public static class RouteColours
 {
 	public const string Default = "#7FE3FF";
@@ -26,7 +26,7 @@ public static class RouteColours
 		new("#F2F6F8", "White"),
 	];
 
-	/// <summary>"#RRGGBB" in upper case, or null when <paramref name="text"/> is not a colour.</summary>
+	/// <summary>"#RRGGBB" in upper case, or null when <paramref name="text"/> is not a color.</summary>
 	public static string? Normalise(string? text)
 	{
 		if (string.IsNullOrWhiteSpace(text)) return null;

@@ -1076,7 +1076,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 
 	public bool InParty => Party is { InParty: true } && IsConnected;
 
-	/// <summary>Raised (on the UI thread) when the party changes: members, names, roles, colours, the key.</summary>
+	/// <summary>Raised (on the UI thread) when the party changes: members, names, roles, colors, the key.</summary>
 	public event Action? PartyUpdated;
 
 	/// <summary>Raised (on the link's thread) with the rest of the party's positions.</summary>
@@ -1475,7 +1475,7 @@ public sealed class CoreLinkViewModel : ObservableObject, IAsyncDisposable, IRal
 		string text = ((Pairing.Trim().Length > 0) ? Pairing.Trim() : StoredPairing);
 		if (text.Length == 0)
 		{
-			Report("There is no key here. Paste the pairing string the organiser gave you.", bad: true);
+			Report("There is no key here. Paste the pairing string the organizer gave you.", bad: true);
 			return;
 		}
 		if (!RacerCredential.TryParsePairingString(text, out RacerCredential credential, out string error))

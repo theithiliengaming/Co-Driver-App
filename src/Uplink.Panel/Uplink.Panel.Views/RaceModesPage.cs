@@ -28,7 +28,7 @@ public static class RaceModesPage
 	public static PageTabs Build(ShellViewModel shell, IEventDeskSource desk)
 	{
 		PageTabs strip = new PageTabs();
-		// v1.5.4: one or two left-aligned columns, so a full-screen window doesn't centre a single strip.
+		// v1.5.4: one or two left-aligned columns, so a full-screen window doesn't center a single strip.
 		strip.Add("navigate", "Navigate", () => Scroll(Header(shell, PanelMode.Nav), new[] { MapAndRoute(shell, finish: false) }, new[] { OnTheGame(shell), Readout(shell) }));
 		// Co-Pilot: flight course practice first; Co-Driver: the ground route first, flight courses at the bottom.
 		// The card order is the look's (AppLook.PracticeCards): Co-Pilot puts flight practice first.

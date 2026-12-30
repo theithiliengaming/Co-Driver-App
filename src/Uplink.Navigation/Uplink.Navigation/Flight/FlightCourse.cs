@@ -33,7 +33,7 @@ public sealed class FlightGate
 	public double X { get; set; }
 	public double Y { get; set; }
 	public double Z { get; set; }
-	/// <summary>Sphere: radius, metres.</summary>
+	/// <summary>Sphere: radius, meters.</summary>
 	public double RadiusM { get; set; } = 60;
 	/// <summary>Plane: compass heading it faces (the way through), degrees.</summary>
 	public double HeadingDeg { get; set; }

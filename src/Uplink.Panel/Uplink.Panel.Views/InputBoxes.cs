@@ -9,7 +9,7 @@ namespace Uplink.Panel.Views;
 /// <summary>
 /// v2.0.6: what the ship is being told to do, drawn small: a STRAFE box (left/right, forward/back) with an up/down bar,
 /// ROLL and BOOST / BRAKE between, and a PITCH · YAW box. The same drawing serves Telemetry ▸ Inputs, the input overlay
-/// and Flight Course ▸ Replay. (After CitizenSpooner's Spooner Systems "Stick Inputs"; drawn in Uplink's own way.)
+/// and Flight Course ▸ Replay.
 /// </summary>
 public sealed class InputBoxes : Control
 {

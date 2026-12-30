@@ -161,7 +161,7 @@ public sealed partial class RoutesView : UserControl
 				Redraw();
 			}).Show(Host!);
 		});
-		ToolTip.SetTip(b, "Fly the route and let Uplink keep a point every N metres or seconds, plus wherever you press the mark key.");
+		ToolTip.SetTip(b, "Fly the route and let Uplink keep a point every N meters or seconds, plus wherever you press the mark key.");
 		return b;
 	}
 

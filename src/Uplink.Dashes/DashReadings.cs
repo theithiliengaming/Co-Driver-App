@@ -25,7 +25,7 @@ public sealed record DashReadings
 	public bool Estimated { get; init; }
 	/// <summary>What the game said about power, for <see cref="Ignition"/> to judge. Null for the sample drive.</summary>
 	public PowerSignals? Signals { get; init; }
-	/// <summary>Metres per second.</summary>
+	/// <summary>Meters per second.</summary>
 	public double Speed { get; init; }
 	public double Hydrogen { get; init; }
 	public double QuantumFuel { get; init; }
@@ -33,9 +33,9 @@ public sealed record DashReadings
 	public double BoostOutput { get; init; }
 	public double Boost { get; init; }
 	public bool BoostOn { get; init; }
-	/// <summary>Metres above the ground, or null when the game has no reading.</summary>
+	/// <summary>Meters above the ground, or null when the game has no reading.</summary>
 	public double? Height { get; init; }
-	/// <summary>Climb (+) or descent, metres per second: with the speed it gives the slope.</summary>
+	/// <summary>Climb (+) or descent, meters per second: with the speed it gives the slope.</summary>
 	public double Climb { get; init; }
 	/// <summary>Close enough to a planet for up and down to mean something.</summary>
 	public bool NearPlanet { get; init; }
@@ -63,7 +63,7 @@ public sealed record DashReadings
 	public int Quantum { get; init; }
 	public double Spool { get; init; }
 	public double? QuantumEta { get; init; }
-	/// <summary>Metres left on this jump, while traveling.</summary>
+	/// <summary>Meters left on this jump, while traveling.</summary>
 	public double? QuantumLeft { get; init; }
 	/// <summary>Annunciators by the game's short name (pwr, thr, hit…): 1 nominal, 2 off, 3/4 minor, 5/6 major.</summary>
 	public IReadOnlyDictionary<string, int> Warnings { get; init; } = new Dictionary<string, int>();

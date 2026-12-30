@@ -451,7 +451,7 @@ public class SettingsView : UserControl
 		children5.Add(textBlock5);
 		textBlock6.Classes.Add("label");
 		textBlock6.TextWrapping = TextWrapping.Wrap;
-		textBlock6.Text = "How often the engine reads the HUD - and therefore the rate of everything that comes out of it: a run's rows, the positions sent to a Core, and the frames a capture keeps. 20 Hz is the floor that still catches a manoeuvre between samples; above 30 there is nothing to gain, because the HUD itself does not update faster.";
+		textBlock6.Text = "How often the engine reads the HUD - and therefore the rate of everything that comes out of it: a run's rows, the positions sent to a Core, and the frames a capture keeps. 20 Hz is the floor that still catches a maneuver between samples; above 30 there is nothing to gain, because the HUD itself does not update faster.";
 		((ISupportInitialize)textBlock6).EndInit();
 		Controls children6 = stackPanel9.Children;
 		Border border2;

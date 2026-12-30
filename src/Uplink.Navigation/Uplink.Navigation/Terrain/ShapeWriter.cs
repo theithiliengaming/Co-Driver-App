@@ -10,7 +10,7 @@ using Uplink.Contracts;
 namespace Uplink.Navigation.Terrain;
 
 /// <summary>
-/// Writes a <see cref="ShapeModel"/> as any of the kinds in <see cref="Kinds"/>, in metres with Z up (glTF: Y up, as it asks).
+/// Writes a <see cref="ShapeModel"/> as any of the kinds in <see cref="Kinds"/>, in meters with Z up (glTF: Y up, as it asks).
 /// Where the kind has room for notes, the body and place go in too, so the file comes back to the same spot.
 /// </summary>
 public static class ShapeWriter
@@ -31,7 +31,7 @@ public static class ShapeWriter
 	private static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
 	/// <summary>
-	/// The file, or null with why. <paramref name="note"/> says what the kind couldn't hold. The model must be in metres, Z up.
+	/// The file, or null with why. <paramref name="note"/> says what the kind couldn't hold. The model must be in meters, Z up.
 	/// A mesh saved as points gives its corners.
 	/// </summary>
 	public static byte[]? Write(string ext, ShapeModel m, out string? problem, out string? note)

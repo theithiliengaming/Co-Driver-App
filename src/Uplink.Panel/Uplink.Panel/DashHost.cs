@@ -35,7 +35,7 @@ public static class DashHost
 	private static readonly PositionSpeed _moving = new();
 	private static double Seconds => System.Environment.TickCount64 / 1000.0;
 
-	/// <summary>Where you are (kilometres), from Uplink's position reading: the game sends no speed for ground vehicles.</summary>
+	/// <summary>Where you are (kilometers), from Uplink's position reading: the game sends no speed for ground vehicles.</summary>
 	public static void Moved(double x, double y, double z, string place, System.DateTime utc)
 	{
 		double age = (System.DateTime.UtcNow - utc).TotalSeconds;

@@ -13,7 +13,7 @@ using Uplink.Panel.ViewModels;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Record a route: fly it, and Uplink keeps a point every N metres or seconds from the position it already
+/// Record a route: fly it, and Uplink keeps a point every N meters or seconds from the position it already
 /// reads (r_DisplayInfo), plus a point wherever the mark key is pressed. Stop, name, save: a normal route.
 /// The window must stay open while recording (it can sit behind the game). Built in code.
 /// </summary>

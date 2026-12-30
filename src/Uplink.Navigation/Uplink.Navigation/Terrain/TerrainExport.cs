@@ -6,7 +6,7 @@ using System.Text;
 namespace Uplink.Navigation.Terrain;
 
 /// <summary>
-/// Files for Rhino, Blender, CAD and your own pipelines, all in one body's export frame (metres east, north, up from
+/// Files for Rhino, Blender, CAD and your own pipelines, all in one body's export frame (meters east, north, up from
 /// its anchor - see <see cref="GroundGrid.Frame"/>): the mesh as OBJ, ground points as XYZ text, topo lines as DXF.
 /// Everything here is written to your own PC; flown ground comes from game telemetry, so keep files with it to yourself.
 /// </summary>
@@ -21,7 +21,7 @@ public static class TerrainExport
 		var b = new StringBuilder();
 		b.Append(comment).Append(" Co-Driver terrain export: ").Append(what).Append('\n');
 		b.Append(comment).Append(" Body: ").Append(body).Append('\n');
-		b.Append(comment).Append(" Units: metres. X = east, Y = north, Z = up, from the origin below.\n");
+		b.Append(comment).Append(" Units: meters. X = east, Y = north, Z = up, from the origin below.\n");
 		b.Append(comment).Append(" Origin (body-local km): ").Append(V(f.OriginKm)).Append('\n');
 		b.Append(comment).Append(" East: ").Append(V(f.East)).Append("  North: ").Append(V(f.North)).Append("  Up: ").Append(V(f.Up)).Append('\n');
 		return b.ToString();

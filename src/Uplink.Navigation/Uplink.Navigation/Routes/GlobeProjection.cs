@@ -6,7 +6,7 @@ namespace Uplink.Navigation;
 
 /// <summary>
 /// The Route Map as a globe: the body seen from far above <c>centre</c>, north up (orthographic). Everything is local to
-/// the same body, in km; the globe's own radius is the centre's distance from the body's middle.
+/// the same body, in km; the globe's own radius is the center's distance from the body's middle.
 /// </summary>
 public static class GlobeProjection
 {

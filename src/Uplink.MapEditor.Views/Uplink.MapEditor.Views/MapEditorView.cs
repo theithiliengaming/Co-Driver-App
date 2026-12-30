@@ -1082,7 +1082,7 @@ public class MapEditorView : UserControl
 		textBlock14.Classes.Add("label");
 		textBlock14.FontSize = 11.0;
 		textBlock14.TextWrapping = TextWrapping.Wrap;
-		textBlock14.Text = "Every coordinate below is local to this container, in kilometres - what the HUD's local line reads.";
+		textBlock14.Text = "Every coordinate below is local to this container, in kilometers - what the HUD's local line reads.";
 		((ISupportInitialize)textBlock14).EndInit();
 		Controls children20 = stackPanel9.Children;
 		StackPanel stackPanel27;
@@ -1100,7 +1100,7 @@ public class MapEditorView : UserControl
 		((ISupportInitialize)textBlock15).BeginInit();
 		children21.Add(textBlock15);
 		textBlock16.Classes.Add("field");
-		textBlock16.Text = "Centre (km)";
+		textBlock16.Text = "Center (km)";
 		((ISupportInitialize)textBlock16).EndInit();
 		Controls children22 = stackPanel29.Children;
 		TextBox textBox19;
@@ -1598,7 +1598,7 @@ public class MapEditorView : UserControl
 		textBlock32.Classes.Add("label");
 		textBlock32.FontSize = 11.0;
 		textBlock32.TextWrapping = TextWrapping.Wrap;
-		textBlock32.Text = "Up to three glTF binary (.glb) models. The scale is never in the file - measure it and type it: kilometres per model unit. Up is the model's own up axis in local coordinates; spin turns it about that axis.";
+		textBlock32.Text = "Up to three glTF binary (.glb) models. The scale is never in the file - measure it and type it: kilometers per model unit. Up is the model's own up axis in local coordinates; spin turns it about that axis.";
 		((ISupportInitialize)textBlock32).EndInit();
 		Controls children55 = stackPanel65.Children;
 		ItemsControl itemsControl7;

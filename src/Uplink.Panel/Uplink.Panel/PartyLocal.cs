@@ -9,13 +9,13 @@ namespace Uplink.Panel;
 
 /// <summary>
 /// Party choices that stay on this computer (party-local.json beside the app): whether party markers are shown, the
-/// colours you gave other members on your own screen, and the name and colour you go by (so a guest join is quick).
+/// colors you gave other members on your own screen, and the name and color you go by (so a guest join is quick).
 /// </summary>
 public sealed class PartyLocal
 {
 	public const string FileName = "party-local.json";
 
-	/// <summary>Colours for members who have none (yours or theirs): distinct, and readable over the game.</summary>
+	/// <summary>Colors for members who have none (yours or theirs): distinct, and readable over the game.</summary>
 	public static readonly string[] Palette = { "#FF8A3D", "#5BE37D", "#7FE3FF", "#FFD23F", "#C38BFF", "#FF5FA2", "#4D8BFF", "#E6E4DE" };
 
 	private readonly string _path;
@@ -24,7 +24,7 @@ public sealed class PartyLocal
 
 	public bool Shown { get; private set; } = true;
 
-	/// <summary>Party markers are drawn this many metres higher (or lower) than the positions say: -10 to +10.</summary>
+	/// <summary>Party markers are drawn this many meters higher (or lower) than the positions say: -10 to +10.</summary>
 	public double MarkerLiftM { get; private set; }
 
 	public void SetMarkerLift(double metres)
@@ -51,7 +51,7 @@ public sealed class PartyLocal
 		Load();
 	}
 
-	/// <summary>The colour you see a member in: yours for them, else theirs, else one from the palette that stays the same for them.</summary>
+	/// <summary>The color you see a member in: yours for them, else theirs, else one from the palette that stays the same for them.</summary>
 	public string ColourFor(string uuid, string? theirs)
 	{
 		lock (_gate)
@@ -72,7 +72,7 @@ public sealed class PartyLocal
 		}
 	}
 
-	/// <summary>Your colour for a member, on your screen only (null: back to theirs).</summary>
+	/// <summary>Your color for a member, on your screen only (null: back to theirs).</summary>
 	public void SetColour(string uuid, string? colour)
 	{
 		lock (_gate)

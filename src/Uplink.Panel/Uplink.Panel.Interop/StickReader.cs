@@ -10,8 +10,8 @@ namespace Uplink.Panel.Interop;
 /// <summary>
 /// v2.0.6: every stick, throttle, pedal set and gamepad, read through Windows Raw Input on a thread of its own, with the
 /// game in front (input sink). Each device's newest report is kept as it comes and read through the HID parser only when
-/// asked (about 30 times a second), not on every report. Nothing is written down here. The approach follows
-/// CitizenSpooner's Spooner Systems; the code is Uplink's own. Windows only: elsewhere it finds no devices.
+/// asked (about 30 times a second), not on every report. Nothing is written down here. Windows only: elsewhere it finds
+/// no devices.
 /// </summary>
 public sealed class StickReader : IDisposable
 {

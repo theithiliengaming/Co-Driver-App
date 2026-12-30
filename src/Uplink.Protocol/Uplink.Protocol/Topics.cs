@@ -42,7 +42,7 @@ public static class Topics
 		return "racer/" + uuid + "/party/ack";
 	}
 
-	/// <summary>Core to app, retained: the party this racer is in (members, names, roles, colours).</summary>
+	/// <summary>Core to app, retained: the party this racer is in (members, names, roles, colors).</summary>
 	public static string PartyState(string uuid)
 	{
 		return "racer/" + uuid + "/party";

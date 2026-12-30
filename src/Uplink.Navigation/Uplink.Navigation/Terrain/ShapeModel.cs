@@ -18,7 +18,7 @@ public sealed class ShapeModel
 	public List<Vec3> Points { get; } = new();
 	public List<(Vec3 A, Vec3 B)> Lines { get; } = new();
 
-	/// <summary>Metres per unit, when the file says; null when it doesn't.</summary>
+	/// <summary>Meters per unit, when the file says; null when it doesn't.</summary>
 	public double? UnitM { get; set; }
 	public string? Body { get; set; }
 	public GroundFrame? Frame { get; set; }
@@ -82,13 +82,13 @@ public sealed class ShapeModel
 	}
 
 	/// <summary>Everything with a coordinate that isn't a number (or is absurdly far) taken out, so drawing can't trip on it.</summary>
-	/// <summary>This file as it sits on its body: metres east, north and up from its place, with the place noted.</summary>
+	/// <summary>This file as it sits on its body: meters east, north and up from its place, with the place noted.</summary>
 	public ShapeModel Placed(double unitM, bool yUp, string body, GroundFrame frame)
 		=> Mapped(p => Vec.Scale(yUp ? new Vec3(p.X, -p.Z, p.Y) : p, unitM), body, frame);
 
 	/// <summary>
 	/// v2.0.5: a file whose X, Y and Z are the body's own (counted from its middle, as the game's local coordinates are),
-	/// in metres east, north and up from <paramref name="frame"/>'s place - ready to save, like <see cref="Placed"/>.
+	/// in meters east, north and up from <paramref name="frame"/>'s place - ready to save, like <see cref="Placed"/>.
 	/// </summary>
 	public ShapeModel PlacedFromBody(double unitM, string body, GroundFrame frame)
 		=> Mapped(p => { var (e, n, u) = frame.Local(Vec.Scale(p, unitM / 1000.0)); return new Vec3(e, n, u); }, body, frame);
@@ -98,7 +98,7 @@ public sealed class ShapeModel
 
 	/// <summary>
 	/// v2.0.5: when the file's points sit on the body's surface counted from the body's middle (whole-body X/Y/Z, not
-	/// east/north/up from a place), the metres per unit that puts them there; null when they don't. Placed as
+	/// east/north/up from a place), the meters per unit that puts them there; null when they don't. Placed as
 	/// east/north/up, such a file stands on its side with the pole as "up" and lands hundreds of km away.
 	/// </summary>
 	public double? BodyUnit(double radiusKm, double unitM = 1)

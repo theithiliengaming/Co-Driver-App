@@ -16,16 +16,16 @@ namespace Uplink.Navigation.Terrain;
 /// </summary>
 public sealed class GroundSurface
 {
-	/// <summary>Spacing of the mesh's nodes (metres).</summary>
+	/// <summary>Spacing of the mesh's nodes (meters).</summary>
 	public double StepM { get; }
 	public int Columns { get; }
 	public int Rows { get; }
-	/// <summary>East and north (metres, in the frame) of node [0, 0].</summary>
+	/// <summary>East and north (meters, in the frame) of node [0, 0].</summary>
 	public double East0 { get; }
 	public double North0 { get; }
-	/// <summary>Height of each node (metres, along the frame's up), or NaN where there's no ground data.</summary>
+	/// <summary>Height of each node (meters, along the frame's up), or NaN where there's no ground data.</summary>
 	public double[,] Height { get; }
-	/// <summary>Metres between topo lines; every tenth is a major line (1 m lines → a major every 10 m).</summary>
+	/// <summary>Meters between topo lines; every tenth is a major line (1 m lines → a major every 10 m).</summary>
 	public double Interval { get; }
 	public double Lowest { get; }
 	public double Highest { get; }
@@ -35,7 +35,7 @@ public sealed class GroundSurface
 	/// <summary>How many ground points the mesh was built from.</summary>
 	public int Points { get; }
 
-	/// <summary>One stretch of a topo line: two ends (east, north metres) at a height.</summary>
+	/// <summary>One stretch of a topo line: two ends (east, north meters) at a height.</summary>
 	public readonly record struct Contour(double E1, double N1, double E2, double N2, double Level, bool Major);
 
 	private GroundSurface(double step, int cols, int rows, double e0, double n0, double[,] h, double interval, double lo, double hi, List<Contour> contours, bool[,] filled, int points)
@@ -64,9 +64,9 @@ public sealed class GroundSurface
 	/// Builds the surface from ground points (body-local km) in a frame (origin km and unit axes), within
 	/// <paramref name="reachM"/> of the origin, with at most about <paramref name="maxNodes"/> mesh nodes.
 	/// </summary>
-	/// <param name="stepM">A fixed node spacing (metres) instead of the automatic one; 0 = automatic.</param>
-	/// <param name="fillM">Fill empty nodes between measured ground up to this far (metres); 0 = never.</param>
-	/// <param name="contourM">A fixed topo interval (metres) instead of the automatic one; 0 = automatic.</param>
+	/// <param name="stepM">A fixed node spacing (meters) instead of the automatic one; 0 = automatic.</param>
+	/// <param name="fillM">Fill empty nodes between measured ground up to this far (meters); 0 = never.</param>
+	/// <param name="contourM">A fixed topo interval (meters) instead of the automatic one; 0 = automatic.</param>
 	/// <param name="lines">
 	/// v1.5.4: feature lines (ridges, valleys, draws, spurs, cliffs) - each a run of points (body-local km) in order. The
 	/// ground along each line is taken as the straight-line height between its points, so like points connect along it.
@@ -121,7 +121,7 @@ public sealed class GroundSurface
 		for (int c = 0; c < cols; c++)
 			for (int r = 0; r < rows; r++)
 				h[c, r] = count[c, r] > 0 ? sum[c, r] / count[c, r] : double.NaN;
-		// Fill single holes only (at least three of four neighbours known).
+		// Fill single holes only (at least three of four neighbors known).
 		double[,] filled = (double[,])h.Clone();
 		for (int c = 1; c + 1 < cols; c++)
 			for (int r = 1; r + 1 < rows; r++)

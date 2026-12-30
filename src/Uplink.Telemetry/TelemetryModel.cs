@@ -51,13 +51,13 @@ public sealed record TelemetryVehicle(
 	TelemetryVehicleType Type,
 	/// <summary>Compass heading, degrees 0-360.</summary>
 	double? HeadingDeg,
-	/// <summary>Metres per second.</summary>
+	/// <summary>Meters per second.</summary>
 	double? SpeedMs,
-	/// <summary>Above sea level, metres (only near a planet).</summary>
+	/// <summary>Above sea level, meters (only near a planet).</summary>
 	double? AltitudeM,
-	/// <summary>Above the ground below, metres.</summary>
+	/// <summary>Above the ground below, meters.</summary>
 	double? RadarAltitudeM,
-	/// <summary>Climb (+) or descent (-), metres per second.</summary>
+	/// <summary>Climb (+) or descent (-), meters per second.</summary>
 	double? VerticalSpeedMs,
 	bool? Landed,
 	/// <summary>0-1, 1 = undamaged.</summary>
@@ -200,7 +200,7 @@ public static class TelemetryText
 
 /// <summary>
 /// Which status a failed call means, from its gRPC status code (as a number, so this needs no gRPC package):
-/// 16 UNAUTHENTICATED, 8 RESOURCE_EXHAUSTED, 14 UNAVAILABLE, 1 CANCELLED.
+/// 16 UNAUTHENTICATED, 8 RESOURCE_EXHAUSTED, 14 UNAVAILABLE, 1 CANCELED.
 /// <paramref name="unreachable"/>: the call never reached the game (connection refused, timeout).
 /// </summary>
 public static class TelemetryFailure

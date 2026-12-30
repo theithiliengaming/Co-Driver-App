@@ -16,7 +16,7 @@ public readonly record struct Pedals(double Forward, double Back, bool Boost = f
 public sealed class RoverDrive
 {
 	private double _v;
-	/// <summary>Metres per second, never below zero.</summary>
+	/// <summary>Meters per second, never below zero.</summary>
 	public double Speed => Math.Abs(_v);
 	public bool Reversing => _v < -.3;
 
@@ -56,7 +56,7 @@ public sealed class PositionSpeed
 		_at.RemoveAll(p => t - p.T > 2);
 	}
 
-	/// <summary>Metres per second (positions in kilometres), or null when positions aren't coming.</summary>
+	/// <summary>Meters per second (positions in kilometers), or null when positions aren't coming.</summary>
 	public double? At(double now)
 	{
 		if (now - _last > 2.5 || _at.Count < 3) return null;

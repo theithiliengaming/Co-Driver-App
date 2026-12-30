@@ -63,7 +63,7 @@ public interface IPluginReadings
 }
 
 /// <summary>
-/// A position Uplink read from the game: kilometres in the moon's or planet's own frame (as routes and tracks use), its
+/// A position Uplink read from the game: kilometers in the moon's or planet's own frame (as routes and tracks use), its
 /// container ("OOC_Stanton_2b_Daymar") and name ("Daymar"), the time, and the camera's angles when known.
 /// </summary>
 public sealed record PluginPosition(double XKm, double YKm, double ZKm, string Container, string Body, DateTime Utc, double? PitchDeg, double? YawDeg, double? RollDeg);

@@ -47,7 +47,7 @@ public sealed record DashDefinition
 	/// <summary>Extra digital lines that always show the same thing.</summary>
 	public IReadOnlyList<ReadoutSpec> Readouts { get; init; } = Array.Empty<ReadoutSpec>();
 	public BoxSpec Selector { get; init; } = new();
-	/// <summary>Centre of the amber line (QUANTUM, SPEED x10).</summary>
+	/// <summary>Center of the amber line (QUANTUM, SPEED x10).</summary>
 	public BoxSpec Note { get; init; } = new();
 	public IReadOnlyList<LampSpec> Lamps { get; init; } = Array.Empty<LampSpec>();
 	public IReadOnlyList<ControlSpec> Controls { get; init; } = Array.Empty<ControlSpec>();
@@ -75,7 +75,7 @@ public sealed record DashDefinition
 public sealed record BoxSpec { public double X { get; init; } public double Y { get; init; } public double W { get; init; } public double H { get; init; } public double R { get; init; } /// <summary>A display with lit digits on black glass.</summary>
 	public bool Dark { get; init; } }
 
-/// <summary>A fixed digital line, centred on X, Y: speed, clock, trip, odo, heading or climb.</summary>
+/// <summary>A fixed digital line, centered on X, Y: speed, clock, trip, odo, heading or climb.</summary>
 public sealed record ReadoutSpec
 {
 	public string Shows { get; init; } = "";
@@ -118,7 +118,7 @@ public sealed record DialSpec
 public sealed record SmallSpec { public string Name { get; init; } = ""; public double X { get; init; } public double Y { get; init; } public double R { get; init; } public bool Up { get; init; } public double Sweep { get; init; } = 31;
 	/// <summary>Set for a gauge seen through a slot, its pivot hidden: which way it points from X, Y (top, right, bottom, left). R is how far out its scale is.</summary>
 	public string Toward { get; init; } = "";
-	/// <summary>The slot, centred on X, Y.</summary>
+	/// <summary>The slot, centered on X, Y.</summary>
 	public BoxSpec Slot { get; init; } = new();
 	internal double Mid => Toward switch { "top" => 90, "left" => 180, "bottom" => 270, _ => 0 };
 	internal bool Flip => Toward is "right" or "bottom"; }
@@ -164,7 +164,7 @@ public sealed record EngineSpec
 	public string Title { get; init; } = "RPM";
 	/// <summary>What the printed numbers are multiplied by: 10 for a face marked RPM/100.</summary>
 	public double Print { get; init; } = 1;
-	/// <summary>Ground vehicles: metres per second in each gear at about 70% of full revs. An automatic with this many gears.</summary>
+	/// <summary>Ground vehicles: meters per second in each gear at about 70% of full revs. An automatic with this many gears.</summary>
 	public double[] Gears { get; init; } = { 7, 13, 22, 34, 52 };
 	public int Cylinders { get; init; } = 8;
 	/// <summary>1 = full diesel clatter, 0 = a smooth petrol engine.</summary>

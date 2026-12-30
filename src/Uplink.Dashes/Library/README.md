@@ -23,7 +23,7 @@ Don't use a maker's name, badge or logo. Describe the style instead, as in "Nine
 
 ## The engine
 
-`engine` holds the numbers for the tachometer and gearbox: `idle`, `limit`, `yellow`, `redline`, `max`, `step`, `minor` and `gears` (metres per second in each gear at about 70% of full revs).
+`engine` holds the numbers for the tachometer and gearbox: `idle`, `limit`, `yellow`, `redline`, `max`, `step`, `minor` and `gears` (meters per second in each gear at about 70% of full revs).
 
 The sound comes from one of these, first match wins:
 

@@ -124,7 +124,7 @@ public sealed class Race(string groupId, string lobbyId)
 	public int? ClockStartGate { get; set; }
 
 	/// <summary>
-	/// v2.1: checkpoints are reached within this distance (km) of their centre instead of crossed - for tracks made from
+	/// v2.1: checkpoints are reached within this distance (km) of their center instead of crossed - for tracks made from
 	/// routes, whose points have no gates. Null: gates are crossed.
 	/// </summary>
 	public double? ReachKm { get; set; }
@@ -329,7 +329,7 @@ public sealed class Race(string groupId, string lobbyId)
 		// Ended by a button, not the finish gate: the finish gate doesn't end the run.
 		if (index >= Gates.Count - 1 && FinishBy != Uplink.Protocol.EventClock.EndGate) return false;
 		if (index >= Gates.Count) return false;
-		// v2.1 (community tracks made from routes): a checkpoint is reached within ReachKm of its centre, not crossed.
+		// v2.1 (community tracks made from routes): a checkpoint is reached within ReachKm of its center, not crossed.
 		var crossed = ReachKm is { } reach
 			? (Km(here, Gates[index].CentreKm) <= reach ? (GateCrossing?)new GateCrossing(at, 0, 0) : null)
 			: Gates[index].Crossed(previous.Km, previous.Utc, here, at);

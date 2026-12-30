@@ -6,8 +6,8 @@ using Uplink.Navigation;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// Draws a route icon (16 x 16 path data) at any size: the shape filled with the point's colour, line art
-/// in the colour over a dark halo, then the symbol and letters on top.
+/// Draws a route icon (16 x 16 path data) at any size: the shape filled with the point's color, line art
+/// in the color over a dark halo, then the symbol and letters on top.
 /// </summary>
 public static class RouteIconControl
 {

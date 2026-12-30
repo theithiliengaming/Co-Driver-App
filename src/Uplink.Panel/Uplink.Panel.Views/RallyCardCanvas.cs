@@ -152,7 +152,7 @@ public sealed class RallyCardCanvas : Control
 		return g;
 	}
 
-	/// <summary>A route marker icon (16 × 16) the way the overlay draws it: shape in the colour, dark edge and symbol.</summary>
+	/// <summary>A route marker icon (16 × 16) the way the overlay draws it: shape in the color, dark edge and symbol.</summary>
 	internal static void DrawMarker(DrawingContext ctx, RouteIcon icon, Color color)
 	{
 		IBrush fill = new SolidColorBrush(color);

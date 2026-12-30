@@ -17,7 +17,7 @@ public enum EventStatus
 	Draft,
 	/// <summary>Shown on the website and taking registrations.</summary>
 	Registration,
-	/// <summary>Registration closed; start list being finalised.</summary>
+	/// <summary>Registration closed; start list being finalized.</summary>
 	Closed,
 	/// <summary>Prepared or running: racers' apps are linked to it.</summary>
 	Live,
@@ -66,7 +66,7 @@ public sealed class EventEntry
 	public bool DisplayInfo { get; set; }
 	public bool Watching { get; set; }
 	public DateTime? WatchUtc { get; set; }
-	/// <summary>The DisplayInfo light (WatchLights), since when, and the totals spent yellow and grey.</summary>
+	/// <summary>The DisplayInfo light (WatchLights), since when, and the totals spent yellow and gray.</summary>
 	public string? Light { get; set; }
 	public DateTime? LightSinceUtc { get; set; }
 	/// <summary>What the light comes from: "co-driver" (the driver's own app) or "feed" (race control's check on their VDO.Ninja feed).</summary>

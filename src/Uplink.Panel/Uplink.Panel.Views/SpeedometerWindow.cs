@@ -8,7 +8,7 @@ using Avalonia.Media;
 namespace Uplink.Panel.Views;
 
 /// <summary>
-/// A round speedometer in the Interstellar colours: a 270° dial, cyan ticks, the speed arc running cyan to orange, an
+/// A round speedometer in the Interstellar colors: a 270° dial, cyan ticks, the speed arc running cyan to orange, an
 /// orange needle and the speed in big figures. Used on the game (<see cref="SpeedometerWindow"/>) and as the preview in
 /// Panels / HUD.
 /// </summary>
@@ -21,7 +21,7 @@ public sealed class SpeedoDial : Control
 	private static readonly Typeface Figures = new Typeface(new FontFamily("Bahnschrift, Segoe UI, Inter, sans-serif"), FontStyle.Normal, FontWeight.Bold);
 	private static readonly Typeface Small = new Typeface(new FontFamily("Bahnschrift, Segoe UI, Inter, sans-serif"), FontStyle.Normal, FontWeight.SemiBold);
 
-	/// <summary>Metres a second, or null for no reading (the dial shows "--").</summary>
+	/// <summary>Meters a second, or null for no reading (the dial shows "--").</summary>
 	public double? SpeedMs { get; set; }
 	public double TopKmh { get; set; } = 200;
 	public string Units { get; set; } = "kmh";
@@ -90,7 +90,7 @@ public sealed class SpeedoDial : Control
 	}
 
 	/// <summary>
-	/// v2.1 Instruments look: the Flight dial's style - dark glass disc, a thick ring in the theme's colour (its accent
+	/// v2.1 Instruments look: the Flight dial's style - dark glass disc, a thick ring in the theme's color (its accent
 	/// past three quarters), white ticks and the speed in the middle.
 	/// </summary>
 	private void RenderInstrument(DrawingContext ctx, double size)

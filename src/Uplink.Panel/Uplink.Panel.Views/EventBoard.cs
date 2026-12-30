@@ -621,7 +621,7 @@ public sealed partial class EventDeskView
 
 			(string status, IBrush colour, bool filled) = Pill(e, x, now);
 			Control pill = PillBox(status, colour, filled, flash: x.Moving && now.Second % 2 == 0);
-			// The DisplayInfo light (Co-Driver's own check in transponder events, or race control's feed check): green / yellow / grey.
+			// The DisplayInfo light (Co-Driver's own check in transponder events, or race control's feed check): green / yellow / gray.
 			if (x.Light != null || x.YellowMs > 0 || x.GreyMs > 0)
 				pill = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { pill, LightLine(x, now) } };
 			// The driver's own report: shown until they report "back racing" (which itself shows for 2 minutes).
@@ -734,7 +734,7 @@ public sealed partial class EventDeskView
 	private static readonly IBrush LightYellow = UiTheme.Brush(0xFFFFD666u);
 	private static readonly IBrush LightGrey = UiTheme.Brush(0xFF908C80u);
 
-	/// <summary>The DisplayInfo light under a driver's status: a dot, the light and how long it has been on (yellow and grey).</summary>
+	/// <summary>The DisplayInfo light under a driver's status: a dot, the light and how long it has been on (yellow and gray).</summary>
 	private static Control LightLine(DeskEntrant x, DateTime now)
 	{
 		IBrush ink = x.Light switch { WatchLights.Green => LightGreen, WatchLights.Yellow => LightYellow, WatchLights.Grey => LightGrey, _ => Dim };
@@ -742,7 +742,7 @@ public sealed partial class EventDeskView
 		{
 			WatchLights.Green => "GREEN",
 			WatchLights.Yellow => "YELLOW",
-			WatchLights.Grey => "GREY · NO SIGNAL",
+			WatchLights.Grey => "GRAY · NO SIGNAL",
 			_ => "CHECK OVER"
 		};
 		if (x.Light is WatchLights.Yellow or WatchLights.Grey && x.LightSinceUtc is { } since) text += " · " + Clock(now - since < TimeSpan.Zero ? TimeSpan.Zero : now - since);
@@ -758,8 +758,8 @@ public sealed partial class EventDeskView
 				new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center }
 			}
 		};
-		ToolTip.SetTip(line, (x.LightSource == "feed" ? "Feed check (race control looks at their VDO.Ninja feed). " : "DisplayInfo check (Uplink looks at the game window only). ") + " Green: r_DisplayInfo not showing. Yellow: showing. Grey: no signal - Uplink not connected, not checking, or the game window can't be seen.\n"
-			+ $"So far: yellow {Elapsed(x.YellowMs)}, grey {Elapsed(x.GreyMs)}. Every yellow and grey is in the Log with its length; marshals decide what it means.");
+		ToolTip.SetTip(line, (x.LightSource == "feed" ? "Feed check (race control looks at their VDO.Ninja feed). " : "DisplayInfo check (Uplink looks at the game window only). ") + " Green: r_DisplayInfo not showing. Yellow: showing. Gray: no signal - Uplink not connected, not checking, or the game window can't be seen.\n"
+			+ $"So far: yellow {Elapsed(x.YellowMs)}, gray {Elapsed(x.GreyMs)}. Every yellow and gray is in the Log with its length; marshals decide what it means.");
 		return line;
 	}
 
@@ -1089,7 +1089,7 @@ public sealed partial class EventDeskView
 			if (x.Disconnected)
 				p.Children.Add(Note("Disconnected: these are your marks from their voice calls. If anything looks off, ask for their recording (whole desktop with Discord audio; your release call is time zero) and compare each checkpoint with the times above. Within a few seconds: confirm. Way off, or no recording when asked: leave it unverified."));
 			else
-				p.Children.Add(Note($"DisplayInfo light: yellow {Elapsed(x.YellowMs)} in all, grey (no signal) {Elapsed(x.GreyMs)}. Each one is in the Log tab with its time and length."));
+				p.Children.Add(Note($"DisplayInfo light: yellow {Elapsed(x.YellowMs)} in all, gray (no signal) {Elapsed(x.GreyMs)}. Each one is in the Log tab with its time and length."));
 		}
 		else if (c == null)
 		{

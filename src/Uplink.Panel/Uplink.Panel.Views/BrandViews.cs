@@ -117,7 +117,7 @@ public sealed class AboutPanel : UserControl
 	/// <summary>The message (paragraphs). Edit here to change what About says.</summary>
 	public static readonly (string? Heading, string Text)[] Message =
 	{
-		("WHO WE ARE", "Interstellar eSports is a community racing organisation for Star Citizen. We run events like the Enduro Rally, the Industrial Sprint Series and the Exoterra Ultra, where what counts is the driver, the vehicle, the terrain and the clock."),
+		("WHO WE ARE", "Interstellar eSports is a community racing organization for Star Citizen. We run events like the Enduro Rally, the Industrial Sprint Series and the Exoterra Ultra, where what counts is the driver, the vehicle, the terrain and the clock."),
 		("OUR GOAL", "The most grassroots style of racing we can pull off - without pushing away anyone who doesn't want to run a tool, or anyone who's happy to. Nobody has to install anything to race: you can race with Uplink, or without it, timed from your voice calls and your stream."),
 		(null, "We want to make the best quality events for the Star Citizen community, and we know Uplink may not be the perfect tool for that goal. For now it is developed by Ithi1ien, purposefully for Interstellar eSports alone."),
 		("WHAT UPLINK IS FOR", "Uplink is a companion, not an autopilot: a stopwatch, a timing tower and a pit wall in one. It times your runs, helps you learn a route with your own notes and Rally Cards, lets you race your friends, and gives race control what they need to keep results honest."),

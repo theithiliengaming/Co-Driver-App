@@ -3,7 +3,7 @@
 > **v2.0:** the app is now **Interstellar Uplink**, for Windows and Linux. Where this page says Co-Driver for the app, read Uplink; Co-Driver is now Uplink's ground plugin (it makes routes). See `RELEASE-NOTES.md` ▸ v2.0.
 
 The race director hands out a **track** (a Core map: the stage, its gates, its landmarks). Each racer can
-build their own **route layer** on top of it while practising: their line, hazards, notes. The track is
+build their own **route layer** on top of it while practicing: their line, hazards, notes. The track is
 never changed, and timing still uses only the track's gates.
 
 ## For racers
@@ -63,14 +63,14 @@ never changed, and timing still uses only the track's gates.
        the next point, with the distance below it. A gentle curve means **30**, a firmer one **60**, a square
        corner **90**, and a hairpin (**Hp**) means turn around, with the number in the corner. The
        **color gives the side**: teal for left and orange for right, deeper as the turn gets sharper.
-       Straight on is a light grey trapezoid. Right cards lean right edge up, and left cards are mirrored.
+       Straight on is a light gray trapezoid. Right cards lean right edge up, and left cards are mirrored.
      * **Both halves are the same height**, under one colored edge along the top in the next point's
        color. A point with no note still shows its name, distance and heading in the Notes panel.
      * While you move, the turn is measured against your **direction of travel** over the last few seconds,
        so free-look doesn't swing it. When standing still, it's measured against where the camera looks.
        Calls change only 5° past a boundary, so they don't flicker.
-     * **Where it sits:** top centre of the Star Citizen window, 40 px down, by default. In **Settings ▸ ROUTES**
-       line it up with the game's left, centre or right, move it sideways (pixels), set how far down from the
+     * **Where it sits:** top center of the Star Citizen window, 40 px down, by default. In **Settings ▸ ROUTES**
+       line it up with the game's left, center or right, move it sideways (pixels), set how far down from the
        top it sits, and its size. It follows the game window. You can also drag the bar (that changes the
        offset and gap) and use the **mouse wheel** over it to resize it, when the Game HUD isn't click-through.
      * Any combination works (Notes + Turn, Position + Turn, Turn alone, Position + Notes, …). All of them
@@ -124,9 +124,9 @@ a row stay in the order you made them. It goes back to the end when Co-Driver re
 
 A heading-up map of your route around your vehicle (**Settings ▸ NAV MAP**):
 
-* **Projection.** Azimuthal equidistant, centred on you: distances and directions from your vehicle are true. Mercator
+* **Projection.** Azimuthal equidistant, centered on you: distances and directions from your vehicle are true. Mercator
   would stretch Daymar's race areas (40-50° north) by 1.3-1.5×, unevenly, so it is not used for this map.
-* **Heading up.** The top is the way you are travelling; standing still, the way the camera faces. **N** on the rim
+* **Heading up.** The top is the way you are traveling; standing still, the way the camera faces. **N** on the rim
   shows north.
 * **What it draws.** The route line (driven part dim, the leg to the next waypoint orange, the rest light), waypoints,
   obstacles, the track's own points (switchable), your vehicle as an arrow, range rings, a scale bar and a faint
@@ -219,7 +219,7 @@ stream.
 
 My Routes ▸ **Record a route…**:
 
-1. Choose the spacing: a point **every N metres** flown along the path (500 m to start with), or
+1. Choose the spacing: a point **every N meters** flown along the path (500 m to start with), or
    **every N seconds** (nothing is kept while the ship stands still).
 2. **● Record**, then fly the route. Co-Driver reads your position from the debug text (r_DisplayInfo 3)
    like it does for everything else. No video is recorded.
@@ -242,7 +242,7 @@ My Routes ▸ **New route from places…** (or **Add places…** on a route) ope
 1. Choose the **track**.
 2. The places come from **your saved places**. You can also use **Load a places file…** to take them
    from a `nav-points.json` (PathFinder's, or a friend's) without adding them to your saved places.
-3. Places on the track's moon are ticked. Places elsewhere are shown greyed out, with where they are.
+3. Places on the track's moon are ticked. Places elsewhere are shown grayed out, with where they are.
    Local, lat/long and global places all work. A global place is pinned to the moon where it was when
    it was saved.
 4. Put them in order with ▲▼. They start out oldest first.

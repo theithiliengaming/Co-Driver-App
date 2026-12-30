@@ -876,7 +876,7 @@ public sealed class RallyViewModel : ObservableObject
 		{
 			string teamName = TeamName;
 			string text2 = crew?.Status?.Note;
-			outText = "The organisers recorded " + teamName + " as did not finish." + ((text2 != null && text2.Length > 0) ? (" " + text2) : "");
+			outText = "The organizers recorded " + teamName + " as did not finish." + ((text2 != null && text2.Length > 0) ? (" " + text2) : "");
 		}
 		OutText = outText;
 		List<CrewVehicleRow> list = new List<CrewVehicleRow>();
@@ -941,7 +941,7 @@ public sealed class RallyViewModel : ObservableObject
 		foreach (RallyBriefArea area in brief.HiddenAreas)
 		{
 			string item = _arrivals.Values.FirstOrDefault(((string PlaceId, string State, int? HiddenOrder) a) => a.HiddenOrder == area.Order).State;
-			list.Add((area.Order, new CourseRow($"Checkpoint {area.Order}", "hidden - somewhere in the grey area", item ?? "hidden", item != null, Next: false, Hidden: true)));
+			list.Add((area.Order, new CourseRow($"Checkpoint {area.Order}", "hidden - somewhere in the gray area", item ?? "hidden", item != null, Next: false, Hidden: true)));
 		}
 		List<CourseRow> list2 = list.OrderBy(((int Order, CourseRow Row) r) => r.Order).Select(((int Order, CourseRow Row) r) => r.Row).ToList();
 		int num = list2.FindIndex((CourseRow r) => !r.Passed && r.Right != "start");
@@ -1093,7 +1093,7 @@ public sealed class RallyViewModel : ObservableObject
 				Text = note
 			});
 			DnfNote = "";
-			CrewAnswer = "reported: " + (member ?? "the team") + " DNF - waiting for the organisers";
+			CrewAnswer = "reported: " + (member ?? "the team") + " DNF - waiting for the organizers";
 			CrewAnswerBad = false;
 		}
 	}

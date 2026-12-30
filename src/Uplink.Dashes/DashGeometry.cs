@@ -77,7 +77,7 @@ public sealed class DashPath
 
 public readonly record struct DashStop(double At, uint Argb);
 
-/// <summary>A fill: one colour, or a gradient along a line (R 0) or out from a point.</summary>
+/// <summary>A fill: one color, or a gradient along a line (R 0) or out from a point.</summary>
 public sealed record DashBrush(double X0, double Y0, double X1, double Y1, double R, DashStop[] Stops)
 {
 	public static DashBrush Solid(uint argb) => new(0, 0, 0, 0, 0, new[] { new DashStop(0, argb) });
@@ -144,7 +144,7 @@ public sealed class DashFont
 	public double Width(string text, double size) { double w = 0; foreach (char c in text) w += Advance(c); return w * size; }
 	private double Advance(char c) => _glyphs.TryGetValue(c, out var g) ? g.Advance : .4;
 
-	/// <summary>Text with its capitals centred on y. Align -1 starts at x, 0 centres, 1 ends at x.</summary>
+	/// <summary>Text with its capitals centered on y. Align -1 starts at x, 0 centers, 1 ends at x.</summary>
 	public DashPath Text(string text, double x, double y, double size, int align = 0) => _cache.GetOrAdd((text, x, y, size, align), k =>
 	{
 		if (_cache.Count > 600) _cache.Clear();                                       // changing numbers mustn't pile up
@@ -158,7 +158,7 @@ public sealed class DashFont
 		return p;
 	});
 
-	/// <summary>Text along an arc, reading left to right, centred on <paramref name="mid"/> degrees.</summary>
+	/// <summary>Text along an arc, reading left to right, centered on <paramref name="mid"/> degrees.</summary>
 	public DashPath Curved(string text, double x, double y, double r, double mid, double size, bool over)
 	{
 		var p = new DashPath();
@@ -182,7 +182,7 @@ public sealed class DashFont
 /// <summary>The small pictures on gauges and lamps. Each fits a box two units high.</summary>
 public static class DashIcons
 {
-	/// <summary>Filled parts, lines (drawn .16 wide), and parts in the second colour.</summary>
+	/// <summary>Filled parts, lines (drawn .16 wide), and parts in the second color.</summary>
 	public sealed record Icon(DashPath Fill, DashPath Lines, DashPath Second);
 
 	private static readonly ConcurrentDictionary<string, Icon> Cache = new();

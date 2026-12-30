@@ -10,7 +10,7 @@ namespace Uplink.Navigation;
 
 /// <summary>
 /// Reads and writes a route layer. The file is shaped like a track's map.json (frame, points with
-/// localKm), with kind "route-layer", the track it is for, and an icon, colour and on/off switch per
+/// localKm), with kind "route-layer", the track it is for, and an icon, color and on/off switch per
 /// point. Points are kept in the order they are listed.
 /// </summary>
 /// <example>
@@ -23,7 +23,7 @@ namespace Uplink.Navigation;
 ///   "frame": { "container": "OOC_Stanton_2b_Daymar" },
 ///   "show": true,
 ///   "points": [
-///     { "id": "p1", "name": "Rock garden", "icon": "rocks", "colour": "#FFB020", "show": true,
+///     { "id": "p1", "name": "Rock garden", "icon": "rocks", "color": "#FFB020", "show": true,
 ///       "note": "stay left", "localKm": [ 201.1, -105.0, 189.9 ] }
 ///   ]
 /// }

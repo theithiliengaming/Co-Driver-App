@@ -14,7 +14,7 @@ namespace Uplink.Panel.Views;
 /// </summary>
 public static class PointMenu
 {
-	/// <param name="canChange">False while the route isn't being edited (the Route Map's ✎): changes are then greyed out.</param>
+	/// <param name="canChange">False while the route isn't being edited (the Route Map's ✎): changes are then grayed out.</param>
 	/// <param name="edit">Opens the point's editor (select it), if the view has one.</param>
 	/// <param name="startEditing">Turns editing on for the route (Route Map), if the view has it.</param>
 	/// <param name="say">The view's status line.</param>
@@ -37,7 +37,7 @@ public static class PointMenu
 		items.Add(new Separator());
 		if (!canChange && startEditing != null) Item("Edit Route…", true, startEditing);
 		if (edit != null) Item(canChange ? "Edit Point…" : "Show Point Details", true, edit);
-		if (centre != null) Item("Centre the Map Here", true, centre);
+		if (centre != null) Item("Center the Map Here", true, centre);
 		items.Add(new Separator());
 		Item("Move Earlier", movable && index > 0, () => { if (route.Move(p.Id, -1)) Changed($"'{p.Name}' moved earlier."); });
 		Item("Move Later", movable && index < route.Points.Count - 1, () => { if (route.Move(p.Id, 1)) Changed($"'{p.Name}' moved later."); });

@@ -55,7 +55,7 @@ public sealed class TelemetryModuleView : Border
 
 	private static readonly IBrush Orange = new ImmutableSolidColorBrush(Color.FromRgb(255, 145, 77));
 	private static readonly IBrush Dim = new ImmutableSolidColorBrush(Color.FromArgb(190, 207, 233, 245));
-	// v2.0.8 Glass look (after CitizenSpooner's Spooner Systems): cyan accents, hairline edges, a cut corner.
+	// v2.0.8 Glass look: cyan accents, hairline edges, a cut corner.
 	internal static readonly Color GlassCyan = Color.FromRgb(95, 216, 245);
 	private static readonly IBrush GlassTitle = new ImmutableSolidColorBrush(GlassCyan);
 	private static readonly IBrush GlassEdge = new ImmutableSolidColorBrush(Color.FromArgb(87, 95, 216, 245));
@@ -189,7 +189,7 @@ public sealed class TelemetryModuleView : Border
 	private (bool L, bool T, bool R, bool B) _joined;
 
 	/// <summary>
-	/// v2.1 Instruments: panels that touch on the game read as one glass frame (after IRIS by Niteb1rd) - the shared edge
+	/// v2.1 Instruments: panels that touch on the game read as one glass frame - the shared edge
 	/// is drawn once, a hairline, and the corners there are square.
 	/// </summary>
 	public void SetJoined(bool left, bool top, bool right, bool bottom)
@@ -285,7 +285,7 @@ internal static class TelemetryModules
 					("PROX ASSIST", d => Avail(d, "ifcs_proximity_assist")), ("PROX LANDING", d => Avail(d, "ifcs_proximity_assist_landing")), ("STABILITY", d => Avail(d, "ifcs_stability")),
 					("IFCS CORE", d => Avail(d, "ifcs_core")), ("WIND COMP", d => Avail(d, "ifcs_wind_compensation")), ("COMMAND", d => Avail(d, "ifcs_command_behaviour")),
 					("NIGHT VISION", d => Bool(d, FS + "flight_light_amplification")), ("ADV HUD NAV", d => Bool(d, FS + "advanced_hud_enabled_nav")), ("ADV HUD SCM", d => Bool(d, FS + "advanced_hud_enabled_scm")));
-				Note(m, "Green: on · grey: off · faint: this ship doesn't have it");
+				Note(m, "Green: on · gray: off · faint: this ship doesn't have it");
 				break;
 
 			case "tele-warnings":
@@ -293,7 +293,7 @@ internal static class TelemetryModules
 				break;
 
 			case "tele-power":
-				// v2.0.8: the ship's power at a glance (after Spooner Systems' power page): warning lights, which systems
+				// v2.0.8: the ship's power at a glance: warning lights, which systems
 				// have power, the shields round the ship, boost left.
 				Lights(m, ("PWR", "pwr"), ("WPN", "wpn"), ("THR", "thr"), ("SHLD", "shld"), ("COOL", "cool"), ("QTM", "qdrv"), ("RADR", "radr"), ("PROX", "prox"), ("HIT", "hit"), ("MISL", "misl"));
 				Tiles(m,

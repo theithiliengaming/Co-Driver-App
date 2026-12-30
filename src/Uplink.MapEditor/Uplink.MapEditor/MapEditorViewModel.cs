@@ -667,7 +667,7 @@ public sealed class MapEditorViewModel : ObservableObject
 		}
 		if (!TryTriple(CentreX, CentreY, CentreZ, out double[] triple))
 		{
-			return Fail("the centre is three numbers, in km", out problem);
+			return Fail("the center is three numbers, in km", out problem);
 		}
 		if (!TryNumber(RangeKm, out var value))
 		{

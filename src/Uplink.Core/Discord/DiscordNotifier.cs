@@ -10,7 +10,7 @@ namespace Uplink.Core.Discord;
 /// <summary>
 /// Posts to a Discord channel through a webhook: "event is live" when officials press Start Race, the
 /// classification when an event's result is stored (again, marked updated, after a penalty), and the season
-/// standings after each result. Interstellar colours: orange #F58A42, cyan #5CE1E6.
+/// standings after each result. Interstellar colors: orange #F58A42, cyan #5CE1E6.
 /// </summary>
 public sealed class DiscordNotifier : BackgroundService
 {

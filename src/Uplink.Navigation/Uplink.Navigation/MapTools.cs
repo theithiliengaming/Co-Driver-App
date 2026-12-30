@@ -6,7 +6,7 @@ using Uplink.Contracts;
 
 namespace Uplink.Navigation;
 
-/// <summary>A height at a place on the body, in metres above its base radius, or null where Uplink has no ground there.</summary>
+/// <summary>A height at a place on the body, in meters above its base radius, or null where Uplink has no ground there.</summary>
 public delegate double? GroundHeight(Vec3 localKm);
 
 /// <summary>One sample of a height profile: how far along, the height there, and the ground under it (when known).</summary>
@@ -21,7 +21,7 @@ public readonly record struct RoadBookLeg(int Index, double LegKm, double TotalK
 /// <summary>
 /// v2.1 map tools (owner, 27 Dec 2026: "lets do all of them"): the working parts of the tools borrowed from onX, Gaia GPS,
 /// CalTopo, Google Earth, ForeFlight, Strava and rally road-book apps. Everything works in a moon's or planet's own frame
-/// (body-local kilometres, as routes, tracks and r_DisplayInfo use) on a sphere of the body's radius. No game data is
+/// (body-local kilometers, as routes, tracks and r_DisplayInfo use) on a sphere of the body's radius. No game data is
 /// needed beyond what Uplink already has; terrain tools take a <see cref="GroundHeight"/> (Surveyor's captured ground).
 /// </summary>
 public static class MapTools
@@ -39,7 +39,7 @@ public static class MapTools
 	/// <summary>
 	/// The area inside a closed shape on the body, in km² (the line back to the first point is implied), with great-circle
 	/// edges: the spherical excess of a fan of triangles from the first point, signed so a shape that bends in still adds up.
-	/// Exact from a few metres to a whole hemisphere, poles and the date line included.
+	/// Exact from a few meters to a whole hemisphere, poles and the date line included.
 	/// </summary>
 	public static double AreaKm2(IReadOnlyList<Vec3> points, double radiusKm)
 	{
@@ -108,7 +108,7 @@ public static class MapTools
 		return Geodetic.ToLocal(new Geographic(Deg(lat2), Deg(lon2), g.HeightMetres), radiusKm);
 	}
 
-	/// <summary>A ring of points a distance from a centre (closed: the last point is the first again).</summary>
+	/// <summary>A ring of points a distance from a center (closed: the last point is the first again).</summary>
 	public static List<Vec3> Ring(Vec3 centre, double km, double radiusKm, int segments = 72)
 	{
 		var ring = new List<Vec3>(segments + 1);
@@ -358,7 +358,7 @@ public static class MapTools
 
 	// ─────────────────────────── coordinates and share codes (onX, Gaia)
 
-	/// <summary>Body-local kilometres, as r_DisplayInfo and routes use.</summary>
+	/// <summary>Body-local kilometers, as r_DisplayInfo and routes use.</summary>
 	public static string LocalWords(Vec3 p) => string.Create(CultureInfo.InvariantCulture, $"{p.X:0.000}, {p.Y:0.000}, {p.Z:0.000} km");
 
 	/// <summary>Latitude, longitude and height above the body's radius.</summary>
@@ -370,7 +370,7 @@ public static class MapTools
 
 	/// <summary>
 	/// A short code to share a spot ("send me that cave"): uplink:&lt;body&gt;/&lt;lat&gt;/&lt;lon&gt;/&lt;height m&gt;, readable by
-	/// <see cref="ParseShareCode"/> on any radius (it carries latitude and longitude, not raw kilometres).
+	/// <see cref="ParseShareCode"/> on any radius (it carries latitude and longitude, not raw kilometers).
 	/// </summary>
 	public static string ShareCode(string body, Vec3 p, double radiusKm)
 	{

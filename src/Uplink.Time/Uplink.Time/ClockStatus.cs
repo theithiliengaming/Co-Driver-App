@@ -5,7 +5,7 @@ using Uplink.Protocol;
 namespace Uplink.Time;
 
 /// <summary>
-/// The state of the NTP-synchronised clock. Rewritten as a record: the published build had its
+/// The state of the NTP-synchronized clock. Rewritten as a record: the published build had its
 /// record members trimmed away, which left the decompiled class without its `with` support.
 /// </summary>
 public sealed record ClockStatus
@@ -45,7 +45,7 @@ public sealed record ClockStatus
 	{
 		if (Health == ClockHealth.Unsynchronised)
 		{
-			return LastError == null ? "not synchronised" : "not synchronised: " + LastError;
+			return LastError == null ? "not synchronized" : "not synchronized: " + LastError;
 		}
 		return string.Create(CultureInfo.InvariantCulture,
 			$"{(Health == ClockHealth.Synchronised ? "ok" : "stale")} {Offset.TotalMilliseconds:+0.0;-0.0}ms ±{Uncertainty.TotalMilliseconds:0.0}ms");

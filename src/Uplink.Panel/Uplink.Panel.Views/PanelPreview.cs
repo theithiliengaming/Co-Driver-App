@@ -10,7 +10,7 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// Panels / HUD ▸ Panels on the game: a small made-up example of each panel (Show a sample), so you can see what it is
-/// before switching it on. Drawn in the panels' own colours; the figures are samples, not live.
+/// before switching it on. Drawn in the panels' own colors; the figures are samples, not live.
 /// </summary>
 public static class PanelPreview
 {

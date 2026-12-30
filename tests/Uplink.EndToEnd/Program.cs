@@ -171,7 +171,7 @@ Check(counted.Ok, $"countdown ({counted.Detail ?? counted.Error})");
 var running = await Eventually(() => guest.Race is { Phase: RacePhase.Running } r ? r : null, "race running", 10);
 var startUtc = ProtocolTime.FromMicros(running.StartsAtUtcMicros!.Value);
 
-// Fly each racer along the gate's normal, through its centre: from 300 m before to 300 m after.
+// Fly each racer along the gate's normal, through its center: from 300 m before to 300 m after.
 lead.LiveHz = 20;
 guest.LiveHz = 20;
 async Task Fly(RacerLink racer, double secondsToCross)
@@ -833,8 +833,8 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await DeskFly(guest); // positions offered anyway are ignored: no gates
 	var tpBoard = await Eventually(() => lead.EventDesk?.Events.FirstOrDefault(e => e.Id == tpEvent.Id) is { Stations.Count: 2 } e ? e : null, "stations on the board");
 	Check(tpBoard.Entrants[0].Gates == 0 && tpBoard.Stations[1] == "Finish", $"positions are ignored in a transponder event; stations: {string.Join(", ", tpBoard.Stations)}");
-	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { Light: WatchLights.Grey } ? "y" : null, "grey light while the driver's Co-Driver hasn't checked in");
-	Check(true, "light: GREY (no signal) until the driver's Co-Driver checks in");
+	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { Light: WatchLights.Grey } ? "y" : null, "gray light while the driver's Co-Driver hasn't checked in");
+	Check(true, "light: GRAY (no signal) until the driver's Co-Driver checks in");
 	await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = false, Watching = true });
 	await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id).Entrants[0] is { Light: WatchLights.Green } ? "y" : null, "green light");
 	Check(true, "light: GREEN once the check runs with no r_DisplayInfo");
@@ -846,7 +846,7 @@ Console.WriteLine("== event desk: an event made and run in Co-Driver");
 	await guest.EventAsync(new EventRequest { Action = EventRequest.Watch, EventId = tpEvent.Id, On = false, Watching = true });
 	var tpLight = await Eventually(() => lead.EventDesk?.Events.First(e => e.Id == tpEvent.Id) is { } e && e.Entrants[0].Light == WatchLights.Green ? e : null, "back to green");
 	Check(tpLight.Entrants[0].YellowMs >= 1000 && tpLight.Entrants[0].GreyMs > 0 && tpLight.Log.Any(l => l.Kind == "light" && l.Text.StartsWith("YELLOW for 0:01")),
-		$"the yellow is logged with how long it lasted (yellow {tpLight.Entrants[0].YellowMs} ms, grey {tpLight.Entrants[0].GreyMs} ms in all)");
+		$"the yellow is logged with how long it lasted (yellow {tpLight.Entrants[0].YellowMs} ms, gray {tpLight.Entrants[0].GreyMs} ms in all)");
 	// Race control's feed check moves the same light (for drivers without Co-Driver; here on a Co-Driver driver for the test).
 	var feedByRacer = await guest.EventAsync(new EventRequest { Action = EventRequest.FeedLight, EventId = tpEvent.Id, Name = $"Guest_{suffix}", On = true, Watching = true });
 	Check(!feedByRacer.Ok, "a driver can't set a feed-check light");

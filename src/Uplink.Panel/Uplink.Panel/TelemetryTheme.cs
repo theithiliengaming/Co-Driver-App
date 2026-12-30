@@ -5,9 +5,9 @@ using System.Linq;
 namespace Uplink.Panel;
 
 /// <summary>
-/// A colour theme for the Instruments look (v2.1): the instrument colour, a second colour, an accent, titles, the edge
+/// A color theme for the Instruments look (v2.1): the instrument color, a second color, an accent, titles, the edge
 /// and the glass's tint (top and bottom). Green, yellow and red keep their meaning in every theme. The themes after
-/// ship makers are named for their look only (owner, 29 Dec 2026): colours, no logos.
+/// ship makers are named for their look only (owner, 29 Dec 2026): colors, no logos.
 /// </summary>
 public sealed record TelemetryTheme(string Name, string Like, uint Instrument, uint Secondary, uint Accent, uint Title, uint Edge, uint GlassTop, uint GlassBottom)
 {
@@ -30,7 +30,7 @@ public sealed record TelemetryTheme(string Name, string Like, uint Instrument, u
 
 	public static TelemetryTheme Current => Named(TelemetryPanelsSettings.Current.Theme);
 
-	// The status colours, the same in every theme.
+	// The status colors, the same in every theme.
 	public const uint Good = 0xFF5FE0A0;
 	public const uint Minor = 0xFFFFE55F;
 	public const uint Major = 0xFFFF5F6D;

@@ -29,7 +29,7 @@ public sealed record TurnReading(TurnCall Call, double AngleDeg, bool FromTravel
 /// </summary>
 public sealed class TurnGuide
 {
-	/// <summary>Moved at least this far (metres) within <see cref="HistorySeconds"/>: travel gives the heading.</summary>
+	/// <summary>Moved at least this far (meters) within <see cref="HistorySeconds"/>: travel gives the heading.</summary>
 	public const double MinTravelMetres = 15.0;
 
 	public const double HistorySeconds = 4.0;
@@ -127,7 +127,7 @@ public sealed class TurnGuide
 
 	/// <summary>
 	/// Signed angle (degrees, positive = right) from <paramref name="forward"/> to <paramref name="toTarget"/>,
-	/// both flattened onto the surface plane at <paramref name="here"/> (up = away from the body's centre).
+	/// both flattened onto the surface plane at <paramref name="here"/> (up = away from the body's center).
 	/// </summary>
 	public static double? RightAngle(Vec3 here, Vec3 forward, Vec3 toTarget)
 	{

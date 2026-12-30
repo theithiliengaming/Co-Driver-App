@@ -7,10 +7,10 @@ namespace Uplink.Navigation;
 /// <summary>
 /// An icon a racer can give a route point, drawn in a 16 x 16 box from SVG path data, in layers:
 /// <list type="number">
-/// <item><see cref="Shape"/>: filled with the point's colour, outlined dark.</item>
-/// <item><see cref="Line"/>: line art (road-book style) stroked in the point's colour over a dark halo, so it
+/// <item><see cref="Shape"/>: filled with the point's color, outlined dark.</item>
+/// <item><see cref="Line"/>: line art (road-book style) stroked in the point's color over a dark halo, so it
 /// reads on bright snow and dark rock alike.</item>
-/// <item><see cref="Symbol"/>: stroked dark when it sits on the shape, in the point's colour when beside it.</item>
+/// <item><see cref="Symbol"/>: stroked dark when it sits on the shape, in the point's color when beside it.</item>
 /// <item><see cref="Text"/>: letters in the middle (waypoint letters, DSS, SA...), dark on the shape.</item>
 /// </list>
 /// </summary>
@@ -34,7 +34,7 @@ public sealed record RouteIcon(string Id, string Name)
 	/// <summary>Font size of <see cref="Text"/> in the 16-unit box.</summary>
 	public double TextSize { get; init; } = 9.0;
 
-	/// <summary>The colour a point takes when given this icon while it still has the default colour.</summary>
+	/// <summary>The color a point takes when given this icon while it still has the default color.</summary>
 	public string? SuggestedColour { get; init; }
 }
 
@@ -165,8 +165,8 @@ public static class RouteIcons
 	public static IEnumerable<RouteIcon> InGroup(string group) => All.Where(i => i.Group == group);
 
 	/// <summary>
-	/// The colour a point should have after its icon changes from <paramref name="was"/> to <paramref name="now"/>:
-	/// the new icon's suggestion when the point still has the default colour or the old icon's suggestion,
+	/// The color a point should have after its icon changes from <paramref name="was"/> to <paramref name="now"/>:
+	/// the new icon's suggestion when the point still has the default color or the old icon's suggestion,
 	/// otherwise the racer's own choice stays.
 	/// </summary>
 	public static string ColourAfterChange(string currentColour, RouteIcon was, RouteIcon now)

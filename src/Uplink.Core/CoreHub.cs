@@ -646,7 +646,7 @@ public sealed partial class CoreHub
 			racer = made.Racer;
 			pairing = made.Pairing;
 		}
-		if (!racer.Enabled) return AdminOutcome.Fail("this Uplink account is disabled - contact the organisers");
+		if (!racer.Enabled) return AdminOutcome.Fail("this Uplink account is disabled - contact the organizers");
 		_racers.SetDiscord(racer.Uuid, discordHandle);
 
 		var entry = ev.Entries.FirstOrDefault(e => e.Uuid == racer.Uuid);

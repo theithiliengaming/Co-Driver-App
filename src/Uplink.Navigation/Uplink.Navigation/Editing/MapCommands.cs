@@ -35,7 +35,7 @@ public sealed record MapCommand(string Id, string Glyph, string Name, string Des
 /// <summary>
 /// v2.1 (owner, 27 Dec 2026): every map toolbar command, in one list shared by the Route Map, 3D (Terrain), Flight Course
 /// and My Routes. Each view shows the commands that belong in it, in the same groups and order with the same icons; one
-/// that doesn't apply right now is greyed out. Icons are small (no labels); hovering shows the name and description.
+/// that doesn't apply right now is grayed out. Icons are small (no labels); hovering shows the name and description.
 /// </summary>
 public static class MapCommands
 {

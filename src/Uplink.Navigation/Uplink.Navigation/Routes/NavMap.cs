@@ -93,7 +93,7 @@ public sealed record NavMapSettings
 }
 
 /// <summary>
-/// The map projection: azimuthal equidistant, centred on the racer. Distances and directions from the racer are
+/// The map projection: azimuthal equidistant, centered on the racer. Distances and directions from the racer are
 /// true (unlike Mercator, which stretches by 1/cos(latitude): 1.3-1.5x around Daymar's race areas), and over a
 /// few tens of km the shapes are as good as flat.
 /// </summary>
@@ -117,7 +117,7 @@ public static class NavMapProjection
 	}
 
 	/// <summary>
-	/// The other way: the point <paramref name="east"/> / <paramref name="north"/> km from <paramref name="centre"/> on the
+	/// The other way: the point <paramref name="east"/> / <paramref name="north"/> km from <paramref name="center"/> on the
 	/// map, at <paramref name="radiusKm"/> from the body's middle (its height, which a flat map doesn't know).
 	/// </summary>
 	public static Vec3 Unproject(Vec3 centre, double east, double north, double radiusKm)

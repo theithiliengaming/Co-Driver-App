@@ -71,7 +71,7 @@ public sealed class CommunityTrackEditor : Window
 		instructions.Height = 90;
 		var countdown = Number(_s.CountdownSeconds, 3, 120, v => _s.CountdownSeconds = (int)v);
 		var radius = Number(_s.CheckpointRadiusM, 5, 2000, v => _s.CheckpointRadiusM = v);
-		ToolTip.SetTip(radius, "For a track made from a route (no gates): each point after the first is a checkpoint, reached within this many metres.");
+		ToolTip.SetTip(radius, "For a track made from a route (no gates): each point after the first is a checkpoint, reached within this many meters.");
 		var discord = new CheckBox { Content = "Post New Records to Discord", IsChecked = _s.DiscordPosts };
 		discord.IsCheckedChanged += (object? _, RoutedEventArgs _) => _s.DiscordPosts = discord.IsChecked == true;
 

@@ -103,7 +103,7 @@ internal static class Icons
 	public static Geometry Geometry(string name) => Avalonia.Media.Geometry.Parse(Paths.TryGetValue(name, out string? d) ? d : Paths["ship"]);
 }
 
-/// <summary>An icon at a size and colour.</summary>
+/// <summary>An icon at a size and color.</summary>
 internal sealed class IconView : Viewbox
 {
 	private readonly ShapePath _path;
@@ -122,7 +122,7 @@ internal sealed class IconView : Viewbox
 	public void Show(string name) => _path.Data = Icons.Geometry(name);
 }
 
-/// <summary>An arc round a centre: radius, line width, where it starts (degrees, 0 up, clockwise) and how far it goes.</summary>
+/// <summary>An arc round a center: radius, line width, where it starts (degrees, 0 up, clockwise) and how far it goes.</summary>
 internal readonly record struct Arc(double R, double Width, double Start, double Sweep, Color Color, bool Round = false);
 
 /// <summary>Drawing helpers for the instruments.</summary>
@@ -171,7 +171,7 @@ internal static class Draw
 	public static string Short(double metres) => metres >= 1000 ? $"{metres / 1000:0.#} km" : $"{metres:0} m";
 }
 
-/// <summary>A drawing of arcs round a centre, with more drawn on top by <see cref="Extra"/>.</summary>
+/// <summary>A drawing of arcs round a center, with more drawn on top by <see cref="Extra"/>.</summary>
 internal class Dial : Control
 {
 	private readonly double _w, _h;

@@ -414,7 +414,7 @@ public sealed class IndustryPanel : UserControl
 		return compact ? body : Fold.Section("industry-log-" + (staff ? "staff" : "team"), staff ? "Log a Run for a Team" : "Log a Run", true, false, body);
 	}
 
-	/// <summary>One labelled input for a run field.</summary>
+	/// <summary>One labeled input for a run field.</summary>
 	private Control Field(string field, IndustryRun f, IndustryRules rules, Action changed)
 	{
 		Control input;

@@ -21,7 +21,7 @@ namespace Uplink.Panel.Views;
 
 /// <summary>
 /// The Party window: host a party (size, key), join one with a key (no account needed), and - in a party - everyone's
-/// name, role (set by the host), colour (theirs, or yours for them on this screen), whether they are online, and how far.
+/// name, role (set by the host), color (theirs, or yours for them on this screen), whether they are online, and how far.
 /// </summary>
 public sealed class PartyWindow : Window
 {

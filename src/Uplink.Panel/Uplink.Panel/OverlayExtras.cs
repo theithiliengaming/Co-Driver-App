@@ -35,7 +35,7 @@ public sealed record OverlayExtras
 
 	/// <summary>
 	/// v2.1: how the Co-Driver and Co-Pilot panels look - "instruments" (dark glass in the telemetry theme's tint, the
-	/// one coloured edge in the theme's colour) or "classic".
+	/// one colored edge in the theme's color) or "classic".
 	/// </summary>
 	public string PanelLook { get; init; } = "instruments";
 

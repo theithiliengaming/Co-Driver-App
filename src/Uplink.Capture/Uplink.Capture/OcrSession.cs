@@ -377,7 +377,7 @@ public sealed class OcrSession : IRecorderObserver, IDisposable
 			{
 				return true;
 			}
-			reason = "Name the container first. Local coordinates are measured from its centre, so a run without one cannot be compared with anything.";
+			reason = "Name the container first. Local coordinates are measured from its center, so a run without one cannot be compared with anything.";
 			return false;
 		}
 		if (zone.Trim().Equals("UNDECLARED", StringComparison.OrdinalIgnoreCase))

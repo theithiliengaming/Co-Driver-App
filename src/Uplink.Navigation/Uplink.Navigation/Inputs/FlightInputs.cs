@@ -7,8 +7,7 @@ using System.Xml.Linq;
 namespace Uplink.Navigation.Inputs;
 
 // v2.0.5+: what the ship is being told to do, from the player's own sticks, pedals and bound keys - read on this PC,
-// never from the game's memory or telemetry. The idea follows CitizenSpooner's Spooner Systems ("Stick Inputs"),
-// written again here for Uplink.
+// never from the game's memory or telemetry.
 
 /// <summary>The ship controls shown and recorded, each -1..1 (Boost and Brake 0 or 1).</summary>
 public readonly record struct InputState(double Pitch, double Yaw, double Roll, double Lateral, double Vertical, double Longitudinal, double Boost, double Brake)
@@ -139,7 +138,7 @@ public sealed class FlightBinds
 	}
 
 	/// <summary>
-	/// The controls now. <paramref name="axis"/> gives an axis's value (-1..1, already centred), <paramref name="held"/>
+	/// The controls now. <paramref name="axis"/> gives an axis's value (-1..1, already centered), <paramref name="held"/>
 	/// whether a button or key is down; null where the device isn't there.
 	/// </summary>
 	public InputState Mix(Func<InputBind, double?> axis, Func<InputBind, bool> held, double deadzone = 0.03)

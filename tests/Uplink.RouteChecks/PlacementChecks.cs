@@ -30,11 +30,11 @@ internal static class PlacementChecks
 		Check(heights.Min() > -45 && heights.Max() < 45, $"placement: Bloom topo from the side of the planet lies on its surface ({heights.Min():0} to {heights.Max():0} m)");
 		Check(m.BodyUnit(R) == null && !m.LooksYUp(), "placement: Co-Driver's own topo isn't taken for body X/Y/Z or Y up");
 
-		// The same ground saved with the body's own X/Y/Z in metres (no stamp): it's recognised and placed by its points.
+		// The same ground saved with the body's own X/Y/Z in meters (no stamp): it's recognized and placed by its points.
 		var whole = new ShapeModel();
 		whole.Lines.AddRange(m.Lines.Select(l => (Vec.Scale(item.OnBody(l.A, item.Frame), 1000), Vec.Scale(item.OnBody(l.B, item.Frame), 1000))));
 		double? unit = whole.BodyUnit(R);
-		Check(unit == 1, $"placement: a file in Bloom's own X/Y/Z (metres) is recognised ({unit})");
+		Check(unit == 1, $"placement: a file in Bloom's own X/Y/Z (meters) is recognized ({unit})");
 		Check(whole.BodyUnit(R, 1000) == 1, "placement: ...even when the file says it's in km");
 		Vec3 mid = whole.Middle()!.Value;
 		var bodyItem = new TerrainLibraryItem { Body = "pyro3", BodyXyz = true, UnitM = 1, OriginX = mid.X / 1000, OriginY = mid.Y / 1000, OriginZ = mid.Z / 1000 };

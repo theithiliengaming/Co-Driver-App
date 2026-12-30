@@ -307,7 +307,7 @@ public sealed partial class RoutesView
 		return bar;
 	}
 
-	/// <summary>Colours the bars without rebuilding them: orange on the game, blue picked, teal the rest.</summary>
+	/// <summary>Colors the bars without rebuilding them: orange on the game, blue picked, teal the rest.</summary>
 	private void RestyleList()
 	{
 		foreach (var (id, bar) in _bars)
@@ -758,7 +758,7 @@ public sealed partial class RoutesView
 		Button showAll = SmallTool("Show All", (object? _, RoutedEventArgs _) => SetAllShown(layer, shown: true));
 		ToolTip.SetTip(showAll, "Show every mark (on the HUD, Nav Map and maps). Hide them all: right-click the route in the Route List.");
 		Button record = SmallTool("Record", (object? _, RoutedEventArgs _) => OpenRecorder());
-		ToolTip.SetTip(record, "Record a route: fly or drive it and Uplink keeps a point every N metres or seconds, plus wherever you press the mark key.");
+		ToolTip.SetTip(record, "Record a route: fly or drive it and Uplink keeps a point every N meters or seconds, plus wherever you press the mark key.");
 		WrapPanel tools = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 		foreach (Button b in new[] { save, saveAs, undo, clear, showAll, record })
 		{
@@ -1129,7 +1129,7 @@ public sealed partial class RoutesView
 		return b;
 	}
 
-	/// <summary>The colour swatch: click it for the preset colours, or type a #RRGGBB.</summary>
+	/// <summary>The color swatch: click it for the preset colors, or type a #RRGGBB.</summary>
 	private Button ColourButton(RouteLayer layer, RoutePoint p, double dim)
 	{
 		Button b = new Button
@@ -1143,7 +1143,7 @@ public sealed partial class RoutesView
 			VerticalAlignment = VerticalAlignment.Center,
 			Content = new Border { Width = 14.0, Height = 14.0, CornerRadius = new CornerRadius(Ui.RadiusInner), Background = Brush(p.Colour), Opacity = dim }
 		};
-		ToolTip.SetTip(b, RouteColours.NameOf(p.Colour) + " - click for every colour");
+		ToolTip.SetTip(b, RouteColours.NameOf(p.Colour) + " - click for every color");
 		Flyout flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
 		flyout.Opening += (object? _, EventArgs _) =>
 		{
@@ -1317,7 +1317,7 @@ public sealed partial class RoutesView
 		ContextMenu menu = PointMenu.For(row, _vm, layer, p, canChange: true, edit: null, startEditing: null, centre: () => _previewMap?.CentreOn(p), say: Say);
 		if (menu.ItemsSource is not List<object> items) return menu;
 		int attachedCount = layer.AttachedOf(p.Id).Count;
-		// Neighbours in route order (the sort is only a view).
+		// Neighbors in route order (the sort is only a view).
 		var inOrder = layer.Points.Where(o => !layer.IsAttached(o)).ToList();
 		int at = inOrder.FindIndex(o => o.Id == p.Id);
 		RoutePoint? above = at > 0 ? inOrder[at - 1] : null;

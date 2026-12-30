@@ -9,7 +9,7 @@ using Uplink.Contracts;
 namespace Uplink.Navigation.Terrain;
 
 /// <summary>
-/// Writes a Rhino file (.3dm, opens in Rhino 7 and later): a mesh, polylines and a point cloud, in metres, on a layer named
+/// Writes a Rhino file (.3dm, opens in Rhino 7 and later): a mesh, polylines and a point cloud, in meters, on a layer named
 /// Terrain. The settings and layer around them are an empty file made once with Rhino's own library (rhino3dm); only the
 /// objects are written here, the way openNURBS lays them out.
 /// </summary>
@@ -98,7 +98,7 @@ internal static class RhinoWriter
 		}
 		Buffer(b, m.Vertices);
 		Buffer(b, normals.Select(v => Vec.Length(v) > 0 ? Vec.Normalise(v) : new Vec3(0, 0, 1)));
-		b.Write(0); b.Write(0); b.Write(0); // no textures, curvature or colours
+		b.Write(0); b.Write(0); b.Write(0); // no textures, curvature or colors
 	}
 
 	private static void Buffer(BinaryWriter b, IEnumerable<Vec3> values)

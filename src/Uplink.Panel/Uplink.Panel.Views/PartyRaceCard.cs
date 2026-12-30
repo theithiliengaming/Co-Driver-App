@@ -110,7 +110,7 @@ public sealed class PartyRaceCard : UserControl
 				await Ask(new PartyRequest { Action = PartyRequest.SetCourse, Course = course });
 			}, accent: true);
 			box.Children.Add(Row(Label("Route"), route, set));
-			box.Children.Add(Row(Label("Gates"), width, Note("metres wide - how close to each checkpoint and the finish a driver must pass")));
+			box.Children.Add(Row(Label("Gates"), width, Note("meters wide - how close to each checkpoint and the finish a driver must pass")));
 			box.Children.Add(Note("The first point is the start, the last the finish, and every waypoint between is a checkpoint (cautions are just guides). Everyone in the party gets the course and can add it to their own routes."));
 			if (p.Course != null) box.Children.Add(Btn("Clear the course", () => Ask(new PartyRequest { Action = PartyRequest.SetCourse, Course = null })));
 		}

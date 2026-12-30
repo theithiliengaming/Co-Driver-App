@@ -84,7 +84,7 @@ public static class TripMeter
 
 	/// <param name="inferred">
 	/// The local position was worked out from the global one (the debug text's local line wasn't read). Those can sit
-	/// tens of metres from the read ones and drift slowly as the moon turns, so switching between the two never counts,
+	/// tens of meters from the read ones and drift slowly as the moon turns, so switching between the two never counts,
 	/// and slow drift on worked-out positions doesn't add up.
 	/// </param>
 	public static void Tick(PositionSample? sample, bool inferred = false)

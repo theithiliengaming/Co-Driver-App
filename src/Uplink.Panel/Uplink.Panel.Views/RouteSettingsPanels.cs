@@ -127,7 +127,7 @@ public static class RouteSettingsPanels
 		panel.Children.Add(Note("Placement: it is lined up with the Star Citizen window. Dragging the bar on the HUD changes the offset and gap below."));
 		ComboBox anchor = new ComboBox { MinWidth = 160.0 };
 		anchor.Items.Add(new ComboBoxItem { Content = "Left of the game" });
-		anchor.Items.Add(new ComboBoxItem { Content = "Centre of the game" });
+		anchor.Items.Add(new ComboBoxItem { Content = "Center of the game" });
 		anchor.Items.Add(new ComboBoxItem { Content = "Right of the game" });
 		anchor.SelectedIndex = (int)store.BarAnchor;
 		TextBox offset = NumberBox(store.BarOffsetX.ToString(C), 70.0);
@@ -159,7 +159,7 @@ public static class RouteSettingsPanels
 		panel.Children.Add(Line("Sideways offset", offset, offsetUnit));
 		panel.Children.Add(Line("Down from top", pad, Unit("px below the top of the game")));
 		panel.Children.Add(Line("Size", size, Unit("% (50-300; mouse wheel over the bar too)")));
-		Button reset = new Button { Content = "Back to top centre" };
+		Button reset = new Button { Content = "Back to top center" };
 		reset.Click += (object? _, RoutedEventArgs _) =>
 		{
 			store.SetBarPlacement(RouteBarAnchor.Centre, 0, RouteStore.DefaultBarPadTop);
@@ -178,9 +178,9 @@ public static class RouteSettingsPanels
 
 	private static readonly (ScreenAnchor Anchor, string Text)[] Anchors =
 	{
-		(ScreenAnchor.TopLeft, "Top left"), (ScreenAnchor.TopCentre, "Top centre"), (ScreenAnchor.TopRight, "Top right"),
+		(ScreenAnchor.TopLeft, "Top left"), (ScreenAnchor.TopCentre, "Top center"), (ScreenAnchor.TopRight, "Top right"),
 		(ScreenAnchor.MiddleLeft, "Middle left"), (ScreenAnchor.MiddleRight, "Middle right"),
-		(ScreenAnchor.BottomLeft, "Bottom left"), (ScreenAnchor.BottomCentre, "Bottom centre"), (ScreenAnchor.BottomRight, "Bottom right")
+		(ScreenAnchor.BottomLeft, "Bottom left"), (ScreenAnchor.BottomCentre, "Bottom center"), (ScreenAnchor.BottomRight, "Bottom right")
 	};
 
 	/// <summary>The Nav Map: on/off, shape, where on the game and the padding, size, zoom, keys, and Rebuild map from route.</summary>
@@ -226,7 +226,7 @@ public static class RouteSettingsPanels
 		OnCommit(padX, SaveNumbers);
 		OnCommit(padY, SaveNumbers);
 		OnCommit(size, SaveNumbers);
-		panel.Children.Add(Line("Padding sideways", padX, Unit("px in from that side (centre: + right, − left)")));
+		panel.Children.Add(Line("Padding sideways", padX, Unit("px in from that side (center: + right, − left)")));
 		panel.Children.Add(Line("Padding up / down", padY, Unit("px in from the top or bottom (middle: + down, − up)")));
 		panel.Children.Add(Line("Size", size, Unit("px wide and high (160-1200)")));
 		Slider opacity = new Slider { Minimum = 20, Maximum = 100, Value = m.Opacity * 100, Width = 200.0, VerticalAlignment = VerticalAlignment.Center };
@@ -238,8 +238,8 @@ public static class RouteSettingsPanels
 		};
 		panel.Children.Add(Line("Opacity", opacity, opacityText));
 		ComboBox underlay = CompareCombo(store, () => RouteMapSettings.Current.NavMapUnderlay, v => RouteMapSettings.Set(RouteMapSettings.Current with { NavMapUnderlay = v }));
-		ToolTip.SetTip(underlay, "Draw another route faintly underneath, in grey, to compare lines. The Route Map's layers use their own opacities there.");
-		panel.Children.Add(Line("Underlay", underlay, Unit("grey, under your route")));
+		ToolTip.SetTip(underlay, "Draw another route faintly underneath, in gray, to compare lines. The Route Map's layers use their own opacities there.");
+		panel.Children.Add(Line("Underlay", underlay, Unit("gray, under your route")));
 
 		ComboBox range = new ComboBox { MinWidth = 120.0 };
 		foreach (double r in NavMapSettings.Ranges) range.Items.Add(new ComboBoxItem { Content = r.ToString("0.#", C) + " km" });
@@ -281,7 +281,7 @@ public static class RouteSettingsPanels
 	{
 		RouteBarAnchor.Left => "px in from the game's left edge",
 		RouteBarAnchor.Right => "px in from the game's right edge",
-		_ => "px (+ right, − left of centre)"
+		_ => "px (+ right, − left of center)"
 	};
 
 	internal static Control KeyRow(string label, Func<string> current, Func<string, (bool Ok, string? Problem)> save, TextBlock status)

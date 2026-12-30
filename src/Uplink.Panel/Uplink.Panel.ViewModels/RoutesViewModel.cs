@@ -230,7 +230,7 @@ public sealed class RoutesViewModel
 
 	/// <summary>
 	/// A new route made of this route's points followed by the others' (in that order), with their names, notes, icons,
-	/// colours and ties. Points on another moon or planet than the first are left out.
+	/// colors and ties. Points on another moon or planet than the first are left out.
 	/// </summary>
 	public (RouteLayer? Made, string Message) Merge(RouteLayer first, IReadOnlyList<RouteLayer> others, string name)
 	{

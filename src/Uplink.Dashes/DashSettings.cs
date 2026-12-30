@@ -55,7 +55,7 @@ public sealed class DashSettings
 	public double Size { get; set; } = 1;
 	/// <summary>bottom, center or top of the window.</summary>
 	public string Edge { get; set; } = "center";
-	/// <summary>Metres.</summary>
+	/// <summary>Meters.</summary>
 	public double Odometer { get; set; } = 123406.7e3;
 	public double Trip { get; set; }
 	/// <summary>auto (worked out from what the game sends) or seat (running whenever you're at the controls).</summary>
@@ -69,7 +69,7 @@ public sealed class DashSettings
 	/// <summary>A stick, pedal or button besides the keys (<see cref="PedalBinding"/>), or empty.</summary>
 	public string ForwardStick { get; set; } = "";
 	public string BackStick { get; set; } = "";
-	/// <summary>Top speed for that, metres per second.</summary>
+	/// <summary>Top speed for that, meters per second.</summary>
 	public double RoverTop { get; set; } = 30;
 	/// <summary>What each model's power switches turned out to be worth (<see cref="Dashes.Ignition"/>).</summary>
 	public Dictionary<string, string> Switches { get; set; } = new();

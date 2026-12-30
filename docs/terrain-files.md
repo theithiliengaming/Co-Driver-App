@@ -30,7 +30,7 @@ CIG's terms say stays on your PC: tick this before you give files to anyone.
 
 All exports and the live file use **one fixed frame per moon or planet**:
 
-- **Units:** metres.
+- **Units:** meters.
 - **X** = east, **Y** = north, **Z** = up.
 - **Origin:** the first ground point you ever mapped on that body. It's saved in the ground map file, so it never moves.
 
@@ -38,12 +38,12 @@ Every file starts with a header saying where that origin is (body-local km) and 
 To put a point back on the body: `body_local_km = origin_km + (X·east + Y·north + Z·up) / 1000`.
 
 The frame is flat (a plane touching the body at the origin). Far from the origin the real ground curves away below it
-(about 1.7 m at 1 km and 170 m at 10 km on Daymar), so keep pipelines to a few kilometres around the origin, or correct
+(about 1.7 m at 1 km and 170 m at 10 km on Daymar), so keep pipelines to a few kilometers around the origin, or correct
 for the curve yourself.
 
 ## Rhino recipes
 
-- **Mesh:** `Import` the `.obj`. Units: metres. Done.
+- **Mesh:** `Import` the `.obj`. Units: meters. Done.
 - **Your own mesh from points:** `Import` the `.xyz` (Rhino reads `x y z` text), then `MeshPatch` or `Drape` over
   the points, or `Patch` for a NURBS surface.
 - **Topo:** `Import` the `.dxf`; turn layers on and off to see majors only.
