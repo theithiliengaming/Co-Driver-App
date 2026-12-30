@@ -111,7 +111,7 @@ public sealed class TurnWindow : Window
 		Title = "Uplink · route bar";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
-		TransparencyLevelHint = new WindowTransparencyLevel[1] { WindowTransparencyLevel.Transparent };
+		TransparencyLevelHint = OverlayGlass.Transparency;
 		Topmost = true;
 		ShowInTaskbar = false;
 		ShowActivated = false;
@@ -168,10 +168,10 @@ public sealed class TurnWindow : Window
 		row.Children.Add(turn);
 		_bar = new Border
 		{
-			Background = Back,
-			CornerRadius = new CornerRadius(6.0),
+			Background = OverlayGlass.Back(),
+			CornerRadius = OverlayGlass.Corners(),
 			BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0),
-			BorderBrush = DefaultAccent,
+			BorderBrush = OverlayGlass.Accent(DefaultAccent),
 			ClipToBounds = true,
 			Child = row
 		};

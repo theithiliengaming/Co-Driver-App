@@ -57,6 +57,8 @@ public sealed class MapToolbar : CommandRibbon
 	/// </param>
 	public MapToolbar(MapViews view, IMapCommandHost host, bool collapsible = false)
 	{
+		// v2.1: the same commands as big buttons on the Touch Deck, while this view is on screen.
+		TouchCommands.While(this, TouchName(view), () => TouchSet(view, host));
 		_view = view;
 		_host = host;
 		_collapsible = collapsible;
@@ -149,6 +151,53 @@ public sealed class MapToolbar : CommandRibbon
 
 	/// <summary>The keys of the shortcut that ran the last command ("" from a click): Zoom tells + from -.</summary>
 	public static string LastKey { get; set; } = "";
+
+	private static string TouchName(MapViews view) => view switch
+	{
+		MapViews.MyRoutes => "Route Builder",
+		MapViews.RouteMap => "Map",
+		MapViews.Terrain => "3D Terrain",
+		MapViews.FlightCourse => "Course Builder",
+		_ => "Map"
+	};
+
+	/// <summary>The commands that suit a finger, per view, in the order they show; each only if the view has it.</summary>
+	private static readonly Dictionary<MapViews, string[]> TouchIds = new()
+	{
+		[MapViews.MyRoutes] = new[] { "select", "markhere", "move", "rotate", "erase", "undo", "redo", "save", "record", "start", "finish", "checkpoint", "navigateto" },
+		[MapViews.RouteMap] = new[] { "pan", "select", "zoomin", "zoomout", "fit", "me", "north", "toggle3d", "mark", "markhere", "measure", "move", "erase", "undo", "save", "navigateto" },
+		[MapViews.Terrain] = new[] { "pan", "zoomin", "zoomout", "fit", "me", "north", "toggle3d", "select", "markhere", "measure", "erase", "undo", "save" },
+		[MapViews.FlightCourse] = new[] { "select", "planegate", "spheregate", "ceiling", "floor", "move", "rotate", "erase", "undo", "redo", "save", "pan", "zoomin", "zoomout", "fit", "toggle3d" }
+	};
+
+	private static readonly Dictionary<string, string> TouchIcons = new()
+	{
+		["select"] = "select", ["pan"] = "hand", ["zoomin"] = "zoomin", ["zoomout"] = "zoomout", ["fit"] = "fit", ["me"] = "user", ["north"] = "nav",
+		["toggle3d"] = "orbit", ["mark"] = "plus", ["markhere"] = "pin", ["measure"] = "ruler", ["move"] = "move", ["rotate"] = "rotate",
+		["erase"] = "trash", ["undo"] = "undo", ["redo"] = "redo", ["save"] = "save", ["record"] = "rec", ["start"] = "play", ["finish"] = "flag",
+		["checkpoint"] = "star", ["navigateto"] = "route", ["planegate"] = "gate", ["spheregate"] = "sphere", ["ceiling"] = "vtol", ["floor"] = "agl"
+	};
+
+	private IReadOnlyList<TouchCommand> TouchSet(MapViews view, IMapCommandHost host)
+	{
+		var list = new List<TouchCommand>();
+		if (!TouchIds.TryGetValue(view, out string[]? ids)) return list;
+		foreach (string id in ids)
+		{
+			if (id is "zoomin" or "zoomout")
+			{
+				if (!host.Supports("zoom") || !MapCommands.TryGet("zoom", out var z) || !z.In(view)) continue;
+				bool outward = id == "zoomout";
+				list.Add(new TouchCommand(id, TouchIcons[id], outward ? "Zoom Out" : "Zoom In", () => { LastKey = outward ? "-" : "+"; host.Run("zoom"); LastKey = ""; Refresh(); }));
+				continue;
+			}
+			if (!host.Supports(id) || !MapCommands.TryGet(id, out var c) || !c.In(view)) continue;
+			string cid = id;
+			list.Add(new TouchCommand(cid, TouchIcons.GetValueOrDefault(cid, "star"), c.Name.Replace(" (Point)", ""), () => { if (host.Can(cid)) { host.Run(cid); Refresh(); } },
+				() => host.IsOn(cid), () => host.Can(cid), Accent: cid is "save" or "markhere" or "record"));
+		}
+		return list;
+	}
 
 	/// <summary>A key press as a shortcut's words: "Ctrl+Shift+S", "Del", "Esc", "F2", "+", "M".</summary>
 	public static string Keys(KeyEventArgs e)

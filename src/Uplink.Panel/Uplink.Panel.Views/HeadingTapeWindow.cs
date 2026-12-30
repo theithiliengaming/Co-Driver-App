@@ -126,7 +126,13 @@ public sealed class HeadingTapeWindow : Window
 		public override void Render(DrawingContext ctx)
 		{
 			double w = Bounds.Width, h = Bounds.Height, k = Scale;
-			ctx.FillRectangle(Back, new Rect(0, 0, w, h), (float)(6 * k));
+			if (OverlayGlass.On)
+			{
+				// v2.1 Instruments look: glass in the theme's tint, the one coloured edge along the top.
+				ctx.DrawRectangle(OverlayGlass.Back(200), null, new Rect(0, 0, w, h), 3 * k, 3 * k);
+				ctx.FillRectangle(OverlayGlass.Edge(Cyan), new Rect(0, 0, w, 3 * k));
+			}
+			else ctx.FillRectangle(Back, new Rect(0, 0, w, h), (float)(6 * k));
 			double tapeTop = 22 * k;
 			double mid = w / 2;
 			if (Heading is not { } hd)

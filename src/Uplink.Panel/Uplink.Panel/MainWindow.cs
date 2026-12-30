@@ -214,6 +214,21 @@ public class MainWindow : Window
 		Opened += OnOpened;
 		Closing += OnClosing;
 		OverlayPanels.RefreshRequested += RemakePanel;
+		// v2.1: a new look or theme for the Co-Driver and Co-Pilot panels makes their windows again.
+		string look = OverlayExtras.Current.PanelLook + "|" + TelemetryPanelsSettings.Current.Theme;
+		void LookChanged()
+		{
+			string now = OverlayExtras.Current.PanelLook + "|" + TelemetryPanelsSettings.Current.Theme;
+			if (now == look) return;
+			look = now;
+			Dispatcher.UIThread.Post(() =>
+			{
+				foreach (string id in new[] { "hud", "overlay", "routebar", "navmap", "tripmeter", "heading", "flighthud", "speedo", "racepanel", "rallycards", "party", "team" })
+					RemakePanel(id);
+			});
+		}
+		OverlayExtras.Changed += LookChanged;
+		TelemetryPanelsSettings.Changed += LookChanged;
 		OverlayPanels.HudMoved += () =>
 		{
 			if (_hud != null && Shell is { } s) _hud.Position = new PixelPoint((int)s.CurrentSettings.HudX, (int)s.CurrentSettings.HudY);
@@ -284,13 +299,17 @@ public class MainWindow : Window
 		// A plugin was switched off: its panels' windows go with it.
 		foreach (string off in _teleWindows.Keys.Where(k => PluginRuntime.PluginOfPanel(k) is { } pl && !Plugins.On(pl)).ToList())
 			if (_teleWindows.Remove(off, out Views.TelemetryOverlayWindow? gone)) gone.Close();
+		// v2.1: panels of another look (Classic and Glass have thirteen, Instruments six) go when the look changes.
+		var offered = TelemetryPanelsSettings.All.Select(p => p.Id).ToHashSet();
+		foreach (string old in _teleWindows.Keys.Where(k => !offered.Contains(k)).ToList())
+			if (_teleWindows.Remove(old, out Views.TelemetryOverlayWindow? gone)) gone.Close();
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			GroupPanelPlace place = settings.Place(info.Id);
 			bool want = place.Shown && IsVisible && game.Found && shell.Core.PanelBlockedBy(info.Id) == null && VehiclePanels.Fits(info.Id);
 			_teleWindows.TryGetValue(info.Id, out Views.TelemetryOverlayWindow? w);
 			// v2.0.8: a new look (Classic / Glass) makes the panel's window again.
-			if (w != null && w.Look != settings.Look) { _teleWindows.Remove(info.Id); w.Close(); w = null; }
+			if (w != null && w.Look != settings.StyleKey(info.Id, onGame: true)) { _teleWindows.Remove(info.Id); w.Close(); w = null; }
 			if (!want)
 			{
 				if (w is { IsVisible: true }) w.Hide();
@@ -320,6 +339,62 @@ public class MainWindow : Window
 				w.Module.Update(data);
 			}
 			if (!w.IsVisible) w.Show(this);
+		}
+		JoinTouchingPanels();
+	}
+
+	private Views.TouchDeckWindow? _deck;
+
+	/// <summary>
+	/// v2.1 Touch Deck (Panels / HUD ▸ Touch Deck): on the screen you pick - by default the last one that isn't your main
+	/// screen, like a Xeneon Edge or a touch monitor. It shows whether or not the game runs.
+	/// </summary>
+	private void SyncTouchDeck(ShellViewModel shell)
+	{
+		TouchDeckSettings s = TouchDeckSettings.Current;
+		if (!s.Shown || !IsVisible)
+		{
+			if (_deck is { IsVisible: true }) _deck.Hide();
+			return;
+		}
+		var screens = Screens.All;
+		if (screens.Count == 0) return;
+		var screen = s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen]
+			: screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
+		if (_deck == null)
+		{
+			_deck = new Views.TouchDeckWindow(shell);
+			_deck.Closed += (object? _, EventArgs _) => _deck = null;
+		}
+		_deck.PlaceOn(screen, s);
+		if (!_deck.IsVisible) _deck.Show(this);
+	}
+
+	/// <summary>v2.1: Instruments panels that touch (a group, or snapped edge to edge) share one glass frame.</summary>
+	private void JoinTouchingPanels()
+	{
+		if (!TelemetryPanelsSettings.Instruments) return;
+		var shown = _teleWindows.Values.Where(w => w.IsVisible).Select(w => (W: w, X: (double)w.Position.X, Y: (double)w.Position.Y, Wd: w.PixelSize.W, Ht: w.PixelSize.H)).ToList();
+		const double near = 3;
+		static bool Spans(double a0, double a1, double b0, double b1) => Math.Min(a1, b1) - Math.Max(a0, b0) > 8;
+		foreach (var a in shown)
+		{
+			bool l = false, t = false, r = false, b = false;
+			foreach (var o in shown)
+			{
+				if (o.W == a.W) continue;
+				if (Spans(a.Y, a.Y + a.Ht, o.Y, o.Y + o.Ht))
+				{
+					if (Math.Abs(o.X + o.Wd - a.X) <= near) l = true;
+					if (Math.Abs(a.X + a.Wd - o.X) <= near) r = true;
+				}
+				if (Spans(a.X, a.X + a.Wd, o.X, o.X + o.Wd))
+				{
+					if (Math.Abs(o.Y + o.Ht - a.Y) <= near) t = true;
+					if (Math.Abs(a.Y + a.Ht - o.Y) <= near) b = true;
+				}
+			}
+			a.W.Module.SetJoined(l, t, r, b);
 		}
 	}
 
@@ -689,6 +764,7 @@ public class MainWindow : Window
 			if (Screens.Primary is { } primary) PanelScreen.MainDisplay = (primary.Bounds.Width, primary.Bounds.Height);
 			SyncGroupPanels(sh);
 			SyncTelemetryPanels(sh);
+			SyncTouchDeck(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
 			if (hudBlocked != _wasTransponder)

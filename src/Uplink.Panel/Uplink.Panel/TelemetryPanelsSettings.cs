@@ -17,10 +17,29 @@ public sealed record TelemetryPanelInfo(string Id, string Name, string What, str
 public sealed record TelemetryPanelsSettings
 {
 	/// <summary>The panels to offer now: Uplink's own, then plugins' panels (the Dash, ...) while their plugin is on.</summary>
-	public static IReadOnlyList<TelemetryPanelInfo> All => PluginRuntime.Panels.Count == 0 ? Own
-		: Own.Concat(PluginRuntime.Panels.Values.Where(p => Plugins.On(p.Plugin)).Select(p => OfPlugin(p.Panel))).ToList();
+	public static IReadOnlyList<TelemetryPanelInfo> All => PluginRuntime.Panels.Count == 0 ? OwnNow
+		: OwnNow.Concat(PluginRuntime.Panels.Values.Where(p => Plugins.On(p.Plugin)).Select(p => OfPlugin(p.Panel))).ToList();
 
 	private static TelemetryPanelInfo OfPlugin(global::Uplink.Plugins.PluginPanel p) => new(p.Id, p.Name, p.What, "", p.Missing);
+
+	/// <summary>The Instruments look's panels, or the Classic and Glass looks' panels.</summary>
+	private static IReadOnlyList<TelemetryPanelInfo> OwnNow => Instruments ? InstrumentPanels : Own;
+
+	/// <summary>
+	/// v2.1 Instruments look: six panels in place of thirteen (owner, 29 Dec 2026) - rings, icons and lit tiles on dark
+	/// glass, in a colour theme, at one of three levels of detail - plus Vector, which can sit in Flight or on its own.
+	/// </summary>
+	public static readonly IReadOnlyList<TelemetryPanelInfo> InstrumentPanels = new TelemetryPanelInfo[]
+	{
+		new("tele-i-flight", "Flight", "Speed and boost dial with altitude round it, height above ground, climb, G, heading and flight assists (Vector inside, unless Vector is on as its own panel)", "vehicle.state.flight", "At a vehicle's controls"),
+		new("tele-i-vector", "Vector", "Your stick, throttle and keys: forward and back, strafe, up and down, pitch, yaw and roll", "inputs", "With a stick or keys (Telemetry ▸ Inputs)"),
+		new("tele-i-ship", "Ship", "Hull and shield faces round your ship, which systems have power, the warning lights, mode, doors, lights and gear", "vehicle.state", "At a vehicle's controls"),
+		new("tele-i-fuel", "Fuel & Quantum", "Hydrogen, quantum fuel and boost in one ring, the quantum spool and calibration, destination, distance and time left", "vehicle.state.flight.instruments", "At a vehicle's controls"),
+		new("tele-i-combat", "Combat", "Weapon group, each weapon ready or not, gimbals and stagger, decoys and noise", "weapons", "With weapon controls"),
+		new("tele-i-pilot", "Pilot", "Health, oxygen, hunger and thirst in one ring, CrimeStat, location, credits, temperature, gravity and radiation", "actor.state", "Once you're in the universe"),
+		new("tele-i-mission", "Mission", "The contract you track (objectives ring, time left, what's next) and your recent events", "", ""),
+		new("tele-game", "Game & Performance", "Game state and mode; with Game Telemetry Debug Info on: FPS, frame times, VRAM, ping, server FPS, shard", "game", "While the game runs")
+	};
 
 	private static readonly IReadOnlyList<TelemetryPanelInfo> Own = new TelemetryPanelInfo[]
 	{
@@ -40,11 +59,40 @@ public sealed record TelemetryPanelsSettings
 		new("tele-events", "Events", "Spawned, died, downed, took or left a seat, respawned", "", "")
 	};
 	/// <summary>Any telemetry panel, its plugin on or off.</summary>
-	public static TelemetryPanelInfo? Find(string id) => Own.FirstOrDefault(p => p.Id == id) ?? (PluginRuntime.Panel(id) is { } pp ? OfPlugin(pp) : null);
+	public static TelemetryPanelInfo? Find(string id) => Own.FirstOrDefault(p => p.Id == id) ?? InstrumentPanels.FirstOrDefault(p => p.Id == id) ?? (PluginRuntime.Panel(id) is { } pp ? OfPlugin(pp) : null);
 
-	/// <summary>v2.0.8: how telemetry panels look - "classic" or "glass" (after Spooner Systems: see-through, hairline edges).</summary>
-	public string Look { get; init; } = "classic";
+	/// <summary>
+	/// How telemetry panels look: "instruments" (v2.1, the six panels), "glass" (v2.0.8, after Spooner Systems:
+	/// see-through, hairline edges) or "classic".
+	/// </summary>
+	public string Look { get; init; } = "instruments";
 	public static bool Glass => Current.Look == "glass";
+	public static bool Instruments => Current.Look == "instruments";
+
+	/// <summary>The Instruments look's colour theme (<see cref="TelemetryTheme.All"/>).</summary>
+	public string Theme { get; init; } = TelemetryTheme.Base.Name;
+
+	/// <summary>Each Instruments panel's level of detail: 1 Labeled, 2 Icons, 3 Graphic (1 when not set).</summary>
+	public Dictionary<string, int> Levels { get; init; } = new();
+
+	public int LevelOf(string id) => Levels.TryGetValue(id, out int l) && l is >= 1 and <= 3 ? l : 1;
+
+	public TelemetryPanelsSettings WithLevel(string id, int level) =>
+		this with { Levels = new Dictionary<string, int>(Levels) { [id] = Math.Clamp(level, 1, 3) } };
+
+	/// <summary>
+	/// What a panel's look depends on: a change makes it again (the look, the theme, its level; Flight also on whether
+	/// Vector is a panel of its own there).
+	/// </summary>
+	public string StyleKey(string id, bool onGame)
+	{
+		string key = Look + "|" + Theme + "|" + LevelOf(id);
+		if (id == "tele-i-flight") key += VectorApart(onGame) ? "|apart" : "|in";
+		return key;
+	}
+
+	/// <summary>Vector shows as its own panel (in the app, or on the game), so Flight leaves it out there.</summary>
+	public bool VectorApart(bool onGame) => onGame ? Place("tele-i-vector").Shown : InApp("tele-i-vector");
 
 	/// <summary>Panels hidden from the Telemetry tab's dashboard (shown by default).</summary>
 	public List<string> HiddenInApp { get; init; } = new();
@@ -61,6 +109,18 @@ public sealed record TelemetryPanelsSettings
 			bool centred = anchor is ScreenAnchor.TopCentre or ScreenAnchor.BottomCentre;
 			return new GroupPanelPlace { Shown = false, Anchor = anchor, PadX = centred ? 0 : 30, PadY = anchor is ScreenAnchor.MiddleLeft or ScreenAnchor.MiddleRight ? 0 : 20 };
 		}
+		int k = InstrumentPanels.ToList().FindIndex(x => x.Id == id);
+		if (k >= 0)
+			// Instruments: Flight, Vector and Fuel down the left; Ship, Combat, Pilot and Mission down the right.
+			return k switch
+			{
+				0 => new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.TopLeft, PadX = 30, PadY = 120 },
+				1 => new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.MiddleLeft, PadX = 30, PadY = 0 },
+				3 => new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.BottomLeft, PadX = 30, PadY = 60 },
+				2 => new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.TopRight, PadX = 30, PadY = 120 },
+				4 => new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.MiddleRight, PadX = 30, PadY = 0 },
+				_ => new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.BottomRight, PadX = 30 + (k - 5) * 330, PadY = 60 }
+			};
 		int i = Math.Max(0, All.ToList().FindIndex(x => x.Id == id));
 		// Default places: down the right-hand side, then a second column.
 		return new GroupPanelPlace { Shown = false, Anchor = ScreenAnchor.TopRight, PadX = 30 + i / 4 * 330, PadY = 120 + i % 4 * 200 };
@@ -85,7 +145,14 @@ public sealed record TelemetryPanelsSettings
 		try
 		{
 			if (File.Exists(FilePath) && JsonSerializer.Deserialize<TelemetryPanelsSettings>(File.ReadAllText(FilePath), Json) is { } s)
-				return s with { HiddenInApp = s.HiddenInApp ?? new(), OnGame = s.OnGame ?? new() };
+				return s with
+				{
+					HiddenInApp = s.HiddenInApp ?? new(),
+					OnGame = s.OnGame ?? new(),
+					Levels = s.Levels ?? new(),
+					Theme = TelemetryTheme.Named(s.Theme).Name,
+					Look = s.Look is "classic" or "glass" or "instruments" ? s.Look : "instruments"
+				};
 		}
 		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
 		return new TelemetryPanelsSettings();

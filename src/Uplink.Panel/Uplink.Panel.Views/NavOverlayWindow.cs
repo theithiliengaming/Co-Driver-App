@@ -26,7 +26,10 @@ public class NavOverlayWindow : Window
 
 	private static readonly IBrush LabelBrush = new SolidColorBrush(Color.FromRgb(207, 233, 245));
 
-	private static readonly IBrush ShadowBrush = new SolidColorBrush(Color.FromArgb(176, 4, 10, 16));
+	private static readonly IBrush ClassicShadow = new SolidColorBrush(Color.FromArgb(176, 4, 10, 16));
+
+	/// <summary>Marker labels' backing: the theme's glass in the Instruments look (v2.1), else the classic dark.</summary>
+	private static IBrush ShadowBrush => OverlayGlass.On ? OverlayGlass.Back(176) : ClassicShadow;
 
 	private static readonly IBrush EdgeBrush = new SolidColorBrush(Color.FromArgb(176, 79, 168, 204));
 

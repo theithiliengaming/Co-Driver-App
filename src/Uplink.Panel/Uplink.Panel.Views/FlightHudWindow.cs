@@ -115,7 +115,12 @@ public sealed class FlightHudWindow : Window
 			double w = Bounds.Width, h = Bounds.Height, k = Scale;
 			FlightHudView? v = View;
 			bool outside = v?.Warning is { Outside: true };
-			ctx.FillRectangle(Back, new Rect(0, 0, w, h), (float)(6 * k));
+			if (OverlayGlass.On)
+			{
+				ctx.DrawRectangle(OverlayGlass.Back(205), null, new Rect(0, 0, w, h), 3 * k, 3 * k);
+				ctx.FillRectangle(OverlayGlass.Edge(Cyan), new Rect(0, 0, w, 3 * k));
+			}
+			else ctx.FillRectangle(Back, new Rect(0, 0, w, h), (float)(6 * k));
 			if (outside) ctx.DrawRectangle(null, new Pen(Bad, 3 * k), new Rect(1.5 * k, 1.5 * k, w - 3 * k, h - 3 * k), (float)(6 * k));
 			if (v == null)
 			{

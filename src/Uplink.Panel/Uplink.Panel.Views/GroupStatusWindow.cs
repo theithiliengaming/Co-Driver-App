@@ -58,10 +58,10 @@ public sealed class GroupStatusWindow : Window
 		Border frame = new Border
 		{
 			Width = BaseWidth,
-			CornerRadius = new CornerRadius(6),
+			CornerRadius = OverlayGlass.Corners(),
 			ClipToBounds = true,
-			Background = new ImmutableSolidColorBrush(Color.FromArgb(204, 5, 12, 13)),
-			BorderBrush = Teal,
+			Background = OverlayGlass.Back(),
+			BorderBrush = OverlayGlass.Edge(Teal),
 			BorderThickness = new Thickness(0, 3, 0, 0),
 			Padding = new Thickness(12, 8, 12, 10),
 			Child = new StackPanel { Spacing = 5, Children = { _title, _sub, _rows } }

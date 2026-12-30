@@ -658,6 +658,7 @@ public sealed class OverlayLayoutWindow : Window
 				Clamp(it);
 			}
 			Place();
+			if (!resize) ShowHints(it);
 		};
 		handle.PointerReleased += (object? _, PointerReleasedEventArgs e) =>
 		{
@@ -724,15 +725,9 @@ public sealed class OverlayLayoutWindow : Window
 		};
 	}
 
-	/// <summary>
-	/// A panel dropped: if it's against a group's edge it joins that group there (over a whole row it spans the row; against
-	/// one panel of a longer edge it joins just that panel); against a panel of its own, the two become a new group.
-	/// Otherwise it just snaps to nearby edges. Returns what happened, or "".
-	/// </summary>
-	private string DropPanel(Item it)
+	/// <summary>Where a panel dropped now would join: a group's edge or a lone panel's, the nearest within reach; null if none.</summary>
+	private (double Dist, OverlayDock? Dock, string? Target, DockSide Side, Item? Solo)? FindJoin(Item it)
 	{
-		string id = it.Panel.Id;
-		double cx = it.X + it.W / 2, cy = it.Y + it.H / 2;
 		(double Dist, OverlayDock? Dock, string? Target, DockSide Side, Item? Solo)? best = null;
 		void Consider(double dist, OverlayDock? dock, string? target, DockSide side, Item? solo)
 		{
@@ -758,6 +753,21 @@ public sealed class OverlayLayoutWindow : Window
 			Edges(b.X, b.Y, b.W, b.H, d, null);
 		}
 		foreach (Item o in _items.Values.Where(o => o.Shown && o != it && DockOf(o.Panel.Id) == null)) Edges(o.X, o.Y, o.W, o.H, null, o);
+		return best;
+	}
+
+	/// <summary>
+	/// A panel dropped: if it's against a group's edge it joins that group there (over a whole row it spans the row; against
+	/// one panel of a longer edge it joins just that panel); against a panel of its own, the two become a new group.
+	/// Otherwise it just snaps to nearby edges. Returns what happened, or "".
+	/// </summary>
+	private string DropPanel(Item it)
+	{
+		ClearHints();
+		string id = it.Panel.Id;
+		double cx = it.X + it.W / 2, cy = it.Y + it.H / 2;
+		static bool Overlap(double a0, double a1, double b0, double b1) => Math.Min(a1, b1) - Math.Max(a0, b0) > Math.Min(a1 - a0, b1 - b0) * 0.25;
+		var best = FindJoin(it);
 		if (best is not { } hit)
 		{
 			Snap(it);
@@ -803,11 +813,64 @@ public sealed class OverlayLayoutWindow : Window
 			foreach (double d in new[] { ox - m.X, ox + ow - (m.X + m.W) }) if (Math.Abs(d) < bestX) { bestX = Math.Abs(d); shiftX = d; }
 			foreach (double d in new[] { oy - m.Y, oy + oh - (m.Y + m.H) }) if (Math.Abs(d) < bestY) { bestY = Math.Abs(d); shiftY = d; }
 		}
-		foreach (double d in new[] { _area.X - m.X, _area.X + _area.W - (m.X + m.W) }) if (Math.Abs(d) < bestX) { bestX = Math.Abs(d); shiftX = d; }
+		foreach (double d in new[] { _area.X - m.X, _area.X + _area.W - (m.X + m.W), _game.W / 2 - (m.X + m.W / 2) }) if (Math.Abs(d) < bestX) { bestX = Math.Abs(d); shiftX = d; }
 		foreach (double d in new[] { _area.Y - m.Y, _area.Y + _area.H - (m.Y + m.H) }) if (Math.Abs(d) < bestY) { bestY = Math.Abs(d); shiftY = d; }
 		m.X += shiftX;
 		m.Y += shiftY;
 		Clamp(m);
+	}
+
+	// ───────────────────────── v2.1: hints while dragging (after IRIS by Niteb1rd): where a panel will join, or the lines it will snap to
+
+	private readonly List<Control> _hints = new();
+	private static readonly IBrush HintJoin = Fixed(0xFFFD904Cu);
+	private static readonly IBrush HintSnap = Fixed(0xCC5CE1E6u);
+
+	private void ClearHints()
+	{
+		foreach (Control c in _hints) _canvas.Children.Remove(c);
+		_hints.Clear();
+	}
+
+	private void Hint(Control c)
+	{
+		c.IsHitTestVisible = false;
+		_hints.Add(c);
+		_canvas.Children.Add(c);
+	}
+
+	/// <summary>While a panel is dragged: an orange bar on the edge it will join, else dashed lines where it will snap.</summary>
+	private void ShowHints(Item it)
+	{
+		ClearHints();
+		if (FindJoin(it) is { } hit)
+		{
+			var (x, y, w, h) = hit.Solo is { } solo ? (solo.X, solo.Y, solo.W, solo.H) : OverlayDocks.Bounds(hit.Dock!, Base);
+			(Point A, Point B) = hit.Side switch
+			{
+				DockSide.Top => (new Point(x, y), new Point(x + w, y)),
+				DockSide.Bottom => (new Point(x, y + h), new Point(x + w, y + h)),
+				DockSide.Left => (new Point(x, y), new Point(x, y + h)),
+				_ => (new Point(x + w, y), new Point(x + w, y + h))
+			};
+			Hint(new Line { StartPoint = new Point(A.X * _k, A.Y * _k), EndPoint = new Point(B.X * _k, B.Y * _k), Stroke = HintJoin, StrokeThickness = 4, StrokeLineCap = PenLineCap.Round });
+			return;
+		}
+		// The snap it would make: the same lines Snap() looks at.
+		double bestX = SnapPx, bestY = SnapPx;
+		double? lineX = null, lineY = null;
+		void TryX(double line, double edge) { if (Math.Abs(line - edge) < bestX) { bestX = Math.Abs(line - edge); lineX = line; } }
+		void TryY(double line, double edge) { if (Math.Abs(line - edge) < bestY) { bestY = Math.Abs(line - edge); lineY = line; } }
+		foreach (Item o in _items.Values.Where(o => o.Shown && o != it))
+		{
+			TryX(o.X, it.X); TryX(o.X + o.W, it.X + it.W);
+			TryY(o.Y, it.Y); TryY(o.Y + o.H, it.Y + it.H);
+		}
+		TryX(_area.X, it.X); TryX(_area.X + _area.W, it.X + it.W); TryX(_game.W / 2, it.X + it.W / 2);
+		TryY(_area.Y, it.Y); TryY(_area.Y + _area.H, it.Y + it.H);
+		var dash = new Avalonia.Collections.AvaloniaList<double> { 5, 4 };
+		if (lineX is double lx) Hint(new Line { StartPoint = new Point(lx * _k, 0), EndPoint = new Point(lx * _k, _canvas.Height), Stroke = HintSnap, StrokeThickness = 1, StrokeDashArray = dash });
+		if (lineY is double ly) Hint(new Line { StartPoint = new Point(0, ly * _k), EndPoint = new Point(_canvas.Width, ly * _k), Stroke = HintSnap, StrokeThickness = 1, StrokeDashArray = dash });
 	}
 
 	/// <summary>A moved group snaps its outline to the screen's edges and other panels' edges.</summary>

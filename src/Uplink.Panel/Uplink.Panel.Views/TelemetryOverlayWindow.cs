@@ -22,7 +22,7 @@ public sealed class TelemetryOverlayWindow : Window
 
 	public TelemetryModuleView Module { get; }
 
-	/// <summary>The look it was made with (a new look makes the window again).</summary>
+	/// <summary>The look it was made with: look, theme and level (a change makes the window again).</summary>
 	public string Look { get; }
 
 	/// <summary>Dragged to a new place: the new padding (pixels) from the anchor.</summary>
@@ -34,8 +34,8 @@ public sealed class TelemetryOverlayWindow : Window
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
 		// v2.0.8 Glass look: Windows blurs the game behind the panel (acrylic), where it can; else plain see-through.
-		Look = TelemetryPanelsSettings.Current.Look;
-		TransparencyLevelHint = Look == "glass" ? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent } : new[] { WindowTransparencyLevel.Transparent };
+		Look = TelemetryPanelsSettings.Current.StyleKey(info.Id, onGame: true);
+		TransparencyLevelHint = TelemetryPanelsSettings.Current.Look is "glass" or "instruments" ? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent } : new[] { WindowTransparencyLevel.Transparent };
 		Topmost = true;
 		ShowInTaskbar = false;
 		ShowActivated = false;

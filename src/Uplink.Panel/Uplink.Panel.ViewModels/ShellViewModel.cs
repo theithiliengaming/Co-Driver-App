@@ -1341,6 +1341,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public ShellViewModel(ISessionEnvironment environment, PanelSettingsStore? store = null, bool captureTools = false, bool syncClock = true, bool locked = false, IReadOnlyList<CoreAddress>? fixedCores = null)
 	{
 		_locked = locked;
+		// v2.1 Instruments ▸ Vector reads your stick and keys from here.
+		Views.Instruments.InputNow = () => Inputs.Now;
+		Views.Instruments.Shell = this;
 		IReadOnlyList<CoreAddress> readOnlyList = fixedCores;
 		if (readOnlyList == null)
 		{
@@ -1814,24 +1817,30 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		(string key, string modifiers) = RouteHotkeys.Split(hotkey);
 		_hotkeys.Register(id, HotkeyService.Parse(key, modifiers), () =>
 		{
-			Dispatcher.UIThread.Post(() =>
-			{
-				if (by == 0)
-				{
-					// Hide or show the route overlay (the route on the game). An event that doesn't allow it keeps it off.
-					if (Core.PanelBlockedBy("overlay") is { } ev) { Hud.Acted = "the route overlay is off for " + ev; return; }
-					if (Core.ConfigLockedBy is { } readyFor) { Hud.Acted = "locked while you're ready for " + readyFor; return; }
-					if (Routes.ActiveId == null) { Hud.Acted = "no route on the game - pick one in Panels / HUD ▸ Route overlay"; return; }
-					// Hidden for now: a setting, not an edit to the route's file.
-					Routes.SetOverlayHidden(!Routes.OverlayHidden);
-					Hud.Acted = Routes.OverlayHidden ? "route overlay hidden" : "route overlay on";
-				}
-				else
-				{
-					Hud.Acted = (Nav.RouteNext == null && !Nav.RouteFinished) ? WhyNoRouteToStep() : Nav.StepRoute(by);
-				}
-			});
+			Dispatcher.UIThread.Post(() => RouteKey(by));
 		});
+	}
+
+	/// <summary>
+	/// A route key: by 0 hides or shows the route overlay, +1 / -1 step the NEXT point (the hotkeys, and v2.1's Touch
+	/// Deck buttons).
+	/// </summary>
+	public void RouteKey(int by)
+	{
+		if (by == 0)
+		{
+			// Hide or show the route overlay (the route on the game). An event that doesn't allow it keeps it off.
+			if (Core.PanelBlockedBy("overlay") is { } ev) { Hud.Acted = "the route overlay is off for " + ev; return; }
+			if (Core.ConfigLockedBy is { } readyFor) { Hud.Acted = "locked while you're ready for " + readyFor; return; }
+			if (Routes.ActiveId == null) { Hud.Acted = "no route on the game - pick one in Panels / HUD ▸ Route overlay"; return; }
+			// Hidden for now: a setting, not an edit to the route's file.
+			Routes.SetOverlayHidden(!Routes.OverlayHidden);
+			Hud.Acted = Routes.OverlayHidden ? "route overlay hidden" : "route overlay on";
+		}
+		else
+		{
+			Hud.Acted = (Nav.RouteNext == null && !Nav.RouteFinished) ? WhyNoRouteToStep() : Nav.StepRoute(by);
+		}
 	}
 
 	/// <summary>Why the route keys have nothing to step through: the HUD says so instead of doing nothing.</summary>
@@ -2078,6 +2087,13 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			string id = t["route:".Length..];
 			if (route.Points.FirstOrDefault(p => p.Id == id) is { } p && route.Container == Nav.HereContainer)
 				return (new Vec3(p.X, p.Y, p.Z), p.Name.Length > 0 ? p.Name : "route point", p.Colour);
+		}
+		else if (t.StartsWith("point:", StringComparison.Ordinal))
+		{
+			// v2.1: one of your saved points (Mission ▸ Nav to, when a contract names it).
+			string pid = t["point:".Length..];
+			if (Points.All.FirstOrDefault(p => p.Id == pid) is { Frame: NavFrame.Local } sp && string.Equals(sp.Container, Nav.HereContainer, StringComparison.OrdinalIgnoreCase))
+				return (new Vec3(sp.X, sp.Y, sp.Z), sp.Name, "#FD904C");
 		}
 		else if (t.StartsWith("party:", StringComparison.Ordinal))
 		{

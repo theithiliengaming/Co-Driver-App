@@ -111,7 +111,7 @@ public sealed class NavMapWindow : Window
 		Title = "Uplink · nav map";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
-		TransparencyLevelHint = new WindowTransparencyLevel[1] { WindowTransparencyLevel.Transparent };
+		TransparencyLevelHint = OverlayGlass.Transparency;
 		Topmost = true;
 		ShowInTaskbar = false;
 		ShowActivated = false;
@@ -119,7 +119,9 @@ public sealed class NavMapWindow : Window
 		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
 		_frame = new Border
 		{
-			Background = Back,
+			Background = OverlayGlass.On ? OverlayGlass.Back(214) : Back,
+			BorderBrush = OverlayGlass.On ? new ImmutableSolidColorBrush(Color.FromUInt32(OverlayGlass.Theme.Edge)) : null,
+			BorderThickness = OverlayGlass.On ? new Thickness(1.5) : default,
 			ClipToBounds = true,
 			Child = _canvas
 		};

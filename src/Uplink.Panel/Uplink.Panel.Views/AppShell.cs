@@ -100,6 +100,7 @@ public sealed class AppShell : UserControl
 
 	public AppShell(Window window, ShellViewModel shell, IEventDeskSource desk)
 	{
+		Current = this;
 		_window = window;
 		_shell = shell;
 		_desk = desk;
@@ -468,6 +469,15 @@ public sealed class AppShell : UserControl
 	}
 
 	/// <summary>Opens a page, and one of its tabs when given.</summary>
+	/// <summary>The app's window shell (the Touch Deck's app tabs open pages through it).</summary>
+	public static AppShell? Current { get; private set; }
+
+	/// <summary>The page open now.</summary>
+	public string OpenPage => _page;
+
+	/// <summary>A page was opened (the Touch Deck lights its tab).</summary>
+	public static event Action<string>? PageShown;
+
 	public void Show(string id, string? tab = null)
 	{
 		// Rule 5 of AppLook: a page this look leaves out of its menu still opens when something links to it.
@@ -484,6 +494,7 @@ public sealed class AppShell : UserControl
 		if (tab != null && page is RaceControlPage rc) rc.SelectTab(tab);
 		if (tab != null && id == "settings") _settingsPick?.Invoke(tab);
 		Highlight();
+		PageShown?.Invoke(id);
 	}
 
 	/// <summary>Marks the open page in the left menu.</summary>
@@ -747,7 +758,36 @@ public sealed class AppShell : UserControl
 		Control more = Fold.Section("hud.overlay-settings", "Overlay Settings", false, false, overlaySettings);
 		more.Margin = new Thickness(16.0, 16.0, 16.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { cards, more } };
-		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
+		// v2.1: the panels' look on the game (Instruments: dark glass in a colour theme; or Classic) and the theme, the same
+		// theme the telemetry panels use.
+		ComboBox panelLook = new ComboBox { Items = { "Instruments", "Classic" }, SelectedIndex = OverlayExtras.Current.PanelLook == "classic" ? 1 : 0, MinWidth = 130 };
+		ToolTip.SetTip(panelLook, "How the Co-Driver and Co-Pilot panels look on the game. Instruments: dark glass in the theme's colours, the same panels and ideas. The turn plates never change.");
+		panelLook.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			string want = panelLook.SelectedIndex == 1 ? "classic" : "instruments";
+			if (want != OverlayExtras.Current.PanelLook) OverlayExtras.Set(OverlayExtras.Current with { PanelLook = want });
+		};
+		ComboBox panelTheme = new ComboBox { MinWidth = 130 };
+		foreach (TelemetryTheme t in TelemetryTheme.All) panelTheme.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Name, [ToolTip.TipProperty] = t.Like });
+		panelTheme.SelectedIndex = Math.Max(0, TelemetryTheme.All.ToList().FindIndex(t => t.Name == TelemetryTheme.Current.Name));
+		panelTheme.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (panelTheme.SelectedItem is ComboBoxItem { Tag: string name } && name != TelemetryPanelsSettings.Current.Theme)
+				TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = name });
+		};
+		ToolTip.SetTip(panelTheme, "The colours for the Instruments look: shared with the telemetry panels.");
+		StackPanel lookRow = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 8.0,
+			Margin = new Thickness(16.0, 0.0, 16.0, 0.0),
+			Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, panelLook, new TextBlock { Text = "Theme", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }, panelTheme }
+		};
+		Border deckCard = RouteBarLook.Panel();
+		deckCard.Margin = new Thickness(16.0, 0.0, 16.0, 0.0);
+		deckCard.Child = TouchDeckPanel.Build(deckCard);
+		Fold.Card("hud.Touch Deck", deckCard);
+		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, lookRow, deckCard, settingsPart } };
 		void PaintLock()
 		{
 			string? by = _shell.Core.ConfigLockedBy;

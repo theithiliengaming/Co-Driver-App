@@ -83,6 +83,42 @@ public sealed class TelemetryModuleView : Border
 			return;
 		}
 		Width = PanelWidth;
+		TelemetryPanelsSettings settings = TelemetryPanelsSettings.Current;
+		if (TelemetryPanelsSettings.Instruments)
+		{
+			// v2.1 Instruments look: dark glass in the theme's tint, a hairline edge, an accent tick, icon and title.
+			TelemetryTheme t = TelemetryTheme.Current;
+			Width = 300;
+			CornerRadius = new CornerRadius(3);
+			Color top = Color.FromUInt32(t.GlassTop), bottom = Color.FromUInt32(t.GlassBottom);
+			if (!onGame) { top = Color.FromArgb(244, top.R, top.G, top.B); bottom = Color.FromArgb(250, bottom.R, bottom.G, bottom.B); }
+			Background = new LinearGradientBrush
+			{
+				StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+				EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+				GradientStops = { new GradientStop(top, 0), new GradientStop(bottom, 1) }
+			};
+			BorderBrush = new ImmutableSolidColorBrush(Color.FromUInt32(t.Edge));
+			BorderThickness = new Thickness(1);
+			Padding = new Thickness(12, 10, 12, 12);
+			_body.Spacing = 9;
+			var title = new StackPanel
+			{
+				Orientation = Orientation.Horizontal,
+				Spacing = 7,
+				Children =
+				{
+					new Border { Width = 3, Height = 12, Background = new ImmutableSolidColorBrush(Color.FromUInt32(t.Accent)), VerticalAlignment = VerticalAlignment.Center },
+					new IconView(Instruments.IconOf(info.Id), 14, new ImmutableSolidColorBrush(Color.FromUInt32(t.Instrument))),
+					new TextBlock { Text = info.Name.ToUpperInvariant(), FontSize = 11.5, FontWeight = FontWeight.SemiBold, LetterSpacing = 2.2, Foreground = new ImmutableSolidColorBrush(Color.FromUInt32(t.Title)), VerticalAlignment = VerticalAlignment.Center }
+				}
+			};
+			Child = new StackPanel { Spacing = 9, Children = { title, _missing, _body } };
+			if (info.Id.StartsWith("tele-i-", StringComparison.Ordinal))
+				Instruments.Fill(this, info.Id, settings.LevelOf(info.Id), withVector: !settings.VectorApart(onGame));
+			else TelemetryModules.Fill(this, info.Id);
+			return;
+		}
 		_glass = TelemetryPanelsSettings.Glass;
 		if (_glass)
 		{
@@ -150,6 +186,21 @@ public sealed class TelemetryModuleView : Border
 		public override void Render(DrawingContext ctx) => ctx.DrawLine(GlassCut, new Point(0.5, 0.5), new Point(Cut + 0.5, Cut + 0.5));
 	}
 
+	private (bool L, bool T, bool R, bool B) _joined;
+
+	/// <summary>
+	/// v2.1 Instruments: panels that touch on the game read as one glass frame (after IRIS by Niteb1rd) - the shared edge
+	/// is drawn once, a hairline, and the corners there are square.
+	/// </summary>
+	public void SetJoined(bool left, bool top, bool right, bool bottom)
+	{
+		if (!TelemetryPanelsSettings.Instruments || _plugin || _joined == (left, top, right, bottom)) return;
+		_joined = (left, top, right, bottom);
+		BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, 1, 1);
+		const double r = 3;
+		CornerRadius = new CornerRadius(left || top ? 0 : r, right || top ? 0 : r, right || bottom ? 0 : r, left || bottom ? 0 : r);
+	}
+
 	internal void Add(Control view, Action<TelemetryData> update)
 	{
 		_body.Children.Add(view);
@@ -159,11 +210,12 @@ public sealed class TelemetryModuleView : Border
 	public void Update(TelemetryData d)
 	{
 		if (_plugin) return;
-		bool has = d.Has(_info.Part);
+		// Vector reads your stick and keys, not the game.
+		bool has = _info.Part == "inputs" || d.Has(_info.Part);
 		_missing.IsVisible = !has;
 		_missing.Text = !d.Live ? "No telemetry - " + (d.Status == TelemetryStatus.Off ? "switch it on in the Telemetry tab ▸ Connection" : TelemetryText.Status(d.Status)) : "No data now · shows " + _info.Missing.ToLowerInvariant();
 		_body.Opacity = has ? 1.0 : 0.35;
-		if (!has && _info.Part.Length > 0) return;
+		if (!has && _info.Part.Length > 0 && !TelemetryPanelsSettings.Instruments) return;
 		foreach (Action<TelemetryData> u in _updates) u(d);
 	}
 }
@@ -350,13 +402,13 @@ internal static class TelemetryModules
 
 	internal enum Chip { None, Off, On, Warn, Bad }
 
-	private static Chip Bool(TelemetryData d, string path) => d.N(path) is double v ? (v != 0 ? Chip.On : Chip.Off) : Chip.None;
+	internal static Chip Bool(TelemetryData d, string path) => d.N(path) is double v ? (v != 0 ? Chip.On : Chip.Off) : Chip.None;
 
 	/// <summary>An IFCS setting: on (active), off (can be switched on), none (this ship doesn't have it).</summary>
-	private static Chip Avail(TelemetryData d, string name) =>
+	internal static Chip Avail(TelemetryData d, string name) =>
 		d.N(FS + name + ".enabled") == 1 ? (d.N(FS + name + ".active") == 1 ? Chip.On : Chip.Off) : Chip.None;
 
-	private static Chip Deploy(TelemetryData d, string path) => d.T(path) switch
+	internal static Chip Deploy(TelemetryData d, string path) => d.T(path) switch
 	{
 		"DEPLOYED" => Chip.On,
 		"DEPLOYING" or "RETRACTING" => Chip.Warn,
@@ -364,20 +416,20 @@ internal static class TelemetryModules
 		_ => Chip.None
 	};
 
-	private static double? Ratio(TelemetryData d, string gauge) =>
+	internal static double? Ratio(TelemetryData d, string gauge) =>
 		d.N(gauge + ".current") is double c && d.N(gauge + ".max") is double mx && mx > 0 ? c / mx : null;
 
-	private static string FaceName(TelemetryData d, int i)
+	internal static string FaceName(TelemetryData d, int i)
 	{
 		int count = Enumerable.Range(0, 4).Count(k => d.Fields.ContainsKey($"{V}shields.faces[{k}]"));
 		string[] names = count switch { 1 => new[] { "Bubble" }, 2 => new[] { "Front", "Back" }, _ => new[] { "Front", "Back", "Left", "Right" } };
 		return i < names.Length ? names[i] : "Face " + (i + 1);
 	}
 
-	private static string Pct(double? r) => r is double v ? $"{v * 100:0}%" : "-";
-	private static string Metres(double m) => Math.Abs(m) >= 10000 ? $"{m / 1000:0.0} km" : $"{m:0} m";
-	private static string Distance(double m) => m >= 1e9 ? $"{m / 1e9:0.00} Gm" : m >= 1e6 ? $"{m / 1e6:0.00} Mm" : m >= 1000 ? $"{m / 1000:0.0} km" : $"{m:0} m";
-	private static string Clock(double seconds)
+	internal static string Pct(double? r) => r is double v ? $"{v * 100:0}%" : "-";
+	internal static string Metres(double m) => Math.Abs(m) >= 10000 ? $"{m / 1000:0.0} km" : $"{m:0} m";
+	internal static string Distance(double m) => m >= 1e9 ? $"{m / 1e9:0.00} Gm" : m >= 1e6 ? $"{m / 1e6:0.00} Mm" : m >= 1000 ? $"{m / 1000:0.0} km" : $"{m:0} m";
+	internal static string Clock(double seconds)
 	{
 		if (seconds <= 0) return "0:00";
 		var t = TimeSpan.FromSeconds(seconds);

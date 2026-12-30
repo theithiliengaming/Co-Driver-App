@@ -16,6 +16,19 @@ public static class Win32ClickThrough
 		return ex | 0x80000 | 0x20 | 0x8000000;
 	}
 
+	/// <summary>
+	/// v2.1 Touch Deck: a window you can tap that never takes focus, so the game keeps the keyboard and stays in front
+	/// (WS_EX_NOACTIVATE, not click-through). Windows only; elsewhere it does nothing.
+	/// </summary>
+	public static void NoActivate(Window window)
+	{
+		nint h = window.TryGetPlatformHandle()?.Handle ?? 0;
+		if (h == 0 || !System.OperatingSystem.IsWindows()) return;
+		nint ex = GetWindowLongPtrW(h, -20);
+		nint want = (ex | 0x8000000) & ~(nint)0x20;
+		if (want != ex) SetWindowLongPtrW(h, -20, want);
+	}
+
 	public static void Apply(Window window, bool clickThrough)
 	{
 		if (1 == 0)

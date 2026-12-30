@@ -960,6 +960,25 @@ public class App : Application
 			if (array.Contains("--page-demo")) AppShell.PreviewTelemetrySample = true;
 			// CI: the v2.0.8 Glass look for telemetry panels.
 			if (array.Contains("--tele-glass")) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = "glass" });
+			// CI (v2.1): a look, an Instruments theme, and one level of detail for every Instruments panel.
+			int lookAt = Array.IndexOf(array, "--tele-look");
+			if (lookAt >= 0 && lookAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = array[lookAt + 1] });
+			int themeAt = Array.IndexOf(array, "--tele-theme");
+			if (themeAt >= 0 && themeAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = TelemetryTheme.Named(array[themeAt + 1]).Name });
+			// CI (v2.1): the Touch Deck on the main screen - the whole screen, or a bar along the bottom with panels above it.
+			if (array.Contains("--deck-preview"))
+				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "full", Panels = new() { "tele-i-flight", "tele-i-fuel" } });
+			if (array.Contains("--deck-bar-preview"))
+				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "bar", Edge = "bottom", Labels = false, Panels = new() { "tele-i-flight", "tele-i-ship", "tele-i-fuel" } });
+			int fromAt = Array.IndexOf(array, "--tele-from");
+			if (fromAt >= 0 && fromAt + 1 < array.Length) Uplink.Panel.Views.TelemetryDashboard.PreviewFrom = array[fromAt + 1];
+			int levelAt = Array.IndexOf(array, "--tele-level");
+			if (levelAt >= 0 && levelAt + 1 < array.Length && int.TryParse(array[levelAt + 1], out int teleLevel))
+			{
+				TelemetryPanelsSettings teleSettings = TelemetryPanelsSettings.Current;
+				foreach (TelemetryPanelInfo teleInfo in TelemetryPanelsSettings.InstrumentPanels) teleSettings = teleSettings.WithLevel(teleInfo.Id, teleLevel);
+				TelemetryPanelsSettings.Set(teleSettings);
+			}
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
 			// v1.5 previews: Race Control's kind-of-event picker, and Race ▸ Race's registration form for a made-up event.
 			if (array.Contains("--kinds-preview")) Uplink.Panel.Views.EventDeskView.PreviewKindPicker = true;
