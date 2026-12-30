@@ -541,6 +541,8 @@ jobs:
             @('SIDEBAR', @('--page','routes','--page-demo','--tele-look','instruments','--sidebar-preview')),
             @('SIDEBARFOOT', @('--page','routes','--page-demo','--tele-look','instruments','--sidebar-foot')),
             @('SIDEBARX', @('--page','routes','--page-demo','--tele-look','instruments','--sidebar-across')),
+            @('SIDEJOIN', @('--page','routes','--page-demo','--tele-look','instruments','--sidebar-join')),
+            @('SIDECOMPACT', @('--page','routes','--page-demo','--tele-look','instruments','--sidebar-compact')),
             @('HUDSIDE', @('--page','hud','--page-demo')),
             @('TELERAW', @('--page','telemetry','raw','--page-demo')),
             @('INPUTS', @('--page','telemetry','inputs','--page-demo')),

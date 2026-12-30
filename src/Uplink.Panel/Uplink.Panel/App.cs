@@ -977,6 +977,19 @@ public class App : Application
 				SideBarSettings.ForceOnFoot = array.Contains("--sidebar-foot");
 				MainWindow.SideBarPreview = true;
 			}
+			// CI: a joined shared column (Gap 0) in the middle of the left edge, and the new Flight Compact and Loadout panels.
+			if (array.Contains("--sidebar-join"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 0, Match = true, Align = "center", Margin = 120,
+					Vehicle = new() { new("tele-i-flight", 1.0), new("tele-i-fuel", 0.75), new("tele-i-ship", 0.75) } });
+				MainWindow.SideBarPreview = true;
+			}
+			if (array.Contains("--sidebar-compact"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 0, Match = true, Margin = 120,
+					Vehicle = new() { new("tele-i-compact", 1.0), new("tele-i-loadout", 1.0), new("tele-i-mission", 0.75) } });
+				MainWindow.SideBarPreview = true;
+			}
 			if (array.Contains("--sidebar-across"))
 			{
 				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });

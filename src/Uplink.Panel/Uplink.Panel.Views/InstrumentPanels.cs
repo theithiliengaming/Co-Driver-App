@@ -44,6 +44,8 @@ internal static class Instruments
 		"tele-i-ship" => "ship",
 		"tele-i-fuel" => "quantum",
 		"tele-i-combat" => "cross",
+		"tele-i-compact" => "flight",
+		"tele-i-loadout" => "missile",
 		"tele-i-pilot" => "user",
 		"tele-i-mission" => "clip",
 		_ => "gauge"
@@ -79,6 +81,8 @@ internal static class Instruments
 			case "tele-i-combat": Combat(m, k); break;
 			case "tele-i-pilot": Pilot(m, k); break;
 			case "tele-i-mission": Mission(m, k); break;
+			case "tele-i-compact": Compact(m, k); break;
+			case "tele-i-loadout": Loadout(m, k); break;
 		}
 	}
 
@@ -588,6 +592,152 @@ internal static class Instruments
 				cm.Children.Add(g);
 			}
 		});
+	}
+
+	// ───────────────────────── Flight Compact (v2.1.2)
+
+	/// <summary>
+	/// One panel for flying (owner, 30 Dec 2026): the big speed and boost dial with altitude round it, and beside it two
+	/// small rings - fuel (hydrogen outside, quantum inside) and you (health, hunger, thirst) - then height, climb and G.
+	/// </summary>
+	private static void Compact(TelemetryModuleView m, Kit k)
+	{
+		var dial = new FlightDial { Level = k.L, Instrument = k.Inst, Accent = k.Acc, Margin = new Thickness(-6, 0, 0, 0) };
+		(RingView Ring, StackPanel Box, List<TextBlock> Values) Small(string icon, string name, params (string Icon, Color Color)[] rows)
+		{
+			var ring = new RingView(58, 4, new IconView(icon, 15, Kit.White));
+			var values = new List<TextBlock>();
+			var legend = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+			foreach (var (ic, col) in rows)
+			{
+				TextBlock v = Num(10.5, Kit.White, FontWeight.Medium);
+				values.Add(v);
+				legend.Children.Add(Row(3, new IconView(ic, 10, Draw.Brush(col)), v));
+			}
+			legend.IsVisible = k.L < 3;
+			var box = new StackPanel { Spacing = 3, Children = { Row(6, ring, legend) } };
+			if (k.L == 1) box.Children.Insert(0, Label(name, Kit.Muted, 7.5));
+			return (ring, box, values);
+		}
+		var fuel = Small("drop", "Fuel", ("drop", k.Sec), ("quantum", k.Inst));
+		var you = Small("heart", "You", ("heart", Kit.Good), ("food", k.Acc), ("drop", k.Sec));
+		var side = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { fuel.Box, you.Box } };
+		var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		top.Children.Add(dial);
+		Grid.SetColumn(side, 1);
+		top.Children.Add(side);
+		TextBlock agl = Num(12), climb = Num(12), g = Num(12);
+		var stats = new UniformGrid { Columns = 3, IsVisible = k.L < 3, Children = { Row(4, new IconView("agl", 12, Kit.Muted), agl), Row(4, new IconView("climb", 12, Kit.Muted), climb), Row(4, new IconView("g", 12, Kit.Muted), g) } };
+		m.Add(new StackPanel { Spacing = 6, Children = { top, stats } }, d =>
+		{
+			dial.Set(d.N(FI + "speed"), d.N(FI + "boost.reserves"), d.N(FI + "altitude"));
+			double? h2 = d.N(FI + "hydrogen_fuel"), qt = d.N(FI + "quantum_fuel");
+			fuel.Ring.SetStack(new (double?, Color)[] { (h2, k.Sec), (qt, k.Inst) });
+			fuel.Values[0].Text = Percent(h2);
+			fuel.Values[1].Text = qt == null ? "none" : Percent(qt);
+			double? hp = Ratio(d, AV + "health"), hu = Ratio(d, AV + "hunger"), th = Ratio(d, AV + "thirst");
+			you.Ring.SetStack(new (double?, Color)[] { (hp, Kit.Good), (hu, k.Acc), (th, k.Sec) });
+			you.Values[0].Text = Percent(hp);
+			you.Values[1].Text = Percent(hu);
+			you.Values[2].Text = Percent(th);
+			agl.Text = d.N(FI + "radar_altitude") is double a ? Metres(a) : "-";
+			double? vs = d.N(FI + "vertical_speed_indicator");
+			climb.Text = vs is double v ? $"{v:+0.0;-0.0;0.0}" : "-";
+			climb.Foreground = vs < 0 ? k.AccB : Kit.White;
+			g.Text = d.N(FI + "g_meter.current") is double gv ? $"{gv:0.0} G" : "-";
+		});
+	}
+
+	// ───────────────────────── Loadout (v2.1.2)
+
+	private static readonly Dictionary<string, int> LoadoutTop = new();
+
+	private static bool IsMissile(string name)
+	{
+		string n = name.ToLowerInvariant();
+		return n.Contains("missile") || n.Contains("torpedo") || n.Contains("rack") || n.Contains("rocket") || n.Contains("bomb");
+	}
+
+	/// <summary>
+	/// Weapons at a glance (owner, 30 Dec 2026): the guns as a segmented ring (one segment a gun: lit ready, dim not
+	/// ready, dark no power), missiles by type as rows of dots, and decoys and noise as rows of dots, one a round.
+	/// The game's telemetry gives a count for decoys and noise; for guns and missiles it gives only ready or not.
+	/// </summary>
+	private static void Loadout(TelemetryModuleView m, Kit k)
+	{
+		TextBlock readyText = Num(15, Kit.White, FontWeight.Bold);
+		readyText.HorizontalAlignment = HorizontalAlignment.Center;
+		var centre = new StackPanel { Children = { readyText } };
+		if (k.L < 3) centre.Children.Add(new TextBlock { Text = "READY", FontSize = 7, FontWeight = FontWeight.SemiBold, LetterSpacing = 1, Foreground = Kit.Muted, HorizontalAlignment = HorizontalAlignment.Center });
+		var guns = new RingView(74, 6, centre);
+		TextBlock group = new TextBlock { FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis };
+		group.IsVisible = k.L < 3;
+		var rows = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+		var right = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { group, rows } };
+		var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		top.Children.Add(guns);
+		Grid.SetColumn(right, 1);
+		top.Children.Add(right);
+		string shape = "";
+		m.Add(top, d =>
+		{
+			var all = new List<(string Name, bool Pwr, bool Rdy)>();
+			for (int i = 0; d.Fields.ContainsKey($"weapons.weapons[{i}].name"); i++)
+				all.Add((d.T($"weapons.weapons[{i}].name"), d.N($"weapons.weapons[{i}].is_powered") == 1, d.N($"weapons.weapons[{i}].ready_to_fire") == 1));
+			var gunList = all.Where(w => !IsMissile(w.Name)).ToList();
+			var missiles = all.Where(w => IsMissile(w.Name)).GroupBy(w => w.Name).Select(gr => (Name: gr.Key, Count: gr.Count(), Ready: gr.Count(w => w.Rdy))).ToList();
+			var counts = new List<(string Type, int Amount)>();
+			for (int i = 0; d.Fields.ContainsKey($"weapons.countermeasures[{i}].type"); i++)
+				counts.Add((d.T($"weapons.countermeasures[{i}].type"), (int)(d.N($"weapons.countermeasures[{i}].amount") ?? 0)));
+			Color off = Color.FromUInt32(TelemetryTheme.Off);
+			guns.SetColors(gunList.Count == 0 ? new[] { Color.FromArgb(30, 255, 255, 255) } : gunList.Select(w => w.Rdy ? k.Inst : w.Pwr ? Draw.Fade(k.Acc, 0.8) : off).ToList());
+			readyText.Text = gunList.Count == 0 ? "-" : $"{gunList.Count(w => w.Rdy)}/{gunList.Count}";
+			ToolTip.SetTip(guns, gunList.Count == 0 ? "No guns" : string.Join("\n", gunList.Select(w => w.Name + (w.Rdy ? " · ready" : w.Pwr ? " · not ready" : " · no power"))));
+			string preset = d.T("weapons.preset_name");
+			group.Text = preset == "-" ? "WEAPONS" : preset.ToUpperInvariant();
+			string now = string.Join(";", missiles) + "|" + string.Join(";", counts);
+			if (now == shape) return;
+			shape = now;
+			rows.Children.Clear();
+			foreach (var (name, count, ready) in missiles)
+				rows.Children.Add(DotRow(k, "missile", name, count, ready, k.Acc, count, $"{ready} of {count} ready"));
+			foreach (var (type, amount) in counts)
+			{
+				int topCount = Math.Max(amount, LoadoutTop.GetValueOrDefault(type));
+				LoadoutTop[type] = topCount;
+				string label = type == "DECOY" ? "Decoys" : type == "NOISE" ? "Noise" : type;
+				rows.Children.Add(DotRow(k, type == "NOISE" ? "noise" : "flare", label, topCount, amount, type == "NOISE" ? k.Sec : k.Inst, amount, $"{amount} left"));
+			}
+			if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = "No missiles or countermeasures", FontSize = 11, Foreground = Kit.Muted });
+		});
+	}
+
+	/// <summary>A row of dots (wrapping, up to 40): lit for what's left, dark for what's used.</summary>
+	private static Control DotRow(Kit k, string icon, string name, int total, int lit, Color color, int number, string tip)
+	{
+		int dots = Math.Clamp(total, 1, 40);
+		int on = total > 0 ? (int)Math.Round(Math.Clamp(lit, 0, total) / (double)total * dots) : 0;
+		double size = dots > 20 ? 5 : 7;
+		var wrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 150 };
+		for (int i = 0; i < dots; i++)
+			wrap.Children.Add(new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Margin = new Thickness(0, 1, 2, 1), Background = i < on ? Draw.Brush(color) : new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)) });
+		var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+		var head = Row(4, new IconView(icon, 12, Draw.Brush(color)));
+		if (k.L == 1) head.Children.Add(new TextBlock { Text = name, FontSize = 9, Foreground = Kit.Muted, MaxWidth = 70, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+		head.Margin = new Thickness(0, 0, 6, 0);
+		g.Children.Add(head);
+		Grid.SetColumn(wrap, 1);
+		g.Children.Add(wrap);
+		if (k.L < 3)
+		{
+			TextBlock n = Num(11.5);
+			n.Text = number.ToString(CultureInfo.InvariantCulture);
+			n.Margin = new Thickness(6, 0, 0, 0);
+			Grid.SetColumn(n, 2);
+			g.Children.Add(n);
+		}
+		ToolTip.SetTip(g, $"{name}: {tip}");
+		return g;
 	}
 
 	// ───────────────────────── Pilot

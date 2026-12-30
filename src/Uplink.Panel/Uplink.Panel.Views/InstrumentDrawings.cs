@@ -57,6 +57,7 @@ internal sealed class FlightDial : Control
 			double a = 270 + k * 18;
 			ctx.DrawLine(tick, Draw.At(C, RA, a), Draw.At(C, RA + (k % 5 == 0 ? 3.5 : 1.8), a));
 		}
+		double tagAt = double.NaN, tagHalf = 0;
 		if (Altitude is double alt)
 		{
 			double f = Math.Clamp(alt / _altTop, 0, 1);
@@ -74,19 +75,20 @@ internal sealed class FlightDial : Control
 			ctx.DrawGeometry(White, null, g);
 			if (Level < 3)
 			{
-				// The tag rides just outside the marker, kept inside the dial's own box so the panel never clips it.
-				var ft = new FormattedText(Draw.Short(alt), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold), 10.5, White);
-				Point at = Draw.At(C, RA + 17, th);
-				double x = Math.Clamp(at.X - ft.Width / 2, 1, W - ft.Width - 1);
-				double y = Math.Clamp(at.Y - ft.Height / 2, 1, C.Y - ft.Height);
-				ctx.DrawText(ft, new Point(x, y));
+				// v2.1.2 (owner): the tag curves round the dial just outside the marker, centered on it. The dial's box
+				// has room for it all the way round, so it never clips.
+				tagHalf = Draw.CurvedText(ctx, Draw.Short(alt), C, RA + 11, th, 10, White);
+				tagAt = th;
 			}
 		}
 		if (Level == 1)
 		{
-			// The scale's ends, outside the speed ring: 0 at the left, the top at the right.
-			Draw.Text(ctx, "0", new Point(C.X - RA + 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Right);
-			Draw.Text(ctx, Draw.Short(_altTop), new Point(C.X + RA - 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Left);
+			// The scale's ends, outside the speed ring: 0 at the left, the top at the right - each one stepping aside
+			// while the curved tag passes over its end.
+			bool nearLeft = !double.IsNaN(tagAt) && tagAt - tagHalf < 270 + 14;
+			bool nearRight = !double.IsNaN(tagAt) && tagAt + tagHalf > 450 - 14;
+			if (!nearLeft) Draw.Text(ctx, "0", new Point(C.X - RA + 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Right);
+			if (!nearRight) Draw.Text(ctx, Draw.Short(_altTop), new Point(C.X + RA - 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Left);
 		}
 		Draw.Text(ctx, Speed is double sp ? $"{Math.Abs(sp):0}" : "-", new Point(C.X, C.Y + 2), 26, White, FontWeight.Bold);
 		Draw.Text(ctx, "M/S", new Point(C.X, C.Y + 19), 8.5, Muted);

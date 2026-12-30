@@ -66,6 +66,19 @@ public static class SideBarPanel
 		margin.ValueChanged += (_, _) => Set(x => x with { Margin = (int)(margin.Value ?? 16) });
 		root.Children.Add(Row(Label("Length"), length, Label("Size"), scale, Label("Gap"), gap, Label("From Edge"), margin));
 
+		var match = new CheckBox { Content = "One shared column: panels take the same width (across: the same height)", IsChecked = s.Match };
+		ToolTip.SetTip(match, "The panels nest into one block. A Small panel keeps its smaller graphics; only its frame fills out. With Gap 0 they share one frame.");
+		match.IsCheckedChanged += (object? _, RoutedEventArgs _) => Set(x => x with { Match = match.IsChecked == true });
+		root.Children.Add(match);
+		string[] aligns = { "start", "center", "end" };
+		var align = new ComboBox { Items = { "Start (top or left)", "Middle", "End (bottom or right)" }, SelectedIndex = Math.Max(0, Array.IndexOf(aligns, s.Align)), MinWidth = 170 };
+		align.SelectionChanged += (object? _, SelectionChangedEventArgs _) => Set(x => x with { Align = aligns[Math.Clamp(align.SelectedIndex, 0, 2)] });
+		ToolTip.SetTip(align, "Where the group sits along the bar's length. At Start, a panel that changes height never moves the ones above it.");
+		var offset = new NumericUpDown { Minimum = -2000, Maximum = 2000, Increment = 10, Value = s.Offset, MinWidth = 110 };
+		offset.ValueChanged += (_, _) => Set(x => x with { Offset = (int)(offset.Value ?? 0) });
+		ToolTip.SetTip(offset, "Nudges the group along its edge, in pixels: + moves it down (upright) or right (across).");
+		root.Children.Add(Row(Label("Group"), align, Label("Nudge"), offset));
+
 		// The two lists side by side when there's room, one under the other when not.
 		var lists = new WrapPanel { Orientation = Orientation.Horizontal };
 		foreach (Control list in new[] { ListEditor(true), ListEditor(false) })

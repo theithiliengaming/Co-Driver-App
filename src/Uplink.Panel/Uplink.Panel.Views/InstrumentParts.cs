@@ -168,6 +168,31 @@ internal static class Draw
 		return Math.Ceiling(v / 100000) * 100000;
 	}
 
+	/// <summary>
+	/// Text along a circle round <paramref name="c"/>, centered on the angle <paramref name="deg"/> (0 at the top,
+	/// clockwise), with its foot on radius <paramref name="r"/> and its tops outward. Returns the half-span in degrees.
+	/// </summary>
+	public static double CurvedText(DrawingContext ctx, string text, Point c, double r, double deg, double size, IBrush brush, FontWeight weight = FontWeight.SemiBold)
+	{
+		if (text.Length == 0 || r <= 0) return 0;
+		var face = new Typeface(FontFamily.Default, FontStyle.Normal, weight);
+		var parts = text.Select(ch => new FormattedText(ch.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, size, brush)).ToList();
+		double total = parts.Sum(f => f.WidthIncludingTrailingWhitespace);
+		double span = total / r * 180 / Math.PI;
+		double along = 0;
+		foreach (FormattedText f in parts)
+		{
+			double w = f.WidthIncludingTrailingWhitespace;
+			double a = deg - span / 2 + (along + w / 2) / r * 180 / Math.PI;
+			along += w;
+			Point at = At(c, r, a);
+			// The glyph's box: centered across, its bottom on the circle, turned to face out.
+			Matrix m = Matrix.CreateTranslation(-w / 2, -f.Height * 0.86) * Matrix.CreateRotation(a * Math.PI / 180) * Matrix.CreateTranslation(at.X, at.Y);
+			using (ctx.PushTransform(m)) ctx.DrawText(f, new Point(0, 0));
+		}
+		return span / 2;
+	}
+
 	public static string Short(double metres) => metres >= 1000 ? $"{metres / 1000:0.#} km" : $"{metres:0} m";
 }
 
@@ -238,6 +263,17 @@ internal sealed class RingView : Grid
 			_dial.Arcs.Add(new Arc(r, _width, 0, 360, Draw.Fade(rings[i].Color, 0.15)));
 			if (rings[i].Value is double v && v > 0.005) _dial.Arcs.Add(new Arc(r, _width, 0, 359.8 * Math.Clamp(v, 0, 1), rings[i].Color, Round: true));
 		}
+		_dial.InvalidateVisual();
+	}
+
+	/// <summary>A ring in equal segments, each its own color (the guns: ready, not ready, no power).</summary>
+	public void SetColors(IReadOnlyList<Color> segments)
+	{
+		_dial.Arcs.Clear();
+		int count = Math.Clamp(segments.Count, 1, 24);
+		double each = 360.0 / count, gap = count == 1 ? 0 : Math.Min(4, each * 0.25);
+		for (int i = 0; i < count; i++)
+			_dial.Arcs.Add(new Arc(_r, _width, i * each + gap / 2, each - gap, i < segments.Count ? segments[i] : Color.FromArgb(30, 255, 255, 255)));
 		_dial.InvalidateVisual();
 	}
 

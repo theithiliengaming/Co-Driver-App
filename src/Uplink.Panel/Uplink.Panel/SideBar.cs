@@ -30,6 +30,15 @@ public sealed record SideBarSettings
 	public double Scale { get; init; } = 1.0;
 	/// <summary>Space between panels, in pixels: 0 joins them into one frame.</summary>
 	public int Gap { get; init; } = 8;
+	/// <summary>
+	/// One shared column (owner, 30 Dec 2026): every panel's frame takes the bar's width (upright) or height (across), so
+	/// the panels nest into one block. A smaller panel keeps its smaller graphics; only its frame fills out.
+	/// </summary>
+	public bool Match { get; init; } = true;
+	/// <summary>Where the group sits along its edge: "start" (top or left), "center" or "end" (bottom or right).</summary>
+	public string Align { get; init; } = "start";
+	/// <summary>A nudge along the edge, in pixels (+ down or right).</summary>
+	public int Offset { get; init; }
 	/// <summary>Space from the edge, in pixels.</summary>
 	public int Margin { get; init; } = 16;
 	public List<SideBarItem> Vehicle { get; init; } = new() { new("tele-i-flight", 1.0), new("tele-i-fuel", 1.0), new("tele-i-ship", 0.75), new("tele-i-mission", 0.75) };
@@ -61,6 +70,8 @@ public sealed record SideBarSettings
 		Scale = Math.Clamp(s.Scale, 0.5, 2.5),
 		Gap = Math.Clamp(s.Gap, 0, 60),
 		Margin = Math.Clamp(s.Margin, 0, 400),
+		Align = s.Align is "start" or "center" or "end" ? s.Align : "start",
+		Offset = Math.Clamp(s.Offset, -4000, 4000),
 		Vehicle = (s.Vehicle ?? new()).Where(i => i != null && i.Id != null).Select(i => i with { Size = Math.Clamp(i.Size, 0.4, 2.0) }).ToList(),
 		OnFoot = (s.OnFoot ?? new()).Where(i => i != null && i.Id != null).Select(i => i with { Size = Math.Clamp(i.Size, 0.4, 2.0) }).ToList()
 	};

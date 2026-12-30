@@ -17,7 +17,7 @@ namespace Uplink.Panel.Views;
 public sealed class SideBarWindow : Window
 {
 	private readonly StackPanel _stack = new();
-	private readonly List<(TelemetryModuleView View, LayoutTransformControl Box, double Size)> _items = new();
+	private readonly List<(TelemetryModuleView View, LayoutTransformControl Box, double Size, double Own)> _items = new();
 	private string _built = "";
 	private bool? _vehicle;
 	private bool _seenVehicle;
@@ -79,14 +79,14 @@ public sealed class SideBarWindow : Window
 		else _flipAt = 0;
 		_seenVehicle = _vehicle == true;
 		Build(s, _seenVehicle);
-		foreach (var (view, _, _) in _items) view.Update(d);
+		foreach (var it in _items) it.View.Update(d);
 		Arrange();
 	}
 
 	private void Build(SideBarSettings s, bool vehicle)
 	{
 		List<SideBarItem> list = s.ListFor(vehicle);
-		string key = vehicle + "|" + s.Edge + "|" + s.Gap + "|" + string.Join(",", list.Select(i => i.Id + ":" + i.Size))
+		string key = vehicle + "|" + s.Edge + "|" + s.Gap + "|" + s.Match + "|" + string.Join(",", list.Select(i => i.Id + ":" + i.Size))
 			+ "|" + string.Join(",", list.Select(i => TelemetryPanelsSettings.Current.StyleKey(i.Id, onGame: true)));
 		if (key == _built) return;
 		_built = key;
@@ -104,7 +104,7 @@ public sealed class SideBarWindow : Window
 				HorizontalAlignment = s.Edge == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Left,
 				VerticalAlignment = s.Edge == "bottom" ? VerticalAlignment.Bottom : VerticalAlignment.Top
 			};
-			_items.Add((view, box, item.Size));
+			_items.Add((view, box, item.Size, double.IsNaN(view.Width) ? TelemetryModuleView.PanelWidth : view.Width));
 			_stack.Children.Add(box);
 		}
 		// Gap 0: the panels share one glass frame.
@@ -124,11 +124,28 @@ public sealed class SideBarWindow : Window
 		double k = _area.K;
 		double lengthPx = (s.Upright ? _area.H : _area.W) * s.LengthPct / 100.0;
 		double length = lengthPx / k;
-		var natural = new List<Size>();
-		foreach (var (view, _, _) in _items)
+		// One shared column: each frame is widened (or, across, made taller) so that once scaled, all are as wide (tall)
+		// as the biggest. Its graphics keep their own size.
+		double biggest = _items.Count == 0 ? 1 : _items.Max(i => i.Size);
+		foreach (var it in _items)
 		{
-			view.Measure(Size.Infinity);
-			natural.Add(view.DesiredSize);
+			it.View.Width = s.Match && s.Upright ? it.Own * biggest / it.Size : it.Own;
+			it.View.MinHeight = 0;
+		}
+		var natural = new List<Size>();
+		foreach (var it in _items)
+		{
+			it.View.Measure(Size.Infinity);
+			natural.Add(it.View.DesiredSize);
+		}
+		if (s.Match && !s.Upright && _items.Count > 0)
+		{
+			double tallest = Enumerable.Range(0, _items.Count).Max(i => natural[i].Height * _items[i].Size);
+			for (int i = 0; i < _items.Count; i++)
+			{
+				_items[i].View.MinHeight = tallest / _items[i].Size;
+				natural[i] = new Size(natural[i].Width, tallest / _items[i].Size);
+			}
 		}
 		double want = 0;
 		for (int i = 0; i < _items.Count; i++) want += (s.Upright ? natural[i].Height : natural[i].Width) * s.Scale * _items[i].Size;
@@ -151,8 +168,19 @@ public sealed class SideBarWindow : Window
 		double m = s.Margin * k;
 		// The bar's length sits in the middle of its edge; panels start at the top (upright) or the left (across) of it,
 		// so a panel that grows or shrinks (Vector on or off, quantum shown or not) never moves the ones above it.
-		double startX = _area.X + Math.Max(m, (_area.W - lengthPx) / 2);
-		double startY = _area.Y + Math.Max(m, (_area.H - lengthPx) / 2);
+		// The group sits at the start, middle or end of the bar's length, plus the nudge.
+		double room = (s.Upright ? _area.H : _area.W);
+		double from = Math.Max(m, (room - lengthPx) / 2), to = Math.Min(room - m, from + lengthPx);
+		double groupPx = (s.Upright ? h : w) * k;
+		double at0 = s.Align switch
+		{
+			"center" => (from + to - groupPx) / 2,
+			"end" => to - groupPx,
+			_ => from
+		} + s.Offset * k;
+		at0 = Math.Clamp(at0, 0, Math.Max(0, room - groupPx));
+		double startX = _area.X + at0;
+		double startY = _area.Y + at0;
 		double x = s.Edge switch
 		{
 			"left" => _area.X + m,

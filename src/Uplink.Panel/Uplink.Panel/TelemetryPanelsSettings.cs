@@ -33,8 +33,10 @@ public sealed record TelemetryPanelsSettings
 	{
 		new("tele-i-flight", "Flight", "Speed and boost dial with altitude around it, height above ground, climb, G, heading and flight assists (Vector inside, unless Vector is on as its own panel)", "vehicle.state.flight", "At a vehicle's controls"),
 		new("tele-i-vector", "Vector", "Your stick, throttle and keys: forward and back, strafe, up and down, pitch, yaw and roll", "inputs", "With a stick or keys (Telemetry ▸ Inputs)"),
+		new("tele-i-compact", "Flight Compact", "One panel for flying: the speed and boost dial with altitude round it, a fuel ring and a health, hunger and thirst ring beside it, then height, climb and G", "vehicle.state.flight", "At a vehicle's controls"),
 		new("tele-i-ship", "Ship", "Hull and shield faces around your ship, which systems have power, the warning lights, mode, doors, lights and gear", "vehicle.state", "At a vehicle's controls"),
 		new("tele-i-fuel", "Fuel & Quantum", "Hydrogen, quantum fuel and boost in one ring, the quantum spool and calibration, destination, distance and time left", "vehicle.state.flight.instruments", "At a vehicle's controls"),
+		new("tele-i-loadout", "Loadout", "Guns as a segmented ring (ready, not ready, no power), missiles by type and decoys and noise as rows of dots", "weapons", "With weapon controls"),
 		new("tele-i-combat", "Combat", "Weapon group, each weapon ready or not, gimbals and stagger, decoys and noise", "weapons", "With weapon controls"),
 		new("tele-i-pilot", "Pilot", "Health, oxygen, hunger and thirst in one ring, CrimeStat, location, credits, temperature, gravity and radiation", "actor.state", "Once you're in the universe"),
 		new("tele-i-mission", "Mission", "The contract you track (objectives ring, time left, what's next) and your recent events", "", ""),
