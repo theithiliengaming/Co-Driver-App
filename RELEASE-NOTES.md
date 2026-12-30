@@ -7,6 +7,23 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.0.8
+
+- **Inputs** (Telemetry ▸ Inputs): see what your ship is being told to do. It reads your sticks, throttles and pedals, and the keys and mouse buttons you bound to flying, using your Star Citizen binds (your actionmaps.xml, plus the game's usual keys).
+  - Live boxes show strafe (left/right, forward/back), up/down, roll, boost, brake, and pitch · yaw.
+  - **Calibrate** sets each stick's middle. Pick your actionmaps.xml if Uplink doesn't find it.
+  - Read on your PC only, never from the game's memory or telemetry, and never sent anywhere. Keys are checked only as held or not, only the ones bound to these controls, and only while Star Citizen is in front. Mouse steering isn't shown. Windows only for now.
+- **Input overlay:** your inputs over the game, for you or your stream. OBS can capture it (Window Capture of "Uplink Inputs"). It never takes the mouse or keyboard from the game, except while you move it. It has three sizes and an adjustable background, and needs the game in Borderless.
+- **Flight practice keeps every run for Replay.** Each run is kept by itself when it finishes, or when you re-arm or stop after the start gate: its line, gate splits and, if you turn it on, your inputs. Flight Course ▸ Replay and the Stream Window show the inputs of the racer you follow, next to their speed and direction arrow.
+- **Glass look for telemetry panels** (Telemetry ▸ Dashboard ▸ Look): see-through dark glass with thin cyan edges and a cut corner. On the game, the panel blurs what's behind it where Windows allows. Classic stays the default. Co-Driver and Co-Pilot panels keep their own look.
+- **New telemetry panel, Power & Systems:**
+  - the ship's warning lights (PWR, WPN, THR, SHLD, COOL, QTM, RADR, PROX, HIT, MISL);
+  - which systems have power, as a 3×3 grid of ON/OFF tiles;
+  - the shield faces round the ship;
+  - boost as a segmented bar, and health.
+- The input boxes, the Glass look and the power panel follow CitizenSpooner's Spooner Systems, with his permission; Uplink's versions are its own code.
+- **Fixed:** the telemetry dashboard's status text no longer runs into the buttons in narrow windows.
+
 ## v2.0.7
 
 - **Where You're Mapping.** Maps ▸ 3D (Terrain) now starts with one card: pick the moon or planet you're building a map of, then everything on the page works on it.
