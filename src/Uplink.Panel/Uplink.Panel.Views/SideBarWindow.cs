@@ -97,7 +97,7 @@ public sealed class SideBarWindow : Window
 		foreach (SideBarItem item in list)
 		{
 			if (TelemetryPanelsSettings.All.FirstOrDefault(p => p.Id == item.Id) is not { } info) continue;
-			var view = new TelemetryModuleView(info, onGame: true);
+			var view = new TelemetryModuleView(info, onGame: true, across: !s.Upright);
 			var box = new LayoutTransformControl
 			{
 				Child = view,

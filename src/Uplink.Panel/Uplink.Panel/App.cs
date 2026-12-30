@@ -990,6 +990,15 @@ public class App : Application
 					Vehicle = new() { new("tele-i-compact", 1.0), new("tele-i-loadout", 1.0), new("tele-i-mission", 0.75) } });
 				MainWindow.SideBarPreview = true;
 			}
+			// CI: the Loadout with a heavy fighter's weapons, in a column and in a bar across the bottom.
+			if (array.Contains("--sample-heavy")) Uplink.Telemetry.GameTelemetryClient.HeavySample = true;
+			if (array.Contains("--sidebar-loadout") || array.Contains("--sidebar-loadout-across"))
+			{
+				bool acrossBar = array.Contains("--sidebar-loadout-across");
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = acrossBar ? "bottom" : "left", LengthPct = acrossBar ? 96 : 100, Gap = 0, Match = true, Margin = acrossBar ? 40 : 120,
+					Vehicle = acrossBar ? new() { new("tele-i-compact", 1.0), new("tele-i-loadout", 1.0) } : new() { new("tele-i-loadout", 1.0), new("tele-i-compact", 0.75) } });
+				MainWindow.SideBarPreview = true;
+			}
 			if (array.Contains("--sidebar-across"))
 			{
 				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });

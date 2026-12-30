@@ -69,7 +69,7 @@ internal static class Instruments
 		public static readonly Color Major = Color.FromUInt32(TelemetryTheme.Major);
 	}
 
-	public static void Fill(TelemetryModuleView m, string id, int level, bool withVector)
+	public static void Fill(TelemetryModuleView m, string id, int level, bool withVector, bool across = false)
 	{
 		var k = new Kit { Theme = TelemetryTheme.Current, L = Math.Clamp(level, 1, 3) };
 		switch (id)
@@ -82,7 +82,7 @@ internal static class Instruments
 			case "tele-i-pilot": Pilot(m, k); break;
 			case "tele-i-mission": Mission(m, k); break;
 			case "tele-i-compact": Compact(m, k); break;
-			case "tele-i-loadout": Loadout(m, k); break;
+			case "tele-i-loadout": Loadout(m, k, across); break;
 		}
 	}
 
@@ -659,84 +659,197 @@ internal static class Instruments
 	}
 
 	/// <summary>
-	/// Weapons at a glance (owner, 30 Dec 2026): the guns as a segmented ring (one segment a gun: lit ready, dim not
-	/// ready, dark no power), missiles by type as rows of dots, and decoys and noise as rows of dots, one a round.
-	/// The game's telemetry gives a count for decoys and noise; for guns and missiles it gives only ready or not.
+	/// Weapons at a glance (owner, 30 Dec 2026). A shield gauge (a shield icon with a quadrant for each face: front at the
+	/// top, right, back, left), the guns as a segmented ring (one segment a gun, a wider gap between gun types; lit
+	/// ready, dim not ready, dark no power), then an icon for each thing left: guns and missiles by type, decoys and
+	/// noise. Upright (a column) the rows sit beside the gauges, or under them when there are many; across (a bar) the
+	/// kinds stand in columns side by side.
+	/// The game's telemetry counts decoys and noise; for guns and missiles it gives only ready or not, so a missile icon
+	/// is a launcher, lit while it's ready.
 	/// </summary>
-	private static void Loadout(TelemetryModuleView m, Kit k)
+	private static void Loadout(TelemetryModuleView m, Kit k, bool across)
 	{
-		TextBlock readyText = Num(15, Kit.White, FontWeight.Bold);
+		if (across) m.Width = double.NaN;
+		TextBlock readyText = Num(14, Kit.White, FontWeight.Bold);
 		readyText.HorizontalAlignment = HorizontalAlignment.Center;
-		var centre = new StackPanel { Children = { readyText } };
-		if (k.L < 3) centre.Children.Add(new TextBlock { Text = "READY", FontSize = 7, FontWeight = FontWeight.SemiBold, LetterSpacing = 1, Foreground = Kit.Muted, HorizontalAlignment = HorizontalAlignment.Center });
-		var guns = new RingView(74, 6, centre);
-		TextBlock group = new TextBlock { FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis };
+		var gunCentre = new StackPanel { Children = { readyText } };
+		if (k.L < 3) gunCentre.Children.Add(new TextBlock { Text = "READY", FontSize = 7, FontWeight = FontWeight.SemiBold, LetterSpacing = 1, Foreground = Kit.Muted, HorizontalAlignment = HorizontalAlignment.Center });
+		var gunDial = new Dial(70, 70);
+		var gunGauge = new Grid { Width = 70, Height = 70, Children = { gunDial, gunCentre } };
+		gunCentre.HorizontalAlignment = HorizontalAlignment.Center;
+		gunCentre.VerticalAlignment = VerticalAlignment.Center;
+		var shieldIcon = new IconView("shield", 18, k.InstB) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+		var shieldDial = new Dial(56, 56);
+		var shieldGauge = new Grid { Width = 56, Height = 56, VerticalAlignment = VerticalAlignment.Center, Children = { shieldDial, shieldIcon } };
+		TextBlock shieldText = Num(10.5, Kit.White, FontWeight.Medium);
+		shieldText.HorizontalAlignment = HorizontalAlignment.Center;
+		shieldText.IsVisible = k.L < 3;
+		var shieldBox = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { shieldGauge, shieldText } };
+		var gauges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Children = { gunGauge, shieldBox } };
+		TextBlock group = new TextBlock { FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis };
 		group.IsVisible = k.L < 3;
-		var rows = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-		var right = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { group, rows } };
-		var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-		top.Children.Add(guns);
-		Grid.SetColumn(right, 1);
-		top.Children.Add(right);
+		var rows = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+		var body = new Grid();
 		string shape = "";
-		m.Add(top, d =>
+		m.Add(body, d =>
 		{
 			var all = new List<(string Name, bool Pwr, bool Rdy)>();
 			for (int i = 0; d.Fields.ContainsKey($"weapons.weapons[{i}].name"); i++)
 				all.Add((d.T($"weapons.weapons[{i}].name"), d.N($"weapons.weapons[{i}].is_powered") == 1, d.N($"weapons.weapons[{i}].ready_to_fire") == 1));
-			var gunList = all.Where(w => !IsMissile(w.Name)).ToList();
-			var missiles = all.Where(w => IsMissile(w.Name)).GroupBy(w => w.Name).Select(gr => (Name: gr.Key, Count: gr.Count(), Ready: gr.Count(w => w.Rdy))).ToList();
+			var gunTypes = all.Where(w => !IsMissile(w.Name)).GroupBy(w => w.Name).Select(g => g.ToList()).ToList();
+			var missileTypes = all.Where(w => IsMissile(w.Name)).GroupBy(w => w.Name).Select(g => g.ToList()).ToList();
 			var counts = new List<(string Type, int Amount)>();
 			for (int i = 0; d.Fields.ContainsKey($"weapons.countermeasures[{i}].type"); i++)
 				counts.Add((d.T($"weapons.countermeasures[{i}].type"), (int)(d.N($"weapons.countermeasures[{i}].amount") ?? 0)));
+
+			// The guns: a segment each, types apart.
 			Color off = Color.FromUInt32(TelemetryTheme.Off);
-			guns.SetColors(gunList.Count == 0 ? new[] { Color.FromArgb(30, 255, 255, 255) } : gunList.Select(w => w.Rdy ? k.Inst : w.Pwr ? Draw.Fade(k.Acc, 0.8) : off).ToList());
-			readyText.Text = gunList.Count == 0 ? "-" : $"{gunList.Count(w => w.Rdy)}/{gunList.Count}";
-			ToolTip.SetTip(guns, gunList.Count == 0 ? "No guns" : string.Join("\n", gunList.Select(w => w.Name + (w.Rdy ? " · ready" : w.Pwr ? " · not ready" : " · no power"))));
+			int guns = gunTypes.Sum(g => g.Count);
+			gunDial.Arcs.Clear();
+			if (guns == 0) gunDial.Arcs.Add(new Arc(29, 6, 0, 360, Color.FromArgb(30, 255, 255, 255)));
+			else
+			{
+				double typeGap = gunTypes.Count > 1 ? 10 : 0, segGap = guns > 16 ? 1.5 : 3;
+				double each = (360 - typeGap * gunTypes.Count - segGap * (guns - gunTypes.Count)) / guns;
+				double at = typeGap / 2;
+				foreach (var type in gunTypes)
+				{
+					foreach (var w in type)
+					{
+						gunDial.Arcs.Add(new Arc(29, 6, at, each, w.Rdy ? k.Inst : w.Pwr ? Draw.Fade(k.Acc, 0.8) : off));
+						at += each + segGap;
+					}
+					at += typeGap - segGap;
+				}
+			}
+			gunDial.InvalidateVisual();
+			int ready = gunTypes.Sum(g => g.Count(w => w.Rdy));
+			readyText.Text = guns == 0 ? "-" : $"{ready}/{guns}";
+			ToolTip.SetTip(gunGauge, guns == 0 ? "No guns" : string.Join("\n", gunTypes.Select(g => $"{g[0].Name} ×{g.Count}: {g.Count(w => w.Rdy)} ready")));
+
+			// The shields: a quadrant a face (front top, right, back bottom, left), or halves, or one bubble.
+			var faces = new List<double>();
+			for (int i = 0; i < 4 && d.N($"{V}shields.faces[{i}]") is double f; i++) faces.Add(f);
+			shieldDial.Arcs.Clear();
+			(double Start, double Sweep)[] spans = faces.Count switch
+			{
+				1 => new[] { (0.0, 360.0) },
+				2 => new[] { (275.0, 170.0), (95.0, 170.0) },
+				_ => new[] { (318.0, 84.0), (138.0, 84.0), (228.0, 84.0), (48.0, 84.0) } // front, back, left, right
+			};
+			for (int i = 0; i < spans.Length; i++)
+			{
+				double? v = i < faces.Count ? faces[i] : null;
+				Color c = v is not double x ? Color.FromArgb(30, 255, 255, 255) : x < 0.25 ? Kit.Major : x < 0.5 ? Kit.Minor : k.Inst;
+				shieldDial.Arcs.Add(new Arc(24, 5, spans[i].Start, spans[i].Sweep, Draw.Fade(c, 0.18)));
+				if (v is double val && val > 0.01) shieldDial.Arcs.Add(new Arc(24, 5, spans[i].Start, spans[i].Sweep, Draw.Fade(c, 0.35 + 0.65 * Math.Clamp(val, 0, 1))));
+			}
+			shieldDial.InvalidateVisual();
+			double? level = d.N(V + "shields.level");
+			shieldIcon.Brush = level is double lv && lv < 0.25 ? Draw.Brush(Kit.Major) : k.InstB;
+			shieldText.Text = level is double l2 ? $"{l2 * 100:0}%" : "none";
+			ToolTip.SetTip(shieldGauge, faces.Count == 0 ? "No shields" : string.Join("\n", faces.Select((f, i) => $"{FaceName(d, i)}: {f * 100:0}%")));
 			string preset = d.T("weapons.preset_name");
 			group.Text = preset == "-" ? "WEAPONS" : preset.ToUpperInvariant();
-			string now = string.Join(";", missiles) + "|" + string.Join(";", counts);
+
+			// The icon rows, rebuilt when what's carried changes.
+			string now = across + "|" + string.Join(";", all) + "|" + string.Join(";", counts);
 			if (now == shape) return;
 			shape = now;
-			rows.Children.Clear();
-			foreach (var (name, count, ready) in missiles)
-				rows.Children.Add(DotRow(k, "missile", name, count, ready, k.Acc, count, $"{ready} of {count} ready"));
+			var gunRows = new List<Control>();
+			if (gunTypes.Count <= 3)
+				foreach (var g in gunTypes) gunRows.Add(IconRow(k, "gun", ShortName(g[0].Name), g.Count, g.Count(w => w.Rdy), k.Inst, $"{g.Count(w => w.Rdy)}/{g.Count}", $"{g[0].Name}: {g.Count(w => w.Rdy)} of {g.Count} ready"));
+			else
+				gunRows.Add(IconRow(k, "gun", "Guns", guns, ready, k.Inst, $"{ready}/{guns}", string.Join("\n", gunTypes.Select(g => $"{g[0].Name} ×{g.Count}"))));
+			var missileRows = new List<Control>();
+			foreach (var g in missileTypes.Take(4))
+				missileRows.Add(IconRow(k, "missile", ShortName(g[0].Name), g.Count, g.Count(w => w.Rdy), k.Acc, $"{g.Count(w => w.Rdy)}/{g.Count}", $"{g[0].Name}: {g.Count(w => w.Rdy)} of {g.Count} ready"));
+			if (missileTypes.Count > 4)
+			{
+				var rest = missileTypes.Skip(4).SelectMany(g => g).ToList();
+				missileRows.Add(IconRow(k, "missile", $"+{missileTypes.Count - 4} more", rest.Count, rest.Count(w => w.Rdy), k.Acc, $"{rest.Count(w => w.Rdy)}/{rest.Count}", string.Join("\n", missileTypes.Skip(4).Select(g => $"{g[0].Name} ×{g.Count}"))));
+			}
+			var cmRows = new List<Control>();
 			foreach (var (type, amount) in counts)
 			{
-				int topCount = Math.Max(amount, LoadoutTop.GetValueOrDefault(type));
-				LoadoutTop[type] = topCount;
+				int top = Math.Max(amount, LoadoutTop.GetValueOrDefault(type));
+				LoadoutTop[type] = top;
 				string label = type == "DECOY" ? "Decoys" : type == "NOISE" ? "Noise" : type;
-				rows.Children.Add(DotRow(k, type == "NOISE" ? "noise" : "flare", label, topCount, amount, type == "NOISE" ? k.Sec : k.Inst, amount, $"{amount} left"));
+				cmRows.Add(IconRow(k, type == "NOISE" ? "noise" : "flare", label, top, amount, type == "NOISE" ? k.Sec : k.Inst, amount.ToString(CultureInfo.InvariantCulture), $"{label}: {amount} left"));
 			}
-			if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = "No missiles or countermeasures", FontSize = 11, Foreground = Kit.Muted });
+			// Each piece leaves its old place before the new layout takes it.
+			foreach (Control c in new Control[] { gunGauge, shieldBox, gauges, rows, group })
+				if (c.Parent is Avalonia.Controls.Panel p) p.Children.Remove(c);
+			body.Children.Clear();
+			gauges.Children.Add(gunGauge);
+			gauges.Children.Add(shieldBox);
+			rows.Children.Clear();
+			if (across)
+			{
+				// A bar: the gauges, then a column for each kind.
+				var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+				line.Children.Add(gauges);
+				foreach (var (title, list) in new[] { ("Guns", gunRows), ("Missiles", missileRows), ("Countermeasures", cmRows) })
+				{
+					if (list.Count == 0) continue;
+					var col = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+					if (k.L == 1) col.Children.Add(Label(title, Kit.Muted, 7.5));
+					foreach (Control r in list) col.Children.Add(r);
+					line.Children.Add(col);
+				}
+				body.Children.Add(line);
+				return;
+			}
+			// A column: the rows beside the gauges while there are few, under them (full width) when there are many.
+			foreach (Control r in gunRows.Concat(missileRows).Concat(cmRows)) rows.Children.Add(r);
+			if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = "No weapons", FontSize = 11, Foreground = Kit.Muted });
+			var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+			head.Children.Add(gauges);
+			var side = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Children = { group } };
+			Grid.SetColumn(side, 1);
+			head.Children.Add(side);
+			var stack = new StackPanel { Spacing = 8, Children = { head } };
+			if (rows.Children.Count > 2) stack.Children.Add(rows);
+			else side.Children.Add(rows);
+			body.Children.Add(stack);
 		});
 	}
 
-	/// <summary>A row of dots (wrapping, up to 40): lit for what's left, dark for what's used.</summary>
-	private static Control DotRow(Kit k, string icon, string name, int total, int lit, Color color, int number, string tip)
+	/// <summary>A weapon's name without its maker's code: "CF-337 Panther Repeater" → "Panther Repeater".</summary>
+	private static string ShortName(string name)
 	{
-		int dots = Math.Clamp(total, 1, 40);
-		int on = total > 0 ? (int)Math.Round(Math.Clamp(lit, 0, total) / (double)total * dots) : 0;
-		double size = dots > 20 ? 5 : 7;
-		var wrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 150 };
-		for (int i = 0; i < dots; i++)
-			wrap.Children.Add(new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Margin = new Thickness(0, 1, 2, 1), Background = i < on ? Draw.Brush(color) : new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)) });
+		string[] parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		return parts.Length > 1 && parts[0].Any(char.IsDigit) && parts[0].Contains('-') ? string.Join(' ', parts.Skip(1)) : name;
+	}
+
+	/// <summary>
+	/// An icon for each thing (lit for what's left or ready, dark for what's used), sized to how many there are: big for
+	/// a few, small for many, and past 30 each icon stands for a share. The number at the end is the real count.
+	/// </summary>
+	private static Control IconRow(Kit k, string icon, string name, int total, int lit, Color color, string number, string tip)
+	{
+		int shown = Math.Clamp(total, 1, 30);
+		int on = total > 0 ? (int)Math.Round(Math.Clamp(lit, 0, total) / (double)total * shown) : 0;
+		double size = shown <= 6 ? 14 : shown <= 12 ? 12 : shown <= 20 ? 10 : 8;
+		var wrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 15 * (size + 1) };
+		var dim = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+		for (int i = 0; i < shown; i++)
+			wrap.Children.Add(new IconView(icon, size, i < on ? Draw.Brush(color) : dim) { Margin = new Thickness(0, 1, 1, 1) });
 		var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-		var head = Row(4, new IconView(icon, 12, Draw.Brush(color)));
-		if (k.L == 1) head.Children.Add(new TextBlock { Text = name, FontSize = 9, Foreground = Kit.Muted, MaxWidth = 70, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-		head.Margin = new Thickness(0, 0, 6, 0);
+		var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+		if (k.L == 1) head.Children.Add(new TextBlock { Text = name, FontSize = 9, Foreground = Kit.Muted, Width = 70, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
 		g.Children.Add(head);
 		Grid.SetColumn(wrap, 1);
 		g.Children.Add(wrap);
 		if (k.L < 3)
 		{
-			TextBlock n = Num(11.5);
-			n.Text = number.ToString(CultureInfo.InvariantCulture);
+			TextBlock n = Num(11);
+			n.Text = number;
 			n.Margin = new Thickness(6, 0, 0, 0);
 			Grid.SetColumn(n, 2);
 			g.Children.Add(n);
 		}
-		ToolTip.SetTip(g, $"{name}: {tip}");
+		ToolTip.SetTip(g, tip);
 		return g;
 	}
 
