@@ -34,7 +34,7 @@ public sealed record AppVersionInfo
 	public string Label => (Version == "dev" ? "development build" : "v" + Version) + (Build > 0 ? $" (build {Build})" : "");
 
 	/// <summary>The release line a development build belongs to (shown in the title bar instead of "development build").</summary>
-	public const string Line = "2.0";
+	public const string Line = "2.1";
 
 	/// <summary>Only the version, for the title bar (v2.0 design): "v2.0.1", or the release line for a development build.</summary>
 	public string Short => "v" + (Version == "dev" ? Line : Version);
@@ -64,7 +64,8 @@ public static class AppUpdate
 		"panel-settings.json", "appearance.json", "nav-points.json", "nav-corrections.json", "pending-arrivals.json",
 		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key", "rally-cards.json",
 		"game-telemetry.json", "telemetry-panels.json", "storage-folders.json", "flight-bests.json", "ground-map.json", "my-maps-moved.json",
-		"examples-installed.txt", "overlay-layout.json", "overlay-extras.json", "group-panels.json", "app-flavour.txt"
+		"examples-installed.txt", "overlay-layout.json", "overlay-extras.json", "group-panels.json", "app-flavour.txt",
+		"inputs.json", "touch-deck.json"
 	};
 	public static readonly string[] KeepFolders = { "routes", "runs", "rally-decks", "flight-courses", "terrain", "maps-local" };
 
