@@ -149,7 +149,8 @@ public sealed class TouchDeckWindow : Window
 			grid.Children.Add(new WrapPanel { Children = { Section("App", tabs), Section("Quick", quick) } });
 			grid.Children.Add(Section(feature, toolStrip));
 			if (_panels.Count > 0) grid.Children.Add(panels);
-			body = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+			// No sideways scrolling: the button rows wrap to the screen's width instead.
+			body = new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 		}
 		else
 		{
