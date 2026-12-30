@@ -289,6 +289,8 @@ public class MainWindow : Window
 			GroupPanelPlace place = settings.Place(info.Id);
 			bool want = place.Shown && IsVisible && game.Found && shell.Core.PanelBlockedBy(info.Id) == null && VehiclePanels.Fits(info.Id);
 			_teleWindows.TryGetValue(info.Id, out Views.TelemetryOverlayWindow? w);
+			// v2.0.8: a new look (Classic / Glass) makes the panel's window again.
+			if (w != null && w.Look != settings.Look) { _teleWindows.Remove(info.Id); w.Close(); w = null; }
 			if (!want)
 			{
 				if (w is { IsVisible: true }) w.Hide();

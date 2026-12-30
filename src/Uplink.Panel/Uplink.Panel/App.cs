@@ -958,6 +958,8 @@ public class App : Application
 			if (array.Contains("--copilot")) AppFlavour.Set(AppFlavour.Pilot);
 			if (array.Contains("--page-demo")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: true);
 			if (array.Contains("--page-demo")) AppShell.PreviewTelemetrySample = true;
+			// CI: the v2.0.8 Glass look for telemetry panels.
+			if (array.Contains("--tele-glass")) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = "glass" });
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
 			// v1.5 previews: Race Control's kind-of-event picker, and Race ▸ Race's registration form for a made-up event.
 			if (array.Contains("--kinds-preview")) Uplink.Panel.Views.EventDeskView.PreviewKindPicker = true;

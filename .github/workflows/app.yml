@@ -530,6 +530,7 @@ jobs:
             @('SETTEL', @('--page','settings','telemetry')),
             @('SETDATA', @('--page','settings','"Data & Storage"')),
             @('TELE', @('--page','telemetry','dashboard','--page-demo')),
+            @('TELEGLASS', @('--page','telemetry','dashboard','--page-demo','--tele-glass')),
             @('TELERAW', @('--page','telemetry','raw','--page-demo')),
             @('INPUTS', @('--page','telemetry','inputs','--page-demo')),
             @('RALLY', @('--page','routes','rallycards')),

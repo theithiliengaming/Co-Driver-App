@@ -42,11 +42,28 @@ public sealed class TelemetryDashboard : UserControl
 		Button sample = new Button { Content = "Show a sample" };
 		ToolTip.SetTip(sample, "Fill the panels with a made-up frame, to see them without the game. Reconnect goes back to the game.");
 		sample.Click += (object? _, RoutedEventArgs _) => _hub.ShowSample();
+		// v2.0.8: Classic or Glass (after Spooner Systems), for telemetry panels here and on the game.
+		ComboBox look = new ComboBox { MinWidth = 110 };
+		look.Items.Add("Classic");
+		look.Items.Add("Glass");
+		look.SelectedIndex = TelemetryPanelsSettings.Glass ? 1 : 0;
+		ToolTip.SetTip(look, "How telemetry panels look, here and on the game. Glass: see-through dark glass with hairline edges (on the game, Windows blurs what's behind). Co-Driver and Co-Pilot panels keep their own look.");
+		look.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			string want = look.SelectedIndex == 1 ? "glass" : "classic";
+			if (want != TelemetryPanelsSettings.Current.Look) { TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = want }); _built = ""; Build(); }
+		};
 		Button retry = new Button { Content = "↻ Reconnect" };
 		retry.Click += (object? _, RoutedEventArgs _) => _hub.Reconnect();
+		// The status takes the room left and trims itself, so it never runs into the buttons (v2.0.8).
 		Grid bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(16, 0, 16, 12) };
-		bar.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _dot, _status } });
-		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { sample, retry, panels } };
+		_dot.VerticalAlignment = VerticalAlignment.Center;
+		_dot.Margin = new Thickness(0, 0, 8, 0);
+		bar.Children.Add(_dot);
+		_status.Margin = new Thickness(0, 0, 12, 0);
+		Grid.SetColumn(_status, 1);
+		bar.Children.Add(_status);
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, look, sample, retry, panels } };
 		Grid.SetColumn(buttons, 2);
 		bar.Children.Add(buttons);
 		Grid root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
