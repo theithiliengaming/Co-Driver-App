@@ -66,12 +66,13 @@ public static class SideBarPanel
 		margin.ValueChanged += (_, _) => Set(x => x with { Margin = (int)(margin.Value ?? 16) });
 		root.Children.Add(Row(Label("Length"), length, Label("Size"), scale, Label("Gap"), gap, Label("From Edge"), margin));
 
-		var lists = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*") };
-		Control vehicle = ListEditor(true);
-		Control foot = ListEditor(false);
-		Grid.SetColumn(foot, 2);
-		lists.Children.Add(vehicle);
-		lists.Children.Add(foot);
+		// The two lists side by side when there's room, one under the other when not.
+		var lists = new WrapPanel { Orientation = Orientation.Horizontal };
+		foreach (Control list in new[] { ListEditor(true), ListEditor(false) })
+		{
+			list.Margin = new Thickness(0, 4, 32, 8);
+			lists.Children.Add(list);
+		}
 		root.Children.Add(lists);
 		root.Children.Add(new TextBlock
 		{
