@@ -7,6 +7,24 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1
+
+- **Instruments, a new look for telemetry panels** (Telemetry ▸ Dashboard ▸ Look). It's the new default. Six panels take the place of thirteen, drawn as rings, icons and lit tiles on dark glass:
+  - **Flight:** speed (teal) and boost (orange) in one dial, with your altitude as a white arc over the top: 0 at the left, the top of the scale at the right, and a marker with the height that moves along it. Height above ground, climb and G beside it; heading tape; flight assists as tiles.
+  - **Vector:** where your stick, throttle and keys are sending the ship: forward and back, strafe, up and down, pitch, yaw and roll. It sits inside Flight, or on its own: turn Vector on as a panel and Flight leaves it out.
+  - **Ship:** your ship with the shield faces round it and the hull as a ring, which systems have power, and the warning lights. The lights stay quiet green outlines while all is well and light up solid yellow or red when not.
+  - **Fuel & Quantum:** hydrogen, quantum fuel and boost as rings inside each other; the quantum spool with calibration inside it; where you're going, how far, how long, and a bar to get there.
+  - **Combat:** each weapon ready or not, the group, gimbals and stagger, decoys and noise.
+  - **Pilot:** health, oxygen, hunger and thirst as rings inside each other; CrimeStat, where you are, credits, temperature, gravity and radiation.
+  - **Mission:** the contract you track, as a ring of objectives with time left and what's next, plus your recent events.
+- **Three levels of detail** for each panel (Panels ▾ ▸ Detail): Labeled (icon, value and name), Icons (icon and value) or Graphic (shapes and colour, numbers only where they matter).
+- **Seven colour themes:** Interstellar (teal, blue and orange; the default), Skyline, Hazard, Xeno, Hauler, Gunmetal and Navy. Green, yellow and red mean the same in every theme.
+- **Missions you can tab between.** Mission remembers the contracts you tracked this session; tap the arrows to look back at one. The game sends only the contract you track now, so the others show as they were when you last tracked them.
+- **Nav to a mission's place.** When an objective names one of your saved points or route points, Mission shows it with a Nav To button: the Game Overlay and Nav Map then mark it. Only you see it.
+- **Panels that join up.** In Configure Screen Overlay, an orange bar shows where a dragged panel will join a group, and dashed lines show where it will snap; the screen's centre line is a snap line too. On the game, Instruments panels that touch share one glass frame.
+- Glass and Classic are still there, with the thirteen panels of v2.0.
+- The grouping follows IRIS by Niteb1rd, and the glass look Spooner Systems by CitizenSpooner, both with their permission; Uplink's versions are its own code.
+
 ## v2.0.8
 
 - **Inputs** (Telemetry ▸ Inputs): see what your ship is being told to do. It reads your sticks, throttles and pedals, and the keys and mouse buttons you bound to flying, using your Star Citizen binds (your actionmaps.xml, plus the game's usual keys).

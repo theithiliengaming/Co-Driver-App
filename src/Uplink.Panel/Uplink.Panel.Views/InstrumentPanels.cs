@@ -377,7 +377,7 @@ internal static class Instruments
 		});
 		AddTiles(m, TilesInto(m, k, k.Sec, 24, new (string, string, Func<TelemetryData, Chip>)[]
 		{
-			("bolt", "Power Plant", d => Bool(d, V + "power.powerplants")), ("engine", "Engines", d => Bool(d, V + "power.engines")),
+			("bolt", "Plant", d => Bool(d, V + "power.powerplants")), ("engine", "Engines", d => Bool(d, V + "power.engines")),
 			("cross", "Weapons", d => Bool(d, V + "power.weapons")), ("shield", "Shield Gen", d => Bool(d, V + "power.shield_generators")),
 			("cool", "Coolers", d => Bool(d, V + "power.coolers")), ("life", "Life Support", d => Bool(d, V + "power.life_support")),
 			("grav", "Gravity", d => Bool(d, V + "power.gravity_generators")), ("radar", "Sensors", d => Bool(d, V + "power.sensors"))
