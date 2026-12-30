@@ -787,7 +787,12 @@ public sealed class AppShell : UserControl
 		deckCard.Margin = new Thickness(16.0, 0.0, 16.0, 0.0);
 		deckCard.Child = TouchDeckPanel.Build(deckCard);
 		Fold.Card("hud.Touch Deck", deckCard);
-		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, lookRow, deckCard, settingsPart } };
+		// v2.1.2: the Side Bar - panels in one bar that swaps between a vehicle list and an on-foot list.
+		Border sideCard = RouteBarLook.Panel();
+		sideCard.Margin = new Thickness(16.0, 0.0, 16.0, 0.0);
+		sideCard.Child = SideBarPanel.Build(sideCard);
+		Fold.Card("hud.Side Bar", sideCard);
+		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, lookRow, sideCard, deckCard, settingsPart } };
 		void PaintLock()
 		{
 			string? by = _shell.Core.ConfigLockedBy;

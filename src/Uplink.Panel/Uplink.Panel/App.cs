@@ -970,6 +970,18 @@ public class App : Application
 				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "full", Panels = new() { "tele-i-flight", "tele-i-fuel" } });
 			if (array.Contains("--deck-bar-preview"))
 				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "bar", Edge = "bottom", Labels = false, Panels = new() { "tele-i-flight", "tele-i-ship", "tele-i-fuel" } });
+			// CI (v2.1.2): the Side Bar upright on the left of the main screen - the vehicle list, or the on-foot list.
+			if (array.Contains("--sidebar-preview") || array.Contains("--sidebar-foot"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100 });
+				SideBarSettings.ForceOnFoot = array.Contains("--sidebar-foot");
+				MainWindow.SideBarPreview = true;
+			}
+			if (array.Contains("--sidebar-across"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });
+				MainWindow.SideBarPreview = true;
+			}
 			int fromAt = Array.IndexOf(array, "--tele-from");
 			if (fromAt >= 0 && fromAt + 1 < array.Length) Uplink.Panel.Views.TelemetryDashboard.PreviewFrom = array[fromAt + 1];
 			int levelAt = Array.IndexOf(array, "--tele-level");

@@ -343,6 +343,55 @@ public class MainWindow : Window
 		JoinTouchingPanels();
 	}
 
+	private Views.SideBarWindow? _sideBar;
+	private long _sideNext;
+
+	/// <summary>CI: the Side Bar shows on the main screen without the game.</summary>
+	public static bool SideBarPreview;
+
+	/// <summary>
+	/// v2.1.2 Side Bar (Panels / HUD ▸ Side Bar): on the game (over its window, while it runs) or on another screen.
+	/// </summary>
+	private void SyncSideBar(ShellViewModel shell)
+	{
+		SideBarSettings s = SideBarSettings.Current;
+		GameWindowState game = shell.GameRect;
+		bool onGame = s.Screen == -2;
+		bool want = s.Shown && IsVisible && (!onGame || game.Found || SideBarPreview);
+		if (!want)
+		{
+			if (_sideBar is { IsVisible: true }) _sideBar.Hide();
+			return;
+		}
+		if (_sideBar == null)
+		{
+			_sideBar = new Views.SideBarWindow();
+			_sideBar.Closed += (object? _, EventArgs _) => _sideBar = null;
+		}
+		if (onGame)
+		{
+			ScreenBox a = PanelScreen.Area(game);
+			double k = Screens.ScreenFromPoint(new PixelPoint((int)(a.X + a.W / 2), (int)(a.Y + a.H / 2)))?.Scaling ?? 1;
+			_sideBar.PlaceIn(a.X, a.Y, a.W, a.H, k);
+		}
+		else
+		{
+			var screens = Screens.All;
+			if (screens.Count == 0) return;
+			var screen = s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen] : screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
+			PixelRect r = screen.WorkingArea;
+			_sideBar.PlaceIn(r.X, r.Y, r.Width, r.Height, screen.Scaling);
+		}
+		_sideBar.SetMode(onGame, shell.CurrentSettings.HudClickThrough);
+		long now = Environment.TickCount64;
+		if (now >= _sideNext)
+		{
+			_sideNext = now + 200;
+			_sideBar.Update(Views.TelemetryData.From(shell.Telemetry));
+		}
+		if (!_sideBar.IsVisible) _sideBar.Show(this);
+	}
+
 	private Views.TouchDeckWindow? _deck;
 
 	/// <summary>
@@ -765,6 +814,7 @@ public class MainWindow : Window
 			SyncGroupPanels(sh);
 			SyncTelemetryPanels(sh);
 			SyncTouchDeck(sh);
+			SyncSideBar(sh);
 			ReportPanelSizes();
 			bool hudBlocked = sh.Core.PanelBlockedBy("hud") != null;
 			if (hudBlocked != _wasTransponder)
