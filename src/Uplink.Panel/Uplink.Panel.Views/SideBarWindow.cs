@@ -104,7 +104,7 @@ public sealed class SideBarWindow : Window
 				HorizontalAlignment = s.Edge == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Left,
 				VerticalAlignment = s.Edge == "bottom" ? VerticalAlignment.Bottom : VerticalAlignment.Top
 			};
-			_items.Add((view, box, item.Size, double.IsNaN(view.Width) ? TelemetryModuleView.PanelWidth : view.Width));
+			_items.Add((view, box, item.Size, view.Width));
 			_stack.Children.Add(box);
 		}
 		// Gap 0: the panels share one glass frame.
@@ -129,7 +129,9 @@ public sealed class SideBarWindow : Window
 		double biggest = _items.Count == 0 ? 1 : _items.Max(i => i.Size);
 		foreach (var it in _items)
 		{
-			it.View.Width = s.Match && s.Upright ? it.Own * biggest / it.Size : it.Own;
+			// A panel laid out for a bar (the Loadout) sizes itself: its own width is NaN.
+			double own = double.IsNaN(it.Own) ? TelemetryModuleView.PanelWidth : it.Own;
+			it.View.Width = s.Match && s.Upright ? own * biggest / it.Size : it.Own;
 			it.View.MinHeight = 0;
 		}
 		var natural = new List<Size>();
