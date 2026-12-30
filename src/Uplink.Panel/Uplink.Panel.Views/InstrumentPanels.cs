@@ -809,7 +809,7 @@ internal static class Instruments
 			Grid.SetColumn(side, 1);
 			head.Children.Add(side);
 			var stack = new StackPanel { Spacing = 8, Children = { head } };
-			if (rows.Children.Count > 2) stack.Children.Add(rows);
+			if (rows.Children.Count > 4) stack.Children.Add(rows);
 			else side.Children.Add(rows);
 			body.Children.Add(stack);
 		});
@@ -823,29 +823,50 @@ internal static class Instruments
 	}
 
 	/// <summary>
-	/// An icon for each thing (lit for what's left or ready, dark for what's used), sized to how many there are: big for
-	/// a few, small for many, and past 30 each icon stands for a share. The number at the end is the real count.
+	/// One row per kind (owner, 30 Dec 2026): its icon once, then what's left, compact - a string of dots for a few
+	/// (up to 16), a segmented line for more (up to 48), a filled line past that. Lit for what's left or ready, dark for
+	/// what's used. The number at the end is the real count.
 	/// </summary>
 	private static Control IconRow(Kit k, string icon, string name, int total, int lit, Color color, string number, string tip)
 	{
-		int shown = Math.Clamp(total, 1, 30);
-		int on = total > 0 ? (int)Math.Round(Math.Clamp(lit, 0, total) / (double)total * shown) : 0;
-		double size = shown <= 6 ? 14 : shown <= 12 ? 12 : shown <= 20 ? 10 : 8;
-		var wrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 15 * (size + 1) };
-		var dim = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
-		for (int i = 0; i < shown; i++)
-			wrap.Children.Add(new IconView(icon, size, i < on ? Draw.Brush(color) : dim) { Margin = new Thickness(0, 1, 1, 1) });
-		var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-		var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-		if (k.L == 1) head.Children.Add(new TextBlock { Text = name, FontSize = 9, Foreground = Kit.Muted, Width = 70, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+		total = Math.Max(total, 0);
+		lit = Math.Clamp(lit, 0, total);
+		var dim = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
+		IBrush on = Draw.Brush(color);
+		Control marks;
+		if (total == 0) marks = new Border { Height = 4, Width = 110, Background = dim, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center };
+		else if (total <= 16)
+		{
+			double dot = total <= 8 ? 7 : 5.5;
+			var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = total <= 8 ? 3 : 2, VerticalAlignment = VerticalAlignment.Center };
+			for (int i = 0; i < total; i++) dots.Children.Add(new Border { Width = dot, Height = dot, CornerRadius = new CornerRadius(dot / 2), Background = i < lit ? on : dim });
+			marks = dots;
+		}
+		else if (total <= 48)
+		{
+			var line = new UniformGrid { Rows = 1, Columns = total, Width = Math.Min(150, total * 4.5), Height = 5, VerticalAlignment = VerticalAlignment.Center };
+			for (int i = 0; i < total; i++) line.Children.Add(new Border { Margin = new Thickness(0, 0, 1, 0), Background = i < lit ? on : dim });
+			marks = line;
+		}
+		else
+		{
+			var track = new Grid { Width = 150, Height = 5, VerticalAlignment = VerticalAlignment.Center };
+			track.Children.Add(new Border { Background = dim, CornerRadius = new CornerRadius(2.5) });
+			track.Children.Add(new Border { Width = 150.0 * lit / total, HorizontalAlignment = HorizontalAlignment.Left, Background = on, CornerRadius = new CornerRadius(2.5) });
+			marks = track;
+		}
+		var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto") };
+		var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+		head.Children.Add(new IconView(icon, 12, on));
+		if (k.L == 1) head.Children.Add(new TextBlock { Text = name, FontSize = 9, Foreground = Kit.Muted, Width = 74, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
 		g.Children.Add(head);
-		Grid.SetColumn(wrap, 1);
-		g.Children.Add(wrap);
+		Grid.SetColumn(marks, 1);
+		g.Children.Add(marks);
 		if (k.L < 3)
 		{
-			TextBlock n = Num(11);
+			TextBlock n = Num(10.5, Kit.White, FontWeight.Medium);
 			n.Text = number;
-			n.Margin = new Thickness(6, 0, 0, 0);
+			n.Margin = new Thickness(7, 0, 0, 0);
 			Grid.SetColumn(n, 2);
 			g.Children.Add(n);
 		}
