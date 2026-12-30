@@ -214,6 +214,21 @@ public class MainWindow : Window
 		Opened += OnOpened;
 		Closing += OnClosing;
 		OverlayPanels.RefreshRequested += RemakePanel;
+		// v2.1: a new look or theme for the Co-Driver and Co-Pilot panels makes their windows again.
+		string look = OverlayExtras.Current.PanelLook + "|" + TelemetryPanelsSettings.Current.Theme;
+		void LookChanged()
+		{
+			string now = OverlayExtras.Current.PanelLook + "|" + TelemetryPanelsSettings.Current.Theme;
+			if (now == look) return;
+			look = now;
+			Dispatcher.UIThread.Post(() =>
+			{
+				foreach (string id in new[] { "hud", "overlay", "routebar", "navmap", "tripmeter", "heading", "flighthud", "speedo", "racepanel", "rallycards", "party", "team" })
+					RemakePanel(id);
+			});
+		}
+		OverlayExtras.Changed += LookChanged;
+		TelemetryPanelsSettings.Changed += LookChanged;
 		OverlayPanels.HudMoved += () =>
 		{
 			if (_hud != null && Shell is { } s) _hud.Position = new PixelPoint((int)s.CurrentSettings.HudX, (int)s.CurrentSettings.HudY);

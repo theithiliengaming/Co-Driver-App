@@ -371,6 +371,14 @@ public class HudWindow : Window
 		border5.BorderBrush = new ImmutableSolidColorBrush(4280517006u);
 		border5.BorderThickness = new Thickness(1.0, 1.0, 1.0, 1.0);
 		border5.CornerRadius = new CornerRadius(8.0, 8.0, 8.0, 8.0);
+		// v2.1 Instruments look: dark glass in the theme's tint, the one coloured edge along the top.
+		if (Views.OverlayGlass.On)
+		{
+			border5.Background = Views.OverlayGlass.Back();
+			border5.BorderBrush = Views.OverlayGlass.Edge(border5.BorderBrush);
+			border5.BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0);
+			border5.CornerRadius = Views.OverlayGlass.Corners();
+		}
 		border5.Padding = new Thickness(13.0, 10.0, 13.0, 9.0);
 		StackPanel stackPanel2;
 		StackPanel stackPanel = (stackPanel2 = new StackPanel());

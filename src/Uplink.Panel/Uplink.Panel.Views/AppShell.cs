@@ -747,7 +747,32 @@ public sealed class AppShell : UserControl
 		Control more = Fold.Section("hud.overlay-settings", "Overlay Settings", false, false, overlaySettings);
 		more.Margin = new Thickness(16.0, 16.0, 16.0, 0.0);
 		StackPanel settingsPart = new StackPanel { Children = { cards, more } };
-		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, settingsPart } };
+		// v2.1: the panels' look on the game (Instruments: dark glass in a colour theme; or Classic) and the theme, the same
+		// theme the telemetry panels use.
+		ComboBox panelLook = new ComboBox { Items = { "Instruments", "Classic" }, SelectedIndex = OverlayExtras.Current.PanelLook == "classic" ? 1 : 0, MinWidth = 130 };
+		ToolTip.SetTip(panelLook, "How the Co-Driver and Co-Pilot panels look on the game. Instruments: dark glass in the theme's colours, the same panels and ideas. The turn plates never change.");
+		panelLook.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			string want = panelLook.SelectedIndex == 1 ? "classic" : "instruments";
+			if (want != OverlayExtras.Current.PanelLook) OverlayExtras.Set(OverlayExtras.Current with { PanelLook = want });
+		};
+		ComboBox panelTheme = new ComboBox { MinWidth = 130 };
+		foreach (TelemetryTheme t in TelemetryTheme.All) panelTheme.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Name, [ToolTip.TipProperty] = t.Like });
+		panelTheme.SelectedIndex = Math.Max(0, TelemetryTheme.All.ToList().FindIndex(t => t.Name == TelemetryTheme.Current.Name));
+		panelTheme.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (panelTheme.SelectedItem is ComboBoxItem { Tag: string name } && name != TelemetryPanelsSettings.Current.Theme)
+				TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = name });
+		};
+		ToolTip.SetTip(panelTheme, "The colours for the Instruments look: shared with the telemetry panels.");
+		StackPanel lookRow = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 8.0,
+			Margin = new Thickness(16.0, 0.0, 16.0, 0.0),
+			Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, panelLook, new TextBlock { Text = "Theme", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }, panelTheme }
+		};
+		StackPanel all = new StackPanel { Spacing = 12.0, Children = { readyLock, lookRow, settingsPart } };
 		void PaintLock()
 		{
 			string? by = _shell.Core.ConfigLockedBy;

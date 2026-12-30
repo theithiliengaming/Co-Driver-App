@@ -27,7 +27,8 @@ public sealed class TripMeterWindow : Window
 		ShowActivated = false;
 		ShowInTaskbar = false;
 		CanResize = false;
-		Background = new SolidColorBrush(Color.FromRgb(10, 22, 24));
+		Background = OverlayGlass.On ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(10, 22, 24));
+		TransparencyLevelHint = OverlayGlass.Transparency;
 		Grid grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("*,*"), Width = BaseW - 16, Height = BaseH - 19 };
 		Add(grid, Label("TRIP A"), 0, 0);
 		Add(grid, _a, 0, 1);
@@ -36,7 +37,9 @@ public sealed class TripMeterWindow : Window
 		_box = new Viewbox { Stretch = Stretch.Uniform, Child = grid };
 		Border root = new Border
 		{
-			BorderBrush = new SolidColorBrush(Color.FromRgb(3, 180, 201)),
+			BorderBrush = OverlayGlass.Edge(new SolidColorBrush(Color.FromRgb(3, 180, 201))),
+			Background = OverlayGlass.On ? OverlayGlass.Back() : null,
+			CornerRadius = OverlayGlass.On ? OverlayGlass.Corners() : default,
 			BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0),
 			Padding = new Thickness(8.0),
 			Cursor = new Cursor(StandardCursorType.SizeAll),

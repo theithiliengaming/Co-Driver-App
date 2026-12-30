@@ -30,11 +30,13 @@ public sealed class RallyCardsWindow : Window
 		ShowActivated = false;
 		ShowInTaskbar = false;
 		CanResize = false;
-		Background = new SolidColorBrush(Color.FromRgb(10, 22, 24));
+		// v2.1: the card stays as drawn; the frame round it takes the panels' look.
+		Background = OverlayGlass.On ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(10, 22, 24));
+		TransparencyLevelHint = OverlayGlass.Transparency;
 		Border bar = new Border
 		{
 			Height = 26.0,
-			Background = new SolidColorBrush(Color.FromRgb(10, 22, 24)),
+			Background = OverlayGlass.On ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(10, 22, 24)),
 			Padding = new Thickness(8.0, 0.0),
 			Cursor = new Cursor(StandardCursorType.SizeAll),
 			Child = new DockPanel { Children = { _counter, _name } }
@@ -50,12 +52,12 @@ public sealed class RallyCardsWindow : Window
 		// The next card, small, over a corner of this one.
 		_nextBox = new Border
 		{
-			BorderBrush = new SolidColorBrush(Color.FromRgb(255, 138, 61)), BorderThickness = new Thickness(2.0), CornerRadius = new CornerRadius(4.0),
+			BorderBrush = OverlayGlass.Accent(new SolidColorBrush(Color.FromRgb(255, 138, 61))), BorderThickness = new Thickness(2.0), CornerRadius = new CornerRadius(4.0),
 			Background = new SolidColorBrush(Color.FromRgb(10, 22, 24)), Margin = new Thickness(6.0), IsHitTestVisible = false,
 			Child = new Grid { Children = { _next, new Border { Background = new SolidColorBrush(Color.FromArgb(220, 255, 138, 61)), CornerRadius = new CornerRadius(0, 0, 4, 0), Padding = new Thickness(4, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = "NEXT", FontSize = 9, FontWeight = FontWeight.Bold, Foreground = Brushes.Black } } } }
 		};
 		root.Children.Add(new Border { Padding = new Thickness(4.0), Child = new Grid { Children = { _canvas, _nextBox } } });
-		Content = new Border { BorderBrush = new SolidColorBrush(Color.FromRgb(3, 180, 201)), BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0), Child = root };
+		Content = new Border { BorderBrush = OverlayGlass.Edge(new SolidColorBrush(Color.FromRgb(3, 180, 201))), Background = OverlayGlass.On ? OverlayGlass.Back() : null, CornerRadius = OverlayGlass.On ? OverlayGlass.Corners() : default, BorderThickness = new Thickness(0.0, 3.0, 0.0, 0.0), Child = root };
 		PointerWheelChanged += (object? _, PointerWheelEventArgs e) =>
 		{
 			if (e.KeyModifiers.HasFlag(KeyModifiers.Control))

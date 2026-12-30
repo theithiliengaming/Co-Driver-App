@@ -31,6 +31,7 @@ public sealed class SpeedoDial : Control
 	{
 		double size = Math.Min(Bounds.Width, Bounds.Height);
 		if (size < 20) return;
+		if (OverlayGlass.On) { RenderInstrument(ctx, size); return; }
 		Point c = new Point(Bounds.Width / 2, Bounds.Height / 2);
 		double r = size / 2 - 4;
 		ctx.DrawEllipse(new SolidColorBrush(Panel), new Pen(new SolidColorBrush(Color.FromArgb(160, Cyan.R, Cyan.G, Cyan.B)), Math.Max(1.5, size / 110)), c, r, r);
@@ -85,6 +86,55 @@ public sealed class SpeedoDial : Control
 		{
 			var note = new FormattedText(Note, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Small, Math.Max(6, size * 0.045), new SolidColorBrush(Color.FromArgb(170, 200, 215, 225)));
 			ctx.DrawText(note, new Point(c.X - note.Width / 2, c.Y - r * 0.32));
+		}
+	}
+
+	/// <summary>
+	/// v2.1 Instruments look: the Flight dial's style - dark glass disc, a thick ring in the theme's colour (its accent
+	/// past three quarters), white ticks and the speed in the middle.
+	/// </summary>
+	private void RenderInstrument(DrawingContext ctx, double size)
+	{
+		Point c = new Point(Bounds.Width / 2, Bounds.Height / 2);
+		double r = size / 2 - 3;
+		Color inst = OverlayGlass.InstrumentColor, acc = OverlayGlass.AccentColor;
+		TelemetryTheme t = OverlayGlass.Theme;
+		var glass = new RadialGradientBrush { GradientStops = { new GradientStop(Color.FromUInt32(t.GlassTop), 0), new GradientStop(Color.FromUInt32(t.GlassBottom), 1) } };
+		ctx.DrawEllipse(glass, new Pen(new SolidColorBrush(Color.FromUInt32(t.Edge)), Math.Max(1, size / 160)), c, r, r);
+		double top = Math.Max(10, TopKmh);
+		var (topValue, unit) = SpeedReading.InUnits(top / 3.6, Units);
+		double frac = SpeedMs is double s ? Math.Clamp(s * 3.6 / top, 0, 1) : 0;
+		const double start = 225, sweep = 270;
+		Point At(double deg, double radius) { double a = deg * Math.PI / 180; return new Point(c.X + Math.Cos(a) * radius, c.Y - Math.Sin(a) * radius); }
+		double arcR = r * 0.80, arcW = Math.Max(4, size * 0.07);
+		DrawArc(ctx, c, arcR, start, sweep, new Pen(new SolidColorBrush(Color.FromArgb(40, inst.R, inst.G, inst.B)), arcW));
+		if (frac > 0)
+		{
+			DrawArc(ctx, c, arcR, start, sweep * Math.Min(frac, 0.75), new Pen(new SolidColorBrush(inst), arcW));
+			if (frac > 0.75) DrawArc(ctx, c, arcR, start - sweep * 0.75, sweep * (frac - 0.75), new Pen(new SolidColorBrush(acc), arcW));
+		}
+		var muted = new SolidColorBrush(Color.FromUInt32(TelemetryTheme.Muted));
+		for (int i = 0; i <= 12; i++)
+		{
+			double deg = start - sweep * i / 12.0;
+			bool big = i % 2 == 0;
+			ctx.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)(big ? 150 : 70), 255, 255, 255)), Math.Max(1, size / 200)), At(deg, r * 0.62), At(deg, r * (big ? 0.55 : 0.58)));
+			if (big)
+			{
+				var ft = new FormattedText((topValue * i / 12.0).ToString("0", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Small, Math.Max(7, size * 0.05), muted);
+				Point p = At(deg, r * 0.45);
+				ctx.DrawText(ft, new Point(p.X - ft.Width / 2, p.Y - ft.Height / 2));
+			}
+		}
+		string figure = SpeedMs is double ms ? SpeedReading.InUnits(ms, Units).Value.ToString("0", CultureInfo.InvariantCulture) : "--";
+		var big1 = new FormattedText(figure, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Figures, size * 0.2, Brushes.White);
+		ctx.DrawText(big1, new Point(c.X - big1.Width / 2, c.Y - big1.Height / 2));
+		var unitText = new FormattedText(unit.ToUpperInvariant(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Small, Math.Max(7, size * 0.055), muted);
+		ctx.DrawText(unitText, new Point(c.X - unitText.Width / 2, c.Y + big1.Height / 2 - 2));
+		if (Note.Length > 0)
+		{
+			var note = new FormattedText(Note, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Small, Math.Max(6, size * 0.045), new SolidColorBrush(acc));
+			ctx.DrawText(note, new Point(c.X - note.Width / 2, c.Y + r * 0.62));
 		}
 	}
 

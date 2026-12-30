@@ -33,6 +33,12 @@ public sealed record OverlayExtras
 	public int FocusWidthPct { get; init; } = 50;
 	public int FocusHeightPct { get; init; } = 40;
 
+	/// <summary>
+	/// v2.1: how the Co-Driver and Co-Pilot panels look - "instruments" (dark glass in the telemetry theme's tint, the
+	/// one coloured edge in the theme's colour) or "classic".
+	/// </summary>
+	public string PanelLook { get; init; } = "instruments";
+
 	/// <summary>Common monitor sizes to pick from, ultrawides too.</summary>
 	public static readonly (int W, int H, string Note)[] CommonSizes =
 	{

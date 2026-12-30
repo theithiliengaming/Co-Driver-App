@@ -41,7 +41,7 @@ public sealed class RaceHudWindow : Window
 		Title = "Uplink · race panel";
 		SystemDecorations = SystemDecorations.None;
 		Background = Brushes.Transparent;
-		TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+		TransparencyLevelHint = OverlayGlass.Transparency;
 		Topmost = true;
 		ShowInTaskbar = false;
 		ShowActivated = false;
@@ -59,9 +59,9 @@ public sealed class RaceHudWindow : Window
 			Width = BaseWidth,
 			Height = BaseHeight,
 			// The route bar's look: 80 % dark teal-black, 6 px corners, a 3 px coloured edge along the top.
-			CornerRadius = new CornerRadius(6),
+			CornerRadius = OverlayGlass.Corners(),
 			ClipToBounds = true,
-			Background = new ImmutableSolidColorBrush(Color.FromArgb(204, 5, 12, 13)),
+			Background = OverlayGlass.Back(),
 			Child = grid
 		};
 		_box = new Viewbox { Child = _frame, Stretch = Stretch.Uniform };
