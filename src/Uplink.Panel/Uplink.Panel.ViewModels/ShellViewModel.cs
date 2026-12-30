@@ -1343,6 +1343,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		_locked = locked;
 		// v2.1 Instruments ▸ Vector reads your stick and keys from here.
 		Views.Instruments.InputNow = () => Inputs.Now;
+		Views.Instruments.Shell = this;
 		IReadOnlyList<CoreAddress> readOnlyList = fixedCores;
 		if (readOnlyList == null)
 		{
@@ -2080,6 +2081,13 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			string id = t["route:".Length..];
 			if (route.Points.FirstOrDefault(p => p.Id == id) is { } p && route.Container == Nav.HereContainer)
 				return (new Vec3(p.X, p.Y, p.Z), p.Name.Length > 0 ? p.Name : "route point", p.Colour);
+		}
+		else if (t.StartsWith("point:", StringComparison.Ordinal))
+		{
+			// v2.1: one of your saved points (Mission ▸ Nav to, when a contract names it).
+			string pid = t["point:".Length..];
+			if (Points.All.FirstOrDefault(p => p.Id == pid) is { Frame: NavFrame.Local } sp && string.Equals(sp.Container, Nav.HereContainer, StringComparison.OrdinalIgnoreCase))
+				return (new Vec3(sp.X, sp.Y, sp.Z), sp.Name, "#FD904C");
 		}
 		else if (t.StartsWith("party:", StringComparison.Ordinal))
 		{

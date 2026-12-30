@@ -33,6 +33,9 @@ internal static class Instruments
 	/// <summary>Your inputs now (the shell's Inputs hub), for Vector.</summary>
 	public static Func<InputState>? InputNow;
 
+	/// <summary>The shell, for Mission's places (your routes and saved points) and Nav to.</summary>
+	public static ViewModels.ShellViewModel? Shell;
+
 	/// <summary>The icon by each panel's title.</summary>
 	public static string IconOf(string id) => id switch
 	{
@@ -641,41 +644,102 @@ internal static class Instruments
 
 	// ───────────────────────── Mission
 
+	/// <summary>A small button inside a panel (works in the app, and on the game while the HUD isn't click-through).</summary>
+	private static Border Press(Control content, string tip, Action click)
+	{
+		var b = new Border { BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)), Background = new SolidColorBrush(Color.FromArgb(10, 255, 255, 255)), Padding = new Thickness(6, 2), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand), Child = content };
+		ToolTip.SetTip(b, tip);
+		b.PointerPressed += (_, e) => { e.Handled = true; click(); };
+		return b;
+	}
+
 	private static void Mission(TelemetryModuleView m, Kit k)
 	{
+		// Tabs between the contracts you tracked this session (owner, 30 Dec 2026).
+		TextBlock which = Label("", Kit.Muted, 8.5);
+		var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+		var tabs = Spread(Row(6, Press(new IconView("exit", 11, Kit.White), "Previous contract", () => MissionLog.Step(-1)), dots, Press(new IconView("cruise", 11, Kit.White), "Next contract", () => MissionLog.Step(1))), which);
 		TextBlock count = Num(13, Kit.White, FontWeight.Bold);
 		var ring = new RingView(56, 5, k.L == 3 ? new IconView("clip", 16, Kit.White) : count);
 		TextBlock title = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Kit.White, TextWrapping = TextWrapping.Wrap, MaxHeight = 36 };
 		TextBlock giver = Label("", Kit.Muted, 8.5);
 		giver.IsVisible = k.L == 1;
 		TextBlock left = Num(11, k.AccB);
-		var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Children = { title, giver, Row(4, new IconView("clock", 11, k.AccB), left) } };
+		TextBlock status = Label("", k.InstB, 8);
+		var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Children = { title, giver, Row(8, Row(4, new IconView("clock", 11, k.AccB), left), status) } };
 		var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 		top.Children.Add(ring);
 		Grid.SetColumn(text, 1);
 		top.Children.Add(text);
 		TextBlock objective = new TextBlock { FontSize = 11.5, Foreground = Draw.Brush(Color.FromRgb(216, 238, 240)), TextWrapping = TextWrapping.Wrap };
-		var objRow = new Border { BorderBrush = k.InstB, BorderThickness = new Thickness(2, 0, 0, 0), Padding = new Thickness(7, 0, 0, 0), Child = Row(6, new IconView("pin", 11, k.InstB), objective), IsVisible = k.L < 3 };
-		TextBlock none = new TextBlock { Text = "No contract tracked", FontSize = 11.5, Foreground = Kit.Muted };
-		var contract = new StackPanel { Spacing = 8, Children = { top, objRow } };
-		var events = new Avalonia.Controls.Panel();
-		string shape = "";
-		m.Add(new StackPanel { Spacing = 8, Children = { contract, none, Divider(), events } }, d =>
+		var objRow = new Border { BorderBrush = k.InstB, BorderThickness = new Thickness(2, 0, 0, 0), Padding = new Thickness(7, 0, 0, 0), Child = objective, IsVisible = k.L < 3 };
+		// Where: a place of yours the objective names, and Nav to it (the Game Overlay and Nav Map mark it).
+		TextBlock placeName = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Kit.White, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+		TextBlock navWord = Label("Nav To", Kit.White, 8.5);
+		MissionPlaces.Match? match = null;
+		var navButton = Press(navWord, "Mark this place on the Game Overlay and Nav Map (Nav to). Again to clear it.", () =>
 		{
-			bool has = d.Has(C);
-			contract.IsVisible = has;
-			none.IsVisible = !has;
-			if (has)
+			if (match == null) return;
+			NavTo.Set(NavTo.Target == match.NavTag ? null : match.NavTag);
+		});
+		var placeRow = Spread(Row(5, new IconView("pin", 12, k.AccB), placeName), navButton);
+		TextBlock unknown = new TextBlock { FontSize = 10.5, Foreground = Kit.Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false, Text = "Not on your map yet: save a point named after this place to mark it here." };
+		TextBlock none = new TextBlock { Text = "No contract tracked", FontSize = 11.5, Foreground = Kit.Muted };
+		var contract = new StackPanel { Spacing = 8, Children = { top, objRow, placeRow, unknown } };
+		var events = new Avalonia.Controls.Panel();
+		string shape = "", placeFor = "";
+		m.Add(new StackPanel { Spacing = 8, Children = { tabs, contract, none, Divider(), events } }, d =>
+		{
+			if (d.Has(C))
 			{
-				int total = (int)(d.N(C + "objectives_total") ?? 0), done = (int)(d.N(C + "objectives_completed") ?? 0);
-				ring.SetSegments(Math.Max(1, total), done, Kit.Good, k.Inst);
-				count.Text = total > 0 ? $"{done}/{total}" : "-";
-				title.Text = d.T(C + "title");
-				giver.Text = d.T(C + "giver_name");
-				left.Text = d.N(C + "ends_at_unix_ms") is double end ? Clock((end - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000.0) : "no limit";
-				string obj = d.T(C + "current_objective.text");
-				objective.Text = obj;
-				objRow.IsVisible = k.L < 3 && obj != "-";
+				string id = d.T(C + "contract_id"), t = d.T(C + "title");
+				string key = id is "-" or "" ? t : id;
+				MissionLog.Tracked(new MissionSeen(key, t, d.T(C + "giver_name"), d.T(C + "current_objective.text"),
+					(int)(d.N(C + "objectives_completed") ?? 0), (int)(d.N(C + "objectives_total") ?? 0), d.N(C + "ends_at_unix_ms"), DateTime.UtcNow));
+			}
+			else if (d.Live) MissionLog.Tracked(null);
+			MissionSeen? s = MissionLog.Shown;
+			int n = MissionLog.All.Count;
+			tabs.IsVisible = n > 1;
+			if (n > 1)
+			{
+				int at = MissionLog.IndexShown;
+				which.Text = $"{at + 1} of {n}";
+				if (dots.Children.Count != n) { dots.Children.Clear(); for (int i = 0; i < n; i++) dots.Children.Add(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3) }); }
+				for (int i = 0; i < n; i++)
+					((Border)dots.Children[i]).Background = i == at ? k.InstB : MissionLog.All[i].Key == MissionLog.TrackedKey ? Draw.Brush(Draw.Fade(k.Inst, 0.45)) : new SolidColorBrush(Color.FromArgb(50, 255, 255, 255));
+			}
+			contract.IsVisible = s != null;
+			none.IsVisible = s == null;
+			if (s != null)
+			{
+				ring.SetSegments(Math.Max(1, s.Total), s.Done, Kit.Good, k.Inst);
+				count.Text = s.Total > 0 ? $"{s.Done}/{s.Total}" : "-";
+				title.Text = s.Title;
+				giver.Text = s.Giver;
+				left.Text = s.EndsAtMs is double end ? Clock((end - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000.0) : "no limit";
+				bool tracked = s.Key == MissionLog.TrackedKey;
+				double ago = (DateTime.UtcNow - s.SeenUtc).TotalMinutes;
+				status.Text = tracked ? "Tracked" : ago < 1 ? "Seen just now" : $"Seen {ago:0} min ago";
+				status.Foreground = tracked ? k.InstB : Kit.Muted;
+				objective.Text = s.Objective;
+				objRow.IsVisible = k.L < 3 && s.Objective != "-";
+				string want = s.Key + "|" + s.Objective;
+				if (want != placeFor && Shell is { } shell)
+				{
+					placeFor = want;
+					match = MissionPlaces.Find(s.Objective + " " + s.Title, shell.Routes, shell.Points, shell.Nav.HereContainer);
+				}
+				placeRow.IsVisible = match != null;
+				unknown.IsVisible = match == null && k.L == 1 && s.Objective != "-";
+				if (match != null)
+				{
+					placeName.Text = match.Name;
+					bool on = NavTo.Target == match.NavTag;
+					navWord.Text = on ? "NAV ON" : "NAV TO";
+					navWord.Foreground = on ? k.AccB : Kit.White;
+					navButton.BorderBrush = on ? k.AccB : new SolidColorBrush(Color.FromArgb(60, 255, 255, 255));
+				}
 			}
 			string now = d.Events.Count == 0 ? "" : d.Events.Count + "|" + d.Events[0].ReceivedUtc.Ticks;
 			if (now == shape) return;
