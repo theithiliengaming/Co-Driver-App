@@ -14,7 +14,7 @@ on:
 jobs:
   app:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
@@ -473,6 +473,42 @@ jobs:
           $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\eventslineup.png"))
           for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("USHOT|{0:D4}|{1}" -f ($i / 3000), $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
           Stop-Process -Id $p.Id -Force
+
+      - name: Set the test screen to 16:9 (2560 x 1440 if the runner allows it)
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Res {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra; public int dmFields;
+              public int dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+              public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels; public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+              public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+            }
+            [DllImport("user32.dll")] public static extern bool EnumDisplaySettings(string d, int n, ref DEVMODE m);
+            [DllImport("user32.dll")] public static extern int ChangeDisplaySettings(ref DEVMODE m, int flags);
+            public static int Set(int w, int h) {
+              var m = new DEVMODE(); m.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+              if (!EnumDisplaySettings(null, -1, ref m)) return -99;
+              m.dmPelsWidth = w; m.dmPelsHeight = h; m.dmFields = 0x80000 | 0x100000;
+              return ChangeDisplaySettings(ref m, 0);
+            }
+          }
+          "@
+          foreach ($r in @(@(2560,1440), @(1920,1080), @(1600,900), @(1280,720))) {
+            $code = [Res]::Set($r[0], $r[1])
+            Write-Host "Asked for $($r[0]) x $($r[1]): $code"
+            if ($code -eq 0) { break }
+          }
+          Start-Sleep -Seconds 2
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host "Screen now: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
 
       - name: Smoke test - main window pages (menu on the left)
         shell: pwsh
