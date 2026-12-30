@@ -505,7 +505,8 @@ public static class OverlayPanels
 					Uplink.Telemetry.TelemetryStatus.Off => "Game telemetry is off - switch it on in the Telemetry tab ▸ Connection",
 					Uplink.Telemetry.TelemetryStatus.Connected or Uplink.Telemetry.TelemetryStatus.Sample => null,
 					_ => shell.Telemetry.StatusText
-				}, plugin != null ? (plugin.Width, plugin.Height, plugin.MinScale, plugin.MaxScale) : null));
+				}, plugin != null ? (plugin.Width, plugin.Height, plugin.MinScale, plugin.MaxScale)
+					: Views.TelemetrySizes.Of(info) is { } real ? (real.W, real.H, 0.6, 2.5) : null));
 		}
 
 		// An event in force can switch panels off.

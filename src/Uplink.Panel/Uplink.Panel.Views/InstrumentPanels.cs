@@ -190,7 +190,7 @@ internal static class Instruments
 
 	private static void Flight(TelemetryModuleView m, Kit k, bool withVector)
 	{
-		var dial = new FlightDial { Level = k.L, Instrument = k.Inst, Accent = k.Acc, Margin = new Thickness(-8, -4, 0, 0) };
+		var dial = new FlightDial { Level = k.L, Instrument = k.Inst, Accent = k.Acc, Margin = new Thickness(-6, 0, 0, 0) };
 		Control stats;
 		Action<TelemetryData> statsUpdate;
 		var rows = new (string Icon, string Name, Func<TelemetryData, double?> Value, Func<double, string> Text, Func<double, double> Fill)[]
@@ -252,7 +252,8 @@ internal static class Instruments
 		top.Children.Add(stats);
 		m.Add(top, d =>
 		{
-			dial.Set(d.N(FI + "speed"), d.N(FI + "boost.output") ?? d.N(FI + "boost.reserves"), d.N(FI + "altitude"));
+			// The orange ring is the boost you have left (owner, 30 Dec 2026), not how hard it's in use.
+			dial.Set(d.N(FI + "speed"), d.N(FI + "boost.reserves"), d.N(FI + "altitude"));
 			statsUpdate(d);
 		});
 		if (withVector) Vector(m, k, alone: false);

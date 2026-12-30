@@ -37,6 +37,15 @@ public sealed class TelemetryData
 		return new TelemetryData(map, hub.Latest, hub.Events(), hub.Status);
 	}
 
+	/// <summary>The sample frame as data (to measure a panel's real size before the game sends anything).</summary>
+	public static TelemetryData Sample()
+	{
+		var (fields, snapshot) = GameTelemetryClient.SampleFrame();
+		var map = new Dictionary<string, TelemetryField>();
+		foreach (TelemetryField f in fields) map[f.Path] = f;
+		return new TelemetryData(map, snapshot, Array.Empty<TelemetryEvent>(), TelemetryStatus.Sample);
+	}
+
 	public bool Live => Status is TelemetryStatus.Connected or TelemetryStatus.Stale or TelemetryStatus.Sample;
 
 	/// <summary>The field's text, or "-".</summary>
@@ -115,7 +124,7 @@ public sealed class TelemetryModuleView : Border
 			};
 			Child = new StackPanel { Spacing = 9, Children = { title, _missing, _body } };
 			if (info.Id.StartsWith("tele-i-", StringComparison.Ordinal))
-				Instruments.Fill(this, info.Id, settings.LevelOf(info.Id), withVector: !settings.VectorApart(onGame));
+				Instruments.Fill(this, info.Id, settings.LevelOf(info.Id), withVector: settings.ShowVector && !settings.VectorApart(onGame));
 			else TelemetryModules.Fill(this, info.Id);
 			return;
 		}

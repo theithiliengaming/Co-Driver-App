@@ -14,9 +14,9 @@ namespace Uplink.Panel.Views;
 /// </summary>
 internal sealed class FlightDial : Control
 {
-	public const double W = 156, H = 132;
-	private const double R1 = 46, R2 = 37, RA = 64;
-	private static readonly Point C = new(78, 82);
+	public const double W = 164, H = 142;
+	private const double R1 = 46, R2 = 37, RA = 60;
+	private static readonly Point C = new(82, 92);
 
 	public double? Speed, Boost, Altitude;
 	private double _speedTop = 100, _altTop = 1000;
@@ -74,19 +74,23 @@ internal sealed class FlightDial : Control
 			ctx.DrawGeometry(White, null, g);
 			if (Level < 3)
 			{
-				Point at = Draw.At(C, RA + 19, th);
-				TextAlignment align = f < 0.35 ? TextAlignment.Right : f > 0.65 ? TextAlignment.Left : TextAlignment.Center;
-				Draw.Text(ctx, Draw.Short(alt), new Point(at.X + (align == TextAlignment.Right ? 8 : align == TextAlignment.Left ? -8 : 0), at.Y), 10.5, White, FontWeight.SemiBold, align);
+				// The tag rides just outside the marker, kept inside the dial's own box so the panel never clips it.
+				var ft = new FormattedText(Draw.Short(alt), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold), 10.5, White);
+				Point at = Draw.At(C, RA + 17, th);
+				double x = Math.Clamp(at.X - ft.Width / 2, 1, W - ft.Width - 1);
+				double y = Math.Clamp(at.Y - ft.Height / 2, 1, C.Y - ft.Height);
+				ctx.DrawText(ft, new Point(x, y));
 			}
 		}
 		if (Level == 1)
 		{
-			Draw.Text(ctx, "0", new Point(C.X - RA, C.Y + 13), 8.5, Muted, FontWeight.Medium);
-			Draw.Text(ctx, Draw.Short(_altTop), new Point(C.X + RA, C.Y + 13), 8.5, Muted, FontWeight.Medium);
+			// The scale's ends, outside the speed ring: 0 at the left, the top at the right.
+			Draw.Text(ctx, "0", new Point(C.X - RA + 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Right);
+			Draw.Text(ctx, Draw.Short(_altTop), new Point(C.X + RA - 5, C.Y + 12), 8.5, Muted, FontWeight.Medium, TextAlignment.Left);
 		}
 		Draw.Text(ctx, Speed is double sp ? $"{Math.Abs(sp):0}" : "-", new Point(C.X, C.Y + 2), 26, White, FontWeight.Bold);
 		Draw.Text(ctx, "M/S", new Point(C.X, C.Y + 19), 8.5, Muted);
-		if (Level == 1) Draw.Text(ctx, Boost is double bo ? $"BOOST {bo * 100:0}%" : "BOOST", new Point(C.X, C.Y + 36), 8.5, Draw.Brush(Accent));
+		if (Level == 1) Draw.Text(ctx, Boost is double bo ? $"BOOST {bo * 100:0}% LEFT" : "BOOST", new Point(C.X, C.Y + 36), 8.5, Draw.Brush(Accent));
 	}
 }
 

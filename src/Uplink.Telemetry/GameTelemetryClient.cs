@@ -97,6 +97,14 @@ public sealed class GameTelemetryClient : IDisposable
 		return list;
 	}
 
+	/// <summary>The made-up frame's fields and snapshot: to measure panels before any game data arrives (v2.1.1).</summary>
+	public static (IReadOnlyList<TelemetryField> Fields, TelemetrySnapshot Snapshot) SampleFrame()
+	{
+		Proto.TelemetryStreamResponse frame = TelemetrySample.Frame();
+		var list = new List<TelemetryField>(TelemetryFields.Flatten(frame));
+		return (list, TelemetryMapper.Snapshot(frame, DateTime.UtcNow));
+	}
+
 	/// <summary>Shows a made-up frame (no game needed): for the screenshots and to see what the panels look like.</summary>
 	public void ShowSample()
 	{
