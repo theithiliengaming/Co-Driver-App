@@ -387,7 +387,9 @@ public class MainWindow : Window
 		if (now >= _sideNext)
 		{
 			_sideNext = now + 200;
-			_sideBar.Update(Views.TelemetryData.From(shell.Telemetry));
+			Views.TelemetryData d = Views.TelemetryData.From(shell.Telemetry);
+			if (SideBarPreview && !d.Live) d = Views.TelemetryData.Sample();
+			_sideBar.Update(d);
 		}
 		if (!_sideBar.IsVisible) _sideBar.Show(this);
 	}
