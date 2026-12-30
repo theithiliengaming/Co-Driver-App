@@ -284,13 +284,17 @@ public class MainWindow : Window
 		// A plugin was switched off: its panels' windows go with it.
 		foreach (string off in _teleWindows.Keys.Where(k => PluginRuntime.PluginOfPanel(k) is { } pl && !Plugins.On(pl)).ToList())
 			if (_teleWindows.Remove(off, out Views.TelemetryOverlayWindow? gone)) gone.Close();
+		// v2.1: panels of another look (Classic and Glass have thirteen, Instruments six) go when the look changes.
+		var offered = TelemetryPanelsSettings.All.Select(p => p.Id).ToHashSet();
+		foreach (string old in _teleWindows.Keys.Where(k => !offered.Contains(k)).ToList())
+			if (_teleWindows.Remove(old, out Views.TelemetryOverlayWindow? gone)) gone.Close();
 		foreach (TelemetryPanelInfo info in TelemetryPanelsSettings.All)
 		{
 			GroupPanelPlace place = settings.Place(info.Id);
 			bool want = place.Shown && IsVisible && game.Found && shell.Core.PanelBlockedBy(info.Id) == null && VehiclePanels.Fits(info.Id);
 			_teleWindows.TryGetValue(info.Id, out Views.TelemetryOverlayWindow? w);
 			// v2.0.8: a new look (Classic / Glass) makes the panel's window again.
-			if (w != null && w.Look != settings.Look) { _teleWindows.Remove(info.Id); w.Close(); w = null; }
+			if (w != null && w.Look != settings.StyleKey(info.Id, onGame: true)) { _teleWindows.Remove(info.Id); w.Close(); w = null; }
 			if (!want)
 			{
 				if (w is { IsVisible: true }) w.Hide();

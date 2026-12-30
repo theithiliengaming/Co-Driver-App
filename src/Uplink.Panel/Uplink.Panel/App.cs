@@ -960,6 +960,18 @@ public class App : Application
 			if (array.Contains("--page-demo")) AppShell.PreviewTelemetrySample = true;
 			// CI: the v2.0.8 Glass look for telemetry panels.
 			if (array.Contains("--tele-glass")) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = "glass" });
+			// CI (v2.1): a look, an Instruments theme, and one level of detail for every Instruments panel.
+			int lookAt = Array.IndexOf(array, "--tele-look");
+			if (lookAt >= 0 && lookAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = array[lookAt + 1] });
+			int themeAt = Array.IndexOf(array, "--tele-theme");
+			if (themeAt >= 0 && themeAt + 1 < array.Length) TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = TelemetryTheme.Named(array[themeAt + 1]).Name });
+			int levelAt = Array.IndexOf(array, "--tele-level");
+			if (levelAt >= 0 && levelAt + 1 < array.Length && int.TryParse(array[levelAt + 1], out int teleLevel))
+			{
+				TelemetryPanelsSettings teleSettings = TelemetryPanelsSettings.Current;
+				foreach (TelemetryPanelInfo teleInfo in TelemetryPanelsSettings.InstrumentPanels) teleSettings = teleSettings.WithLevel(teleInfo.Id, teleLevel);
+				TelemetryPanelsSettings.Set(teleSettings);
+			}
 			if (array.Contains("--page-demo-restricted")) AppShell.PreviewDesk = RoutesPreview.DemoDeskSource(staff: false);
 			// v1.5 previews: Race Control's kind-of-event picker, and Race ▸ Race's registration form for a made-up event.
 			if (array.Contains("--kinds-preview")) Uplink.Panel.Views.EventDeskView.PreviewKindPicker = true;

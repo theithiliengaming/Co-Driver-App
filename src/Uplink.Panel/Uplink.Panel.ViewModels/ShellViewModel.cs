@@ -1341,6 +1341,8 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	public ShellViewModel(ISessionEnvironment environment, PanelSettingsStore? store = null, bool captureTools = false, bool syncClock = true, bool locked = false, IReadOnlyList<CoreAddress>? fixedCores = null)
 	{
 		_locked = locked;
+		// v2.1 Instruments ▸ Vector reads your stick and keys from here.
+		Views.Instruments.InputNow = () => Inputs.Now;
 		IReadOnlyList<CoreAddress> readOnlyList = fixedCores;
 		if (readOnlyList == null)
 		{

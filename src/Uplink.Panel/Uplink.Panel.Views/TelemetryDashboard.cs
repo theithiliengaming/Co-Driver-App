@@ -42,15 +42,28 @@ public sealed class TelemetryDashboard : UserControl
 		Button sample = new Button { Content = "Show a sample" };
 		ToolTip.SetTip(sample, "Fill the panels with a made-up frame, to see them without the game. Reconnect goes back to the game.");
 		sample.Click += (object? _, RoutedEventArgs _) => _hub.ShowSample();
-		// v2.0.8: Classic or Glass (after Spooner Systems), for telemetry panels here and on the game.
-		ComboBox look = new ComboBox { MinWidth = 110 };
-		look.Items.Add("Classic");
+		// v2.1: Instruments (six panels: rings, icons, themes), or the thirteen panels as Glass (v2.0.8) or Classic.
+		string[] looks = { "instruments", "glass", "classic" };
+		ComboBox look = new ComboBox { MinWidth = 120 };
+		look.Items.Add("Instruments");
 		look.Items.Add("Glass");
-		look.SelectedIndex = TelemetryPanelsSettings.Glass ? 1 : 0;
-		ToolTip.SetTip(look, "How telemetry panels look, here and on the game. Glass: see-through dark glass with hairline edges (on the game, Windows blurs what's behind). Co-Driver and Co-Pilot panels keep their own look.");
+		look.Items.Add("Classic");
+		look.SelectedIndex = Math.Max(0, Array.IndexOf(looks, TelemetryPanelsSettings.Current.Look));
+		ToolTip.SetTip(look, "How telemetry panels look, here and on the game. Instruments: six panels of rings, icons and lit tiles on dark glass, in a colour theme. Glass and Classic: the thirteen panels of v2.0. Co-Driver and Co-Pilot panels keep their own look.");
+		ComboBox theme = new ComboBox { MinWidth = 120 };
+		foreach (TelemetryTheme t in TelemetryTheme.All) theme.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Name, [ToolTip.TipProperty] = t.Like });
+		theme.SelectedIndex = Math.Max(0, TelemetryTheme.All.ToList().FindIndex(t => t.Name == TelemetryTheme.Current.Name));
+		theme.IsVisible = TelemetryPanelsSettings.Instruments;
+		ToolTip.SetTip(theme, "The Instruments panels' colours. Green, yellow and red mean the same in every theme.");
+		theme.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+		{
+			if (theme.SelectedItem is ComboBoxItem { Tag: string name } && name != TelemetryPanelsSettings.Current.Theme)
+				TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Theme = name });
+		};
 		look.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
 		{
-			string want = look.SelectedIndex == 1 ? "glass" : "classic";
+			string want = looks[Math.Clamp(look.SelectedIndex, 0, 2)];
+			theme.IsVisible = want == "instruments";
 			if (want != TelemetryPanelsSettings.Current.Look) { TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current with { Look = want }); _built = ""; Build(); }
 		};
 		Button retry = new Button { Content = "↻ Reconnect" };
@@ -63,7 +76,7 @@ public sealed class TelemetryDashboard : UserControl
 		_status.Margin = new Thickness(0, 0, 12, 0);
 		Grid.SetColumn(_status, 1);
 		bar.Children.Add(_status);
-		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, look, sample, retry, panels } };
+		StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "Look", VerticalAlignment = VerticalAlignment.Center }, look, theme, sample, retry, panels } };
 		Grid.SetColumn(buttons, 2);
 		bar.Children.Add(buttons);
 		Grid root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
@@ -87,7 +100,7 @@ public sealed class TelemetryDashboard : UserControl
 		TelemetryPanelsSettings s = TelemetryPanelsSettings.Current;
 		// The game's own readouts only: plugins' panels (the Dash) live under Panels / HUD with their plugin (owner, 27 Dec).
 		List<TelemetryPanelInfo> own = TelemetryPanelsSettings.All.Where(p => PluginRuntime.Panel(p.Id) == null).ToList();
-		string shape = string.Join(",", own.Select(p => p.Id + (s.InApp(p.Id) ? "a" : "") + (s.Place(p.Id).Shown ? "g" : "")));
+		string shape = string.Join(",", own.Select(p => p.Id + (s.InApp(p.Id) ? "a" : "") + (s.Place(p.Id).Shown ? "g" : "") + s.StyleKey(p.Id, onGame: false)));
 		if (shape == _built) return;
 		_built = shape;
 
@@ -104,7 +117,9 @@ public sealed class TelemetryDashboard : UserControl
 
 		_chooser.Children.Clear();
 		// The switches come first so they stay at the left edge; the panel's name follows them.
-		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };
+		bool levels = TelemetryPanelsSettings.Instruments;
+		string cols = levels ? "80,90,*,100" : "80,90,*";
+		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions(cols) };
 		head.Children.Add(new TextBlock { Text = "In the App", FontSize = 9.5, Foreground = Muted });
 		TextBlock onGame = new TextBlock { Text = "On the Game", FontSize = 9.5, Foreground = Muted };
 		Grid.SetColumn(onGame, 1);
@@ -112,11 +127,30 @@ public sealed class TelemetryDashboard : UserControl
 		TextBlock panelHead = new TextBlock { Text = "Panel", FontSize = 9.5, Foreground = Muted };
 		Grid.SetColumn(panelHead, 2);
 		head.Children.Add(panelHead);
+		if (levels)
+		{
+			TextBlock detailHead = new TextBlock { Text = "Detail", FontSize = 9.5, Foreground = Muted };
+			Grid.SetColumn(detailHead, 3);
+			head.Children.Add(detailHead);
+		}
 		_chooser.Children.Add(head);
 		foreach (TelemetryPanelInfo info in own)
 		{
 			string id = info.Id;
-			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("80,90,*") };
+			Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions(cols) };
+			if (levels && id.StartsWith("tele-i-", StringComparison.Ordinal))
+			{
+				// Each panel's level of detail: Labeled (icon, value and label), Icons (icon and value), Graphic.
+				ComboBox detail = new ComboBox { Items = { "Labeled", "Icons", "Graphic" }, SelectedIndex = s.LevelOf(id) - 1, MinWidth = 96, FontSize = 12 };
+				ToolTip.SetTip(detail, "Labeled: icon, value and label. Icons: icon and value. Graphic: shapes and colour, with numbers only where they matter.");
+				detail.SelectionChanged += (object? _, SelectionChangedEventArgs _) =>
+				{
+					if (detail.SelectedIndex >= 0 && detail.SelectedIndex + 1 != TelemetryPanelsSettings.Current.LevelOf(id))
+						TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithLevel(id, detail.SelectedIndex + 1));
+				};
+				Grid.SetColumn(detail, 3);
+				row.Children.Add(detail);
+			}
 			TextBlock name = new TextBlock { Text = info.Name, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(name, info.What);
 			Grid.SetColumn(name, 2);
@@ -141,7 +175,7 @@ public sealed class TelemetryDashboard : UserControl
 			FontSize = 11,
 			Foreground = Muted,
 			TextWrapping = TextWrapping.Wrap,
-			MaxWidth = 340,
+			MaxWidth = levels ? 440 : 340,
 			Margin = new Thickness(0, 6, 0, 0)
 		});
 	}
