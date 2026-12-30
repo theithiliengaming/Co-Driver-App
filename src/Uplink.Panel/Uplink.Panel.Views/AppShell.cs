@@ -473,7 +473,7 @@ public sealed class AppShell : UserControl
 	public static AppShell? Current { get; private set; }
 
 	/// <summary>The page open now.</summary>
-	public string Page => _page;
+	public string OpenPage => _page;
 
 	/// <summary>A page was opened (the Touch Deck lights its tab).</summary>
 	public static event Action<string>? PageShown;

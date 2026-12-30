@@ -175,7 +175,7 @@ public sealed class TouchDeckWindow : Window
 			body = dock;
 		}
 		_scaler.Child = body;
-		PaintTabs(AppShell.Current?.Page ?? "");
+		PaintTabs(AppShell.Current?.OpenPage ?? "");
 		Refresh();
 	}
 
@@ -328,7 +328,7 @@ public sealed class TouchDeckWindow : Window
 	private void Refresh()
 	{
 		foreach (var (b, on, accent) in _lit) Paint(b, on?.Invoke() == true, accent);
-		PaintTabs(AppShell.Current?.Page ?? "");
+		PaintTabs(AppShell.Current?.OpenPage ?? "");
 		if (_panels.Count == 0) return;
 		TelemetryData d = TelemetryData.From(_shell.Telemetry);
 		foreach (TelemetryModuleView v in _panels) v.Update(d);
