@@ -127,7 +127,7 @@ internal static class Instruments
 				Child = new StackPanel { Spacing = 2, Margin = new Thickness(1, 3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { _icon, _name } };
 				_icon.HorizontalAlignment = HorizontalAlignment.Center;
 			}
-			else Child = new Panel { Children = { _icon }, VerticalAlignment = VerticalAlignment.Center };
+			else Child = new Avalonia.Controls.Panel { Children = { _icon }, VerticalAlignment = VerticalAlignment.Center };
 			_icon.HorizontalAlignment = HorizontalAlignment.Center;
 			_icon.VerticalAlignment = VerticalAlignment.Center;
 		}
@@ -658,7 +658,7 @@ internal static class Instruments
 		var objRow = new Border { BorderBrush = k.InstB, BorderThickness = new Thickness(2, 0, 0, 0), Padding = new Thickness(7, 0, 0, 0), Child = Row(6, new IconView("pin", 11, k.InstB), objective), IsVisible = k.L < 3 };
 		TextBlock none = new TextBlock { Text = "No contract tracked", FontSize = 11.5, Foreground = Kit.Muted };
 		var contract = new StackPanel { Spacing = 8, Children = { top, objRow } };
-		var events = new Panel();
+		var events = new Avalonia.Controls.Panel();
 		string shape = "";
 		m.Add(new StackPanel { Spacing = 8, Children = { contract, none, Divider(), events } }, d =>
 		{

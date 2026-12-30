@@ -186,6 +186,21 @@ public sealed class TelemetryModuleView : Border
 		public override void Render(DrawingContext ctx) => ctx.DrawLine(GlassCut, new Point(0.5, 0.5), new Point(Cut + 0.5, Cut + 0.5));
 	}
 
+	private (bool L, bool T, bool R, bool B) _joined;
+
+	/// <summary>
+	/// v2.1 Instruments: panels that touch on the game read as one glass frame (after IRIS by Niteb1rd) - the shared edge
+	/// is drawn once, a hairline, and the corners there are square.
+	/// </summary>
+	public void SetJoined(bool left, bool top, bool right, bool bottom)
+	{
+		if (!TelemetryPanelsSettings.Instruments || _plugin || _joined == (left, top, right, bottom)) return;
+		_joined = (left, top, right, bottom);
+		BorderThickness = new Thickness(left ? 0 : 1, top ? 0 : 1, 1, 1);
+		const double r = 3;
+		CornerRadius = new CornerRadius(left || top ? 0 : r, right || top ? 0 : r, right || bottom ? 0 : r, left || bottom ? 0 : r);
+	}
+
 	internal void Add(Control view, Action<TelemetryData> update)
 	{
 		_body.Children.Add(view);

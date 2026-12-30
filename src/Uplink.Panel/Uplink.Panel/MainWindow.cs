@@ -325,6 +325,35 @@ public class MainWindow : Window
 			}
 			if (!w.IsVisible) w.Show(this);
 		}
+		JoinTouchingPanels();
+	}
+
+	/// <summary>v2.1: Instruments panels that touch (a group, or snapped edge to edge) share one glass frame.</summary>
+	private void JoinTouchingPanels()
+	{
+		if (!TelemetryPanelsSettings.Instruments) return;
+		var shown = _teleWindows.Values.Where(w => w.IsVisible).Select(w => (W: w, X: (double)w.Position.X, Y: (double)w.Position.Y, Wd: w.PixelSize.W, Ht: w.PixelSize.H)).ToList();
+		const double near = 3;
+		static bool Spans(double a0, double a1, double b0, double b1) => Math.Min(a1, b1) - Math.Max(a0, b0) > 8;
+		foreach (var a in shown)
+		{
+			bool l = false, t = false, r = false, b = false;
+			foreach (var o in shown)
+			{
+				if (o.W == a.W) continue;
+				if (Spans(a.Y, a.Y + a.Ht, o.Y, o.Y + o.Ht))
+				{
+					if (Math.Abs(o.X + o.Wd - a.X) <= near) l = true;
+					if (Math.Abs(a.X + a.Wd - o.X) <= near) r = true;
+				}
+				if (Spans(a.X, a.X + a.Wd, o.X, o.X + o.Wd))
+				{
+					if (Math.Abs(o.Y + o.Ht - a.Y) <= near) t = true;
+					if (Math.Abs(a.Y + a.Ht - o.Y) <= near) b = true;
+				}
+			}
+			a.W.Module.SetJoined(l, t, r, b);
+		}
 	}
 
 	/// <summary>Party status and Team status on the game (Panels / HUD, Teams &amp; Party).</summary>
