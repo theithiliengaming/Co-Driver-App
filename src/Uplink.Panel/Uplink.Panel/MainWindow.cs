@@ -687,7 +687,7 @@ public class MainWindow : Window
 		_gameWasFront = front;
 		if (!front || (!cameToFront && now < _nextRaise)) return;
 		_nextRaise = now + 1000;
-		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _speedo, _partyStatus, _teamStatus })
+		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _speedo, _partyStatus, _teamStatus, _sideBar, _sideEditor, _deck })
 			Uplink.Panel.Interop.Win32Topmost.Raise(w);
 		foreach (Views.TelemetryOverlayWindow w in _teleWindows.Values)
 			if (w.IsVisible) Uplink.Panel.Interop.Win32Topmost.Raise(w);
