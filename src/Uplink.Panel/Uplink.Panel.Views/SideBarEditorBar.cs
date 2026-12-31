@@ -31,6 +31,14 @@ public sealed class SideBarEditorBar : Window
 		Closed += (_, _) => SideBarSettings.Changed -= OnChanged;
 	}
 
+	private static StackPanel Line(string label, params Control[] items)
+	{
+		var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+		row.Children.Add(new TextBlock { Text = label, Width = 82, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)), FontSize = 12 });
+		foreach (Control c in items) row.Children.Add(c);
+		return row;
+	}
+
 	// Repaints only when what its controls show changes shape (list, edge, where along it, the panels) - not while a
 	// slider of its own moves, which would pull the slider from under the pointer.
 	private string _painted = "";
