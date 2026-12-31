@@ -42,7 +42,7 @@ public sealed record SideBarSettings
 	/// <summary>Space from the edge, in pixels.</summary>
 	public int Margin { get; init; } = 16;
 	public List<SideBarItem> Vehicle { get; init; } = new() { new("tele-i-flight", 1.0), new("tele-i-fuel", 1.0), new("tele-i-ship", 0.75), new("tele-i-mission", 0.75) };
-	public List<SideBarItem> OnFoot { get; init; } = new() { new("tele-i-pilot", 1.0), new("tele-i-mission", 1.0), new("tele-game", 0.75) };
+	public List<SideBarItem> OnFoot { get; init; } = new() { new("tele-i-foot", 1.0), new("tele-i-mission", 1.0), new("tele-game", 0.75) };
 
 	public bool Upright => Edge is "left" or "right";
 

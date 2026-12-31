@@ -135,7 +135,7 @@ public sealed class TelemetryDashboard : UserControl
 		_chooser.Children.Clear();
 		// The switches come first so they stay at the left edge; the panel's name follows them.
 		bool levels = TelemetryPanelsSettings.Instruments;
-		string cols = levels ? "80,90,*,100" : "80,90,*";
+		string cols = levels ? "80,90,*,100,86" : "80,90,*";
 		Grid head = new Grid { ColumnDefinitions = new ColumnDefinitions(cols) };
 		head.Children.Add(new TextBlock { Text = "In the App", FontSize = 9.5, Foreground = Muted });
 		TextBlock onGame = new TextBlock { Text = "On the Game", FontSize = 9.5, Foreground = Muted };
@@ -167,6 +167,24 @@ public sealed class TelemetryDashboard : UserControl
 				};
 				Grid.SetColumn(detail, 3);
 				row.Children.Add(detail);
+			}
+			// v2.1.3: a panel whose parts can be left out gets a Shows menu (owner: add and remove information).
+			if (levels && Instruments.SectionsOf(id) is { Count: > 0 } sections)
+			{
+				var list = new StackPanel { Spacing = 4, Margin = new Thickness(4) };
+				list.Children.Add(new TextBlock { Text = "Show on " + info.Name, FontWeight = FontWeight.SemiBold, FontSize = 12 });
+				foreach (var (key, label, source) in sections)
+				{
+					var box = new CheckBox { Content = label + "  ·  " + source, IsChecked = s.Shows(id, key), FontSize = 12 };
+					string k = key;
+					box.IsCheckedChanged += (object? _, RoutedEventArgs _) => TelemetryPanelsSettings.Set(TelemetryPanelsSettings.Current.WithSection(id, k, box.IsChecked == true));
+					list.Children.Add(box);
+				}
+				list.Children.Add(new TextBlock { Text = "A part whose data isn't there hides by itself: Position needs the screen reader on.", FontSize = 10.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 });
+				var shows = new Button { Content = "Shows ▾", FontSize = 12, Padding = new Thickness(8, 2), Margin = new Thickness(6, 0, 0, 0), Flyout = new Flyout { Content = list } };
+				ToolTip.SetTip(shows, "Pick which parts of " + info.Name + " show. It's the same on the game, in the Side Bar and on the Touch Deck.");
+				Grid.SetColumn(shows, 4);
+				row.Children.Add(shows);
 			}
 			TextBlock name = new TextBlock { Text = info.Name, VerticalAlignment = VerticalAlignment.Center };
 			ToolTip.SetTip(name, info.What);
