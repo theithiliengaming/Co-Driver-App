@@ -181,6 +181,14 @@ public sealed class TelemetryDashboard : UserControl
 					list.Children.Add(box);
 				}
 				list.Children.Add(new TextBlock { Text = "A part whose data isn't there hides by itself: Position needs the screen reader on.", FontSize = 10.5, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 });
+				if (id == "tele-i-loadout")
+				{
+					// v2.1.4 (owner): write your on-foot loadout here.
+					var kit = new Button { Content = "Player Loadout…", Padding = new Thickness(10, 3), Margin = new Thickness(0, 4, 0, 0) };
+					ToolTip.SetTip(kit, "Write your weapons, attachments, crafted bonuses, grenades, pens, gadgets, armor and backpack, as kits. The Loadout panel shows the chosen kit while you're on foot.");
+					kit.Click += (_, _) => PlayerLoadoutWindow.Open(TopLevel.GetTopLevel(this) as Window);
+					list.Children.Add(kit);
+				}
 				var shows = new Button { Content = "Shows ▾", FontSize = 12, Padding = new Thickness(8, 2), Margin = new Thickness(6, 0, 0, 0), Flyout = new Flyout { Content = list } };
 				ToolTip.SetTip(shows, "Pick which parts of " + info.Name + " show. It's the same on the game, in the Side Bar and on the Touch Deck.");
 				Grid.SetColumn(shows, 4);

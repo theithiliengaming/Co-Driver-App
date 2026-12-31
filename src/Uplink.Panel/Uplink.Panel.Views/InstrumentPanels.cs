@@ -693,7 +693,7 @@ internal static class Instruments
 		var rows = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
 		var body = new Grid();
 		string shape = "";
-		m.Add(body, d =>
+		Action<TelemetryData> shipUpdate = d =>
 		{
 			var all = new List<(string Name, bool Pwr, bool Rdy)>();
 			for (int i = 0; d.Fields.ContainsKey($"weapons.weapons[{i}].name"); i++)
@@ -814,6 +814,22 @@ internal static class Instruments
 			if (rows.Children.Count > 2 || k.L == 1) stack.Children.Add(rows);
 			else side.Children.Add(rows);
 			body.Children.Add(stack);
+		};
+		// v2.1.4 (owner): on foot, the Loadout shows your own kit (Player Loadout), since the game sends no FPS loadout.
+		TelemetryPanelsSettings set = TelemetryPanelsSettings.Current;
+		bool wantShip = set.Shows("tele-i-loadout", "ship"), wantKit = set.Shows("tele-i-loadout", "player");
+		var (kitView, kitRefresh) = KitView(k, across);
+		var root = new Grid { Children = { body, kitView } };
+		m.Add(root, d =>
+		{
+			// In a vehicle's seat (or with no telemetry yet): the ship. On foot or in EVA: your kit.
+			int loco = (int)(d.N(A + "locomotion") ?? 0);
+			bool onFoot = loco is 1 or 2 && !d.Has("vehicle.state.");
+			bool kit = wantKit && (onFoot || !wantShip);
+			body.IsVisible = !kit;
+			kitView.IsVisible = kit;
+			if (kit) kitRefresh();
+			else shipUpdate(d);
 		});
 	}
 
@@ -822,6 +838,87 @@ internal static class Instruments
 	{
 		string[] parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 		return parts.Length > 1 && parts[0].Any(char.IsDigit) && parts[0].Contains('-') ? string.Join(' ', parts.Skip(1)) : name;
+	}
+
+	/// <summary>
+	/// Your kit on foot, from Player Loadout: weapons with magazines (dots), attachments and crafted bonuses (chips),
+	/// grenades, med and oxy pens, gadgets, then armor and backpack. In a bar across the screen, the kinds stand side by side.
+	/// </summary>
+	private static (Control View, Action Refresh) KitView(Kit k, bool across)
+	{
+		var host = new ContentControl();
+		string shown = "";
+		void Refresh()
+		{
+			PlayerKit kit = PlayerLoadoutSettings.Current.Kit;
+			string now = System.Text.Json.JsonSerializer.Serialize(kit) + k.L;
+			if (now == shown) return;
+			shown = now;
+			var weapons = new StackPanel { Spacing = 6 };
+			foreach (KitWeapon w in kit.Weapons.Where(w => w.Name.Length > 0))
+			{
+				var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+				var name = new TextBlock { Text = w.Name, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0) };
+				var slot = new TextBlock { Text = w.Slot.ToUpperInvariant(), FontSize = 8, FontWeight = FontWeight.Bold, LetterSpacing = 0.8, Foreground = k.InstB, VerticalAlignment = VerticalAlignment.Center, Width = 54 };
+				top.Children.Add(k.L == 3 ? new IconView("gun", 12, k.InstB) : slot);
+				Grid.SetColumn(name, 1);
+				top.Children.Add(name);
+				if (w.Magazines > 0)
+				{
+					var mags = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+					for (int i = 0; i < Math.Min(w.Magazines, 12); i++) mags.Children.Add(new Border { Width = 4, Height = 10, CornerRadius = new CornerRadius(1), Background = Draw.Brush(k.Acc) });
+					if (k.L < 3) mags.Children.Add(new TextBlock { Text = " " + w.Magazines, FontSize = 10.5, Foreground = Kit.White, VerticalAlignment = VerticalAlignment.Center });
+					ToolTip.SetTip(mags, $"{w.Magazines} magazines");
+					Grid.SetColumn(mags, 2);
+					top.Children.Add(mags);
+				}
+				var block = new StackPanel { Spacing = 3, Children = { top } };
+				string parts = string.Join(" · ", new[] { w.Optic, w.Barrel, w.Underbarrel }.Where(x => x.Length > 0));
+				if (k.L == 1 && parts.Length > 0) block.Children.Add(new TextBlock { Text = parts, FontSize = 10, Foreground = Kit.Muted, Margin = new Thickness(60, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+				if (k.L < 3 && w.Bonuses.Count > 0)
+				{
+					var chips = new WrapPanel { Margin = new Thickness(k.L == 1 ? 60 : 0, 0, 0, 0) };
+					foreach (string b in w.Bonuses)
+						chips.Children.Add(new Border { Margin = new Thickness(0, 0, 4, 2), Padding = new Thickness(5, 0), CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), BorderBrush = Draw.Brush(Kit.Good), Background = new SolidColorBrush(Draw.Fade(Kit.Good, 0.14)), Child = new TextBlock { Text = b, FontSize = 9.5, Foreground = Draw.Brush(Kit.Good) } });
+					block.Children.Add(chips);
+				}
+				weapons.Children.Add(block);
+			}
+			if (weapons.Children.Count == 0) weapons.Children.Add(new TextBlock { Text = "No weapons written yet.", FontSize = 11, Foreground = Kit.Muted });
+			var carry = new StackPanel { Spacing = 5 };
+			foreach (KitItem g in kit.Grenades.Where(g => g.Name.Length > 0)) carry.Children.Add(IconRow(k, "warn", g.Name, g.Count, g.Count, k.Acc, g.Count.ToString(CultureInfo.InvariantCulture), $"{g.Name}: {g.Count}"));
+			if (kit.MedPens > 0) carry.Children.Add(IconRow(k, "heart", "Med pens", kit.MedPens, kit.MedPens, Kit.Good, kit.MedPens.ToString(CultureInfo.InvariantCulture), $"Med pens: {kit.MedPens}"));
+			if (kit.OxyPens > 0) carry.Children.Add(IconRow(k, "o2", "Oxy pens", kit.OxyPens, kit.OxyPens, k.Inst, kit.OxyPens.ToString(CultureInfo.InvariantCulture), $"Oxy pens: {kit.OxyPens}"));
+			foreach (KitItem g in kit.Gadgets.Where(g => g.Name.Length > 0)) carry.Children.Add(IconRow(k, "star", g.Name, g.Count, g.Count, k.Sec, g.Count.ToString(CultureInfo.InvariantCulture), $"{g.Name}: {g.Count}"));
+			var armor = new StackPanel { Spacing = 2 };
+			if (k.L < 3)
+			{
+				foreach (var (label, value) in new[] { ("Helmet", kit.Helmet), ("Core", kit.Core), ("Arms", kit.Arms), ("Legs", kit.Legs), ("Undersuit", kit.Undersuit) })
+					if (value.Length > 0) armor.Children.Add(Row(6, new TextBlock { Text = label.ToUpperInvariant(), FontSize = 8, FontWeight = FontWeight.Bold, Foreground = Kit.Muted, Width = 64, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = value, FontSize = 11, Foreground = Kit.White }));
+				if (kit.Backpack.Length > 0)
+					armor.Children.Add(Row(6, new TextBlock { Text = "BACKPACK", FontSize = 8, FontWeight = FontWeight.Bold, Foreground = Kit.Muted, Width = 64, VerticalAlignment = VerticalAlignment.Center }, new TextBlock { Text = kit.Backpack + (kit.BackpackCapacity.Length > 0 ? "  ·  " + kit.BackpackCapacity : ""), FontSize = 11, Foreground = Kit.White }));
+			}
+			var title = new TextBlock { Text = kit.Name.ToUpperInvariant(), FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Kit.White, IsVisible = k.L < 3 };
+			Control body;
+			if (across)
+			{
+				var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+				line.Children.Add(new StackPanel { Spacing = 6, MaxWidth = 300, Children = { title, weapons } });
+				if (carry.Children.Count > 0) line.Children.Add(carry);
+				if (armor.Children.Count > 0) line.Children.Add(armor);
+				body = line;
+			}
+			else
+			{
+				var col = new StackPanel { Spacing = 8, Children = { title, weapons } };
+				if (carry.Children.Count > 0) col.Children.Add(carry);
+				if (armor.Children.Count > 0) col.Children.Add(armor);
+				body = col;
+			}
+			host.Content = body;
+		}
+		Refresh();
+		return (host, Refresh);
 	}
 
 	/// <summary>
@@ -881,6 +978,11 @@ internal static class Instruments
 	/// <summary>The parts of a panel that can be left out, with where their data comes from (for its Shows menu).</summary>
 	public static IReadOnlyList<(string Key, string Name, string Source)> SectionsOf(string id) => id switch
 	{
+		"tele-i-loadout" => new[]
+		{
+			("ship", "Ship: Guns, Shields, Missiles", "Telemetry"),
+			("player", "On Foot: Your Kit", "Player Loadout (you write it)")
+		},
 		"tele-i-pilot" or "tele-i-foot" => new[]
 		{
 			("who", "Name, Role & Credits", "Telemetry"),
@@ -936,7 +1038,8 @@ internal static class Instruments
 		var boxes = new List<Border>();
 		for (int i = 0; i < 5; i++) { var b = new Border { Width = 8, Height = 8, BorderThickness = new Thickness(1), BorderBrush = k.InstB }; boxes.Add(b); crime.Children.Add(b); }
 		ToolTip.SetTip(crime, "CrimeStat");
-		var placeRow = Spread(Row(5, new IconView("pin", 12, k.AccB), place), crime);
+		// v2.1.4 (owner): CrimeStat sits by your name, so a small panel never cuts it off behind a long place name.
+		var placeRow = Row(5, new IconView("pin", 12, k.AccB), place);
 
 		// Position & Nav To, from the screen reader.
 		TextBlock body = Label("", Kit.Muted, 8.5);
@@ -954,7 +1057,16 @@ internal static class Instruments
 		TextBlock credits = Num(11, Kit.White, FontWeight.Medium);
 		var creditRow = Row(4, new IconView("credits", 12, Kit.Muted), credits);
 		creditRow.IsVisible = k.L < 3;
-		var whoBox = new StackPanel { Spacing = 2, Children = { Spread(Row(8, new IconView("user", 14, Kit.White), who), creditRow), role } };
+		// v2.1.4 (owner): your state - on foot, EVA, seated (seat, role, mode), downed or dead.
+		var stateIcon = new IconView("user", 12, k.InstB);
+		var stateText = new TextBlock { FontSize = 10.5, FontWeight = FontWeight.Bold, LetterSpacing = 0.6, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+		var stateChip = new Border { CornerRadius = new CornerRadius(3), Padding = new Thickness(6, 1), BorderThickness = new Thickness(1), Child = Row(5, stateIcon, stateText), HorizontalAlignment = HorizontalAlignment.Left };
+		stateText.IsVisible = k.L < 3;
+		bool crimeByName = Want("who");
+		var nameRow = Row(8, new IconView("user", 14, Kit.White), who);
+		if (crimeByName) nameRow.Children.Add(crime);
+		else placeRow.Children.Add(crime);
+		var whoBox = new StackPanel { Spacing = 3, Children = { Spread(nameRow, creditRow), Row(8, stateChip, role) } };
 		role.IsVisible = k.L == 1;
 
 		var parts = new List<(string Key, Control View)> { ("who", whoBox), ("air", air), ("vitals", vitals), ("body", bodyRow), ("place", placeRow), ("position", position) };
@@ -986,8 +1098,29 @@ internal static class Instruments
 				rad.Text = d.N(AE + "ambient_radiation_rate") is double ra ? $"{ra:0.000}" : "-";
 				grav.Text = d.N(AV + "gravity") is double g ? $"{g:0.00} g" : "-";
 				who.Text = d.T(A + "player_name");
-				string r0 = d.T(A + "crew_role");
-				role.Text = d.T(A + "locomotion") + (r0 is "-" or "UNSPECIFIED" ? "" : " · " + r0);
+				// State: the latest downed or death wins until a spawn or respawn; otherwise how you're moving.
+				TelemetryEventKind? last = d.Events.Select(ev => (TelemetryEventKind?)ev.Kind).FirstOrDefault(ev => ev is TelemetryEventKind.Downed or TelemetryEventKind.Dead or TelemetryEventKind.Spawn or TelemetryEventKind.Respawn);
+				int loco = (int)(d.N(A + "locomotion") ?? 0), crew = (int)(d.N(A + "crew_role") ?? 0);
+				string seat = d.T(A + "seat_name"), mode = d.T(A + "operator_mode");
+				(string Text, string Icon, Color Col) st = last switch
+				{
+					TelemetryEventKind.Dead => ("DEAD", "down", Kit.Major),
+					TelemetryEventKind.Downed => ("DOWNED", "down", Kit.Major),
+					_ => loco switch
+					{
+						1 => ("ON FOOT", "user", Kit.Good),
+						2 => ("EVA", "o2", k.Inst),
+						3 => (crew switch { 1 => "PILOT", 2 => "GUNNER", 3 => "CREW", _ => "SEATED" } + (mode is "-" or "Unspecified" or "Inactive" ? "" : " · " + mode.ToUpperInvariant()), "seat", k.Acc),
+						_ => ("IN GAME", "user", k.Inst)
+					}
+				};
+				stateText.Text = st.Text;
+				stateText.Foreground = Draw.Brush(st.Col);
+				stateIcon.Brush = Draw.Brush(st.Col);
+				stateChip.BorderBrush = Draw.Brush(st.Col);
+				stateChip.Background = new SolidColorBrush(Draw.Fade(st.Col, 0.16));
+				ToolTip.SetTip(stateChip, loco == 3 && seat != "-" ? "Seat: " + seat : st.Text);
+				role.Text = loco == 3 && seat is not ("-" or "") ? seat : "";
 				credits.Text = d.N(A + "uec_balance") is double u ? u.ToString("N0", CultureInfo.InvariantCulture) : "-";
 				double? h = Ratio(d, AV + "health"), o = Ratio(d, AV + "oxygen"), hu = Ratio(d, AV + "hunger"), th = Ratio(d, AV + "thirst");
 				ring.SetStack(new (double?, Color)[] { (h, Kit.Good), (o, k.Inst), (hu, k.Acc), (th, k.Sec) });

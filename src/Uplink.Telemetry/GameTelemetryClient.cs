@@ -100,6 +100,9 @@ public sealed class GameTelemetryClient : IDisposable
 	/// <summary>CI: the made-up frame carries a heavy fighter's loadout.</summary>
 	public static bool HeavySample;
 
+	/// <summary>CI: the made-up frame is on foot - no vehicle, no ship weapons.</summary>
+	public static bool SampleOnFoot;
+
 	/// <summary>The made-up frame's fields and snapshot: to measure panels before any game data arrives (v2.1.1).</summary>
 	public static (IReadOnlyList<TelemetryField> Fields, TelemetrySnapshot Snapshot) SampleFrame()
 	{
