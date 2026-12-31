@@ -7,6 +7,21 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1.2
+
+- **Side Bar** (Panels / HUD ▸ Side Bar): telemetry panels in one bar that stays put - upright on the left or right, or across the top or bottom - on the game or on a tablet or second screen such as a Xeneon Edge.
+  - **Two lists:** In a Vehicle (Flight, Fuel & Quantum, Ship, Mission to start) and On Foot (Pilot, Mission, Game & Performance). The bar swaps between them on its own when you take or leave a vehicle's controls.
+  - Pick the panels, their order and their size (Large, Normal, Small or Tiny) for each list.
+  - **One shared column:** the panels take the same width (across: the same height) and nest into one block; with Gap 0 they share one frame.
+  - Place the group with Edge, Length, Size, Gap, From Edge, Group (start, middle or end) and Nudge. The panels look the same as anywhere else: the bar only sizes them, and shrinks them all a little when they wouldn't fit.
+  - At Start, a panel that changes height (Vector on or off, quantum shown or not) no longer moves the panels above it.
+  - On another screen the bar never takes focus from the game.
+- **Flight:** the altitude tag now curves around the dial, centered on its marker, so it never gets cut off.
+- **New panel: Flight Compact.** The speed and boost dial with altitude around it, a fuel ring (hydrogen, quantum) and a ring for you (health, hunger, thirst) beside it, then height, climb and G.
+- **New panel: Loadout.** Shields as a shield with a quadrant for each face (front, right, back, left), your guns as a segmented ring (lit ready, dim not ready, dark no power), and a row for each kind of gun, missile, decoy and noise: dots, or a segmented line when there are many. It fits any ship's loadout, and lays itself out as a column or, in a bar across the screen, side by side.
+  - The game sends counts for decoys and noise. For guns and missiles it only sends whether each one is ready, so those rows show ready, not ammo left.
+- Updates keep your Side Bar settings (side-bar.json).
+
 ## v2.1.1
 
 - **Flight:** the altitude tag that rides around the top of the dial stays inside the panel now, at both ends of its scale, and the scale's 0 and top sit clear of the speed ring.
