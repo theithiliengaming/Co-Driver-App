@@ -598,6 +598,34 @@ public class MainWindow : Window
 
 	private bool _wasTransponder;
 	private Views.RallyCardsWindow? _rallyCards;
+	private TurnWindow? _deckTurn;
+
+	/// <summary>
+	/// v2.1.3: the Turn Arrow on the Touch Deck's racer page. A second turn panel, never shown as a window: its content
+	/// sits in the deck, and it gets the same route data as the one on the game. Off when the event doesn't allow it.
+	/// </summary>
+	private void SyncDeckTurn(ShellViewModel shell)
+	{
+		if (!Views.DeckRace.WantsTurn && _deckTurn == null) return;
+		if (_deckTurn == null)
+		{
+			_deckTurn = new TurnWindow();
+			if (_deckTurn.Content is Control c)
+			{
+				_deckTurn.Content = null;
+				Views.DeckRace.TurnContent = c;
+			}
+		}
+		if (!Views.DeckRace.WantsTurn) return;
+		RouteNext? next = shell.Nav.RouteNext;
+		if (next == null || shell.Core.PanelBlockedBy("turn") != null)
+		{
+			_deckTurn.HideRoute();
+			return;
+		}
+		NavTargetViewModel? nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
+		_deckTurn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", shell.Core.PanelBlockedBy("notes") == null, true, shell.Nav.RouteObstacles);
+	}
 	private Views.TripMeterWindow? _tripMeter;
 	private Views.HeadingTapeWindow? _headingTape;
 	private Views.FlightHudWindow? _flightHud;
@@ -827,6 +855,7 @@ public class MainWindow : Window
 		{
 			sh.Core.TransponderTick(sh.ReaderRunning);
 			SyncRallyCards(sh);
+			SyncDeckTurn(sh);
 			SyncTripMeter(sh);
 			SyncHeadingTape(sh);
 			SyncFlightHud(sh);
