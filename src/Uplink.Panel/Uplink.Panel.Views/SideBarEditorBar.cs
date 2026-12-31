@@ -31,67 +31,54 @@ public sealed class SideBarEditorBar : Window
 		Closed += (_, _) => SideBarSettings.Changed -= OnChanged;
 	}
 
-	private void OnChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Paint);
+	// Repaints only when what its controls show changes shape (list, edge, where along it, the panels) - not while a
+	// slider of its own moves, which would pull the slider from under the pointer.
+	private string _painted = "";
 
-	private static Button Pick(string text, bool on, Action click, string? tip = null)
+	private void OnChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
 	{
-		var b = new Button
-		{
-			Content = text, FontSize = 12, Padding = new Thickness(10, 4),
-			Background = on ? new SolidColorBrush(Color.FromRgb(0, 150, 160)) : new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
-			Foreground = Brushes.White
-		};
-		if (tip != null) ToolTip.SetTip(b, tip);
-		b.Click += (_, _) => click();
-		return b;
-	}
-
-	private static StackPanel Line(string label, params Control[] items)
-	{
-		var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-		row.Children.Add(new TextBlock { Text = label, Width = 74, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)), FontSize = 12 });
-		foreach (Control c in items) row.Children.Add(c);
-		return row;
-	}
+		SideBarSettings s = SideBarSettings.Current;
+		string key = SideBarSettings.EditingVehicle + "|" + s.Edge + "|" + s.Align + "|" + s.Match + "|" + string.Join(",", s.ListFor(SideBarSettings.EditingVehicle).Select(i => i.Id));
+		if (key != _painted) Paint();
+	});
 
 	private void Paint()
 	{
 		SideBarSettings s = SideBarSettings.Current;
+		bool v = SideBarSettings.EditingVehicle;
+		_painted = v + "|" + s.Edge + "|" + s.Align + "|" + s.Match + "|" + string.Join(",", s.ListFor(v).Select(i => i.Id));
 		void Set(Func<SideBarSettings, SideBarSettings> f) => SideBarSettings.Set(f(SideBarSettings.Current));
+		void Live(Func<SideBarSettings, SideBarSettings> f) => SideBarSettings.Preview(f(SideBarSettings.Current));
+		void Keep() => SideBarSettings.Set(SideBarSettings.Current);
+		IBrush white = Brushes.White;
 		_root.Children.Clear();
 		_root.Children.Add(new TextBlock { Text = "EDIT SIDE BAR", FontWeight = FontWeight.Bold, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(253, 144, 76)), LetterSpacing = 1 });
 		_root.Children.Add(new TextBlock
 		{
-			Text = "Drag a panel's grip to reorder it, and the orange grip to move the bar to any edge. − and + size a panel; ✕ takes it out.",
-			FontSize = 11.5, Foreground = Brushes.White, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, MaxWidth = 380
+			Text = "Drag a panel's grip to reorder it, or the orange grip to move the bar. Or click a spot on the screen below.",
+			FontSize = 11.5, Foreground = white, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, MaxWidth = 400
 		});
-		bool v = SideBarSettings.EditingVehicle;
-		_root.Children.Add(Line("List",
-			Pick("In a Vehicle", v, () => SideBarSettings.SetEditing(true, true)),
-			Pick("On Foot", !v, () => SideBarSettings.SetEditing(true, false))));
-		_root.Children.Add(Line("Edge",
-			Pick("Left", s.Edge == "left", () => Set(x => x with { Edge = "left" })),
-			Pick("Right", s.Edge == "right", () => Set(x => x with { Edge = "right" })),
-			Pick("Top", s.Edge == "top", () => Set(x => x with { Edge = "top" })),
-			Pick("Bottom", s.Edge == "bottom", () => Set(x => x with { Edge = "bottom" }))));
-		_root.Children.Add(Line("Group",
-			Pick("Start", s.Align == "start" && s.Offset == 0, () => Set(x => x with { Align = "start", Offset = 0 })),
-			Pick("Middle", s.Align == "center" && s.Offset == 0, () => Set(x => x with { Align = "center", Offset = 0 })),
-			Pick("End", s.Align == "end" && s.Offset == 0, () => Set(x => x with { Align = "end", Offset = 0 }))));
-		_root.Children.Add(Line("Size",
-			Pick("−", false, () => Set(x => x with { Scale = Math.Round(x.Scale - 0.1, 2) })),
-			new TextBlock { Text = $"{s.Scale * 100:0}%", Width = 46, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White },
-			Pick("+", false, () => Set(x => x with { Scale = Math.Round(x.Scale + 0.1, 2) })),
-			new Border { Width = 12 },
-			new TextBlock { Text = "Gap", VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White, Opacity = 0.7, FontSize = 12 },
-			Pick("−", false, () => Set(x => x with { Gap = Math.Max(0, x.Gap - 2) })),
-			new TextBlock { Text = s.Gap.ToString(), Width = 26, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White },
-			Pick("+", false, () => Set(x => x with { Gap = x.Gap + 2 }))));
-		_root.Children.Add(Line("Column",
-			Pick(s.Match ? "Shared Column: On" : "Shared Column: Off", s.Match, () => Set(x => x with { Match = !x.Match }), "Panels take the same width (across: the same height)")));
-		var add = new ComboBox { PlaceholderText = "Add a panel…", MinWidth = 220, FontSize = 12 };
-		var list = s.ListFor(v);
-		foreach (TelemetryPanelInfo p in TelemetryPanelsSettings.All.Where(p => list.All(i => i.Id != p.Id)))
+		var list = PlaceControls.Choice(new[] { ("vehicle", "In a Vehicle"), ("foot", "On Foot") }, v ? "vehicle" : "foot", x => SideBarSettings.SetEditing(true, x == "vehicle"));
+		_root.Children.Add(Line("List", list));
+		var origin = PlaceControls.Origin(() => (SideBarSettings.Current.Edge, SideBarSettings.Current.Align), (e, a) => Set(x => x with { Edge = e, Align = a, Offset = 0 }));
+		var sliders = new StackPanel
+		{
+			Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
+			Children =
+			{
+				PlaceControls.Slider("Size", 50, 250, 5, Math.Round(s.Scale * 100), x => $"{x:0}%", x => Live(z => z with { Scale = x / 100.0 }), _ => Keep(), width: 150),
+				PlaceControls.Slider("Gap", 0, 40, 1, s.Gap, x => $"{x:0} px", x => Live(z => z with { Gap = (int)x }), _ => Keep(), width: 150),
+				PlaceControls.Slider("Length", 20, 100, 5, s.LengthPct, x => $"{x:0}%", x => Live(z => z with { LengthPct = (int)x }), _ => Keep(), width: 150),
+				PlaceControls.Slider("From Edge", 0, 400, 2, s.Margin, x => $"{x:0} px", x => Live(z => z with { Margin = (int)x }), _ => Keep(), width: 150)
+			}
+		};
+		_root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { origin, sliders } });
+		var match = new ToggleSwitch { Content = "Shared column", IsChecked = s.Match, Foreground = white };
+		ToolTip.SetTip(match, "Panels take the same width (across: the same height)");
+		match.IsCheckedChanged += (_, _) => Set(x => x with { Match = match.IsChecked == true });
+		var add = new ComboBox { PlaceholderText = "Add a panel…", MinWidth = 200, FontSize = 12 };
+		var items = s.ListFor(v);
+		foreach (TelemetryPanelInfo p in TelemetryPanelsSettings.All.Where(p => items.All(i => i.Id != p.Id)))
 			add.Items.Add(new ComboBoxItem { Content = p.Name, Tag = p.Id });
 		add.IsEnabled = add.Items.Count > 0;
 		add.SelectionChanged += (_, _) =>
@@ -101,12 +88,14 @@ public sealed class SideBarEditorBar : Window
 			l.Add(new SideBarItem(id, 1.0));
 			SideBarSettings.Set(SideBarSettings.Current.WithList(v, l));
 		};
-		_root.Children.Add(Line("Add", add));
-		var done = Pick("Done", true, () => SideBarSettings.SetEditing(false));
-		done.HorizontalAlignment = HorizontalAlignment.Right;
-		done.Background = new SolidColorBrush(Color.FromRgb(253, 144, 76));
-		done.Foreground = Brushes.Black;
-		_root.Children.Add(done);
+		var done = new Button { Content = "Done", Padding = new Thickness(18, 5), Background = new SolidColorBrush(Color.FromRgb(253, 144, 76)), Foreground = Brushes.Black, FontWeight = FontWeight.Bold };
+		done.Click += (_, _) => SideBarSettings.SetEditing(false);
+		var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+		var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { match, add } };
+		bottom.Children.Add(left);
+		Grid.SetColumn(done, 2);
+		bottom.Children.Add(done);
+		_root.Children.Add(bottom);
 	}
 
 	/// <summary>Stands in the middle of the area, away from the bar's edge.</summary>

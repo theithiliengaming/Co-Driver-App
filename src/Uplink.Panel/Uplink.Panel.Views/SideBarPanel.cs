@@ -71,35 +71,33 @@ public static class SideBarPanel
 		screen.SelectionChanged += (object? _, SelectionChangedEventArgs _) => { if (screen.SelectedItem is ComboBoxItem { Tag: int n } && n != SideBarSettings.Current.Screen) Set(x => x with { Screen = n }); };
 		ToolTip.SetTip(screen, "On the game: over the game's window, inside the screen area you set. On another screen: taps work there and it never takes focus from the game.");
 
-		string[] edges = { "left", "right", "top", "bottom" };
-		var edge = new ComboBox { Items = { "Upright, left", "Upright, right", "Across the top", "Across the bottom" }, SelectedIndex = Math.Max(0, Array.IndexOf(edges, s.Edge)), MinWidth = 160 };
-		edge.SelectionChanged += (object? _, SelectionChangedEventArgs _) => Set(x => x with { Edge = edges[Math.Clamp(edge.SelectedIndex, 0, 3)] });
-		root.Children.Add(Row(Label("Where"), screen, Label("Edge"), edge));
+		root.Children.Add(Row(Label("Where"), screen));
 
-		var length = new NumericUpDown { Minimum = 20, Maximum = 100, Increment = 5, Value = s.LengthPct, FormatString = "0'%'", MinWidth = 110 };
-		length.ValueChanged += (_, _) => Set(x => x with { LengthPct = (int)(length.Value ?? 100) });
-		ToolTip.SetTip(length, "How much of the edge the bar may take, from the middle. Panels shrink to fit it - the bar never grows past it.");
-		var scale = new NumericUpDown { Minimum = 50, Maximum = 250, Increment = 10, Value = (decimal)Math.Round(s.Scale * 100), FormatString = "0'%'", MinWidth = 110 };
-		scale.ValueChanged += (_, _) => Set(x => x with { Scale = (double)(scale.Value ?? 100) / 100.0 });
-		var gap = new NumericUpDown { Minimum = 0, Maximum = 60, Increment = 2, Value = s.Gap, MinWidth = 100 };
-		gap.ValueChanged += (_, _) => Set(x => x with { Gap = (int)(gap.Value ?? 8) });
-		ToolTip.SetTip(gap, "Space between panels. 0 joins them into one frame.");
-		var margin = new NumericUpDown { Minimum = 0, Maximum = 400, Increment = 4, Value = s.Margin, MinWidth = 100 };
-		margin.ValueChanged += (_, _) => Set(x => x with { Margin = (int)(margin.Value ?? 16) });
-		root.Children.Add(Row(Label("Length"), length, Label("Size"), scale, Label("Gap"), gap, Label("From Edge"), margin));
+		// v2.1.3 (owner): a diagram to click where the bar goes, sliders for distances, and a switch.
+		var origin = PlaceControls.Origin(() => (SideBarSettings.Current.Edge, SideBarSettings.Current.Align),
+			(e, a) => Set(x => x with { Edge = e, Align = a, Offset = 0 }));
+		ToolTip.SetTip(origin, "Click where the bar goes: an edge, and the start, middle or end of it. At the start, a panel that changes height never moves the ones above it.");
+		void Live(Func<SideBarSettings, SideBarSettings> f) => SideBarSettings.Preview(f(SideBarSettings.Current));
+		void Keep() => SideBarSettings.Set(SideBarSettings.Current);
+		var sliders = new StackPanel
+		{
+			Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
+			Children =
+			{
+				PlaceControls.Slider("Length", 20, 100, 5, s.LengthPct, v => $"{v:0}%", v => Live(x => x with { LengthPct = (int)v }), _ => Keep(), "How much of the edge the bar may take. Panels shrink to fit it - the bar never grows past it."),
+				PlaceControls.Slider("Size", 50, 250, 5, Math.Round(s.Scale * 100), v => $"{v:0}%", v => Live(x => x with { Scale = v / 100.0 }), _ => Keep()),
+				PlaceControls.Slider("Gap", 0, 40, 1, s.Gap, v => $"{v:0} px", v => Live(x => x with { Gap = (int)v }), _ => Keep(), "Space between panels. 0 joins them into one frame."),
+				PlaceControls.Slider("From Edge", 0, 400, 2, s.Margin, v => $"{v:0} px", v => Live(x => x with { Margin = (int)v }), _ => Keep()),
+				PlaceControls.Slider("Nudge", -800, 800, 5, s.Offset, v => $"{v:0} px", v => Live(x => x with { Offset = (int)v }), _ => Keep(), "Moves the group along its edge: + down (upright) or right (across).")
+			}
+		};
+		var place = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Children = { origin, sliders } };
+		root.Children.Add(place);
 
-		var match = new CheckBox { Content = "One shared column: panels take the same width (across: the same height)", IsChecked = s.Match };
+		var match = new ToggleSwitch { Content = "One shared column: panels take the same width (across: the same height)", IsChecked = s.Match };
 		ToolTip.SetTip(match, "The panels nest into one block. A Small panel keeps its smaller graphics; only its frame fills out. With Gap 0 they share one frame.");
 		match.IsCheckedChanged += (object? _, RoutedEventArgs _) => Set(x => x with { Match = match.IsChecked == true });
 		root.Children.Add(match);
-		string[] aligns = { "start", "center", "end" };
-		var align = new ComboBox { Items = { "Start (top or left)", "Middle", "End (bottom or right)" }, SelectedIndex = Math.Max(0, Array.IndexOf(aligns, s.Align)), MinWidth = 170 };
-		align.SelectionChanged += (object? _, SelectionChangedEventArgs _) => Set(x => x with { Align = aligns[Math.Clamp(align.SelectedIndex, 0, 2)] });
-		ToolTip.SetTip(align, "Where the group sits along the bar's length. At Start, a panel that changes height never moves the ones above it.");
-		var offset = new NumericUpDown { Minimum = -2000, Maximum = 2000, Increment = 10, Value = s.Offset, MinWidth = 110 };
-		offset.ValueChanged += (_, _) => Set(x => x with { Offset = (int)(offset.Value ?? 0) });
-		ToolTip.SetTip(offset, "Nudges the group along its edge, in pixels: + moves it down (upright) or right (across).");
-		root.Children.Add(Row(Label("Group"), align, Label("Nudge"), offset));
 
 		// The two lists side by side when there's room, one under the other when not.
 		var lists = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -129,6 +127,7 @@ public static class SideBarPanel
 		box.Children.Add(add);
 
 		void Save(List<SideBarItem> list) => SideBarSettings.Set(SideBarSettings.Current.WithList(vehicleList, list));
+		int dragFrom = -1, dragTo = -1;
 
 		void Paint()
 		{
@@ -147,17 +146,43 @@ public static class SideBarPanel
 				{
 					if (size.SelectedItem is not ComboBoxItem { Tag: double v }) return;
 					var l = SideBarSettings.Current.ListFor(vehicleList).ToList();
-					if (at < l.Count) { l[at] = l[at] with { Size = v }; Save(l); }
+					if (at < l.Count && Math.Abs(l[at].Size - v) > 0.001) { l[at] = l[at] with { Size = v }; Save(l); }
 				};
-				var up = new Button { Content = "▲", IsEnabled = at > 0, Padding = new Thickness(8, 2) };
-				up.Click += (_, _) => { var l = SideBarSettings.Current.ListFor(vehicleList).ToList(); (l[at - 1], l[at]) = (l[at], l[at - 1]); Save(l); Paint(); };
-				var down = new Button { Content = "▼", IsEnabled = at < list.Count - 1, Padding = new Thickness(8, 2) };
-				down.Click += (_, _) => { var l = SideBarSettings.Current.ListFor(vehicleList).ToList(); (l[at + 1], l[at]) = (l[at], l[at + 1]); Save(l); Paint(); };
 				var remove = new Button { Content = "✕", Padding = new Thickness(8, 2) };
 				ToolTip.SetTip(remove, "Take it out of the bar");
 				remove.Click += (_, _) => { var l = SideBarSettings.Current.ListFor(vehicleList).ToList(); l.RemoveAt(at); Save(l); Paint(); };
+				// v2.1.3 (owner): drag the grip to reorder, as on the screen.
+				var grip = new TextBlock { Text = "⠿", FontSize = 16, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.SizeNorthSouth), Padding = new Thickness(4, 0) };
+				ToolTip.SetTip(grip, "Drag to reorder");
 				var title = new TextBlock { Text = $"{at + 1}. {name}", VerticalAlignment = VerticalAlignment.Center, MinWidth = 150, TextTrimming = TextTrimming.CharacterEllipsis };
-				rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { title, size, up, down, remove } });
+				var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Background = Brushes.Transparent, Children = { grip, title, size, remove } };
+				grip.PointerPressed += (_, e) => { dragFrom = at; e.Pointer.Capture(grip); e.Handled = true; row.Opacity = 0.6; };
+				grip.PointerMoved += (_, e) =>
+				{
+					if (dragFrom != at) return;
+					double y = e.GetPosition(rows).Y;
+					int target = 0;
+					for (int r = 0; r < rows.Children.Count; r++)
+						if (r != at && y > rows.Children[r].Bounds.Y + rows.Children[r].Bounds.Height / 2) target++;
+					dragTo = Math.Clamp(target, 0, list.Count - 1);
+				};
+				grip.PointerReleased += (_, e) =>
+				{
+					if (dragFrom != at) return;
+					e.Pointer.Capture(null);
+					int to = dragTo;
+					dragFrom = dragTo = -1;
+					row.Opacity = 1;
+					if (to < 0 || to == at) return;
+					var l = SideBarSettings.Current.ListFor(vehicleList).ToList();
+					if (at >= l.Count) return;
+					SideBarItem moved = l[at];
+					l.RemoveAt(at);
+					l.Insert(Math.Min(to, l.Count), moved);
+					Save(l);
+					Paint();
+				};
+				rows.Children.Add(row);
 			}
 			if (list.Count == 0) rows.Children.Add(new TextBlock { Text = "Nothing yet: add a panel below.", Opacity = 0.6, FontSize = 12 });
 			add.Items.Clear();

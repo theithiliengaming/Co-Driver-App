@@ -22,7 +22,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
 - **Edit the Side Bar on screen** (Panels / HUD ▸ Side Bar ▸ Edit on Screen…): the bar becomes editable where it is, at full size.
   - Drag a panel's grip to reorder it; − and + size it; ✕ takes it out.
   - Drag the orange grip to move the bar to any edge.
-  - A toolbar picks the list, edge, position, size, gap and shared column, and adds panels. The settings in Panels / HUD follow along.
+  - A toolbar picks the list from a drop-down, places the bar with a click on a small screen diagram (edge, and start, middle or end), sets size, gap, length and distance from the edge with sliders, and adds panels. The settings in Panels / HUD follow along.
+- **Simpler placement controls for the Side Bar:** the same click-on-the-screen diagram and sliders in Panels / HUD, instead of rows of number boxes and buttons; drag a panel's grip in the list to reorder it.
 - **Touch Deck race pages** (Panels / HUD ▸ Touch Deck ▸ Race pages):
   - **Racer:**
     - your event and start, and the countdown and running time with checkpoints;
