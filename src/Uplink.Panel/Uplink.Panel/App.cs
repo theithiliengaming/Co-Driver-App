@@ -999,6 +999,24 @@ public class App : Application
 					Vehicle = acrossBar ? new() { new("tele-i-compact", 1.0), new("tele-i-loadout", 1.0) } : new() { new("tele-i-loadout", 1.0), new("tele-i-compact", 0.75) } });
 				MainWindow.SideBarPreview = true;
 			}
+			// CI (v2.1.3): the Side Bar editor at full size, on foot, with the new On Foot panel.
+			if (array.Contains("--sidebar-edit"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 0, Match = true, Margin = 40,
+					OnFoot = new() { new("tele-i-pilot", 1.0), new("tele-i-mission", 0.75), new("tele-game", 0.75) } });
+				SideBarSettings.SetEditing(true, false);
+				MainWindow.SideBarPreview = true;
+			}
+			if (array.Contains("--sidebar-foot-panel"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 8, Margin = 40,
+					OnFoot = new() { new("tele-i-pilot", 1.0), new("tele-i-mission", 1.0) } });
+				SideBarSettings.ForceOnFoot = true;
+				MainWindow.SideBarPreview = true;
+			}
+			// CI (v2.1.3): the Touch Deck with its race pages (no event linked on CI).
+			if (array.Contains("--deck-race"))
+				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "full", Race = new() { "racer", "control" }, RacePanels = new() { "turn", "rallycards" } });
 			if (array.Contains("--sidebar-across"))
 			{
 				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });

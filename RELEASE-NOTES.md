@@ -7,6 +7,35 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1.3
+
+- **Player panel** (it was called Pilot) now covers you on foot too. It shows:
+  - your name, role and credits;
+  - health, oxygen, hunger and thirst as rings;
+  - heart rate and body temperature;
+  - the air: **HELMET NEEDED** when it isn't breathable, and a warning if you're intoxicated;
+  - pressure, outside temperature, radiation and gravity;
+  - where you are and your CrimeStat;
+  - with the screen reader (r_DisplayInfo) on: your position and the way to Nav To, with distance and an arrow.
+  - **Shows ▾** (Telemetry ▸ Dashboard) picks which parts appear. The choice applies on the game, in the Side Bar and on the Touch Deck, and a part with no data hides by itself.
+  - The game's telemetry doesn't send FPS weapons, ammo, gadgets, armor, injuries, your helmet or your backpack yet, so those aren't shown.
+- **Edit the Side Bar on screen** (Panels / HUD ▸ Side Bar ▸ Edit on Screen…): the bar becomes editable where it is, at full size.
+  - Drag a panel's grip to reorder it; − and + size it; ✕ takes it out.
+  - Drag the orange grip to move the bar to any edge.
+  - A toolbar picks the list from a drop-down, places the bar with a click on a small screen diagram (edge, and start, middle or end), sets size, gap, length and distance from the edge with sliders, and adds panels. The settings in Panels / HUD follow along.
+- **Fixed:** the Side Bar (and the Touch Deck, when it's on the game's screen) now stays on top of the game in borderless mode, like the other panels.
+- **Simpler placement controls for the Side Bar:** the same click-on-the-screen diagram and sliders in Panels / HUD, instead of rows of number boxes and buttons; drag a panel's grip in the list to reorder it.
+- **Touch Deck race pages** (Panels / HUD ▸ Touch Deck ▸ Race pages):
+  - **Racer:**
+    - your event and start, and the countdown and running time with checkpoints;
+    - I'm Ready, Take Back, and Finish when the event lets you end your own run;
+    - the Turn Arrow and Rally Cards, when the event allows them.
+  - **Race Control (staff):**
+    - the event's state and drivers;
+    - Ping Racers, Start or Stop Event, Hold Starts, Red Flag, Continue and End Event;
+    - tap a driver for DNF, a penalty (+5, +10, +30 s) or Clear Penalty.
+  - Each button that changes an event takes a **second tap** to confirm, so nothing happens by accident and the game keeps focus.
+
 ## v2.1.2
 
 - **Side Bar** (Panels / HUD ▸ Side Bar): telemetry panels in one bar that stays put - upright on the left or right, or across the top or bottom - on the game or on a tablet or second screen such as a Xeneon Edge.

@@ -38,7 +38,7 @@ public sealed record TelemetryPanelsSettings
 		new("tele-i-fuel", "Fuel & Quantum", "Hydrogen, quantum fuel and boost in one ring, the quantum spool and calibration, destination, distance and time left", "vehicle.state.flight.instruments", "At a vehicle's controls"),
 		new("tele-i-loadout", "Loadout", "Guns as a segmented ring (ready, not ready, no power), missiles by type and decoys and noise as rows of dots", "weapons", "With weapon controls"),
 		new("tele-i-combat", "Combat", "Weapon group, each weapon ready or not, gimbals and stagger, decoys and noise", "weapons", "With weapon controls"),
-		new("tele-i-pilot", "Pilot", "Health, oxygen, hunger and thirst in one ring, CrimeStat, location, credits, temperature, gravity and radiation", "actor.state", "Once you're in the universe"),
+		new("tele-i-pilot", "Player", "You, on foot or in a seat: name, role and credits; health, oxygen, hunger and thirst in one ring; heart rate and body temperature; the air and whether you need your helmet; where you are and CrimeStat; and - with the screen reader on - your position and the way to Nav To. Pick the parts in Shows", "actor.state", "Once you're in the universe"),
 		new("tele-i-mission", "Mission", "The contract you track (objectives ring, time left, what's next) and your recent events", "", ""),
 		new("tele-game", "Game & Performance", "Game state and mode; with Game Telemetry Debug Info on: FPS, frame times, VRAM, ping, server FPS, shard", "game", "While the game runs")
 	};
@@ -86,6 +86,24 @@ public sealed record TelemetryPanelsSettings
 		this with { Levels = new Dictionary<string, int>(Levels) { [id] = Math.Clamp(level, 1, 3) } };
 
 	/// <summary>
+	/// v2.1.3: the sections a panel leaves out (owner, 31 Dec 2026: "add and remove information"), by panel id.
+	/// A section whose data isn't there (no telemetry, or no screen reader) hides by itself as well.
+	/// </summary>
+	public Dictionary<string, List<string>> HiddenSections { get; init; } = new();
+
+	public bool Shows(string id, string section) => !(HiddenSections.TryGetValue(id, out var l) && l.Contains(section));
+
+	public TelemetryPanelsSettings WithSection(string id, string section, bool show)
+	{
+		var all = new Dictionary<string, List<string>>(HiddenSections);
+		var list = all.TryGetValue(id, out var l) ? new List<string>(l) : new List<string>();
+		list.Remove(section);
+		if (!show) list.Add(section);
+		all[id] = list;
+		return this with { HiddenSections = all };
+	}
+
+	/// <summary>
 	/// What a panel's look depends on: a change makes it again (the look, the theme, its level; Flight also on whether
 	/// Vector is a panel of its own there).
 	/// </summary>
@@ -93,6 +111,7 @@ public sealed record TelemetryPanelsSettings
 	{
 		string key = Look + "|" + Theme + "|" + LevelOf(id);
 		if (id == "tele-i-flight") key += !ShowVector ? "|novector" : VectorApart(onGame) ? "|apart" : "|in";
+		if (HiddenSections.TryGetValue(id, out var hidden) && hidden.Count > 0) key += "|hide:" + string.Join(",", hidden.OrderBy(x => x, StringComparer.Ordinal));
 		return key;
 	}
 
@@ -155,6 +174,7 @@ public sealed record TelemetryPanelsSettings
 					HiddenInApp = s.HiddenInApp ?? new(),
 					OnGame = s.OnGame ?? new(),
 					Levels = s.Levels ?? new(),
+					HiddenSections = s.HiddenSections ?? new(),
 					Theme = TelemetryTheme.Named(s.Theme).Name,
 					Look = s.Look is "classic" or "glass" or "instruments" ? s.Look : "instruments"
 				};

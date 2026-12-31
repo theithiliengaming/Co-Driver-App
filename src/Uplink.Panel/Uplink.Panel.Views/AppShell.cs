@@ -61,6 +61,8 @@ public sealed class AppShell : UserControl
 	private readonly Window _window;
 	private readonly ShellViewModel _shell;
 	private readonly IEventDeskSource _desk;
+	/// <summary>v2.1.3: the event desk, for the Touch Deck's race pages.</summary>
+	public IEventDeskSource Desk => _desk;
 	private readonly StackPanel _rail = new StackPanel { Spacing = 2.0 };
 	private readonly StackPanel _railBottom = new StackPanel { Spacing = 2.0 };
 	private readonly ContentControl _host = new ContentControl();

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using Avalonia;
@@ -85,6 +86,27 @@ public static class TouchDeckPanel
 		}
 		root.Children.Add(new TextBlock { Text = "Telemetry panels in the deck", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
 		root.Children.Add(panels);
+
+		// v2.1.3: race pages on the deck.
+		var race = new WrapPanel();
+		CheckBox Toggle(string label, string tip, Func<TouchDeckSettings, List<string>> of, Func<TouchDeckSettings, List<string>, TouchDeckSettings> with, string key)
+		{
+			var c = new CheckBox { Content = label, IsChecked = of(s).Contains(key), Margin = new Thickness(0, 0, 14, 0) };
+			ToolTip.SetTip(c, tip);
+			c.IsCheckedChanged += (object? _, RoutedEventArgs _) => Set(x =>
+			{
+				var l = of(x).Where(v => v != key).ToList();
+				if (c.IsChecked == true) l.Add(key);
+				return with(x, l);
+			});
+			return c;
+		}
+		race.Children.Add(Toggle("Racer: Ready, Countdown, Timer, Finish", "Your event, I'm Ready and Take Back, the countdown and running time with checkpoints, and Finish when the event lets you end your own run.", x => x.Race, (x, l) => x with { Race = l }, "racer"));
+		race.Children.Add(Toggle("Race Control (staff)", "For event staff: the event's state and drivers; Ping Racers, Start, Stop, Hold, Red Flag, Continue, End; DNF and penalties. Each takes a second tap to confirm.", x => x.Race, (x, l) => x with { Race = l }, "control"));
+		race.Children.Add(Toggle("Turn Arrow", "On the racer page, when the event allows it.", x => x.RacePanels, (x, l) => x with { RacePanels = l }, "turn"));
+		race.Children.Add(Toggle("Rally Cards", "On the racer page, when the event allows them. Tap Previous and Next to flip.", x => x.RacePanels, (x, l) => x with { RacePanels = l }, "rallycards"));
+		root.Children.Add(new TextBlock { Text = "Race pages", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+		root.Children.Add(race);
 
 		var quick = new WrapPanel();
 		foreach (var (id, name) in TouchDeckWindow.QuickNames)

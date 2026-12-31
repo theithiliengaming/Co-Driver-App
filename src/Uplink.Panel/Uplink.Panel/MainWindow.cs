@@ -352,15 +352,20 @@ public class MainWindow : Window
 	/// <summary>
 	/// v2.1.2 Side Bar (Panels / HUD ▸ Side Bar): on the game (over its window, while it runs) or on another screen.
 	/// </summary>
+	private Views.SideBarEditorBar? _sideEditor;
+
 	private void SyncSideBar(ShellViewModel shell)
 	{
 		SideBarSettings s = SideBarSettings.Current;
 		GameWindowState game = shell.GameRect;
+		bool editing = SideBarSettings.Editing;
 		bool onGame = s.Screen == -2;
-		bool want = s.Shown && IsVisible && (!onGame || game.Found || SideBarPreview);
+		// While editing, the bar shows even when it's off or the game isn't running (then on the main screen).
+		bool want = IsVisible && (editing || s.Shown && (!onGame || game.Found || SideBarPreview));
 		if (!want)
 		{
 			if (_sideBar is { IsVisible: true }) _sideBar.Hide();
+			if (_sideEditor != null) { _sideEditor.Close(); _sideEditor = null; }
 			return;
 		}
 		if (_sideBar == null)
@@ -368,30 +373,46 @@ public class MainWindow : Window
 			_sideBar = new Views.SideBarWindow();
 			_sideBar.Closed += (object? _, EventArgs _) => _sideBar = null;
 		}
-		if (onGame)
+		(double X, double Y, double W, double H, double K) area;
+		if (onGame && (game.Found || !editing))
 		{
 			ScreenBox a = PanelScreen.Area(game);
 			double k = Screens.ScreenFromPoint(new PixelPoint((int)(a.X + a.W / 2), (int)(a.Y + a.H / 2)))?.Scaling ?? 1;
-			_sideBar.PlaceIn(a.X, a.Y, a.W, a.H, k);
+			area = (a.X, a.Y, a.W, a.H, k);
 		}
 		else
 		{
 			var screens = Screens.All;
 			if (screens.Count == 0) return;
-			var screen = s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen] : screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
+			var screen = onGame ? screens.FirstOrDefault(x => x.IsPrimary) ?? screens[0]
+				: s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen] : screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
 			PixelRect r = screen.WorkingArea;
-			_sideBar.PlaceIn(r.X, r.Y, r.Width, r.Height, screen.Scaling);
+			area = (r.X, r.Y, r.Width, r.Height, screen.Scaling);
 		}
+		_sideBar.PlaceIn(area.X, area.Y, area.W, area.H, area.K);
+		_sideBar.SetEditing(editing);
 		_sideBar.SetMode(onGame, shell.CurrentSettings.HudClickThrough);
 		long now = Environment.TickCount64;
 		if (now >= _sideNext)
 		{
 			_sideNext = now + 200;
 			Views.TelemetryData d = Views.TelemetryData.From(shell.Telemetry);
-			if (SideBarPreview && !d.Live) d = Views.TelemetryData.Sample();
+			if ((SideBarPreview || editing) && !d.Live) d = Views.TelemetryData.Sample();
 			_sideBar.Update(d);
 		}
 		if (!_sideBar.IsVisible) _sideBar.Show(this);
+		// The editor's toolbar, in the middle of the same area.
+		if (editing)
+		{
+			if (_sideEditor == null)
+			{
+				_sideEditor = new Views.SideBarEditorBar();
+				_sideEditor.Closed += (object? _, EventArgs _) => _sideEditor = null;
+				_sideEditor.Show(this);
+			}
+			_sideEditor.PlaceIn(area.X, area.Y, area.W, area.H, area.K);
+		}
+		else if (_sideEditor != null) { _sideEditor.Close(); _sideEditor = null; }
 	}
 
 	private Views.TouchDeckWindow? _deck;
@@ -577,6 +598,34 @@ public class MainWindow : Window
 
 	private bool _wasTransponder;
 	private Views.RallyCardsWindow? _rallyCards;
+	private TurnWindow? _deckTurn;
+
+	/// <summary>
+	/// v2.1.3: the Turn Arrow on the Touch Deck's racer page. A second turn panel, never shown as a window: its content
+	/// sits in the deck, and it gets the same route data as the one on the game. Off when the event doesn't allow it.
+	/// </summary>
+	private void SyncDeckTurn(ShellViewModel shell)
+	{
+		if (!Views.DeckRace.WantsTurn && _deckTurn == null) return;
+		if (_deckTurn == null)
+		{
+			_deckTurn = new TurnWindow();
+			if (_deckTurn.Content is Control c)
+			{
+				_deckTurn.Content = null;
+				Views.DeckRace.TurnContent = c;
+			}
+		}
+		if (!Views.DeckRace.WantsTurn) return;
+		RouteNext? next = shell.Nav.RouteNext;
+		if (next == null || shell.Core.PanelBlockedBy("turn") != null)
+		{
+			_deckTurn.HideRoute();
+			return;
+		}
+		NavTargetViewModel? nextTarget = shell.Nav.Targets.FirstOrDefault((NavTargetViewModel t) => t.Point.Id == next.Target.Point.Id);
+		_deckTurn.Show(next, shell.Nav.RouteTurn, nextTarget?.StraightKm, nextTarget?.Fix ?? "", shell.Core.PanelBlockedBy("notes") == null, true, shell.Nav.RouteObstacles);
+	}
 	private Views.TripMeterWindow? _tripMeter;
 	private Views.HeadingTapeWindow? _headingTape;
 	private Views.FlightHudWindow? _flightHud;
@@ -638,7 +687,7 @@ public class MainWindow : Window
 		_gameWasFront = front;
 		if (!front || (!cameToFront && now < _nextRaise)) return;
 		_nextRaise = now + 1000;
-		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _speedo, _partyStatus, _teamStatus })
+		foreach (Window? w in new Window?[] { _overlay, _hud, _turn, _navMap, _navToBar, _raceHud, _rallyCards, _tripMeter, _headingTape, _flightHud, _speedo, _partyStatus, _teamStatus, _sideBar, _sideEditor, _deck })
 			Uplink.Panel.Interop.Win32Topmost.Raise(w);
 		foreach (Views.TelemetryOverlayWindow w in _teleWindows.Values)
 			if (w.IsVisible) Uplink.Panel.Interop.Win32Topmost.Raise(w);
@@ -806,6 +855,7 @@ public class MainWindow : Window
 		{
 			sh.Core.TransponderTick(sh.ReaderRunning);
 			SyncRallyCards(sh);
+			SyncDeckTurn(sh);
 			SyncTripMeter(sh);
 			SyncHeadingTape(sh);
 			SyncFlightHud(sh);

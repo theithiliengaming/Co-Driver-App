@@ -71,6 +71,10 @@ public sealed record TouchDeckSettings
 	public bool Labels { get; init; } = true;
 	/// <summary>Telemetry panels shown beside the buttons (ids).</summary>
 	public List<string> Panels { get; init; } = new();
+	/// <summary>v2.1.3: race pages on the deck - "racer" (Ready, countdown, timer, Finish) and "control" (Race Control, staff).</summary>
+	public List<string> Race { get; init; } = new();
+	/// <summary>v2.1.3: the event's panels on the deck's racer page, when the event allows them: "turn", "rallycards".</summary>
+	public List<string> RacePanels { get; init; } = new();
 	/// <summary>Quick commands left out (ids).</summary>
 	public List<string> HiddenQuick { get; init; } = new();
 
@@ -88,6 +92,8 @@ public sealed record TouchDeckSettings
 				return s with
 				{
 					Panels = s.Panels ?? new(),
+					Race = s.Race ?? new(),
+					RacePanels = s.RacePanels ?? new(),
 					HiddenQuick = s.HiddenQuick ?? new(),
 					Shape = s.Shape is "full" or "bar" or "column" ? s.Shape : "full",
 					Edge = s.Edge is "top" or "bottom" or "left" or "right" ? s.Edge : "bottom",

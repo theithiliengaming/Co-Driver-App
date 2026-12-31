@@ -46,6 +46,7 @@ internal static class Instruments
 		"tele-i-combat" => "cross",
 		"tele-i-compact" => "flight",
 		"tele-i-loadout" => "missile",
+		"tele-i-foot" => "user",
 		"tele-i-pilot" => "user",
 		"tele-i-mission" => "clip",
 		_ => "gauge"
@@ -79,10 +80,11 @@ internal static class Instruments
 			case "tele-i-ship": Ship(m, k); break;
 			case "tele-i-fuel": Fuel(m, k); break;
 			case "tele-i-combat": Combat(m, k); break;
-			case "tele-i-pilot": Pilot(m, k); break;
+			case "tele-i-pilot": OnFoot(m, k); break;
 			case "tele-i-mission": Mission(m, k); break;
 			case "tele-i-compact": Compact(m, k); break;
 			case "tele-i-loadout": Loadout(m, k, across); break;
+			case "tele-i-foot": OnFoot(m, k); break; // v2.1.3: merged into Player
 		}
 	}
 
@@ -874,61 +876,172 @@ internal static class Instruments
 		return g;
 	}
 
-	// ───────────────────────── Pilot
+	// ───────────────────────── Player (v2.1.3: On Foot merged in)
 
-	private static void Pilot(TelemetryModuleView m, Kit k)
+	/// <summary>The parts of a panel that can be left out, with where their data comes from (for its Shows menu).</summary>
+	public static IReadOnlyList<(string Key, string Name, string Source)> SectionsOf(string id) => id switch
 	{
-		TextBlock name = new TextBlock { FontSize = 16, FontWeight = FontWeight.Bold, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+		"tele-i-pilot" or "tele-i-foot" => new[]
+		{
+			("who", "Name, Role & Credits", "Telemetry"),
+			("vitals", "Vitals", "Telemetry"),
+			("body", "Heart Rate & Body", "Telemetry"),
+			("air", "Air & Helmet", "Telemetry"),
+			("place", "Place & CrimeStat", "Telemetry"),
+			("position", "Position & Nav To", "Screen reader (r_DisplayInfo)")
+		},
+		_ => Array.Empty<(string, string, string)>()
+	};
+
+	/// <summary>
+	/// For walking around (owner, 31 Dec 2026), from what the game sends today: vitals, heart rate and body temperature,
+	/// the air and whether it needs a helmet, where you are; and, with the screen reader on, your position and the way to
+	/// Nav To. Each part can be left out, and a part whose data isn't there hides by itself. The game's telemetry has no
+	/// weapons, ammo, gadgets, armor, injuries, helmet or backpack yet: room for those when CIG sends them.
+	/// </summary>
+	private static void OnFoot(TelemetryModuleView m, Kit k)
+	{
+		TelemetryPanelsSettings set = TelemetryPanelsSettings.Current;
+		bool Want(string section) => set.Shows("tele-i-pilot", section);
+		var root = new StackPanel { Spacing = 8 };
+
+		// Air & Helmet: a chip that says whether you can breathe here, plus the intoxication warning.
+		var airIcon = new IconView("helmet", 13, Kit.White);
+		TextBlock airText = new TextBlock { FontSize = 10.5, FontWeight = FontWeight.Bold, LetterSpacing = 0.5, VerticalAlignment = VerticalAlignment.Center };
+		var airChip = new Border { CornerRadius = new CornerRadius(3), Padding = new Thickness(6, 2), Child = Row(5, airIcon, airText) };
+		TextBlock intoxText = new TextBlock { Text = "INTOXICATED", FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Draw.Brush(Kit.Minor), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+		var airHead = Spread(airChip, intoxText);
+		TextBlock press = Num(11, Kit.White, FontWeight.Medium), outside = Num(11, Kit.White, FontWeight.Medium), rad = Num(11, Kit.White, FontWeight.Medium), grav = Num(11, Kit.White, FontWeight.Medium);
+		var airRow = new UniformGrid { Columns = 4, IsVisible = k.L < 3, Children = { Row(3, new IconView("gauge", 12, Kit.Muted), press), Row(3, new IconView("thermo", 12, Kit.Muted), outside), Row(3, new IconView("rad", 12, Kit.Muted), rad), Row(3, new IconView("grav", 12, Kit.Muted), grav) } };
+		ToolTip.SetTip(airRow, "Air pressure, outside temperature, radiation and gravity");
+		var air = new StackPanel { Spacing = 6, Children = { airHead, airRow } };
+
+		// Vitals: health, oxygen, hunger and thirst as rings inside each other.
+		var ring = new RingView(84, 6, k.L == 3 ? new IconView("heart", 14, Kit.White) : null);
+		var (legend, setLegend) = Legend(k, ("heart", Kit.Good, "Health"), ("o2", k.Inst, "Oxygen"), ("food", k.Acc, "Hunger"), ("drop", k.Sec, "Thirst"));
+		var vitals = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		vitals.Children.Add(ring);
+		legend.Margin = new Thickness(12, 0, 0, 0);
+		Grid.SetColumn(legend, 1);
+		vitals.Children.Add(legend);
+
+		// Heart rate and body temperature.
+		TextBlock bpm = Num(13, Kit.White, FontWeight.Bold), bodyTemp = Num(13, Kit.White, FontWeight.Bold);
+		var bodyRow = new UniformGrid { Columns = 2, Children = { Row(5, new IconView("heart", 13, Draw.Brush(Kit.Good)), bpm), Row(5, new IconView("thermo", 13, k.InstB), bodyTemp) } };
+		ToolTip.SetTip(bodyRow, "Heart rate and body temperature");
+
+		// Place & CrimeStat.
+		TextBlock place = new TextBlock { FontSize = 12, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 		var crime = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
 		var boxes = new List<Border>();
 		for (int i = 0; i < 5; i++) { var b = new Border { Width = 8, Height = 8, BorderThickness = new Thickness(1), BorderBrush = k.InstB }; boxes.Add(b); crime.Children.Add(b); }
-		var crimeRow = Row(4, crime);
-		if (k.L == 1) crimeRow.Children.Insert(0, Label("CrimeStat", Kit.Muted, 8));
-		ToolTip.SetTip(crimeRow, "CrimeStat");
+		ToolTip.SetTip(crime, "CrimeStat");
+		var placeRow = Spread(Row(5, new IconView("pin", 12, k.AccB), place), crime);
+
+		// Position & Nav To, from the screen reader.
+		TextBlock body = Label("", Kit.Muted, 8.5);
+		TextBlock latlon = Num(11, Kit.White, FontWeight.Medium), height = Num(11, Kit.White, FontWeight.Medium);
+		var arrow = new TextBlock { Text = "▲", FontSize = 14, Foreground = k.AccB, VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = RelativePoint.Center, RenderTransform = new RotateTransform(0) };
+		TextBlock navName = new TextBlock { FontSize = 11.5, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 170 };
+		TextBlock navKm = Num(12, Kit.White, FontWeight.Bold);
+		var navRow = Spread(Row(6, arrow, navName), navKm);
+		var position = new StackPanel { Spacing = 4, Children = { body, Spread(Row(4, new IconView("nav", 12, Kit.Muted), latlon), Row(4, new IconView("agl", 12, Kit.Muted), height)), navRow } };
+		if (k.L == 3) body.IsVisible = false;
+
+		// Name, role & credits.
+		TextBlock who = new TextBlock { FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 		TextBlock role = Label("", Kit.Muted, 8.5);
-		role.IsVisible = k.L == 1;
-		var ring = new RingView(92, 7, k.L == 3 ? new IconView("heart", 15, Kit.White) : null);
-		var (legend, setLegend) = Legend(k, ("heart", Kit.Good, "Health"), ("o2", k.Inst, "Oxygen"), ("food", k.Acc, "Hunger"), ("drop", k.Sec, "Thirst"));
-		var mid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-		mid.Children.Add(ring);
-		legend.Margin = new Thickness(12, 0, 0, 0);
-		Grid.SetColumn(legend, 1);
-		mid.Children.Add(legend);
-		TextBlock place = new TextBlock { FontSize = 12, Foreground = Kit.White, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 		TextBlock credits = Num(11, Kit.White, FontWeight.Medium);
 		var creditRow = Row(4, new IconView("credits", 12, Kit.Muted), credits);
 		creditRow.IsVisible = k.L < 3;
-		TextBlock temp = Num(11, Kit.White, FontWeight.Medium), grav = Num(11, Kit.White, FontWeight.Medium), rad = Num(11, Kit.White, FontWeight.Medium);
-		var env = Row(12, Row(4, new IconView("thermo", 12, Kit.Muted), temp), Row(4, new IconView("grav", 12, Kit.Muted), grav), Row(4, new IconView("rad", 12, Kit.Muted), rad));
-		env.IsVisible = k.L < 3;
-		m.Add(new StackPanel
+		var whoBox = new StackPanel { Spacing = 2, Children = { Spread(Row(8, new IconView("user", 14, Kit.White), who), creditRow), role } };
+		role.IsVisible = k.L == 1;
+
+		var parts = new List<(string Key, Control View)> { ("who", whoBox), ("air", air), ("vitals", vitals), ("body", bodyRow), ("place", placeRow), ("position", position) };
+		foreach (var (key, view) in parts)
+			if (Want(key)) root.Children.Add(view);
+		if (root.Children.Count == 0) root.Children.Add(new TextBlock { Text = "Every part is turned off (Telemetry ▸ Dashboard ▸ Shows).", FontSize = 11, Foreground = Kit.Muted, TextWrapping = TextWrapping.Wrap });
+
+		m.Add(root, d =>
 		{
-			Spacing = 8,
-			Children = { Spread(Row(8, new IconView("user", 14, Kit.White), name), crimeRow), role, mid, Spread(Row(5, new IconView("pin", 12, k.AccB), place), creditRow), env }
-		}, d =>
-		{
-			name.Text = d.T(A + "player_name");
-			int cs = int.TryParse(d.T(A + "crime_stat"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int c) ? c : 0;
-			for (int i = 0; i < 5; i++)
+			bool tele = d.Has("actor.");
+			foreach (var (key, view) in parts)
+				if (key != "position") view.IsVisible = tele;
+			if (tele)
 			{
-				boxes[i].Background = i < cs ? Draw.Brush(Kit.Major) : Brushes.Transparent;
-				boxes[i].BorderBrush = cs > 0 ? Draw.Brush(Kit.Major) : k.InstB;
+				bool? breathable = d.N(AE + "breathable_atmosphere") is double bv ? bv == 1 : null;
+				Color c = breathable == false ? Kit.Major : Kit.Good;
+				airChip.Background = new SolidColorBrush(Draw.Fade(c, 0.22));
+				airChip.BorderBrush = Draw.Brush(c);
+				airChip.BorderThickness = new Thickness(1);
+				airText.Foreground = Draw.Brush(c);
+				airIcon.Brush = Draw.Brush(c);
+				airText.Text = breathable == false ? "HELMET NEEDED" : breathable == true ? "AIR OK" : "AIR ?";
+				ToolTip.SetTip(airChip, breathable == false ? "The air here isn't breathable: keep your helmet on. (The game doesn't say whether yours is on.)" : "The air here is breathable.");
+				int intox = (int)(d.N(AV + "intoxication_level") ?? 0);
+				intoxText.IsVisible = intox > 0;
+				intoxText.Text = k.L == 1 ? $"INTOXICATED {intox}" : "INTOX " + intox;
+				press.Text = d.N(AV + "pressure") is double pr ? $"{pr:0.00}" : "-";
+				outside.Text = d.N(AE + "external_temperature") is double ot ? $"{ot:0}°" : "-";
+				rad.Text = d.N(AE + "ambient_radiation_rate") is double ra ? $"{ra:0.000}" : "-";
+				grav.Text = d.N(AV + "gravity") is double g ? $"{g:0.00} g" : "-";
+				who.Text = d.T(A + "player_name");
+				string r0 = d.T(A + "crew_role");
+				role.Text = d.T(A + "locomotion") + (r0 is "-" or "UNSPECIFIED" ? "" : " · " + r0);
+				credits.Text = d.N(A + "uec_balance") is double u ? u.ToString("N0", CultureInfo.InvariantCulture) : "-";
+				double? h = Ratio(d, AV + "health"), o = Ratio(d, AV + "oxygen"), hu = Ratio(d, AV + "hunger"), th = Ratio(d, AV + "thirst");
+				ring.SetStack(new (double?, Color)[] { (h, Kit.Good), (o, k.Inst), (hu, k.Acc), (th, k.Sec) });
+				setLegend(0, h is double hv ? $"{hv * 100:0}" : "-");
+				setLegend(1, o is double ov ? $"{ov * 100:0}" : "-");
+				setLegend(2, hu is double uv ? $"{uv * 100:0}" : "-");
+				setLegend(3, th is double tv ? $"{tv * 100:0}" : "-");
+				double? hr = d.N(AV + "heart_rate");
+				bpm.Text = hr is double b ? $"{b:0} bpm" : "-";
+				bpm.Foreground = hr > 150 ? Draw.Brush(Kit.Minor) : Kit.White;
+				double? bt = d.N(AV + "body_temperature.current");
+				bodyTemp.Text = bt is double t ? $"{t:0.0}°" : "-";
+				place.Text = d.Snapshot is { Location.Count: > 0 } snap ? string.Join(" · ", snap.Location.Skip(Math.Max(0, snap.Location.Count - 2))) : d.T(A + "location.jurisdiction.display_name");
+				if (d.N(A + "location.armistice_zone") == 1) place.Text += " · Armistice";
+				int cs = int.TryParse(d.T(A + "crime_stat"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cv) ? cv : 0;
+				for (int i = 0; i < 5; i++)
+				{
+					boxes[i].Background = i < cs ? Draw.Brush(Kit.Major) : Brushes.Transparent;
+					boxes[i].BorderBrush = cs > 0 ? Draw.Brush(Kit.Major) : k.InstB;
+				}
 			}
-			string r = d.T(A + "crew_role");
-			role.Text = d.T(A + "locomotion") + (r is "-" or "UNSPECIFIED" ? "" : " · " + r) + (d.N(A + "location.armistice_zone") == 1 ? " · Armistice" : "");
-			double? h = Ratio(d, AV + "health"), o = Ratio(d, AV + "oxygen"), hu = Ratio(d, AV + "hunger"), th = Ratio(d, AV + "thirst");
-			ring.SetStack(new (double?, Color)[] { (h, Kit.Good), (o, k.Inst), (hu, k.Acc), (th, k.Sec) });
-			setLegend(0, h is double hv ? $"{hv * 100:0}" : "-");
-			setLegend(1, o is double ov ? $"{ov * 100:0}" : "-");
-			setLegend(2, hu is double uv ? $"{uv * 100:0}" : "-");
-			setLegend(3, th is double tv ? $"{tv * 100:0}" : "-");
-			place.Text = d.Snapshot is { Location.Count: > 0 } s ? string.Join(" · ", s.Location.Skip(Math.Max(0, s.Location.Count - 2))) : d.T(A + "location.jurisdiction.display_name");
-			credits.Text = d.N(A + "uec_balance") is double u ? u.ToString("N0", CultureInfo.InvariantCulture) : "-";
-			temp.Text = d.N(AV + "body_temperature.current") is double t ? $"{t:0.0}°" : "-";
-			grav.Text = d.N(AV + "gravity") is double g ? $"{g:0.00} g" : "-";
-			rad.Text = d.N(AE + "ambient_radiation_rate") is double ra ? $"{ra:0.000}" : "-";
+
+			// Position: only while the screen reader runs and has a fix.
+			var sh = Shell;
+			bool reader = sh is { ReaderRunning: true } && sh.Nav.HasFix && sh.Nav.HereLocal is not null;
+			position.IsVisible = reader;
+			if (!reader || sh == null) return;
+			body.Text = sh.Nav.Container;
+			latlon.Text = sh.Nav.Latitude + "  " + sh.Nav.Longitude;
+			height.Text = sh.Nav.Height;
+			if (sh.ResolveNavTo() is { } target && sh.Nav.HereLocal is Uplink.Contracts.Vec3 here)
+			{
+				navRow.IsVisible = true;
+				navName.Text = target.Name;
+				double km = Math.Sqrt(Math.Pow(target.At.X - here.X, 2) + Math.Pow(target.At.Y - here.Y, 2) + Math.Pow(target.At.Z - here.Z, 2));
+				navKm.Text = km < 1 ? $"{km * 1000:0} m" : $"{km:0.0} km";
+				double? radius = sh.BodyRadiusKm(sh.Nav.HereContainer);
+				double? heading = sh.TapeHeading();
+				if (radius is double r && heading is double hd)
+				{
+					var a = Uplink.Navigation.Geodetic.ToGeographic(here, r);
+					var bpt = Uplink.Navigation.Geodetic.ToGeographic(target.At, r);
+					double p1 = a.LatitudeDegrees * Math.PI / 180, p2 = bpt.LatitudeDegrees * Math.PI / 180, dl = (bpt.LongitudeDegrees - a.LongitudeDegrees) * Math.PI / 180;
+					double bearing = Math.Atan2(Math.Sin(dl) * Math.Cos(p2), Math.Cos(p1) * Math.Sin(p2) - Math.Sin(p1) * Math.Cos(p2) * Math.Cos(dl)) * 180 / Math.PI;
+					((RotateTransform)arrow.RenderTransform!).Angle = ((bearing - hd) % 360 + 360) % 360;
+					arrow.Opacity = 1;
+				}
+				else arrow.Opacity = 0.35;
+			}
+			else navRow.IsVisible = false;
 		});
 	}
+
+	// ───────────────────────── Pilot
 
 	// ───────────────────────── Mission
 

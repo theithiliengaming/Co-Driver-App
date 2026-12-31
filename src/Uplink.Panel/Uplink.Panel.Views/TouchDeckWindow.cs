@@ -36,6 +36,7 @@ public sealed class TouchDeckWindow : Window
 	private readonly Dictionary<string, Border> _tabButtons = new();
 	private readonly LayoutTransformControl _scaler = new();
 	private string _built = "";
+	private DeckRace? _race;
 
 	public string Shape { get; private set; } = "";
 
@@ -111,7 +112,8 @@ public sealed class TouchDeckWindow : Window
 		TouchDeckSettings s = TouchDeckSettings.Current;
 		var tools = TouchCommands.Current;
 		string shape = s.Shape + "|" + s.Edge + "|" + s.Scale + "|" + s.Labels + "|" + string.Join(",", s.Panels) + "|" + string.Join(",", s.HiddenQuick)
-			+ "|" + tools?.Feature + ":" + string.Join(",", tools?.Commands.Select(c => c.Id) ?? Array.Empty<string>()) + "|" + TelemetryPanelsSettings.Current.Theme + TelemetryPanelsSettings.Current.Look;
+			+ "|" + tools?.Feature + ":" + string.Join(",", tools?.Commands.Select(c => c.Id) ?? Array.Empty<string>()) + "|" + TelemetryPanelsSettings.Current.Theme + TelemetryPanelsSettings.Current.Look
+			+ "|" + string.Join(",", s.Race) + ":" + string.Join(",", s.RacePanels);
 		if (shape == _built) return;
 		_built = shape;
 		_lit.Clear();
@@ -142,11 +144,14 @@ public sealed class TouchDeckWindow : Window
 		}
 
 		Control panels = PanelsView(s);
+		// v2.1.3: the race pages (racer and Race Control), when picked.
+		_race = s.Race.Count > 0 ? new DeckRace(_shell, AppShell.Current?.Desk, s) : null;
 		Control body;
 		if (s.Shape == "full")
 		{
 			var grid = new StackPanel { Spacing = 12, Margin = new Thickness(14) };
 			grid.Children.Add(new WrapPanel { Children = { Section("App", tabs), Section("Quick", quick) } });
+			if (_race != null) grid.Children.Add(Section("Race", _race));
 			grid.Children.Add(Section(feature, toolStrip));
 			if (_panels.Count > 0) grid.Children.Add(panels);
 			// No sideways scrolling: the button rows wrap to the screen's width instead.
@@ -172,7 +177,14 @@ public sealed class TouchDeckWindow : Window
 			Dock side = vertical ? (s.Edge == "right" ? Dock.Right : Dock.Left) : (s.Edge == "top" ? Dock.Top : Dock.Bottom);
 			DockPanel.SetDock(scroller, side);
 			dock.Children.Add(scroller);
-			if (_panels.Count > 0) dock.Children.Add(panels);
+			if (_race != null || _panels.Count > 0)
+			{
+				// Beside the bar: the race pages first, then the panels.
+				var side2 = new StackPanel { Spacing = 12, Margin = new Thickness(12) };
+				if (_race != null) side2.Children.Add(_race);
+				if (_panels.Count > 0) side2.Children.Add(panels);
+				dock.Children.Add(new ScrollViewer { Content = side2, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+			}
 			body = dock;
 		}
 		_scaler.Child = body;
@@ -330,6 +342,7 @@ public sealed class TouchDeckWindow : Window
 	{
 		foreach (var (b, on, accent) in _lit) Paint(b, on?.Invoke() == true, accent);
 		PaintTabs(AppShell.Current?.OpenPage ?? "");
+		_race?.Refresh();
 		if (_panels.Count == 0) return;
 		TelemetryData d = TelemetryData.From(_shell.Telemetry);
 		foreach (TelemetryModuleView v in _panels) v.Update(d);

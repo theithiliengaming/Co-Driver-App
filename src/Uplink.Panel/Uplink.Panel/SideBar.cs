@@ -72,8 +72,8 @@ public sealed record SideBarSettings
 		Margin = Math.Clamp(s.Margin, 0, 400),
 		Align = s.Align is "start" or "center" or "end" ? s.Align : "start",
 		Offset = Math.Clamp(s.Offset, -4000, 4000),
-		Vehicle = (s.Vehicle ?? new()).Where(i => i != null && i.Id != null).Select(i => i with { Size = Math.Clamp(i.Size, 0.4, 2.0) }).ToList(),
-		OnFoot = (s.OnFoot ?? new()).Where(i => i != null && i.Id != null).Select(i => i with { Size = Math.Clamp(i.Size, 0.4, 2.0) }).ToList()
+		Vehicle = (s.Vehicle ?? new()).Where(i => i != null && i.Id != null).Select(i => i.Id == "tele-i-foot" ? i with { Id = "tele-i-pilot" } : i).DistinctBy(i => i.Id).Select(i => i with { Size = Math.Clamp(i.Size, 0.4, 2.0) }).ToList(),
+		OnFoot = (s.OnFoot ?? new()).Where(i => i != null && i.Id != null).Select(i => i.Id == "tele-i-foot" ? i with { Id = "tele-i-pilot" } : i).DistinctBy(i => i.Id).Select(i => i with { Size = Math.Clamp(i.Size, 0.4, 2.0) }).ToList()
 	};
 
 	public static void Set(SideBarSettings s)
@@ -89,6 +89,32 @@ public sealed record SideBarSettings
 	{
 		Current = Clean(s);
 		Changed?.Invoke();
+	}
+
+	/// <summary>
+	/// v2.1.3 (owner, 31 Dec 2026): editing the bar where it is, at full size - drag panels to reorder, drag the bar to
+	/// an edge. For this run only; the bar shows the list being edited.
+	/// </summary>
+	public static bool Editing { get; private set; }
+	public static bool EditingVehicle { get; private set; } = true;
+	public static event Action? EditingChanged;
+
+	public static void SetEditing(bool on, bool? vehicle = null)
+	{
+		Editing = on;
+		if (vehicle is bool v) EditingVehicle = v;
+		EditingChanged?.Invoke();
+		Changed?.Invoke();
+	}
+
+	/// <summary>Sizes a panel can take, smallest first.</summary>
+	public static readonly double[] Steps = { 0.55, 0.75, 1.0, 1.25 };
+
+	public static double Step(double size, int by)
+	{
+		int i = Array.FindIndex(Steps, z => Math.Abs(z - size) < 0.06);
+		if (i < 0) i = 2;
+		return Steps[Math.Clamp(i + by, 0, Steps.Length - 1)];
 	}
 
 	/// <summary>CI: show the on-foot list even with the sample's vehicle.</summary>
