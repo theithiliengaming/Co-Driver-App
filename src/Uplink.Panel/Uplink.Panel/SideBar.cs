@@ -91,6 +91,32 @@ public sealed record SideBarSettings
 		Changed?.Invoke();
 	}
 
+	/// <summary>
+	/// v2.1.3 (owner, 31 Dec 2026): editing the bar where it is, at full size - drag panels to reorder, drag the bar to
+	/// an edge. For this run only; the bar shows the list being edited.
+	/// </summary>
+	public static bool Editing { get; private set; }
+	public static bool EditingVehicle { get; private set; } = true;
+	public static event Action? EditingChanged;
+
+	public static void SetEditing(bool on, bool? vehicle = null)
+	{
+		Editing = on;
+		if (vehicle is bool v) EditingVehicle = v;
+		EditingChanged?.Invoke();
+		Changed?.Invoke();
+	}
+
+	/// <summary>Sizes a panel can take, smallest first.</summary>
+	public static readonly double[] Steps = { 0.55, 0.75, 1.0, 1.25 };
+
+	public static double Step(double size, int by)
+	{
+		int i = Array.FindIndex(Steps, z => Math.Abs(z - size) < 0.06);
+		if (i < 0) i = 2;
+		return Steps[Math.Clamp(i + by, 0, Steps.Length - 1)];
+	}
+
 	/// <summary>CI: show the on-foot list even with the sample's vehicle.</summary>
 	public static bool ForceOnFoot;
 

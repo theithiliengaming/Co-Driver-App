@@ -352,15 +352,20 @@ public class MainWindow : Window
 	/// <summary>
 	/// v2.1.2 Side Bar (Panels / HUD ▸ Side Bar): on the game (over its window, while it runs) or on another screen.
 	/// </summary>
+	private Views.SideBarEditorBar? _sideEditor;
+
 	private void SyncSideBar(ShellViewModel shell)
 	{
 		SideBarSettings s = SideBarSettings.Current;
 		GameWindowState game = shell.GameRect;
+		bool editing = SideBarSettings.Editing;
 		bool onGame = s.Screen == -2;
-		bool want = s.Shown && IsVisible && (!onGame || game.Found || SideBarPreview);
+		// While editing, the bar shows even when it's off or the game isn't running (then on the main screen).
+		bool want = IsVisible && (editing || s.Shown && (!onGame || game.Found || SideBarPreview));
 		if (!want)
 		{
 			if (_sideBar is { IsVisible: true }) _sideBar.Hide();
+			if (_sideEditor != null) { _sideEditor.Close(); _sideEditor = null; }
 			return;
 		}
 		if (_sideBar == null)
@@ -368,30 +373,46 @@ public class MainWindow : Window
 			_sideBar = new Views.SideBarWindow();
 			_sideBar.Closed += (object? _, EventArgs _) => _sideBar = null;
 		}
-		if (onGame)
+		(double X, double Y, double W, double H, double K) area;
+		if (onGame && (game.Found || !editing))
 		{
 			ScreenBox a = PanelScreen.Area(game);
 			double k = Screens.ScreenFromPoint(new PixelPoint((int)(a.X + a.W / 2), (int)(a.Y + a.H / 2)))?.Scaling ?? 1;
-			_sideBar.PlaceIn(a.X, a.Y, a.W, a.H, k);
+			area = (a.X, a.Y, a.W, a.H, k);
 		}
 		else
 		{
 			var screens = Screens.All;
 			if (screens.Count == 0) return;
-			var screen = s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen] : screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
+			var screen = onGame ? screens.FirstOrDefault(x => x.IsPrimary) ?? screens[0]
+				: s.Screen >= 0 && s.Screen < screens.Count ? screens[s.Screen] : screens.LastOrDefault(x => !x.IsPrimary) ?? screens[0];
 			PixelRect r = screen.WorkingArea;
-			_sideBar.PlaceIn(r.X, r.Y, r.Width, r.Height, screen.Scaling);
+			area = (r.X, r.Y, r.Width, r.Height, screen.Scaling);
 		}
+		_sideBar.PlaceIn(area.X, area.Y, area.W, area.H, area.K);
+		_sideBar.SetEditing(editing);
 		_sideBar.SetMode(onGame, shell.CurrentSettings.HudClickThrough);
 		long now = Environment.TickCount64;
 		if (now >= _sideNext)
 		{
 			_sideNext = now + 200;
 			Views.TelemetryData d = Views.TelemetryData.From(shell.Telemetry);
-			if (SideBarPreview && !d.Live) d = Views.TelemetryData.Sample();
+			if ((SideBarPreview || editing) && !d.Live) d = Views.TelemetryData.Sample();
 			_sideBar.Update(d);
 		}
 		if (!_sideBar.IsVisible) _sideBar.Show(this);
+		// The editor's toolbar, in the middle of the same area.
+		if (editing)
+		{
+			if (_sideEditor == null)
+			{
+				_sideEditor = new Views.SideBarEditorBar();
+				_sideEditor.Closed += (object? _, EventArgs _) => _sideEditor = null;
+				_sideEditor.Show(this);
+			}
+			_sideEditor.PlaceIn(area.X, area.Y, area.W, area.H, area.K);
+		}
+		else if (_sideEditor != null) { _sideEditor.Close(); _sideEditor = null; }
 	}
 
 	private Views.TouchDeckWindow? _deck;

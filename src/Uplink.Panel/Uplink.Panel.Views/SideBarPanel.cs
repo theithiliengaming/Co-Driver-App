@@ -14,7 +14,26 @@ public static class SideBarPanel
 {
 	private static readonly (string Name, double Size)[] Sizes = { ("Large", 1.25), ("Normal", 1.0), ("Small", 0.75), ("Tiny", 0.55) };
 
+	/// <summary>The card, rebuilt when the bar is changed on the screen, so its controls and lists follow.</summary>
 	public static Control Build(Control from)
+	{
+		var host = new ContentControl { Content = BuildCard(from) };
+		string seen = Json(SideBarSettings.Current);
+		void OnChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+		{
+			string now = Json(SideBarSettings.Current);
+			if (now == seen || !SideBarSettings.Editing && host.IsKeyboardFocusWithin) { seen = now; return; }
+			seen = now;
+			host.Content = BuildCard(from);
+		});
+		host.AttachedToVisualTree += (_, _) => SideBarSettings.Changed += OnChanged;
+		host.DetachedFromVisualTree += (_, _) => SideBarSettings.Changed -= OnChanged;
+		return host;
+	}
+
+	private static string Json(SideBarSettings s) => System.Text.Json.JsonSerializer.Serialize(s);
+
+	private static Control BuildCard(Control from)
 	{
 		var root = new StackPanel { Spacing = 8 };
 		root.Children.Add(new TextBlock { Text = "Side Bar", Classes = { "section" } });
@@ -30,7 +49,10 @@ public static class SideBarPanel
 
 		var shown = new CheckBox { Content = "Show the Side Bar", IsChecked = s.Shown };
 		shown.IsCheckedChanged += (object? _, RoutedEventArgs _) => Set(x => x with { Shown = shown.IsChecked == true });
-		root.Children.Add(shown);
+		var edit = new Button { Content = "Edit on Screen…", Padding = new Thickness(12, 4) };
+		ToolTip.SetTip(edit, "Edit the bar where it is, at full size: drag panels to reorder them and the bar to any edge. The lists here follow.");
+		edit.Click += (_, _) => SideBarSettings.SetEditing(true, SideBarSettings.EditingVehicle);
+		root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { shown, edit } });
 
 		var screen = new ComboBox { MinWidth = 260 };
 		void FillScreens()
