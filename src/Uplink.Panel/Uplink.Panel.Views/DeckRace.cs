@@ -185,7 +185,10 @@ public sealed class DeckRace : StackPanel
 			if (l.StartUtc is { } st)
 			{
 				TimeSpan left = st - Now;
-				bits.Add(left > TimeSpan.Zero ? $"starts in {(int)left.TotalMinutes}:{left.Seconds:00}" : "started " + st.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture));
+				bits.Add(left <= TimeSpan.Zero ? "started " + st.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)
+					: left.TotalDays >= 1 ? "starts " + st.ToLocalTime().ToString("ddd d MMM, HH:mm", CultureInfo.InvariantCulture)
+					: left.TotalHours >= 1 ? $"starts in {(int)left.TotalHours} h {left.Minutes:00} min"
+					: $"starts in {(int)left.TotalMinutes}:{left.Seconds:00}");
 			}
 			if (l.Coordinator.Length > 0) bits.Add("Race control: " + l.Coordinator);
 			if (l.TeamName is { Length: > 0 } t) bits.Add("Team " + t);
@@ -255,6 +258,8 @@ public sealed class DeckRace : StackPanel
 	private Control RallyBox()
 	{
 		var canvas = new RallyCardCanvas { Width = 240, Height = 240 };
+		var frame = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(4), Padding = new Thickness(4), Child = canvas };
+		var empty = Note("No rally deck picked: choose one under Routes ▸ Rally Cards, or the event's deck.");
 		var count = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) };
 		_refresh.Add(() =>
 		{
@@ -264,7 +269,9 @@ public sealed class DeckRace : StackPanel
 			int at = Math.Clamp(s.Card, 0, Math.Max(0, n - 1));
 			var card = n > 0 ? deck!.Cards[at] : null;
 			if (!ReferenceEquals(canvas.Card, card)) { canvas.Card = card; canvas.InvalidateVisual(); }
-			count.Text = n > 0 ? $"{at + 1} / {n}" : "no deck";
+			frame.IsVisible = n > 0;
+			empty.IsVisible = n == 0;
+			count.Text = n > 0 ? $"{at + 1} / {n}" : "";
 		});
 		var flip = new StackPanel
 		{
@@ -276,7 +283,7 @@ public sealed class DeckRace : StackPanel
 				Big("redo", "Next", () => { _shell.FlipRallyCard(1); return Task.CompletedTask; }, () => true, Inst)
 			}
 		};
-		return new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 12, 12), Children = { new Border { Background = Brushes.White, CornerRadius = new CornerRadius(4), Padding = new Thickness(4), Child = canvas }, flip } };
+		return new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 12, 12), Children = { frame, empty, flip } };
 	}
 
 	// ───────────────────────── race control
