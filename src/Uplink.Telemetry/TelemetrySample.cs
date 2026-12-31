@@ -7,6 +7,35 @@ internal static class TelemetrySample
 {
 	public static Proto.TelemetryStreamResponse Frame()
 	{
+		Proto.TelemetryStreamResponse f = Build();
+		if (GameTelemetryClient.HeavySample) Heavy(f);
+		return f;
+	}
+
+	/// <summary>CI: a heavy fighter's loadout - three gun types, five missile types, many countermeasures.</summary>
+	private static void Heavy(Proto.TelemetryStreamResponse f)
+	{
+		var w = f.Weapons;
+		w.Weapons.Clear();
+		void Add(string name, int n, int ready, bool power = true)
+		{
+			for (int i = 0; i < n; i++) w.Weapons.Add(new Proto.WeaponState { Name = name, IsPowered = power, ReadyToFire = i < ready, ContainedInPreset = true });
+		}
+		Add("M6A Laser Cannon", 2, 2);
+		Add("CF-447 Rhino Repeater", 4, 3);
+		Add("GT-870 Mark 3 Gatling", 2, 0, power: false);
+		Add("Ignite II Missile", 8, 6);
+		Add("Arrester III Missile", 4, 4);
+		Add("Dominator II Missile", 4, 1);
+		Add("Thunderbolt III Missile", 2, 2);
+		Add("Seeker IX Torpedo", 2, 2);
+		w.Countermeasures.Clear();
+		w.Countermeasures.Add(new Proto.Countermeasures { Type = Proto.Countermeasures.Types.CountermeasureType.Decoy, Amount = 48 });
+		w.Countermeasures.Add(new Proto.Countermeasures { Type = Proto.Countermeasures.Types.CountermeasureType.Noise, Amount = 9 });
+	}
+
+	private static Proto.TelemetryStreamResponse Build()
+	{
 		static Proto.Availability On() => new() { Enabled = true, Active = true };
 		static Proto.Availability Off() => new() { Enabled = true, Active = false };
 		long now = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -111,7 +140,7 @@ internal static class TelemetrySample
 							Altitude = 1834f, RadarAltitude = 212.5f, VerticalSpeedIndicator = -4.6f, AtmosphericDensity = 0.42f, Heading = 247.3f
 						}
 					},
-					Power = new Proto.VehiclePowerState { Powerplants = true, Engines = true, Weapons = false, Coolers = true, LifeSupport = true, GravityGenerators = true, Sensors = true, ShieldGenerators = true, ShieldEmitters = true },
+					Power = new Proto.VehiclePowerState { Powerplants = true, Engines = true, Weapons = true, Coolers = true, LifeSupport = true, GravityGenerators = true, Sensors = true, ShieldGenerators = true, ShieldEmitters = true },
 					Shields = new Proto.VehicleShields { Level = 0.86f, Faces = { 0.92f, 0.78f } },
 					Health = 0.94f,
 					MasterMode = new Proto.VehicleMasterModeState { Mode = Proto.VehicleMasterMode.Navigation, Spooled = true },
@@ -129,8 +158,15 @@ internal static class TelemetrySample
 				PresetName = "All Weapons",
 				Weapons =
 				{
-					new Proto.WeaponState { Name = "CF-337 Panther Repeater", IsPowered = false, ReadyToFire = false, ContainedInPreset = true },
-					new Proto.WeaponState { Name = "CF-337 Panther Repeater", IsPowered = false, ReadyToFire = false, ContainedInPreset = true }
+					new Proto.WeaponState { Name = "CF-337 Panther Repeater", IsPowered = true, ReadyToFire = true, ContainedInPreset = true },
+					new Proto.WeaponState { Name = "CF-337 Panther Repeater", IsPowered = true, ReadyToFire = true, ContainedInPreset = true },
+					new Proto.WeaponState { Name = "CF-227 Badger Repeater", IsPowered = true, ReadyToFire = false, ContainedInPreset = true },
+					new Proto.WeaponState { Name = "CF-227 Badger Repeater", IsPowered = false, ReadyToFire = false, ContainedInPreset = true },
+					new Proto.WeaponState { Name = "Ignite II Missile", IsPowered = true, ReadyToFire = true, ContainedInPreset = false },
+					new Proto.WeaponState { Name = "Ignite II Missile", IsPowered = true, ReadyToFire = true, ContainedInPreset = false },
+					new Proto.WeaponState { Name = "Ignite II Missile", IsPowered = true, ReadyToFire = false, ContainedInPreset = false },
+					new Proto.WeaponState { Name = "Arrester III Missile", IsPowered = true, ReadyToFire = true, ContainedInPreset = false },
+					new Proto.WeaponState { Name = "Arrester III Missile", IsPowered = true, ReadyToFire = true, ContainedInPreset = false }
 				},
 				Countermeasures =
 				{

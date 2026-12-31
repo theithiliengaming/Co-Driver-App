@@ -68,6 +68,7 @@ internal static class Icons
 		["grav"] = "M 12 3 v 9 M 8 8 l 4 4 4 -4 M 4 19 c 3 -3 13 -3 16 0",
 		["radar"] = "M 3 12 A 9 9 0 1 0 21 12 A 9 9 0 1 0 3 12 Z M 8 12 A 4 4 0 1 0 16 12 A 4 4 0 1 0 8 12 Z M 12 12 l 6 -6",
 		["quantum"] = "M 12 3 a 9 9 0 1 0 9 9 M 12 7 a 5 5 0 1 0 5 5 M 10.8 12 A 1.2 1.2 0 1 0 13.2 12 A 1.2 1.2 0 1 0 10.8 12 Z",
+		["gun"] = "M 3 9 h 11 c 4 0 6 1.5 6 3 s -2 3 -6 3 H 3 z M 7 9 v 6",
 		["missile"] = "M 14 4 h 6 v 6 l -9 9 -6 -6 z M 5 19 l -2 2 M 8 16 l -3 -3",
 		["hit"] = "M 12 3 l 2 6 6 -2 -4 5 4 5 -6 -2 -2 6 -2 -6 -6 2 4 -5 -4 -5 6 2 z",
 		["drop"] = "M 12 3 c 4 5 6 8 6 11 a 6 6 0 0 1 -12 0 c 0 -3 2 -6 6 -11 z",
@@ -168,6 +169,31 @@ internal static class Draw
 		return Math.Ceiling(v / 100000) * 100000;
 	}
 
+	/// <summary>
+	/// Text along a circle round <paramref name="c"/>, centered on the angle <paramref name="deg"/> (0 at the top,
+	/// clockwise), with its foot on radius <paramref name="r"/> and its tops outward. Returns the half-span in degrees.
+	/// </summary>
+	public static double CurvedText(DrawingContext ctx, string text, Point c, double r, double deg, double size, IBrush brush, FontWeight weight = FontWeight.SemiBold)
+	{
+		if (text.Length == 0 || r <= 0) return 0;
+		var face = new Typeface(FontFamily.Default, FontStyle.Normal, weight);
+		var parts = text.Select(ch => new FormattedText(ch.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, size, brush)).ToList();
+		double total = parts.Sum(f => f.WidthIncludingTrailingWhitespace);
+		double span = total / r * 180 / Math.PI;
+		double along = 0;
+		foreach (FormattedText f in parts)
+		{
+			double w = f.WidthIncludingTrailingWhitespace;
+			double a = deg - span / 2 + (along + w / 2) / r * 180 / Math.PI;
+			along += w;
+			Point at = At(c, r, a);
+			// The glyph's box: centered across, its bottom on the circle, turned to face out.
+			Matrix m = Matrix.CreateTranslation(-w / 2, -f.Height * 0.86) * Matrix.CreateRotation(a * Math.PI / 180) * Matrix.CreateTranslation(at.X, at.Y);
+			using (ctx.PushTransform(m)) ctx.DrawText(f, new Point(0, 0));
+		}
+		return span / 2;
+	}
+
 	public static string Short(double metres) => metres >= 1000 ? $"{metres / 1000:0.#} km" : $"{metres:0} m";
 }
 
@@ -238,6 +264,17 @@ internal sealed class RingView : Grid
 			_dial.Arcs.Add(new Arc(r, _width, 0, 360, Draw.Fade(rings[i].Color, 0.15)));
 			if (rings[i].Value is double v && v > 0.005) _dial.Arcs.Add(new Arc(r, _width, 0, 359.8 * Math.Clamp(v, 0, 1), rings[i].Color, Round: true));
 		}
+		_dial.InvalidateVisual();
+	}
+
+	/// <summary>A ring in equal segments, each its own color (the guns: ready, not ready, no power).</summary>
+	public void SetColors(IReadOnlyList<Color> segments)
+	{
+		_dial.Arcs.Clear();
+		int count = Math.Clamp(segments.Count, 1, 24);
+		double each = 360.0 / count, gap = count == 1 ? 0 : Math.Min(4, each * 0.25);
+		for (int i = 0; i < count; i++)
+			_dial.Arcs.Add(new Arc(_r, _width, i * each + gap / 2, each - gap, i < segments.Count ? segments[i] : Color.FromArgb(30, 255, 255, 255)));
 		_dial.InvalidateVisual();
 	}
 

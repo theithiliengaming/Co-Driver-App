@@ -65,7 +65,7 @@ public static class AppUpdate
 		"pending-crew.json", "offered-to-races.txt", "party-local.json", "race-hud.json", "start-mode.json", "routes-settings.json", "race-control.key", "rally-cards.json",
 		"game-telemetry.json", "telemetry-panels.json", "storage-folders.json", "flight-bests.json", "ground-map.json", "my-maps-moved.json",
 		"examples-installed.txt", "overlay-layout.json", "overlay-extras.json", "group-panels.json", "app-flavour.txt",
-		"inputs.json", "touch-deck.json"
+		"inputs.json", "touch-deck.json", "side-bar.json"
 	};
 	public static readonly string[] KeepFolders = { "routes", "runs", "rally-decks", "flight-courses", "terrain", "maps-local" };
 

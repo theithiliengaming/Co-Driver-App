@@ -970,6 +970,40 @@ public class App : Application
 				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "full", Panels = new() { "tele-i-flight", "tele-i-fuel" } });
 			if (array.Contains("--deck-bar-preview"))
 				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "bar", Edge = "bottom", Labels = false, Panels = new() { "tele-i-flight", "tele-i-ship", "tele-i-fuel" } });
+			// CI (v2.1.2): the Side Bar upright on the left of the main screen - the vehicle list, or the on-foot list.
+			if (array.Contains("--sidebar-preview") || array.Contains("--sidebar-foot"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100 });
+				SideBarSettings.ForceOnFoot = array.Contains("--sidebar-foot");
+				MainWindow.SideBarPreview = true;
+			}
+			// CI: a joined shared column (Gap 0) in the middle of the left edge, and the new Flight Compact and Loadout panels.
+			if (array.Contains("--sidebar-join"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 0, Match = true, Align = "center", Margin = 120,
+					Vehicle = new() { new("tele-i-flight", 1.0), new("tele-i-fuel", 0.75), new("tele-i-ship", 0.75) } });
+				MainWindow.SideBarPreview = true;
+			}
+			if (array.Contains("--sidebar-compact"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 0, Match = true, Margin = 120,
+					Vehicle = new() { new("tele-i-compact", 1.0), new("tele-i-loadout", 1.0), new("tele-i-mission", 0.75) } });
+				MainWindow.SideBarPreview = true;
+			}
+			// CI: the Loadout with a heavy fighter's weapons, in a column and in a bar across the bottom.
+			if (array.Contains("--sample-heavy")) Uplink.Telemetry.GameTelemetryClient.HeavySample = true;
+			if (array.Contains("--sidebar-loadout") || array.Contains("--sidebar-loadout-across"))
+			{
+				bool acrossBar = array.Contains("--sidebar-loadout-across");
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = acrossBar ? "bottom" : "left", LengthPct = acrossBar ? 96 : 100, Gap = 0, Match = true, Margin = acrossBar ? 40 : 120,
+					Vehicle = acrossBar ? new() { new("tele-i-compact", 1.0), new("tele-i-loadout", 1.0) } : new() { new("tele-i-loadout", 1.0), new("tele-i-compact", 0.75) } });
+				MainWindow.SideBarPreview = true;
+			}
+			if (array.Contains("--sidebar-across"))
+			{
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });
+				MainWindow.SideBarPreview = true;
+			}
 			int fromAt = Array.IndexOf(array, "--tele-from");
 			if (fromAt >= 0 && fromAt + 1 < array.Length) Uplink.Panel.Views.TelemetryDashboard.PreviewFrom = array[fromAt + 1];
 			int levelAt = Array.IndexOf(array, "--tele-level");

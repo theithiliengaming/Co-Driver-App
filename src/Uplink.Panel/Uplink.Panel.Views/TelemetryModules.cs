@@ -80,7 +80,8 @@ public sealed class TelemetryModuleView : Border
 
 	public string Id => _info.Id;
 
-	public TelemetryModuleView(TelemetryPanelInfo info, bool onGame)
+	/// <param name="across">v2.1.2: laid out for a bar across the screen (the Side Bar along the top or bottom).</param>
+	public TelemetryModuleView(TelemetryPanelInfo info, bool onGame, bool across = false)
 	{
 		_info = info;
 		if (PluginRuntime.Panel(info.Id) is { } plugin)
@@ -124,7 +125,7 @@ public sealed class TelemetryModuleView : Border
 			};
 			Child = new StackPanel { Spacing = 9, Children = { title, _missing, _body } };
 			if (info.Id.StartsWith("tele-i-", StringComparison.Ordinal))
-				Instruments.Fill(this, info.Id, settings.LevelOf(info.Id), withVector: settings.ShowVector && !settings.VectorApart(onGame));
+				Instruments.Fill(this, info.Id, settings.LevelOf(info.Id), withVector: settings.ShowVector && !settings.VectorApart(onGame), across);
 			else TelemetryModules.Fill(this, info.Id);
 			return;
 		}
