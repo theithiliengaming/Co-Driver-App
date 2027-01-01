@@ -7,6 +7,21 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1.4
+
+- **Arena Commander:** routes, flight courses, practice and racing now work on Arena Commander race maps, for driving and for flight.
+  - **Crossroads of Crime** (raced as Hathor Highlands) and **Winner's Circle** (on Ellis 3) are recognized. More maps can be added from one r_DisplayInfo capture each.
+  - Every route and flight course there has an **Arena map** box, for example "Hathor Highlands · Crossroads of Crime". It shows in your lists and is saved with the route.
+- **Player Loadout:** write your on-foot kit. Open it from Telemetry ▸ Dashboard ▸ Loadout ▸ Shows ▾ ▸ Player Loadout….
+  - **What goes in a kit:** weapons (slot, magazines, optic, barrel, underbarrel, crafted bonuses), grenades, med and oxy pens, gadgets, armor pieces, and your backpack and its capacity.
+  - Keep several kits and switch between them.
+  - The **Loadout** panel shows your kit while you're on foot or in EVA, and the ship view when you're seated. Shows ▾ can keep it to one or the other.
+  - It shows what you wrote, not what's left, because the game doesn't send any of this.
+- **Player panel:**
+  - **State:** a chip shows ON FOOT, EVA, PILOT, GUNNER or CREW with the current mode (e.g. PILOT · FLIGHT), DOWNED or DEAD.
+  - **CrimeStat** now sits beside your name, so a long place name no longer cuts it off on a small panel.
+- **Route Map Previewer:** zooms out far enough to show a whole long route in a small panel, and fits again when you resize it.
+
 ## v2.1.3
 
 - **Player panel** (it was called Pilot) now covers you on foot too. It shows:
