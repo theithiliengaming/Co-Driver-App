@@ -1065,7 +1065,8 @@ public class MainWindow : Window
 		{
 			bool thisSession = t.Laps.Contains(l);
 			string label = (thisSession ? "L" + l.Number : l.Utc.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
-			rows.Add(new RaceHudWindow.LapRow(label, LapTimer.Clock(l.Ms), !l.Valid ? l.Why : pb != null ? LapTimer.Delta(l.Ms - pb.Ms) : "", Sectors(l), null, !l.Valid, false));
+			bool isBest = pb != null && l.Valid && l.Ms == pb.Ms && l.Utc == pb.Utc;
+			rows.Add(new RaceHudWindow.LapRow(label, LapTimer.Clock(l.Ms), !l.Valid ? l.Why : isBest ? "★ best" : pb != null ? LapTimer.Delta(l.Ms - pb.Ms) : "", Sectors(l), isBest ? gold : null, !l.Valid, false));
 		}
 		return (new RacePanelView(top, big, bottom, tone), rows);
 	}

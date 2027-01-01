@@ -230,10 +230,28 @@ public class SettingsView : UserControl
 					(Control)new TextBlock { Text = "sideways", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)padX,
 					(Control)new TextBlock { Text = "down", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)padY } },
 				(Control)new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { (Control)new TextBlock { Text = "size", VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, (Control)scale } },
-				(Control)note
+				(Control)note,
+				(Control)LapBoardOptions()
 			}
 		};
 		return card;
+	}
+
+	/// <summary>v2.1.5: the lap board in practice - how many latest laps under the best one, and sector times.</summary>
+	private static Control LapBoardOptions()
+	{
+		RaceHudSettings now = RaceHudSettings.Current;
+		var laps = PlaceControls.Slider("Latest laps", 0, 15, 1, now.RecentLaps, v => $"{v:0}",
+			v => { }, v => RaceHudSettings.Set(RaceHudSettings.Current with { RecentLaps = (int)v }), "How many of your latest laps the board lists under your best lap.", 180);
+		var sectors = new ToggleSwitch { Content = "Sector times beside each lap", IsChecked = now.LapSectors };
+		sectors.IsCheckedChanged += (object? _, RoutedEventArgs _) => RaceHudSettings.Set(RaceHudSettings.Current with { LapSectors = sectors.IsChecked == true });
+		var note = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap,
+			Text = "Lap practice: on a route with a start/finish gate (right-click a point in My Routes ▸ Make It a Timing Gate), Race ▸ Practice times a lap every time you drive through the line. The panel then shows the lap under way (00'00\"000), your split at each checkpoint gate against your best, your best lap on top, and your latest laps under it."
+		};
+		note.Classes.Add("value-dim");
+		return new StackPanel { Spacing = 8.0, Margin = new Thickness(0, 6, 0, 0), Children = { new TextBlock { Text = "Lap Board", FontWeight = FontWeight.SemiBold }, laps, sectors, note } };
 	}
 
 	/// <summary>ROUTES: the route keys (keyboard, mouse or joystick buttons) and where the route bar sits on the game.</summary>
