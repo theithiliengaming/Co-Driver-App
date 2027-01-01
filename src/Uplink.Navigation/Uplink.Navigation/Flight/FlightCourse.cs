@@ -99,7 +99,7 @@ public sealed class FlightCourse
 	/// <summary>"local" (a moon or planet, <see cref="Container"/>) or "global" (in space, e.g. around a station).</summary>
 	public string Frame { get; set; } = "local";
 	public string Container { get; set; } = "";
-	/// <summary>v2.1.5: where the course is, in words - for an Arena Commander map, which all read as "planet".</summary>
+	/// <summary>v2.1.4: where the course is, in words - for an Arena Commander map, which all read as "planet".</summary>
 	public string Place { get; set; } = "";
 	public List<FlightGate> Gates { get; set; } = new();
 	/// <summary>Gate ids in the order they're passed; the first is the start, the last the finish.</summary>

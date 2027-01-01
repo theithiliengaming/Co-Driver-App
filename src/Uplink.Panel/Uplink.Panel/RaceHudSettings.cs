@@ -15,25 +15,25 @@ public sealed record RaceHudSettings
 	/// <summary>1 = 460 × 150 pixels.</summary>
 	public double Scale { get; init; } = 1.0;
 
-	/// <summary>v2.1.5 lap practice: how many of the latest laps the board lists under the best lap (0-15).</summary>
+	/// <summary>v2.1.4 lap practice: how many of the latest laps the board lists under the best lap (0-15).</summary>
 	public int RecentLaps { get; init; } = 5;
 
-	/// <summary>v2.1.5 lap practice: each lap's sector times beside it.</summary>
+	/// <summary>v2.1.4 lap practice: each lap's sector times beside it.</summary>
 	public bool LapSectors { get; init; } = true;
 
-	/// <summary>v2.1.5 lap board size: "small" (time, best, last lap), "normal", or "large" (bigger, sectors and ideal lap).</summary>
+	/// <summary>v2.1.4 lap board size: "small" (time, best, last lap), "normal", or "large" (bigger, sectors and ideal lap).</summary>
 	public string LapSize { get; init; } = "normal";
 
 	/// <summary>
-	/// v2.1.5 who turns lap timing on in practice: "route" (the route's own Lap Timing switch) or "racer" (yours: the
+	/// v2.1.4 who turns lap timing on in practice: "route" (the route's own Lap Timing switch) or "racer" (yours: the
 	/// switch here or the Lap Timing key, on any route with a start/finish gate).
 	/// </summary>
 	public string LapMode { get; init; } = "route";
 
-	/// <summary>v2.1.5: your own lap timing switch, used when <see cref="LapMode"/> is "racer".</summary>
+	/// <summary>v2.1.4: your own lap timing switch, used when <see cref="LapMode"/> is "racer".</summary>
 	public bool LapsOn { get; init; } = true;
 
-	/// <summary>v2.1.5 keys (keyboard, mouse or joystick/HOTAS/HOSAS buttons): lap timing on/off, restart the lap, board size.</summary>
+	/// <summary>v2.1.4 keys (keyboard, mouse or joystick/HOTAS/HOSAS buttons): lap timing on/off, restart the lap, board size.</summary>
 	public string LapToggleKey { get; init; } = "";
 	public string LapRestartKey { get; init; } = "";
 	public string LapSizeKey { get; init; } = "";

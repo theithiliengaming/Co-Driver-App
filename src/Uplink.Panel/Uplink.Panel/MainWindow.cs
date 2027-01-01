@@ -935,7 +935,7 @@ public class MainWindow : Window
 				: pr.Text ?? "";
 			view = new RacePanelView(vs, string.IsNullOrEmpty(pr.Countdown) ? "0:00.0" : pr.Countdown, last, pr.Urgent ? RaceTone.Count : RaceTone.Running);
 		}
-		// v2.1.5 lap practice: on a route with a start/finish gate, the panel is a lap board.
+		// v2.1.4 lap practice: on a route with a start/finish gate, the panel is a lap board.
 		List<RaceHudWindow.LapRow>? lapRows = null;
 		if (LapPreview != null)
 			(view, lapRows) = LapBoard(LapPreview, new List<LapRecord>(), settings, DateTime.UtcNow);
@@ -1156,7 +1156,7 @@ public class MainWindow : Window
 	/// Everything the Nav Map draws, turned heading-up around the racer. With no position yet, or nothing on this body,
 	/// the frame carries a message instead; with no heading yet it is drawn north-up.
 	/// </summary>
-	/// <param name="navigationOn">Something to navigate by: a track, or a route on the game (v2.1.5: no track needed).</param>
+	/// <param name="navigationOn">Something to navigate by: a track, or a route on the game (v2.1.4: no track needed).</param>
 	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn, MapDefinition? track, RouteStore? routes = null)
 	{
 		double rangeNow = settings.AutoZoom ? NavMapSettings.AutoRange(nav.RouteNext?.Km) : settings.RangeKm;

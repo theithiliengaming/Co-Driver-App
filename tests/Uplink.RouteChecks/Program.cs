@@ -2104,7 +2104,7 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	Directory.Delete(dir, true);
 }
 
-// v2.1.5 lap practice (owner, 1 Jan 2027): a route with a start/finish line and checkpoints, driven round and round.
+// v2.1.4 lap practice (owner, 1 Jan 2027): a route with a start/finish line and checkpoints, driven round and round.
 {
 	const double R = 1000.0; // Arena Commander's ground, km
 	// A loop 400 m across on the ground at 0°N 0°E: a point at angle a (degrees round the loop, counterclockwise from east).
@@ -2159,6 +2159,18 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	clock = lapT0;
 	for (double a = 20; a >= -400; a -= 1) { wrongWay.Feed(On(a), "planet", clock); clock = clock.AddMilliseconds(200); }
 	Check(wrongWay.Laps.Count == 0 && wrongWay.State == LapState.Waiting, "lap circuit: driving the wrong way through the line starts nothing");
+
+	// A start/finish ring (a sphere of 25 m around the point): a lap starts on coming into it, not while you sit in it.
+	var ringLoop = loop.Clone();
+	ringLoop.Points[0].Gate = new RouteGate { Kind = RouteGate.Start, Shape = RouteGate.Ring, RadiusM = 25 };
+	ringLoop.Points[2].Gate = new RouteGate { Kind = RouteGate.Checkpoint, Shape = RouteGate.Ring, RadiusM = 25 };
+	ringLoop.Points[4].Gate = new RouteGate { Kind = RouteGate.Checkpoint, Shape = RouteGate.Ring, RadiusM = 25 };
+	var ringTimer = new LapTimer(LapCircuit.From(ringLoop)!, null);
+	clock = lapT0;
+	for (int k = 0; k < 30; k++) { ringTimer.Feed(On(0), "planet", clock); clock = clock.AddMilliseconds(200); }
+	Check(ringTimer.State == LapState.Waiting && ringTimer.Laps.Count == 0, "start ring: sitting inside it starts nothing");
+	for (double a = -20; a <= 740; a += 1) { ringTimer.Feed(On(a), "planet", clock); clock = clock.AddMilliseconds(200); }
+	Check(ringTimer.Laps.Count == 2 && ringTimer.Laps.All(l => l.Valid && Math.Abs(l.Ms - 72000) < 400 && l.Splits.All(x => x is long)), "start ring: a lap each time you come into it, checkpoint rings split it (" + string.Join(", ", ringTimer.Laps.Select(l => l.Ms)) + " ms)");
 }
 
 // The Route Map as a globe.

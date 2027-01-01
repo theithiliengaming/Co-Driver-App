@@ -704,7 +704,7 @@ public sealed partial class RoutesView
 		top.Children.Add(heads);
 		_editorHead.Children.Add(top);
 		titles.Children.Add(nameRow);
-		// v2.1.5 (owner): a route with a start/finish gate is a lap circuit; its own switch says whether practice times laps.
+		// v2.1.4 (owner): a route with a start/finish gate is a lap circuit; its own switch says whether practice times laps.
 		if (layer.Points.Any(o => o.Gate?.Kind == RouteGate.Start))
 		{
 			var lapsOn = new ToggleSwitch { Content = "Lap Timing: times a lap every pass through the start/finish line in practice", IsChecked = layer.LapsEnabled, FontSize = 12.0 };
@@ -712,7 +712,7 @@ public sealed partial class RoutesView
 			lapsOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => { layer.LapsEnabled = lapsOn.IsChecked == true; _vm.Save(layer); };
 			titles.Children.Add(lapsOn);
 		}
-		// v2.1.5: on an Arena Commander map (they all read as "planet"), the route names its map.
+		// v2.1.4: on an Arena Commander map (they all read as "planet"), the route names its map.
 		if (arena || layer.Place.Length > 0)
 		{
 			TextBox place = new TextBox { Text = layer.Place, FontSize = 12.0, Watermark = "Arena map, e.g. Hathor Highlands · Crossroads of Crime", MinWidth = 300.0, MaxWidth = 420.0, MaxLength = 120, HorizontalAlignment = HorizontalAlignment.Left };
@@ -923,21 +923,22 @@ public sealed partial class RoutesView
 	private const string RowColumns = "32,30,30,150,*,26,44,26,24";
 
 	/// <summary>
-	/// v2.1.5: a gated point's timing gate, under its row: what it is (drop-down), how wide (a line) or how big (a ring)
+	/// v2.1.4: a gated point's timing gate, under its row: what it is (drop-down), how wide (a line) or how big (a ring)
 	/// with a slider, and, for a line, a turn from "along the route" with a slider.
 	/// </summary>
 	private Control GateLine(RouteLayer layer, RoutePoint p)
 	{
 		RouteGate g = p.Gate!;
-		string kindNow = g.Shape == RouteGate.Ring ? "ring" : g.Kind == RouteGate.Start ? "start" : "line";
-		var kind = PlaceControls.Choice(new[] { ("start", "Start/Finish Line"), ("line", "Checkpoint Line"), ("ring", "Checkpoint Ring"), ("none", "No Gate") }, kindNow, v =>
+		string kindNow = (g.Kind == RouteGate.Start ? "start" : "cp") + (g.Shape == RouteGate.Ring ? "ring" : "line");
+		var kind = PlaceControls.Choice(new[] { ("startline", "Start/Finish Line"), ("startring", "Start/Finish Ring"), ("cpline", "Checkpoint Line"), ("cpring", "Checkpoint Ring"), ("none", "No Gate") }, kindNow, v =>
 		{
 			if (v == "none") p.Gate = null;
 			else
 			{
-				if (v == "start") foreach (RoutePoint o in layer.Points.Where(o => o.Id != p.Id && o.Gate?.Kind == RouteGate.Start)) o.Gate!.Kind = RouteGate.Checkpoint;
-				g.Kind = v == "start" ? RouteGate.Start : RouteGate.Checkpoint;
-				g.Shape = v == "ring" ? RouteGate.Ring : RouteGate.Line;
+				bool start = v.StartsWith("start", StringComparison.Ordinal);
+				if (start) foreach (RoutePoint o in layer.Points.Where(o => o.Id != p.Id && o.Gate?.Kind == RouteGate.Start)) o.Gate!.Kind = RouteGate.Checkpoint;
+				g.Kind = start ? RouteGate.Start : RouteGate.Checkpoint;
+				g.Shape = v.EndsWith("ring", StringComparison.Ordinal) ? RouteGate.Ring : RouteGate.Line;
 			}
 			_vm.Save(layer);
 			Redraw();
@@ -1385,21 +1386,22 @@ public sealed partial class RoutesView
 		int at = inOrder.FindIndex(o => o.Id == p.Id);
 		RoutePoint? above = at > 0 ? inOrder[at - 1] : null;
 		RoutePoint? below = at >= 0 && at < inOrder.Count - 1 ? inOrder[at + 1] : null;
-		// v2.1.5 (owner): timing gates. A start/finish gate makes the route a lap circuit; checkpoint gates split laps.
+		// v2.1.4 (owner): timing gates. A start/finish gate makes the route a lap circuit; checkpoint gates split laps.
 		void SetGate(RouteGate? g)
 		{
 			if (g?.Kind == RouteGate.Start)
 				foreach (RoutePoint o in layer.Points.Where(o => o.Id != p.Id && o.Gate?.Kind == RouteGate.Start)) o.Gate!.Kind = RouteGate.Checkpoint;
 			p.Gate = g;
 			_vm.Save(layer);
-			Say(g == null ? NameOnly(p) + " has no gate now" : NameOnly(p) + (g.Kind == RouteGate.Start ? " is the start/finish line: practice times a lap every time you go through it" : " is a checkpoint gate: it splits the lap"));
+			Say(g == null ? NameOnly(p) + " has no gate now" : NameOnly(p) + (g.Kind == RouteGate.Start ? (g.Shape == RouteGate.Ring ? " is the start/finish ring: practice times a lap every time you come into it" : " is the start/finish line: practice times a lap every time you go through it") : " is a checkpoint gate: it splits the lap"));
 		}
 		var gateMenu = new MenuItem { Header = p.Gate == null ? "Make It a Timing Gate" : "Timing Gate" };
 		gateMenu.ItemsSource = new List<object>
 		{
 			MenuItem("Start/Finish Line", p.Gate?.Kind != RouteGate.Start || p.Gate.Shape != RouteGate.Line, () => SetGate(new RouteGate { Kind = RouteGate.Start, Shape = RouteGate.Line, WidthM = p.Gate?.WidthM ?? 40 })),
+			MenuItem("Start/Finish Ring", p.Gate?.Kind != RouteGate.Start || p.Gate.Shape != RouteGate.Ring, () => SetGate(new RouteGate { Kind = RouteGate.Start, Shape = RouteGate.Ring, RadiusM = p.Gate?.RadiusM ?? 25 })),
 			MenuItem("Checkpoint Line", p.Gate?.Kind != RouteGate.Checkpoint || p.Gate.Shape != RouteGate.Line, () => SetGate(new RouteGate { Kind = RouteGate.Checkpoint, Shape = RouteGate.Line, WidthM = p.Gate?.WidthM ?? 40 })),
-			MenuItem("Checkpoint Ring", p.Gate?.Shape != RouteGate.Ring, () => SetGate(new RouteGate { Kind = p.Gate?.Kind ?? RouteGate.Checkpoint, Shape = RouteGate.Ring, RadiusM = p.Gate?.RadiusM ?? 25 })),
+			MenuItem("Checkpoint Ring", p.Gate?.Kind != RouteGate.Checkpoint || p.Gate.Shape != RouteGate.Ring, () => SetGate(new RouteGate { Kind = RouteGate.Checkpoint, Shape = RouteGate.Ring, RadiusM = p.Gate?.RadiusM ?? 25 })),
 			MenuItem("No Gate", p.Gate != null, () => SetGate(null))
 		};
 		var mine = new List<object>

@@ -90,7 +90,7 @@ public sealed record LapCircuit(Guid RouteId, string Name, string Container, Fli
 public enum LapState { Waiting, OnLap }
 
 /// <summary>
-/// v2.1.5 lap practice (owner, 1 Jan 2027): drive a route with a start/finish gate round and round. Each time through
+/// v2.1.4 lap practice (owner, 1 Jan 2027): drive a route with a start/finish gate round and round. Each time through
 /// the start line ends one lap and starts the next; the checkpoint gates between split it into sectors (only the next one
 /// in order counts). Keeps every lap of the session, the best, and splits and sectors against your personal best.
 /// Positions come from the screen reader only; telemetry is never used to time a lap.
@@ -141,6 +141,16 @@ public sealed class LapTimer
 	}
 
 	/// <summary>One reading: your position on the circuit's moon or planet, and when.</summary>
+	/// <summary>
+	/// Where in the move (0-1) it went through the gate: a line the right way, or into a ring (a sphere around the point).
+	/// A ring counts when you come into it, not while you stay inside, so sitting in the start ring doesn't keep starting laps.
+	/// </summary>
+	public static double? Through(FlightGate gate, Vec3 from, Vec3 here)
+	{
+		if (gate.Shape == GateShapes.Sphere && Vec.Distance(from, gate.At) * 1000.0 <= gate.RadiusM) return null;
+		return FlightGeometry.Crossing(gate, from, here, true);
+	}
+
 	public void Feed(Vec3? local, string? container, DateTime utc)
 	{
 		if (local is not Vec3 here || !string.Equals(container, Circuit.Container, StringComparison.OrdinalIgnoreCase)) { _last = null; return; }
@@ -155,23 +165,23 @@ public sealed class LapTimer
 
 		// The next checkpoint first (a fast car can pass it and the line between two readings).
 		if (State == LapState.OnLap && NextCheckpoint < Circuit.Checkpoints.Count
-			&& FlightGeometry.Crossing(Circuit.Checkpoints[NextCheckpoint], from, here, true) is double tc)
+			&& Through(Circuit.Checkpoints[NextCheckpoint], from, here) is double tc)
 		{
 			Current.Add((long)(At(tc) - LapStartUtc!.Value).TotalMilliseconds);
 			NextCheckpoint++;
 		}
-		else if (State == LapState.OnLap && Circuit.Checkpoints.Skip(NextCheckpoint + 1).Select((g, k) => (g, k)).FirstOrDefault(x => FlightGeometry.Crossing(x.g, from, here, true) is double) is { g: not null } skipped)
+		else if (State == LapState.OnLap && Circuit.Checkpoints.Skip(NextCheckpoint + 1).Select((g, k) => (g, k)).FirstOrDefault(x => Through(x.g, from, here) is double) is { g: not null } skipped)
 		{
 			// Went through a later checkpoint: the ones before it were missed, so this lap won't count.
 			int upTo = NextCheckpoint + 1 + skipped.k;
 			for (int i = NextCheckpoint; i < upTo; i++) Current.Add(null);
 			Spoiled ??= "missed " + Circuit.Checkpoints[NextCheckpoint].Name;
-			double tt = FlightGeometry.Crossing(skipped.g, from, here, true) ?? 1;
+			double tt = Through(skipped.g, from, here) ?? 1;
 			Current.Add((long)(At(tt) - LapStartUtc!.Value).TotalMilliseconds);
 			NextCheckpoint = upTo + 1;
 		}
 
-		if (FlightGeometry.Crossing(Circuit.Start, from, here, true) is double ts)
+		if (Through(Circuit.Start, from, here) is double ts)
 		{
 			DateTime crossed = At(ts);
 			if (State == LapState.OnLap && LapStartUtc is DateTime began)

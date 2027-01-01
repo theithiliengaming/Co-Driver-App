@@ -873,7 +873,7 @@ public sealed partial class FlightCourseView : UserControl
 			_course = null; _path = null; FillPicker(); DrawSide();
 		};
 		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? _shell.BodyNameOf(c.Container) : "(no moon or planet yet)") : "In space (global)";
-		// v2.1.5: on an Arena Commander map (they all read as "planet"), the course names its map.
+		// v2.1.4: on an Arena Commander map (they all read as "planet"), the course names its map.
 		bool arena = Uplink.Navigation.ArenaCommander.Is(c.Container);
 		TextBox place = new TextBox { Text = c.Place, MaxLength = 120, Watermark = "Arena map, e.g. Hathor Highlands · Crossroads of Crime", IsVisible = arena || c.Place.Length > 0 };
 		ToolTip.SetTip(place, "Every Arena Commander map reads as the same \"planet\": write which map this course is on.");

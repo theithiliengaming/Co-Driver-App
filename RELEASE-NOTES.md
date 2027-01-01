@@ -7,11 +7,23 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
-## v2.1.5
+## v2.1.4
 
+- **Arena Commander:** routes, flight courses, practice and racing now work on Arena Commander race maps, for driving and for flight.
+  - **Crossroads of Crime** (raced as Hathor Highlands) and **Winner's Circle** (on Ellis 3) are recognized. More maps can be added from one r_DisplayInfo capture each.
+  - Every route and flight course there has an **Arena map** box, for example "Hathor Highlands · Crossroads of Crime". It shows in your lists and is saved with the route.
+- **Player Loadout:** write your on-foot kit. Open it from Telemetry ▸ Dashboard ▸ Loadout ▸ Shows ▾ ▸ Player Loadout….
+  - **What goes in a kit:** weapons (slot, magazines, optic, barrel, underbarrel, crafted bonuses), grenades, med and oxy pens, gadgets, armor pieces, and your backpack and its capacity.
+  - Keep several kits and switch between them.
+  - The **Loadout** panel shows your kit while you're on foot or in EVA, and the ship view when you're seated. Shows ▾ can keep it to one or the other.
+  - It shows what you wrote, not what's left, because the game doesn't send any of this.
+- **Player panel:**
+  - **State:** a chip shows ON FOOT, EVA, PILOT, GUNNER or CREW with the current mode (e.g. PILOT · FLIGHT), DOWNED or DEAD.
+  - **CrimeStat** now sits beside your name, so a long place name no longer cuts it off on a small panel.
+- **Route Map Previewer:** zooms out far enough to show a whole long route in a small panel, and fits again when you resize it.
 - **Lap Practice:** drive the same loop over and over and Uplink times every lap.
-  - **Timing gates in route creation:** in My Routes, right-click a point ▸ **Make It a Timing Gate** ▸ Start/Finish Line, Checkpoint Line or Checkpoint Ring. Each gate has a width (or radius) slider and a turn slider. A route has one start/finish line; checkpoints split the lap into sectors.
-  - **Endless laps:** in Race ▸ Practice with the route as your route, every pass through the start/finish line ends one lap and starts the next. Skip a checkpoint or drive through the wrong way, and the lap doesn't count (the board says why).
+  - **Timing gates in route creation:** in My Routes, right-click a point ▸ **Make It a Timing Gate** ▸ Start/Finish Line or Ring, Checkpoint Line or Ring. Each gate has a width (or radius) slider and a turn slider. A route has one start/finish gate; checkpoints split the lap into sectors. A line counts when you drive through it the right way, a ring (a sphere around the point) when you come into it.
+  - **Endless laps:** in Race ▸ Practice with the route as your route, the clock starts the first time you go through the start/finish gate, and every pass after that ends one lap and starts the next. Skip a checkpoint or drive through the wrong way, and the lap doesn't count (the board says why).
   - **Lap board on the Race Panel:** the lap under way in 00'00"000, your split and its difference to your best at each checkpoint, your best lap on top (★), the ideal lap from your best sectors, and your latest laps under it with their differences and sector times. Your laps are kept per route, so the best carries over between sessions.
   - **Sizes:** Small (lap, best, last lap), Normal, or Large (bigger, with every sector time).
   - **Who turns it on:** each route with a start/finish line has a **Lap Timing** switch, or you can set lap timing to be yours (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by).
@@ -27,21 +39,6 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - On the Tracks page, **Import a track file (.pfmap)…** now opens a window to pick the file. Before, it did nothing.
   - On the Tracks page, **Export…** now opens a save window. Before, it did nothing. If it can't save, it says why.
   - My Routes ▸ **Save as a Track File…** works on a moon or planet that has no track yet. It takes the frame from the container list.
-
-## v2.1.4
-
-- **Arena Commander:** routes, flight courses, practice and racing now work on Arena Commander race maps, for driving and for flight.
-  - **Crossroads of Crime** (raced as Hathor Highlands) and **Winner's Circle** (on Ellis 3) are recognized. More maps can be added from one r_DisplayInfo capture each.
-  - Every route and flight course there has an **Arena map** box, for example "Hathor Highlands · Crossroads of Crime". It shows in your lists and is saved with the route.
-- **Player Loadout:** write your on-foot kit. Open it from Telemetry ▸ Dashboard ▸ Loadout ▸ Shows ▾ ▸ Player Loadout….
-  - **What goes in a kit:** weapons (slot, magazines, optic, barrel, underbarrel, crafted bonuses), grenades, med and oxy pens, gadgets, armor pieces, and your backpack and its capacity.
-  - Keep several kits and switch between them.
-  - The **Loadout** panel shows your kit while you're on foot or in EVA, and the ship view when you're seated. Shows ▾ can keep it to one or the other.
-  - It shows what you wrote, not what's left, because the game doesn't send any of this.
-- **Player panel:**
-  - **State:** a chip shows ON FOOT, EVA, PILOT, GUNNER or CREW with the current mode (e.g. PILOT · FLIGHT), DOWNED or DEAD.
-  - **CrimeStat** now sits beside your name, so a long place name no longer cuts it off on a small panel.
-- **Route Map Previewer:** zooms out far enough to show a whole long route in a small panel, and fits again when you resize it.
 
 ## v2.1.3
 
