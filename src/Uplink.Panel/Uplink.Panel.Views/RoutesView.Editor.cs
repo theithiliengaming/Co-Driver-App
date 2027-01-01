@@ -900,6 +900,7 @@ public sealed partial class RoutesView
 			Control row = MarkRow(layer, mark, numbers.TryGetValue(mark.Id, out int num) ? num : 0, i, bundles);
 			_markRows.Add((mark.Id, row));
 			_rows.Children.Add(row);
+			if (mark.Gate != null) _rows.Children.Add(GateLine(layer, mark));
 			if (!layer.ObstaclesAreWaypoints && !RouteTies.IsWaypoint(layer, mark))
 			{
 				Control tie = TieChoice(layer, mark);
@@ -912,6 +913,44 @@ public sealed partial class RoutesView
 	}
 
 	private const string RowColumns = "32,30,30,150,*,26,44,26,24";
+
+	/// <summary>
+	/// v2.1.5: a gated point's timing gate, under its row: what it is (drop-down), how wide (a line) or how big (a ring)
+	/// with a slider, and, for a line, a turn from "along the route" with a slider.
+	/// </summary>
+	private Control GateLine(RouteLayer layer, RoutePoint p)
+	{
+		RouteGate g = p.Gate!;
+		string kindNow = g.Shape == RouteGate.Ring ? "ring" : g.Kind == RouteGate.Start ? "start" : "line";
+		var kind = PlaceControls.Choice(new[] { ("start", "Start/Finish Line"), ("line", "Checkpoint Line"), ("ring", "Checkpoint Ring"), ("none", "No Gate") }, kindNow, v =>
+		{
+			if (v == "none") p.Gate = null;
+			else
+			{
+				if (v == "start") foreach (RoutePoint o in layer.Points.Where(o => o.Id != p.Id && o.Gate?.Kind == RouteGate.Start)) o.Gate!.Kind = RouteGate.Checkpoint;
+				g.Kind = v == "start" ? RouteGate.Start : RouteGate.Checkpoint;
+				g.Shape = v == "ring" ? RouteGate.Ring : RouteGate.Line;
+			}
+			_vm.Save(layer);
+			Redraw();
+		}, 160);
+		var pts = layer.Points.Where(o => !layer.IsAttached(o)).ToList();
+		int at = pts.FindIndex(o => o.Id == p.Id);
+		double along = pts.Count >= 2 && at >= 0 ? LapCircuit.Along(pts[(at - 1 + pts.Count) % pts.Count], pts[(at + 1) % pts.Count], new Vec3(p.X, p.Y, p.Z)) : 0;
+		double turn = g.HeadingDeg is double h ? ((h - along + 540) % 360) - 180 : 0;
+		Control size = g.Shape == RouteGate.Ring
+			? PlaceControls.Slider("Radius", 5, 200, 1, g.RadiusM, v => $"{v:0} m", v => g.RadiusM = v, _ => _vm.Save(layer), "How close to the point counts as going through it.", 140)
+			: PlaceControls.Slider("Width", 6, 300, 1, g.WidthM, v => $"{v:0} m", v => g.WidthM = v, _ => _vm.Save(layer), "How wide the line is, across the track. It's as tall as set below it in the file (20 m).", 140);
+		var line = new WrapPanel { Margin = new Thickness(62, 0, 0, 6) };
+		var icon = new TextBlock { Text = g.Kind == RouteGate.Start ? "🏁" : "⛳", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+		line.Children.Add(icon);
+		line.Children.Add(new Border { Child = kind, Margin = new Thickness(0, 0, 14, 0) });
+		line.Children.Add(new Border { Child = size, Margin = new Thickness(0, 0, 14, 0) });
+		if (g.Shape == RouteGate.Line)
+			line.Children.Add(PlaceControls.Slider("Turn", -90, 90, 1, turn, v => Math.Abs(v) < 0.5 ? "along" : $"{v:+0;-0}°", v => g.HeadingDeg = Math.Abs(v) < 0.5 ? null : ((along + v) % 360 + 360) % 360, _ => _vm.Save(layer),
+				"The line faces along the route (from the point before to the point after). Turn it if the road bends there.", 120));
+		return line;
+	}
 
 	private Control MarkRow(RouteLayer layer, RoutePoint p, int number, int bundleIndex, List<(RoutePoint Mark, List<RoutePoint> Attached)> bundles)
 	{
@@ -1338,8 +1377,27 @@ public sealed partial class RoutesView
 		int at = inOrder.FindIndex(o => o.Id == p.Id);
 		RoutePoint? above = at > 0 ? inOrder[at - 1] : null;
 		RoutePoint? below = at >= 0 && at < inOrder.Count - 1 ? inOrder[at + 1] : null;
+		// v2.1.5 (owner): timing gates. A start/finish gate makes the route a lap circuit; checkpoint gates split laps.
+		void SetGate(RouteGate? g)
+		{
+			if (g?.Kind == RouteGate.Start)
+				foreach (RoutePoint o in layer.Points.Where(o => o.Id != p.Id && o.Gate?.Kind == RouteGate.Start)) o.Gate!.Kind = RouteGate.Checkpoint;
+			p.Gate = g;
+			_vm.Save(layer);
+			Say(g == null ? NameOnly(p) + " has no gate now" : NameOnly(p) + (g.Kind == RouteGate.Start ? " is the start/finish line: practice times a lap every time you go through it" : " is a checkpoint gate: it splits the lap"));
+		}
+		var gateMenu = new MenuItem { Header = p.Gate == null ? "Make It a Timing Gate" : "Timing Gate" };
+		gateMenu.ItemsSource = new List<object>
+		{
+			MenuItem("Start/Finish Line", p.Gate?.Kind != RouteGate.Start || p.Gate.Shape != RouteGate.Line, () => SetGate(new RouteGate { Kind = RouteGate.Start, Shape = RouteGate.Line, WidthM = p.Gate?.WidthM ?? 40 })),
+			MenuItem("Checkpoint Line", p.Gate?.Kind != RouteGate.Checkpoint || p.Gate.Shape != RouteGate.Line, () => SetGate(new RouteGate { Kind = RouteGate.Checkpoint, Shape = RouteGate.Line, WidthM = p.Gate?.WidthM ?? 40 })),
+			MenuItem("Checkpoint Ring", p.Gate?.Shape != RouteGate.Ring, () => SetGate(new RouteGate { Kind = p.Gate?.Kind ?? RouteGate.Checkpoint, Shape = RouteGate.Ring, RadiusM = p.Gate?.RadiusM ?? 25 })),
+			MenuItem("No Gate", p.Gate != null, () => SetGate(null))
+		};
 		var mine = new List<object>
 		{
+			gateMenu,
+			new Separator(),
 			MenuItem("Attach a Hazard or Obstacle", layer.Points.Count < RouteLayer.MaxPoints, () => AttachTo(layer, p)),
 			MenuItem("Clear Attached Points" + (attachedCount > 0 ? " (" + attachedCount + ")" : ""), attachedCount > 0, () =>
 			{

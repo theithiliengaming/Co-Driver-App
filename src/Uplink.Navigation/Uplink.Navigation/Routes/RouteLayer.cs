@@ -62,7 +62,40 @@ public sealed class RoutePoint
 	/// </summary>
 	public bool Unmarked { get; set; }
 
-	public RoutePoint Clone() => (RoutePoint)MemberwiseClone();
+	/// <summary>
+	/// v2.1.5: a timing gate at this point (owner, 1 Jan 2027), or null. A route with a start/finish gate is a lap
+	/// circuit: practice times a lap each time you go through it, and its checkpoint gates split the lap into sectors.
+	/// </summary>
+	public RouteGate? Gate { get; set; }
+
+	public RoutePoint Clone()
+	{
+		var c = (RoutePoint)MemberwiseClone();
+		c.Gate = Gate?.Clone();
+		return c;
+	}
+}
+
+/// <summary>
+/// v2.1.5: a timing gate on a route point. A line (a flat gate across the road, like a Flight Course plane gate, as wide
+/// and tall as set, passed in the direction of travel) or a ring (a ball round the point, passed by going inside it).
+/// </summary>
+public sealed class RouteGate
+{
+	public const string Start = "start", Checkpoint = "checkpoint";
+	public const string Line = "line", Ring = "ring";
+
+	/// <summary><see cref="Start"/> (start and finish of every lap) or <see cref="Checkpoint"/> (a sector split).</summary>
+	public string Kind { get; set; } = Checkpoint;
+	/// <summary><see cref="Line"/> or <see cref="Ring"/>.</summary>
+	public string Shape { get; set; } = Line;
+	public double WidthM { get; set; } = 40;
+	public double HeightM { get; set; } = 20;
+	public double RadiusM { get; set; } = 25;
+	/// <summary>Which way a line faces (compass degrees, the way you drive through it); null: along the route.</summary>
+	public double? HeadingDeg { get; set; }
+
+	public RouteGate Clone() => (RouteGate)MemberwiseClone();
 }
 
 /// <summary>

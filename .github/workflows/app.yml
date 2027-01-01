@@ -583,6 +583,7 @@ jobs:
             @('SIDEEDIT', @('--page','hud','--page-demo','--tele-look','instruments','--sidebar-edit')),
             @('DECKRACE', @('--page','race','--page-demo','--tele-look','instruments','--deck-race')),
             @('SIDEKIT', @('--page','routes','--page-demo','--tele-look','instruments','--sidebar-kit')),
+            @('LAPBOARD', @('--page','race','--page-demo','--lap-board')),
             @('KITEDIT', @('--page','telemetry','--page-demo','--tele-look','instruments','--player-loadout')),
             @('SIDEONFOOT', @('--page','telemetry','--page-demo','--tele-look','instruments','--sidebar-foot-panel')),
             @('SIDELOADX', @('--page','routes','--page-demo','--tele-look','instruments','--sample-heavy','--sidebar-loadout-across')),

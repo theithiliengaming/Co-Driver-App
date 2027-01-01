@@ -82,6 +82,17 @@ public static class RouteFile
 				w.WriteNumberValue(p.Z);
 				w.WriteEndArray();
 				if (p.MarkedUtc != default) w.WriteString("markedUtc", p.MarkedUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+				if (p.Gate is { } g)
+				{
+					w.WriteStartObject("gate");
+					w.WriteString("kind", g.Kind);
+					w.WriteString("shape", g.Shape);
+					w.WriteNumber("widthM", g.WidthM);
+					w.WriteNumber("heightM", g.HeightM);
+					w.WriteNumber("radiusM", g.RadiusM);
+					if (g.HeadingDeg is double h) w.WriteNumber("headingDeg", h);
+					w.WriteEndObject();
+				}
 				w.WriteEndObject();
 			}
 			w.WriteEndArray();
@@ -200,6 +211,19 @@ public static class RouteFile
 						Unmarked = Bool(e, "unmarked") ?? false,
 					};
 					if (point.Note.Length > 500) point.Note = point.Note[..500];
+					if (e.TryGetProperty("gate", out var ge) && ge.ValueKind == JsonValueKind.Object)
+					{
+						static double Num(JsonElement o, string k, double d, double lo, double hi) => o.TryGetProperty(k, out var v) && v.TryGetDouble(out double x) && double.IsFinite(x) ? Math.Clamp(x, lo, hi) : d;
+						point.Gate = new RouteGate
+						{
+							Kind = Str(ge, "kind") == RouteGate.Start ? RouteGate.Start : RouteGate.Checkpoint,
+							Shape = Str(ge, "shape") == RouteGate.Ring ? RouteGate.Ring : RouteGate.Line,
+							WidthM = Num(ge, "widthM", 40, 2, 2000),
+							HeightM = Num(ge, "heightM", 20, 2, 2000),
+							RadiusM = Num(ge, "radiusM", 25, 2, 2000),
+							HeadingDeg = ge.TryGetProperty("headingDeg", out var hd) && hd.TryGetDouble(out double hv) && double.IsFinite(hv) ? ((hv % 360) + 360) % 360 : null
+						};
+					}
 					if (DateTime.TryParse(Str(e, "markedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var marked))
 						point.MarkedUtc = marked;
 					result.Points.Add(point);

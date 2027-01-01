@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -25,6 +27,12 @@ public sealed class RaceHudWindow : Window
 	private readonly TextBlock _big = new TextBlock { FontSize = 62, FontWeight = FontWeight.Black, HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace") };
 	private readonly TextBlock _bottom = new TextBlock { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(207, 233, 245)) };
 	private readonly Viewbox _box;
+	private readonly Grid _grid;
+	// v2.1.5 lap practice: the lap board under the big time (best lap first, then the latest).
+	private readonly StackPanel _lapList = new StackPanel { Margin = new Thickness(16, 0, 16, 10), Spacing = 1 };
+	private double _height = BaseHeight;
+	private string _lapKey = "";
+	public const double LapRowHeight = 21;
 	private bool _clickThrough = true;
 	private bool _dragging;
 	private double _scale = 1;
@@ -51,8 +59,11 @@ public sealed class RaceHudWindow : Window
 		stack.Children.Add(_top);
 		stack.Children.Add(_big);
 		stack.Children.Add(_bottom);
-		var grid = new Grid { Width = BaseWidth, Height = BaseHeight };
+		_grid = new Grid { Width = BaseWidth, Height = BaseHeight, RowDefinitions = new RowDefinitions($"{BaseHeight},*") };
+		var grid = _grid;
 		grid.Children.Add(stack);
+		Grid.SetRow(_lapList, 1);
+		grid.Children.Add(_lapList);
 		grid.Children.Add(_edge);
 		_frame = new Border
 		{
@@ -97,17 +108,17 @@ public sealed class RaceHudWindow : Window
 
 	public void SetScale(double scale)
 	{
-		if (Math.Abs(scale - _scale) < 0.001 && Width > 0) return;
+		if (Math.Abs(scale - _scale) < 0.001 && Width > 0 && Math.Abs(Height - _height * scale) < 0.5) return;
 		_scale = scale;
 		Width = BaseWidth * scale;
-		Height = BaseHeight * scale;
+		Height = _height * scale;
 	}
 
 	public void PlaceIn(ScreenAnchor anchor, int padX, int padY, double gameX, double gameY, double gameWidth, double gameHeight)
 	{
 		_place = (anchor, padX, padY, gameX, gameY, gameWidth, gameHeight);
 		if (_dragging) return;
-		double w = BaseWidth * _scale * Scaling, h = BaseHeight * _scale * Scaling;
+		double w = BaseWidth * _scale * Scaling, h = _height * _scale * Scaling;
 		var (left, top) = ScreenPlacement.Place(anchor, padX, padY, gameX, gameY, gameWidth, gameHeight, w, h);
 		var at = new PixelPoint((int)Math.Round(left), (int)Math.Round(top));
 		if (Position != at) Position = at;
@@ -118,7 +129,7 @@ public sealed class RaceHudWindow : Window
 		if (!_dragging) return;
 		_dragging = false;
 		if (_place is not { } p) return;
-		double w = BaseWidth * _scale * Scaling, h = BaseHeight * _scale * Scaling;
+		double w = BaseWidth * _scale * Scaling, h = _height * _scale * Scaling;
 		var (padX, padY) = ScreenPlacement.PadFor(p.Anchor, Position.X, Position.Y, p.X, p.Y, p.W, p.H, w, h);
 		Dragged?.Invoke(padX, padY);
 	}
@@ -152,5 +163,41 @@ public sealed class RaceHudWindow : Window
 		_top.Foreground = view.Tone is RaceTone.Confirmed or RaceTone.Done ? Green : view.Tone == RaceTone.Standby ? Amber : Teal;
 		_edge.Background = blink ? Calm : tone;
 		_big.FontSize = view.Big.Length > 7 ? 54 : 62;
+	}
+
+	/// <summary>One line of the lap board: a label (★ BEST, L7), the lap time, the difference to the best, the sectors.</summary>
+	public sealed record LapRow(string Label, string Time, string Delta, string Sectors, IBrush? Tint, bool Dim, bool Bold);
+
+	/// <summary>The lap board under the big time, or none (null or empty). The panel grows to fit it.</summary>
+	public void SetLapRows(IReadOnlyList<LapRow>? rows)
+	{
+		string key = rows == null ? "" : string.Join("|", rows.Select(r => r.Label + r.Time + r.Delta + r.Sectors + r.Dim + r.Bold));
+		if (key == _lapKey) return;
+		_lapKey = key;
+		_lapList.Children.Clear();
+		var mono = new FontFamily("Consolas, Cascadia Mono, monospace");
+		foreach (LapRow r in rows ?? Array.Empty<LapRow>())
+		{
+			var g = new Grid { ColumnDefinitions = new ColumnDefinitions("64,112,78,*"), Height = LapRowHeight, Opacity = r.Dim ? 0.5 : 1 };
+			IBrush fg = r.Tint ?? Calm;
+			var weight = r.Bold ? FontWeight.Bold : FontWeight.SemiBold;
+			g.Children.Add(new TextBlock { Text = r.Label, FontSize = 12.5, FontWeight = weight, Foreground = r.Bold ? fg : Teal, VerticalAlignment = VerticalAlignment.Center });
+			var time = new TextBlock { Text = r.Time, FontSize = 15, FontWeight = weight, FontFamily = mono, Foreground = fg, VerticalAlignment = VerticalAlignment.Center };
+			Grid.SetColumn(time, 1);
+			g.Children.Add(time);
+			var delta = new TextBlock { Text = r.Delta, FontSize = 12.5, FontFamily = mono, Foreground = r.Delta.StartsWith('-') ? Green : r.Delta.StartsWith('+') ? Orange : Calm, VerticalAlignment = VerticalAlignment.Center };
+			Grid.SetColumn(delta, 2);
+			g.Children.Add(delta);
+			var sectors = new TextBlock { Text = r.Sectors, FontSize = 11, FontFamily = mono, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(150, 175, 190)), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+			Grid.SetColumn(sectors, 3);
+			g.Children.Add(sectors);
+			_lapList.Children.Add(g);
+		}
+		int n = rows?.Count ?? 0;
+		_height = BaseHeight + (n > 0 ? n * (LapRowHeight + 1) + 10 : 0);
+		_grid.Height = _height;
+		_frame.Height = _height;
+		Height = _height * _scale;
+		if (_place is { } p) PlaceIn(p.Anchor, p.PadX, p.PadY, p.X, p.Y, p.W, p.H);
 	}
 }
