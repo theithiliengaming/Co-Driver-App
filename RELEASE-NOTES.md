@@ -7,6 +7,17 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1.5
+
+- **Lap Practice:** drive the same loop over and over and Uplink times every lap.
+  - **Timing gates in route creation:** in My Routes, right-click a point ▸ **Make It a Timing Gate** ▸ Start/Finish Line, Checkpoint Line or Checkpoint Ring. Each gate has a width (or radius) slider and a turn slider. A route has one start/finish line; checkpoints split the lap into sectors.
+  - **Endless laps:** in Race ▸ Practice with the route as your route, every pass through the start/finish line ends one lap and starts the next. Skip a checkpoint or drive through the wrong way, and the lap doesn't count (the board says why).
+  - **Lap board on the Race Panel:** the lap under way in 00'00"000, your split and its difference to your best at each checkpoint, your best lap on top (★), the ideal lap from your best sectors, and your latest laps under it with their differences and sector times. Your laps are kept per route, so the best carries over between sessions.
+  - **Sizes:** Small (lap, best, last lap), Normal, or Large (bigger, with every sector time).
+  - **Who turns it on:** each route with a start/finish line has a **Lap Timing** switch, or you can set lap timing to be yours (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by).
+  - **Keys:** Lap Timing On/Off, Restart the Lap and Board Size. Bind any key, mouse button, or joystick, HOTAS or HOSAS button with **Set…**. Each press does one thing in Uplink only.
+  - Settings ▸ Race Panel ▸ Lap Board also sets how many latest laps to list (0–15) and whether sector times show.
+
 ## v2.1.4
 
 - **Arena Commander:** routes, flight courses, practice and racing now work on Arena Commander race maps, for driving and for flight.
