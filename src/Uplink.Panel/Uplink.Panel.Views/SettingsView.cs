@@ -238,7 +238,7 @@ public class SettingsView : UserControl
 	}
 
 	/// <summary>
-	/// v2.1.5: the lap board in practice - its size, who turns lap timing on (the route or you), your switch, the keys
+	/// v2.1.4: the lap board in practice - its size, who turns lap timing on (the route or you), your switch, the keys
 	/// (keyboard, mouse or joystick/HOTAS/HOSAS buttons), how many latest laps, and sector times.
 	/// </summary>
 	private static Control LapBoardOptions()

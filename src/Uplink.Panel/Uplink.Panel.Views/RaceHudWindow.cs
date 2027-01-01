@@ -28,7 +28,7 @@ public sealed class RaceHudWindow : Window
 	private readonly TextBlock _bottom = new TextBlock { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(207, 233, 245)) };
 	private readonly Viewbox _box;
 	private readonly Grid _grid;
-	// v2.1.5 lap practice: the lap board under the big time (best lap first, then the latest).
+	// v2.1.4 lap practice: the lap board under the big time (best lap first, then the latest).
 	private readonly StackPanel _lapList = new StackPanel { Margin = new Thickness(16, 0, 16, 10), Spacing = 1 };
 	private double _height = BaseHeight;
 	private double _width = BaseWidth;
@@ -170,7 +170,7 @@ public sealed class RaceHudWindow : Window
 	private string _size = "normal";
 	private double _rowFont = 15;
 
-	/// <summary>v2.1.5 lap board size: "small", "normal" or "large" (the big time, the header and the rows).</summary>
+	/// <summary>v2.1.4 lap board size: "small", "normal" or "large" (the big time, the header and the rows).</summary>
 	public void SetLapSize(string size)
 	{
 		if (size == _size) return;

@@ -3,7 +3,7 @@ using System;
 namespace Uplink.Navigation;
 
 /// <summary>
-/// v2.1.5 (owner, 1 Jan 2027): Arena Commander. Its race maps (for example Crossroads of Crime, raced as Hathor
+/// v2.1.4 (owner, 1 Jan 2027): Arena Commander. Its race maps (for example Crossroads of Crime, raced as Hathor
 /// Highlands) are built as a small planet that r_DisplayInfo names just "planet", 1,000 km in radius, centered at 0,0,0
 /// and not turning. Uplink treats it like a moon, so routes, flight courses, practice and races work there. Every Arena
 /// Commander map built this way reads as the same "planet", so a route or course names its map itself (its Place).

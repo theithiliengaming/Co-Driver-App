@@ -63,7 +63,7 @@ public sealed class RoutePoint
 	public bool Unmarked { get; set; }
 
 	/// <summary>
-	/// v2.1.5: a timing gate at this point (owner, 1 Jan 2027), or null. A route with a start/finish gate is a lap
+	/// v2.1.4: a timing gate at this point (owner, 1 Jan 2027), or null. A route with a start/finish gate is a lap
 	/// circuit: practice times a lap each time you go through it, and its checkpoint gates split the lap into sectors.
 	/// </summary>
 	public RouteGate? Gate { get; set; }
@@ -77,7 +77,7 @@ public sealed class RoutePoint
 }
 
 /// <summary>
-/// v2.1.5: a timing gate on a route point. A line (a flat gate across the road, like a Flight Course plane gate, as wide
+/// v2.1.4: a timing gate on a route point. A line (a flat gate across the road, like a Flight Course plane gate, as wide
 /// and tall as set, passed in the direction of travel) or a ring (a ball round the point, passed by going inside it).
 /// </summary>
 public sealed class RouteGate
@@ -140,13 +140,13 @@ public sealed class RouteLayer
 	public string Container { get; set; } = "";
 
 	/// <summary>
-	/// v2.1.5: where the route is, in words - for an Arena Commander map, which all read as "planet" (e.g. "Hathor
+	/// v2.1.4: where the route is, in words - for an Arena Commander map, which all read as "planet" (e.g. "Hathor
 	/// Highlands · Crossroads of Crime"). Empty for a moon or planet of the universe, which its container names.
 	/// </summary>
 	public string Place { get; set; } = "";
 
 	/// <summary>
-	/// v2.1.5: the route's own Lap Timing switch (on a route with a start/finish gate). Used in practice when the racer
+	/// v2.1.4: the route's own Lap Timing switch (on a route with a start/finish gate). Used in practice when the racer
 	/// leaves the choice to the route (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by: The route).
 	/// </summary>
 	public bool LapsEnabled { get; set; } = true;

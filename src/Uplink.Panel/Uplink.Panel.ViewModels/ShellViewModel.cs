@@ -520,7 +520,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>The racer's own route layers (My Routes), drawn on top of the track.</summary>
 	public RouteStore Routes { get; }
 
-	/// <summary>v2.1.5: lap practice on a route with a start/finish gate (the Race HUD shows its lap board).</summary>
+	/// <summary>v2.1.4: lap practice on a route with a start/finish gate (the Race HUD shows its lap board).</summary>
 	public LapPractice Laps { get; } = new LapPractice();
 
 	private string? _movedMapsNote;
@@ -1691,7 +1691,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	private static string LapKeysNow() => RaceHudSettings.Current.LapToggleKey + "|" + RaceHudSettings.Current.LapRestartKey + "|" + RaceHudSettings.Current.LapSizeKey;
 
 	/// <summary>
-	/// v2.1.5 lap practice keys (Settings ▸ Race Panel ▸ Lap Board): keyboard, mouse or joystick/HOTAS/HOSAS buttons,
+	/// v2.1.4 lap practice keys (Settings ▸ Race Panel ▸ Lap Board): keyboard, mouse or joystick/HOTAS/HOSAS buttons,
 	/// so you can work them without taking your hands off the controls. Each press is one action in Uplink only.
 	/// </summary>
 	private void ApplyLapHotkeys()
@@ -2682,7 +2682,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
 		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool tripInferred), tripInferred);
 		TickFlight(utcNow);
-		// v2.1.5 lap practice: the route on the game, timed lap by lap when it has a start/finish gate.
+		// v2.1.4 lap practice: the route on the game, timed lap by lap when it has a start/finish gate.
 		PositionSample? lapSample = _session.TryGetLatest(out PositionSample lapRaw) ? Nav.WithLocal(lapRaw, out bool _) : null;
 		Laps.Tick(Mode == PanelMode.Race && LapPractice.On(Routes.Active), Routes.Active, lapSample?.Local, lapSample?.ContainerClassification, lapSample?.TimestampUtc ?? utcNow);
 		if (Mode == PanelMode.Race)

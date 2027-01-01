@@ -16,7 +16,7 @@ public sealed record LapHistory
 }
 
 /// <summary>
-/// v2.1.5 lap practice (owner, 1 Jan 2027): while practicing (Race ▸ Practice), the route on the game is timed lap by lap
+/// v2.1.4 lap practice (owner, 1 Jan 2027): while practicing (Race ▸ Practice), the route on the game is timed lap by lap
 /// when it has a start/finish gate. Each lap is kept with its checkpoint splits, the personal best is kept per route
 /// (laps/&lt;route id&gt;.json beside the app), and the Race HUD shows the best lap on top and the latest laps under it.
 /// Times come from the screen reader's positions only, on this PC.

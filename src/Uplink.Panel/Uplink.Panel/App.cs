@@ -1032,7 +1032,7 @@ public class App : Application
 				PlayerLoadoutSettings.Preview(new PlayerLoadoutSettings { Kits = new() { PlayerLoadoutSettings.SampleKit() } });
 				Avalonia.Threading.DispatcherTimer.RunOnce(() => Views.PlayerLoadoutWindow.Open(null), TimeSpan.FromSeconds(3));
 			}
-			// CI (v2.1.5): the Race HUD's lap board with made-up laps.
+			// CI (v2.1.4): the Race HUD's lap board with made-up laps.
 			if (array.Contains("--lap-board")) MainWindow.LapPreview = MainWindow.SampleLaps();
 			if (array.Contains("--lap-large")) RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = "large" });
 			if (array.Contains("--lap-small")) RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = "small" });

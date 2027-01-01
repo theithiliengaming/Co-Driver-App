@@ -133,7 +133,7 @@ public sealed class RoutesViewModel
 	/// <summary>The tracks (maps) installed here, for choosing which one a route is for.</summary>
 	public Func<IReadOnlyList<MapDefinition>> Tracks { get; init; } = () => Array.Empty<MapDefinition>();
 
-	/// <summary>The container list's id for a moon or planet (v2.1.5: a route makes a track file where no track is yet).</summary>
+	/// <summary>The container list's id for a moon or planet (v2.1.4: a route makes a track file where no track is yet).</summary>
 	public Func<string, int?> ContainerIdOf { get; init; } = _ => null;
 
 	/// <summary>v2.1: true when this account has a staff key (only staff send routes to Race Control).</summary>
@@ -191,7 +191,7 @@ public sealed class RoutesViewModel
 	public RouteLayer NewRoute()
 	{
 		MapDefinition track = Track;
-		// No track: the route is for the moon or planet you're on (owner, v2.1.5: routes belong to their body).
+		// No track: the route is for the moon or planet you're on (owner, v2.1.4: routes belong to their body).
 		string here = track == null && _latest() is { Local: not null } s && !string.IsNullOrEmpty(s.ContainerClassification) ? s.ContainerClassification : "";
 		string body = NavMapNotes.BodyName(here);
 		string name = track != null ? "My " + track.Name + " line" : body.Length > 0 ? "My " + body + " route" : "My route";
