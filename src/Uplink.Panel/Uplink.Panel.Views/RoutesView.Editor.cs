@@ -704,6 +704,14 @@ public sealed partial class RoutesView
 		top.Children.Add(heads);
 		_editorHead.Children.Add(top);
 		titles.Children.Add(nameRow);
+		// v2.1.5 (owner): a route with a start/finish gate is a lap circuit; its own switch says whether practice times laps.
+		if (layer.Points.Any(o => o.Gate?.Kind == RouteGate.Start))
+		{
+			var lapsOn = new ToggleSwitch { Content = "Lap Timing: times a lap every pass through the start/finish line in practice", IsChecked = layer.LapsEnabled, FontSize = 12.0 };
+			ToolTip.SetTip(lapsOn, "Used when a racer leaves lap timing to the route (Settings ▸ Race Panel ▸ Lap Board). A racer can also turn it on or off for themselves.");
+			lapsOn.IsCheckedChanged += (object? _, RoutedEventArgs _) => { layer.LapsEnabled = lapsOn.IsChecked == true; _vm.Save(layer); };
+			titles.Children.Add(lapsOn);
+		}
 		// v2.1.5: on an Arena Commander map (they all read as "planet"), the route names its map.
 		if (arena || layer.Place.Length > 0)
 		{

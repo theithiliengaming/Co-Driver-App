@@ -57,6 +57,7 @@ public static class RouteFile
 			if (layer.Place.Length > 0) w.WriteString("place", layer.Place);
 			w.WriteEndObject();
 			w.WriteBoolean("show", layer.Shown);
+			if (!layer.LapsEnabled) w.WriteBoolean("lapsEnabled", false);
 			if (!layer.ObstaclesAreWaypoints) w.WriteBoolean("obstaclesAreWaypoints", false);
 			w.WriteString("updatedUtc", layer.UpdatedUtc.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
 			w.WriteStartArray("points");
@@ -155,7 +156,7 @@ public static class RouteFile
 			var name = RouteLayer.Trimmed(Str(root, "name") ?? "");
 			if (name.Length == 0) return Fail("the route has no name", out problem);
 
-			var result = new RouteLayer { Id = id, Name = name, Shown = Bool(root, "show") ?? true, ObstaclesAreWaypoints = Bool(root, "obstaclesAreWaypoints") ?? true };
+			var result = new RouteLayer { Id = id, Name = name, Shown = Bool(root, "show") ?? true, ObstaclesAreWaypoints = Bool(root, "obstaclesAreWaypoints") ?? true, LapsEnabled = Bool(root, "lapsEnabled") ?? true };
 			if (root.TryGetProperty("forMap", out var forMap) && forMap.ValueKind == JsonValueKind.Object)
 			{
 				if (Guid.TryParse(Str(forMap, "id"), out var mapId)) result.ForMapId = mapId;

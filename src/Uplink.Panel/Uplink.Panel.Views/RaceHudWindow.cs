@@ -162,10 +162,24 @@ public sealed class RaceHudWindow : Window
 		_big.Foreground = view.Tone == RaceTone.Running ? Calm : tone;
 		_top.Foreground = view.Tone is RaceTone.Confirmed or RaceTone.Done ? Green : view.Tone == RaceTone.Standby ? Amber : Teal;
 		_edge.Background = blink ? Calm : tone;
-		_big.FontSize = view.Big.Length > 7 ? 54 : 62;
+		_big.FontSize = (view.Big.Length > 7 ? 54 : 62) * (_size == "small" ? 0.75 : _size == "large" ? 1.0 : 0.9);
 	}
 
 	/// <summary>One line of the lap board: a label (★ BEST, L7), the lap time, the difference to the best, the sectors.</summary>
+	private string _size = "normal";
+	private double _rowFont = 15;
+
+	/// <summary>v2.1.5 lap board size: "small", "normal" or "large" (the big time, the header and the rows).</summary>
+	public void SetLapSize(string size)
+	{
+		if (size == _size) return;
+		_size = size;
+		_rowFont = size == "small" ? 13 : size == "large" ? 18 : 15;
+		_top.FontSize = size == "small" ? 13 : size == "large" ? 18 : 15;
+		_bottom.FontSize = size == "small" ? 12.5 : size == "large" ? 16 : 14;
+		_lapKey = "";
+	}
+
 	public sealed record LapRow(string Label, string Time, string Delta, string Sectors, IBrush? Tint, bool Dim, bool Bold);
 
 	/// <summary>The lap board under the big time, or none (null or empty). The panel grows to fit it.</summary>
@@ -178,11 +192,12 @@ public sealed class RaceHudWindow : Window
 		var mono = new FontFamily("Consolas, Cascadia Mono, monospace");
 		foreach (LapRow r in rows ?? Array.Empty<LapRow>())
 		{
-			var g = new Grid { ColumnDefinitions = new ColumnDefinitions("64,112,78,*"), Height = LapRowHeight, Opacity = r.Dim ? 0.5 : 1 };
+			double rh = LapRowHeight * _rowFont / 15;
+			var g = new Grid { ColumnDefinitions = new ColumnDefinitions(_size == "large" ? "76,140,92,*" : _size == "small" ? "58,100,70,*" : "64,112,78,*"), Height = rh, Opacity = r.Dim ? 0.5 : 1 };
 			IBrush fg = r.Tint ?? Calm;
 			var weight = r.Bold ? FontWeight.Bold : FontWeight.SemiBold;
 			g.Children.Add(new TextBlock { Text = r.Label, FontSize = 12.5, FontWeight = weight, Foreground = r.Bold ? fg : Teal, VerticalAlignment = VerticalAlignment.Center });
-			var time = new TextBlock { Text = r.Time, FontSize = 15, FontWeight = weight, FontFamily = mono, Foreground = fg, VerticalAlignment = VerticalAlignment.Center };
+			var time = new TextBlock { Text = r.Time, FontSize = _rowFont, FontWeight = weight, FontFamily = mono, Foreground = fg, VerticalAlignment = VerticalAlignment.Center };
 			Grid.SetColumn(time, 1);
 			g.Children.Add(time);
 			var delta = new TextBlock { Text = r.Delta, FontSize = 12.5, FontFamily = mono, Foreground = r.Delta.StartsWith('-') ? Green : r.Delta.StartsWith('+') ? Orange : Calm, VerticalAlignment = VerticalAlignment.Center };
@@ -194,7 +209,7 @@ public sealed class RaceHudWindow : Window
 			_lapList.Children.Add(g);
 		}
 		int n = rows?.Count ?? 0;
-		_height = BaseHeight + (n > 0 ? n * (LapRowHeight + 1) + 10 : 0);
+		_height = BaseHeight + (n > 0 ? n * (LapRowHeight * _rowFont / 15 + 1) + 10 : 0);
 		_grid.Height = _height;
 		_frame.Height = _height;
 		Height = _height * _scale;

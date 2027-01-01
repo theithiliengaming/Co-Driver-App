@@ -145,6 +145,12 @@ public sealed class RouteLayer
 	/// </summary>
 	public string Place { get; set; } = "";
 
+	/// <summary>
+	/// v2.1.5: the route's own Lap Timing switch (on a route with a start/finish gate). Used in practice when the racer
+	/// leaves the choice to the route (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by: The route).
+	/// </summary>
+	public bool LapsEnabled { get; set; } = true;
+
 	/// <summary>Whether the whole layer is drawn.</summary>
 	public bool Shown { get; set; } = true;
 
@@ -175,7 +181,7 @@ public sealed class RouteLayer
 	{
 		var fresh = new RouteLayer
 		{
-			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container, Place = Place,
+			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container, Place = Place, LapsEnabled = LapsEnabled,
 			Shown = Shown, UpdatedUtc = UpdatedUtc, ObstaclesAreWaypoints = ObstaclesAreWaypoints,
 		};
 		fresh.Points.AddRange(Points.Select(p => p.Clone()));

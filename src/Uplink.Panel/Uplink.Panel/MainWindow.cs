@@ -948,6 +948,7 @@ public class MainWindow : Window
 			_raceHud.SetScale(settings.Scale);
 			_raceHud.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, ps.WorkingArea.X, ps.WorkingArea.Y, ps.WorkingArea.Width, ps.WorkingArea.Height);
 			if (!_raceHud.IsVisible) _raceHud.Show(this);
+			_raceHud.SetLapSize(settings.LapSize);
 			_raceHud.Show(view, now);
 			_raceHud.SetLapRows(lapRows);
 			return;
@@ -971,6 +972,7 @@ public class MainWindow : Window
 		{
 			_raceHud.Show(this);
 		}
+		_raceHud.SetLapSize(lapRows != null ? settings.LapSize : "normal");
 		_raceHud.Show(view, now);
 		_raceHud.SetLapRows(lapRows);
 	}
@@ -1050,17 +1052,19 @@ public class MainWindow : Window
 		}
 		var rows = new List<RaceHudWindow.LapRow>();
 		static string Sec(long? ms) => ms is long v ? $"{v / 1000}\"{v % 1000:000}" : "—";
-		string Sectors(LapRecord l) => settings.LapSectors && t.Circuit.Checkpoints.Count > 0 ? string.Join(" · ", l.Sectors().Select(Sec)) : "";
+		bool small = settings.LapSize == "small", large = settings.LapSize == "large";
+		bool showSectors = !small && (settings.LapSectors || large);
+		string Sectors(LapRecord l) => showSectors && t.Circuit.Checkpoints.Count > 0 ? string.Join(" · ", l.Sectors().Select(Sec)) : "";
 		var gold = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(255, 196, 61));
 		if (pb != null)
 			rows.Add(new RaceHudWindow.LapRow("★ BEST", LapTimer.Clock(pb.Ms), "L" + pb.Number, Sectors(pb), gold, false, true));
-		if (pb != null && t.Circuit.Checkpoints.Count > 0 && t.BestSectors() is var bs && bs.All(x => x is long))
+		if (!small && pb != null && t.Circuit.Checkpoints.Count > 0 && t.BestSectors() is var bs && bs.All(x => x is long))
 		{
 			long ideal = bs.Sum(x => x!.Value);
-			if (ideal < pb.Ms) rows.Add(new RaceHudWindow.LapRow("IDEAL", LapTimer.Clock(ideal), LapTimer.Delta(ideal - pb.Ms), settings.LapSectors ? string.Join(" · ", bs.Select(Sec)) : "", null, false, false));
+			if (ideal < pb.Ms) rows.Add(new RaceHudWindow.LapRow("IDEAL", LapTimer.Clock(ideal), LapTimer.Delta(ideal - pb.Ms), showSectors ? string.Join(" · ", bs.Select(Sec)) : "", null, false, false));
 		}
 		// The latest laps, newest first: this session's, then earlier ones.
-		var latest = t.Laps.AsEnumerable().Reverse().Concat(earlier.AsEnumerable().Reverse()).Take(settings.RecentLaps);
+		var latest = t.Laps.AsEnumerable().Reverse().Concat(earlier.AsEnumerable().Reverse()).Take(small ? Math.Min(1, settings.RecentLaps) : settings.RecentLaps);
 		foreach (LapRecord l in latest)
 		{
 			bool thisSession = t.Laps.Contains(l);

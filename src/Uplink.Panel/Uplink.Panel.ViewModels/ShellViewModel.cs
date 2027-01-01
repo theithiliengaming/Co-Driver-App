@@ -1685,6 +1685,36 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RegisterRallyKey("rally-first", s.FirstKey, 0);
 	}
 
+	private string _lapKeysApplied = "";
+	private bool _lapHooked;
+
+	private static string LapKeysNow() => RaceHudSettings.Current.LapToggleKey + "|" + RaceHudSettings.Current.LapRestartKey + "|" + RaceHudSettings.Current.LapSizeKey;
+
+	/// <summary>
+	/// v2.1.5 lap practice keys (Settings ▸ Race Panel ▸ Lap Board): keyboard, mouse or joystick/HOTAS/HOSAS buttons,
+	/// so you can work them without taking your hands off the controls. Each press is one action in Uplink only.
+	/// </summary>
+	private void ApplyLapHotkeys()
+	{
+		_lapKeysApplied = LapKeysNow();
+		RegisterAction("lap-toggle", RaceHudSettings.Current.LapToggleKey, () => Hud.Acted = LapToggle());
+		RegisterAction("lap-restart", RaceHudSettings.Current.LapRestartKey, () => Hud.Acted = Laps.Restart() ? "Lap restarted: drive through the start/finish line" : "No lap timing on this route");
+		RegisterAction("lap-size", RaceHudSettings.Current.LapSizeKey, () =>
+		{
+			string next = RaceHudSettings.Current.LapSize switch { "small" => "normal", "normal" => "large", _ => "small" };
+			RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = next });
+			Hud.Acted = "Lap board: " + next;
+		});
+	}
+
+	/// <summary>The Lap Timing key: turns your lap timing on or off (and sets it to be yours, not the route's).</summary>
+	public string LapToggle()
+	{
+		bool on = !(RaceHudSettings.Current.LapMode == "racer" ? RaceHudSettings.Current.LapsOn : Routes.Active?.LapsEnabled ?? true);
+		RaceHudSettings.Set(RaceHudSettings.Current with { LapMode = "racer", LapsOn = on });
+		return on ? "Lap timing on" : "Lap timing off";
+	}
+
 	private string _tripKeysApplied = "";
 	private bool _tripHooked;
 
@@ -2653,7 +2683,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		TickFlight(utcNow);
 		// v2.1.5 lap practice: the route on the game, timed lap by lap when it has a start/finish gate.
 		PositionSample? lapSample = _session.TryGetLatest(out PositionSample lapRaw) ? Nav.WithLocal(lapRaw, out bool _) : null;
-		Laps.Tick(Mode == PanelMode.Race, Routes.Active, lapSample?.Local, lapSample?.ContainerClassification, lapSample?.TimestampUtc ?? utcNow);
+		Laps.Tick(Mode == PanelMode.Race && LapPractice.On(Routes.Active), Routes.Active, lapSample?.Local, lapSample?.ContainerClassification, lapSample?.TimestampUtc ?? utcNow);
 		if (Mode == PanelMode.Race)
 		{
 			PracticeReadout = raceReadout;
@@ -3165,6 +3195,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_rallyHooked = true;
 			RallyCards.RallyCardsSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (RallyKeysNow() != _rallyKeysApplied) ApplyRallyHotkeys(); });
+		}
+		ApplyLapHotkeys();
+		if (!_lapHooked)
+		{
+			_lapHooked = true;
+			RaceHudSettings.Changed += () => { if (LapKeysNow() != _lapKeysApplied) Dispatcher.UIThread.Post(ApplyLapHotkeys); };
 		}
 		ApplyTripHotkeys();
 		if (!_tripHooked)

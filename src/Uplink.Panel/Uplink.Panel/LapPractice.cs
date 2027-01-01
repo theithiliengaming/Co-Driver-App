@@ -91,6 +91,19 @@ public sealed class LapPractice
 
 	public void Break(string why) => Timer?.Break(why);
 
+	/// <summary>The Restart Lap key: the lap under way stops without a time; the next pass through the line starts a new one.</summary>
+	public bool Restart()
+	{
+		if (Timer == null) return false;
+		Timer.Break("restarted");
+		Changed?.Invoke();
+		return true;
+	}
+
+	/// <summary>Whether lap timing runs on this route now: by the route's own switch, or by yours.</summary>
+	public static bool On(RouteLayer? route) =>
+		route != null && (RaceHudSettings.Current.LapMode == "racer" ? RaceHudSettings.Current.LapsOn : route.LapsEnabled);
+
 	/// <summary>Clears the route's saved laps and best (Race ▸ Practice ▸ Reset Laps).</summary>
 	public void Reset()
 	{

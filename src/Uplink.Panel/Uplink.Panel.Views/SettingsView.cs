@@ -237,21 +237,53 @@ public class SettingsView : UserControl
 		return card;
 	}
 
-	/// <summary>v2.1.5: the lap board in practice - how many latest laps under the best one, and sector times.</summary>
+	/// <summary>
+	/// v2.1.5: the lap board in practice - its size, who turns lap timing on (the route or you), your switch, the keys
+	/// (keyboard, mouse or joystick/HOTAS/HOSAS buttons), how many latest laps, and sector times.
+	/// </summary>
 	private static Control LapBoardOptions()
 	{
 		RaceHudSettings now = RaceHudSettings.Current;
+		void Set(Func<RaceHudSettings, RaceHudSettings> f) => RaceHudSettings.Set(f(RaceHudSettings.Current));
+		var size = PlaceControls.Choice(new[] { ("small", "Small: lap, best, last lap"), ("normal", "Normal"), ("large", "Large: bigger, sectors, ideal lap") }, now.LapSize, v => Set(x => x with { LapSize = v }), 240);
+		var mine = new ToggleSwitch { Content = "Lap timing on", IsChecked = now.LapsOn, IsVisible = now.LapMode == "racer" };
+		mine.IsCheckedChanged += (object? _, RoutedEventArgs _) => Set(x => x with { LapsOn = mine.IsChecked == true });
+		var mode = PlaceControls.Choice(new[] { ("route", "The route (its own Lap Timing switch)"), ("racer", "Me, the racer (my switch or key)") }, now.LapMode, v => { Set(x => x with { LapMode = v }); mine.IsVisible = v == "racer"; }, 280);
 		var laps = PlaceControls.Slider("Latest laps", 0, 15, 1, now.RecentLaps, v => $"{v:0}",
-			v => { }, v => RaceHudSettings.Set(RaceHudSettings.Current with { RecentLaps = (int)v }), "How many of your latest laps the board lists under your best lap.", 180);
+			v => { }, v => Set(x => x with { RecentLaps = (int)v }), "How many of your latest laps the board lists under your best lap.", 180);
 		var sectors = new ToggleSwitch { Content = "Sector times beside each lap", IsChecked = now.LapSectors };
-		sectors.IsCheckedChanged += (object? _, RoutedEventArgs _) => RaceHudSettings.Set(RaceHudSettings.Current with { LapSectors = sectors.IsChecked == true });
+		sectors.IsCheckedChanged += (object? _, RoutedEventArgs _) => Set(x => x with { LapSectors = sectors.IsChecked == true });
+		var status = new TextBlock { FontSize = 11.5, Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
+		(bool Ok, string? Problem) Key(string k, Func<RaceHudSettings, string, RaceHudSettings> with)
+		{
+			Set(x => with(x, k));
+			return (true, null);
+		}
+		Control Row(string label, Control c) => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8.0, Children = { new TextBlock { Text = label, Width = 150, VerticalAlignment = VerticalAlignment.Center, Classes = { "label" } }, c } };
 		var note = new TextBlock
 		{
 			TextWrapping = TextWrapping.Wrap,
-			Text = "Lap practice: on a route with a start/finish gate (right-click a point in My Routes ▸ Make It a Timing Gate), Race ▸ Practice times a lap every time you drive through the line. The panel then shows the lap under way (00'00\"000), your split at each checkpoint gate against your best, your best lap on top, and your latest laps under it."
+			Text = "Lap practice: on a route with a start/finish gate (right-click a point in My Routes ▸ Make It a Timing Gate), Race ▸ Practice times a lap every time you drive through the line. The panel then shows the lap under way (00'00\"000), your split at each checkpoint gate against your best, your best lap on top and your latest laps under it. The keys work from the game without taking your hands off the controls."
 		};
 		note.Classes.Add("value-dim");
-		return new StackPanel { Spacing = 8.0, Margin = new Thickness(0, 6, 0, 0), Children = { new TextBlock { Text = "Lap Board", FontWeight = FontWeight.SemiBold }, laps, sectors, note } };
+		return new StackPanel
+		{
+			Spacing = 8.0, Margin = new Thickness(0, 6, 0, 0),
+			Children =
+			{
+				new TextBlock { Text = "Lap Board", FontWeight = FontWeight.SemiBold },
+				Row("Size", size),
+				Row("Lap timing is set by", mode),
+				mine,
+				laps,
+				sectors,
+				RouteSettingsPanels.KeyRow("Lap timing on/off", () => RaceHudSettings.Current.LapToggleKey, k => Key(k, (x, v) => x with { LapToggleKey = v }), status),
+				RouteSettingsPanels.KeyRow("Restart the lap", () => RaceHudSettings.Current.LapRestartKey, k => Key(k, (x, v) => x with { LapRestartKey = v }), status),
+				RouteSettingsPanels.KeyRow("Board size", () => RaceHudSettings.Current.LapSizeKey, k => Key(k, (x, v) => x with { LapSizeKey = v }), status),
+				status,
+				note
+			}
+		};
 	}
 
 	/// <summary>ROUTES: the route keys (keyboard, mouse or joystick buttons) and where the route bar sits on the game.</summary>

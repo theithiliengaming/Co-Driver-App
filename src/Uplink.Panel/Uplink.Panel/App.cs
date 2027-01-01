@@ -1034,6 +1034,8 @@ public class App : Application
 			}
 			// CI (v2.1.5): the Race HUD's lap board with made-up laps.
 			if (array.Contains("--lap-board")) MainWindow.LapPreview = MainWindow.SampleLaps();
+			if (array.Contains("--lap-large")) RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = "large" });
+			if (array.Contains("--lap-small")) RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = "small" });
 			if (array.Contains("--sidebar-across"))
 			{
 				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });
