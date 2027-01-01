@@ -376,7 +376,7 @@ public sealed class RouteLayer
 		}
 		if (Container.Length > 0 && !string.Equals(Container, container, StringComparison.Ordinal))
 		{
-			problem = $"this route is on {Container}; you are on {container}";
+			problem = $"this route is on {NavMapNotes.BodyName(Container)}; you are on {NavMapNotes.BodyName(container)}";
 			return false;
 		}
 		Container = container;

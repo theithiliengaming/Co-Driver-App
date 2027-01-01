@@ -1101,7 +1101,7 @@ public class MainWindow : Window
 			_navToBar?.Hide();
 			return;
 		}
-		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn, shell.NavigationMap, shell.Routes);
+		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.GuidanceOn, shell.NavigationMap, shell.Routes);
 		if (shell.ResolveNavTo() is { } navTo && shell.Nav.HereLocal is Vec3 me)
 		{
 			(double east, double north) = NavMapProjection.Project(me, navTo.At);
@@ -1156,11 +1156,18 @@ public class MainWindow : Window
 	/// Everything the Nav Map draws, turned heading-up around the racer. With no position yet, or nothing on this body,
 	/// the frame carries a message instead; with no heading yet it is drawn north-up.
 	/// </summary>
+	/// <param name="navigationOn">Something to navigate by: a track, or a route on the game (v2.1.5: no track needed).</param>
 	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn, MapDefinition? track, RouteStore? routes = null)
 	{
 		double rangeNow = settings.AutoZoom ? NavMapSettings.AutoRange(nav.RouteNext?.Km) : settings.RangeKm;
 		string? trackName = track?.Name;
 		string? trackBody = track?.Frame?.Container;
+		// The notes name the route's moon or planet when there's no track, or when the track is elsewhere and you're not on it.
+		if (routes?.Active is { Container.Length: > 0 } onGame && (track == null || !string.Equals(trackBody, nav.HereContainer, StringComparison.OrdinalIgnoreCase)))
+		{
+			trackName = onGame.Name;
+			trackBody = onGame.Container;
+		}
 		if (!navigationOn || nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(nav.HereContainer))
 		{
 			return NavMapFrame.Message(rangeNow, settings.AutoZoom, NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: false, nav.HereContainer, 0, northUp: true) ?? "");

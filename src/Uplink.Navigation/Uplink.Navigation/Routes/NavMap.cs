@@ -301,22 +301,23 @@ public static class NavMapNotes
 		return CommonName?.Invoke(container) is { Length: > 0 } common ? common : container;
 	}
 
-	/// <param name="trackName">The track navigation uses (SETUP), e.g. "Daymar Dash".</param>
-	/// <param name="trackContainer">The body the track is on, e.g. "OOC_Stanton_2b_Daymar".</param>
+	/// <param name="guidanceOn">Something to navigate by: a track chosen on SETUP, or a route on the game (no track needed).</param>
+	/// <param name="trackName">What the map is for: the track (SETUP), e.g. "Daymar Dash", or with no track the route on the game.</param>
+	/// <param name="trackContainer">The moon or planet it's on, e.g. "OOC_Stanton_2b_Daymar".</param>
 	/// <param name="hereContainer">The body the racer is on now, or null when not on one.</param>
-	public static string? Note(bool navigationOn, string? trackName, string? trackContainer, bool hasPosition, string? hereContainer, int marks, bool northUp)
+	public static string? Note(bool guidanceOn, string? trackName, string? trackContainer, bool hasPosition, string? hereContainer, int marks, bool northUp)
 	{
 		string track = string.IsNullOrWhiteSpace(trackName) ? "the track" : "'" + trackName + "'";
 		string trackBody = BodyName(trackContainer);
-		if (!navigationOn)
-			return "Navigation is off - choose a track on SETUP";
+		if (!guidanceOn)
+			return "Nothing to show - put a route on the game (Nav Map ⚙ ▸ Route on the Game) or choose a track on SETUP";
 		if (!hasPosition || string.IsNullOrEmpty(hereContainer))
 			return trackBody.Length > 0
 				? "Fly to " + trackBody + " to use the map - " + track + " is there"
 				: "No position yet - fly to the moon or planet of " + track;
 		if (marks == 0)
 		{
-			if (trackBody.Length > 0 && !string.Equals(hereContainer, trackContainer, StringComparison.OrdinalIgnoreCase))
+			if (trackBody.Length > 0 && !string.Equals(BodyName(hereContainer), trackBody, StringComparison.OrdinalIgnoreCase))
 				return "You are on " + BodyName(hereContainer) + " - " + track + " is on " + trackBody + ". Fly to " + trackBody + " to use the map";
 			return "No route or track points on " + BodyName(hereContainer);
 		}

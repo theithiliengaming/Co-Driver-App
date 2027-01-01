@@ -89,6 +89,10 @@ var daymarMap = Map(daymarId, "Daymar", Daymar);
 var otherMap = Map(Guid.NewGuid(), "Cellin loop", "OOC_Stanton_2a_Cellin");
 var sameMoon = Map(Guid.NewGuid(), "Daymar copy", Daymar);
 Check(RouteTargets.AppliesTo(layer, daymarMap) && RouteTargets.AppliesTo(layer, sameMoon) && !RouteTargets.AppliesTo(layer, otherMap), "a layer goes with its track or moon only");
+Check(RouteTargets.Shows(layer, null, null) && RouteTargets.Shows(layer, daymarMap, null), "a route shows with no track, and with its own track");
+Check(!RouteTargets.Shows(layer, otherMap, "OOC_Stanton_2a_Cellin") && RouteTargets.Shows(layer, otherMap, layer.Container), "with another track chosen, a route still shows on its own moon or planet");
+Check(!RouteTargets.Shows(null, null, layer.Container), "no route, nothing shows");
+Check(RouteBodies.Where(layer) == "Daymar  ·  " && RouteBodies.Where(new RouteLayer()) == "", "route lists name the route's moon or planet");
 
 // Store
 var folder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
@@ -635,7 +639,8 @@ Console.WriteLine("== attached points, groups and locks (Routes editor)");
 	}
 	Check(NavMapNotes.BodyName("OOC_Stanton_2b_Daymar") == "Daymar" && NavMapNotes.BodyName("OOC_Stanton_1_Hurston") == "Hurston" && NavMapNotes.BodyName("Daymar") == "Daymar", "body names from containers");
 	const string D = "OOC_Stanton_2b_Daymar";
-	Check(NavMapNotes.Note(false, "Daymar Dash", D, false, null, 0, true) == "Navigation is off - choose a track on SETUP", "note: navigation off");
+	Check(NavMapNotes.Note(false, "Daymar Dash", D, false, null, 0, true)!.StartsWith("Nothing to show - put a route on the game"), "note: nothing to navigate by");
+	Check(NavMapNotes.Note(true, "My Daymar route", D, true, "OOC_Stanton_2a_Cellin", 0, true) == "You are on Cellin - 'My Daymar route' is on Daymar. Fly to Daymar to use the map", "note: no track, names the route's moon");
 	Check(NavMapNotes.Note(true, "Daymar Dash", D, false, null, 0, true) == "Fly to Daymar to use the map - 'Daymar Dash' is there", "note: not on a body yet, names the track's moon");
 	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, "OOC_Stanton_2a_Cellin", 0, true) == "You are on Cellin - 'Daymar Dash' is on Daymar. Fly to Daymar to use the map", "note: on another moon");
 	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, D, 0, true) == "No route or track points on Daymar", "note: on the right moon, nothing to draw");

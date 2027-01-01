@@ -1560,7 +1560,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			},
 			Map = () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap),
 			SurfaceDistance = () => _settings.NavSurfaceDistance,
-			Route = (MapDefinition? map) => map == null || RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
+			Route = (MapDefinition? map) => RouteTargets.Shows(Routes.Active, map, _session.TryGetLatest(out PositionSample routeHere) ? routeHere.ContainerClassification : null) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
 			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
 			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
 			RouteBrightnessSetting = () => Routes.Brightness,
@@ -2071,9 +2071,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			return;
 		}
 		RouteLayer route = Routes.Active;
-		if (route == null && Routes.MarkIntoActive && NavigationOn)
+		if (route == null && Routes.MarkIntoActive)
 		{
-			// No route yet: the first mark starts one for this track, so marks get icons, colors and notes.
+			// No route yet: the first mark starts one - for the track, or (no track) for the moon or planet you're on.
 			route = CreateRoutesViewModel().NewRoute();
 		}
 		if (route != null && Routes.MarkIntoActive)
@@ -2090,7 +2090,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}
 		if (!NavigationOn)
 		{
-			Hud.Acted = "no track - choose one on SETUP";
+			Hud.Acted = "nothing to mark into - put a route on the game, or choose a track on SETUP";
 			return;
 		}
 		Nav.SaveHereCommand.Execute(null);
@@ -2568,7 +2568,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}));
 		list.Add(new KeyHint(Key(_settings.HudToggleHotkey, _settings.HudToggleModifiers), "Game HUD"));
 		List<KeyHint> list3 = list;
-		if (NavigationOn)
+		if (NavigationOn || Routes.MarkIntoActive)
 		{
 			list3.Add(new KeyHint(Key(_settings.MarkHotkey, _settings.MarkModifiers), "mark place"));
 		}

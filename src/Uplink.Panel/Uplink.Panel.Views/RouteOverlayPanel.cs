@@ -47,7 +47,7 @@ public static class RouteOverlayPanel
 				source.SelectedIndex = rm.FromRouteMap ? 0 : 1;
 				pick.Items.Clear();
 				pick.Items.Add(new ComboBoxItem { Content = "No route on the game", Tag = null });
-				foreach (RouteLayer r in store.All) pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.Points.Count} points", Tag = r.Id });
+				foreach (RouteLayer r in store.All) pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {Uplink.Navigation.RouteBodies.Where(r)}{r.Points.Count} points", Tag = r.Id });
 				Guid? active = store.ActiveId;
 				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, active)) ?? pick.Items[0];
 				listBox.IsVisible = !rm.FromRouteMap;

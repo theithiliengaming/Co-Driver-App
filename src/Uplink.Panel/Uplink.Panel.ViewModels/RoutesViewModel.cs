@@ -188,8 +188,11 @@ public sealed class RoutesViewModel
 	public RouteLayer NewRoute()
 	{
 		MapDefinition track = Track;
-		string name = (track == null) ? "My route" : ("My " + track.Name + " line");
-		RouteLayer layer = Store.Create(UniqueName(name), track?.Id, track?.Name ?? "", track?.Frame.Container ?? "", save: false);
+		// No track: the route is for the moon or planet you're on (owner, v2.1.5: routes belong to their body).
+		string here = track == null && _latest() is { Local: not null } s && !string.IsNullOrEmpty(s.ContainerClassification) ? s.ContainerClassification : "";
+		string body = NavMapNotes.BodyName(here);
+		string name = track != null ? "My " + track.Name + " line" : body.Length > 0 ? "My " + body + " route" : "My route";
+		RouteLayer layer = Store.Create(UniqueName(name), track?.Id, track?.Name ?? "", track?.Frame.Container ?? here, save: false);
 		if (Store.ActiveId == null)
 		{
 			Store.SetActive(layer.Id);

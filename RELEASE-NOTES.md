@@ -17,6 +17,12 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - **Who turns it on:** each route with a start/finish line has a **Lap Timing** switch, or you can set lap timing to be yours (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by).
   - **Keys:** Lap Timing On/Off, Restart the Lap and Board Size. Bind any key, mouse button, or joystick, HOTAS or HOSAS button with **Set…**. Each press does one thing in Uplink only.
   - Settings ▸ Race Panel ▸ Lap Board also sets how many latest laps to list (0–15) and whether sector times show.
+- **Routes belong to their moon or planet, not to a track:**
+  - The **Nav Map** now works with no track chosen: put a route on the game (Nav Map ⚙ ▸ Route on the Game) and it draws once you're on that route's moon or planet.
+  - With a track chosen, a route on another moon or planet still shows when you're there. Before, choosing a track hid it.
+  - With no route on the game, the mark key starts one for the moon or planet you're on, named after it (e.g. "My Daymar route").
+  - Route pickers show where each route is, e.g. "Night Run  ·  Daymar  ·  12 points".
+  - The map's notes name the route's moon or planet ("You are on Cellin - 'My Daymar route' is on Daymar").
 
 ## v2.1.4
 

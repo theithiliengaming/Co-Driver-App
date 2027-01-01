@@ -68,10 +68,31 @@ public static class RouteTargets
 	/// Whether a layer belongs with the track being navigated: made for it, or on the same planet or
 	/// moon. A layer for somewhere else is not drawn.
 	/// </summary>
+	/// <summary>
+	/// v2.1.5 (owner): a route belongs to the moon or planet it's on, not to a track. It shows with no track chosen, with
+	/// its own track or one on the same body, and whenever you are on its body - whatever track is chosen.
+	/// </summary>
+	public static bool Shows(RouteLayer? layer, MapDefinition? map, string? hereContainer)
+	{
+		if (layer is null) return false;
+		if (map is null || AppliesTo(layer, map)) return true;
+		return layer.Container.Length > 0 && !string.IsNullOrEmpty(hereContainer) && string.Equals(layer.Container, hereContainer, StringComparison.OrdinalIgnoreCase);
+	}
+
 	public static bool AppliesTo(RouteLayer? layer, MapDefinition? map)
 	{
 		if (layer is null || map is null) return false;
 		if (layer.ForMapId is { } id && id == map.Id) return true;
 		return layer.Container.Length > 0 && string.Equals(layer.Container, map.Frame.Container, StringComparison.Ordinal);
+	}
+}
+
+/// <summary>Where a route is, for lists: "Daymar  ·  " (or the Arena Commander map), empty before its first point.</summary>
+public static class RouteBodies
+{
+	public static string Where(RouteLayer r)
+	{
+		string body = r.Place.Length > 0 ? r.Place : NavMapNotes.BodyName(r.Container);
+		return body.Length > 0 ? body + "  ·  " : "";
 	}
 }
