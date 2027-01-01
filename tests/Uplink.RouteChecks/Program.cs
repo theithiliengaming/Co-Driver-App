@@ -2056,6 +2056,19 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		Check(RouteFile.TryRead(RouteFile.Write(route), out var readBack, out _) && readBack!.Place == route.Place && readBack.Container == "planet", "Arena Commander: a route keeps which map it's on");
 	}
 
+	// Arena Commander on Ellis 3, the map Winner's Circle (owner, 1 Jan 2027): Zone ellis3 -582.7026 135.5076 803.1378 km; Root 22461502.5499
+	// 37185880.4725 803.1378 km; Radius 1,000,000 m; ground 58.56 m below, altitude 1,407.86 m.
+	{
+		var ellis = list.Entries.Single(e => e.Classification == "ellis3");
+		var frame = ContainerFrame.From(ellis);
+		var ellisGlobal = new Vec3(22461502.5499, 37185880.4725, 803.1378);
+		var ellisLocal = new Vec3(-582.7026, 135.5076, 803.1378);
+		Check(names.TryFind("ellis3", out var em, out _) && em.Id == ellis.Id && ArenaCommander.Is("ellis3"), "Arena Commander: the zone \"ellis3\" is found, as an Arena Commander place");
+		Check(frame.FacingKnown && Vec.Distance(frame.GlobalToLocal(ellisGlobal, DateTime.UtcNow), ellisLocal) < 0.001, "Arena Commander, Ellis 3: its center and facing turn the real global reading into the real local one");
+		double above = (Vec.Length(ellisLocal) - frame.RadiusKm) * 1000;
+		Check(Math.Abs(above - (58.56 + 1407.86)) < 5, $"Arena Commander, Ellis 3: the reading sits {above:0} m above the 1,000 km ground, as the HUD says (1,466 m)");
+	}
+
 	string dir = Directory.CreateTempSubdirectory("lists").FullName;
 	const string Head = "\"ID\";\"System\";\"Type\";\"ObjectContainer\";\"InternalName\";\"XCoord\";\"YCoord\";\"ZCoord\";\"RotationSpeedX\";\"RotationAdjustmentX\";\"BodyRadius\";\"OrbitalMarkerRadius\";\"Classification\";\"RootId\"\n";
 	string a = Path.Combine(dir, "a.csv"), b = Path.Combine(dir, "b.csv"), gone = Path.Combine(dir, "gone.csv");
