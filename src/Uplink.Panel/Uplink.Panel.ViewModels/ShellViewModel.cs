@@ -1950,7 +1950,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	{
 		if (!Core.IsConnected) return "not connected to the server";
 		if (!IsStaff) return "only event staff (with a staff key) can send routes to Race Control";
-		byte[]? package = RouteTrackPackage.Make(route, _library.MapsFor(Core.RaceGroup), out _, out string? problem);
+		byte[]? package = RouteTrackPackage.Make(route, _library.MapsFor(Core.RaceGroup), out _, out string? problem, c => _entries.GetValueOrDefault(c)?.Id);
 		if (package == null) return problem;
 		return RouteTrackPackage.Problem(await Core.ShareMapAsync(package, MapUpload.RaceControlLibrary));
 	}
@@ -2044,6 +2044,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			ResetProgress = Nav.ResetRouteProgress,
 			SavedPlaces = () => Points.All,
 			Tracks = () => _library.MapsFor(Core.RaceGroup),
+			ContainerIdOf = c => _entries.GetValueOrDefault(c)?.Id,
 			IsStaff = () => IsStaff,
 			SendToRaceControl = SendRouteToRaceControlAsync,
 			Frames = () => _frames

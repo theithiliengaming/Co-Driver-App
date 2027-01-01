@@ -47,13 +47,26 @@ public interface ITrackLibrarySource
 public static class RouteTrackPackage
 {
 	/// <summary>The package, or null with why it can't be a track yet.</summary>
-	public static byte[]? Make(RouteLayer route, IReadOnlyList<MapDefinition> tracks, out MapDefinition? track, out string? problem)
+	/// <param name="containerIdOf">
+	/// v2.1.5: the container list's id for a moon or planet, so a route on a body with no track yet still becomes a track
+	/// (routes belong to their moon or planet, not to a track).
+	/// </param>
+	public static byte[]? Make(RouteLayer route, IReadOnlyList<MapDefinition> tracks, out MapDefinition? track, out string? problem, Func<string, int?>? containerIdOf = null)
 	{
 		track = null;
 		if (TrackRoutes.CantBeATrack(route) is { } why) { problem = "it can't be a track yet: " + why; return null; }
 		MapDefinition? on = tracks.FirstOrDefault(t => t.Id == route.ForMapId) ?? tracks.FirstOrDefault(t => t.Frame.Container == route.Container);
-		if (on == null) { problem = "there's no track on " + route.Container + " to take its frame from - build the route on a track first (Tracks ▸ Build a route on it)"; return null; }
-		track = TrackRoutes.ToTrack(route, on.Location, on.Kind == MapKind.Body, on.Frame.ContainerId);
+		if (on != null)
+			track = TrackRoutes.ToTrack(route, on.Location, on.Kind == MapKind.Body, on.Frame.ContainerId);
+		else if (route.Container.Length > 0 && containerIdOf?.Invoke(route.Container) is int id)
+			track = TrackRoutes.ToTrack(route, ArenaCommander.Is(route.Container) ? ArenaCommander.System : "Persistent Universe", onABody: true, id);
+		else
+		{
+			problem = route.Container.Length == 0
+				? "the route has no moon or planet yet - mark a point on it first"
+				: "Uplink doesn't know the moon or planet '" + NavMapNotes.BodyName(route.Container) + "' (Settings ▸ the container list), so it can't place a track there";
+			return null;
+		}
 		if (!MapEditing.TryPack(track, new Dictionary<string, byte[]>(), null, out byte[] package, out string? packProblem))
 		{
 			problem = "it couldn't be made into a track: " + packProblem;

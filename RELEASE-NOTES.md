@@ -23,6 +23,10 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - With no route on the game, the mark key starts one for the moon or planet you're on, named after it (e.g. "My Daymar route").
   - Route pickers show where each route is, e.g. "Night Run  ·  Daymar  ·  12 points".
   - The map's notes name the route's moon or planet ("You are on Cellin - 'My Daymar route' is on Daymar").
+- **Fixed: track files.**
+  - On the Tracks page, **Import a track file (.pfmap)…** now opens a window to pick the file. Before, it did nothing.
+  - On the Tracks page, **Export…** now opens a save window. Before, it did nothing. If it can't save, it says why.
+  - My Routes ▸ **Save as a Track File…** works on a moon or planet that has no track yet. It takes the frame from the container list.
 
 ## v2.1.4
 

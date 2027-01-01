@@ -292,9 +292,19 @@ public sealed class MapsViewModel : ObservableObject
 	{
 		if (Files == null)
 		{
+			Say("the file picker isn't ready - open Tracks and try again");
 			return;
 		}
-		(string, byte[])? tuple = await Files.OpenAsync("Import a track", ".pfmap").ConfigureAwait(continueOnCapturedContext: true);
+		(string, byte[])? tuple;
+		try
+		{
+			tuple = await Files.OpenAsync("Import a track", ".pfmap").ConfigureAwait(continueOnCapturedContext: true);
+		}
+		catch (Exception ex)
+		{
+			Say("couldn't open the track file: " + ex.Message);
+			return;
+		}
 		if (tuple.HasValue)
 		{
 			(string, byte[]) valueOrDefault = tuple.GetValueOrDefault();
@@ -351,13 +361,27 @@ public sealed class MapsViewModel : ObservableObject
 
 	internal async Task ExportAsync(PanelMapRow row)
 	{
-		if (Files != null)
+		if (Files == null)
+		{
+			Say("the save window isn't ready - open Tracks and try again");
+			return;
+		}
+		try
 		{
 			byte[] bytes = MapLibrary.PackageOf(row.Entry.Map);
+			if (bytes.Length == 0)
+			{
+				Say("'" + row.Entry.Map.Name + "' couldn't be packed as a track file");
+				return;
+			}
 			if (await Files.SaveAsync("Export a track", MapEditing.FileNameFor(row.Entry.Map), bytes).ConfigureAwait(continueOnCapturedContext: true))
 			{
-				Say("'" + row.Entry.Map.Name + "' exported");
+				Say("'" + row.Entry.Map.Name + "' exported as a track file (.pfmap)");
 			}
+		}
+		catch (Exception ex)
+		{
+			Say("couldn't save the track file: " + ex.Message);
 		}
 	}
 
