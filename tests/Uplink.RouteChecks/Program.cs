@@ -2065,6 +2065,14 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		var ellisLocal = new Vec3(-582.7026, 135.5076, 803.1378);
 		Check(names.TryFind("ellis3", out var em, out _) && em.Id == ellis.Id && ArenaCommander.Is("ellis3"), "Arena Commander: the zone \"ellis3\" is found, as an Arena Commander place");
 		Check(frame.FacingKnown && Vec.Distance(frame.GlobalToLocal(ellisGlobal, DateTime.UtcNow), ellisLocal) < 0.001, "Arena Commander, Ellis 3: its center and facing turn the real global reading into the real local one");
+		// Two more readings, 1 Jan 2027 18:26:07 and 18:28:12 UTC, another session, the racer moved between them.
+		// If Ellis 3 turned (the old list said every 4.12 h), two minutes would move these by kilometres.
+		var later = new[]
+		{
+			(G: new Vec3(22461503.3992, 37185878.5460, 802.2588), L: new Vec3(-581.8533, 133.5812, 802.2588), At: new DateTime(2027, 1, 1, 18, 26, 7, DateTimeKind.Utc)),
+			(G: new Vec3(22461502.4553, 37185875.9596, 801.9929), L: new Vec3(-582.7971, 130.9948, 801.9929), At: new DateTime(2027, 1, 1, 18, 28, 12, DateTimeKind.Utc))
+		};
+		Check(later.All(r => Vec.Distance(frame.GlobalToLocal(r.G, r.At), r.L) < 0.001), "Arena Commander, Ellis 3: two later readings, two minutes apart in another session, fit the same center within 1 m - it doesn't turn");
 		double above = (Vec.Length(ellisLocal) - frame.RadiusKm) * 1000;
 		Check(Math.Abs(above - (58.56 + 1407.86)) < 5, $"Arena Commander, Ellis 3: the reading sits {above:0} m above the 1,000 km ground, as the HUD says (1,466 m)");
 	}
