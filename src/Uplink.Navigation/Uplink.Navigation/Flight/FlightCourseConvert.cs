@@ -29,7 +29,8 @@ public static class FlightCourseConvert
 		{
 			Name = RouteLayer.Trimmed(course.Name.Length > 0 ? course.Name : "Flight course"),
 			Container = course.Container,
-			ForMapName = bodyName,
+			Place = course.Place,
+			ForMapName = course.Place.Length > 0 ? "" : bodyName,
 			UpdatedUtc = DateTime.UtcNow
 		};
 		List<FlightGate> steps = course.Steps.Select(course.Gate).OfType<FlightGate>().ToList();

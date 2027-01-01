@@ -106,6 +106,12 @@ public sealed class RouteLayer
 	/// <summary>The container every point is local to, as the HUD spells it (e.g. OOC_Stanton_2b_Daymar).</summary>
 	public string Container { get; set; } = "";
 
+	/// <summary>
+	/// v2.1.5: where the route is, in words - for an Arena Commander map, which all read as "planet" (e.g. "Hathor
+	/// Highlands · Crossroads of Crime"). Empty for a moon or planet of the universe, which its container names.
+	/// </summary>
+	public string Place { get; set; } = "";
+
 	/// <summary>Whether the whole layer is drawn.</summary>
 	public bool Shown { get; set; } = true;
 
@@ -136,7 +142,7 @@ public sealed class RouteLayer
 	{
 		var fresh = new RouteLayer
 		{
-			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container,
+			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container, Place = Place,
 			Shown = Shown, UpdatedUtc = UpdatedUtc, ObstaclesAreWaypoints = ObstaclesAreWaypoints,
 		};
 		fresh.Points.AddRange(Points.Select(p => p.Clone()));
