@@ -31,6 +31,7 @@ public sealed class RaceHudWindow : Window
 	// v2.1.5 lap practice: the lap board under the big time (best lap first, then the latest).
 	private readonly StackPanel _lapList = new StackPanel { Margin = new Thickness(16, 0, 16, 10), Spacing = 1 };
 	private double _height = BaseHeight;
+	private double _width = BaseWidth;
 	private string _lapKey = "";
 	public const double LapRowHeight = 21;
 	private bool _clickThrough = true;
@@ -108,9 +109,9 @@ public sealed class RaceHudWindow : Window
 
 	public void SetScale(double scale)
 	{
-		if (Math.Abs(scale - _scale) < 0.001 && Width > 0 && Math.Abs(Height - _height * scale) < 0.5) return;
+		if (Math.Abs(scale - _scale) < 0.001 && Math.Abs(Width - _width * scale) < 0.5 && Math.Abs(Height - _height * scale) < 0.5) return;
 		_scale = scale;
-		Width = BaseWidth * scale;
+		Width = _width * scale;
 		Height = _height * scale;
 	}
 
@@ -118,7 +119,7 @@ public sealed class RaceHudWindow : Window
 	{
 		_place = (anchor, padX, padY, gameX, gameY, gameWidth, gameHeight);
 		if (_dragging) return;
-		double w = BaseWidth * _scale * Scaling, h = _height * _scale * Scaling;
+		double w = _width * _scale * Scaling, h = _height * _scale * Scaling;
 		var (left, top) = ScreenPlacement.Place(anchor, padX, padY, gameX, gameY, gameWidth, gameHeight, w, h);
 		var at = new PixelPoint((int)Math.Round(left), (int)Math.Round(top));
 		if (Position != at) Position = at;
@@ -129,7 +130,7 @@ public sealed class RaceHudWindow : Window
 		if (!_dragging) return;
 		_dragging = false;
 		if (_place is not { } p) return;
-		double w = BaseWidth * _scale * Scaling, h = _height * _scale * Scaling;
+		double w = _width * _scale * Scaling, h = _height * _scale * Scaling;
 		var (padX, padY) = ScreenPlacement.PadFor(p.Anchor, Position.X, Position.Y, p.X, p.Y, p.W, p.H, w, h);
 		Dragged?.Invoke(padX, padY);
 	}
@@ -162,7 +163,7 @@ public sealed class RaceHudWindow : Window
 		_big.Foreground = view.Tone == RaceTone.Running ? Calm : tone;
 		_top.Foreground = view.Tone is RaceTone.Confirmed or RaceTone.Done ? Green : view.Tone == RaceTone.Standby ? Amber : Teal;
 		_edge.Background = blink ? Calm : tone;
-		_big.FontSize = (view.Big.Length > 7 ? 54 : 62) * (_size == "small" ? 0.75 : _size == "large" ? 1.0 : 0.9);
+		_big.FontSize = (view.Big.Length > 7 ? 54 : 62) * (_size == "small" ? 0.75 : _size == "large" ? 1.15 : 0.9);
 	}
 
 	/// <summary>One line of the lap board: a label (★ BEST, L7), the lap time, the difference to the best, the sectors.</summary>
@@ -177,6 +178,10 @@ public sealed class RaceHudWindow : Window
 		_rowFont = size == "small" ? 13 : size == "large" ? 18 : 15;
 		_top.FontSize = size == "small" ? 13 : size == "large" ? 18 : 15;
 		_bottom.FontSize = size == "small" ? 12.5 : size == "large" ? 16 : 14;
+		// Small is narrow (no sector column); Large is wide enough for every sector time.
+		_width = size == "small" ? 320 : size == "large" ? 640 : BaseWidth;
+		_grid.Width = _width;
+		_frame.Width = _width;
 		_lapKey = "";
 	}
 
@@ -200,10 +205,10 @@ public sealed class RaceHudWindow : Window
 			var time = new TextBlock { Text = r.Time, FontSize = _rowFont, FontWeight = weight, FontFamily = mono, Foreground = fg, VerticalAlignment = VerticalAlignment.Center };
 			Grid.SetColumn(time, 1);
 			g.Children.Add(time);
-			var delta = new TextBlock { Text = r.Delta, FontSize = 12.5, FontFamily = mono, Foreground = r.Delta.StartsWith('-') ? Green : r.Delta.StartsWith('+') ? Orange : Calm, VerticalAlignment = VerticalAlignment.Center };
+			var delta = new TextBlock { Text = r.Delta, FontSize = _size == "large" ? 15 : 12.5, FontFamily = mono, Foreground = r.Delta.StartsWith('-') ? Green : r.Delta.StartsWith('+') ? Orange : Calm, VerticalAlignment = VerticalAlignment.Center };
 			Grid.SetColumn(delta, 2);
 			g.Children.Add(delta);
-			var sectors = new TextBlock { Text = r.Sectors, FontSize = 11, FontFamily = mono, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(150, 175, 190)), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+			var sectors = new TextBlock { Text = r.Sectors, FontSize = _size == "large" ? 13 : 11, FontFamily = mono, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(150, 175, 190)), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
 			Grid.SetColumn(sectors, 3);
 			g.Children.Add(sectors);
 			_lapList.Children.Add(g);
@@ -212,6 +217,7 @@ public sealed class RaceHudWindow : Window
 		_height = BaseHeight + (n > 0 ? n * (LapRowHeight * _rowFont / 15 + 1) + 10 : 0);
 		_grid.Height = _height;
 		_frame.Height = _height;
+		Width = _width * _scale;
 		Height = _height * _scale;
 		if (_place is { } p) PlaceIn(p.Anchor, p.PadX, p.PadY, p.X, p.Y, p.W, p.H);
 	}
