@@ -1017,6 +1017,21 @@ public class App : Application
 			// CI (v2.1.3): the Touch Deck with its race pages (no event linked on CI).
 			if (array.Contains("--deck-race"))
 				TouchDeckSettings.Preview(TouchDeckSettings.Current with { Shown = true, Screen = 0, Shape = "full", Race = new() { "racer", "control" }, RacePanels = new() { "turn", "rallycards" } });
+			// CI (v2.1.4): a sample kit in the Loadout on foot, and the Player Loadout window.
+			if (array.Contains("--sidebar-kit"))
+			{
+				PlayerLoadoutSettings.Preview(new PlayerLoadoutSettings { Kits = new() { PlayerLoadoutSettings.SampleKit() } });
+				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "left", LengthPct = 100, Gap = 8, Margin = 40, Match = true,
+					OnFoot = new() { new("tele-i-pilot", 0.75), new("tele-i-loadout", 1.0) } });
+				SideBarSettings.ForceOnFoot = true;
+				Uplink.Telemetry.GameTelemetryClient.SampleOnFoot = true;
+				MainWindow.SideBarPreview = true;
+			}
+			if (array.Contains("--player-loadout"))
+			{
+				PlayerLoadoutSettings.Preview(new PlayerLoadoutSettings { Kits = new() { PlayerLoadoutSettings.SampleKit() } });
+				Avalonia.Threading.DispatcherTimer.RunOnce(() => Views.PlayerLoadoutWindow.Open(null), TimeSpan.FromSeconds(3));
+			}
 			if (array.Contains("--sidebar-across"))
 			{
 				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });

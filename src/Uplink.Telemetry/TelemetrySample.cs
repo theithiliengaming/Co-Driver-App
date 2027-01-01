@@ -9,6 +9,16 @@ internal static class TelemetrySample
 	{
 		Proto.TelemetryStreamResponse f = Build();
 		if (GameTelemetryClient.HeavySample) Heavy(f);
+		if (GameTelemetryClient.SampleOnFoot)
+		{
+			// CI: walking around - no vehicle, no ship weapons.
+			f.Vehicle = null;
+			f.Weapons = null;
+			f.Actor.State.Locomotion = Proto.ActorLocomotionState.OnFoot;
+			f.Actor.State.CrewRole = Proto.ActorCrewRole.Unspecified;
+			f.Actor.State.SeatName = "";
+			f.Actor.State.ClearOperatorMode();
+		}
 		return f;
 	}
 

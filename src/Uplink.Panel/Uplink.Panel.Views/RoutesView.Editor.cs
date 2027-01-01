@@ -1526,15 +1526,25 @@ internal sealed class RoutePreviewCanvas : Control
 		double r = pts.Average(p => Length(new Vec3(p.X, p.Y, p.Z)));
 		double l = Math.Sqrt(sx * sx + sy * sy + sz * sz);
 		_centre = l > 0 ? new Vec3(sx / l * r, sy / l * r, sz / l * r) : new Vec3(pts[0].X, pts[0].Y, pts[0].Z);
-		double span = 0.2;
+		// v2.1.4 (owner): fit the whole route in a small panel too. The middle is the middle of the box round the points,
+		// width and height are fitted apart, and the zoom can go far enough out for routes thousands of km long.
+		double minE = double.MaxValue, maxE = double.MinValue, minN = double.MaxValue, maxN = double.MinValue;
 		foreach (RoutePoint p in pts)
 		{
 			(double e, double n) = NavMapProjection.Project(_centre.Value, new Vec3(p.X, p.Y, p.Z));
-			span = Math.Max(span, Math.Max(Math.Abs(e), Math.Abs(n)));
+			minE = Math.Min(minE, e); maxE = Math.Max(maxE, e); minN = Math.Min(minN, n); maxN = Math.Max(maxN, n);
 		}
-		double size = Math.Max(120.0, Math.Min(Bounds.Width, Bounds.Height));
-		_k = Math.Clamp(size * 0.42 / span, 0.5, 20000.0);
+		double midE = (minE + maxE) / 2, midN = (minN + maxN) / 2;
+		if (Math.Abs(midE) > 1e-6 || Math.Abs(midN) > 1e-6)
+			_centre = NavMapProjection.Unproject(_centre.Value, midE, midN, Math.Max(1.0, r));
+		double spanE = Math.Max(0.2, maxE - minE), spanN = Math.Max(0.2, maxN - minN);
+		double w = Bounds.Width > 1 ? Bounds.Width : 240.0, h = Bounds.Height > 1 ? Bounds.Height : 240.0;
+		_k = Math.Clamp(Math.Min(w * 0.86 / spanE, h * 0.86 / spanN), MinK, MaxK);
+		_fittedSize = Bounds.Size;
 	}
+
+	private const double MinK = 0.0005, MaxK = 20000.0;
+	private Size _fittedSize;
 
 	private Point Px(Vec3 p)
 	{
@@ -1549,7 +1559,7 @@ internal sealed class RoutePreviewCanvas : Control
 		for (double x = 0; x < w; x += 40.0) ctx.DrawLine(GridPen, new Point(x, 0.0), new Point(x, h));
 		for (double y = 0; y < h; y += 40.0) ctx.DrawLine(GridPen, new Point(0.0, y), new Point(w, y));
 		List<RoutePoint> pts = Shown();
-		if (!_userMoved && (_centre == null || _fittedCount != (_layer?.Points.Count ?? 0) || _fittedFor != _layer?.Id)) FitNow(pts);
+		if (!_userMoved && (_centre == null || _fittedCount != (_layer?.Points.Count ?? 0) || _fittedFor != _layer?.Id || _fittedSize != Bounds.Size)) FitNow(pts);
 		if (_layer == null || pts.Count == 0 || _centre == null)
 		{
 			Text(ctx, _layer == null ? "Open a route in the editor to see it here" : "Mark points and the route draws here", w / 2.0, h / 2.0, 12.0, Muted, centre: true);
@@ -1612,7 +1622,7 @@ internal sealed class RoutePreviewCanvas : Control
 	protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
 	{
 		base.OnPointerWheelChanged(e);
-		_k = Math.Clamp(_k * Math.Pow(1.2, e.Delta.Y), 0.5, 20000.0);
+		_k = Math.Clamp(_k * Math.Pow(1.2, e.Delta.Y), MinK, MaxK);
 		_userMoved = true;
 		e.Handled = true;
 		InvalidateVisual();
