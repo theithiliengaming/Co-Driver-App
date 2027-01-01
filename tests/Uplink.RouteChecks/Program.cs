@@ -58,6 +58,10 @@ var b3 = back.Points.First(p => p.Id == p3.Id);
 Check(b3.Icon == "cliff" && b3.Colour == "#FF4D4D" && b3.X == 202 && b3.Z == 191, "keeps icon, color and position");
 var b1 = back.Points.First(p => p.Id == p1.Id);
 Check(!b1.Shown && b1.Note == "stay left of the boulder", "keeps on/off and the note");
+Check(back.LapsEnabled && !text.Contains("lapsEnabled"), "lap timing is on for a route by default (and not written)");
+layer.LapsEnabled = false;
+Check(RouteFile.TryRead(RouteFile.Write(layer), out var lapsOff, out _) && !lapsOff!.LapsEnabled && !layer.Clone().LapsEnabled, "keeps a route's Lap Timing switch off (file and copy)");
+layer.LapsEnabled = true;
 
 // Bad files
 Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes("{}"), out _, out _), "refuses an empty object");
