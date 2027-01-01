@@ -684,7 +684,8 @@ public sealed partial class RoutesView
 				_vm.Save(layer);
 			}
 		});
-		string forText = (layer.ForMapName.Length > 0 ? "for " + layer.ForMapName : "any track on its moon") + (layer.Container.Length > 0 ? " · " + layer.Container : "");
+		bool arena = Uplink.Navigation.ArenaCommander.Is(layer.Container);
+		string forText = (layer.ForMapName.Length > 0 ? "for " + layer.ForMapName : arena ? "Arena Commander" : "any track on its moon") + (layer.Container.Length > 0 && !arena ? " · " + layer.Container : "");
 		TextBlock forLine = new TextBlock { Text = forText, FontSize = 11.0, Foreground = DimBrush, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
 		ToolTip.SetTip(forLine, forText);
 		Grid nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -703,6 +704,21 @@ public sealed partial class RoutesView
 		top.Children.Add(heads);
 		_editorHead.Children.Add(top);
 		titles.Children.Add(nameRow);
+		// v2.1.5: on an Arena Commander map (they all read as "planet"), the route names its map.
+		if (arena || layer.Place.Length > 0)
+		{
+			TextBox place = new TextBox { Text = layer.Place, FontSize = 12.0, Watermark = "Arena map, e.g. Hathor Highlands · Crossroads of Crime", MinWidth = 300.0, MaxWidth = 420.0, MaxLength = 120, HorizontalAlignment = HorizontalAlignment.Left };
+			ToolTip.SetTip(place, "Every Arena Commander map reads as the same \"planet\", so write which map (and the track's own name for it) here. It shows in the lists and on tracks made from this route.");
+			Commit(place, (string text) =>
+			{
+				if (text.Trim() != layer.Place)
+				{
+					layer.Place = text.Trim();
+					_vm.Save(layer);
+				}
+			});
+			titles.Children.Add(place);
+		}
 		_editorHead.Children.Add(titles);
 
 		// Save, Save as, Undo, Clear, Show All, Record · party member + Mark Party.

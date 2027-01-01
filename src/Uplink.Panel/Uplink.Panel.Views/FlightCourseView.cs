@@ -873,7 +873,13 @@ public sealed partial class FlightCourseView : UserControl
 			_course = null; _path = null; FillPicker(); DrawSide();
 		};
 		string where = c.IsLocal ? "On " + (c.Container.Length > 0 ? _shell.BodyNameOf(c.Container) : "(no moon or planet yet)") : "In space (global)";
-		_side.Children.Add(Card("Course", name, Note(where), Row("Out of Bounds Rule", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s out of bounds (past a ceiling, floor or boundary) before it's logged")), delete));
+		// v2.1.5: on an Arena Commander map (they all read as "planet"), the course names its map.
+		bool arena = Uplink.Navigation.ArenaCommander.Is(c.Container);
+		TextBox place = new TextBox { Text = c.Place, MaxLength = 120, Watermark = "Arena map, e.g. Hathor Highlands · Crossroads of Crime", IsVisible = arena || c.Place.Length > 0 };
+		ToolTip.SetTip(place, "Every Arena Commander map reads as the same \"planet\": write which map this course is on.");
+		place.LostFocus += (object? _, RoutedEventArgs _) => { string n = (place.Text ?? "").Trim(); if (n != c.Place) { c.Place = n; Save(); } };
+		if (arena && c.Place.Length > 0) where = "On " + c.Place + " (Arena Commander)";
+		_side.Children.Add(Card("Course", name, Note(where), place, Row("Out of Bounds Rule", Number(c.GraceSeconds, 0, 60, 0.5, "0.0", v => c.GraceSeconds = v), Note("s out of bounds (past a ceiling, floor or boundary) before it's logged")), delete));
 
 		// Gates.
 		StackPanel gates = new StackPanel { Spacing = 4 };

@@ -2038,6 +2038,24 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	var seen = Enumerable.Range(-20, 41).Min(i => Vec.Distance(nyx.GlobalToLocal(hudGlobal, new DateTime(2026, 12, 26, 22, 42, 2, DateTimeKind.Utc).AddSeconds(i / 10.0)), hudLocal));
 	Check(seen < 0.05, "Nyx I: its turn fits the same reading, within the clock's rounding");
 
+	// Arena Commander (owner, 1 Jan 2027): Hathor Highlands on Crossroads of Crime, read off r_DisplayInfo 3.
+	// Zone: planet and Zone: Root both give 766.0645 615.4982 190.7302 km; Radius 1,000,000 m; ground 1,008 m below,
+	// altitude 26.86 m.
+	{
+		var arena = list.Entries.Single(e => e.Classification == "planet");
+		var frame = ContainerFrame.From(arena);
+		var hud = new Vec3(766.0645, 615.4982, 190.7302);
+		Check(names.TryFind("planet", out var am, out _) && am.Id == arena.Id && arena.System == ArenaCommander.System, "Arena Commander: the zone \"planet\" is found");
+		Check(frame.FacingKnown && Vec.Distance(frame.GlobalToLocal(hud, DateTime.UtcNow), hud) < 1e-9 && Vec.Distance(frame.GlobalToLocal(hud, DateTime.UtcNow.AddHours(5)), hud) < 1e-9, "Arena Commander: the map doesn't turn, so local is global, now and later");
+		double above = (Vec.Length(hud) - frame.RadiusKm) * 1000;
+		Check(Math.Abs(above - (1008 + 26.86)) < 5, $"Arena Commander: the reading sits {above:0} m above the 1,000 km ground, as the HUD says (1,035 m)");
+		var route = new RouteLayer { Name = "Hathor Highlands" };
+		bool marked = route.TryMark(new PositionSample { TimestampUtc = DateTime.UtcNow, Global = hud, Local = hud, ContainerClassification = "planet" }, "Start", out _, out string? why);
+		Check(marked && route.Container == "planet", "Arena Commander: a route point can be marked there (" + (why ?? "ok") + ")");
+		route.Place = "Hathor Highlands · Crossroads of Crime";
+		Check(RouteFile.TryRead(RouteFile.Write(route), out var readBack, out _) && readBack!.Place == route.Place && readBack.Container == "planet", "Arena Commander: a route keeps which map it's on");
+	}
+
 	string dir = Directory.CreateTempSubdirectory("lists").FullName;
 	const string Head = "\"ID\";\"System\";\"Type\";\"ObjectContainer\";\"InternalName\";\"XCoord\";\"YCoord\";\"ZCoord\";\"RotationSpeedX\";\"RotationAdjustmentX\";\"BodyRadius\";\"OrbitalMarkerRadius\";\"Classification\";\"RootId\"\n";
 	string a = Path.Combine(dir, "a.csv"), b = Path.Combine(dir, "b.csv"), gone = Path.Combine(dir, "gone.csv");

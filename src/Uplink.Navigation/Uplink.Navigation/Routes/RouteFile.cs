@@ -54,6 +54,7 @@ public static class RouteFile
 			w.WriteEndObject();
 			w.WriteStartObject("frame");
 			w.WriteString("container", layer.Container);
+			if (layer.Place.Length > 0) w.WriteString("place", layer.Place);
 			w.WriteEndObject();
 			w.WriteBoolean("show", layer.Shown);
 			if (!layer.ObstaclesAreWaypoints) w.WriteBoolean("obstaclesAreWaypoints", false);
@@ -150,7 +151,10 @@ public static class RouteFile
 				result.ForMapName = RouteLayer.Trimmed(Str(forMap, "name") ?? "");
 			}
 			if (root.TryGetProperty("frame", out var frame) && frame.ValueKind == JsonValueKind.Object)
+			{
 				result.Container = (Str(frame, "container") ?? "").Trim();
+				result.Place = (Str(frame, "place") ?? "").Trim();
+			}
 			if (DateTime.TryParse(Str(root, "updatedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var updated))
 				result.UpdatedUtc = updated;
 

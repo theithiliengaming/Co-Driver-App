@@ -42,7 +42,10 @@ public sealed class ContainerFrame
 
 	public static ContainerFrame From(ContainerEntry entry)
 	{
-		return new ContainerFrame(entry.Classification, entry.Name, new Vec3(entry.CentreKmX, entry.CentreKmY, entry.CentreKmZ), entry.RadiusKm, entry.OrbitalMarkerRadiusKm, entry.RotationSpeedHours, entry.RotationAdjustmentDegrees);
+		// v2.1.5 (owner, 1 Jan 2027): an Arena Commander map is a small planet the game names "planet", at 0,0,0, that
+		// never turns (its local position equals the global one). A phase of 360° says "facing known, turned by 0°".
+		double phase = ArenaCommander.Is(entry.System) && entry.RotationSpeedHours == 0 && entry.RotationAdjustmentDegrees == 0 ? 360.0 : entry.RotationAdjustmentDegrees;
+		return new ContainerFrame(entry.Classification, entry.Name, new Vec3(entry.CentreKmX, entry.CentreKmY, entry.CentreKmZ), entry.RadiusKm, entry.OrbitalMarkerRadiusKm, entry.RotationSpeedHours, phase);
 	}
 
 	public ContainerFrame WithCentre(Vec3 centreKm)

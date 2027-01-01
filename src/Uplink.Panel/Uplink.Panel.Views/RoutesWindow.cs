@@ -420,7 +420,7 @@ public sealed partial class RoutesView : UserControl
 	{
 		List<RouteLayer> sources = _vm.Store.All.Where(l => l.Points.Count > 0).ToList();
 		if (sources.Count == 0) { Say("no route with points to pick from yet"); return; }
-		string Body(RouteLayer l) => l.ForMapName.Length > 0 ? l.ForMapName : l.Container.Length > 0 ? NavMapNotes.BodyName(l.Container) : "no moon or planet yet";
+		string Body(RouteLayer l) => l.ForMapName.Length > 0 ? l.ForMapName : l.Place.Length > 0 ? l.Place : l.Container.Length > 0 ? NavMapNotes.BodyName(l.Container) : "no moon or planet yet";
 		Window dialog = new Window { Title = "Uplink · New route from points", Width = 560.0, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
 		StackPanel body = new StackPanel { Spacing = 8.0, Margin = new Thickness(16.0) };
 		body.Children.Add(Heading("NEW ROUTE FROM POINTS"));
