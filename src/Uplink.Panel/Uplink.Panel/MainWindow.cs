@@ -935,6 +935,24 @@ public class MainWindow : Window
 				: pr.Text ?? "";
 			view = new RacePanelView(vs, string.IsNullOrEmpty(pr.Countdown) ? "0:00.0" : pr.Countdown, last, pr.Urgent ? RaceTone.Count : RaceTone.Running);
 		}
+		// v2.1.5 lap practice: on a route with a start/finish gate, the panel is a lap board.
+		List<RaceHudWindow.LapRow>? lapRows = null;
+		if (LapPreview != null)
+			(view, lapRows) = LapBoard(LapPreview, new List<LapRecord>(), settings, DateTime.UtcNow);
+		else if (shell.Core.Run == null && shell.CurrentMode == PanelMode.Race && shell.Laps.Timer is { } lt)
+			(view, lapRows) = LapBoard(lt, shell.Laps.Earlier, settings, DateTime.UtcNow);
+		if (LapPreview != null && view != null && Screens.Primary is { } ps)
+		{
+			// CI: the lap board on the main screen, without the game.
+			_raceHud ??= new RaceHudWindow();
+			_raceHud.SetScale(settings.Scale);
+			_raceHud.PlaceIn(settings.Anchor, settings.PadX, settings.PadY, ps.WorkingArea.X, ps.WorkingArea.Y, ps.WorkingArea.Width, ps.WorkingArea.Height);
+			if (!_raceHud.IsVisible) _raceHud.Show(this);
+			_raceHud.SetLapSize(settings.LapSize);
+			_raceHud.Show(view, now);
+			_raceHud.SetLapRows(lapRows);
+			return;
+		}
 		if (!settings.Shown || !game.Found || view == null || shell.Core.PanelBlockedBy("racepanel") != null)
 		{
 			_raceHud?.Hide();
@@ -954,7 +972,107 @@ public class MainWindow : Window
 		{
 			_raceHud.Show(this);
 		}
+		_raceHud.SetLapSize(lapRows != null ? settings.LapSize : "normal");
 		_raceHud.Show(view, now);
+		_raceHud.SetLapRows(lapRows);
+	}
+
+	/// <summary>
+	/// The lap board (owner, 1 Jan 2027): the lap under way in big type (00'00"000), the last checkpoint against your best,
+	/// then your best lap on top and the latest laps under it, each with its difference to the best and its sectors.
+	/// </summary>
+	/// <summary>CI: a lap timer with a few made-up laps, shown on the main screen.</summary>
+	public static LapTimer? LapPreview;
+
+	/// <summary>CI: drives six laps of a made-up 400 m loop (two checkpoints; one lap misses CP1), then most of a seventh.</summary>
+	public static LapTimer SampleLaps()
+	{
+		const double R = 1000.0;
+		Vec3 On(double a, double r = 0.2) => Vec.Scale(Vec.Normalise(new Vec3(R, r * Math.Cos(a * Math.PI / 180), r * Math.Sin(a * Math.PI / 180))), R);
+		var loop = new RouteLayer { Name = "Hathor Highlands", Container = "planet" };
+		for (int i = 0; i < 6; i++)
+		{
+			Vec3 v = On(i * 60);
+			loop.Points.Add(new RoutePoint { Id = "p" + i, Name = i == 0 ? "Start/Finish" : "T" + i, X = v.X, Y = v.Y, Z = v.Z, Gate = i == 0 ? new RouteGate { Kind = RouteGate.Start } : i is 2 or 4 ? new RouteGate() : null });
+		}
+		var timer = new LapTimer(LapCircuit.From(loop)!, null);
+		double[] lapSeconds = { 74.2, 71.9, 70.4, 72.8, 69.6, 70.9 };
+		double total = lapSeconds.Sum() + 20;
+		DateTime clock = DateTime.UtcNow.AddSeconds(-total);
+		double a = -10;
+		timer.Feed(On(a), "planet", clock);
+		foreach (var (sec, lap) in lapSeconds.Select((x, i) => (x, i)))
+		{
+			double step = 360.0 / (sec * 5);
+			for (int k = 0; k < sec * 5; k++)
+			{
+				a += step;
+				clock = clock.AddMilliseconds(200);
+				double frac = ((a % 360) + 360) % 360;
+				timer.Feed(lap == 3 && frac is > 110 and < 130 ? On(a, 0.27) : On(a), "planet", clock);
+			}
+		}
+		for (int k = 0; k < 80; k++) { a += 1; clock = clock.AddMilliseconds(200); timer.Feed(On(a), "planet", clock); }
+		return timer;
+	}
+
+	private static (RacePanelView View, List<RaceHudWindow.LapRow> Rows) LapBoard(LapTimer t, List<LapRecord> earlier, RaceHudSettings settings, DateTime utc)
+	{
+		string route = t.Circuit.Name;
+		LapRecord? last = t.Laps.Count > 0 ? t.Laps[^1] : null;
+		bool justDone = last != null && (utc - last.Utc).TotalSeconds < 5;
+		LapRecord? pb = t.PersonalBest;
+		string top, big, bottom;
+		RaceTone tone = RaceTone.Running;
+		if (justDone && last != null)
+		{
+			top = $"LAP {last.Number} · {route}";
+			big = LapTimer.Clock(last.Ms);
+			bottom = !last.Valid ? "Doesn't count: " + last.Why
+				: t.NewBest ? "NEW BEST LAP"
+				: pb != null ? LapTimer.Delta(last.Ms - pb.Ms) + " off your best" : "";
+			tone = last.Valid && t.NewBest ? RaceTone.Done : last.Valid ? RaceTone.Running : RaceTone.Out;
+		}
+		else if (t.State == LapState.OnLap)
+		{
+			top = $"LAP {t.Laps.Count + 1} · {route}";
+			big = LapTimer.Clock(t.LapMs(utc) ?? 0);
+			int i = t.Current.Count - 1;
+			string next = t.NextCheckpoint < t.Circuit.Checkpoints.Count ? "next " + t.Circuit.Checkpoints[t.NextCheckpoint].Name : "next " + t.Circuit.Start.Name;
+			bottom = i >= 0 && t.Current[i] is long split
+				? $"{t.Circuit.Checkpoints[i].Name} {LapTimer.Clock(split)}" + (t.LastSplitDelta() is long d ? "  " + LapTimer.Delta(d) + " vs best" : "") + "  ·  " + next
+				: (t.Spoiled != null ? "Won't count: " + t.Spoiled + "  ·  " : "") + next;
+		}
+		else
+		{
+			top = "LAP PRACTICE · " + route;
+			big = "00'00\"000";
+			bottom = t.Note ?? "Drive through " + t.Circuit.Start.Name + " to start";
+			tone = RaceTone.Ready;
+		}
+		var rows = new List<RaceHudWindow.LapRow>();
+		static string Sec(long? ms) => ms is long v ? $"{v / 1000}\"{v % 1000:000}" : "—";
+		bool small = settings.LapSize == "small", large = settings.LapSize == "large";
+		bool showSectors = !small && (settings.LapSectors || large);
+		string Sectors(LapRecord l) => showSectors && t.Circuit.Checkpoints.Count > 0 ? string.Join(" · ", l.Sectors().Select(Sec)) : "";
+		var gold = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(255, 196, 61));
+		if (pb != null)
+			rows.Add(new RaceHudWindow.LapRow("★ BEST", LapTimer.Clock(pb.Ms), "L" + pb.Number, Sectors(pb), gold, false, true));
+		if (!small && pb != null && t.Circuit.Checkpoints.Count > 0 && t.BestSectors() is var bs && bs.All(x => x is long))
+		{
+			long ideal = bs.Sum(x => x!.Value);
+			if (ideal < pb.Ms) rows.Add(new RaceHudWindow.LapRow("IDEAL", LapTimer.Clock(ideal), LapTimer.Delta(ideal - pb.Ms), showSectors ? string.Join(" · ", bs.Select(Sec)) : "", null, false, false));
+		}
+		// The latest laps, newest first: this session's, then earlier ones.
+		var latest = t.Laps.AsEnumerable().Reverse().Concat(earlier.AsEnumerable().Reverse()).Take(small ? Math.Min(1, settings.RecentLaps) : settings.RecentLaps);
+		foreach (LapRecord l in latest)
+		{
+			bool thisSession = t.Laps.Contains(l);
+			string label = (thisSession ? "L" + l.Number : l.Utc.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+			bool isBest = pb != null && l.Valid && l.Ms == pb.Ms && l.Utc == pb.Utc;
+			rows.Add(new RaceHudWindow.LapRow(label, LapTimer.Clock(l.Ms), !l.Valid ? l.Why : isBest ? "★ best" : pb != null ? LapTimer.Delta(l.Ms - pb.Ms) : "", Sectors(l), isBest ? gold : null, !l.Valid, false));
+		}
+		return (new RacePanelView(top, big, bottom, tone), rows);
 	}
 
 	private NavMapWindow? _navMap;
@@ -983,7 +1101,7 @@ public class MainWindow : Window
 			_navToBar?.Hide();
 			return;
 		}
-		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.NavigationOn, shell.NavigationMap, shell.Routes);
+		NavMapFrame frame = BuildNavMapFrame(shell.Nav, settings, shell.GuidanceOn, shell.NavigationMap, shell.Routes);
 		if (shell.ResolveNavTo() is { } navTo && shell.Nav.HereLocal is Vec3 me)
 		{
 			(double east, double north) = NavMapProjection.Project(me, navTo.At);
@@ -1038,11 +1156,18 @@ public class MainWindow : Window
 	/// Everything the Nav Map draws, turned heading-up around the racer. With no position yet, or nothing on this body,
 	/// the frame carries a message instead; with no heading yet it is drawn north-up.
 	/// </summary>
+	/// <param name="navigationOn">Something to navigate by: a track, or a route on the game (v2.1.5: no track needed).</param>
 	internal static NavMapFrame BuildNavMapFrame(NavigationViewModel nav, NavMapSettings settings, bool navigationOn, MapDefinition? track, RouteStore? routes = null)
 	{
 		double rangeNow = settings.AutoZoom ? NavMapSettings.AutoRange(nav.RouteNext?.Km) : settings.RangeKm;
 		string? trackName = track?.Name;
 		string? trackBody = track?.Frame?.Container;
+		// The notes name the route's moon or planet when there's no track, or when the track is elsewhere and you're not on it.
+		if (routes?.Active is { Container.Length: > 0 } onGame && (track == null || !string.Equals(trackBody, nav.HereContainer, StringComparison.OrdinalIgnoreCase)))
+		{
+			trackName = onGame.Name;
+			trackBody = onGame.Container;
+		}
 		if (!navigationOn || nav.HereLocal is not Vec3 here || string.IsNullOrEmpty(nav.HereContainer))
 		{
 			return NavMapFrame.Message(rangeNow, settings.AutoZoom, NavMapNotes.Note(navigationOn, trackName, trackBody, hasPosition: false, nav.HereContainer, 0, northUp: true) ?? "");

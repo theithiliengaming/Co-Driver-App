@@ -33,6 +33,10 @@ public sealed class TracksView : UserControl
 	{
 		_shell = shell;
 		_vm = shell.MapsPage;
+		// v2.1.5 fix: Import / Export open their file windows from this page (they did nothing here before).
+		var files = new MapFileDialogs(this);
+		_vm.Files = files;
+		AttachedToVisualTree += (object? _, VisualTreeAttachmentEventArgs _) => _vm.Files = files;
 		Content = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 		NotifyCollectionChangedEventHandler again = (object? _, NotifyCollectionChangedEventArgs _) => Avalonia.Threading.Dispatcher.UIThread.Post(Build);
 		_vm.PropertyChanged += (object? _, System.ComponentModel.PropertyChangedEventArgs e) =>

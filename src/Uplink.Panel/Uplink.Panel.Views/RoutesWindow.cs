@@ -720,7 +720,7 @@ public sealed partial class RoutesView : UserControl
 	/// <summary>The route as a track file (.pfmap), on the same body and frame as the track it sits on.</summary>
 	private async Task ExportTrackAsync(RouteLayer layer)
 	{
-		byte[]? package = RouteTrackPackage.Make(layer, _vm.Tracks(), out Uplink.Contracts.MapDefinition? made, out string? problem);
+		byte[]? package = RouteTrackPackage.Make(layer, _vm.Tracks(), out Uplink.Contracts.MapDefinition? made, out string? problem, _vm.ContainerIdOf);
 		if (package == null || made == null) { Say(problem ?? "it couldn't be made into a track"); return; }
 		Uplink.Contracts.MapDefinition track = made;
 		try
@@ -729,7 +729,8 @@ public sealed partial class RoutesView : UserControl
 			{
 				Title = "Save a route as a track file",
 				SuggestedFileName = Uplink.Contracts.MapEditing.FileNameFor(track),
-				DefaultExtension = ".pfmap"
+				DefaultExtension = ".pfmap",
+				FileTypeChoices = new[] { new FilePickerFileType("Track file (.pfmap)") { Patterns = new[] { "*.pfmap" } } }
 			});
 			if (file == null) return;
 			await using (Stream stream = await file.OpenWriteAsync())

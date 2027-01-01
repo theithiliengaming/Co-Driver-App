@@ -62,7 +62,40 @@ public sealed class RoutePoint
 	/// </summary>
 	public bool Unmarked { get; set; }
 
-	public RoutePoint Clone() => (RoutePoint)MemberwiseClone();
+	/// <summary>
+	/// v2.1.5: a timing gate at this point (owner, 1 Jan 2027), or null. A route with a start/finish gate is a lap
+	/// circuit: practice times a lap each time you go through it, and its checkpoint gates split the lap into sectors.
+	/// </summary>
+	public RouteGate? Gate { get; set; }
+
+	public RoutePoint Clone()
+	{
+		var c = (RoutePoint)MemberwiseClone();
+		c.Gate = Gate?.Clone();
+		return c;
+	}
+}
+
+/// <summary>
+/// v2.1.5: a timing gate on a route point. A line (a flat gate across the road, like a Flight Course plane gate, as wide
+/// and tall as set, passed in the direction of travel) or a ring (a ball round the point, passed by going inside it).
+/// </summary>
+public sealed class RouteGate
+{
+	public const string Start = "start", Checkpoint = "checkpoint";
+	public const string Line = "line", Ring = "ring";
+
+	/// <summary><see cref="Start"/> (start and finish of every lap) or <see cref="Checkpoint"/> (a sector split).</summary>
+	public string Kind { get; set; } = Checkpoint;
+	/// <summary><see cref="Line"/> or <see cref="Ring"/>.</summary>
+	public string Shape { get; set; } = Line;
+	public double WidthM { get; set; } = 40;
+	public double HeightM { get; set; } = 20;
+	public double RadiusM { get; set; } = 25;
+	/// <summary>Which way a line faces (compass degrees, the way you drive through it); null: along the route.</summary>
+	public double? HeadingDeg { get; set; }
+
+	public RouteGate Clone() => (RouteGate)MemberwiseClone();
 }
 
 /// <summary>
@@ -112,6 +145,12 @@ public sealed class RouteLayer
 	/// </summary>
 	public string Place { get; set; } = "";
 
+	/// <summary>
+	/// v2.1.5: the route's own Lap Timing switch (on a route with a start/finish gate). Used in practice when the racer
+	/// leaves the choice to the route (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by: The route).
+	/// </summary>
+	public bool LapsEnabled { get; set; } = true;
+
 	/// <summary>Whether the whole layer is drawn.</summary>
 	public bool Shown { get; set; } = true;
 
@@ -142,7 +181,7 @@ public sealed class RouteLayer
 	{
 		var fresh = new RouteLayer
 		{
-			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container, Place = Place,
+			Id = Id, Name = Name, ForMapId = ForMapId, ForMapName = ForMapName, Container = Container, Place = Place, LapsEnabled = LapsEnabled,
 			Shown = Shown, UpdatedUtc = UpdatedUtc, ObstaclesAreWaypoints = ObstaclesAreWaypoints,
 		};
 		fresh.Points.AddRange(Points.Select(p => p.Clone()));
@@ -337,7 +376,7 @@ public sealed class RouteLayer
 		}
 		if (Container.Length > 0 && !string.Equals(Container, container, StringComparison.Ordinal))
 		{
-			problem = $"this route is on {Container}; you are on {container}";
+			problem = $"this route is on {NavMapNotes.BodyName(Container)}; you are on {NavMapNotes.BodyName(container)}";
 			return false;
 		}
 		Container = container;

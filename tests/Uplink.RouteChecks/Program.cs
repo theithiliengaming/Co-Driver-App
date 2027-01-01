@@ -58,6 +58,10 @@ var b3 = back.Points.First(p => p.Id == p3.Id);
 Check(b3.Icon == "cliff" && b3.Colour == "#FF4D4D" && b3.X == 202 && b3.Z == 191, "keeps icon, color and position");
 var b1 = back.Points.First(p => p.Id == p1.Id);
 Check(!b1.Shown && b1.Note == "stay left of the boulder", "keeps on/off and the note");
+Check(back.LapsEnabled && !text.Contains("lapsEnabled"), "lap timing is on for a route by default (and not written)");
+layer.LapsEnabled = false;
+Check(RouteFile.TryRead(RouteFile.Write(layer), out var lapsOff, out _) && !lapsOff!.LapsEnabled && !layer.Clone().LapsEnabled, "keeps a route's Lap Timing switch off (file and copy)");
+layer.LapsEnabled = true;
 
 // Bad files
 Check(!RouteFile.TryRead(Encoding.UTF8.GetBytes("{}"), out _, out _), "refuses an empty object");
@@ -85,6 +89,10 @@ var daymarMap = Map(daymarId, "Daymar", Daymar);
 var otherMap = Map(Guid.NewGuid(), "Cellin loop", "OOC_Stanton_2a_Cellin");
 var sameMoon = Map(Guid.NewGuid(), "Daymar copy", Daymar);
 Check(RouteTargets.AppliesTo(layer, daymarMap) && RouteTargets.AppliesTo(layer, sameMoon) && !RouteTargets.AppliesTo(layer, otherMap), "a layer goes with its track or moon only");
+Check(RouteTargets.Shows(layer, null, null) && RouteTargets.Shows(layer, daymarMap, null), "a route shows with no track, and with its own track");
+Check(!RouteTargets.Shows(layer, otherMap, "OOC_Stanton_2a_Cellin") && RouteTargets.Shows(layer, otherMap, layer.Container), "with another track chosen, a route still shows on its own moon or planet");
+Check(!RouteTargets.Shows(null, null, layer.Container), "no route, nothing shows");
+Check(RouteBodies.Where(layer) == "Daymar  ·  " && RouteBodies.Where(new RouteLayer()) == "", "route lists name the route's moon or planet");
 
 // Store
 var folder = Path.Combine(Path.GetTempPath(), "uplink-routes-" + Guid.NewGuid().ToString("N"));
@@ -631,7 +639,8 @@ Console.WriteLine("== attached points, groups and locks (Routes editor)");
 	}
 	Check(NavMapNotes.BodyName("OOC_Stanton_2b_Daymar") == "Daymar" && NavMapNotes.BodyName("OOC_Stanton_1_Hurston") == "Hurston" && NavMapNotes.BodyName("Daymar") == "Daymar", "body names from containers");
 	const string D = "OOC_Stanton_2b_Daymar";
-	Check(NavMapNotes.Note(false, "Daymar Dash", D, false, null, 0, true) == "Navigation is off - choose a track on SETUP", "note: navigation off");
+	Check(NavMapNotes.Note(false, "Daymar Dash", D, false, null, 0, true)!.StartsWith("Nothing to show - put a route on the game"), "note: nothing to navigate by");
+	Check(NavMapNotes.Note(true, "My Daymar route", D, true, "OOC_Stanton_2a_Cellin", 0, true) == "You are on Cellin - 'My Daymar route' is on Daymar. Fly to Daymar to use the map", "note: no track, names the route's moon");
 	Check(NavMapNotes.Note(true, "Daymar Dash", D, false, null, 0, true) == "Fly to Daymar to use the map - 'Daymar Dash' is there", "note: not on a body yet, names the track's moon");
 	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, "OOC_Stanton_2a_Cellin", 0, true) == "You are on Cellin - 'Daymar Dash' is on Daymar. Fly to Daymar to use the map", "note: on another moon");
 	Check(NavMapNotes.Note(true, "Daymar Dash", D, true, D, 0, true) == "No route or track points on Daymar", "note: on the right moon, nothing to draw");
@@ -2065,6 +2074,14 @@ Console.WriteLine("== event panel rules (where panels may be)");
 		var ellisLocal = new Vec3(-582.7026, 135.5076, 803.1378);
 		Check(names.TryFind("ellis3", out var em, out _) && em.Id == ellis.Id && ArenaCommander.Is("ellis3"), "Arena Commander: the zone \"ellis3\" is found, as an Arena Commander place");
 		Check(frame.FacingKnown && Vec.Distance(frame.GlobalToLocal(ellisGlobal, DateTime.UtcNow), ellisLocal) < 0.001, "Arena Commander, Ellis 3: its center and facing turn the real global reading into the real local one");
+		// Two more readings, 1 Jan 2027 18:26:07 and 18:28:12 UTC, another session, the racer moved between them.
+		// If Ellis 3 turned (the old list said every 4.12 h), two minutes would move these by kilometers.
+		var later = new[]
+		{
+			(G: new Vec3(22461503.3992, 37185878.5460, 802.2588), L: new Vec3(-581.8533, 133.5812, 802.2588), At: new DateTime(2027, 1, 1, 18, 26, 7, DateTimeKind.Utc)),
+			(G: new Vec3(22461502.4553, 37185875.9596, 801.9929), L: new Vec3(-582.7971, 130.9948, 801.9929), At: new DateTime(2027, 1, 1, 18, 28, 12, DateTimeKind.Utc))
+		};
+		Check(later.All(r => Vec.Distance(frame.GlobalToLocal(r.G, r.At), r.L) < 0.001), "Arena Commander, Ellis 3: two later readings, two minutes apart in another session, fit the same center within 1 m - it doesn't turn");
 		double above = (Vec.Length(ellisLocal) - frame.RadiusKm) * 1000;
 		Check(Math.Abs(above - (58.56 + 1407.86)) < 5, $"Arena Commander, Ellis 3: the reading sits {above:0} m above the 1,000 km ground, as the HUD says (1,466 m)");
 	}
@@ -2085,6 +2102,63 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	Check(nyxNow.BodyRadius == 1234000 && nyxNow.RotationSpeedHours == 2.48 && nyxNow.CentreX != 0, "a file can correct one value of a shipped place");
 	Check(notes.Count == 4 && notes[3] == "gone.csv: not found", "a missing file is named and the rest still load");
 	Directory.Delete(dir, true);
+}
+
+// v2.1.5 lap practice (owner, 1 Jan 2027): a route with a start/finish line and checkpoints, driven round and round.
+{
+	const double R = 1000.0; // Arena Commander's ground, km
+	// A loop 400 m across on the ground at 0°N 0°E: a point at angle a (degrees round the loop, counterclockwise from east).
+	Vec3 On(double a, double up = 0.0)
+	{
+		double r = 0.2, x = r * Math.Cos(a * Math.PI / 180), y = r * Math.Sin(a * Math.PI / 180);
+		return Vec.Scale(Vec.Normalise(new Vec3(R, x, y)), R + up);
+	}
+	var loop = new RouteLayer { Name = "Test Loop", Container = "planet" };
+	string[] names = { "S/F", "Turn 1", "CP1", "Turn 3", "CP2", "Turn 5" };
+	for (int i = 0; i < 6; i++)
+	{
+		Vec3 v = On(i * 60);
+		loop.Points.Add(new RoutePoint { Id = "p" + i, Name = names[i], X = v.X, Y = v.Y, Z = v.Z, Gate = i == 0 ? new RouteGate { Kind = RouteGate.Start, WidthM = 40 } : i is 2 or 4 ? new RouteGate { Kind = RouteGate.Checkpoint, WidthM = 40 } : null });
+	}
+	var circuit = LapCircuit.From(loop);
+	Check(circuit != null && circuit.Checkpoints.Count == 2 && circuit.Checkpoints[0].Name == "CP1", "lap circuit: a route with a start/finish gate is a circuit, its checkpoints in driving order");
+	var timer = new LapTimer(circuit!, null);
+	var lapT0 = new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+	var clock = lapT0;
+	// Drive counterclockwise at 1° per reading, 5 readings a second (a lap of 360 readings = 72 s).
+	void Drive(double fromDeg, double toDeg, Func<double, bool>? skip = null)
+	{
+		for (double a = fromDeg; a <= toDeg; a += 1)
+		{
+			if (skip?.Invoke(a) == true) continue;
+			timer.Feed(On(a), "planet", clock);
+			clock = clock.AddMilliseconds(200);
+		}
+	}
+	Drive(-20, 380);                   // up to the line, then one full lap and a bit
+	Check(timer.Laps.Count == 1 && Math.Abs(timer.Laps[0].Ms - 72000) <= 250 && timer.Laps[0].Valid, $"lap circuit: once round is one lap of about 72 s ({(timer.Laps.Count > 0 ? LapTimer.Clock(timer.Laps[0].Ms) : "none")})");
+	Check(timer.Laps[0].Splits.Count == 2 && timer.Laps[0].Splits.All(x => x is long) && Math.Abs(timer.Laps[0].Splits[0]!.Value - 24000) <= 250, "lap circuit: both checkpoints split the lap (CP1 at a third of it)");
+	Check(timer.PersonalBest?.Number == 1 && timer.NewBest, "lap circuit: the first valid lap is the personal best");
+	// Lap 2 goes round the outside of CP1 (50 m wide of it: a 40 m gate isn't passed).
+	for (double a = 381; a <= 740; a += 1)
+	{
+		Vec3 p = a is > 470 and < 490 ? On(a, 0) : On(a);
+		if (a is > 470 and < 490) { double off = 0.27, x = off * Math.Cos(a * Math.PI / 180), y = off * Math.Sin(a * Math.PI / 180); p = Vec.Scale(Vec.Normalise(new Vec3(R, x, y)), R); }
+		timer.Feed(p, "planet", clock);
+		clock = clock.AddMilliseconds(200);
+	}
+	Check(timer.Laps.Count == 2 && !timer.Laps[1].Valid && timer.Laps[1].Why == "missed CP1" && timer.Laps[1].Splits[0] == null, "lap circuit: a lap that misses a checkpoint is timed but doesn't count (missed CP1)");
+	Check(timer.PersonalBest?.Number == 1, "lap circuit: a lap that doesn't count never becomes the best");
+	// A respawn: a jump of kilometers ends the lap under way without a time.
+	timer.Feed(Vec.Scale(Vec.Normalise(new Vec3(R, 5, 5)), R), "planet", clock);
+	Check(timer.State == LapState.Waiting && timer.Note != null && timer.Laps.Count == 2, "lap circuit: a jump between readings stops the lap without a time");
+	Check(LapTimer.Clock(72345) == "01'12\"345" && LapTimer.Delta(-412) == "-0\"412" && LapTimer.Delta(1005) == "+1\"005", "lap circuit: times read 01'12\"345 and differences -0\"412");
+	Check(RouteFile.TryRead(RouteFile.Write(loop), out var loopBack, out _) && loopBack!.Points[0].Gate?.Kind == RouteGate.Start && loopBack.Points[2].Gate?.WidthM == 40 && loopBack.Points[1].Gate == null, "lap circuit: gates are kept in the route file");
+	// Driven the wrong way, the start line doesn't count.
+	var wrongWay = new LapTimer(circuit!, null);
+	clock = lapT0;
+	for (double a = 20; a >= -400; a -= 1) { wrongWay.Feed(On(a), "planet", clock); clock = clock.AddMilliseconds(200); }
+	Check(wrongWay.Laps.Count == 0 && wrongWay.State == LapState.Waiting, "lap circuit: driving the wrong way through the line starts nothing");
 }
 
 // The Route Map as a globe.

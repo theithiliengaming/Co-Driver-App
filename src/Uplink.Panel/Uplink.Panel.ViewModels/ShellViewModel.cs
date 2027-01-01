@@ -230,6 +230,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	private void OnTelemetryEvent(Uplink.Telemetry.TelemetryEvent e)
 	{
 		if (!GameTelemetrySettings.Current.BreakRuns || Uplink.Telemetry.TelemetryText.BreaksRun(e.Kind) is not string why) return;
+		Laps.Break(why);
 		if (Flight.State == Uplink.Navigation.Flight.FlightRunState.Running && Flight.Broken == null)
 		{
 			Flight.Break(why);
@@ -518,6 +519,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 
 	/// <summary>The racer's own route layers (My Routes), drawn on top of the track.</summary>
 	public RouteStore Routes { get; }
+
+	/// <summary>v2.1.5: lap practice on a route with a start/finish gate (the Race HUD shows its lap board).</summary>
+	public LapPractice Laps { get; } = new LapPractice();
 
 	private string? _movedMapsNote;
 
@@ -1556,7 +1560,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			},
 			Map = () => NavigationMaps.Choose(_library.MapsFor(Core.RaceGroup), Core.RaceMapId, _settings.NavigationMap),
 			SurfaceDistance = () => _settings.NavSurfaceDistance,
-			Route = (MapDefinition? map) => map == null || RouteTargets.AppliesTo(Routes.Active, map) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
+			Route = (MapDefinition? map) => RouteTargets.Shows(Routes.Active, map, _session.TryGetLatest(out PositionSample routeHere) ? routeHere.ContainerClassification : null) ? Routes.ActiveTargets : Array.Empty<RouteTarget>(),
 			RouteLabel = (MapDefinition? map) => RouteLabelFor(map),
 			RouteFocusSetting = () => (Routes.Focus, Routes.FocusKm),
 			RouteBrightnessSetting = () => Routes.Brightness,
@@ -1679,6 +1683,36 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		RegisterRallyKey("rally-next", s.NextKey, 1);
 		RegisterRallyKey("rally-previous", s.PreviousKey, -1);
 		RegisterRallyKey("rally-first", s.FirstKey, 0);
+	}
+
+	private string _lapKeysApplied = "";
+	private bool _lapHooked;
+
+	private static string LapKeysNow() => RaceHudSettings.Current.LapToggleKey + "|" + RaceHudSettings.Current.LapRestartKey + "|" + RaceHudSettings.Current.LapSizeKey;
+
+	/// <summary>
+	/// v2.1.5 lap practice keys (Settings ▸ Race Panel ▸ Lap Board): keyboard, mouse or joystick/HOTAS/HOSAS buttons,
+	/// so you can work them without taking your hands off the controls. Each press is one action in Uplink only.
+	/// </summary>
+	private void ApplyLapHotkeys()
+	{
+		_lapKeysApplied = LapKeysNow();
+		RegisterAction("lap-toggle", RaceHudSettings.Current.LapToggleKey, () => Hud.Acted = LapToggle());
+		RegisterAction("lap-restart", RaceHudSettings.Current.LapRestartKey, () => Hud.Acted = Laps.Restart() ? "Lap restarted: drive through the start/finish line" : "No lap timing on this route");
+		RegisterAction("lap-size", RaceHudSettings.Current.LapSizeKey, () =>
+		{
+			string next = RaceHudSettings.Current.LapSize switch { "small" => "normal", "normal" => "large", _ => "small" };
+			RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = next });
+			Hud.Acted = "Lap board: " + next;
+		});
+	}
+
+	/// <summary>The Lap Timing key: turns your lap timing on or off (and sets it to be yours, not the route's).</summary>
+	public string LapToggle()
+	{
+		bool on = !(RaceHudSettings.Current.LapMode == "racer" ? RaceHudSettings.Current.LapsOn : Routes.Active?.LapsEnabled ?? true);
+		RaceHudSettings.Set(RaceHudSettings.Current with { LapMode = "racer", LapsOn = on });
+		return on ? "Lap timing on" : "Lap timing off";
 	}
 
 	private string _tripKeysApplied = "";
@@ -1916,7 +1950,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	{
 		if (!Core.IsConnected) return "not connected to the server";
 		if (!IsStaff) return "only event staff (with a staff key) can send routes to Race Control";
-		byte[]? package = RouteTrackPackage.Make(route, _library.MapsFor(Core.RaceGroup), out _, out string? problem);
+		byte[]? package = RouteTrackPackage.Make(route, _library.MapsFor(Core.RaceGroup), out _, out string? problem, c => _entries.GetValueOrDefault(c)?.Id);
 		if (package == null) return problem;
 		return RouteTrackPackage.Problem(await Core.ShareMapAsync(package, MapUpload.RaceControlLibrary));
 	}
@@ -2010,6 +2044,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			ResetProgress = Nav.ResetRouteProgress,
 			SavedPlaces = () => Points.All,
 			Tracks = () => _library.MapsFor(Core.RaceGroup),
+			ContainerIdOf = c => _entries.GetValueOrDefault(c)?.Id,
 			IsStaff = () => IsStaff,
 			SendToRaceControl = SendRouteToRaceControlAsync,
 			Frames = () => _frames
@@ -2037,9 +2072,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			return;
 		}
 		RouteLayer route = Routes.Active;
-		if (route == null && Routes.MarkIntoActive && NavigationOn)
+		if (route == null && Routes.MarkIntoActive)
 		{
-			// No route yet: the first mark starts one for this track, so marks get icons, colors and notes.
+			// No route yet: the first mark starts one - for the track, or (no track) for the moon or planet you're on.
 			route = CreateRoutesViewModel().NewRoute();
 		}
 		if (route != null && Routes.MarkIntoActive)
@@ -2056,7 +2091,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}
 		if (!NavigationOn)
 		{
-			Hud.Acted = "no track - choose one on SETUP";
+			Hud.Acted = "nothing to mark into - put a route on the game, or choose a track on SETUP";
 			return;
 		}
 		Nav.SaveHereCommand.Execute(null);
@@ -2534,7 +2569,7 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		}));
 		list.Add(new KeyHint(Key(_settings.HudToggleHotkey, _settings.HudToggleModifiers), "Game HUD"));
 		List<KeyHint> list3 = list;
-		if (NavigationOn)
+		if (NavigationOn || Routes.MarkIntoActive)
 		{
 			list3.Add(new KeyHint(Key(_settings.MarkHotkey, _settings.MarkModifiers), "mark place"));
 		}
@@ -2647,6 +2682,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		Control.ShowRace(raceReadout, Mode == PanelMode.Race || (PanelModes.FollowsTheCore(Mode) && raceReadout.Any));
 		if (TripMeterSettings.Current.Shown && _session.TryGetLatest(out PositionSample tripSample)) TripMeter.Tick(Nav.WithLocal(tripSample, out bool tripInferred), tripInferred);
 		TickFlight(utcNow);
+		// v2.1.5 lap practice: the route on the game, timed lap by lap when it has a start/finish gate.
+		PositionSample? lapSample = _session.TryGetLatest(out PositionSample lapRaw) ? Nav.WithLocal(lapRaw, out bool _) : null;
+		Laps.Tick(Mode == PanelMode.Race && LapPractice.On(Routes.Active), Routes.Active, lapSample?.Local, lapSample?.ContainerClassification, lapSample?.TimestampUtc ?? utcNow);
 		if (Mode == PanelMode.Race)
 		{
 			PracticeReadout = raceReadout;
@@ -3158,6 +3196,12 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 		{
 			_rallyHooked = true;
 			RallyCards.RallyCardsSettings.Changed += () => Dispatcher.UIThread.Post(() => { if (RallyKeysNow() != _rallyKeysApplied) ApplyRallyHotkeys(); });
+		}
+		ApplyLapHotkeys();
+		if (!_lapHooked)
+		{
+			_lapHooked = true;
+			RaceHudSettings.Changed += () => { if (LapKeysNow() != _lapKeysApplied) Dispatcher.UIThread.Post(ApplyLapHotkeys); };
 		}
 		ApplyTripHotkeys();
 		if (!_tripHooked)

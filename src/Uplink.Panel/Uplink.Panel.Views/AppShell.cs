@@ -869,7 +869,7 @@ public sealed class AppShell : UserControl
 				pick.Items.Clear();
 				pick.Items.Add(new ComboBoxItem { Content = "No route on the game", Tag = null });
 				foreach (Uplink.Navigation.RouteLayer r in _shell.Routes.All)
-					pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {r.Points.Count} points", Tag = r.Id });
+					pick.Items.Add(new ComboBoxItem { Content = $"{r.Name}  ·  {Uplink.Navigation.RouteBodies.Where(r)}{r.Points.Count} points", Tag = r.Id });
 				pick.SelectedItem = pick.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, _shell.Routes.ActiveId)) ?? pick.Items[0];
 			}
 			finally { filling = false; }
