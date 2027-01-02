@@ -1035,8 +1035,9 @@ public class App : Application
 			// CI (v2.1.4): the Race HUD's lap board with made-up laps.
 			if (array.Contains("--lap-board")) MainWindow.LapPreview = MainWindow.SampleLaps();
 			if (array.Contains("--stopwatch")) MainWindow.StopwatchPreview = MainWindow.SampleStopwatch();
-			if (array.Contains("--lap-large")) RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = "large" });
-			if (array.Contains("--lap-small")) RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = "small" });
+			// CI: each lap board shot sets its own size (the setting is saved, so one shot's size would carry into the next).
+			if (array.Contains("--lap-board") || array.Contains("--stopwatch"))
+				RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = array.Contains("--lap-large") ? "large" : array.Contains("--lap-small") ? "small" : "normal", RecentLaps = 5 });
 			if (array.Contains("--sidebar-across"))
 			{
 				SideBarSettings.Preview(SideBarSettings.Current with { Shown = true, Screen = 0, Edge = "bottom", LengthPct = 90 });
