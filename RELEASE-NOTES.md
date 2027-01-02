@@ -7,6 +7,15 @@ a warning in the build log.
 
 Write for racers and staff, not developers: what's new, what changed, what was fixed, and how to update.
 
+## v2.1.5
+
+- **Fixed: out and back routes.**
+  - A route can pass the same spot more than once under different names, like the same marks on the way out and on the way back, or a loop that ends where it began. The route bar, Nav Map and markers now follow the route's order: they count the next copy of a spot ahead of you, not the one from the way out.
+  - Before, coming back past a spot counted as its copy from the way out, which threw the order off for every point after it.
+  - A start that's also the finish works too. Reaching it at the end finishes the run, and coming back to it after that starts a new run.
+- **Add the Way Back from Here:** right-click a point in My Routes. It adds copies of the marks from that point back to the first one, in reverse, at the same spots, named "… (back)". Hazards attached to those marks come along. It ends with a Finish at the start's spot. Use it on the point where the way back begins, for example where a loop at the far end rejoins the route.
+- **Add a Finish at the Start:** in the route menu, for a route that finishes where it starts.
+
 ## v2.1.4
 
 - **Arena Commander:** routes, flight courses, practice and racing now work on Arena Commander race maps, for driving and for flight.

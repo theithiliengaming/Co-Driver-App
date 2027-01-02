@@ -218,6 +218,73 @@ progress.Reset();
 n = progress.Update(runTargets.Select(t => (t, (double?)null)).ToList());
 Check(n?.Target.Name == "P1" && !n.Approaching, "reset starts from the first; no distance, no note yet");
 
+// v2.1.5: an out and back with a loop at the far end (owner's New Babbage route): the same spots on the way out and
+// back under different names, and a start that's also the finish. Drive it and the points must come up in order.
+{
+	var ob = new RouteLayer { Name = "Out and back", Container = Daymar };
+	var spots = new List<(string Name, double X, double Y)> { ("Start", 0, 0), ("CP1", 0.6, 0), ("Mk1", 1.2, 0.1), ("CP2", 1.8, 0), ("J", 2.4, 0) };
+	var loopSpots = new List<(string Name, double X, double Y)> { ("L1", 3.0, 0.4), ("L2", 3.4, 0), ("L3", 3.0, -0.4) };
+	var seq = new List<(string Name, double X, double Y)>(spots);
+	seq.AddRange(loopSpots);
+	seq.Add(("J back", 2.4, 0));
+	for (int k = spots.Count - 2; k >= 1; k--) seq.Add((spots[k].Name + " back", spots[k].X, spots[k].Y));
+	seq.Add(("Finish", 0, 0));
+	for (int k = 0; k < seq.Count; k++) ob.Points.Add(new RoutePoint { Id = "ob" + k, Name = seq[k].Name, X = seq[k].X, Y = seq[k].Y, Z = 0 });
+	var obTargets = RouteTargets.From(ob);
+	var obProgress = new RouteProgress();
+	List<(RouteTarget, double?)> From(double x, double y) => obTargets.Select(t => (t, (double?)Math.Sqrt((t.Point.X - x) * (t.Point.X - x) + (t.Point.Y - y) * (t.Point.Y - y)))).ToList();
+	var nexts = new List<string>();
+	void Drive(double x0, double y0, double x1, double y1)
+	{
+		int steps = (int)Math.Ceiling(Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 0.01);
+		for (int k = 1; k <= steps; k++)
+		{
+			double f = (double)k / steps;
+			var nx = obProgress.Update(From(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f));
+			string name = nx?.Target.Name ?? "(finished)";
+			if (nexts.Count == 0 || nexts[^1] != name) nexts.Add(name);
+		}
+	}
+	obProgress.Update(From(-0.3, 0));
+	nexts.Add(obProgress.Update(From(-0.3, 0))!.Target.Name);
+	Drive(-0.3, 0, 0, 0);
+	for (int k = 1; k < seq.Count; k++) Drive(seq[k - 1].X, seq[k - 1].Y, seq[k].X, seq[k].Y);
+	var expected = new List<string> { "Start" };
+	expected.AddRange(seq.Skip(1).Select(x => x.Name));
+	expected.Add("(finished)");
+	Check(nexts.SequenceEqual(expected), "out and back: every point comes up in order, out, round the loop and back (" + string.Join(" > ", nexts) + ")");
+	Check(obProgress.Finished, "out and back: the finish (the start's spot) finishes the run");
+	nexts.Clear();
+	Drive(0, 0, -0.3, 0);
+	Drive(-0.3, 0, 0, 0);
+	Drive(0, 0, 0.6, 0);
+	Check(nexts.SequenceEqual(new[] { "(finished)", "CP1", "Mk1" }), "out and back: back at the start after the finish starts a new run (" + string.Join(" > ", nexts) + ")");
+	obProgress.Update(From(0.6, 0));
+	var stillOut = obProgress.Update(From(0.6, 0.0));
+	Check(stillOut?.Target.Name == "Mk1", "out and back: at CP1 on the way out, the next is Mk1 (not the copy of CP1 on the way back)");
+}
+
+// v2.1.5: Add the Way Back from Here, and Add a Finish at the Start.
+{
+	var wb = new RouteLayer { Name = "Way back", Container = Daymar };
+	wb.Points.Add(new RoutePoint { Id = "w1", Name = "Start", Icon = "start", X = 0, Gate = new RouteGate { Kind = RouteGate.Start } });
+	wb.Points.Add(new RoutePoint { Id = "w2", Name = "CP1", Icon = "checkpoint", X = 0.5, Gate = new RouteGate { Kind = RouteGate.Checkpoint } });
+	wb.Points.Add(new RoutePoint { Id = "w3", Name = "Turn", X = 1.0 });
+	wb.Attach("w3", new RoutePoint { Id = "w3h", Name = "Rock", Icon = "caution", X = 1.02 });
+	wb.Points.Add(new RoutePoint { Id = "w4", Name = "Loop", X = 1.5, Y = 0.3 });
+	int added = wb.AddWayBack("w3", out var wbWhy);
+	var names = wb.Points.Select(x => x.Name).ToList();
+	Check(added == 4 && names.SequenceEqual(new[] { "Start", "CP1", "Turn", "Rock", "Loop", "Turn (back)", "Rock", "CP1 (back)", "Finish" }), "way back: the marks from here back to the start, in reverse, with their hazards, ending at a Finish (" + string.Join(", ", names) + ")");
+	var fin = wb.Points[^1];
+	Check(fin.X == 0 && fin.Icon == "finish" && fin.Gate == null && wb.Points[7].Gate?.Kind == RouteGate.Checkpoint && wb.Points.Select(x => x.Id).Distinct().Count() == wb.Points.Count, "way back: the same spots, new ids, checkpoints stay checkpoints, no second start gate");
+	Check(wb.AttachedOf(wb.Points[5].Id).Count == 1 && wb.AttachedOf("w3").Count == 1, "way back: the copied hazard goes with the copied mark");
+	var fs = new RouteLayer { Name = "Loop", Container = Daymar };
+	Check(!fs.FinishAtStart(), "finish at start: nothing to copy on an empty route");
+	fs.Points.Add(new RoutePoint { Id = "f1", Name = "Start", X = 2, Y = 3 });
+	fs.Points.Add(new RoutePoint { Id = "f2", Name = "Far", X = 4 });
+	Check(fs.FinishAtStart() && fs.Points[^1].Name == "Finish" && fs.Points[^1].X == 2 && fs.Points[^1].Y == 3, "finish at start: a Finish at the start's spot");
+}
+
 // Stepping by hand (hotkeys)
 var stepping = new RouteProgress();
 var five = new RouteLayer { Name = "Five", Container = Daymar };
