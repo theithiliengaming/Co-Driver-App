@@ -38,6 +38,11 @@ public sealed record RaceHudSettings
 	public string LapRestartKey { get; init; } = "";
 	public string LapSizeKey { get; init; } = "";
 
+	/// <summary>v2.1.4 stopwatch keys (no route needed): Start/Stop, Lap (keep the lap, carry on), Reset.</summary>
+	public string StopwatchKey { get; init; } = "";
+	public string StopwatchLapKey { get; init; } = "";
+	public string StopwatchResetKey { get; init; } = "";
+
 	public static RaceHudSettings Default { get; } = new();
 
 	private static string FilePath => Path.Combine(Uplink.Contracts.UserData.Folder, "race-hud.json");
@@ -53,7 +58,7 @@ public sealed record RaceHudSettings
 		try
 		{
 			if (File.Exists(FilePath) && JsonSerializer.Deserialize<RaceHudSettings>(File.ReadAllText(FilePath), Json) is { } s)
-				return s with { Scale = Math.Clamp(s.Scale, 0.5, 3.0), RecentLaps = Math.Clamp(s.RecentLaps, 0, 15), LapSize = s.LapSize is "small" or "large" ? s.LapSize : "normal", LapMode = s.LapMode == "racer" ? "racer" : "route", LapToggleKey = s.LapToggleKey ?? "", LapRestartKey = s.LapRestartKey ?? "", LapSizeKey = s.LapSizeKey ?? "" };
+				return s with { Scale = Math.Clamp(s.Scale, 0.5, 3.0), RecentLaps = Math.Clamp(s.RecentLaps, 0, 15), LapSize = s.LapSize is "small" or "large" ? s.LapSize : "normal", LapMode = s.LapMode == "racer" ? "racer" : "route", LapToggleKey = s.LapToggleKey ?? "", LapRestartKey = s.LapRestartKey ?? "", LapSizeKey = s.LapSizeKey ?? "", StopwatchKey = s.StopwatchKey ?? "", StopwatchLapKey = s.StopwatchLapKey ?? "", StopwatchResetKey = s.StopwatchResetKey ?? "" };
 		}
 		catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
 		return Default;

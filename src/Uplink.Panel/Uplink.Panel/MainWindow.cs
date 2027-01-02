@@ -937,11 +937,16 @@ public class MainWindow : Window
 		}
 		// v2.1.4 lap practice: on a route with a start/finish gate, the panel is a lap board.
 		List<RaceHudWindow.LapRow>? lapRows = null;
-		if (LapPreview != null)
+		if (StopwatchPreview != null)
+			(view, lapRows) = StopwatchBoard(StopwatchPreview, settings, DateTime.UtcNow);
+		else if (LapPreview != null)
 			(view, lapRows) = LapBoard(LapPreview, new List<LapRecord>(), settings, DateTime.UtcNow);
+		// v2.1.4 stopwatch (its own keys, any mode, no route): shown while running or holding laps, unless an event is on.
+		else if (shell.Core.Run == null && shell.Stopwatch.Active)
+			(view, lapRows) = StopwatchBoard(shell.Stopwatch, settings, DateTime.UtcNow);
 		else if (shell.Core.Run == null && shell.CurrentMode == PanelMode.Race && shell.Laps.Timer is { } lt)
 			(view, lapRows) = LapBoard(lt, shell.Laps.Earlier, settings, DateTime.UtcNow);
-		if (LapPreview != null && view != null && Screens.Primary is { } ps)
+		if ((LapPreview != null || StopwatchPreview != null) && view != null && Screens.Primary is { } ps)
 		{
 			// CI: the lap board on the main screen, without the game.
 			_raceHud ??= new RaceHudWindow();
@@ -1071,6 +1076,61 @@ public class MainWindow : Window
 			string label = (thisSession ? "L" + l.Number : l.Utc.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
 			bool isBest = pb != null && l.Valid && l.Ms == pb.Ms && l.Utc == pb.Utc;
 			rows.Add(new RaceHudWindow.LapRow(label, LapTimer.Clock(l.Ms), !l.Valid ? l.Why : isBest ? "★ best" : pb != null ? LapTimer.Delta(l.Ms - pb.Ms) : "", Sectors(l), isBest ? gold : null, !l.Valid, false));
+		}
+		return (new RacePanelView(top, big, bottom, tone), rows);
+	}
+
+	/// <summary>CI: a stopwatch with a few laps kept by hand, running.</summary>
+	public static LapStopwatch? StopwatchPreview;
+
+	public static LapStopwatch SampleStopwatch()
+	{
+		var w = new LapStopwatch();
+		DateTime t = DateTime.UtcNow.AddSeconds(-140);
+		w.StartStop(t);
+		foreach (int ms in new[] { 41_207, 39_884, 40_512 }) { t = t.AddMilliseconds(ms); w.Lap(t); }
+		return w;
+	}
+
+	/// <summary>
+	/// The stopwatch on the lap board: the lap under way (or the last one, stopped), then your best and latest laps - the
+	/// same look as gate laps, with no route or sectors.
+	/// </summary>
+	private static (RacePanelView View, List<RaceHudWindow.LapRow> Rows) StopwatchBoard(LapStopwatch w, RaceHudSettings settings, DateTime utc)
+	{
+		LapRecord? last = w.Laps.Count > 0 ? w.Laps[^1] : null;
+		LapRecord? pb = w.PersonalBest;
+		bool justDone = last != null && (utc - last.Utc).TotalSeconds < 5;
+		string top, big, bottom;
+		RaceTone tone = RaceTone.Running;
+		if (w.Running && !justDone)
+		{
+			top = $"STOPWATCH · LAP {w.Laps.Count + 1}";
+			big = LapTimer.Clock(w.LapMs(utc) ?? 0);
+			bottom = last != null ? $"last L{last.Number} {LapTimer.Clock(last.Ms)}" + (pb != null && last != pb ? "  " + LapTimer.Delta(last.Ms - pb.Ms) + " off your best" : "") : "Lap key keeps the lap · Start/Stop stops";
+		}
+		else if (last != null)
+		{
+			top = (w.Running ? "STOPWATCH · " : "STOPPED · ") + "LAP " + last.Number;
+			big = LapTimer.Clock(last.Ms);
+			bottom = w.NewBest && w.Laps.Count > 1 ? "NEW BEST LAP" : pb != null && last != pb ? LapTimer.Delta(last.Ms - pb.Ms) + " off your best" : w.Running ? "" : "Start/Stop starts again · Reset clears";
+			tone = w.NewBest && w.Laps.Count > 1 ? RaceTone.Done : w.Running ? RaceTone.Running : RaceTone.Ready;
+		}
+		else
+		{
+			top = "STOPWATCH";
+			big = "00'00\"000";
+			bottom = "";
+			tone = RaceTone.Ready;
+		}
+		var rows = new List<RaceHudWindow.LapRow>();
+		var gold = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(255, 196, 61));
+		if (pb != null) rows.Add(new RaceHudWindow.LapRow("★ BEST", LapTimer.Clock(pb.Ms), "L" + pb.Number, "", gold, false, true));
+		bool small = settings.LapSize == "small";
+		foreach (LapRecord l in w.Laps.AsEnumerable().Reverse().Take(small ? Math.Min(1, settings.RecentLaps) : settings.RecentLaps))
+		{
+			bool isBest = l == pb;
+			rows.Add(new RaceHudWindow.LapRow("L" + l.Number, LapTimer.Clock(l.Ms), isBest ? "★ best" : pb != null ? LapTimer.Delta(l.Ms - pb.Ms) : "", "", isBest ? gold : null, false, false));
 		}
 		return (new RacePanelView(top, big, bottom, tone), rows);
 	}

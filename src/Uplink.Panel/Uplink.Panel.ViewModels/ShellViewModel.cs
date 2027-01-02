@@ -523,6 +523,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	/// <summary>v2.1.4: lap practice on a route with a start/finish gate (the Race HUD shows its lap board).</summary>
 	public LapPractice Laps { get; } = new LapPractice();
 
+	/// <summary>v2.1.4: the stopwatch on its own keys (no route or gates needed), shown on the lap board.</summary>
+	public LapStopwatch Stopwatch { get; } = new LapStopwatch();
+
 	private string? _movedMapsNote;
 
 	/// <summary>Records a route while it is flown (My Routes ▸ Record a route…).</summary>
@@ -1688,7 +1691,11 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 	private string _lapKeysApplied = "";
 	private bool _lapHooked;
 
-	private static string LapKeysNow() => RaceHudSettings.Current.LapToggleKey + "|" + RaceHudSettings.Current.LapRestartKey + "|" + RaceHudSettings.Current.LapSizeKey;
+	private static string LapKeysNow()
+	{
+		RaceHudSettings s = RaceHudSettings.Current;
+		return string.Join("|", s.LapToggleKey, s.LapRestartKey, s.LapSizeKey, s.StopwatchKey, s.StopwatchLapKey, s.StopwatchResetKey);
+	}
 
 	/// <summary>
 	/// v2.1.4 lap practice keys (Settings ▸ Race Panel ▸ Lap Board): keyboard, mouse or joystick/HOTAS/HOSAS buttons,
@@ -1705,6 +1712,9 @@ public sealed class ShellViewModel : ObservableObject, IDisposable
 			RaceHudSettings.Set(RaceHudSettings.Current with { LapSize = next });
 			Hud.Acted = "Lap board: " + next;
 		});
+		RegisterAction("stopwatch", RaceHudSettings.Current.StopwatchKey, () => Hud.Acted = Stopwatch.StartStop(DateTime.UtcNow));
+		RegisterAction("stopwatch-lap", RaceHudSettings.Current.StopwatchLapKey, () => Hud.Acted = Stopwatch.Lap(DateTime.UtcNow));
+		RegisterAction("stopwatch-reset", RaceHudSettings.Current.StopwatchResetKey, () => Hud.Acted = Stopwatch.Reset());
 	}
 
 	/// <summary>The Lap Timing key: turns your lap timing on or off (and sets it to be yours, not the route's).</summary>
