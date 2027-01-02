@@ -29,7 +29,12 @@ public sealed class RaceHudWindow : Window
 	private readonly Viewbox _box;
 	private readonly Grid _grid;
 	// v2.1.4 lap practice: the lap board under the big time (best lap first, then the latest).
-	private readonly StackPanel _lapList = new StackPanel { Margin = new Thickness(16, 0, 16, 10), Spacing = 1 };
+	// One table for every lap row, so the columns line up and size to what's in them; centered under the big time.
+	private readonly Grid _lapList = new Grid { Margin = new Thickness(16, 0, 16, 10), HorizontalAlignment = HorizontalAlignment.Center };
+	// The Instruments look's title tick (accent color), before the title on the lap board.
+	private readonly Border _tick = new Border { Width = 3, Height = 12, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+	private bool _lapMode;
+	private double _fitWidth;
 	private double _height = BaseHeight;
 	private double _width = BaseWidth;
 	private string _lapKey = "";
@@ -57,7 +62,7 @@ public sealed class RaceHudWindow : Window
 		CanResize = false;
 		RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
 		var stack = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 10) };
-		stack.Children.Add(_top);
+		stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _tick, _top } });
 		stack.Children.Add(_big);
 		stack.Children.Add(_bottom);
 		_grid = new Grid { Width = BaseWidth, Height = BaseHeight, RowDefinitions = new RowDefinitions($"{BaseHeight},*") };
@@ -178,43 +183,119 @@ public sealed class RaceHudWindow : Window
 		_rowFont = size == "small" ? 13 : size == "large" ? 18 : 15;
 		_top.FontSize = size == "small" ? 13 : size == "large" ? 18 : 15;
 		_bottom.FontSize = size == "small" ? 12.5 : size == "large" ? 16 : 14;
-		// Small is narrow (no sector column); Large is wide enough for every sector time.
-		_width = size == "small" ? 320 : size == "large" ? 640 : BaseWidth;
-		_grid.Width = _width;
-		_frame.Width = _width;
+		_fitWidth = 0;
 		_lapKey = "";
 	}
 
 	public sealed record LapRow(string Label, string Time, string Delta, string Sectors, IBrush? Tint, bool Dim, bool Bold);
 
-	/// <summary>The lap board under the big time, or none (null or empty). The panel grows to fit it.</summary>
+	/// <summary>
+	/// The lap board under the big time, or none (null). The panel grows to fit the rows and is only as wide as it needs to
+	/// be (owner, 1 Jan 2027: results centered, the panel condensed to fit), in the Instruments glass look when that's on.
+	/// </summary>
 	public void SetLapRows(IReadOnlyList<LapRow>? rows)
 	{
+		bool lapMode = rows != null;
+		if (lapMode != _lapMode) { _lapMode = lapMode; _fitWidth = 0; _lapKey = "-"; }
+		StyleBoard();
 		string key = rows == null ? "" : string.Join("|", rows.Select(r => r.Label + r.Time + r.Delta + r.Sectors + r.Dim + r.Bold));
-		if (key == _lapKey) return;
-		_lapKey = key;
-		_lapList.Children.Clear();
-		var mono = new FontFamily("Consolas, Cascadia Mono, monospace");
-		foreach (LapRow r in rows ?? Array.Empty<LapRow>())
+		if (key != _lapKey)
 		{
-			double rh = LapRowHeight * _rowFont / 15;
-			var g = new Grid { ColumnDefinitions = new ColumnDefinitions(_size == "large" ? "76,140,92,*" : _size == "small" ? "58,100,70,*" : "64,112,78,*"), Height = rh, Opacity = r.Dim ? 0.5 : 1 };
-			IBrush fg = r.Tint ?? Calm;
-			var weight = r.Bold ? FontWeight.Bold : FontWeight.SemiBold;
-			g.Children.Add(new TextBlock { Text = r.Label, FontSize = 12.5, FontWeight = weight, Foreground = r.Bold ? fg : Teal, VerticalAlignment = VerticalAlignment.Center });
-			var time = new TextBlock { Text = r.Time, FontSize = _rowFont, FontWeight = weight, FontFamily = mono, Foreground = fg, VerticalAlignment = VerticalAlignment.Center };
-			Grid.SetColumn(time, 1);
-			g.Children.Add(time);
-			var delta = new TextBlock { Text = r.Delta, FontSize = _size == "large" ? 15 : 12.5, FontFamily = mono, Foreground = r.Delta.StartsWith('-') ? Green : r.Delta.StartsWith('+') ? Orange : Calm, VerticalAlignment = VerticalAlignment.Center };
-			Grid.SetColumn(delta, 2);
-			g.Children.Add(delta);
-			var sectors = new TextBlock { Text = r.Sectors, FontSize = _size == "large" ? 13 : 11, FontFamily = mono, Foreground = new ImmutableSolidColorBrush(Color.FromRgb(150, 175, 190)), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-			Grid.SetColumn(sectors, 3);
-			g.Children.Add(sectors);
-			_lapList.Children.Add(g);
+			_lapKey = key;
+			FillRows(rows ?? Array.Empty<LapRow>());
 		}
-		int n = rows?.Count ?? 0;
-		_height = BaseHeight + (n > 0 ? n * (LapRowHeight * _rowFont / 15 + 1) + 10 : 0);
+		Fit(rows?.Count ?? 0);
+	}
+
+	private static IBrush Themed(uint argb) => new ImmutableSolidColorBrush(Color.FromUInt32(argb));
+
+	/// <summary>The lap board in the look of the other glass panels: the theme's hairline edge, title and colors.</summary>
+	private void StyleBoard()
+	{
+		bool glass = _lapMode && OverlayGlass.On;
+		TelemetryTheme t = OverlayGlass.Theme;
+		_tick.IsVisible = glass;
+		_frame.BorderThickness = glass ? new Thickness(1) : default;
+		if (glass)
+		{
+			_tick.Background = Themed(t.Accent);
+			_frame.BorderBrush = Themed(t.Edge);
+			_frame.Background = OverlayGlass.Back();
+			_top.LetterSpacing = 2.2;
+			_top.FontWeight = FontWeight.SemiBold;
+			if (_top.Foreground == Teal) _top.Foreground = Themed(t.Title);
+			if (_big.Foreground == Calm) _big.Foreground = Themed(t.Title);
+			_bottom.Foreground = Themed(t.Secondary);
+		}
+		else
+		{
+			_top.LetterSpacing = 0;
+			_top.FontWeight = FontWeight.Bold;
+			_bottom.Foreground = BottomCalm;
+		}
+	}
+
+	private static readonly IBrush BottomCalm = new ImmutableSolidColorBrush(Color.FromRgb(207, 233, 245));
+
+	private void FillRows(IReadOnlyList<LapRow> rows)
+	{
+		_lapList.Children.Clear();
+		_lapList.RowDefinitions.Clear();
+		bool glass = OverlayGlass.On;
+		TelemetryTheme t = OverlayGlass.Theme;
+		bool anySectors = rows.Any(r => r.Sectors.Length > 0);
+		_lapList.ColumnDefinitions = new ColumnDefinitions(anySectors ? "Auto,Auto,Auto,Auto" : "Auto,Auto,Auto");
+		var mono = new FontFamily("Consolas, Cascadia Mono, monospace");
+		double gap = _size == "large" ? 18 : _size == "small" ? 10 : 14;
+		double rh = LapRowHeight * _rowFont / 15;
+		IBrush labelColor = glass ? Themed(t.Instrument) : Teal;
+		IBrush timeColor = glass ? Themed(t.Title) : Calm;
+		IBrush sectorColor = glass ? Themed(t.Secondary) : new ImmutableSolidColorBrush(Color.FromRgb(150, 175, 190));
+		for (int i = 0; i < rows.Count; i++)
+		{
+			LapRow r = rows[i];
+			_lapList.RowDefinitions.Add(new RowDefinition(rh + 1, GridUnitType.Pixel));
+			IBrush fg = r.Tint ?? timeColor;
+			var weight = r.Bold ? FontWeight.Bold : FontWeight.SemiBold;
+			double opacity = r.Dim ? 0.5 : 1;
+			void Cell(TextBlock b, int col, bool last)
+			{
+				b.VerticalAlignment = VerticalAlignment.Center;
+				b.Opacity = opacity;
+				b.Margin = new Thickness(0, 0, last ? 0 : gap, 0);
+				Grid.SetRow(b, i);
+				Grid.SetColumn(b, col);
+				_lapList.Children.Add(b);
+			}
+			Cell(new TextBlock { Text = r.Label, FontSize = _rowFont - 2.5, FontWeight = weight, LetterSpacing = glass ? 1.2 : 0, Foreground = r.Bold ? fg : labelColor }, 0, false);
+			Cell(new TextBlock { Text = r.Time, FontSize = _rowFont, FontWeight = weight, FontFamily = mono, Foreground = fg, HorizontalAlignment = HorizontalAlignment.Right }, 1, false);
+			Cell(new TextBlock { Text = r.Delta, FontSize = _rowFont - 2.5, FontFamily = mono, Foreground = r.Delta.StartsWith('-') ? Green : r.Delta.StartsWith('+') ? Orange : r.Tint ?? sectorColor }, 2, !anySectors);
+			if (anySectors)
+				Cell(new TextBlock { Text = r.Sectors, FontSize = _rowFont - 4, FontFamily = mono, Foreground = sectorColor }, 3, true);
+		}
+	}
+
+	/// <summary>
+	/// Sizes the panel: the race panel keeps its width; the lap board is as wide as its widest line (the title, the big
+	/// time, the note or the table) - it grows to fit a longer note, and starts narrow again when the board or its size changes.
+	/// </summary>
+	private void Fit(int rowCount)
+	{
+		if (!_lapMode) _width = BaseWidth;
+		else
+		{
+			_grid.Width = double.NaN;
+			_frame.Width = double.NaN;
+			_grid.Height = double.NaN;
+			_grid.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+			double min = _size == "small" ? 200 : _size == "large" ? 300 : 250;
+			_fitWidth = Math.Max(_fitWidth, Math.Clamp(Math.Ceiling(_grid.DesiredSize.Width) + 6, min, 1100));
+			_width = _fitWidth;
+		}
+		double rh = LapRowHeight * _rowFont / 15;
+		_height = BaseHeight + (rowCount > 0 ? rowCount * (rh + 1) + 10 : 0);
+		_grid.Width = _width;
+		_frame.Width = _width;
 		_grid.Height = _height;
 		_frame.Height = _height;
 		Width = _width * _scale;
