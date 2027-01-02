@@ -373,6 +373,12 @@ public sealed partial class RoutesView
 			new Separator(),
 			MenuItem("Merge with Other Routes…", true, () => With(OpenMerge)),
 			MenuItem("Copy Points from Another Route…", true, () => With(OpenCopyPoints)),
+			MenuItem("Add a Finish at the Start", true, () => With(l =>
+			{
+				if (!l.FinishAtStart()) { Say("nothing to copy, or the route is full"); return; }
+				_vm.Save(l);
+				Say("Finish added at the start's spot: the route starts and finishes there");
+			})),
 			MenuItem("Show All Points", true, () => With(l => SetAllShown(l, shown: true))),
 			MenuItem("Hide All Points", true, () => With(l => SetAllShown(l, shown: false))),
 			new Separator(),
@@ -1432,6 +1438,14 @@ public sealed partial class RoutesView
 				Say(p.Locked ? NameOnly(p) + " is locked: it keeps its place and position until unlocked" : NameOnly(p) + " is unlocked");
 			}),
 			MenuItem("Location…", true, () => ShowLocation(layer, p)),
+			// v2.1.5 (owner): an out and back - the same marks again in reverse, back to a Finish at the start.
+			MenuItem("Add the Way Back from Here", !layer.IsAttached(p), () =>
+			{
+				int n = layer.AddWayBack(p.Id, out string? why);
+				if (n == 0) { Say("couldn't add the way back: " + why); return; }
+				_vm.Save(layer);
+				Say($"added the way back from {NameOnly(p)}: {n} points, ending at a Finish on the start");
+			}),
 			new Separator()
 		};
 		items.InsertRange(Math.Min(2, items.Count), mine);

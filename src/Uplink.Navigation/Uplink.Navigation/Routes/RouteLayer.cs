@@ -245,6 +245,76 @@ public sealed class RouteLayer
 		return true;
 	}
 
+	/// <summary>
+	/// v2.1.5 (owner, 2 Jan 2027): an out and back. Adds the way back from <paramref name="fromId"/>: copies of the marks
+	/// from there back to the first one, in reverse, at the same spots, named "… (back)", and a Finish at the start's
+	/// spot. Attached hazards come along with their marks. Returns how many points were added, or 0 with a reason.
+	/// </summary>
+	public int AddWayBack(string fromId, out string? problem)
+	{
+		problem = null;
+		int from = IndexOf(fromId);
+		if (from < 0) { problem = "that point isn't on the route"; return 0; }
+		if (IsAttached(Points[from])) from = IndexOf(Points[from].AttachedTo);
+		var marks = Points.Take(from + 1).Where(p => !IsAttached(p)).ToList();
+		if (marks.Count < 2) { problem = "the way back needs at least two points before it"; return 0; }
+		int adding = marks.Sum(m => 1 + AttachedOf(m.Id).Count);
+		if (Points.Count + adding > MaxPoints) { problem = $"a route holds at most {MaxPoints} points"; return 0; }
+		int added = 0;
+		for (int k = marks.Count - 1; k >= 0; k--)
+		{
+			RoutePoint m = marks[k];
+			RoutePoint copy = m.Clone();
+			copy.Id = NewPointId();
+			copy.Group = "";
+			copy.AttachedTo = "";
+			copy.Locked = false;
+			if (k == 0)
+			{
+				copy.Name = "Finish";
+				copy.Icon = "finish";
+				copy.Colour = "#F2F6F8";
+				copy.Gate = null;
+			}
+			else
+			{
+				copy.Name = (m.Name.Length > 0 ? m.Name : "Point") + " (back)";
+				if (m.Icon == "start") copy.Icon = "waypoint";
+				if (copy.Gate?.Kind == RouteGate.Start) copy.Gate = null;
+			}
+			Points.Add(copy);
+			added++;
+			foreach (RoutePoint a in AttachedOf(m.Id))
+			{
+				RoutePoint ac = a.Clone();
+				ac.Id = NewPointId();
+				ac.Locked = false;
+				Points.Add(ac);
+				ac.AttachedTo = copy.Id;
+				added++;
+			}
+		}
+		return added;
+	}
+
+	/// <summary>v2.1.5: a Finish at the start's spot (a start that's also the finish). False when there's nothing to copy or no room.</summary>
+	public bool FinishAtStart()
+	{
+		RoutePoint? start = Points.FirstOrDefault(p => !IsAttached(p));
+		if (start == null || Points.Count >= MaxPoints) return false;
+		RoutePoint f = start.Clone();
+		f.Id = NewPointId();
+		f.Name = "Finish";
+		f.Icon = "finish";
+		f.Colour = "#F2F6F8";
+		f.Gate = null;
+		f.Group = "";
+		f.AttachedTo = "";
+		f.Locked = false;
+		Points.Add(f);
+		return true;
+	}
+
 	/// <summary>Removes every point attached to <paramref name="pointId"/> (locked ones stay). Returns how many went.</summary>
 	public int ClearAttached(string pointId) => Points.RemoveAll(p => p.AttachedTo == pointId && p.Id != pointId && !p.Locked);
 
