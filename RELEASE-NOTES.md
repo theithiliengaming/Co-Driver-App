@@ -27,7 +27,8 @@ Write for racers and staff, not developers: what's new, what changed, what was f
   - **Lap board on the Race Panel:** the lap under way in 00'00"000, your split and its difference to your best at each checkpoint, your best lap on top (★), the ideal lap from your best sectors, and your latest laps under it with their differences and sector times. Your laps are kept per route, so the best carries over between sessions.
   - **Sizes:** Small (lap, best, last lap), Normal, or Large (bigger, with every sector time).
   - **Who turns it on:** each route with a start/finish line has a **Lap Timing** switch, or you can set lap timing to be yours (Settings ▸ Race Panel ▸ Lap Board ▸ Lap timing is set by).
-  - **Keys:** Lap Timing On/Off, Restart the Lap and Board Size. Bind any key, mouse button, or joystick, HOTAS or HOSAS button with **Set…**. Each press does one thing in Uplink only.
+  - **Stopwatch (no route needed):** time laps by hand with your own keys. **Start/Stop** starts the clock, or stops it and keeps the time as a lap. **Lap** keeps the time and carries straight on with the next lap. **Reset** clears it. It shows on the same lap board, with your best on top and your latest laps under it. It doesn't show during an event.
+  - **Keys:** Lap Timing On/Off, Restart the Lap, Board Size, and the stopwatch's Start/Stop, Lap and Reset. Bind any key, mouse button, or joystick, HOTAS or HOSAS button with **Set…**. Each press does one thing in Uplink only.
   - Settings ▸ Race Panel ▸ Lap Board also sets how many latest laps to list (0–15) and whether sector times show.
 - **Routes belong to their moon or planet, not to a track:**
   - The **Nav Map** now works with no track chosen: put a route on the game (Nav Map ⚙ ▸ Route on the Game) and it draws once you're on that route's moon or planet.

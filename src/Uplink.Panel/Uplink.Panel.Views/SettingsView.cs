@@ -241,6 +241,17 @@ public class SettingsView : UserControl
 	/// v2.1.4: the lap board in practice - its size, who turns lap timing on (the route or you), your switch, the keys
 	/// (keyboard, mouse or joystick/HOTAS/HOSAS buttons), how many latest laps, and sector times.
 	/// </summary>
+	private static Control StopwatchNote()
+	{
+		var t = new TextBlock
+		{
+			TextWrapping = TextWrapping.Wrap,
+			Text = "Time laps by hand, anywhere: Start/Stop starts the clock, or stops it and keeps the time as a lap. Lap keeps the time and carries straight on with the next lap. Reset clears it. The lap board shows it with your best on top and your latest laps under it, whenever it's running or holding laps (not during an event)."
+		};
+		t.Classes.Add("value-dim");
+		return t;
+	}
+
 	private static Control LapBoardOptions()
 	{
 		RaceHudSettings now = RaceHudSettings.Current;
@@ -280,6 +291,11 @@ public class SettingsView : UserControl
 				RouteSettingsPanels.KeyRow("Lap timing on/off", () => RaceHudSettings.Current.LapToggleKey, k => Key(k, (x, v) => x with { LapToggleKey = v }), status),
 				RouteSettingsPanels.KeyRow("Restart the lap", () => RaceHudSettings.Current.LapRestartKey, k => Key(k, (x, v) => x with { LapRestartKey = v }), status),
 				RouteSettingsPanels.KeyRow("Board size", () => RaceHudSettings.Current.LapSizeKey, k => Key(k, (x, v) => x with { LapSizeKey = v }), status),
+				new TextBlock { Text = "Stopwatch (no route or gates needed)", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) },
+				RouteSettingsPanels.KeyRow("Start / stop", () => RaceHudSettings.Current.StopwatchKey, k => Key(k, (x, v) => x with { StopwatchKey = v }), status),
+				RouteSettingsPanels.KeyRow("Lap", () => RaceHudSettings.Current.StopwatchLapKey, k => Key(k, (x, v) => x with { StopwatchLapKey = v }), status),
+				RouteSettingsPanels.KeyRow("Reset", () => RaceHudSettings.Current.StopwatchResetKey, k => Key(k, (x, v) => x with { StopwatchResetKey = v }), status),
+				StopwatchNote(),
 				status,
 				note
 			}

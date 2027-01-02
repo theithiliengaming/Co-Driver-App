@@ -586,6 +586,7 @@ jobs:
             @('LAPBOARD', @('--page','race','--page-demo','--lap-board')),
             @('LAPLARGE', @('--page','race','--page-demo','--lap-board','--lap-large')),
             @('LAPSMALL', @('--page','race','--page-demo','--lap-board','--lap-small')),
+            @('STOPWATCH', @('--page','race','--page-demo','--stopwatch')),
             @('KITEDIT', @('--page','telemetry','--page-demo','--tele-look','instruments','--player-loadout')),
             @('SIDEONFOOT', @('--page','telemetry','--page-demo','--tele-look','instruments','--sidebar-foot-panel')),
             @('SIDELOADX', @('--page','routes','--page-demo','--tele-look','instruments','--sample-heavy','--sidebar-loadout-across')),

@@ -2160,6 +2160,21 @@ Console.WriteLine("== event panel rules (where panels may be)");
 	for (double a = 20; a >= -400; a -= 1) { wrongWay.Feed(On(a), "planet", clock); clock = clock.AddMilliseconds(200); }
 	Check(wrongWay.Laps.Count == 0 && wrongWay.State == LapState.Waiting, "lap circuit: driving the wrong way through the line starts nothing");
 
+	// The stopwatch on its own keys (no route): start, lap, lap, stop; the best lap; reset.
+	var sw = new LapStopwatch();
+	var st = lapT0;
+	Check(!sw.Active && sw.LapMs(st) == null, "stopwatch: nothing to show until started");
+	sw.StartStop(st);
+	Check(sw.Running && sw.LapMs(st.AddMilliseconds(1234)) == 1234, "stopwatch: runs from Start");
+	sw.Lap(st = st.AddMilliseconds(41207));
+	sw.Lap(st = st.AddMilliseconds(39884));
+	string stopped = sw.StartStop(st = st.AddMilliseconds(40512));
+	Check(!sw.Running && sw.Laps.Select(l => l.Ms).SequenceEqual(new long[] { 41207, 39884, 40512 }) && sw.PersonalBest!.Number == 2 && stopped == "Stopwatch stopped: 00'40\"512", "stopwatch: Lap keeps a lap and carries on, Stop keeps the last one; best is lap 2");
+	sw.StartStop(st = st.AddSeconds(30));
+	Check(sw.Running && sw.LapMs(st.AddMilliseconds(500)) == 500 && sw.Laps.Count == 3, "stopwatch: Start again begins a new lap (the time stopped isn't counted)");
+	sw.Reset();
+	Check(!sw.Active && sw.Laps.Count == 0, "stopwatch: Reset clears it");
+
 	// A start/finish ring (a sphere of 25 m around the point): a lap starts on coming into it, not while you sit in it.
 	var ringLoop = loop.Clone();
 	ringLoop.Points[0].Gate = new RouteGate { Kind = RouteGate.Start, Shape = RouteGate.Ring, RadiusM = 25 };
